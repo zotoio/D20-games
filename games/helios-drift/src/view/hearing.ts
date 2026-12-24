@@ -30,7 +30,7 @@ export class Hearing {
     const { crew, ship, sys, state, place } = this.game;
     const cam = this.stage.camera;
     const thin = clamp01(place.air(cam.position) * 1.6);
-    const aboard = crew.aboard && !this.rig.outsideView;
+    const aboard = this.rig.within;
     const suit = crew.mode === "foot" || crew.mode === "eva";
     const ears: Ears = { pos: cam.position, right: this.right.set(1, 0, 0).applyQuaternion(cam.quaternion), air: aboard ? 0.5 : thin, sealed: aboard || suit };
 

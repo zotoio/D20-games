@@ -15,6 +15,8 @@ export const inside = {
   uRoomColor: { value: Array.from({ length: ROOMS }, () => new THREE.Color(0, 0, 0)) },
   /** Ship space to view space. */
   uShipView: { value: new THREE.Matrix4() },
+  /** World space to ship space, for things that move about aboard. */
+  uIntoShip: { value: new THREE.Matrix4() },
   /** Share of sunlight let in, for when shadows are off. */
   uSunIn: { value: 1 },
   /** Mains: 1 steady, less when something is broken. */
@@ -156,6 +158,8 @@ export class Library {
   /** Inside the ship: structure, and everything fitted to it. */
   readonly wall: THREE.MeshStandardMaterial;
   readonly fitting: THREE.MeshStandardMaterial;
+  /** The pilot, in the light of the rooms. */
+  readonly suit: THREE.MeshStandardMaterial;
   readonly glass: THREE.MeshStandardMaterial;
 
   constructor(size: number) {
@@ -167,11 +171,12 @@ export class Library {
     this.stone = hardSurface({ surface: s.rock, tile: 0.34, bump: 1.1 });
     this.wall = hardSurface({ surface: s.worn, tile: 0.4, bump: 0.22, interior: true });
     this.fitting = hardSurface({ surface: s.worn, tile: 0.8, bump: 0.22, interior: true });
+    this.suit = hardSurface({ surface: s.worn, tile: 0.8, bump: 0.3, interior: true, key: "moving", edit: (o) => { o.vertexShader = o.vertexShader.replace("#include <common>", "#include <common>\nuniform mat4 uIntoShip;").replace("vShip = position;", "vShip = (uIntoShip * modelMatrix * vec4(position, 1.0)).xyz;"); } });
     this.glass = new THREE.MeshStandardMaterial({ color: 0x9fb4b8, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 0.5 });
   }
 
   dispose(): void {
     for (const t of Object.values(this.surfaces)) t.dispose();
-    for (const d of [this.noise, this.atlas, this.hull, this.prop, this.stone, this.wall, this.fitting, this.glass]) d.dispose();
+    for (const d of [this.noise, this.atlas, this.hull, this.prop, this.stone, this.wall, this.fitting, this.suit, this.glass]) d.dispose();
   }
 }

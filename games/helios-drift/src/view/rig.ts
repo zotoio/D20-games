@@ -21,12 +21,15 @@ export class Rig {
   private readonly game: Game;
   private readonly stage: Stage;
   chase = false;
+  /** A camera placed by a script, and whether it stands inside the ship. While it is set nothing else moves the picture, and the pilot can be seen. */
+  free: { pos: THREE.Vector3; quat: THREE.Quaternion; fov: number; inside: boolean } | null = null;
   /** Circles the ship slowly, for the title page. */
   orbit = false;
   /** Trauma, 0 to 1. It fades by itself. */
   shake = 0;
   private readonly was = { ship: pose(), eye: pose() };
   readonly ship = pose();
+  readonly eye = pose();
   private fov = 72;
   private readonly trail = new THREE.Vector3();
   private far = 0;
@@ -47,7 +50,12 @@ export class Rig {
   }
 
   get outsideView(): boolean {
-    return this.orbit || this.chase && (this.game.crew.mode === "seat" || this.game.crew.mode === "rover");
+    return this.orbit || this.free !== null || (this.chase && this.game.crew.mode !== "walk");
+  }
+
+  /** Whether the picture is taken from inside the ship. */
+  get within(): boolean {
+    return this.free ? this.free.inside : this.game.crew.aboard && !this.outsideView;
   }
 
   update(dt: number, alpha: number): void {
@@ -61,8 +69,14 @@ export class Rig {
     const k = jumped ? 1 : alpha;
     this.ship.pos.lerpVectors(this.was.ship.pos, this.now.ship.pos, k);
     this.ship.quat.slerpQuaternions(this.was.ship.quat, this.now.ship.quat, k);
-    camera.position.lerpVectors(this.was.eye.pos, this.now.eye.pos, k);
-    camera.quaternion.slerpQuaternions(this.was.eye.quat, this.now.eye.quat, k);
+    this.eye.pos.lerpVectors(this.was.eye.pos, this.now.eye.pos, k);
+    this.eye.quat.slerpQuaternions(this.was.eye.quat, this.now.eye.quat, k);
+    if (this.free) {
+      this.place(this.free);
+      return;
+    }
+    camera.position.copy(this.eye.pos);
+    camera.quaternion.copy(this.eye.quat);
 
     if (this.orbit) this.circle(dt);
     else if (this.outsideView) this.follow(dt);
@@ -98,6 +112,15 @@ export class Rig {
     camera.updateMatrixWorld();
   }
 
+  private place({ pos, quat, fov }: NonNullable<Rig["free"]>): void {
+    const { camera } = this.stage;
+    camera.position.copy(pos);
+    camera.quaternion.copy(quat);
+    this.fov = camera.fov = fov;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+  }
+
   private circle(dt: number): void {
     const { camera } = this.stage;
     const r = this.game.ship.def.radius;
@@ -114,7 +137,13 @@ export class Rig {
     const { camera } = this.stage;
     const rover = game.crew.mode === "rover";
     const { up } = game;
-    if (rover) {
+    const { mode } = game.crew;
+    if (mode === "foot" || mode === "eva") {
+      // Over the right shoulder, looking where the pilot looks.
+      const { pos, quat } = this.eye;
+      camera.position.copy(pos).add(v.set(0.62, 0.22, 2.9).applyQuaternion(quat));
+      camera.quaternion.setFromRotationMatrix(m.lookAt(camera.position, back.set(0, 0, -40).applyQuaternion(quat).add(pos), v.set(0, 1, 0).applyQuaternion(quat)));
+    } else if (rover) {
       const { pos, facing } = game.sys.rover;
       back.copy(facing).applyAxisAngle(up, game.crew.yaw);
       v.copy(pos).addScaledVector(back, -8.5).addScaledVector(up, 3.6);
@@ -133,7 +162,7 @@ export class Rig {
     const { planet } = game.place;
     if (!planet) return;
     // Not through the ground.
-    const low = 1.2 - game.place.altitude(camera.position);
+    const low = (mode === "foot" ? 0.4 : 1.2) - game.place.altitude(camera.position);
     if (low > 0) camera.position.addScaledVector(v.copy(camera.position).normalize(), low);
   }
 }

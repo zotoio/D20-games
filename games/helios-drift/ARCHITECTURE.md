@@ -55,7 +55,7 @@ After any of these, run `pnpm --filter helios-drift typecheck` and `test`. A for
 | **Fixture** | A row in `src/content/fixtures.ts` and a builder in `src/render/models/fixtures/` | A new `use` also needs a line in `uses` (`systems/boarding.ts`) |
 | **World** | A row in `src/content/bodies.ts` | Nothing, if it uses an existing biome |
 | **Biome** | A row file in `src/content/biomes/` and a height function in `src/world/terrain/` | A line in each `index.ts` |
-| **Plant or ruin** | A builder in `src/render/models/scatter/index.ts` | A `scatter` row in a biome. If it is `far` and heavy, give it a lighter build and add it to `HAS_LITE` |
+| **Plant or ruin** | A builder in `src/render/models/scatter/index.ts` | A `scatter` row in a biome. If it is heavy, give it a lighter build and a distance in `LITE` in `src/view/world/growth.ts` |
 | **Enemy** | A row in `src/content/enemies.ts` and a model in `src/render/models/enemies/` | A brain in `src/game/enemies/brains/` if none fits. Name it in a biome's `guards` or an encounter |
 | **Encounter** | A row in `src/content/travel.ts` and a file in `src/game/encounters/` | A line in that folder's `index.ts` |
 | **Page** | A file in `src/ui/screens/` | A line in `index.ts`. If a rule opens it, add its id to `ScreenId` in `events.ts` |

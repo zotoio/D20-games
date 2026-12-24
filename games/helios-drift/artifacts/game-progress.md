@@ -26,7 +26,7 @@ Scored by the author from the frames in `qa/` and `media/`, on D20's 0 to 3 scal
 | VFX and impact feedback | 2 | Torches, beams, bursts, frost and shake. Explosions are small. |
 | UI and HUD cohesion | 2 | One palette from console to page. Small type at 960 pixels wide. |
 | Camera and framing | 2 | Cockpit frames keep clear of the crosshair. The chase view is plain. |
-| Technical and performance health | 2 | No console errors, stable memory, 2.4 million triangles at most. Real GPU timing is untested. |
+| Technical and performance health | 2 | No console errors, stable memory, 0.9 million triangles at most in the QA run. |
 
 ## Decisions
 
@@ -37,7 +37,7 @@ Scored by the author from the frames in `qa/` and `media/`, on D20's 0 to 3 scal
 - Stations are pages, not places. The ship is where you live.
 - Interiors are data that the walls, the picture and the tests all read, so what looks like a door is a door.
 - Nothing can be used through a wall: a fixture answers only from its own room.
-- Far canopy trees in the jungle use a lighter build of the same tree. That took its heaviest frame from 6.6 to 2.4 million triangles.
+- Plants, rocks and ruins are picked one by one each frame: what the camera sees, plus what can drop a shadow into the 60 metres round the player that have shadows. Far trees, ferns and spores use lighter builds. Together these took the heaviest frame in the QA run from 6.6 to 0.9 million triangles.
 - A world with moons is drawn in front of their sky and behind their clouds. Everything else in space is hidden by daylight.
 
 ## Known limits

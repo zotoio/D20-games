@@ -2,7 +2,7 @@ import { BoxBuilder } from "../citygen.ts";
 import type { Placer } from "./placer.ts";
 
 /** Gates on the ring road. */
-export function checkpoints({ world, rng, sites, ground, crate, canister, garrison, terminal, landmark }: Placer): void {
+export function checkpoints({ world, sites, ground, crate, canister, garrison, terminal, landmark }: Placer): void {
   const ring = world.roads[0]!.points;
   const { angles } = sites;
   const gaps = [(angles.city + angles.camp) / 2, (angles.camp + angles.caves) / 2, angles.caves + 1.05, angles.city - 1.15];

@@ -1,3 +1,20 @@
 packages:
   - "packages/*"
   - "games/*"
+
+# One version of each dependency for every workspace, which asks for it as "catalog:".
+catalog:
+  "@biomejs/biome": ^2.6.12
+  "@dgreenheck/ez-tree": ^1.1.0
+  "@fontsource/barlow-condensed": ^5.3.1
+  "@fontsource/ibm-plex-mono": ^5.3.2
+  "@types/node": ^26.6.12
+  "@types/three": ^0.188.0
+  "@types/ws": ^8.18.2
+  "playwright": ^1.66.1
+  "three": ^0.188.0
+  "typescript": ^7.1.2
+  "vite": ^8.4.5
+  "vitest": ^5.1.2
+  "ws": ^8.23.4
+  "zod": ^4.6.7

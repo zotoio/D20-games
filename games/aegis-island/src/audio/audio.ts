@@ -174,7 +174,7 @@ export class Audio {
   /** Plays a sound at a place in the world, or in your head when `p` is null. */
   play(name: string, p: { x: number; y: number; z: number } | null, gain = 1, rate = 1): void {
     const ctx = this.ctx;
-    if (!ctx || ctx.state !== "running" || this.voices >= MAX_VOICES) return;
+    if (ctx?.state !== "running" || this.voices >= MAX_VOICES) return;
     const now = ctx.currentTime;
     if (now - (this.last.get(name) ?? -1) < 0.022) return;
     let g = gain * (SOUNDS[name]?.[2] ?? 0.5);
@@ -215,7 +215,7 @@ export class Audio {
 
   update(dt: number, s: AudioScene): void {
     const ctx = this.ctx;
-    if (!ctx || ctx.state !== "running") return;
+    if (ctx?.state !== "running") return;
     const t = ctx.currentTime;
     const out = 1 - s.under;
     const here = BIOMES[s.biome].sound;

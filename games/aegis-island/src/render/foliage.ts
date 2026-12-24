@@ -6,7 +6,7 @@ import barkNormal from "ez-tree-assets/bark/oak_normal_1k.jpg";
 import leafAsh from "ez-tree-assets/leaves/ash_color.png";
 import leafOak from "ez-tree-assets/leaves/oak_color.png";
 import { CELL, GRID, HALF, type Placement, type World } from "../world/types.ts";
-import { patch, type MaterialLibrary } from "./materials.ts";
+import { patch } from "./materials.ts";
 import type { WorldTextures } from "./terrain.ts";
 import { frondTexture } from "./textures.ts";
 
@@ -264,7 +264,7 @@ export class Foliage {
     this.quality = quality;
   }
 
-  static async create(world: World, tex: WorldTextures, lib: MaterialLibrary, renderer: THREE.WebGLRenderer, quality: FoliageQuality, maxAniso: number): Promise<Foliage> {
+  static async create(world: World, tex: WorldTextures, renderer: THREE.WebGLRenderer, quality: FoliageQuality, maxAniso: number): Promise<Foliage> {
     const f = new Foliage(quality);
     const loader = new THREE.TextureLoader();
     const load = async (url: string, srgb: boolean) => {

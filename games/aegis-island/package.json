@@ -13,20 +13,21 @@
   },
   "dependencies": {
     "@demos/core": "workspace:*",
-    "@dgreenheck/ez-tree": "^1.1.0",
-    "@fontsource/barlow-condensed": "^5.3.1",
-    "@fontsource/ibm-plex-mono": "^5.3.2",
-    "three": "^0.188.0",
-    "ws": "^8.23.4",
-    "zod": "^4.6.7"
+    "@dgreenheck/ez-tree": "catalog:",
+    "@fontsource/barlow-condensed": "catalog:",
+    "@fontsource/ibm-plex-mono": "catalog:",
+    "three": "catalog:",
+    "ws": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
-    "@types/node": "^26.6.12",
-    "@types/three": "^0.188.0",
-    "@types/ws": "^8.18.2",
-    "playwright": "^1.66.1",
-    "typescript": "^7.1.2",
-    "vite": "^8.4.5",
-    "vitest": "^5.1.2"
+    "@demos/testkit": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/three": "catalog:",
+    "@types/ws": "catalog:",
+    "playwright": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
   }
 }

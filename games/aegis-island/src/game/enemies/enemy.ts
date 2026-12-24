@@ -137,7 +137,7 @@ export class Enemy implements Target {
     if (by && by.team !== "aegis") {
       this.awareness = 1;
       this.memory = { x: by.x, y: by.y, z: by.z };
-      if (!this.target || !this.target.alive) this.target = by;
+      if (!this.target?.alive) this.target = by;
       if (this.state === "patrol" || this.state === "suspicious" || this.state === "search") this.enter("chase");
     }
     const { plates } = this.def;

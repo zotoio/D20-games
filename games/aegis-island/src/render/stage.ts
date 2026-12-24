@@ -143,7 +143,7 @@ export class Stage {
     }
     await progress(0.7, "Growing the rainforest");
     const tex = new WorldTextures(world);
-    const foliage = await Foliage.create(world, tex, lib, renderer, { ...preset.foliage, shadows: options.shadows }, aniso);
+    const foliage = await Foliage.create(world, tex, renderer, { ...preset.foliage, shadows: options.shadows }, aniso);
     await progress(0.85, "Cutting the caves");
     const collision = new CollisionWorld(world);
     const stage = new Stage(renderer, world, collision, options, { lib, tex, foliage });

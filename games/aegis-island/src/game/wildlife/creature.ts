@@ -226,7 +226,10 @@ export class Creature implements Target {
       }
     }
     if (this.left > 0) return;
-    if (this.mood === "stalk") return this.enter("attack", 10);
+    if (this.mood === "stalk") {
+      this.enter("attack", 10);
+      return;
+    }
     if (this.mood === "attack") {
       this.prey = null;
       this.angry = 0;
@@ -259,7 +262,10 @@ export class Creature implements Target {
       dt *= 2;
     }
     this.flash = Math.max(0, this.flash - dt * 5);
-    if (!this.alive) return this.fall(dt);
+    if (!this.alive) {
+      this.fall(dt);
+      return;
+    }
     this.left -= dt;
     this.angry = Math.max(0, this.angry - dt);
     this.cooldown -= dt;

@@ -1,5 +1,5 @@
 import { clamp01 } from "@demos/core";
-import { BIOMES, type BiomeId } from "../../content/biomes.ts";
+import { ABOVE_TUNNELS, BIOMES, UNDERGROUND, type BiomeId } from "../../content/biomes.ts";
 import { biomeAt } from "../../world/sample.ts";
 import { Enemy } from "../enemies/enemy.ts";
 import { System } from "../system.ts";
@@ -36,10 +36,9 @@ export class Surroundings extends System {
 
   private here(): BiomeId {
     const { stage, player: p } = this.game;
-    if (stage.collision.inCave(p.x, p.y + 0.8, p.z)) return "caves";
-    // The rock above the tunnels belongs to the caves on the map, but outside it is coast.
+    if (stage.collision.inCave(p.x, p.y + 0.8, p.z)) return UNDERGROUND;
     const b = biomeAt(stage.world, p.x, p.z);
-    return b === "caves" ? "coast" : b;
+    return b === UNDERGROUND ? ABOVE_TUNNELS : b;
   }
 
   private pressure(): number {

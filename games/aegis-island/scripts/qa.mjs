@@ -118,7 +118,7 @@ try {
     const colours = await variety();
     d = await diag();
     await shot(`biome-${name}`);
-    check(`${name} renders`, d.game.sys.surroundings.biome === name && d.calls > 40 && colours > 60, { biome: d.game.sys.surroundings.biome, calls: d.calls, triangles: d.triangles, colours });
+    check(`${name} renders`, d.game.biome === name && d.calls > 40 && colours > 60, { biome: d.game.biome, calls: d.calls, triangles: d.triangles, colours });
   }
 
   // The clock: a whole day at the fastest setting, and what night does to the picture.
@@ -442,7 +442,7 @@ try {
     h.step(0.4);
   });
   d = await diag();
-  check("the relay goes down and the alert rises", d.game.sys.scenery.relays.includes("city") && d.game.alert > 1, { relays: d.game.sys.scenery.relays, alert: d.game.alert });
+  check("the relay goes down and the alert rises", d.game.relays.includes("city") && d.game.alert > 1, { relays: d.game.relays, alert: d.game.alert });
 
   // Save, reload, resume.
   const before = await H((h) => {

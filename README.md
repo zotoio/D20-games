@@ -22,9 +22,12 @@ pnpm dev        # http://127.0.0.1:5188, with the multiplayer hub on the same po
 | `pnpm dev` | Flagship dev server and multiplayer hub, loopback only |
 | `pnpm build` | Type-checks and builds the flagship, then copies it to `dist/` for hosting |
 | `pnpm start` | Serves the production build and the hub on http://127.0.0.1:5190 |
+| `pnpm check` | Lint, types, tests and build, the same as CI |
+| `pnpm lint` | Biome's lint rules |
 | `pnpm typecheck` | Every workspace |
-| `pnpm test` | Unit tests: world generation, weather, wildlife, settings, collision, saves, loot, and the multiplayer hub |
+| `pnpm test` | Unit tests: world generation, weather, wildlife, settings, collision, saves, loot, the multiplayer hub, links between content, and the layers of the source tree |
 | `pnpm qa` | Plays the production build in a real browser and writes `games/aegis-island/artifacts/evidence.json` (run `pnpm build` first) |
+| `pnpm new-game <slug> "Title"` | Starts another game from the template |
 
 `pnpm qa` uses Playwright's Chromium. Install it with `pnpm --filter aegis-island exec playwright install chromium`, or point `CHROME_PATH` at an installed Chrome.
 
@@ -76,27 +79,20 @@ Some come out only by day or only by night, and rain changes who is about. Some 
 
 There are 164 settings and 22 rebindable actions over nine pages: difficulty, time and weather, wildlife, graphics, mouse and camera, keys, sound, HUD, and accessibility. Difficulty, time and weather, wildlife and graphics have presets. The page has a search box, a reset for each row and page, and export and import as JSON.
 
-All of them come from one table, `games/aegis-island/src/game/settings.ts`. Add a row there and the default, validation and settings screen follow.
+All of them are rows in `games/aegis-island/src/content/settings/`. Add one there and the default, validation and settings screen follow.
 
 Shared rooms run the difficulty page and the time and weather page at their defaults, so everyone plays by the same rules under the same sky.
 
 ## Layout
 
 ```
-api/ws.mjs              hosted entry point for the multiplayer hub
-packages/core           seeded PRNG, noise, fixed timestep, math
-games/aegis-island
-  design/               game brief
-  src/world             island generation and collision, no rendering
-  src/render            materials, terrain, sky, foliage, models, effects
-  src/game              rules, AI, vehicles, weapons, story, saves, netplay
-  src/ui  src/audio  src/net  src/qa
-  server/               WebSocket hub, message schemas, production server
-  tests/  scripts/      unit tests, browser QA
-  artifacts/            progress notes, QA evidence, captures
+packages/     shared engine pieces and test tools
+games/        one folder per game
+templates/    what `pnpm new-game` copies
+api/          hosted entry point for the multiplayer hub
 ```
 
-To add a game, create `games/<slug>/` with the same script names. To make it the one that ships, change the slug in the root `package.json`.
+[ARCHITECTURE.md](ARCHITECTURE.md) covers the repo and how to add a game. [The game's own page](games/aegis-island/ARCHITECTURE.md) has a recipe for each kind of addition: species, weapons, machines, vehicles, weather, settings, places, screens and systems.
 
 ## Multiplayer
 

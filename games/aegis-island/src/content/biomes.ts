@@ -92,3 +92,7 @@ export type BiomeId = keyof typeof ROWS;
 export const BIOMES: Table<BiomeId, BiomeDef> = table<BiomeId, BiomeDef>(ROWS);
 /** Generated worlds store a biome as its index in this list, so new ones go at the end of the table. */
 export const BIOME_IDS = idsOf(BIOMES);
+
+/** The region inside the tunnels, and the one you are in when standing on the rock above them. */
+export const UNDERGROUND: BiomeId = "caves";
+export const ABOVE_TUNNELS: BiomeId = "coast";

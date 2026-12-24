@@ -54,6 +54,15 @@ describe("save format", () => {
     expect(edit((s) => Object.assign(s, { weatherClock: -5 })).ok).toBe(false);
   });
 
+  it("loads a save written before a weapon or an item existed", () => {
+    const r = edit((s) => {
+      delete s.inventory.ammo.arc;
+      delete s.inventory.upgrades.arc;
+      delete s.inventory.items.shard;
+    });
+    expect(r.ok && r.data.inventory).toEqual(save().inventory);
+  });
+
   it("clamps ammunition to what a weapon can hold", () => {
     const r = edit((s) => (s.inventory.ammo.rifle = { mag: 900, reserve: 900 }));
     expect(r.ok && r.data.inventory.ammo.rifle.mag).toBe(36);

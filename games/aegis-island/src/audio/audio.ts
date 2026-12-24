@@ -1,5 +1,5 @@
 import { clamp, clamp01, damp } from "@demos/core";
-import { BIOMES, type BiomeId } from "../content/biomes.ts";
+import { BIOMES, UNDERGROUND, type BiomeId } from "../content/biomes.ts";
 import type { Settings } from "../content/settings/index.ts";
 import { VEHICLES, type VehicleKind } from "../content/vehicles.ts";
 import { Score } from "./score.ts";
@@ -232,7 +232,7 @@ export class Audio {
     for (const b of BEDS) this.beds.get(b)!.gain.setTargetAtTime(level[b], t, 0.9);
     this.world.frequency.setTargetAtTime(s.submerged ? 420 : s.low ? 3200 : 18000, t, 0.12);
     this.echo.gain.setTargetAtTime(s.under * 0.5, t, 0.3);
-    this.score?.update({ biome: s.under > 0.5 ? "caves" : s.biome, heat: s.heat, alert: s.alert, won: s.won, night: s.night });
+    this.score?.update({ biome: s.under > 0.5 ? UNDERGROUND : s.biome, heat: s.heat, alert: s.alert, won: s.won, night: s.night });
     if (s.low && this.levels.heartbeat) {
       this.heartbeat -= dt;
       if (this.heartbeat <= 0) {

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { lerp } from "@demos/core";
-import type { BiomeId } from "../../content/biomes.ts";
+import { UNDERGROUND, type BiomeId } from "../../content/biomes.ts";
 import type { Settings } from "../../content/settings/index.ts";
 import { speciesOf, type Species } from "../../content/species/index.ts";
 import type { Stage } from "../../render/stage.ts";
@@ -194,13 +194,13 @@ export class Wildlife {
   private site(first: boolean): { p: P3; biome: BiomeId; cave: boolean } | null {
     const w = this.stage.world;
     const p = this.player;
-    if (this.stage.under > 0.25 || (this.stage.biome === "caves" && Math.random() < 0.3)) {
+    if (this.stage.under > 0.25 || (this.stage.biome === UNDERGROUND && Math.random() < 0.3)) {
       const rooms = w.caveNodes.filter((n) => n.r > 0 && Math.hypot(n.x - p.x, n.z - p.z) < 95);
       if (rooms.length) {
         const n = rooms[Math.floor(Math.random() * rooms.length)]!;
         const a = rand(0, 6.28);
         const r = Math.sqrt(Math.random()) * n.r * 0.82;
-        return { p: { x: n.x + Math.cos(a) * r, y: n.floor, z: n.z + Math.sin(a) * r }, biome: "caves", cave: true };
+        return { p: { x: n.x + Math.cos(a) * r, y: n.floor, z: n.z + Math.sin(a) * r }, biome: UNDERGROUND, cave: true };
       }
     }
     if (this.stage.under > 0.6) return null;

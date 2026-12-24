@@ -127,6 +127,11 @@ export class WorldView {
     this.scan(dt);
   }
 
+  /** Once the camera and the sun are where this frame wants them. */
+  cull(): void {
+    this.growths?.cull();
+  }
+
   private air(dt: number): void {
     const { game, stage } = this;
     const { place, state, sys, crew } = game;

@@ -70,7 +70,7 @@ const GROW: Readonly<Record<ScatterKind, Grow>> = {
     cap(-1.8, H * 0.56, -1.3, 2.7);
     return { height: 6, low: 0.35 };
   },
-  fern: (k, d, rng) => {
+  fern: (k, d, rng, lite) => {
     k.of("cloth");
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * TAU + rng.range(-0.2, 0.2);
@@ -79,8 +79,9 @@ const GROW: Readonly<Record<ScatterKind, Grow>> = {
         // A frond is a folded strip that arches and droops.
         const c = mix(d.color, 0x7f9a4a, rng.next() * 0.3);
         let [x0, y0, w0] = [0.04, 0.02, 0.05];
-        for (let s = 1; s <= 5; s++) {
-          const t = s / 5;
+        const joints = lite ? 2 : 5;
+        for (let s = 1; s <= joints; s++) {
+          const t = s / joints;
           const [x1, y1] = [l * t, 0.85 * Math.sin(t * 2.3) * l * 0.72];
           const w1 = 0.24 * Math.sin(Math.min(1, t + 0.12) * Math.PI * 0.93) + 0.012;
           for (const side of [1, -1]) for (const up of [true, false]) {
@@ -93,19 +94,19 @@ const GROW: Readonly<Record<ScatterKind, Grow>> = {
     }
     return { height: 0.7, low: 0.3 };
   },
-  spore: (k, d, rng) => {
+  spore: (k, d, rng, lite) => {
     for (let i = 0; i < 4; i++) {
       const [x, z] = i === 0 ? [0, 0] : [rng.range(-0.9, 0.9), rng.range(-0.9, 0.9)];
       const h = i === 0 ? 2.9 : rng.range(0.7, 1.7);
       const r = h * 0.15;
-      k.of("cloth").pipe([[x, -0.1, z], [x + rng.range(-0.12, 0.12), h * 0.5, z + rng.range(-0.12, 0.12)], [x * 1.1, h, z * 1.1]], h * 0.028, dim(d.color, 0.8), 6);
-      k.of("cloth").ball(r, d.color, [x * 1.1, h, z * 1.1], [1, 1.25, 1], 12);
+      k.of("cloth").pipe([[x, -0.1, z], [x + rng.range(-0.12, 0.12), h * 0.5, z + rng.range(-0.12, 0.12)], [x * 1.1, h, z * 1.1]], h * 0.028, dim(d.color, 0.8), lite ? 3 : 6);
+      k.of("cloth").ball(r, d.color, [x * 1.1, h, z * 1.1], [1, 1.25, 1], lite ? 7 : 12);
       k.of("lit", 1.7);
       for (let j = 0; j < 11; j++) {
         const y = 1 - (j / 10) * 1.7;
         const a = j * 2.4;
         const q = Math.sqrt(Math.max(0, 1 - y * y));
-        k.ball(r * 0.17, d.glow!, [x * 1.1 + Math.cos(a) * q * r, h + y * r * 1.25, z * 1.1 + Math.sin(a) * q * r], undefined, 5);
+        k.ball(r * 0.17, d.glow!, [x * 1.1 + Math.cos(a) * q * r, h + y * r * 1.25, z * 1.1 + Math.sin(a) * q * r], undefined, lite ? 3 : 5);
       }
     }
     return { height: 1.2, low: 0.4 };
@@ -189,10 +190,10 @@ const GROW: Readonly<Record<ScatterKind, Grow>> = {
   },
 };
 
-/** Growths with so many parts that the far ones need a lighter build. */
-export const HAS_LITE: ReadonlySet<ScatterKind> = new Set(["canopy"]);
-
-/** A few versions of one growth, so a field of them does not repeat. The lite ones match them in order and outline. */
+/**
+ * A few versions of one growth, so a field of them does not repeat. The lite ones, for the kinds that have them, match
+ * the full ones in order and outline.
+ */
 export function growthShapes(d: ScatterDef, seed: number, lite = false): THREE.BufferGeometry[] {
   const rng = new SeededRng(seed).fork(d.kind);
   return Array.from({ length: d.kind === "dune" ? 1 : 3 }, () => {

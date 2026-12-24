@@ -68,6 +68,7 @@ export class View {
     const low = game.place.planet !== null && sys.flight.altitude < 260;
     const reach = crew.mode === "foot" ? 60 : crew.mode === "rover" ? 110 : crew.mode === "seat" && low && !ship.landed && !state.docked ? 120 : crew.mode === "eva" ? 70 : ship.def.radius * 1.5;
     stage.light(game, dt, crew.outside ? crew.pos : this.rig.ship.pos, reach, inside, this.effects.flash);
+    this.world.cull();
 
     this.ship.update(dt, this.rig, this.world.map);
     this.foes.update(dt);

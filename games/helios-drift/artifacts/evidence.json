@@ -6,7 +6,7 @@
   "failed": 0,
   "heaviest": {
     "calls": 215,
-    "triangles": 2439071
+    "triangles": 889641
   },
   "checks": [
     {
@@ -37,7 +37,7 @@
     {
       "name": "the mouse steers",
       "pass": true,
-      "detail": "{\"radians\":0.17}"
+      "detail": "{\"radians\":0.18}"
     },
     {
       "name": "sound is running",
@@ -117,7 +117,7 @@
     {
       "name": "the torch lights and the crossing takes time",
       "pass": true,
-      "detail": "{\"to\":\"meridian\",\"along\":0.0020229744579506547,\"asleep\":false,\"halted\":false}"
+      "detail": "{\"to\":\"meridian\",\"along\":0.0020229744460718907,\"asleep\":false,\"halted\":false}"
     },
     {
       "name": "the pilot can walk about while the autopilot flies",
@@ -177,37 +177,37 @@
     {
       "name": "volcanic: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Volcanic forge\",\"gravity\":11.2,\"hazards\":[\"heat\",\"geysers\"],\"growth\":true,\"colours\":449,\"mean\":[142,105,88]}"
+      "detail": "{\"ok\":true,\"biome\":\"Volcanic forge\",\"gravity\":11.2,\"hazards\":[\"heat\",\"geysers\"],\"growth\":true,\"colours\":468,\"mean\":[142,105,87]}"
     },
     {
       "name": "crystal ice moon: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Crystalline ice moon\",\"gravity\":2.6,\"hazards\":[\"cold\"],\"growth\":true,\"colours\":365,\"mean\":[51,49,57]}"
+      "detail": "{\"ok\":true,\"biome\":\"Crystalline ice moon\",\"gravity\":2.6,\"hazards\":[\"cold\"],\"growth\":true,\"colours\":409,\"mean\":[45,43,52]}"
     },
     {
       "name": "jungle: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Bioluminescent jungle\",\"gravity\":8.4,\"hazards\":[\"lightning\"],\"growth\":true,\"colours\":1049,\"mean\":[106,126,112]}"
+      "detail": "{\"ok\":true,\"biome\":\"Bioluminescent jungle\",\"gravity\":8.4,\"hazards\":[\"lightning\"],\"growth\":true,\"colours\":1040,\"mean\":[108,127,113]}"
     },
     {
       "name": "frozen ocean: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Frozen subsurface ocean\",\"gravity\":7.1,\"hazards\":[\"cold\",\"wind\",\"iceLimit\",\"geysers\"],\"growth\":true,\"colours\":437,\"mean\":[131,142,146]}"
+      "detail": "{\"ok\":true,\"biome\":\"Frozen subsurface ocean\",\"gravity\":7.1,\"hazards\":[\"cold\",\"wind\",\"iceLimit\",\"geysers\"],\"growth\":true,\"colours\":456,\"mean\":[132,143,147]}"
     },
     {
       "name": "storm moon: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Gas-giant storm moon\",\"gravity\":5.6,\"hazards\":[\"lightning\",\"wind\"],\"growth\":true,\"colours\":280,\"mean\":[41,29,18]}"
+      "detail": "{\"ok\":true,\"biome\":\"Gas-giant storm moon\",\"gravity\":5.6,\"hazards\":[\"lightning\",\"wind\"],\"growth\":true,\"colours\":282,\"mean\":[38,26,16]}"
     },
     {
       "name": "twilight: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Tidally locked twilight world\",\"gravity\":9.3,\"hazards\":[\"heat\",\"cold\",\"wind\"],\"growth\":true,\"colours\":692,\"mean\":[145,110,114]}"
+      "detail": "{\"ok\":true,\"biome\":\"Tidally locked twilight world\",\"gravity\":9.3,\"hazards\":[\"heat\",\"cold\",\"wind\"],\"growth\":true,\"colours\":687,\"mean\":[145,110,114]}"
     },
     {
       "name": "wasteland: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Radioactive wasteland\",\"gravity\":9.6,\"hazards\":[\"radiation\",\"scramble\"],\"growth\":true,\"colours\":396,\"mean\":[63,56,38]}"
+      "detail": "{\"ok\":true,\"biome\":\"Radioactive wasteland\",\"gravity\":9.6,\"hazards\":[\"radiation\",\"scramble\"],\"growth\":true,\"colours\":387,\"mean\":[62,56,38]}"
     },
     {
       "name": "the ringed giant fills the storm moon's sky",
@@ -222,7 +222,7 @@
     {
       "name": "no two worlds share a palette",
       "pass": true,
-      "detail": "{\"closest\":24}"
+      "detail": "{\"closest\":26}"
     },
     {
       "name": "the Horizon scans from high orbit",
@@ -272,7 +272,7 @@
     {
       "name": "a reload carries on from the same place",
       "pass": true,
-      "detail": "{\"ship\":\"Late Tide\",\"credits\":5153,\"time\":570623.6333337806,\"pos\":[43699,6811,15905]}"
+      "detail": "{\"ship\":\"Late Tide\",\"credits\":5153,\"time\":570623.666667114,\"pos\":[43699,6811,15905]}"
     },
     {
       "name": "a damaged save is refused and says where",

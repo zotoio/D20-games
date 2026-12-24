@@ -1,13 +1,14 @@
 import * as THREE from "three";
+import type { ScatterKind } from "../../content/biomes/index.ts";
 import type { Place } from "../../game/place.ts";
-import { growthShapes, HAS_LITE } from "../../render/models/scatter/index.ts";
+import { growthShapes } from "../../render/models/scatter/index.ts";
 import { cellsAround, type CellRef } from "../../world/scatter.ts";
 import type { Stage } from "../stage.ts";
 
 const NEAR = 2;
 const FAR = 6;
-/** Metres past which a growth with a lighter build uses it. A cell more than looks needed, as rings refill once a cell. */
-const LITE = 260;
+/** Metres past which growths with many parts use their lighter build. */
+const LITE: Partial<Record<ScatterKind, number>> = { canopy: 200, fern: 45, spore: 55 };
 const m = new THREE.Matrix4();
 const q = new THREE.Quaternion();
 const turn = new THREE.Quaternion();
@@ -15,38 +16,66 @@ const up = new THREE.Vector3();
 const p = new THREE.Vector3();
 const s = new THREE.Vector3();
 const Y = new THREE.Vector3(0, 1, 0);
+const frustum = new THREE.Frustum();
+const eye = new THREE.Vector3();
+const focus = new THREE.Vector3();
+const sunward = new THREE.Vector3();
 
-/** Plants, rocks and ruins round the player, one instanced mesh for each shape. */
+/** One version of one growth. The three meshes share its instances out by what each has to be drawn for. */
+interface Shape {
+  /** Every instance in the ring, as metres from its base. */
+  readonly all: Float32Array;
+  count: number;
+  readonly radius: number;
+  /** Close enough to drop a shadow on what the player sees. */
+  readonly caster: THREE.InstancedMesh;
+  readonly plain: THREE.InstancedMesh;
+  readonly lite: THREE.InstancedMesh | null;
+}
+
+interface Row {
+  readonly far: boolean;
+  readonly casts: boolean;
+  readonly lite: number;
+  readonly shapes: readonly Shape[];
+}
+
+/** Plants, rocks and ruins round the player. */
 export class Growths {
   readonly group = new THREE.Group();
   private readonly place: Place;
-  /** By scatter row, then by variation. A row with lighter builds has them after the full ones. */
-  private readonly meshes: THREE.InstancedMesh[][];
-  private readonly rows: readonly { far: boolean }[];
-  /** How many variations each row has, not counting lighter builds. */
-  private readonly kinds: number[] = [];
+  private readonly stage: Stage;
+  private readonly rows: readonly Row[];
+  /** Instances are placed from a spot nearby, as metres from the core would be too coarse. */
+  private readonly base = { near: new THREE.Vector3(), far: new THREE.Vector3() };
   private at = { near: "", far: "" };
 
   constructor(place: Place, stage: Stage) {
     this.place = place;
-    const biome = place.biome!;
-    this.rows = biome.scatter.map((d) => ({ far: d.far ?? false }));
-    this.meshes = biome.scatter.map((d, i) => {
+    this.stage = stage;
+    this.rows = place.biome!.scatter.map((d, i) => {
       const cells = d.far ? (FAR * 2 + 1) ** 2 : (NEAR * 2 + 1) ** 2;
       const room = Math.ceil(d.count * 1.3 * cells);
       const seed = place.planet!.seed + i;
-      const shapes = growthShapes(d, seed);
-      this.kinds.push(shapes.length);
-      if (HAS_LITE.has(d.kind)) shapes.push(...growthShapes(d, seed, true));
-      return shapes.map((g) => {
+      const casts = (d.scale[1] ?? 1) > 0.5;
+      const lite = LITE[d.kind];
+      const light = lite ? growthShapes(d, seed, true) : null;
+      const mesh = (g: THREE.BufferGeometry, shadow: boolean) => {
         const mesh = new THREE.InstancedMesh(g, stage.lib.stone, room);
+        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         mesh.count = 0;
-        mesh.castShadow = (d.scale[1] ?? 1) > 0.5;
+        mesh.castShadow = shadow;
         mesh.receiveShadow = true;
         mesh.frustumCulled = false;
         this.group.add(mesh);
         return mesh;
+      };
+      const shapes = growthShapes(d, seed).map((g, k) => {
+        g.computeBoundingSphere();
+        const ball = g.boundingSphere!;
+        return { all: new Float32Array(room * 16), count: 0, radius: ball.center.length() + ball.radius, caster: mesh(g, true), plain: mesh(g, false), lite: light && mesh(light[k]!, false) };
       });
+      return { far: d.far ?? false, casts, lite: lite ?? Number.POSITIVE_INFINITY, shapes };
     });
   }
 
@@ -80,42 +109,83 @@ export class Growths {
   private fill(cells: readonly CellRef[], far: boolean, eye: THREE.Vector3): void {
     const grove = this.place.grove!;
     const { radius } = grove.planet;
-    // Instances are placed from a spot nearby, as metres from the core would be too coarse.
-    const base = eye.clone().setLength(radius);
-    const n = this.meshes.map((v) => v.map(() => 0));
-    this.meshes.forEach((v, i) => {
-      if (this.rows[i]!.far === far) for (const mesh of v) mesh.position.copy(base);
-    });
+    const base = this.base[far ? "far" : "near"].copy(eye).setLength(radius);
+    for (const row of this.rows)
+      if (row.far === far)
+        for (const shape of row.shapes) {
+          shape.count = 0;
+          for (const mesh of [shape.caster, shape.plain, shape.lite]) mesh?.position.copy(base);
+        }
     for (const c of cells) {
       for (const g of grove.cell(c, far).items) {
+        const { shapes } = this.rows[g.def]!;
+        const shape = shapes[Math.floor(g.turn * 97) % shapes.length]!;
+        if (shape.count * 16 >= shape.all.length) continue;
         up.set(g.up.x, g.up.y, g.up.z);
-        p.set(g.dir.x, g.dir.y, g.dir.z).multiplyScalar(radius + g.h);
-        const row = this.meshes[g.def]!;
-        const kinds = this.kinds[g.def]!;
-        const k = (Math.floor(g.turn * 97) % kinds) + (row.length > kinds && p.distanceTo(eye) > LITE ? kinds : 0);
-        const mesh = row[k]!;
-        const i = n[g.def]![k]!;
-        if (i >= mesh.instanceMatrix.count) continue;
-        n[g.def]![k] = i + 1;
-        p.sub(base);
+        p.set(g.dir.x, g.dir.y, g.dir.z).multiplyScalar(radius + g.h).sub(base);
         q.setFromUnitVectors(Y, up).multiply(turn.setFromAxisAngle(Y, g.turn));
-        mesh.setMatrixAt(i, m.compose(p, q, s.setScalar(g.scale)));
+        m.compose(p, q, s.setScalar(g.scale)).toArray(shape.all, shape.count++ * 16);
       }
     }
-    this.meshes.forEach((v, i) => {
-      if (this.rows[i]!.far !== far) return;
-      v.forEach((mesh, k) => {
-        mesh.count = n[i]![k]!;
-        mesh.visible = mesh.count > 0;
-        mesh.instanceMatrix.needsUpdate = true;
-      });
-    });
+  }
+
+  /** Picks what this frame has to draw: what the camera sees, and what could drop a shadow into the lit box. */
+  cull(): void {
+    if (!this.group.visible) return;
+    const { camera, sun } = this.stage;
+    camera.updateMatrixWorld();
+    // The shadow box is `reach` either side of the line from the ground it covers to the sun, and longer than it is wide.
+    const reach = sun.castShadow ? sun.shadow.camera.right * Math.SQRT2 : -1;
+    const depth = sun.shadow.camera.far / 2;
+    sunward.copy(sun.position).sub(sun.target.position).normalize();
+    for (const far of [false, true]) {
+      const base = this.base[far ? "far" : "near"];
+      frustum.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(new THREE.Matrix4().makeTranslation(base)));
+      eye.copy(camera.position).sub(base);
+      focus.copy(sun.target.position).sub(base);
+      for (const row of this.rows) if (row.far === far) for (const shape of row.shapes) this.sort(row, shape, row.casts ? reach : -1, depth);
+    }
+  }
+
+  private sort(row: Row, shape: Shape, reach: number, depth: number): void {
+    const { all, caster, plain, lite } = shape;
+    const { planes } = frustum;
+    const far = row.lite ** 2;
+    caster.count = plain.count = 0;
+    if (lite) lite.count = 0;
+    for (let i = 0, o = 0; i < shape.count; i++, o += 16) {
+      const [x, y, z] = [all[o + 12]!, all[o + 13]!, all[o + 14]!];
+      const r = shape.radius * Math.hypot(all[o]!, all[o + 1]!, all[o + 2]!);
+      let into: THREE.InstancedMesh | null = null;
+      if (reach > 0) {
+        const [dx, dy, dz] = [x - focus.x, y - focus.y, z - focus.z];
+        const along = dx * sunward.x + dy * sunward.y + dz * sunward.z;
+        if (Math.abs(along) < depth + r && dx * dx + dy * dy + dz * dz - along * along < (reach + r) ** 2) into = caster;
+      }
+      if (!into) {
+        if (planes.some((f) => f.normal.x * x + f.normal.y * y + f.normal.z * z + f.constant < -r)) continue;
+        into = lite && (x - eye.x) ** 2 + (y - eye.y) ** 2 + (z - eye.z) ** 2 > far ? lite : plain;
+      }
+      const to = into.instanceMatrix.array;
+      const at = into.count++ * 16;
+      for (let k = 0; k < 16; k++) to[at + k] = all[o + k]!;
+    }
+    for (const mesh of [caster, plain, lite]) {
+      if (!mesh) continue;
+      mesh.visible = mesh.count > 0;
+      if (!mesh.visible) continue;
+      mesh.instanceMatrix.clearUpdateRanges();
+      mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16);
+      mesh.instanceMatrix.needsUpdate = true;
+    }
   }
 
   dispose(): void {
-    for (const mesh of this.meshes.flat()) {
-      mesh.geometry.dispose();
-      mesh.dispose();
-    }
+    for (const { shapes } of this.rows)
+      for (const { caster, plain, lite } of shapes)
+        for (const mesh of [caster, plain, lite]) {
+          mesh?.geometry.dispose();
+          mesh?.dispose();
+        }
   }
 }

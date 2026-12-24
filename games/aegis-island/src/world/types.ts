@@ -141,6 +141,8 @@ export interface LightSite {
   color: number;
   intensity: number;
   range: number;
+  /** Open flame: the renderer adds fire, sparks and smoke just below the light. */
+  flame?: boolean;
 }
 
 export interface Road {

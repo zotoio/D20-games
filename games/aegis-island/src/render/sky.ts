@@ -56,6 +56,15 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+const DAY_SECONDS = 900;
+const NIGHT_SECONDS = 330;
+
+/** Time of day shared by everyone online, taken from the wall clock. */
+export function sharedTime(now: number): number {
+  const s = (now / 1000) % (DAY_SECONDS + NIGHT_SECONDS);
+  return s < DAY_SECONDS ? 0.25 + (s / DAY_SECONDS) * 0.5 : (0.75 + ((s - DAY_SECONDS) / NIGHT_SECONDS) * 0.5) % 1;
+}
+
 export type Tint = { fog: THREE.Color; density: number; ambient: number };
 
 /** Sun, moon, sky dome, image-based light and fog, all driven by one time-of-day value. */
@@ -135,7 +144,8 @@ export class Sky {
 
   /** `under` is 0 outdoors and 1 deep inside a cave. */
   update(dt: number, tint: Tint, under: number, scene: THREE.Scene): void {
-    this.time = (this.time + dt / 1500) % 1;
+    const daylight = this.time > 0.25 && this.time < 0.75;
+    this.time = (this.time + (dt * 0.5) / (daylight ? DAY_SECONDS : NIGHT_SECONDS)) % 1;
     const a = (this.time - 0.25) * Math.PI * 2;
     this.sunDir.set(Math.cos(a) * 0.92, Math.sin(a) * 0.86 + 0.06, 0.42).normalize();
     const el = this.sunDir.y;
@@ -155,11 +165,11 @@ export class Sky {
     this.lightDir.copy(moonlit ? (u.uMoon!.value as THREE.Vector3) : this.sunDir);
     if (!moonlit && this.lightDir.y < 0.06) this.lightDir.setY(0.06).normalize();
     this.lightColor.copy(moonlit ? new THREE.Color(0.42, 0.56, 0.85) : this.sunColor);
-    const strength = (moonlit ? 0.55 * smoothstep(0.5, 0.9, this.night) : 4.1 * (1 - this.night * 2) * lerp(1, 0.82, low)) * (1 - under);
+    const strength = (moonlit ? 1.7 * smoothstep(0.5, 0.9, this.night) : 4.1 * (1 - this.night * 2) * lerp(1, 0.82, low)) * (1 - under);
     this.light.position.copy(this.lightDir);
     this.light.color.copy(this.lightColor);
     this.light.intensity = Math.max(0, strength);
-    this.hemi.intensity = lerp(lerp(0.14, 0.42, day) * tint.ambient, 1.15, under);
+    this.hemi.intensity = lerp(lerp(0.5, 0.42, day) * tint.ambient, 1.15, under);
     this.hemi.color.copy(this.horizon).lerp(new THREE.Color(1, 1, 1), 0.3).lerp(new THREE.Color(0.32, 0.56, 0.6), under);
 
     this.fog.color.copy(this.horizon).multiplyScalar(0.86).lerp(tint.fog, clamp01(under * 0.97 + (1 - under) * tint.density * 0.12));

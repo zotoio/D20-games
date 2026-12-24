@@ -64,9 +64,13 @@ export function populate(world: World, rng: SeededRng, sites: Sites): void {
       b.add("canvas", Math.cos(a) * 17, -0.1, Math.sin(a) * 17, 3.1, 0.95, 0.95, 0x9a8f74, true, -a + Math.PI / 2);
     }
     const fire = b.at(-1, 2);
-    world.lights.push({ x: fire.x, y: y + 1, z: fire.z, color: 0xff9a4a, intensity: 90, range: 24 });
-    b.add("dark", -1, -0.2, 2, 1.1, 0.4, 1.1, 0x26282b, false, 0.5);
-    b.add("glowWarm", -1, 0.16, 2, 0.6, 0.12, 0.6, 0xffffff, false, 0.9);
+    world.lights.push({ x: fire.x, y: y + 1, z: fire.z, color: 0xff9a4a, intensity: 40, range: 20, flame: true });
+    b.add("dark", -1, -0.25, 2, 1.0, 0.32, 1.0, 0x1b1917, false, 0.5);
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2;
+      b.add("stone", -1 + Math.cos(a) * 0.68, -0.12, 2 + Math.sin(a) * 0.68, 0.36, 0.3 + (i % 3) * 0.05, 0.28, 0x8c877c, false, a * 1.7);
+    }
+    for (let i = 0; i < 3; i++) b.add("canvas", -1, 0.05 + i * 0.09, 2, 0.95, 0.12, 0.13, 0x3a2a1e, false, i * 1.05 + 0.2);
     const s = b.at(6, 3);
     world.spawn = { x: s.x, y, z: s.z, yaw: yawToward(-Math.cos(angles.camp), -Math.sin(angles.camp)) };
     const ines = b.at(2.4, -3.4);

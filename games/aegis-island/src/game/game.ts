@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { FixedLoop, clamp, clamp01, damp, dampAngle, lerp, wrapAngle } from "@demos/core";
 import type { Audio } from "../audio/audio.ts";
 import type { NetClient, Welcome } from "../net/client.ts";
+import { sharedTime } from "../render/sky.ts";
 import type { Stage } from "../render/stage.ts";
 import { biomeAt, terrainHeight, terrainNormal } from "../world/sample.ts";
 import { HALF, SEA_LEVEL, type BiomeId, type EnemyKind, type Landmark } from "../world/types.ts";
@@ -196,6 +197,7 @@ export class Game {
     else {
       this.player.place(w.spawn.x, w.spawn.y, w.spawn.z, w.spawn.yaw);
       this.story.landmarks.add("camp");
+      stage.sky.time = 0.34;
       this.events.radio(this.mode === "story" ? RADIO.start : RADIO.skirmish);
     }
     this.camDist = 7;
@@ -1040,6 +1042,7 @@ export class Game {
     this.stage.showView = p.alive && !this.riding && !p.swimming;
     this.stage.hurt = damp(this.stage.hurt, p.alive ? (p.hp < 30 ? 0.35 : 0) : 0.9, 3, dt);
     this.stage.glitch = damp(this.stage.glitch, p.alive ? 0 : 0.6, 4, dt);
+    if (this.net) this.stage.sky.time = sharedTime(Date.now());
     this.stage.update(paused ? 0 : dt, this.won ? 0 : clamp01(this.story.alert / 5));
     this.sound(dt);
   }

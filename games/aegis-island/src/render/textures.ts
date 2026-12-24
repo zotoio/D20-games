@@ -185,8 +185,8 @@ const SURFACES = {
     o.h = 0.6 + brush * 0.08 - scratch * 0.16 - worn * 0.1;
     mix3(o, [0.62, 0.63, 0.64], [0.47, 0.44, 0.41], clamp01(worn * 0.55));
     shade(o, 0.82 + brush * 0.2 + grime * 0.12);
-    o.rough = clamp01(0.34 + brush * 0.16 + worn * 0.34 - scratch * 0.1);
-    o.metal = clamp01(0.92 - worn * 0.5);
+    o.rough = clamp01(0.34 + brush * 0.16 + worn * 0.16 - scratch * 0.1);
+    o.metal = clamp01(0.92 - worn * 0.14);
   },
   stone(u: number, v: number, o: Texel) {
     const row = Math.floor(v * 4);

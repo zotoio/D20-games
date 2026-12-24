@@ -45,6 +45,7 @@ export class ModelFactory {
   readonly flash = hdr(0xffd9c0, 1.6);
   readonly glow = {
     aegis: hdr(PAL.aegis, 5),
+    core: hdr(PAL.aegis, 1.35),
     calm: hdr(0xffa24a, 2.6),
     hot: hdr(0xfff0dc, 9),
     human: hdr(PAL.human, 3),
@@ -479,7 +480,7 @@ export class ModelFactory {
       k.cyl(0.05, 0.12, 5, D, [0, 10.4, 0]);
     });
     root.add(base);
-    const core = this.mesh("relay-core", this.glow.aegis, (k) => k.cyl(0.26, 0.26, 5.6, 0xffffff, [0, 3.7, 0], undefined, 16).ball(0.16, 0xffffff, [0, 12.9, 0]).cyl(1.24, 1.24, 0.05, 0xffffff, [0, 0.95, 0], undefined, 8), false);
+    const core = this.mesh("relay-core", this.glow.core, (k) => k.cyl(0.26, 0.26, 5.6, 0xffffff, [0, 3.7, 0], undefined, 16).ball(0.16, 0xffffff, [0, 12.9, 0]).cyl(1.24, 1.24, 0.05, 0xffffff, [0, 0.95, 0], undefined, 8), false);
     root.add(core);
     const joints: Rig["joints"] = { core };
     for (let i = 0; i < 3; i++) {
@@ -492,7 +493,7 @@ export class ModelFactory {
     }
     const panel = this.joint(root, 0, 0, 2.25);
     panel.add(this.mesh("relay-panel", this.hard, (k) => k.box(0.9, 1.1, 0.4, D, [0, 0.55, 0], undefined, 0.05).box(1.0, 0.1, 0.62, PAL.bone, [0, 1.14, 0.06], [0.5, 0, 0], 0.03)));
-    panel.add(this.mesh("relay-screen", this.glow.aegis, (k) => k.box(0.8, 0.02, 0.44, 0xffffff, [0, 1.2, 0.085], [0.5, 0, 0], 0.005), false));
+    panel.add(this.mesh("relay-screen", this.glow.core, (k) => k.box(0.8, 0.02, 0.44, 0xffffff, [0, 1.2, 0.085], [0.5, 0, 0], 0.005), false));
     return { root, joints, skin: [], eyes: [core, panel.children[1] as THREE.Mesh] };
   }
 

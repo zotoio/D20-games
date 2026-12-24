@@ -410,7 +410,8 @@ export class Enemy implements Target {
       this.goal = { x: this.memory.x + Math.cos(a) * 9, z: this.memory.z + Math.sin(a) * 9 };
     }
     this.drive(this.goal.x, this.goal.z, lerp(this.def.speed, this.def.run, 0.45), dt);
-    if (Math.hypot(this.goal.x - this.x, this.goal.z - this.z) < 2) this.goal = null;
+    // drive() drops the goal when the way there is blocked.
+    if (this.goal && Math.hypot(this.goal.x - this.x, this.goal.z - this.z) < 2) this.goal = null;
   }
 
   /** Movement while fighting: hold the preferred band, circle, and keep a clear line. */

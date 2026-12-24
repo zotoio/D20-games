@@ -28,6 +28,8 @@ interface Emit {
   cell: number;
   gravity?: number;
   drag?: number;
+  /** Seconds already lived, for effects that should look established at once. */
+  age?: number;
 }
 
 const FX_VERT = /* glsl */ `
@@ -122,7 +124,7 @@ class Particles {
     const i = this.head;
     this.head = (this.head + 1) % this.capacity;
     const o = i * 4;
-    this.attrs[0]!.array.set([e.x, e.y, e.z, this.time.value], o);
+    this.attrs[0]!.array.set([e.x, e.y, e.z, this.time.value - (e.age ?? 0)], o);
     this.attrs[1]!.array.set([e.vx ?? 0, e.vy ?? 0, e.vz ?? 0, e.life], o);
     this.attrs[2]!.array.set([e.color.r, e.color.g, e.color.b, e.alpha ?? 1], o);
     this.attrs[3]!.array.set([e.s0, e.s1, e.gravity ?? 0, e.drag ?? 0], o);
@@ -134,7 +136,6 @@ class Particles {
   flush(): void {
     if (this.dirty1 < 0) return;
     for (const a of this.attrs) {
-      a.clearUpdateRanges();
       a.addUpdateRange(this.dirty0 * 4, (this.dirty1 - this.dirty0 + 1) * 4);
       a.needsUpdate = true;
     }

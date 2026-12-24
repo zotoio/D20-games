@@ -1,0 +1,155 @@
+{
+  "game": "aegis-island",
+  "url": "http://127.0.0.1:5191",
+  "seed": 1977,
+  "renderer": "SwiftShader (software)",
+  "passed": 29,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "new island from a typed seed",
+      "pass": true,
+      "detail": "{\"seed\":1977}"
+    },
+    {
+      "name": "WebGL 2 canvas",
+      "pass": true,
+      "detail": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+    },
+    {
+      "name": "pointer lock engages",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "W walks forward",
+      "pass": true,
+      "detail": "{\"metres\":2.1}"
+    },
+    {
+      "name": "mouse turns the view",
+      "pass": true,
+      "detail": "{\"radians\":0.29}"
+    },
+    {
+      "name": "left click fires",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "audio is running",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "coast renders",
+      "pass": true,
+      "detail": "{\"biome\":\"coast\",\"calls\":252,\"triangles\":506328,\"colours\":486}"
+    },
+    {
+      "name": "city renders",
+      "pass": true,
+      "detail": "{\"biome\":\"city\",\"calls\":462,\"triangles\":621156,\"colours\":387}"
+    },
+    {
+      "name": "rainforest renders",
+      "pass": true,
+      "detail": "{\"biome\":\"rainforest\",\"calls\":136,\"triangles\":605906,\"colours\":322}"
+    },
+    {
+      "name": "caves renders",
+      "pass": true,
+      "detail": "{\"biome\":\"caves\",\"calls\":489,\"triangles\":676930,\"colours\":880}"
+    },
+    {
+      "name": "volcano renders",
+      "pass": true,
+      "detail": "{\"biome\":\"volcano\",\"calls\":261,\"triangles\":512256,\"colours\":355}"
+    },
+    {
+      "name": "E talks to Okafor",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "the briefing sets the objective",
+      "pass": true,
+      "detail": "Sever the Citadel Relay"
+    },
+    {
+      "name": "rover-camp enters, drives, changes camera and exits",
+      "pass": true,
+      "detail": "{\"metres\":32,\"kmh\":66}"
+    },
+    {
+      "name": "skiff-camp enters, drives, changes camera and exits",
+      "pass": true,
+      "detail": "{\"metres\":55,\"kmh\":99}"
+    },
+    {
+      "name": "enemies perceive, fight and can be destroyed",
+      "pass": true,
+      "detail": "{\"kills\":2,\"states\":[\"patrol\",\"suspicious\",\"chase\",\"combat\",\"windup\",\"strike\"]}"
+    },
+    {
+      "name": "I opens the inventory",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "the map sets a waypoint",
+      "pass": true,
+      "detail": "{\"x\":-1024,\"z\":-102.00866242038217}"
+    },
+    {
+      "name": "E starts the breach",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "the relay goes down and the alert rises",
+      "pass": true,
+      "detail": "{\"relays\":[\"city\"],\"alert\":1.4}"
+    },
+    {
+      "name": "a reload resumes the saved run",
+      "pass": true,
+      "detail": "{\"seed\":1977,\"relays\":[\"city\"],\"bytes\":1936}"
+    },
+    {
+      "name": "a tampered save is refused",
+      "pass": true,
+      "detail": "Not a valid Isle of Aegis save (savedAt)."
+    },
+    {
+      "name": "restarting frees GPU memory",
+      "pass": true,
+      "detail": "[[265,33],[266,33],[267,33]]"
+    },
+    {
+      "name": "two clients share an island over WebSocket",
+      "pass": true,
+      "detail": "{\"seeds\":[1977,1977]}"
+    },
+    {
+      "name": "gunfire hurts the other player",
+      "pass": true,
+      "detail": "{\"before\":150,\"after\":67}"
+    },
+    {
+      "name": "driven vehicles are shared",
+      "pass": true,
+      "detail": "{\"seen\":\"rover-camp\"}"
+    },
+    {
+      "name": "losing the server falls back to solo play",
+      "pass": true,
+      "detail": "{\"state\":\"offline\"}"
+    },
+    {
+      "name": "no uncaught console errors",
+      "pass": true,
+      "detail": "[]"
+    }
+  ]
+}

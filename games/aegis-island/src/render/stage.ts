@@ -49,6 +49,8 @@ const TINTS: Record<BiomeId, Tint> = {
 };
 const UNDERGROUND = new THREE.Color(0x0b1a1a);
 
+const FLAME = [new THREE.Color(3.4, 1.0, 0.16), new THREE.Color(4.2, 1.7, 0.35), new THREE.Color(2.2, 0.45, 0.07)] as const;
+
 /** Everything on screen for one island. Building a new island disposes this and makes another. */
 export class Stage {
   readonly scene = new THREE.Scene();
@@ -233,6 +235,7 @@ export class Stage {
   }
 
   private sunTarget = 1;
+  private plumeReady = false;
 
   /** Volcano plume, falling ash, jungle motes and mist, cave dust and the odd wet drip. */
   private ambientEmitters(dt: number, cam: THREE.Vector3): void {
@@ -244,12 +247,25 @@ export class Stage {
     const amb = this.fx.ambient;
     const r = (a: number, b: number) => a + Math.random() * (b - a);
     this.emitClock = 0;
-    if (this.under < 0.8 && Math.random() < 0.32 * scale + 0.1) {
+    for (const f of this.world.lights) {
+      if (!f.flame || Math.hypot(f.x - cam.x, f.z - cam.z) > 110) continue;
+      const y = f.y - 0.75;
+      for (let i = 0; i < 3; i++) this.fx.particle({ x: f.x + r(-0.22, 0.22), y: y + r(0, 0.12), z: f.z + r(-0.22, 0.22), vx: r(-0.15, 0.15), vy: r(0.7, 1.7), vz: r(-0.15, 0.15), life: r(0.35, 0.75), s0: r(0.4, 0.6), s1: 0.08, color: FLAME[i]!, add: 1, alpha: 0.7, cell: CELL_SMOKE, drag: 0.4 });
+      if (Math.random() < 0.25) this.fx.particle({ x: f.x + r(-0.2, 0.2), y: y + 0.4, z: f.z + r(-0.2, 0.2), vx: r(-0.5, 0.5), vy: r(1.2, 2.8), vz: r(-0.5, 0.5), life: r(0.8, 1.8), s0: 0.035, s1: 0.01, color: FLAME[1]!, add: 1, cell: CELL_GLOW, drag: 0.4 });
+      if (Math.random() < 0.18) this.fx.particle({ x: f.x, y: y + 1.1, z: f.z, vx: r(-0.2, 0.2), vy: r(0.9, 1.5), vz: r(-0.2, 0.2), life: r(3, 6), s0: 0.4, s1: 2.2, color: new THREE.Color(0x8a8680).multiplyScalar(0.12 + amb * 0.7), add: 0, alpha: 0.16, cell: CELL_SMOKE, drag: 0.1 });
+    }
+    const rate = 0.32 * scale + 0.1;
+    const smoke = (age: number) => {
       const a = r(0, 6.28);
       const d = r(0, 34);
       const c = new THREE.Color(0x6d615a).multiplyScalar(0.12 + amb * r(0.5, 0.85)).add(new THREE.Color(0.1, 0.022, 0.006));
-      this.fx.particle({ x: v.x + Math.cos(a) * d, y: LAVA_LEVEL + 12, z: v.z + Math.sin(a) * d, vx: r(-1, 1), vy: r(9, 15), vz: r(-1, 1), life: r(20, 30), s0: 24, s1: r(110, 190), color: c, add: 0, alpha: 0.4, cell: CELL_SMOKE, drag: 0.045 });
+      this.fx.particle({ x: v.x + Math.cos(a) * d, y: LAVA_LEVEL + 12, z: v.z + Math.sin(a) * d, vx: r(-1, 1), vy: r(9, 15), vz: r(-1, 1), life: r(20, 30), s0: 24, s1: r(110, 190), color: c, add: 0, alpha: 0.4, cell: CELL_SMOKE, drag: 0.045, age });
+    };
+    if (!this.plumeReady) {
+      this.plumeReady = true;
+      for (let age = 26; age > 0; age -= 0.05 / rate) smoke(age);
     }
+    if (this.under < 0.8 && Math.random() < rate) smoke(0);
     if (vd < 420 && this.under < 0.5) {
       const near = 1 - smoothstep(60, 420, vd);
       if (Math.random() < near * scale) this.fx.particle({ x: cam.x + r(-22, 22), y: cam.y + r(3, 12), z: cam.z + r(-22, 22), vx: r(-0.6, 0.6), vy: r(-1.3, -0.6), vz: r(-0.6, 0.6), life: r(5, 9), s0: 0.05, s1: 0.05, color: new THREE.Color(0xb5aca4).multiplyScalar(0.15 + amb * 0.7), add: 0, alpha: 0.75, cell: CELL_GLOW });

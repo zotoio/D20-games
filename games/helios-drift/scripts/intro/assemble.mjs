@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { CUES, CUTS } from "../../src/content/intro.ts";
 import { FFMPEG, ffmpeg, tmp } from "./lot.mjs";
@@ -33,14 +33,24 @@ await writeFile(list, CUTS.map((c) => `file '${c.id}.mkv'\nduration ${(c.frames 
 const film = path.join(out, `${name}.mp4`);
 const frames = CUES.black / 2;
 const size = rough ? ",scale=960:540:flags=area" : "";
-await ffmpeg(
+const join = (crf) => ffmpeg(
   "-f", "concat", "-safe", "0", "-i", list,
   // Numbered by hand, so that no rounding of times can drop or double a frame.
   "-vf", `setpts=N/60/TB,select='not(mod(n,2))',setpts=N/30/TB${size},format=yuv420p`,
   "-r", "30", "-frames:v", String(frames), "-an",
-  "-c:v", "libx264", "-preset", rough ? "medium" : "slow", "-crf", rough ? "20" : "14", "-tune", "film",
+  "-c:v", "libx264", "-preset", rough ? "medium" : "slower", "-crf", String(crf), "-tune", "film",
   "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", film,
 );
+// As good as it can be in a file the repository takes: under 100 MB.
+let crf = Number(process.argv.find((a) => a.startsWith("--crf="))?.slice(6) ?? (rough ? 20 : 14));
+for (;;) {
+  await join(crf);
+  const mb = (await stat(film)).size / 1e6;
+  console.log(`CRF ${crf}: ${mb.toFixed(1)} MB`);
+  if (mb < 100) break;
+  // Six steps halve the size. Stop short of the guess, so as not to give away more than the file needs.
+  crf += Math.max(0.5, Math.floor(Math.log2(mb / 100) * 6 * 2 * 0.8) / 2);
+}
 const n = count(film);
 if (n !== frames) throw new Error(`the film has ${n} frames, not ${frames}`);
 

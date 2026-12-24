@@ -277,9 +277,13 @@
         body.head.rotation.x += F.head.pitch ?? 0;
         body.torso.rotation.y += (F.head.yaw ?? 0) * 0.3;
       }
+      // The game sets every angle again for each picture, but not the height of the chest.
+      const chest = body.torso.position;
+      chest.rest ??= chest.y;
+      chest.y = chest.rest;
       if (F.breath) {
         const b = Math.sin(F.breath.at);
-        body.torso.position.y += 0.007 * b;
+        chest.y += 0.007 * b;
         body.torso.rotation.x -= 0.022 * b;
         body.arms.forEach(({ shoulder, elbow }, i) => {
           shoulder.rotation.z += (i ? 1 : -1) * 0.035 * (b + 1);

@@ -29,6 +29,8 @@ export class View {
   private waited = 0;
   private frost = 0;
   private hurt = 0;
+  /** The pilot's eyes. The app closes them for a waking. */
+  readonly eyes = { open: 1, blur: 0 };
 
   constructor(game: Game, stage: Stage) {
     this.game = game;
@@ -89,7 +91,7 @@ export class View {
     const suit = (crew.mode === "foot" || crew.mode === "eva") && !this.rig.outsideView;
     const noise = clamp01((1 - sys.scanner.clarity()) * 0.6) * (crew.outside ? 1 : 0.4);
     const asleep = smoothstep(0.55, 1, sys.transit.drowsy) * 0.62;
-    stage.render({ time: state.played, hurt: this.hurt, fade: Math.max(this.cover, fade, asleep), visor: suit ? 1 : 0, static: noise * 0.5, frost: this.frost });
+    stage.render({ time: state.played, hurt: this.hurt, fade: Math.max(this.cover, fade, asleep), visor: suit ? 1 : 0, static: noise * 0.5, frost: this.frost, lids: this.eyes.open, blur: this.eyes.blur });
   }
 
   dispose(): void {

@@ -20,6 +20,7 @@ export const SETTINGS = {
   invert: { kind: "toggle", label: "Invert pitch in flight", def: false },
   master: { kind: "range", label: "Volume", def: 0.8, min: 0, max: 1, step: 0.05, show: pct },
   music: { kind: "range", label: "Music", def: 0.6, min: 0, max: 1, step: 0.05, show: pct },
+  intro: { kind: "toggle", label: "Intro film", def: true, note: "Plays before the menu." },
   hints: { kind: "toggle", label: "Guidance line", def: true, note: "One line at the top saying what to try next." },
 } as const satisfies Record<string, SettingDef>;
 

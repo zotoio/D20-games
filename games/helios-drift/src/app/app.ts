@@ -3,12 +3,15 @@ import { Audio } from "../audio/index.ts";
 import { BODIES } from "../content/bodies.ts";
 import type { Action } from "../content/keys.ts";
 import { DAY } from "../content/rules.ts";
+import { DEFAULTS } from "../content/settings.ts";
 import type { SettingId, Settings } from "../content/settings.ts";
 import { STATIONS } from "../content/stations.ts";
 import { Game } from "../game/game.ts";
 import { parseSave, writeSave } from "../game/save.ts";
 import { newState, type State } from "../game/state.ts";
+import { drift, vistaState } from "../game/vista.ts";
 import { download, el } from "../ui/dom.ts";
+import { Film } from "../ui/film.ts";
 import { Hud } from "../ui/hud/index.ts";
 import { PAGES, type Host, type PageId, type Screen } from "../ui/screens/index.ts";
 import { Hearing } from "../view/hearing.ts";
@@ -20,6 +23,10 @@ import { firstSettings, readCareer, readSettings, writeCareer, writeSettings } f
 
 /** Seconds of watching it happen before the page about losing the ship. */
 const LOST = 2.2;
+const FILM = new URL("../media/intro.webm", import.meta.url).href;
+/** Radians the head turns to follow the mouse on the title page. */
+const GLANCE = { x: 0.07, y: 0.035 };
+const still = matchMedia("(prefers-reduced-motion: reduce)");
 /** Keys that close the page they open. */
 const TOGGLES: Partial<Record<Action, PageId>> = { nav: "nav", cargo: "cargo", scan: "scan" };
 
@@ -47,13 +54,18 @@ export class App implements Host {
   private last = 0;
   private lost = 0;
   private broken = false;
+  /** The opening film, from its first frame until its last note. */
+  film: Film | null = null;
+  private readonly mouse = { x: 0, y: 0 };
+  private readonly glance = { x: 0, y: 0 };
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
     this.ui = ui;
     this.settings = readSettings() ?? firstSettings();
     this.stage = new Stage(canvas, this.settings);
     this.input = new Input(canvas);
-    const asked = Number(new URLSearchParams(location.search).get("seed") ?? Number.NaN);
+    const query = new URLSearchParams(location.search);
+    const asked = Number(query.get("seed") ?? Number.NaN);
     this.suggested = Number.isInteger(asked) && asked >= 0 && asked <= 99999 ? asked : 1 + Math.floor(Math.random() * 99998);
     this.input.onKey = (a, e) => this.key(a, e);
     this.input.onLockLost = () => {
@@ -62,6 +74,8 @@ export class App implements Host {
     this.listen(canvas);
     this.apply();
     this.title();
+    const wanted = query.get("intro") ?? (query.get("qa") === "1" || still.matches || !this.settings.intro ? "0" : "1");
+    if (wanted === "1") this.watch();
     requestAnimationFrame((t) => this.tick(t));
   }
 
@@ -75,8 +89,12 @@ export class App implements Host {
     });
     window.addEventListener("pointerdown", () => this.audio.start());
     window.addEventListener("keydown", () => this.audio.start());
+    window.addEventListener("pointermove", (e) => {
+      this.mouse.x = 1 - (2 * e.clientX) / window.innerWidth;
+      this.mouse.y = 1 - (2 * e.clientY) / window.innerHeight;
+    });
     document.addEventListener("visibilitychange", () => {
-      this.audio.setMuted(document.hidden);
+      this.hush();
       if (!document.hidden) return;
       this.save();
       if (this.playing && !this.page && !this.lost) this.open("pause");
@@ -129,8 +147,13 @@ export class App implements Host {
     this.hud?.root.classList.toggle("behind", this.page.pauses);
     this.ui.append(this.page.root);
     this.page.draw();
-    (this.page.root.querySelector<HTMLElement>(".button.main:not(:disabled)") ?? this.page.root.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true });
+    this.focus();
     if (this.playing) this.play("tick");
+  }
+
+  private focus(): void {
+    const { root } = this.page!;
+    (root.querySelector<HTMLElement>(".button.main:not(:disabled)") ?? root.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true });
   }
 
   private close(): void {
@@ -159,7 +182,7 @@ export class App implements Host {
     this.playing = false;
     const stored = readCareer();
     this.note(stored && "file" in stored ? stored.file.state : null, stored && "file" in stored ? stored.file.saved : 0);
-    this.start(newState(this.suggested), false);
+    this.start(vistaState(this.suggested), false);
     this.open("title");
     const bad = said || (stored && "reason" in stored ? stored.reason : "");
     if (bad) this.game!.say(bad, "warn");
@@ -180,7 +203,6 @@ export class App implements Host {
     const game = new Game(state, this.settings);
     this.game = game;
     this.view = new View(game, this.stage);
-    this.view.rig.orbit = !playing;
     this.hud = new Hud(game, this.stage, this.view);
     this.hud.root.classList.toggle("backdrop", !playing);
     this.ui.prepend(this.hud.root);
@@ -189,6 +211,7 @@ export class App implements Host {
     this.pacer.reset();
     this.size();
     if (!playing) return;
+    this.film?.leave();
     this.input.attach(game.controls);
     game.bus.on("open", (id) => {
       if (id !== "wreck") {
@@ -248,6 +271,54 @@ export class App implements Host {
     this.title();
   }
 
+  // ---- The film ------------------------------------------------------------
+
+  /** Shows the opening film over the title page, which waits behind it with its eyes shut. */
+  watch(): void {
+    this.film?.dispose();
+    this.film = new Film({ src: FILM, volume: this.loud, pressed: () => this.audio.start(), over: () => this.endFilm() });
+    this.ui.append(this.film.root);
+    this.hush();
+    void this.film.play();
+  }
+
+  private endFilm(): void {
+    this.film?.dispose();
+    this.film = null;
+    this.hush();
+  }
+
+  /** How loud the film is: the volume, and the music setting measured from where it starts. */
+  private get loud(): number {
+    return this.settings.master ** 1.5 * Math.min(1, this.settings.music / DEFAULTS.music);
+  }
+
+  private hush(): void {
+    this.audio.setMuted(document.hidden || (this.film?.sounding ?? false));
+  }
+
+  /** Moves the film along and shows the page behind it as the eyes open. Returns true while there is nothing else to draw. */
+  private roll(dt: number): boolean {
+    const { film, view } = this;
+    if (!film || !view) return false;
+    const { sounding } = film;
+    film.update(dt);
+    if (film.sounding !== sounding) this.hush();
+    const { open, blur, menu } = this.film ? film.eyes : { open: 1, blur: 0, menu: 1 };
+    view.eyes.open = open;
+    view.eyes.blur = blur;
+    if (this.page && !this.playing) {
+      const { root } = this.page;
+      root.style.opacity = menu < 1 ? String(menu) : "";
+      const held = menu < 0.5;
+      if (root.inert && !held) {
+        root.inert = false;
+        this.focus();
+      } else root.inert = held;
+    }
+    return this.film !== null && film.covers && view.ready;
+  }
+
   // ---- Settings ------------------------------------------------------------
 
   change<K extends SettingId>(id: K, value: Settings[K]): void {
@@ -259,6 +330,7 @@ export class App implements Host {
   private apply(): void {
     this.input.sensitivity = this.settings.sensitivity;
     this.audio.setLevels(this.settings.master, this.settings.music);
+    this.film?.setVolume(this.loud);
     this.stage.apply(this.settings);
     if (this.game) this.game.settings = this.settings;
   }
@@ -274,9 +346,22 @@ export class App implements Host {
     if (!document.hidden && !this.page && this.pacer.step(dt)) this.size();
   }
 
+  /** On the title page the ship goes round its world by itself, and the head follows the mouse a little. */
+  private look(game: Game, dt: number): void {
+    const { glance, mouse } = this;
+    const k = 1 - Math.exp(-dt * 2.2);
+    glance.x += (mouse.x * GLANCE.x - glance.x) * k;
+    glance.y += (mouse.y * GLANCE.y - glance.y) * k;
+    if (still.matches) glance.x = glance.y = 0;
+    const tall = Math.min(1, Math.max(0, (1.3 - this.stage.camera.aspect) / 0.6));
+    drift(game, still.matches ? 0 : dt, glance, tall);
+  }
+
   frame(dt: number): void {
     const { game, view } = this;
     if (!game || !view || this.broken) return;
+    const covered = this.roll(dt);
+    if (!this.playing) this.look(game, dt);
     const held = !this.playing || (this.page?.pauses ?? false);
     let alpha = 1;
     if (!held) {
@@ -294,7 +379,7 @@ export class App implements Host {
       fade = 1 - Math.max(0, this.lost - 0.4) / (LOST - 0.4);
       if (this.lost <= 0) this.open("wreck");
     } else if (this.pageId === "wreck") fade = 1;
-    view.frame(dt, alpha, fade);
+    if (!covered) view.frame(dt, alpha, fade);
     this.hearing!.update(dt, held);
     this.hud!.update(held ? 0 : dt, this.settings.hints);
   }

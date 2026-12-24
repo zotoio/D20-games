@@ -39,6 +39,7 @@ export class TitleScreen extends Screen {
         file,
         button("Settings", this.go("settings")),
         button("Controls", this.go("keys")),
+        button("Watch the intro", () => this.host.watch()),
         this.said && el("p", { class: "warn", role: "status" }, this.said),
         matchMedia("(hover: none) and (pointer: coarse)").matches && el("p", { class: "warn" }, "This needs a keyboard and a mouse. You can look around here, but not fly."),
       ];

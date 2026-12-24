@@ -24,6 +24,8 @@ export interface Host {
   /** Resolves to a reason when the file was refused. */
   importSave(file: File): Promise<string | null>;
   quit(): void;
+  /** Shows the opening film again. */
+  watch(): void;
 }
 
 /** A page of controls over the game. It is drawn from the state again after anything that changes it. */

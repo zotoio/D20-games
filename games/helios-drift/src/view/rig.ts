@@ -23,8 +23,6 @@ export class Rig {
   chase = false;
   /** A camera placed by a script, and whether it stands inside the ship. While it is set nothing else moves the picture, and the pilot can be seen. */
   free: { pos: THREE.Vector3; quat: THREE.Quaternion; fov: number; inside: boolean } | null = null;
-  /** Circles the ship slowly, for the title page. */
-  orbit = false;
   /** Trauma, 0 to 1. It fades by itself. */
   shake = 0;
   private readonly was = { ship: pose(), eye: pose() };
@@ -33,7 +31,6 @@ export class Rig {
   private fov = 72;
   private readonly trail = new THREE.Vector3();
   private far = 0;
-  private angle = -0.55;
   private readonly now = { ship: pose(), eye: pose() };
 
   constructor(game: Game, stage: Stage) {
@@ -50,7 +47,7 @@ export class Rig {
   }
 
   get outsideView(): boolean {
-    return this.orbit || this.free !== null || (this.chase && this.game.crew.mode !== "walk");
+    return this.free !== null || (this.chase && this.game.crew.mode !== "walk");
   }
 
   /** Whether the picture is taken from inside the ship. */
@@ -78,8 +75,7 @@ export class Rig {
     camera.position.copy(this.eye.pos);
     camera.quaternion.copy(this.eye.quat);
 
-    if (this.orbit) this.circle(dt);
-    else if (this.outsideView) this.follow(dt);
+    if (this.outsideView) this.follow(dt);
     else {
       this.far = 0;
       const walk = crew.mode === "walk" || crew.mode === "foot";
@@ -119,17 +115,6 @@ export class Rig {
     this.fov = camera.fov = fov;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-  }
-
-  private circle(dt: number): void {
-    const { camera } = this.stage;
-    const r = this.game.ship.def.radius;
-    this.angle += dt * 0.045;
-    v.set(Math.sin(this.angle) * 3.1, 0.75, Math.cos(this.angle) * 3.1).multiplyScalar(r).applyQuaternion(this.ship.quat);
-    camera.position.copy(this.ship.pos).add(v);
-    // Looks past the ship, so it sits to one side of the menu.
-    back.crossVectors(v, this.game.up).normalize().multiplyScalar(r * 0.95).add(this.ship.pos);
-    camera.quaternion.setFromRotationMatrix(m.lookAt(camera.position, back, this.game.up));
   }
 
   private follow(dt: number): void {

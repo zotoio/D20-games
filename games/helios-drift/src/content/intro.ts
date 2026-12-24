@@ -123,3 +123,25 @@ export const CUES = {
 } as const;
 
 export const seconds = (frames: number): number => frames / FPS;
+
+/** Waking, in seconds from `CUES.eyes`. 1 is wide open, and 1 is as blurred as eyes get. */
+export const WAKING = {
+  open: [[0, 0], [0.45, 0], [0.95, 0.12], [1.25, 0.03], [1.95, 0.34], [2.3, 0.15], [3.3, 0.82], [4.1, 1]],
+  blur: [[0, 1], [1.95, 1], [2.9, 0.62], [3.4, 0.7], [4.9, 0]],
+  menu: [[0, 0], [3.5, 0], [4.7, 1]],
+} as const satisfies Record<string, readonly (readonly [number, number])[]>;
+/** After a skip the same thing happens this many times faster, from where the lids first move. */
+export const HURRY = 2.8;
+
+const at = (curve: readonly (readonly [number, number])[], t: number): number => {
+  const i = curve.findIndex(([x]) => x > t);
+  if (i === 0) return curve[0]![1];
+  if (i < 0) return curve.at(-1)![1];
+  const [a, from] = curve[i - 1]!;
+  const [b, to] = curve[i]!;
+  const x = (t - a) / (b - a);
+  const s = x * x * (3 - 2 * x);
+  return from * (1 - s) + to * s;
+};
+/** How the eyes and the menu stand, this many seconds after they begin to open. */
+export const waking = (t: number): { open: number; blur: number; menu: number; done: boolean } => ({ open: at(WAKING.open, t), blur: at(WAKING.blur, t), menu: at(WAKING.menu, t), done: t >= WAKING.blur.at(-1)![0] });

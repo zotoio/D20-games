@@ -2,7 +2,7 @@
   "game": "helios-drift",
   "seed": 1977,
   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
-  "passed": 63,
+  "passed": 78,
   "failed": 0,
   "heaviest": {
     "calls": 215,
@@ -16,6 +16,16 @@
     },
     {
       "name": "opens on the title page",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "the menu is a live view from the pilot's seat",
+      "pass": true,
+      "detail": "{\"a\":[-67583,126017,1131],\"b\":[-67583,126017,1184]}"
+    },
+    {
+      "name": "automated runs go straight to the menu",
       "pass": true,
       "detail": ""
     },
@@ -75,6 +85,11 @@
       "detail": "{\"units\":24}"
     },
     {
+      "name": "V shows the pilot from behind on foot, and V again goes back",
+      "pass": true,
+      "detail": "{\"chase\":true,\"visible\":true,\"gap\":4.072558010634497,\"back\":false}"
+    },
+    {
       "name": "walking up the ramp stows the ore",
       "pass": true,
       "detail": "{\"ok\":true,\"cargo\":{\"nickel\":5,\"cryoisotope\":1}}"
@@ -117,7 +132,7 @@
     {
       "name": "the torch lights and the crossing takes time",
       "pass": true,
-      "detail": "{\"to\":\"meridian\",\"along\":0.0020229744460718907,\"asleep\":false,\"halted\":false}"
+      "detail": "{\"to\":\"meridian\",\"along\":0.0020229741669211035,\"asleep\":false,\"halted\":false}"
     },
     {
       "name": "the pilot can walk about while the autopilot flies",
@@ -137,12 +152,12 @@
     {
       "name": "distress stops the ship with something to do",
       "pass": true,
-      "detail": "{\"no\":null,\"now\":\"distress\",\"task\":\"Come within 170 m of the Paper Lantern and hold still. J ignores the call.\",\"foes\":0,\"hulks\":1,\"faults\":[]}"
+      "detail": "{\"no\":null,\"now\":\"distress\",\"task\":\"Come within 170 m of the Honest Margin and hold still. J ignores the call.\",\"foes\":0,\"hulks\":1,\"faults\":[]}"
     },
     {
       "name": "derelict stops the ship with something to do",
       "pass": true,
-      "detail": "{\"no\":null,\"now\":\"derelict\",\"task\":\"The Paper Tide. Fly close, stop, cycle the airlock and cut what you want. Press J to leave.\",\"foes\":0,\"hulks\":1,\"faults\":[]}"
+      "detail": "{\"no\":null,\"now\":\"derelict\",\"task\":\"The Borrowed Harvest. Fly close, stop, cycle the airlock and cut what you want. Press J to leave.\",\"foes\":1,\"hulks\":1,\"faults\":[]}"
     },
     {
       "name": "interdiction stops the ship with something to do",
@@ -152,7 +167,7 @@
     {
       "name": "breach stops the ship with something to do",
       "pass": true,
-      "detail": "{\"no\":null,\"now\":\"breach\",\"task\":\"Unstrap and repair: life support, shields.\",\"foes\":0,\"hulks\":0,\"faults\":[\"life\",\"shields\"]}"
+      "detail": "{\"no\":null,\"now\":\"breach\",\"task\":\"Unstrap and repair: life support, drives.\",\"foes\":0,\"hulks\":0,\"faults\":[\"life\",\"engines\"]}"
     },
     {
       "name": "patrol stops the ship with something to do",
@@ -177,37 +192,37 @@
     {
       "name": "volcanic: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Volcanic forge\",\"gravity\":11.2,\"hazards\":[\"heat\",\"geysers\"],\"growth\":true,\"colours\":468,\"mean\":[142,105,87]}"
+      "detail": "{\"ok\":true,\"biome\":\"Volcanic forge\",\"gravity\":11.2,\"hazards\":[\"heat\",\"geysers\"],\"growth\":true,\"colours\":484,\"mean\":[142,105,87]}"
     },
     {
       "name": "crystal ice moon: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Crystalline ice moon\",\"gravity\":2.6,\"hazards\":[\"cold\"],\"growth\":true,\"colours\":409,\"mean\":[45,43,52]}"
+      "detail": "{\"ok\":true,\"biome\":\"Crystalline ice moon\",\"gravity\":2.6,\"hazards\":[\"cold\"],\"growth\":true,\"colours\":421,\"mean\":[47,45,53]}"
     },
     {
       "name": "jungle: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Bioluminescent jungle\",\"gravity\":8.4,\"hazards\":[\"lightning\"],\"growth\":true,\"colours\":1040,\"mean\":[108,127,113]}"
+      "detail": "{\"ok\":true,\"biome\":\"Bioluminescent jungle\",\"gravity\":8.4,\"hazards\":[\"lightning\"],\"growth\":true,\"colours\":1026,\"mean\":[106,125,111]}"
     },
     {
       "name": "frozen ocean: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Frozen subsurface ocean\",\"gravity\":7.1,\"hazards\":[\"cold\",\"wind\",\"iceLimit\",\"geysers\"],\"growth\":true,\"colours\":456,\"mean\":[132,143,147]}"
+      "detail": "{\"ok\":true,\"biome\":\"Frozen subsurface ocean\",\"gravity\":7.1,\"hazards\":[\"cold\",\"wind\",\"iceLimit\",\"geysers\"],\"growth\":true,\"colours\":387,\"mean\":[133,144,148]}"
     },
     {
       "name": "storm moon: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Gas-giant storm moon\",\"gravity\":5.6,\"hazards\":[\"lightning\",\"wind\"],\"growth\":true,\"colours\":282,\"mean\":[38,26,16]}"
+      "detail": "{\"ok\":true,\"biome\":\"Gas-giant storm moon\",\"gravity\":5.6,\"hazards\":[\"lightning\",\"wind\"],\"growth\":true,\"colours\":233,\"mean\":[40,27,16]}"
     },
     {
       "name": "twilight: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Tidally locked twilight world\",\"gravity\":9.3,\"hazards\":[\"heat\",\"cold\",\"wind\"],\"growth\":true,\"colours\":687,\"mean\":[145,110,114]}"
+      "detail": "{\"ok\":true,\"biome\":\"Tidally locked twilight world\",\"gravity\":9.3,\"hazards\":[\"heat\",\"cold\",\"wind\"],\"growth\":true,\"colours\":657,\"mean\":[146,110,113]}"
     },
     {
       "name": "wasteland: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Radioactive wasteland\",\"gravity\":9.6,\"hazards\":[\"radiation\",\"scramble\"],\"growth\":true,\"colours\":387,\"mean\":[62,56,38]}"
+      "detail": "{\"ok\":true,\"biome\":\"Radioactive wasteland\",\"gravity\":9.6,\"hazards\":[\"radiation\",\"scramble\"],\"growth\":true,\"colours\":360,\"mean\":[65,57,39]}"
     },
     {
       "name": "the ringed giant fills the storm moon's sky",
@@ -272,7 +287,7 @@
     {
       "name": "a reload carries on from the same place",
       "pass": true,
-      "detail": "{\"ship\":\"Late Tide\",\"credits\":5153,\"time\":570623.666667114,\"pos\":[43699,6811,15905]}"
+      "detail": "{\"ship\":\"Late Tide\",\"credits\":5153,\"time\":570624.4500004472,\"pos\":[43699,6811,15905]}"
     },
     {
       "name": "a damaged save is refused and says where",
@@ -287,7 +302,7 @@
     {
       "name": "settings apply and are kept",
       "pass": true,
-      "detail": "{\"quality\":\"medium\",\"fov\":72,\"bloom\":1,\"shake\":1,\"flashes\":true,\"sensitivity\":1,\"invert\":true,\"master\":0.8,\"music\":0.6,\"hints\":true}"
+      "detail": "{\"quality\":\"medium\",\"fov\":72,\"bloom\":1,\"shake\":1,\"flashes\":true,\"sensitivity\":1,\"invert\":true,\"master\":0.8,\"music\":0.6,\"intro\":true,\"hints\":true}"
     },
     {
       "name": "losing the ship is seen before it is explained",
@@ -302,7 +317,7 @@
     {
       "name": "careers can be left and resumed without leaking graphics memory",
       "pass": true,
-      "detail": "{\"a\":{\"geometries\":59,\"textures\":29},\"b\":{\"geometries\":59,\"textures\":29}}"
+      "detail": "{\"a\":{\"geometries\":58,\"textures\":29},\"b\":{\"geometries\":58,\"textures\":29}}"
     },
     {
       "name": "every page fits 390 by 844",
@@ -316,6 +331,66 @@
     },
     {
       "name": "every page fits 1920 by 1080",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "plays with sound over a menu that cannot be touched yet",
+      "pass": true,
+      "detail": "{\"phase\":\"playing\",\"covers\":true,\"inert\":true,\"volume\":0.7155417527999328,\"muted\":false,\"length\":82.274,\"size\":[1280,720]}"
+    },
+    {
+      "name": "is as long as its cue sheet",
+      "pass": true,
+      "detail": "{\"phase\":\"playing\",\"covers\":true,\"inert\":true,\"volume\":0.7155417527999328,\"muted\":false,\"length\":82.274,\"size\":[1280,720]}"
+    },
+    {
+      "name": "the title gives way to opening eyes",
+      "pass": true,
+      "detail": "{\"open\":0.06397109790391846,\"blur\":1}"
+    },
+    {
+      "name": "ends wide awake at the menu",
+      "pass": true,
+      "detail": "{\"page\":\"title\",\"inert\":false,\"opacity\":\"\",\"open\":1,\"blur\":0,\"focus\":\"New career\"}"
+    },
+    {
+      "name": "can be watched again from the menu, and Space skips it",
+      "pass": true,
+      "detail": "{\"page\":\"title\",\"inert\":false,\"opacity\":\"\",\"open\":1,\"blur\":0,\"focus\":\"New career\"}"
+    },
+    {
+      "name": "a career starts normally after it",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "no errors in the page while it plays",
+      "pass": true,
+      "detail": "http://127.0.0.1:5203/assets/intro-DFBobMYi.webm net::ERR_ABORTED | http://127.0.0.1:5203/assets/intro-DFBobMYi.webm net::ERR_ABORTED"
+    },
+    {
+      "name": "asks for a press where sound needs one",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "begins with sound on that press",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Esc skips to the menu",
+      "pass": true,
+      "detail": "{\"page\":\"title\",\"inert\":false,\"opacity\":\"\",\"open\":1,\"blur\":0,\"focus\":\"New career\"}"
+    },
+    {
+      "name": "so does the button",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a film that will not load leaves the menu",
       "pass": true,
       "detail": ""
     },

@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { CUES, FPS } from "../src/content/intro.ts";
 import { hooks, launch, open, ready, serve } from "./lib.mjs";
 
 /**
@@ -58,6 +59,12 @@ try {
     check("WebGL 2 canvas", /WebGL 2/.test(d.webgl), d.webgl);
     check("opens on the title page", d.page === "title" && (await page.title()) === "Helios Drift");
     await page.waitForFunction(() => window.__GAME_TEST_HOOKS__.app.view.ready, null, { timeout: 60_000 });
+    const view = () => H((h) => ({ ...h.getDiagnostics().game, at: h.app.game.ship.pos.toArray().map(Math.round), eyes: { ...h.app.view.eyes }, film: h.app.film !== null }));
+    const a = await view();
+    await page.waitForTimeout(1500);
+    const b = await view();
+    check("the menu is a live view from the pilot's seat", a.mode === "seat" && !a.docked && String(a.at) !== String(b.at) && b.eyes.open === 1, { a: a.at, b: b.at });
+    check("automated runs go straight to the menu", !a.film);
     await shot("title");
     await click("New career");
     d = await diag();
@@ -162,6 +169,22 @@ try {
       h.step(1.6);
     });
     await shot("ping");
+    await page.keyboard.press("v");
+    const seen = await H((h) => {
+      const { controls, crew } = h.app.game;
+      const { pilot, rig } = h.app.view;
+      controls.press("forward");
+      h.step(0.8);
+      controls.lift("forward");
+      return { chase: rig.chase, visible: pilot.group.visible, gap: h.app.stage.camera.position.distanceTo(crew.pos) };
+    });
+    await shot("pilot");
+    await page.keyboard.press("v");
+    const back = await H((h) => {
+      h.step(1 / 60);
+      return h.app.view.pilot.group.visible;
+    });
+    check("V shows the pilot from behind on foot, and V again goes back", seen.chase && seen.visible && seen.gap > 2 && !back, { ...seen, back });
     const stowed = await H((h) => {
       const g = h.app.game;
       const r = g.ship.hull.ramp;
@@ -710,6 +733,86 @@ try {
       }
       check(`every page fits ${w} by ${hgt}`, bad.length === 0, bad.join(", "));
     }
+  });
+
+  await section("the opening film", async () => {
+    const film = (p, fn, arg) => p.evaluate(`(${fn})(window.__GAME_TEST_HOOKS__.app, ${JSON.stringify(arg ?? null)})`);
+    const playing = (p) => p.waitForFunction(() => window.__GAME_TEST_HOOKS__.app.film?.video.currentTime > 0.3, null, { timeout: 60_000 });
+    const over = (p) => p.waitForFunction(() => !window.__GAME_TEST_HOOKS__.app.film, null, { timeout: 60_000 });
+    const menu = (p) => film(p, (app) => ({ page: app.pageId, inert: app.page.root.inert, opacity: app.page.root.style.opacity, open: app.view.eyes.open, blur: app.view.eyes.blur, focus: document.activeElement?.textContent }));
+    const awake = (m) => m.page === "title" && !m.inert && m.opacity === "" && m.open === 1 && m.blur === 0 && m.focus === "New career";
+    const opened = `${url}&intro=1`;
+
+    // The browser allows sound, so it plays by itself.
+    const one = await open(browser, opened);
+    await playing(one.page);
+    const seen = await film(one.page, (app) => ({ phase: app.film.phase, covers: app.film.covers, inert: app.page.root.inert, volume: app.film.video.volume, muted: app.film.video.muted, length: app.film.video.duration, size: [app.film.video.videoWidth, app.film.video.videoHeight] }));
+    check("plays with sound over a menu that cannot be touched yet", seen.phase === "playing" && seen.covers && seen.inert && seen.volume > 0 && !seen.muted, seen);
+    check("is as long as its cue sheet", Math.abs(seen.length - CUES.end / FPS) < 1 && seen.size[1] >= 720, seen);
+    // To the last beats, so the title and the waking happen by themselves.
+    const seek = (t) => one.page.evaluate((t) => new Promise((r) => {
+      const { video } = window.__GAME_TEST_HOOKS__.app.film;
+      video.addEventListener("seeked", () => r(), { once: true });
+      video.currentTime = t;
+    }), t);
+    await seek(CUES.title / FPS + 0.6);
+    await one.page.waitForFunction(() => !document.querySelector(".film .card").hidden, null, { timeout: 20_000 });
+    await one.page.screenshot({ path: path.join(shots, "intro-title.jpg"), type: "jpeg", quality: 80 });
+    await seek(CUES.eyes / FPS - 0.2);
+    const lids = await one.page.waitForFunction(() => {
+      const { film, view } = window.__GAME_TEST_HOOKS__.app;
+      return film && !film.covers && view.eyes.open > 0.05 && view.eyes.open < 0.95 && view.eyes.blur > 0.2 ? { ...view.eyes } : false;
+    }, null, { timeout: 40_000 }).then((h) => h.jsonValue());
+    await one.page.screenshot({ path: path.join(shots, "intro-eyes.jpg"), type: "jpeg", quality: 80 });
+    check("the title gives way to opening eyes", lids.open > 0, lids);
+    await seek(CUES.end / FPS - 0.2).catch(() => undefined);
+    await over(one.page);
+    let m = await menu(one.page);
+    check("ends wide awake at the menu", awake(m), m);
+    await one.page.getByRole("button", { name: "Watch the intro" }).click();
+    await playing(one.page);
+    await one.page.keyboard.press("Space");
+    await over(one.page);
+    m = await menu(one.page);
+    check("can be watched again from the menu, and Space skips it", awake(m), m);
+    await one.page.getByRole("button", { name: "New career" }).click();
+    check("a career starts normally after it", await film(one.page, (app) => app.pageId === null && app.game.state.played === 0 && app.view.eyes.open === 1));
+    check("no errors in the page while it plays", one.errors.every((e) => /intro.*ERR_ABORTED/.test(e)), one.errors.join(" | "));
+    await one.ctx.close();
+
+    // A browser that wants a press before any sound, as most do.
+    const strict = await launch(["--autoplay-policy=user-gesture-required"]);
+    try {
+      const two = await open(strict, opened);
+      const begin = two.page.getByRole("button", { name: "Begin" });
+      await begin.waitFor({ timeout: 60_000 });
+      await two.page.screenshot({ path: path.join(shots, "intro-gate.jpg"), type: "jpeg", quality: 80 });
+      check("asks for a press where sound needs one", await film(two.page, (app) => app.film.phase === "gate" && app.film.video.paused));
+      await begin.click();
+      await playing(two.page);
+      check("begins with sound on that press", await film(two.page, (app) => app.film.phase === "playing" && !app.film.video.muted && app.film.video.volume > 0));
+      await two.page.keyboard.press("Escape");
+      await over(two.page);
+      m = await menu(two.page);
+      check("Esc skips to the menu", awake(m), m);
+      await two.page.evaluate(() => window.__GAME_TEST_HOOKS__.app.watch());
+      await two.page.getByRole("button", { name: /Skip intro/ }).click();
+      await over(two.page);
+      check("so does the button", awake(await menu(two.page)));
+      await two.ctx.close();
+    } finally {
+      await strict.close();
+    }
+
+    // The film never arrives.
+    const ctx3 = await browser.newContext({ viewport: { width: 960, height: 540 } });
+    const page3 = await ctx3.newPage();
+    await page3.route(/intro.*\.webm/, (r) => r.abort());
+    await page3.goto(opened);
+    await ready(page3);
+    await over(page3);
+    check("a film that will not load leaves the menu", awake(await menu(page3)));
+    await ctx3.close();
   });
 
   check("no console errors", errors.length === 0, errors.slice(0, 5).join(" | "));

@@ -6,10 +6,10 @@ import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 
 const Grade = {
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uHurt: { value: 0 }, uFade: { value: 0 }, uVisor: { value: 0 }, uStatic: { value: 0 }, uFrost: { value: 0 }, uAspect: { value: 1.7 } },
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uHurt: { value: 0 }, uFade: { value: 0 }, uVisor: { value: 0 }, uStatic: { value: 0 }, uFrost: { value: 0 }, uAspect: { value: 1.7 }, uLids: { value: 1 }, uBlur: { value: 0 } },
   vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse; uniform float uTime; uniform float uHurt; uniform float uFade; uniform float uVisor; uniform float uStatic; uniform float uFrost; uniform float uAspect;
+    uniform sampler2D tDiffuse; uniform float uTime; uniform float uHurt; uniform float uFade; uniform float uVisor; uniform float uStatic; uniform float uFrost; uniform float uAspect; uniform float uLids; uniform float uBlur;
     varying vec2 vUv;
     float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main() {
@@ -19,6 +19,16 @@ const Grade = {
       uv.x += uStatic * (h(vec2(floor(vUv.y * 120.0), floor(uTime * 20.0))) - 0.5) * 0.02;
       vec2 ca = c * r2 * (0.004 + uHurt * 0.03 + uStatic * 0.03 + uFrost * 0.03);
       vec3 col = vec3(texture2D(tDiffuse, uv + ca).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - ca).b);
+      if (uBlur > 0.001) {
+        // Eyes that have not found their focus: a wide soft disc, and the two of them not quite together.
+        vec3 sum = vec3(0.0);
+        for (int i = 0; i < 28; i++) {
+          float a = float(i) * 2.39996;
+          vec2 o = vec2(cos(a) / uAspect, sin(a)) * sqrt((float(i) + 0.5) / 28.0) * uBlur * 0.055;
+          sum += texture2D(tDiffuse, uv + o + vec2(i % 2 == 0 ? 0.016 : -0.016, 0.0) * uBlur).rgb;
+        }
+        col = mix(col, sum / 28.0, smoothstep(0.0, 0.12, uBlur));
+      }
       float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
       // Cool shadows, warm highlights, a gentle contrast curve.
       col += mix(vec3(-0.006, 0.001, 0.010), vec3(0.012, 0.004, -0.012), smoothstep(0.08, 0.8, l));
@@ -33,6 +43,17 @@ const Grade = {
       col = mix(col, vec3(0.55, 0.05, 0.03) * (0.4 + l), uHurt * smoothstep(0.2, 0.75, edge) * 0.8);
       col = mix(col, vec3(0.72, 0.82, 0.88), uFrost * smoothstep(0.15, 0.7, edge + (h(floor(vUv * 90.0)) - 0.5) * 0.1) * 0.8);
       col += (h(vUv * 917.0 + fract(uTime) * 13.0) - 0.5) * (0.018 + uStatic * 0.3);
+      if (uLids < 0.999) {
+        vec2 e = c * 2.0;
+        float open = uLids * 2.1;
+        float top = open * (1.12 - 0.5 * e.x * e.x);
+        float low = -open * (0.92 - 0.42 * e.x * e.x);
+        float soft = 0.05 + 0.2 * uLids;
+        float seen = smoothstep(top + soft, top - soft, e.y) * smoothstep(low - soft, low + soft, e.y) * smoothstep(0.0, 0.03, uLids);
+        // Light comes warm through the edge of a lid.
+        float edge = seen * (1.0 - seen) * 4.0;
+        col = col * seen + vec3(0.16, 0.035, 0.012) * edge * smoothstep(0.0, 0.2, uLids) * (0.25 + l);
+      }
       gl_FragColor = vec4(col * (1.0 - uFade), 1.0);
     }`,
 };
@@ -45,6 +66,9 @@ export interface PostState {
   visor: number;
   static: number;
   frost: number;
+  /** How far the eyes are open, 1 for all the way, and how out of focus. */
+  lids: number;
+  blur: number;
 }
 
 /** The scene, bloom, tone mapping, then a grade on the finished picture. */
@@ -84,6 +108,8 @@ export class Post {
     u.uVisor!.value = s.visor;
     u.uStatic!.value = s.static;
     u.uFrost!.value = s.frost;
+    u.uLids!.value = s.lids;
+    u.uBlur!.value = s.blur;
     this.composer.render();
   }
 

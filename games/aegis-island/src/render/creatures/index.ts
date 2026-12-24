@@ -1,8 +1,8 @@
 import * as THREE from "three";
-import type { Pattern, Plan } from "../content/species/index.ts";
-import type { Genome } from "../world/breeding.ts";
-import { grow, type Carcass } from "./flesh.ts";
-import { patch, shared, type MaterialLibrary } from "./materials.ts";
+import type { Pattern, Plan } from "../../content/species/index.ts";
+import type { Genome } from "../../world/breeding.ts";
+import { grow, type Carcass } from "./plans/index.ts";
+import { patch, shared, type MaterialLibrary } from "../materials.ts";
 
 const CAP = 24;
 /** Built meshes kept ready. Past this, the ones unused for longest are thrown away. */

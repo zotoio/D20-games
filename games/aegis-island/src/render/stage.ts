@@ -8,7 +8,7 @@ import { biomeAt, terrainHeight } from "../world/sample.ts";
 import { SEA_LEVEL, type World } from "../world/types.ts";
 import { Climate } from "../world/weather.ts";
 import { Ambience } from "./ambience.ts";
-import { CreatureMeshes } from "./creatures.ts";
+import { CreatureMeshes } from "./creatures/index.ts";
 import { Foliage, type FoliageQuality } from "./foliage.ts";
 import { Fx } from "./fx.ts";
 import { MaterialLibrary, patch, shared } from "./materials.ts";

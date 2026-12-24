@@ -5,6 +5,8 @@ import type { Library } from "./materials.ts";
 
 /** How a far world is drawn before anybody gets near it. */
 export interface Orb {
+  /** It has moons, and fills their skies. */
+  looms: boolean;
   tint: number;
   second: number;
   /** 0 a rocky ball with patches, 1 bands. */
@@ -120,6 +122,8 @@ export class Sky {
   }
 
   add(id: string, o: Orb): void {
+    // Drawn over the daylight that hides stars and small worlds, so only haze dims it.
+    const { looms } = o;
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         tNoise: { value: this.noise },
@@ -131,26 +135,34 @@ export class Sky {
         uB: { value: new THREE.Color(o.second) },
         uShape: { value: new THREE.Vector3(o.bands, o.ring, o.air) },
         uPhase: { value: 0 },
-        uSunColor: shared.uSunColor,
+        ...shared,
       },
-      // Blended, but not marked transparent: that would draw it after the ship and over it.
+      defines: looms ? { LOOMS: "" } : {},
+      transparent: looms,
+      // The quad's axes are left-handed as seen from the eye.
+      side: THREE.DoubleSide,
+      // The small ones are blended but not marked transparent, which would draw them after the ship and over it.
       blending: THREE.CustomBlending,
       blendSrc: THREE.SrcAlphaFactor,
       blendDst: THREE.OneMinusSrcAlphaFactor,
-      depthTest: false,
+      depthTest: looms,
       depthWrite: false,
       vertexShader: /* glsl */ `
-        uniform vec3 uDir; uniform vec2 uSize; varying vec2 vQ; varying vec3 vU; varying vec3 vR;
+        uniform vec3 uDir; uniform vec2 uSize; varying vec2 vQ; varying vec3 vU; varying vec3 vR; varying vec3 vP;
         void main() {
           vR = normalize(cross(abs(uDir.y) > 0.99 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0), uDir));
           vU = cross(uDir, vR);
           vQ = position.xy * uSize.y;
           vec3 p = uDir + (vR * vQ.x + vU * vQ.y) * tan(uSize.x);
+          vP = p;
           gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * p * 10.0, 1.0);
+          #ifdef LOOMS
+            gl_Position.z = gl_Position.w * 0.999999;
+          #endif
         }`,
       fragmentShader: /* glsl */ `
-        uniform sampler2D tNoise; uniform vec3 uDir; uniform vec2 uSize; uniform vec3 uLight; uniform vec3 uA; uniform vec3 uB; uniform vec3 uShape; uniform float uPhase; uniform vec3 uSunColor;
-        varying vec2 vQ; varying vec3 vU; varying vec3 vR;
+        uniform sampler2D tNoise; uniform vec3 uDir; uniform vec2 uSize; uniform vec3 uLight; uniform vec3 uA; uniform vec3 uB; uniform vec3 uShape; uniform float uPhase; uniform vec3 uSunColor; uniform float uR; uniform float uAirH; uniform vec3 uAirS;
+        varying vec2 vQ; varying vec3 vU; varying vec3 vR; varying vec3 vP;
         const vec3 AX = vec3(0.32, 0.92, 0.22);
         void main() {
           float r2 = dot(vQ, vQ);
@@ -197,13 +209,23 @@ export class Sky {
               o.a = ring.a + o.a * (1.0 - ring.a);
             }
           }
+          #ifdef LOOMS
+            if (uR > 0.0) {
+              float r = length(cameraPosition);
+              float thick = (1.0 - exp(-uAirS.g * uAirH * 6.0)) * exp(-max(r - uR, 0.0) / (uAirH * 1.5));
+              float high = dot(normalize(vP), cameraPosition / r);
+              o.a *= mix(1.0, 0.72 * smoothstep(-0.02, 0.45, high), thick);
+              o.rgb *= 1.0 + 0.5 * thick;
+            }
+          #endif
           if (o.a < 0.003) discard;
           gl_FragColor = o;
         }`,
     });
     const m = new THREE.Mesh(this.quad, mat);
     m.frustumCulled = false;
-    m.renderOrder = DEEP + 2;
+    // Just after the sky shell, before the clouds.
+    m.renderOrder = looms ? 5.2 : DEEP + 2;
     this.group.add(m);
     this.orbs.set(id, m);
   }

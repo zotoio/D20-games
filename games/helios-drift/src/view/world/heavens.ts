@@ -25,7 +25,8 @@ export class Heavens {
       const giant = b.kind === "giant";
       const biome = b.biome ? BIOMES[b.biome] : null;
       const second = giant ? 0x6e4a34 : biome!.ground.low;
-      this.sky.add(id, { tint: b.tint, second, bands: giant ? 1 : 0, ring: giant ? 2.35 : 0, air: giant ? 0.5 : Math.min(1, biome!.air.density) });
+      const looms = BODY_IDS.some((o) => BODIES[o].parent === id);
+      this.sky.add(id, { looms, tint: b.tint, second, bands: giant ? 1 : 0, ring: giant ? 2.35 : 0, air: giant ? 0.5 : Math.min(1, biome!.air.density) });
     }
     stage.scene.add(this.sky.group);
   }
@@ -47,7 +48,8 @@ export class Heavens {
       dir.normalize().applyAxisAngle(Y, -sky.yaw);
       light.set(-p.x, -p.y, -p.z).normalize().applyAxisAngle(Y, -sky.yaw);
       // Eyes and lenses make bright things larger, and this makes them larger still, keeping their order.
-      sky.place(id, dir, 1.3 * ((b.realRadius * 1000) / far) ** 0.6, light, id !== place.body);
+      const near = place.body && BODIES[place.body].parent === id ? 1.7 : 1;
+      sky.place(id, dir, near * 1.3 * ((b.realRadius * 1000) / far) ** 0.6, light, id !== place.body);
     }
     sky.update(this.stage.pixelRatio);
   }

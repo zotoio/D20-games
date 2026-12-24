@@ -74,7 +74,7 @@ export class Camera extends System {
   }
 
   private rideFov(v: Vehicle): number {
-    return this.game.settings.fov + (this.rush(v) * 12 + (v.boosting ? 5 : 0)) * this.game.settings.fovKick;
+    return this.game.settings.fov + (this.rush(v) * 13 + (v.boosting ? 9.5 : 0)) * this.game.settings.fovKick;
   }
 
   private seat(v: Vehicle): { fov: number; roll: number } {
@@ -91,7 +91,7 @@ export class Camera extends System {
     const pivot = new THREE.Vector3(base.x, base.y + v.def.chase.up, base.z);
     const pitch = clamp(p.pitch, PITCH_DOWN, PITCH_UP);
     const back = new THREE.Vector3(Math.sin(p.yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(p.yaw) * Math.cos(pitch));
-    const want = v.def.chase.back * settings.chaseDistance + rush * 1.6;
+    const want = v.def.chase.back * settings.chaseDistance + rush * 1.6 + (v.boosting ? 0.85 : 0);
     const hit = stage.collision.raycast(pivot.x, pivot.y, pivot.z, back.x, back.y, back.z, want + 0.5);
     const room = hit ? Math.max(1.6, hit.t - 0.45) : want;
     this.distance = room < this.distance ? room : damp(this.distance, room, 4, dt);

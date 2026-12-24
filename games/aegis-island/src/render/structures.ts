@@ -1,13 +1,19 @@
 import * as THREE from "three";
-import { Noise2D, hash2, smoothstep } from "@demos/core";
+import { Noise2D, clamp01, hash2, smoothstep } from "@demos/core";
 import { caveSample } from "../world/sample.ts";
 import type { BoxMaterial, World } from "../world/types.ts";
 import { Kit } from "./kit.ts";
 import { patch, triplanar, type MaterialLibrary } from "./materials.ts";
 import { PAL } from "./palette.ts";
 
+/**
+ * AAA recessed glazed sci-fi facade:
+ * - Architectural mullions, horizontal spandrel slabs & recessed reveal shadows
+ * - Faux interior floor/blind/room lighting depth
+ * - Grazing-angle Fresnel sky reflection on glass panes
+ */
 const FACADE = /* glsl */ `
-float facadeLit = 0.0; float facadeGlass = 0.0; vec3 facadeCol = vec3(0.0);
+float facadeLit = 0.0; float facadeGlass = 0.0; vec3 facadeCol = vec3(0.0); vec3 facadeRefl = vec3(0.0);
 {
   vec3 an = abs(normalize(vTNor));
   if (an.y < 0.5) {
@@ -15,25 +21,37 @@ float facadeLit = 0.0; float facadeGlass = 0.0; vec3 facadeCol = vec3(0.0);
     vec2 cell = vec2(hc / 2.3, vTPos.y / 3.4);
     vec2 id = floor(cell); vec2 f = fract(cell);
     float aa = fwidth(cell.x) + fwidth(cell.y);
-    float win = smoothstep(0.1 - aa, 0.1 + aa, f.x) * smoothstep(0.9 + aa, 0.9 - aa, f.x) * smoothstep(0.22 - aa, 0.22 + aa, f.y) * smoothstep(0.86 + aa, 0.86 - aa, f.y);
-    float mull = smoothstep(0.035 + aa, 0.035, abs(f.x - 0.5));
-    win *= 1.0 - mull * 0.9;
-    facadeGlass = win * smoothstep(1.4, 0.4, aa);
+    float win = smoothstep(0.11 - aa, 0.11 + aa, f.x) * smoothstep(0.89 + aa, 0.89 - aa, f.x) * smoothstep(0.2 - aa, 0.2 + aa, f.y) * smoothstep(0.86 + aa, 0.86 - aa, f.y);
+    float mullV = smoothstep(0.032 + aa, 0.032, abs(f.x - 0.5));
+    float mullH = smoothstep(0.025 + aa, 0.025, abs(f.y - 0.56));
+    float reveal = (1.0 - win) * smoothstep(0.18, 0.11, min(min(f.x, 1.0 - f.x), min(f.y - 0.09, 0.94 - f.y)));
+    win *= (1.0 - mullV * 0.92) * (1.0 - mullH * 0.55);
+    facadeGlass = win * smoothstep(1.5, 0.35, aa);
     float r = h21(id + floor(vRnd * 97.0));
     float band = h21(vec2(id.y, floor(vRnd * 31.0)));
-    float on = step(0.74 - band * 0.34, r);
-    facadeCol = mix(vec3(1.0, 0.68, 0.38), vec3(0.62, 0.86, 1.0), step(0.86, r));
-    facadeCol = mix(facadeCol, vec3(1.0, 0.16, 0.08), step(0.972, h21(id * 1.7 + 3.0)));
-    facadeLit = facadeGlass * on * (0.35 + 0.65 * h21(id + 5.0)) * (0.72 + 0.28 * f.y);
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.022, 0.03, 0.036), facadeGlass);
-    diffuseColor.rgb *= 1.0 - 0.25 * smoothstep(0.16, 0.0, f.y) * (1.0 - facadeGlass);
+    float on = step(0.7 - band * 0.36, r);
+    // Faux interior blinds & floor depth gradient.
+    float blinds = 0.72 + 0.28 * step(0.45, fract(f.y * 9.0 + r * 3.0));
+    float roomDepth = mix(0.45, 1.08, smoothstep(0.2, 0.86, f.y)) * blinds;
+    facadeCol = mix(vec3(1.0, 0.72, 0.42), vec3(0.56, 0.88, 1.0), step(0.82, r));
+    facadeCol = mix(facadeCol, vec3(1.0, 0.2, 0.1), step(0.955, h21(id * 1.7 + 3.0)));
+    facadeLit = facadeGlass * on * (0.38 + 0.62 * h21(id + 5.0)) * roomDepth;
+    // Grazing Fresnel reflection of live sky zenith/horizon on glass.
+    vec3 fView = normalize(cameraPosition - vWPos);
+    vec3 wNor = normalize(vTNor);
+    float fFres = pow(1.0 - clamp(abs(dot(wNor, fView)), 0.0, 1.0), 3.4);
+    facadeRefl = mix(uSkyHorizon, uSkyZenith, 0.45) * (0.14 + fFres * 0.82) * facadeGlass * (1.0 - uUnder);
+    // Recessed concrete reveal shadow + dark tinted structural glazing.
+    diffuseColor.rgb *= 1.0 - reveal * 0.36;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.018, 0.028, 0.036) + facadeRefl * 0.35, facadeGlass);
+    diffuseColor.rgb *= 1.0 - 0.28 * smoothstep(0.18, 0.0, f.y) * (1.0 - facadeGlass);
   }
 }`;
 
 const HAZARD = /* glsl */ `
 {
   float st = step(0.5, fract((vTPos.x + vTPos.y + vTPos.z) * 0.9));
-  diffuseColor.rgb = mix(vec3(0.03), vec3(0.72, 0.36, 0.05), st) * (0.55 + 0.6 * triAlb.a);
+  diffuseColor.rgb = mix(vec3(0.03), vec3(0.75, 0.38, 0.05), st) * (0.55 + 0.6 * triAlb.a);
 }`;
 
 function glowMaterial(color: number, strength: number, key: string, pulse: number, mains = false): THREE.MeshBasicMaterial {
@@ -48,34 +66,37 @@ function glowMaterial(color: number, strength: number, key: string, pulse: numbe
   });
 }
 
-/** Every static box on the island, one instanced draw per surface type. */
+/** Every static box on the island, one instanced draw per surface type, plus sculpted boulders. */
 export class Structures {
   readonly group = new THREE.Group();
+  readonly counts: { boxes: number; rocks: number };
+  private readonly rockGroup: THREE.Group;
   private readonly materials: THREE.Material[] = [];
 
   constructor(world: World, lib: MaterialLibrary) {
+    this.counts = { boxes: world.boxes.length, rocks: world.rocks.length };
     const std = () => new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1 });
     const concrete = lib.pair("concrete");
     const metal = lib.pair("metal");
     const mats: Record<BoxMaterial, THREE.Material> = {
       concrete: triplanar(std(), "concrete", { pair: concrete, tile: 0.16, boxWear: 0.55, metal: "metalnessFactor = 0.0;" }),
-      dark: triplanar(std(), "dark", { pair: metal, tile: 0.3, boxWear: 1.1, bump: 0.7, rough: "roughnessFactor = clamp(roughnessFactor * 1.3 + 0.12, 0.0, 1.0);", metal: "metalnessFactor *= 0.55;" }),
+      dark: triplanar(std(), "dark", { pair: metal, tile: 0.3, boxWear: 1.15, bump: 0.78, rough: "roughnessFactor = clamp(roughnessFactor * 1.25 + 0.1, 0.0, 1.0);", metal: "metalnessFactor *= 0.62;" }),
       facade: triplanar(std(), "facade", {
         pair: concrete,
         tile: 0.16,
-        boxWear: 0.3,
+        boxWear: 0.34,
         color: FACADE,
-        rough: "roughnessFactor = mix(roughnessFactor, 0.06 + 0.1 * triAlb.a, facadeGlass);",
-        metal: "metalnessFactor = facadeGlass * 0.35;",
-        emissive: "totalEmissiveRadiance += facadeCol * facadeLit * mix(0.28, 1.7, uNight) * mains();",
+        rough: "roughnessFactor = mix(roughnessFactor, 0.045 + 0.08 * triAlb.a, facadeGlass);",
+        metal: "metalnessFactor = facadeGlass * 0.45;",
+        emissive: "totalEmissiveRadiance += facadeCol * facadeLit * mix(0.32, 1.85, uNight) * mains() + facadeRefl * 0.22;",
       }),
-      metal: triplanar(std(), "metal", { pair: metal, tile: 0.34, boxWear: 0.8, rough: "roughnessFactor = clamp(roughnessFactor + 0.1, 0.0, 1.0);", metal: "metalnessFactor *= 0.6;" }),
-      stone: triplanar(std(), "stone", { pair: lib.pair("stone"), tile: 0.22, boxWear: 0.35, bump: 1.3, metal: "metalnessFactor = 0.0;" }),
-      hazard: triplanar(std(), "hazard", { pair: metal, tile: 0.4, boxWear: 0.7, color: HAZARD, metal: "metalnessFactor = 0.1;" }),
+      metal: triplanar(std(), "metal", { pair: metal, tile: 0.34, boxWear: 0.85, rough: "roughnessFactor = clamp(roughnessFactor + 0.08, 0.0, 1.0);", metal: "metalnessFactor *= 0.68;" }),
+      stone: triplanar(std(), "stone", { pair: lib.pair("stone"), tile: 0.22, boxWear: 0.38, bump: 1.35, metal: "metalnessFactor = 0.0;" }),
+      hazard: triplanar(std(), "hazard", { pair: metal, tile: 0.4, boxWear: 0.72, color: HAZARD, metal: "metalnessFactor = 0.12;" }),
       canvas: triplanar(std(), "canvas", { pair: lib.pair("sand"), tile: 0.9, bump: 0.35, boxWear: 0.2, color: "diffuseColor.rgb *= 1.5;", metal: "metalnessFactor = 0.0;" }),
-      glow: glowMaterial(PAL.aegis, 3.4, "aegis", 0.35),
-      glowWarm: glowMaterial(0xffb066, 3.2, "warm", 0.06, true),
-      glowCool: glowMaterial(PAL.human, 2.4, "cool", 0.15),
+      glow: glowMaterial(PAL.aegis, 3.6, "aegis", 0.35),
+      glowWarm: glowMaterial(0xffb46a, 3.4, "warm", 0.06, true),
+      glowCool: glowMaterial(PAL.human, 2.7, "cool", 0.15),
     };
     this.materials.push(...Object.values(mats));
     const geo = new THREE.BoxGeometry(1, 1, 1);
@@ -101,20 +122,26 @@ export class Structures {
       mesh.computeBoundingSphere();
       this.group.add(mesh);
     }
-    this.group.add(this.rocks(world, lib));
+    this.rockGroup = this.rocks(world, lib);
+    this.group.add(this.rockGroup);
+  }
+
+  /** Hides surface boulders while deep inside caves so they cost zero draw/vertex work underground. */
+  setDeep(deep: boolean): void {
+    this.rockGroup.visible = !deep;
   }
 
   private rocks(world: World, lib: MaterialLibrary): THREE.Group {
     const group = new THREE.Group();
     const noise = new Noise2D(99);
     const shapes = [0, 1, 2].map((v) => {
-      const g = new THREE.IcosahedronGeometry(1, 3);
+      const g = new THREE.IcosahedronGeometry(1, 2);
       const p = g.attributes.position!;
       for (let i = 0; i < p.count; i++) {
         const x = p.getX(i);
         const y = p.getY(i);
         const z = p.getZ(i);
-        const n = noise.get(x * 1.1 + v * 9, z * 1.1 + y * 0.8) * 0.28 + noise.ridged(x * 1.7 + y, z * 1.7 + v * 5, 2) * 0.24;
+        const n = noise.get(x * 1.1 + v * 9, z * 1.1 + y * 0.8) * 0.28 + noise.ridged(x * 1.7 + y, z * 1.7 + v * 5, 2) * 0.26;
         const flat = Math.min(1, 0.82 / Math.max(0.2, Math.abs(y * 0.9 + x * 0.3)));
         const k = (0.78 + n) * (0.85 + 0.15 * flat);
         p.setXYZ(i, x * k * 1.12, y * k * 0.78, z * k);
@@ -123,13 +150,13 @@ export class Structures {
       return g;
     });
     const mats = [
-      triplanar(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), "rock-basalt", { pair: lib.pair("basalt"), tile: 0.3, space: "world", bump: 1.2 }),
+      triplanar(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), "rock-basalt", { pair: lib.pair("basalt"), tile: 0.3, space: "world", bump: 1.25 }),
       triplanar(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), "rock-moss", {
         pair: lib.pair("basalt"),
         tile: 0.3,
         space: "world",
-        bump: 1.2,
-        color: "float mo = smoothstep(0.35, 0.85, normalize(vTNor).y + (triAlb.a - 0.5) * 0.8); diffuseColor.rgb = mix(diffuseColor.rgb * 1.7, vec3(0.1, 0.14, 0.045) * (0.6 + triAlb.a), mo * 0.8);",
+        bump: 1.25,
+        color: "float mo = smoothstep(0.32, 0.84, normalize(vTNor).y + (triAlb.a - 0.5) * 0.82); diffuseColor.rgb = mix(diffuseColor.rgb * 1.7, vec3(0.095, 0.155, 0.045) * (0.6 + triAlb.a), mo * 0.84);",
       }),
     ];
     this.materials.push(...mats);
@@ -163,15 +190,21 @@ export class Structures {
   }
 }
 
-/** Cave interior: surface nets over the analytic cave field, plus crystals and stalactites. */
+/** Cave interior: surface nets over the analytic cave field, crystals, stalactites, and perimeter stalagmites. */
 export class CaveMesh {
   readonly group = new THREE.Group();
+  readonly counts = { crystals: 0, stalactites: 0, stalagmites: 0 };
   private readonly disposables: { dispose(): void }[] = [];
 
   constructor(world: World, lib: MaterialLibrary) {
     const shell = this.shell(world, lib);
-    this.group.add(shell);
-    this.group.add(this.crystals(world), this.stalactites(world, lib));
+    const crys = this.crystals(world);
+    const tites = this.stalactites(world, lib);
+    const mites = this.stalagmites(world, lib);
+    this.counts.crystals = world.crystals.length;
+    this.counts.stalactites = tites.count;
+    this.counts.stalagmites = mites.count;
+    this.group.add(shell, crys, tites, mites);
   }
 
   private shell(world: World, lib: MaterialLibrary): THREE.Mesh {
@@ -282,22 +315,24 @@ export class CaveMesh {
     g.computeBoundingSphere();
     const mat = triplanar(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide }), "cave", {
       pair: lib.pair("basalt"),
-      tile: 0.17,
+      tile: 0.14,
       space: "world",
-      bump: 1.5,
+      bump: 1.45,
       pars: "varying float vSky; uniform sampler2D tNoise;",
       color: /* glsl */ `
         vec3 cn = normalize(vTNor);
-        float strata = texture2D(tNoise, vec2(vWPos.y * 0.09, (vWPos.x + vWPos.z) * 0.006)).g;
-        diffuseColor.rgb *= mix(vec3(1.15, 1.2, 1.35), vec3(1.9, 1.55, 1.25), smoothstep(0.4, 0.65, strata));
-        vec2 vuv = vWPos.xz * 0.021 + vWPos.y * 0.017;
+        float strata = texture2D(tNoise, vec2(vWPos.y * 0.085, (vWPos.x + vWPos.z) * 0.008)).g;
+        float dampBand = smoothstep(0.35, 0.72, texture2D(tNoise, vWPos.xz * 0.015).r) * (0.4 + 0.6 * abs(cn.y));
+        // Soft natural cavern strata without harsh seam artifacts.
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.11, 0.13, 0.15) * (0.7 + 0.5 * strata), 0.36);
+        diffuseColor.rgb *= mix(vec3(1.05, 1.15, 1.3), vec3(1.65, 1.38, 1.15), smoothstep(0.36, 0.68, strata));
+        vec2 vuv = vWPos.xz * 0.022 + vWPos.y * 0.016;
         float veinA = texture2D(tNoise, vuv).r;
-        // Dividing by the gradient turns the noise level set into a line of constant width.
         vec2 vg = vec2(texture2D(tNoise, vuv + vec2(0.006, 0.0)).r, texture2D(tNoise, vuv + vec2(0.0, 0.006)).r) - veinA;
         float veinD = abs(veinA - 0.5) / max(length(vg) / 0.29, 0.02);
-        float vein = smoothstep(0.17, 0.02, veinD + (triAlb.a - 0.5) * 0.09) * smoothstep(0.5, 0.62, texture2D(tNoise, vWPos.zx * 0.011 + vWPos.y * 0.01).g);`,
-      rough: "roughnessFactor = mix(roughnessFactor * 0.8, 0.2, smoothstep(0.55, 0.72, strata) * 0.6);",
-      emissive: "totalEmissiveRadiance += vec3(0.06, 0.85, 0.72) * vein * (0.75 + 0.35 * sin(uTime * 1.3 + vWPos.x * 0.2)) * 1.5;",
+        float vein = smoothstep(0.16, 0.02, veinD + (triAlb.a - 0.5) * 0.08) * smoothstep(0.48, 0.62, texture2D(tNoise, vWPos.zx * 0.012 + vWPos.y * 0.01).g);`,
+      rough: "roughnessFactor = mix(roughnessFactor * 0.78, 0.16, clamp(smoothstep(0.54, 0.74, strata) * 0.55 + dampBand * 0.35, 0.0, 1.0));",
+      emissive: "totalEmissiveRadiance += vec3(0.08, 0.88, 0.78) * vein * (0.78 + 0.32 * sin(uTime * 1.4 + vWPos.x * 0.2)) * 1.65;",
       extra: (s) => {
         s.uniforms.tNoise = { value: lib.noise };
         s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aSky; varying float vSky;").replace("#include <fog_vertex>", "#include <fog_vertex>");
@@ -323,24 +358,26 @@ export class CaveMesh {
   }
 
   private crystals(world: World): THREE.InstancedMesh {
+    // Multi-tier 11-prism quartz crystal cluster with faceted tips.
     const kit = new Kit();
-    for (let i = 0; i < 7; i++) {
-      const a = i * 2.4;
-      const h = i === 0 ? 2.4 : 0.9 + ((i * 53) % 10) * 0.12;
-      const r = i === 0 ? 0.3 : 0.15 + (i % 3) * 0.045;
-      const tilt = i === 0 ? 0.06 : 0.42 + (i % 3) * 0.14;
-      const g = new THREE.CylinderGeometry(r * 0.82, r, h, 6).translate(0, h / 2, 0);
-      const tip = new THREE.ConeGeometry(r * 0.82, r * 1.9, 6).translate(0, h + r * 0.95, 0);
+    for (let i = 0; i < 11; i++) {
+      const a = i * 2.39996;
+      const h = i === 0 ? 2.6 : i < 5 ? 1.15 + ((i * 53) % 10) * 0.13 : 0.48 + ((i * 37) % 7) * 0.09;
+      const r = i === 0 ? 0.32 : i < 5 ? 0.15 + (i % 3) * 0.045 : 0.09 + (i % 2) * 0.035;
+      const tilt = i === 0 ? 0.05 : i < 5 ? 0.36 + (i % 3) * 0.14 : 0.62 + (i % 3) * 0.16;
+      const g = new THREE.CylinderGeometry(r * 0.8, r, h, 6).translate(0, h / 2, 0);
+      const tip = new THREE.ConeGeometry(r * 0.8, r * 2.1, 6).translate(0, h + r * 1.05, 0);
       const rot: [number, number, number] = [Math.sin(a) * tilt, a, -Math.cos(a) * tilt];
-      const p: [number, number, number] = i === 0 ? [0, -0.2, 0] : [Math.cos(a) * 0.28, -0.15, Math.sin(a) * 0.28];
+      const rad = i === 0 ? 0 : i < 5 ? 0.28 : 0.44;
+      const p: [number, number, number] = [Math.cos(a) * rad, -0.18, Math.sin(a) * rad];
       kit.add(g, 0xffffff, p, rot).add(tip, 0xffffff, p, rot);
     }
     const geo = kit.build();
-    const mat = patch(new THREE.MeshStandardMaterial({ roughness: 0.12, metalness: 0.1 }), "crystal", (s) => {
+    const mat = patch(new THREE.MeshStandardMaterial({ roughness: 0.09, metalness: 0.16 }), "crystal", (s) => {
       s.fragmentShader = s.fragmentShader.replace(
         "#include <emissivemap_fragment>",
-        `float fr = pow(1.0 - max(dot(normalize(vNormal), normalize(vViewPosition)), 0.0), 2.0);
-         totalEmissiveRadiance += diffuseColor.rgb * (0.35 + fr * 1.9) * (0.85 + 0.15 * sin(uTime * 0.9 + vWPos.x)) * 1.5;`,
+        `float fr = pow(1.0 - max(dot(normalize(vNormal), normalize(vViewPosition)), 0.0), 1.9);
+         totalEmissiveRadiance += diffuseColor.rgb * (0.42 + fr * 2.2) * (0.85 + 0.15 * sin(uTime * 1.0 + vWPos.x * 0.3)) * 1.65;`,
       );
     });
     const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, world.crystals.length));
@@ -349,7 +386,7 @@ export class CaveMesh {
     world.crystals.forEach((c, i) => {
       m.compose(new THREE.Vector3(c.x, c.y, c.z), new THREE.Quaternion().setFromAxisAngle(up, c.rot), new THREE.Vector3(c.s, c.s, c.s));
       mesh.setMatrixAt(i, m);
-      mesh.setColorAt(i, new THREE.Color(c.kind ? PAL.violet : 0x35c9d6));
+      mesh.setColorAt(i, new THREE.Color(c.kind ? PAL.violet : 0x35d6e0));
     });
     mesh.computeBoundingSphere();
     this.disposables.push(geo, mat, mesh);
@@ -357,7 +394,7 @@ export class CaveMesh {
   }
 
   private stalactites(world: World, lib: MaterialLibrary): THREE.InstancedMesh {
-    const geo = new THREE.ConeGeometry(0.5, 3.4, 7, 4).rotateX(Math.PI);
+    const geo = new THREE.ConeGeometry(0.48, 3.6, 8, 5).rotateX(Math.PI);
     const p = geo.attributes.position!;
     for (let i = 0; i < p.count; i++) {
       const k = 1 + 0.35 * (hash2(Math.round(p.getX(i) * 40), Math.round(p.getY(i) * 40), 3 + Math.round(p.getZ(i) * 40)) - 0.5);
@@ -368,18 +405,74 @@ export class CaveMesh {
     const spots: THREE.Matrix4[] = [];
     const cs = { sd: 0, floor: 0, ceil: 0 };
     world.caveNodes.forEach((n, ni) => {
-      for (let i = 0; i < n.r * 2.4; i++) {
+      for (let i = 0; i < n.r * 3.6; i++) {
         const a = hash2(i, ni, 7) * Math.PI * 2;
-        const r = n.r * Math.sqrt(hash2(i, ni, 8)) * 0.95;
+        const r = n.r * Math.sqrt(hash2(i, ni, 8)) * 0.96;
         const x = n.x + Math.cos(a) * r;
         const z = n.z + Math.sin(a) * r;
         caveSample(world, x, z, cs);
-        if (cs.sd > -2) continue;
-        const s = 0.5 + hash2(i, ni, 9) * 1.1;
-        spots.push(new THREE.Matrix4().compose(new THREE.Vector3(x, cs.ceil - s * 0.7, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a), new THREE.Vector3(s, s * (0.8 + hash2(i, ni, 10)), s)));
+        if (cs.sd > -1.6) continue;
+        const s = 0.45 + hash2(i, ni, 9) * 1.25;
+        spots.push(new THREE.Matrix4().compose(new THREE.Vector3(x, cs.ceil - s * 0.65, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a), new THREE.Vector3(s, s * (0.8 + hash2(i, ni, 10)), s)));
+      }
+    });
+    // Also line tunnel ceilings with hanging stalactites!
+    world.caveEdges.forEach((e, ei) => {
+      const a = world.caveNodes[e.a]!;
+      const b = world.caveNodes[e.b]!;
+      const len = Math.hypot(b.x - a.x, b.z - a.z);
+      for (let d = 9; d < len - 9; d += 6.5) {
+        for (const side of [-1, 1]) {
+          const x = a.x + ((b.x - a.x) * d) / len + ((-(b.z - a.z)) / len) * side * (e.r * 0.52);
+          const z = a.z + ((b.z - a.z) * d) / len + ((b.x - a.x) / len) * side * (e.r * 0.52);
+          caveSample(world, x, z, cs);
+          if (cs.sd > -1.8) continue;
+          const s = 0.35 + hash2(Math.round(d), ei * 3 + side, 17) * 0.7;
+          spots.push(new THREE.Matrix4().compose(new THREE.Vector3(x, cs.ceil - s * 0.45, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), d), new THREE.Vector3(s, s * 0.9, s)));
+        }
       }
     });
     const mat = triplanar(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), "stalactite", { pair: lib.pair("basalt"), tile: 0.3, space: "world", color: "diffuseColor.rgb *= vec3(1.5, 1.4, 1.35);", extra: (s) => maskSun(s, "0.0") });
+    const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, spots.length));
+    spots.forEach((m, i) => mesh.setMatrixAt(i, m));
+    mesh.computeBoundingSphere();
+    this.disposables.push(geo, mat, mesh);
+    return mesh;
+  }
+
+  /** Floor-rising stalagmites placed strictly along cavern walls so central walk/drive paths remain clear. */
+  private stalagmites(world: World, lib: MaterialLibrary): THREE.InstancedMesh {
+    const geo = new THREE.ConeGeometry(0.56, 3.1, 8, 5).translate(0, 1.35, 0);
+    const p = geo.attributes.position!;
+    for (let i = 0; i < p.count; i++) {
+      const k = 1 + 0.34 * (hash2(Math.round(p.getX(i) * 40), Math.round(p.getY(i) * 40), 19 + Math.round(p.getZ(i) * 40)) - 0.5);
+      p.setX(i, p.getX(i) * k);
+      p.setZ(i, p.getZ(i) * k);
+    }
+    geo.computeVertexNormals();
+    const spots: THREE.Matrix4[] = [];
+    const cs = { sd: 0, floor: 0, ceil: 0 };
+    const clearOfTunnels = (x: number, z: number) =>
+      world.caveEdges.every((e) => {
+        const na = world.caveNodes[e.a]!;
+        const nb = world.caveNodes[e.b]!;
+        const l = Math.hypot(nb.x - na.x, nb.z - na.z);
+        const t = clamp01(((x - na.x) * (nb.x - na.x) + (z - na.z) * (nb.z - na.z)) / (l * l));
+        return Math.hypot(x - na.x - (nb.x - na.x) * t, z - na.z - (nb.z - na.z) * t) > e.r + 1.2;
+      });
+    world.caveNodes.forEach((n, ni) => {
+      for (let i = 0; i < n.r * 3.0; i++) {
+        const a = hash2(i, ni, 31) * Math.PI * 2;
+        const r = n.r * (0.76 + hash2(i, ni, 32) * 0.2);
+        const x = n.x + Math.cos(a) * r;
+        const z = n.z + Math.sin(a) * r;
+        caveSample(world, x, z, cs);
+        if (cs.sd > -0.6 || cs.sd < -3.6 || !clearOfTunnels(x, z)) continue;
+        const s = 0.45 + hash2(i, ni, 33) * 1.1;
+        spots.push(new THREE.Matrix4().compose(new THREE.Vector3(x, cs.floor - 0.15, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a), new THREE.Vector3(s, s * (0.75 + hash2(i, ni, 34) * 0.85), s)));
+      }
+    });
+    const mat = triplanar(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), "stalagmite", { pair: lib.pair("basalt"), tile: 0.3, space: "world", color: "diffuseColor.rgb *= vec3(1.4, 1.38, 1.44);", extra: (s) => maskSun(s, "0.0") });
     const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, spots.length));
     spots.forEach((m, i) => mesh.setMatrixAt(i, m));
     mesh.computeBoundingSphere();

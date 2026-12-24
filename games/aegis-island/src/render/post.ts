@@ -34,11 +34,11 @@ const Grade = {
       float r2 = dot(c, c);
       vec2 ca = c * r2 * (0.006 * uFringe + uHurt * 0.03 + uGlitch * 0.05);
       vec3 col = vec3(texture2D(tDiffuse, uv + ca).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - ca).b);
-      // Split tone: cool shadows, warm highlights, then a gentle contrast curve.
+      // Split tone: cool shadows, warm highlights, calibrated filmic S-curve.
       float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      col = mix(vec3(l), col, 0.96 * uSat);
-      col += mix(vec3(-0.008, 0.002, 0.012), vec3(0.014, 0.004, -0.014), smoothstep(0.1, 0.8, l));
-      col = mix(col, col * col * (3.0 - 2.0 * col), 0.1);
+      col = mix(vec3(l), col, 1.02 * uSat);
+      col += mix(vec3(-0.007, 0.003, 0.013), vec3(0.016, 0.005, -0.012), smoothstep(0.08, 0.82, l));
+      col = mix(col, col * col * (3.0 - 2.0 * col), 0.14);
       col = max(vec3(0.0), (col - 0.42) * uContrast + 0.42);
       col = mix(col, col * vec3(0.45, 0.86, 0.9), uWater);
       float v = smoothstep(0.86, 0.22, length(c * vec2(uAspect * 0.62, 1.0)));
@@ -82,7 +82,7 @@ export class Post {
     this.view = new RenderPass(viewScene, viewCamera);
     this.view.clear = false;
     this.view.clearDepth = true;
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.32, 0.62, 1.05);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.36, 0.54, 1.08);
     this.grade = new ShaderPass(Grade);
     for (const p of [this.world, this.view, this.bloom, this.output, this.grade]) this.composer.addPass(p);
   }
@@ -101,7 +101,7 @@ export class Post {
     u.uGrain!.value = o.grain;
     u.uEdge!.value = o.edgeDark;
     u.uFringe!.value = o.fringe;
-    this.bloom.strength = 0.32 * o.bloom;
+    this.bloom.strength = 0.36 * o.bloom;
     this.bloom.enabled = o.bloom > 0;
   }
 

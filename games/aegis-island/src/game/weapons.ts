@@ -48,6 +48,7 @@ export class WeaponView {
   private slide = 0;
   private time = 0;
   private sprint = 0;
+  private kickRoll = 0;
 
   constructor(stage: Stage, combat: Combat, player: Player, inv: Inventory, ev: WeaponEvents) {
     this.stage = stage;
@@ -182,6 +183,13 @@ export class WeaponView {
     }
     cam.getWorldDirection(dir);
     this.stage.fx.muzzle(m, dir, d.flash.size, d.flash.color);
+    // Eject hot brass casing or plasma vent spark from the right-side port.
+    const port = new THREE.Vector3(lerp(0.22, 0.06, this.aim), lerp(-0.11, -0.055, this.aim), -0.44).applyQuaternion(cam.quaternion).add(cam.position);
+    const eject = new THREE.Vector3(2.4 + Math.random() * 1.4, 1.7 + Math.random() * 0.9, 0.45 + Math.random() * 0.5).applyQuaternion(cam.quaternion);
+    eject.x += this.player.vx * 0.5;
+    eject.z += this.player.vz * 0.5;
+    const isEnergy = d.id === "rail" || d.id === "arc";
+    this.stage.fx.shell(port, eject, isEnergy ? d.flash.color : 0xffcc62, isEnergy);
     this.stage.viewKick(feel.glare);
     const k = d.recoil * lerp(1, 0.62, this.aim) * (this.player.crouching ? 0.75 : 1) * this.combat.rules.recoil;
     this.recoilPitch += k;
@@ -189,6 +197,7 @@ export class WeaponView {
     this.bloom = Math.min(0.03, this.bloom + d.recoil * 0.35);
     this.kick = Math.min(1.4, this.kick + feel.kick);
     this.kickRot = Math.min(1.4, this.kickRot + feel.kickTurn);
+    this.kickRoll = clamp(this.kickRoll + (Math.random() - 0.5) * feel.kick * 0.14, -0.09, 0.09);
     this.slide = 1;
     this.ev.sound(`fire-${d.id}`, null);
     this.ev.shake(feel.shake);
@@ -202,8 +211,9 @@ export class WeaponView {
     const p = this.player;
     const rig = this.rigs.get(this.current)!;
     const { feel } = this.def;
-    this.kick = damp(this.kick, 0, 13, dt);
-    this.kickRot = damp(this.kickRot, 0, 10, dt);
+    this.kick = damp(this.kick, 0, 14, dt);
+    this.kickRot = damp(this.kickRot, 0, 11, dt);
+    this.kickRoll = damp(this.kickRoll, 0, 12, dt);
     this.slide = damp(this.slide, 0, feel.slide.close, dt);
     this.swayX = damp(this.swayX, clamp(-lookX * 0.0011, -0.05, 0.05), 9, dt);
     this.swayY = damp(this.swayY, clamp(lookY * 0.0011, -0.045, 0.045), 9, dt);
@@ -214,26 +224,37 @@ export class WeaponView {
     const phase = p.stride * Math.PI;
     const { hip } = feel;
     const ads = rig.joints.ads!.position;
-    const x = lerp(hip[0], 0, a) + this.swayX * free + Math.cos(phase) * 0.012 * this.bob * free;
-    const y = lerp(hip[1], -ads.y, a) + this.swayY * free - Math.abs(Math.sin(phase)) * 0.014 * this.bob * free + Math.sin(this.time * 1.4) * 0.0018 * free - p.land * 0.05 - (p.grounded ? 0 : clamp(-p.vy * 0.003, -0.02, 0.03));
-    const z = lerp(hip[2], -ads.z - 0.14, a) + this.kick * lerp(0.055, 0.03, a);
-    // Reload: tilt in, drop the magazine with the left hand, bring it back, settle.
+    // Organic figure-8 breathing idle blended down cleanly while ADSing.
+    const breathX = Math.sin(this.time * 0.95) * 0.0016 * (1 - a * 0.82) * this.combat.rules.weaponSway;
+    const breathY = Math.sin(this.time * 1.9) * 0.0022 * (1 - a * 0.82) * this.combat.rules.weaponSway;
+    const x = lerp(hip[0], 0, a) + this.swayX * free + Math.cos(phase) * 0.013 * this.bob * free + breathX;
+    const y = lerp(hip[1], -ads.y, a) + this.swayY * free - Math.abs(Math.sin(phase)) * 0.015 * this.bob * free + breathY - p.land * 0.055 - (p.grounded ? 0 : clamp(-p.vy * 0.003, -0.02, 0.03));
+    const z = lerp(hip[2], -ads.z - 0.14, a) + this.kick * lerp(0.058, 0.032, a);
+    // Multi-stage reload: tilt in, drop & seat mag with left hand, rack slide/bolt, settle.
     const total = this.def.reload;
     const r = this.reloading > 0 ? 1 - this.reloading / total : 0;
-    const tilt = this.reloading > 0 ? Math.sin(Math.min(1, r * 3.2) * Math.PI * 0.5) * (r > 0.8 ? (1 - r) / 0.2 : 1) : 0;
-    const drop = this.reloading > 0 ? Math.sin(clamp((r - 0.12) / 0.6, 0, 1) * Math.PI) : 0;
-    this.holder.position.set(x + tilt * 0.02, y - this.swap * 0.34 - tilt * 0.035 - this.sprint * 0.03, z + this.sprint * 0.05);
+    const tilt = this.reloading > 0 ? Math.sin(Math.min(1, r * 3.2) * Math.PI * 0.5) * (r > 0.82 ? (1 - r) / 0.18 : 1) : 0;
+    const drop = this.reloading > 0 ? Math.sin(clamp((r - 0.12) / 0.56, 0, 1) * Math.PI) : 0;
+    const rack = this.reloading > 0 ? Math.sin(clamp((r - 0.72) / 0.18, 0, 1) * Math.PI) : 0;
+    this.holder.position.set(x + tilt * 0.022, y - this.swap * 0.34 - tilt * 0.036 - this.sprint * 0.032, z + this.sprint * 0.05 + rack * 0.016);
     this.holder.rotation.set(
-      this.kickRot * lerp(0.09, 0.022, a) - this.swap * 0.9 + tilt * 0.34 + this.swayY * 1.6 * free - this.sprint * 0.28,
+      this.kickRot * lerp(0.095, 0.024, a) - this.swap * 0.9 + tilt * 0.35 + this.swayY * 1.6 * free - this.sprint * 0.28 + rack * 0.06,
       lerp(0.02, 0, a) + this.swayX * 1.8 * free + this.sprint * 0.62 + tilt * 0.12,
-      tilt * 0.42 + this.swayX * 1.4 * free + Math.cos(phase) * 0.012 * this.bob * free + this.sprint * 0.12,
+      tilt * 0.42 + this.swayX * 1.4 * free + Math.cos(phase) * 0.013 * this.bob * free + this.sprint * 0.12 + this.kickRoll * (1 - a * 0.7),
     );
-    const { mag, left, slide } = rig.joints;
+    const { mag, left, slide, display } = rig.joints;
     mag!.position.set(-drop * 0.05, -drop * 0.26, drop * 0.08);
     const base = (left!.userData.base ??= left!.position.clone()) as THREE.Vector3;
-    left!.position.set(base.x - drop * 0.06, base.y - drop * 0.3, base.z + drop * 0.2 + this.slide * feel.slide.hand);
-    slide!.position.z = this.slide * feel.slide.travel;
+    const slidePull = Math.max(this.slide, rack);
+    left!.position.set(base.x - drop * 0.06, base.y - drop * 0.3 + rack * 0.035, base.z + drop * 0.2 + slidePull * feel.slide.hand);
+    slide!.position.z = slidePull * feel.slide.travel;
     if (feel.drum) mag!.rotation.z = damp(mag!.rotation.z, (this.inv.ammo[this.current].mag * Math.PI * 2) / feel.drum, 12, dt);
+    // Live diegetic ammo readout on the weapon receiver/optic.
+    const updateDisplay = display?.userData.update as ((cur: number, max: number, rel: boolean) => void) | undefined;
+    if (updateDisplay) {
+      const ammo = this.inv.ammo[this.current];
+      updateDisplay(ammo.mag, this.def.mag, this.reloading > 0);
+    }
   }
 
   get zoom(): number {

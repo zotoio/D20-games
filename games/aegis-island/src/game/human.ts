@@ -25,6 +25,7 @@ export class HumanView {
   private crouch = 0;
   private time = Math.random() * 10;
   private flash = 0;
+  private flinch = 0;
   private readonly armed: boolean;
   private readonly stage: Stage;
   headYaw = 0;
@@ -38,12 +39,14 @@ export class HumanView {
 
   hit(): void {
     this.flash = 0.08;
+    this.flinch = 1;
   }
 
   update(dt: number, p: HumanPose): void {
     const { root, joints: j, skin } = this.rig;
     this.time += dt;
     this.flash -= dt;
+    this.flinch = damp(this.flinch, 0, 11, dt);
     const m = this.stage.models;
     const mat = this.flash > 0 ? m.flash : m.cloth;
     for (const s of skin) s.material = mat;
@@ -81,8 +84,9 @@ export class HumanView {
       hip.rotation.z = clamp(-side * 0.02, -0.12, 0.12);
     }
     const t = j.torso!;
-    t.rotation.y = Math.sin(c) * 0.09 * moving;
-    t.rotation.x = -this.crouch * 0.18 + (this.armed ? p.pitch * 0.45 : 0) + breathe;
+    t.rotation.y = Math.sin(c) * 0.095 * moving + this.flinch * 0.16;
+    t.rotation.x = -this.crouch * 0.18 + (this.armed ? p.pitch * 0.45 : 0) + breathe - this.flinch * 0.24;
+    t.rotation.z = clamp(-side * 0.022, -0.1, 0.1);
     j.head!.rotation.y = damp(j.head!.rotation.y, clamp(this.headYaw, -1.1, 1.1), 5, dt);
     j.head!.rotation.x = p.pitch * 0.45 + this.crouch * 0.3 + run * 0.1;
     if (this.armed) {

@@ -386,25 +386,36 @@ export class Fx {
   muzzle(p: THREE.Vector3Like, d: THREE.Vector3Like, k = 1, hex = 0xffb060): void {
     const col = C(hex, 6);
     this.particle({ x: p.x, y: p.y, z: p.z, vx: d.x * 2, vy: d.y * 2, vz: d.z * 2, life: 0.05, s0: 0.34 * k, s1: 0.5 * k, color: col, add: 1, cell: CELL_GLOW });
-    for (let i = 0; i < 3; i++) this.particle({ x: p.x, y: p.y, z: p.z, vx: d.x * rand(6, 14) + rand(-2, 2), vy: d.y * rand(6, 14) + rand(-2, 2), vz: d.z * rand(6, 14) + rand(-2, 2), life: rand(0.05, 0.12), s0: 0.05 * k, s1: 0.02, color: col, add: 1, cell: CELL_SPARK, drag: 4 });
-    this.particle({ x: p.x, y: p.y, z: p.z, vx: d.x * 2.5, vy: d.y * 2.5 + 0.4, vz: d.z * 2.5, life: 0.5, s0: 0.1 * k, s1: 0.6 * k, color: C(0x9a948c, this.ambient * 0.6), add: 0, alpha: 0.16, cell: CELL_SMOKE, drag: 3 });
+    for (let i = 0; i < 4; i++) this.particle({ x: p.x, y: p.y, z: p.z, vx: d.x * rand(6, 15) + rand(-2.2, 2.2), vy: d.y * rand(6, 15) + rand(-2.2, 2.2), vz: d.z * rand(6, 15) + rand(-2.2, 2.2), life: rand(0.05, 0.13), s0: 0.052 * k, s1: 0.018, color: col, add: 1, cell: CELL_SPARK, drag: 4 });
+    this.particle({ x: p.x, y: p.y, z: p.z, vx: d.x * 2.5, vy: d.y * 2.5 + 0.4, vz: d.z * 2.5, life: 0.52, s0: 0.1 * k, s1: 0.62 * k, color: C(0x9a948c, this.ambient * 0.6), add: 0, alpha: 0.18, cell: CELL_SMOKE, drag: 3 });
     this.flash(p, hex, 26 * k, 0.07, 16);
+  }
+
+  /** Ejected brass casing glint or plasma spark arc from a weapon's side port. */
+  shell(p: THREE.Vector3Like, vel: THREE.Vector3Like, hex = 0xffcc66, energy = false): void {
+    const col = C(hex, energy ? 7 : 4.2);
+    this.particle({ x: p.x, y: p.y, z: p.z, vx: vel.x, vy: vel.y, vz: vel.z, life: energy ? rand(0.16, 0.28) : rand(0.32, 0.52), s0: energy ? 0.04 : 0.024, s1: 0.012, color: col, add: 1, cell: CELL_SPARK, gravity: energy ? 2.5 : 11.5, drag: energy ? 3.5 : 0.8 });
+    if (energy) {
+      this.particle({ x: p.x, y: p.y, z: p.z, vx: vel.x * 0.6 + rand(-0.6, 0.6), vy: vel.y * 0.6 + rand(0.2, 0.9), vz: vel.z * 0.6 + rand(-0.6, 0.6), life: 0.18, s0: 0.07, s1: 0.01, color: col, add: 1, alpha: 0.75, cell: CELL_GLOW, drag: 4 });
+    } else {
+      this.particle({ x: p.x, y: p.y, z: p.z, vx: vel.x * 0.25, vy: 0.5, vz: vel.z * 0.25, life: 0.35, s0: 0.04, s1: 0.16, color: C(0xa6a098, this.ambient * 0.55), add: 0, alpha: 0.14, cell: CELL_SMOKE, drag: 3.5 });
+    }
   }
 
   impact(p: THREE.Vector3Like, n: THREE.Vector3Like, surface: string, k = 1): void {
     if (surface === "water") {
-      for (let i = 0; i < 6; i++) this.particle({ x: p.x, y: p.y, z: p.z, vx: rand(-1, 1), vy: rand(2, 6) * k, vz: rand(-1, 1), life: rand(0.35, 0.7), s0: 0.12, s1: 0.4, color: C(0xcfe6e6, this.ambient), add: 0, alpha: 0.5, cell: CELL_SMOKE, gravity: 9.8 });
+      for (let i = 0; i < 8; i++) this.particle({ x: p.x, y: p.y, z: p.z, vx: rand(-1.4, 1.4), vy: rand(2.2, 6.8) * k, vz: rand(-1.4, 1.4), life: rand(0.35, 0.75), s0: 0.12, s1: 0.44, color: C(0xd6ecec, this.ambient), add: 0, alpha: 0.52, cell: CELL_SMOKE, gravity: 9.8 });
       return;
     }
     const metal = surface === "metal";
-    for (let i = 0; i < (metal ? 9 : 4) * k; i++) {
-      this.particle({ x: p.x, y: p.y, z: p.z, vx: n.x * rand(2, 8) + rand(-4, 4), vy: n.y * rand(2, 8) + rand(-2, 5), vz: n.z * rand(2, 8) + rand(-4, 4), life: rand(0.15, metal ? 0.6 : 0.35), s0: 0.035, s1: 0.015, color: FIRE[i % 3]!, add: 1, cell: CELL_SPARK, gravity: 12, drag: 1.2 });
+    for (let i = 0; i < (metal ? 13 : 5) * k; i++) {
+      this.particle({ x: p.x, y: p.y, z: p.z, vx: n.x * rand(2.4, 9.5) + rand(-4.4, 4.4), vy: n.y * rand(2.2, 9.0) + rand(-2, 5.5), vz: n.z * rand(2.4, 9.5) + rand(-4.4, 4.4), life: rand(0.16, metal ? 0.65 : 0.38), s0: metal ? 0.042 : 0.032, s1: 0.014, color: FIRE[i % 3]!, add: 1, cell: CELL_SPARK, gravity: 12.5, drag: 1.1 });
     }
     if (!metal) {
-      const dust = surface === "terrain" ? DUST.clone().multiplyScalar(this.ambient * 0.8) : C(0xa8a49a, this.ambient * 0.7);
-      for (let i = 0; i < 3 * k; i++) this.particle({ x: p.x, y: p.y, z: p.z, vx: n.x * rand(0.5, 2.4) + rand(-0.6, 0.6), vy: n.y * rand(0.5, 2.4) + rand(0, 0.8), vz: n.z * rand(0.5, 2.4) + rand(-0.6, 0.6), life: rand(0.5, 1.1), s0: 0.1, s1: rand(0.5, 0.95), color: dust, add: 0, alpha: 0.42, cell: CELL_SMOKE, drag: 2.5 });
-      this.decal(p, n, rand(0.16, 0.26) * (k > 1 ? 1.5 : 1));
-    } else this.particle({ x: p.x, y: p.y, z: p.z, life: 0.07, s0: 0.3, s1: 0.5, color: FIRE[0]!, add: 1, cell: CELL_GLOW });
+      const dust = surface === "terrain" ? DUST.clone().multiplyScalar(this.ambient * 0.85) : C(0xa8a49a, this.ambient * 0.72);
+      for (let i = 0; i < 4 * k; i++) this.particle({ x: p.x, y: p.y, z: p.z, vx: n.x * rand(0.5, 2.8) + rand(-0.7, 0.7), vy: n.y * rand(0.5, 2.8) + rand(0.1, 0.9), vz: n.z * rand(0.5, 2.8) + rand(-0.7, 0.7), life: rand(0.5, 1.15), s0: 0.11, s1: rand(0.52, 1.05), color: dust, add: 0, alpha: 0.44, cell: CELL_SMOKE, drag: 2.4 });
+      this.decal(p, n, rand(0.16, 0.28) * (k > 1 ? 1.5 : 1));
+    } else this.particle({ x: p.x, y: p.y, z: p.z, life: 0.08, s0: 0.36, s1: 0.6, color: FIRE[0]!, add: 1, cell: CELL_GLOW });
   }
 
   explosion(p: THREE.Vector3Like, r: number, kind: BlastKind = "wreck"): void {

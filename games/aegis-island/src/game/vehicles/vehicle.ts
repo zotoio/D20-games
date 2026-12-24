@@ -57,6 +57,7 @@ export class Vehicle implements Target {
   hp: number;
   boost = 1;
   boosting = false;
+  braking = false;
   lights = false;
   /** Who is at the wheel. Remote drivers stream their own pose. */
   driver: Target | null = null;
@@ -183,6 +184,7 @@ export class Vehicle implements Target {
     let side = this.vx * cos - this.vz * sin;
 
     this.boosting = i.boost && i.throttle > 0 && this.boost > 0.02;
+    this.braking = (i.throttle < -0.05 && fwd > 0.7) || (i.handbrake && Math.abs(fwd) > 0.5);
     if (this.combat.rules.endlessBoost) this.boost = 1;
     else this.boost = clamp01(this.boost + (this.boosting ? -dt / 3.2 : dt / 7));
     const pace = this.combat.rules.vehicleSpeed;
@@ -363,7 +365,10 @@ export class Vehicle implements Target {
     root.quaternion.copy(this.quat);
     this.drive.pose(this, dt);
     const glow = this.stage.models.glow;
-    (this.rig.joints.lamps as THREE.Mesh).material = this.lights ? glow.warm : glow.off;
+    const j = this.rig.joints;
+    (j.lamps as THREE.Mesh).material = this.lights ? glow.warm : glow.off;
+    if (j.beam) j.beam.visible = this.lights;
+    if (j.tail) (j.tail as THREE.Mesh).material = this.braking ? glow.brake : this.lights || this.driver ? glow.aegis : glow.off;
   }
 
   dispose(): void {

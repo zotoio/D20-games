@@ -6,6 +6,8 @@ import type { Workshop } from "../workshop.ts";
 export interface WeaponParts {
   /** Adds a piece to the weapon, or to one of its moving parts. */
   add(mat: THREE.Material, key: string, make: (k: Kit) => void, to?: THREE.Object3D): void;
+  /** Mounts a live diegetic ammo readout screen on the weapon. */
+  display(pos: Vec3, rot: Vec3, width?: number, height?: number, accent?: string): void;
   mag: THREE.Object3D;
   slide: THREE.Object3D;
   /** Profiles are drawn with -x as the muzzle direction. This turns them to face -z. */

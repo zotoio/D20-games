@@ -3,7 +3,8 @@ import { clamp01, hash2, lerp, smoothstep } from "@demos/core";
 
 /**
  * Procedural PBR surfaces. Each one packs into two textures so a triplanar material needs only
- * two samplers: `albedo` (sRGB, alpha = height) and `detail` (normal.xy, roughness, metalness).
+ * two samplers: `albedo` (sRGB with baked cavity AO, alpha = height) and `detail` (Sobel normal.xy,
+ * roughness, metalness).
  */
 export interface Surface {
   albedo: Uint8Array;
@@ -96,112 +97,137 @@ const shade = (o: Texel, k: number) => {
 const SURFACES = {
   jungle(u: number, v: number, o: Texel) {
     const base = fbm(u, v, 6, 5, 11);
-    const c = cells(u + 0.02 * base, v, 26, 21);
-    const leaf = smoothstep(0.55, 0.1, c.f1) * (c.id > 0.35 ? 1 : 0);
+    const fine = fbm(u, v, 28, 3, 19);
+    const c = cells(u + 0.025 * base, v + 0.015 * fine, 26, 21);
+    const leaf = smoothstep(0.56, 0.09, c.f1) * (c.id > 0.32 ? 1 : 0);
     const id = c.id;
-    const moss = smoothstep(0.42, 0.62, fbm(u, v, 9, 4, 31));
-    mix3(o, [0.16, 0.115, 0.07], [0.15, 0.21, 0.07], moss);
-    if (leaf > 0.05) {
-      const dry = id > 0.72;
-      const k = leaf * 0.75;
-      o.r = lerp(o.r, dry ? 0.36 : 0.17, k);
-      o.g = lerp(o.g, dry ? 0.25 : 0.26, k);
-      o.b = lerp(o.b, dry ? 0.12 : 0.08, k);
+    const moss = smoothstep(0.38, 0.62, fbm(u, v, 9, 4, 31));
+    const root = smoothstep(0.06, 0.0, Math.abs(fbm(u, v, 5, 3, 37) - 0.5)) * (1 - moss * 0.6);
+    mix3(o, [0.145, 0.105, 0.065], [0.13, 0.225, 0.068], moss);
+    if (leaf > 0.04) {
+      const dry = id > 0.68;
+      const k = leaf * 0.78;
+      o.r = lerp(o.r, dry ? 0.37 : 0.15, k);
+      o.g = lerp(o.g, dry ? 0.24 : 0.28, k);
+      o.b = lerp(o.b, dry ? 0.11 : 0.075, k);
     }
-    o.h = base * 0.55 + leaf * 0.3 + moss * 0.15;
-    shade(o, 0.72 + 0.5 * o.h);
-    o.rough = lerp(0.95, 0.62, leaf * 0.7);
+    if (root > 0.05) {
+      o.r = lerp(o.r, 0.22, root * 0.5);
+      o.g = lerp(o.g, 0.16, root * 0.5);
+      o.b = lerp(o.b, 0.09, root * 0.5);
+    }
+    o.h = base * 0.46 + leaf * 0.3 + moss * 0.14 + fine * 0.1 + root * 0.12;
+    shade(o, 0.72 + 0.48 * o.h);
+    o.rough = clamp01(lerp(0.95, 0.56, leaf * 0.75) - moss * 0.08);
     o.metal = 0;
   },
   sand(u: number, v: number, o: Texel) {
     const warp = fbm(u, v, 5, 3, 41);
+    const fine = fbm(u, v, 24, 3, 47);
     const ripple = 0.5 + 0.5 * Math.sin((v * 22 + warp * 3.4) * Math.PI * 2);
+    const ripple2 = 0.5 + 0.5 * Math.sin((v * 44 - u * 6 + fine * 2.2) * Math.PI * 2);
     const grain = tile(u, v, 256, 43);
-    o.h = ripple * 0.42 + warp * 0.4 + grain * 0.12;
-    mix3(o, [0.5, 0.41, 0.29], [0.68, 0.58, 0.43], clamp01(o.h * 0.9 + (grain - 0.5) * 0.4));
-    o.rough = 0.92 - grain * 0.08;
+    const glint = grain > 0.94 ? 1 : 0;
+    o.h = ripple * 0.38 + ripple2 * 0.1 + warp * 0.36 + grain * 0.14;
+    mix3(o, [0.49, 0.405, 0.285], [0.7, 0.6, 0.45], clamp01(o.h * 0.92 + (grain - 0.5) * 0.38));
+    if (glint) shade(o, 1.16);
+    o.rough = clamp01(0.9 - grain * 0.1 - glint * 0.32);
     o.metal = 0;
   },
   basalt(u: number, v: number, o: Texel) {
     const w = fbm(u, v, 5, 5, 51);
-    const c = cells(u + w * 0.05, v + w * 0.05, 7, 53);
-    const crack = smoothstep(0.0, 0.1, c.f2 - c.f1);
+    const c = cells(u + w * 0.055, v + w * 0.055, 7, 53);
+    const crack = smoothstep(0.0, 0.11, c.f2 - c.f1);
     const facet = c.id;
-    const fine = fbm(u, v, 24, 4, 57);
-    o.h = crack * (0.45 + facet * 0.3) + fine * 0.26;
-    mix3(o, [0.085, 0.082, 0.085], [0.25, 0.235, 0.225], clamp01(facet * 0.35 + fine * 0.6));
-    shade(o, 0.45 + 0.6 * crack);
-    o.rough = 0.92 - facet * 0.2 - (1 - fine) * 0.08;
-    o.metal = 0;
+    const fine = fbm(u, v, 28, 4, 57);
+    const strata = 0.5 + 0.5 * Math.sin((v * 14 + w * 2.6) * Math.PI * 2);
+    o.h = crack * (0.42 + facet * 0.32) + fine * 0.22 + strata * 0.08;
+    mix3(o, [0.075, 0.074, 0.08], [0.24, 0.228, 0.222], clamp01(facet * 0.35 + fine * 0.52 + strata * 0.15));
+    shade(o, 0.42 + 0.62 * crack);
+    o.rough = clamp01(0.91 - facet * 0.26 - (1 - fine) * 0.12);
+    o.metal = facet > 0.85 ? 0.08 : 0;
   },
   concrete(u: number, v: number, o: Texel) {
     const stain = fbm(u, v, 4, 5, 61);
-    const fine = fbm(u, v, 40, 3, 63);
+    const fine = fbm(u, v, 44, 3, 63);
+    const streak = fbm(u * 3, v * 0.45, 6, 4, 69);
     const board = v * 8;
-    const seam = smoothstep(0.0, 0.035, Math.abs(board - Math.round(board)));
+    const seam = smoothstep(0.0, 0.032, Math.abs(board - Math.round(board)));
     const joint = smoothstep(0.0, 0.006, Math.abs(u - Math.round(u))) * smoothstep(0.0, 0.006, Math.abs(v * 2 - Math.round(v * 2)) / 2);
     const plank = hash2(Math.floor(board) % 8, 0, 65);
-    const c = cells(u, v, 34, 67);
-    const pore = c.id > 0.8 ? smoothstep(0.06, 0.2, c.f1) : 1;
-    o.h = 0.62 + plank * 0.07 + fine * 0.12 - (1 - seam) * 0.1 - (1 - joint) * 0.4 - (1 - pore) * 0.3;
-    mix3(o, [0.4, 0.395, 0.38], [0.6, 0.59, 0.565], clamp01(stain * 1.3 - 0.15 + plank * 0.1));
-    shade(o, (0.86 + fine * 0.22) * (0.72 + 0.28 * joint) * (0.7 + 0.3 * pore));
-    o.rough = 0.8 + stain * 0.14;
+    // Formwork tie-rod holes in regular architectural rhythm.
+    const tx = Math.abs(((u * 4 + 0.5) % 1) - 0.5);
+    const ty = Math.abs(((v * 4 + 0.5) % 1) - 0.5);
+    const tie = smoothstep(0.032, 0.06, Math.hypot(tx, ty));
+    const c = cells(u, v, 38, 67);
+    const pore = c.id > 0.78 ? smoothstep(0.05, 0.19, c.f1) : 1;
+    o.h = 0.62 + plank * 0.07 + fine * 0.13 - (1 - seam) * 0.11 - (1 - joint) * 0.42 - (1 - pore) * 0.28 - (1 - tie) * 0.34;
+    mix3(o, [0.38, 0.38, 0.368], [0.6, 0.592, 0.57], clamp01(stain * 1.28 - 0.14 + plank * 0.1));
+    shade(o, (0.86 + fine * 0.22) * (0.7 + 0.3 * joint) * (0.72 + 0.28 * pore) * (0.64 + 0.36 * tie) * (0.9 + 0.14 * streak));
+    o.rough = clamp01(0.76 + stain * 0.18 + (1 - streak) * 0.06);
     o.metal = 0;
   },
   asphalt(u: number, v: number, o: Texel) {
-    const c = cells(u, v, 90, 71);
+    const c = cells(u, v, 96, 71);
     const w = fbm(u, v, 6, 4, 73);
     const k = cells(u + w * 0.08, v, 4, 75);
-    const crack = smoothstep(0, 0.03, k.f2 - k.f1);
-    cells(u, v, 90, 71);
-    const agg = smoothstep(0.55, 0.15, c.f1);
-    o.h = agg * 0.35 + w * 0.35 + crack * 0.3;
-    mix3(o, [0.075, 0.077, 0.08], [0.2, 0.2, 0.198], agg * 0.55 * c.id + w * 0.32);
-    shade(o, 0.55 + 0.45 * crack);
-    o.rough = 0.86 - w * 0.2;
+    const crack = smoothstep(0, 0.028, k.f2 - k.f1);
+    cells(u, v, 96, 71);
+    const agg = smoothstep(0.56, 0.14, c.f1);
+    o.h = agg * 0.38 + w * 0.32 + crack * 0.3;
+    mix3(o, [0.068, 0.07, 0.074], [0.21, 0.21, 0.206], agg * 0.58 * c.id + w * 0.3);
+    shade(o, 0.52 + 0.48 * crack);
+    o.rough = clamp01(0.84 - w * 0.22 - agg * 0.06);
     o.metal = 0;
   },
   ash(u: number, v: number, o: Texel) {
     const w = fbm(u, v, 6, 5, 81);
-    const c = cells(u, v, 34, 83);
-    const peb = smoothstep(0.5, 0.12, c.f1) * (c.id > 0.45 ? 1 : 0.2);
-    o.h = w * 0.55 + peb * 0.4;
-    mix3(o, [0.095, 0.088, 0.086], [0.215, 0.2, 0.192], clamp01(w * 0.8 + peb * 0.3 * c.id));
-    if (c.id > 0.93) {
-      o.r += peb * 0.08;
-      o.g += peb * 0.02;
+    const c = cells(u, v, 36, 83);
+    const peb = smoothstep(0.5, 0.11, c.f1) * (c.id > 0.42 ? 1 : 0.22);
+    const drift = 0.5 + 0.5 * Math.sin((u * 10 + w * 3) * Math.PI * 2);
+    o.h = w * 0.48 + peb * 0.42 + drift * 0.1;
+    mix3(o, [0.085, 0.079, 0.078], [0.22, 0.204, 0.195], clamp01(w * 0.78 + peb * 0.32 * c.id));
+    if (c.id > 0.92) {
+      o.r += peb * 0.1;
+      o.g += peb * 0.028;
     }
-    o.rough = 0.95 - peb * 0.14;
+    o.rough = clamp01(0.94 - peb * 0.18);
     o.metal = 0;
   },
   metal(u: number, v: number, o: Texel) {
-    const brush = tile(u, v * 0.06, 256, 91) * 0.6 + tile(u, v * 0.12, 128, 93) * 0.4;
+    const brush = tile(u, v * 0.05, 256, 91) * 0.62 + tile(u, v * 0.11, 128, 93) * 0.38;
     const w = fbm(u, v, 5, 5, 95);
-    const s = cells(u, v * 0.3, 12, 97);
-    const scratch = smoothstep(0.035, 0.0, Math.abs(s.f2 - s.f1)) * (s.id > 0.62 ? 1 : 0);
+    const s = cells(u, v * 0.3, 14, 97);
+    const scratch = smoothstep(0.032, 0.0, Math.abs(s.f2 - s.f1)) * (s.id > 0.6 ? 1 : 0);
     const grime = fbm(u, v, 24, 3, 99);
-    const worn = smoothstep(0.46, 0.8, w) * (0.4 + grime);
-    o.h = 0.6 + brush * 0.08 - scratch * 0.16 - worn * 0.1;
-    mix3(o, [0.62, 0.63, 0.64], [0.47, 0.44, 0.41], clamp01(worn * 0.55));
-    shade(o, 0.82 + brush * 0.2 + grime * 0.12);
-    o.rough = clamp01(0.34 + brush * 0.16 + worn * 0.16 - scratch * 0.1);
-    o.metal = clamp01(0.92 - worn * 0.14);
+    const worn = smoothstep(0.45, 0.82, w) * (0.4 + grime);
+    // Machined panel seams & recessed corner rivets.
+    const px = Math.min(Math.abs(u * 2 - Math.round(u * 2)), Math.abs(v * 2 - Math.round(v * 2)));
+    const seam = smoothstep(0.005, 0.018, px);
+    const rx = Math.abs(((u * 2 + 0.07) % 1) - 0.14);
+    const ry = Math.abs(((v * 2 + 0.07) % 1) - 0.14);
+    const rivet = smoothstep(0.012, 0.026, Math.hypot(Math.min(rx, Math.abs(((u * 2 - 0.07 + 1) % 1) - 0.86)), Math.min(ry, Math.abs(((v * 2 - 0.07 + 1) % 1) - 0.86))));
+    o.h = 0.62 + brush * 0.08 - scratch * 0.16 - worn * 0.1 - (1 - seam) * 0.24 - (1 - rivet) * 0.14;
+    mix3(o, [0.64, 0.655, 0.67], [0.46, 0.43, 0.4], clamp01(worn * 0.52));
+    shade(o, (0.82 + brush * 0.22 + grime * 0.1) * (0.76 + 0.24 * seam) * (0.86 + 0.14 * rivet));
+    o.rough = clamp01(0.3 + brush * 0.15 + worn * 0.18 - scratch * 0.12 + (1 - seam) * 0.22);
+    o.metal = clamp01(0.94 - worn * 0.14 - (1 - seam) * 0.25);
   },
   stone(u: number, v: number, o: Texel) {
     const row = Math.floor(v * 4);
     const uu = u * 3 + (row % 2) * 0.5;
-    const joint = smoothstep(0, 0.035, Math.min(Math.abs(v * 4 - Math.round(v * 4)), Math.abs(uu - Math.round(uu)) * 1.3));
+    const joint = smoothstep(0, 0.036, Math.min(Math.abs(v * 4 - Math.round(v * 4)), Math.abs(uu - Math.round(uu)) * 1.3));
     const w = fbm(u, v, 7, 5, 101);
-    const moss = smoothstep(0.46, 0.66, fbm(u, v, 5, 5, 103) + (1 - joint) * 0.16);
+    const fine = fbm(u, v, 32, 3, 109);
+    const moss = smoothstep(0.45, 0.65, fbm(u, v, 5, 5, 103) + (1 - joint) * 0.22);
     const id = hash2(Math.floor(uu) % 3, row % 4, 107);
-    o.h = joint * (0.5 + id * 0.12) + w * 0.34 + moss * 0.1;
-    mix3(o, [0.33, 0.325, 0.29], [0.55, 0.54, 0.49], clamp01(w * 0.8 + id * 0.3 - 0.1));
-    o.r = lerp(o.r, 0.13, moss * 0.85);
-    o.g = lerp(o.g, 0.19, moss * 0.85);
+    o.h = joint * (0.5 + id * 0.13) + w * 0.28 + fine * 0.1 + moss * 0.1;
+    mix3(o, [0.31, 0.305, 0.275], [0.56, 0.545, 0.495], clamp01(w * 0.78 + id * 0.3 - 0.1));
+    o.r = lerp(o.r, 0.12, moss * 0.85);
+    o.g = lerp(o.g, 0.21, moss * 0.85);
     o.b = lerp(o.b, 0.06, moss * 0.85);
-    shade(o, 0.5 + 0.5 * joint);
-    o.rough = 0.9;
+    shade(o, 0.46 + 0.54 * joint);
+    o.rough = clamp01(0.88 - moss * 0.12 + (1 - joint) * 0.1);
     o.metal = 0;
   },
 } satisfies Record<string, SurfaceFn>;
@@ -209,14 +235,25 @@ const SURFACES = {
 export type SurfaceName = keyof typeof SURFACES;
 
 const NORMAL_STRENGTH: Record<SurfaceName, number> = {
-  jungle: 5,
-  sand: 3.2,
-  basalt: 7,
-  concrete: 3.4,
-  asphalt: 3,
-  ash: 5,
-  metal: 1.3,
-  stone: 6,
+  jungle: 5.5,
+  sand: 3.6,
+  basalt: 8.0,
+  concrete: 4.0,
+  asphalt: 3.5,
+  ash: 5.5,
+  metal: 1.7,
+  stone: 6.8,
+};
+
+const CAVITY_STRENGTH: Record<SurfaceName, number> = {
+  jungle: 1.1,
+  sand: 0.5,
+  basalt: 1.5,
+  concrete: 1.15,
+  asphalt: 0.9,
+  ash: 1.0,
+  metal: 0.95,
+  stone: 1.45,
 };
 
 export function makeSurface(name: SurfaceName, size: number): Surface {
@@ -239,19 +276,37 @@ export function makeSurface(name: SurfaceName, size: number): Surface {
       detail[k * 4 + 3] = clamp01(o.metal) * 255;
     }
   }
-  const s = NORMAL_STRENGTH[name] * (size / 512);
+  const s = (NORMAL_STRENGTH[name] * (size / 512)) / 4;
+  const cavK = CAVITY_STRENGTH[name];
   for (let y = 0; y < size; y++) {
+    const ym = ((y + size - 1) % size) * size;
+    const y0 = y * size;
+    const yp = ((y + 1) % size) * size;
     for (let x = 0; x < size; x++) {
-      const l = h[y * size + ((x + size - 1) % size)]!;
-      const r = h[y * size + ((x + 1) % size)]!;
-      const u = h[((y + size - 1) % size) * size + x]!;
-      const d = h[((y + 1) % size) * size + x]!;
-      const nx = (l - r) * s;
-      const ny = (u - d) * s;
+      const xm = (x + size - 1) % size;
+      const xp = (x + 1) % size;
+      const tl = h[ym + xm]!;
+      const t = h[ym + x]!;
+      const tr = h[ym + xp]!;
+      const l = h[y0 + xm]!;
+      const c = h[y0 + x]!;
+      const r = h[y0 + xp]!;
+      const bl = h[yp + xm]!;
+      const b = h[yp + x]!;
+      const br = h[yp + xp]!;
+      // 3x3 Sobel normal derivation for smoother, sharper relief.
+      const nx = (tl + 2 * l + bl - (tr + 2 * r + br)) * s;
+      const ny = (tl + 2 * t + tr - (bl + 2 * b + br)) * s;
       const inv = 1 / Math.hypot(nx, ny, 1);
-      const k = (y * size + x) * 4;
+      const k = (y0 + x) * 4;
       detail[k] = (nx * inv * 0.5 + 0.5) * 255;
       detail[k + 1] = (ny * inv * 0.5 + 0.5) * 255;
+      // Local cavity ambient occlusion baked softly into albedo crevices.
+      const avg = (tl + t + tr + l + r + bl + b + br) * 0.125;
+      const ao = clamp01(1 - Math.max(0, avg - c) * cavK * 2.4);
+      albedo[k] = albedo[k]! * ao;
+      albedo[k + 1] = albedo[k + 1]! * ao;
+      albedo[k + 2] = albedo[k + 2]! * ao;
     }
   }
   return { albedo, detail, size };
@@ -271,12 +326,15 @@ function finish<T extends THREE.Texture>(t: T, srgb: boolean, aniso: number): T 
 export interface SurfacePair {
   albedo: THREE.DataTexture;
   detail: THREE.DataTexture;
+  /** High-frequency tiling micro-detail (normal.xy, roughness perturbation, cavity AO). */
+  micro: THREE.DataTexture;
 }
 
-export function surfaceTextures(s: Surface, aniso: number): SurfacePair {
+export function surfaceTextures(s: Surface, aniso: number, micro: THREE.DataTexture): SurfacePair {
   return {
     albedo: finish(new THREE.DataTexture(s.albedo, s.size, s.size, THREE.RGBAFormat), true, aniso),
     detail: finish(new THREE.DataTexture(s.detail, s.size, s.size, THREE.RGBAFormat), false, aniso),
+    micro,
   };
 }
 
@@ -298,30 +356,82 @@ export function surfaceArray(list: Surface[], aniso: number): { albedo: THREE.Da
   return { albedo: make(albedo, true), detail: make(detail, false) };
 }
 
-/** Tiling water normals from summed directional waves plus noise. */
-export function waterNormals(size = 256): THREE.DataTexture {
+/** High-frequency micro-detail map: R/G = micro-normal, B = roughness variance, A = micro-AO. */
+export function microDetailTexture(size = 256, aniso = 8): THREE.DataTexture {
   const h = new Float32Array(size * size);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const u = x / size;
       const v = y / size;
-      let s = 0;
-      for (const [kx, ky, a, p] of [[3, 1, 0.5, 0], [-2, 4, 0.35, 1.7], [6, -3, 0.22, 4], [5, 7, 0.16, 2.2], [-9, 4, 0.1, 0.6], [12, 9, 0.06, 3]] as const) {
-        s += a * (1 - Math.abs(Math.sin((kx * u + ky * v) * Math.PI + p + fbm(u, v, 4, 2, 7) * 2)));
-      }
-      h[y * size + x] = s + fbm(u, v, 16, 3, 9) * 0.35;
+      const fine = fbm(u, v, 16, 4, 401);
+      const grain = tile(u, v, 64, 409);
+      const pore = cells(u, v, 18, 419);
+      const pit = smoothstep(0.12, 0.34, pore.f1);
+      h[y * size + x] = fine * 0.55 + grain * 0.25 + pit * 0.2;
     }
   }
   const data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {
+    const ym = ((y + size - 1) % size) * size;
+    const y0 = y * size;
+    const yp = ((y + 1) % size) * size;
     for (let x = 0; x < size; x++) {
-      const nx = (h[y * size + ((x + size - 1) % size)]! - h[y * size + ((x + 1) % size)]!) * 5;
-      const ny = (h[((y + size - 1) % size) * size + x]! - h[((y + 1) % size) * size + x]!) * 5;
+      const xm = (x + size - 1) % size;
+      const xp = (x + 1) % size;
+      const nx = (h[ym + xm]! + 2 * h[y0 + xm]! + h[yp + xm]! - (h[ym + xp]! + 2 * h[y0 + xp]! + h[yp + xp]!)) * 1.4;
+      const ny = (h[ym + xm]! + 2 * h[ym + x]! + h[ym + xp]! - (h[yp + xm]! + 2 * h[yp + x]! + h[yp + xp]!)) * 1.4;
       const inv = 1 / Math.hypot(nx, ny, 1);
-      const k = (y * size + x) * 4;
+      const k = (y0 + x) * 4;
+      const c = h[y0 + x]!;
+      const avg = (h[ym + x]! + h[yp + x]! + h[y0 + xm]! + h[y0 + xp]!) * 0.25;
       data[k] = (nx * inv * 0.5 + 0.5) * 255;
       data[k + 1] = (ny * inv * 0.5 + 0.5) * 255;
-      data[k + 2] = clamp01(h[y * size + x]! / 1.6) * 255;
+      data[k + 2] = clamp01(0.5 + (c - 0.5) * 0.9) * 255;
+      data[k + 3] = clamp01(1 - Math.max(0, avg - c) * 3.2) * 255;
+    }
+  }
+  return finish(new THREE.DataTexture(data, size, size, THREE.RGBAFormat), false, aniso);
+}
+
+/** Tiling water normals from multi-band directional swell + capillary waves. */
+export function waterNormals(size = 512): THREE.DataTexture {
+  const h = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const v = y / size;
+      const warp = fbm(u, v, 4, 2, 7) * 2.1;
+      let s = 0;
+      for (const [kx, ky, a, p] of [
+        [3, 1, 0.48, 0],
+        [-2, 4, 0.34, 1.7],
+        [6, -3, 0.23, 4],
+        [5, 7, 0.17, 2.2],
+        [-9, 4, 0.11, 0.6],
+        [12, 9, 0.075, 3],
+        [-15, -11, 0.05, 1.1],
+      ] as const) {
+        s += a * (1 - Math.abs(Math.sin((kx * u + ky * v) * Math.PI + p + warp)));
+      }
+      h[y * size + x] = s + fbm(u, v, 20, 3, 9) * 0.32;
+    }
+  }
+  const data = new Uint8Array(size * size * 4);
+  const s = 1.65 * (size / 256);
+  for (let y = 0; y < size; y++) {
+    const ym = ((y + size - 1) % size) * size;
+    const y0 = y * size;
+    const yp = ((y + 1) % size) * size;
+    for (let x = 0; x < size; x++) {
+      const xm = (x + size - 1) % size;
+      const xp = (x + 1) % size;
+      const nx = (h[ym + xm]! + 2 * h[y0 + xm]! + h[yp + xm]! - (h[ym + xp]! + 2 * h[y0 + xp]! + h[yp + xp]!)) * s;
+      const ny = (h[ym + xm]! + 2 * h[ym + x]! + h[ym + xp]! - (h[yp + xm]! + 2 * h[yp + x]! + h[yp + xp]!)) * s;
+      const inv = 1 / Math.hypot(nx, ny, 1);
+      const k = (y0 + x) * 4;
+      data[k] = (nx * inv * 0.5 + 0.5) * 255;
+      data[k + 1] = (ny * inv * 0.5 + 0.5) * 255;
+      data[k + 2] = clamp01(h[y0 + x]! / 1.65) * 255;
       data[k + 3] = 255;
     }
   }
@@ -365,31 +475,40 @@ function canvasTexture(c: HTMLCanvasElement): THREE.CanvasTexture {
 export function frondTexture(kind: "palm" | "fern"): THREE.CanvasTexture {
   const [c, ctx] = canvas(256, 512);
   const palm = kind === "palm";
-  const n = palm ? 44 : 34;
+  const n = palm ? 48 : 38;
   for (let i = 0; i < n; i++) {
     const t = i / (n - 1);
-    const y = 500 - t * 480;
-    const len = palm ? 118 * Math.sin(Math.PI * (0.12 + 0.84 * (1 - t * 0.86))) : 116 * Math.pow(1 - t, 0.8) * smoothstep(0, 0.12, t + 0.05) + 4;
+    const y = 500 - t * 482;
+    const len = palm ? 120 * Math.sin(Math.PI * (0.12 + 0.84 * (1 - t * 0.86))) : 118 * Math.pow(1 - t, 0.78) * smoothstep(0, 0.12, t + 0.05) + 4;
     for (const s of [-1, 1]) {
-      const shadeK = 0.75 + 0.5 * hash2(i, s + 2, 5);
-      const g = ctx.createLinearGradient(128, y, 128 + s * len, y - len * 0.5);
-      const a = palm ? [70, 98, 34] : [54, 92, 30];
-      g.addColorStop(0, `rgb(${a[0]! * 0.6 * shadeK},${a[1]! * 0.7 * shadeK},${a[2]! * 0.6 * shadeK})`);
-      g.addColorStop(1, `rgb(${a[0]! * 1.35 * shadeK},${a[1]! * 1.25 * shadeK},${a[2]! * 1.1 * shadeK})`);
+      const shadeK = 0.74 + 0.52 * hash2(i, s + 2, 5);
+      const tipX = 128 + s * len;
+      const tipY = y - len * (palm ? 0.52 : 0.28);
+      const g = ctx.createLinearGradient(128, y, tipX, tipY);
+      const a = palm ? [64, 102, 34] : [48, 96, 32];
+      g.addColorStop(0, `rgb(${a[0]! * 0.55 * shadeK},${a[1]! * 0.65 * shadeK},${a[2]! * 0.55 * shadeK})`);
+      g.addColorStop(0.55, `rgb(${a[0]! * 1.05 * shadeK},${a[1]! * 1.12 * shadeK},${a[2]! * 0.95 * shadeK})`);
+      g.addColorStop(1, `rgb(${a[0]! * 1.42 * shadeK},${a[1]! * 1.32 * shadeK},${a[2]! * 1.08 * shadeK})`);
       ctx.fillStyle = g;
-      const w = palm ? 5.4 : 8.5;
+      const w = palm ? 5.2 : 8.6;
       ctx.beginPath();
       ctx.moveTo(128, y + w);
-      ctx.quadraticCurveTo(128 + s * len * 0.5, y - len * 0.12 + w * 0.6, 128 + s * len, y - len * (palm ? 0.52 : 0.28));
-      ctx.quadraticCurveTo(128 + s * len * 0.45, y - len * 0.24 - w * 0.6, 128, y - w);
+      ctx.quadraticCurveTo(128 + s * len * 0.5, y - len * 0.12 + w * 0.62, tipX, tipY);
+      ctx.quadraticCurveTo(128 + s * len * 0.45, y - len * 0.24 - w * 0.62, 128, y - w);
       ctx.fill();
+      ctx.strokeStyle = `rgba(${a[0]! * 1.5},${a[1]! * 1.55},${a[2]! * 1.1},0.35)`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(128, y);
+      ctx.quadraticCurveTo(128 + s * len * 0.48, y - len * 0.18, tipX, tipY);
+      ctx.stroke();
     }
   }
-  ctx.strokeStyle = palm ? "#7c7a3c" : "#4c5a26";
+  ctx.strokeStyle = palm ? "#7b7b3a" : "#4b5d26";
   ctx.lineWidth = palm ? 5 : 4;
   ctx.beginPath();
   ctx.moveTo(128, 511);
-  ctx.lineTo(128, 18);
+  ctx.lineTo(128, 16);
   ctx.stroke();
   return canvasTexture(c);
 }

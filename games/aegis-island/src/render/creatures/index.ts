@@ -61,6 +61,11 @@ void pose(inout vec3 p, inout vec3 n, float t) {
     p.x += sin(w) * amp;
     n.x += 0.0;
   }
+  // Organic chest breathing expansion so creatures feel alive even at rest.
+  if (aSway.w < 0.5) {
+    float breath = sin(t * 2.1 + iMood.z * 19.0) * 0.022 * (1.0 - min(1.0, aSway.z + aSway.y * 0.7));
+    p.xy *= 1.0 + breath;
+  }
 }`;
 
 const SKIN_PARS = /* glsl */ `
@@ -102,7 +107,12 @@ const SKIN_MAP = /* glsl */ `
   col *= 0.72 + skinGrain * 0.56;
   eyeSpot = 0.0; shellSeam = 0.0;
   if (role > 1.5 && role < 2.5) { col = uHorn * (0.62 + 0.5 * skinGrain) * (0.86 + 0.14 * sin(length(vRest) * 90.0)); skinMark = 0.0; }
-  else if (role > 2.5 && role < 3.5) { col = vec3(0.012, 0.01, 0.012); eyeSpot = 1.0; skinMark = 0.0; }
+  else if (role > 2.5 && role < 3.5) {
+    // Expressive glossy eyes: dark pupil center, warm golden/amber iris ring, bright wet catchlight.
+    float iris = smoothstep(0.35, 0.82, abs(rn.z));
+    col = mix(mix(uMark, vec3(0.75, 0.58, 0.22), 0.55) * 0.35, vec3(0.01, 0.008, 0.012), iris);
+    eyeSpot = 1.0; skinMark = 0.0;
+  }
   else if (role > 3.5 && role < 4.5) { col = uGlowCol * 0.5; skinMark = 2.0; }
   else if (role > 4.5 && role < 5.5) { col = mix(uHide, uMark, 0.3) * (0.7 + skinGrain * 0.5); }
   else if (role > 5.5) {
@@ -191,7 +201,11 @@ export class CreatureMeshes {
         .replace("#include <normal_fragment_maps>", "normal = normalize(normal + (viewMatrix * vec4(texture2D(tNoise, vec2(vRest.z, vRest.y + vRest.x) * uPat.w * 1.7).rgb - 0.5, 0.0)).xyz * 0.35 * (1.0 - eyeSpot));")
         .replace(
           "#include <emissivemap_fragment>",
-          `totalEmissiveRadiance += uGlowCol * skinMark * uShine * vMood.y * mix(0.3, 1.5, max(uNight, uUnder)) * (0.8 + 0.2 * sin(uTime * 1.7 + vRest.z * 6.0));
+          `totalEmissiveRadiance += uGlowCol * skinMark * uShine * vMood.y * mix(0.35, 1.65, max(uNight, uUnder)) * (0.8 + 0.2 * sin(uTime * 1.7 + vRest.z * 6.0));
+           vec3 cView = normalize(cameraPosition - vWPos);
+           float sss = pow(1.0 - clamp(abs(dot(normalize(vRestN), cView)), 0.0, 1.0), 3.0) * max(0.25, dot(uSunDir, -cView) * 0.5 + 0.5);
+           totalEmissiveRadiance += uHide * uSunColor * sss * (vRole > 4.5 && vRole < 5.5 ? 0.42 : 0.14) * (1.0 - uUnder);
+           totalEmissiveRadiance += vec3(0.85, 0.92, 1.0) * eyeSpot * pow(max(0.0, dot(normalize(vRestN), normalize(uSunDir + cView))), 48.0) * 0.9;
            totalEmissiveRadiance += vec3(1.0, 0.72, 0.55) * vMood.x * 0.9;`,
         );
     });

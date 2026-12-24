@@ -2,7 +2,7 @@ import { choice, orOff, pct, put, range, toggle } from "./kinds.ts";
 
 export const GRAPHICS = {
   ...put("graphics", "Performance", {
-    quality: choice("Detail level", "medium", [["low", "Low"], ["medium", "Medium"], ["high", "High"]], "Rebuilds the island when you leave settings and keeps your run"),
+    quality: choice("Detail level", "high", [["low", "Low"], ["medium", "Medium"], ["high", "High"], ["ultra", "Ultra"]], "Rebuilds the island when you leave settings and keeps your run"),
     renderScale: range("Render scale", 1, 0.5, 1.5, 0.05, pct),
     autoScale: toggle("Lower resolution when it runs slowly", true),
     frameCap: choice("Frame rate limit", "none", [["none", "None"], ["30", "30"], ["60", "60"], ["120", "120"]]),
@@ -15,12 +15,12 @@ export const GRAPHICS = {
     viewRange: range("View distance", 1, 0.4, 1.5, 0.05, pct),
     groundDetail: range("Terrain detail", 1, 0.5, 2, 0.1, pct),
     treeRange: range("Tree distance", 1, 0.4, 1.6, 0.05, pct),
-    grass: range("Grass and ferns", 1, 0, 1, 0.05, orOff(pct), "Medium and High only"),
+    grass: range("Grass and ferns", 1, 0, 1, 0.05, orOff(pct), "Medium, High and Ultra"),
     particles: range("Particles", 1, 0.2, 1.5, 0.05, pct),
   }),
   ...put("graphics", "Picture", {
     brightness: range("Brightness", 1, 0.5, 1.8, 0.05, pct),
-    contrast: range("Contrast", 1, 0.7, 1.4, 0.05, pct, "This and the rest below need Medium or High"),
+    contrast: range("Contrast", 1, 0.7, 1.4, 0.05, pct, "This and the rest below need Medium, High or Ultra"),
     saturation: range("Colour", 1, 0, 1.6, 0.05, pct),
     bloom: range("Bloom", 1, 0, 2.5, 0.1, orOff(pct)),
     grain: range("Film grain", 1, 0, 3, 0.1, orOff(pct)),

@@ -5,10 +5,12 @@ import type { Settings } from "../content/settings/index.ts";
 import type { Genome } from "../world/breeding.ts";
 import { CollisionWorld } from "../world/collision.ts";
 import { biomeAt, terrainHeight } from "../world/sample.ts";
-import { SEA_LEVEL, type World } from "../world/types.ts";
+import { LAVA_LEVEL, SEA_LEVEL, type World } from "../world/types.ts";
 import { Climate } from "../world/weather.ts";
 import { Ambience } from "./ambience.ts";
+import { Atmosphere } from "./atmosphere.ts";
 import { CreatureMeshes } from "./creatures/index.ts";
+import { Dressing } from "./dressing.ts";
 import { Foliage, type FoliageQuality } from "./foliage.ts";
 import { Fx } from "./fx.ts";
 import { MaterialLibrary, patch, shared } from "./materials.ts";
@@ -20,7 +22,7 @@ import { Sky, type Tint } from "./sky.ts";
 import { CaveMesh, Structures } from "./structures.ts";
 import { Terrain, WorldTextures, createLavaLake, createOcean } from "./terrain.ts";
 
-export type Quality = "low" | "medium" | "high";
+export type Quality = "low" | "medium" | "high" | "ultra";
 
 /** Everything the renderer reads from the settings. `renderScale` already includes automatic scaling. */
 export type GraphicsOptions = Settings;
@@ -36,12 +38,15 @@ interface Preset {
   post: boolean;
   particles: number;
   view: number;
+  atmosphere: boolean;
+  dressing: number;
 }
 
 const PRESETS: Record<Quality, Preset> = {
-  low: { texture: 256, foliage: { near: 14, mid: 46, far: 620, grass: 0 }, detail: 0.6, shadowSize: 1024, shadowFar: 90, maxRatio: 1, samples: 0, post: false, particles: 1400, view: 2400 },
-  medium: { texture: 512, foliage: { near: 30, mid: 95, far: 1000, grass: 16000 }, detail: 1, shadowSize: 2048, shadowFar: 130, maxRatio: 1.25, samples: 2, post: true, particles: 3000, view: 3000 },
-  high: { texture: 512, foliage: { near: 48, mid: 150, far: 1700, grass: 34000 }, detail: 1.5, shadowSize: 2048, shadowFar: 170, maxRatio: 1.75, samples: 4, post: true, particles: 5000, view: 3600 },
+  low: { texture: 256, foliage: { near: 16, mid: 52, far: 680, grass: 0 }, detail: 0.65, shadowSize: 1024, shadowFar: 95, maxRatio: 1, samples: 0, post: false, particles: 1600, view: 2400, atmosphere: false, dressing: 0.35 },
+  medium: { texture: 512, foliage: { near: 32, mid: 100, far: 1150, grass: 24000 }, detail: 1.05, shadowSize: 2048, shadowFar: 140, maxRatio: 1.35, samples: 2, post: true, particles: 3500, view: 3000, atmosphere: true, dressing: 0.7 },
+  high: { texture: 512, foliage: { near: 44, mid: 142, far: 1900, grass: 52000 }, detail: 1.55, shadowSize: 2048, shadowFar: 185, maxRatio: 1.75, samples: 4, post: true, particles: 6000, view: 3600, atmosphere: true, dressing: 1.0 },
+  ultra: { texture: 512, foliage: { near: 64, mid: 195, far: 2400, grass: 86000 }, detail: 2.0, shadowSize: 4096, shadowFar: 240, maxRatio: 2.0, samples: 4, post: true, particles: 8500, view: 4200, atmosphere: true, dressing: 1.35 },
 };
 
 const TINTS = Object.fromEntries(BIOME_IDS.map((b) => [b, { ...BIOMES[b].air, fog: new THREE.Color(BIOMES[b].air.fog) }])) as Record<BiomeId, Tint>;
@@ -83,7 +88,10 @@ export class Stage {
   private readonly structures: Structures;
   private readonly caves: CaveMesh;
   private readonly foliage: Foliage;
+  private readonly dressing: Dressing;
+  private readonly atmosphere: Atmosphere;
   private readonly precipitation: Precipitation;
+  private readonly craterGlow: THREE.PointLight;
   private readonly pylonMats: THREE.Material[] = [];
   private readonly pylonMeshes: THREE.InstancedMesh[] = [];
   private readonly viewSun = new THREE.DirectionalLight(0xffffff, 2);
@@ -115,9 +123,27 @@ export class Stage {
     this.lava = createLavaLake(world, this.lib);
     this.structures = new Structures(world, this.lib);
     this.caves = new CaveMesh(world, this.lib);
+    this.dressing = new Dressing(world, this.models, this.preset.dressing, options.shadows);
+    this.atmosphere = new Atmosphere(world, this.lib, this.preset.atmosphere);
     this.fx = new Fx(this.lib, world.lights, shared.uTime, shared.uWind, this.preset.particles, this.models.hard);
     this.precipitation = new Precipitation(this.preset.particles / 3000);
-    this.scene.add(this.creatures.group, this.precipitation.group, this.terrain.group, this.ocean, this.lava, this.structures.group, this.caves.group, this.foliage.group, this.fx.group);
+    // Warm upward caldera magma fill illuminating the volcanic spires & geothermal rim.
+    this.craterGlow = new THREE.PointLight(0xff5a18, 90, world.volcano.rim * 3.4, 1.35);
+    this.craterGlow.position.set(world.volcano.x, LAVA_LEVEL + 16, world.volcano.z);
+    this.scene.add(
+      this.creatures.group,
+      this.precipitation.group,
+      this.terrain.group,
+      this.ocean,
+      this.lava,
+      this.structures.group,
+      this.caves.group,
+      this.foliage.group,
+      this.dressing.group,
+      this.atmosphere.group,
+      this.craterGlow,
+      this.fx.group,
+    );
     this.buildPylons();
     this.viewScene.add(this.viewCamera, this.viewSun, this.viewSun.target, this.viewFlash);
     this.viewFlash.position.set(0.1, -0.05, -0.9);
@@ -130,11 +156,11 @@ export class Stage {
   static async create(renderer: THREE.WebGLRenderer, world: World, options: GraphicsOptions, progress: (f: number, label: string) => Promise<void>): Promise<Stage> {
     const preset = PRESETS[options.quality];
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.92 * options.brightness;
+    renderer.toneMappingExposure = 0.95 * options.brightness;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.enabled = true;
-    const aniso = Math.min(options.quality === "low" ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
+    const aniso = Math.min(options.quality === "low" ? 2 : options.quality === "ultra" ? 16 : 8, renderer.capabilities.getMaxAnisotropy());
     const lib = new MaterialLibrary(preset.texture, aniso);
     const names = ["jungle", "sand", "basalt", "concrete", "asphalt", "ash", "metal", "stone"] as const;
     for (const [i, n] of names.entries()) {
@@ -173,7 +199,7 @@ export class Stage {
     const o = options;
     this.options = o;
     this.sky.configureShadows(o.shadows, o.shadowDetail === "auto" ? this.preset.shadowSize : Number(o.shadowDetail), this.preset.shadowFar * o.shadowRange);
-    this.renderer.toneMappingExposure = 0.92 * o.brightness;
+    this.renderer.toneMappingExposure = 0.95 * o.brightness;
     this.camera.far = this.preset.view * o.viewRange;
     this.viewCamera.fov = o.weaponFov;
     this.sky.flows = o.timeFlows;
@@ -237,7 +263,8 @@ export class Stage {
       this.onStrike?.(at, strike.distance);
     }
     this.submerged = cam.y < SEA_LEVEL - 0.05 && this.under < 0.1 ? 1 : 0;
-    this.sky.update(dt, this.tint, this.under, this.scene, w, this.precipitation.flash);
+    this.sky.update(dt, this.tint, this.under, this.scene, w, this.precipitation.flash, this.biome);
+    this.atmosphere.update(w.cloud);
     const wash = LIT.copy(this.sky.fog.color).multiplyScalar(0.9).addScalar(0.02 + 0.05 * (1 - this.sky.night));
     this.precipitation.update(dt, cam, this.submerged ? 0 : w.rain * open, this.submerged ? 0 : w.ash * open, wash, this.collision);
     if (this.submerged) {
@@ -246,15 +273,21 @@ export class Stage {
     }
     this.fx.ambient = clamp01(1 - this.sky.night * 0.86) * (1 - this.under * 0.75) * (1 - w.cloud * 0.25);
 
+    // Subtle pulsing upward thermal glow over the magma caldera.
+    const craterPulse = 0.86 + 0.14 * Math.sin(shared.uTime.value * 2.1) + 0.07 * Math.sin(shared.uTime.value * 5.7);
+    this.craterGlow.intensity = (85 + this.sky.night * 55) * craterPulse * open;
+
     const deep = this.under > 0.93;
     this.terrain.group.visible = !deep;
     this.structures.group.visible = true;
+    this.structures.setDeep(deep);
     this.ocean.visible = !deep;
     this.lava.visible = !deep;
     this.caves.group.visible = this.world.mouths.some((m) => Math.hypot(m.x - cam.x, m.z - cam.z) < 160) || this.under > 0;
     this.terrain.update(cam, this.preset.detail * this.options.groundDetail);
     this.camera.updateMatrixWorld();
     this.foliage.update(this.camera, deep);
+    this.dressing.update(cam, this.under);
     this.ocean.position.x = Math.round(cam.x / 40) * 40;
     this.ocean.position.z = Math.round(cam.z / 40) * 40;
 
@@ -269,14 +302,37 @@ export class Stage {
     this.viewSun.intensity = this.sky.light.intensity * this.sunlit + this.precipitation.flash * this.options.flashes * open * 2;
     this.viewSun.position.copy(this.sky.lightDir).transformDirection(this.camera.matrixWorldInverse).multiplyScalar(4);
     this.viewScene.environment = this.scene.environment;
-    this.viewScene.environmentIntensity = Math.max(0.09, this.sky.envIntensity);
+    this.viewScene.environmentIntensity = Math.max(0.11, this.sky.envIntensity);
     this.viewScene.environmentRotation.setFromQuaternion(this.camera.quaternion.clone().invert());
     this.viewFlash.intensity *= Math.exp(-dt * 26);
     this.ambience.update(dt, () => ({
       fx: this.fx, world: this.world, eye: cam, biome: this.biome, under: this.under, light: this.fx.ambient, scale: (this.preset.particles / 3000) * this.options.particles,
       crater: Math.hypot(cam.x - this.world.volcano.x, cam.z - this.world.volcano.z),
+      fumaroles: this.dressing.fumaroles,
     }));
     this.fx.update(dt, cam, this.collision);
+  }
+
+  /** Summary of static & instanced world objects for diagnostics and QA reporting. */
+  get objectCounts() {
+    const boxes = this.structures.counts.boxes;
+    const rocks = this.structures.counts.rocks;
+    const trees = this.foliage.counts.trees;
+    const covers = this.foliage.counts.covers;
+    const dressing = this.dressing.counts;
+    const caves = this.caves.counts;
+    const placed = boxes + rocks + trees + dressing.total + caves.crystals + caves.stalactites + caves.stalagmites + this.world.pylons.length;
+    return {
+      placed,
+      withGroundCover: placed + covers,
+      boxes,
+      rocks,
+      trees,
+      covers,
+      dressing,
+      caves,
+      pylons: this.world.pylons.length,
+    };
   }
 
   private sunTarget = 1;
@@ -310,6 +366,8 @@ export class Stage {
     this.structures.dispose();
     this.caves.dispose();
     this.foliage.dispose();
+    this.dressing.dispose();
+    this.atmosphere.dispose();
     this.precipitation.dispose();
     this.creatures.dispose();
     this.fx.dispose();

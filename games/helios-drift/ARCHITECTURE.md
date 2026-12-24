@@ -79,3 +79,14 @@ pnpm --filter helios-drift build && pnpm --filter helios-drift qa
 ```
 
 `qa` plays the production build in Chrome on its own port and writes `artifacts/evidence.json` and `artifacts/qa/`. It needs Playwright's Chromium (`pnpm --filter helios-drift exec playwright install chromium`) or `CHROME_PATH`. Open a dev build with `?qa=1&seed=1977` to use the same hooks from the console: `__GAME_TEST_HOOKS__.manual(true)`, then `step(seconds)`.
+
+## The film
+
+```bash
+pnpm --filter helios-drift build
+QA_GPU=1 pnpm --filter helios-drift film     # one clip per ship, world and job, frame by frame, into artifacts/tmp/frames
+pnpm --filter helios-drift cut               # edits them to the music, into artifacts/film
+pnpm --filter helios-drift sync              # finds the cuts and the notes in the finished file and compares them
+```
+
+`scripts/music.mjs` works out the score at exactly 100 beats a minute, so a beat is 36 frames. `scripts/cut.mjs` holds the one table of cuts, counted in bars. It measures how fast each clip moves near a swap and speeds up both sides, never below true speed, until they match. `film horizon,cryo` films only the scenes named. All three need `ffmpeg` on the path or in `FFMPEG`.

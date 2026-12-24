@@ -12,6 +12,8 @@
     "qa": "node scripts/qa.mjs",
     "media": "node scripts/media.mjs",
     "film": "node scripts/film.mjs",
+    "cut": "node scripts/cut.mjs",
+    "sync": "node scripts/sync.mjs",
     "pace": "node scripts/pace.mjs"
   },
   "dependencies": {

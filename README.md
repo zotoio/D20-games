@@ -110,6 +110,8 @@ pnpm --filter helios-drift dev      # http://127.0.0.1:5200
 pnpm --filter helios-drift build && pnpm --filter helios-drift qa
 ```
 
+It opens with an 80-second film, shot in the game and cut to a techno track, which ends as you wake in the pilot's seat with the menu in front of the window. Esc or Space skips it, and Settings turns it off.
+
 You start strapped into a small ship over an ice moon. Scan it from orbit, land on what looks worth having, walk down the ramp and cut it out of the ground. Sell it, buy a better ship, and plot a crossing to somewhere richer. Crossings take days of ship time: walk the decks, or sleep through it.
 
 | Keys | Flying | On foot |
@@ -123,7 +125,7 @@ You start strapped into a small ship over an ice moon. Scan it from orbit, land 
 | T, N, I | Scan, route planner, manifest and fuel caches | T pings nearby ore |
 | L, J, Enter | Landing assist, resume a crossing, wake from cryosleep | |
 | 1 2 3 4 | Power to drives, shields, weapons, or even | Same, while aboard |
-| V, G, Esc | Chase view, lights, pause and settings | G for the lamp |
+| V, G, Esc | Chase view, lights, pause and settings | V to see the pilot from behind, G for the lamp |
 
 [Its own page](games/helios-drift/ARCHITECTURE.md) says where things go and how to add to them.
 

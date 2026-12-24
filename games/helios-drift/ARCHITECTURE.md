@@ -80,7 +80,18 @@ pnpm --filter helios-drift build && pnpm --filter helios-drift qa
 
 `qa` plays the production build in Chrome on its own port and writes `artifacts/evidence.json` and `artifacts/qa/`. It needs Playwright's Chromium (`pnpm --filter helios-drift exec playwright install chromium`) or `CHROME_PATH`. Open a dev build with `?qa=1&seed=1977` to use the same hooks from the console: `__GAME_TEST_HOOKS__.manual(true)`, then `step(seconds)`.
 
-## The film
+## The opening film
+
+The film you see before the menu is a picture file and a score, both made from one cue sheet: `src/content/intro.ts`. It counts frames at 60 a second, with 28 to a beat, and holds the shots, the sections of the music and the moments the title, the eyes and the menu arrive.
+
+- `src/media/intro.webm` is the film. Its picture ends in black at `CUES.black` and its sound carries on. The title card, the opening eyes and the menu after that are live, and follow the film's clock.
+- `src/ui/film.ts` plays it, asks for a press where the browser will not start sound by itself, and skips. A film that fails to load goes straight to the menu. `App.watch` starts it, and `App.roll` moves the eyes each frame.
+- `src/game/vista.ts` flies the ship behind the menu, and `src/content/title.ts` picks the world outside the window and where it sits.
+- The film does not play with `?qa=1`, unless `&intro=1` is added, nor for people who ask for reduced motion.
+
+`scripts/intro/score.mjs` synthesises the soundtrack from the same cue sheet. Moving a shot moves its music, but the picture then needs filming again.
+
+## The trailer
 
 ```bash
 pnpm --filter helios-drift build

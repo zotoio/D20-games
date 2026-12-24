@@ -16,7 +16,7 @@ The player **scans, lands, extracts and trades** to **buy a better ship and reac
 
 ## Encounter plan
 
-First person throughout, 72 degree field of view, with a chase camera for flying.
+First person throughout, 72 degree field of view, with a chase camera for flying and an over-the-shoulder one on foot.
 
 - **First 30 seconds:** you are strapped into a Dart, 3 km off Harrow Freeport, with the moon Vitrea filling the canopy. One line of guidance says to scan it.
 - **First ten minutes:** scan, land, cut cryo-isotope, sell it at the Freeport, buy an upgrade, plot a crossing.

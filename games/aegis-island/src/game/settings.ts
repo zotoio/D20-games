@@ -77,6 +77,15 @@ export function parseSettings(text: string): { ok: true; settings: Settings; kep
   return r.kept ? { ok: true, ...r } : { ok: false, error: "That file has no Isle of Aegis settings in it." };
 }
 
+/** Whether this browser has been here before. Blocked storage counts as a first visit. */
+export function hasSettings(): boolean {
+  try {
+    return localStorage.getItem(SETTINGS_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function readSettings(): Settings {
   try {
     return mergeSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "null")).settings;

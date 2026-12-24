@@ -1,10 +1,11 @@
-import type { App } from "../app.ts";
+import type { App } from "../app/app.ts";
 import { BIOME_IDS, type BiomeId } from "../content/biomes.ts";
 import { SETTING_IDS, defOf, type Settings } from "../content/settings/index.ts";
 import { SPECIES_BY_ID, speciesOf } from "../content/species/index.ts";
 import type { Action } from "../game/input.ts";
 import { objective } from "../game/objective.ts";
 import type { SaveData } from "../game/save.ts";
+import { HackPanel } from "../ui/screens/hack.ts";
 
 /** Automation surface for scripts/qa.mjs. Loaded only in development or with ?qa=1. */
 export function installHooks(app: App): void {
@@ -71,6 +72,8 @@ export function installHooks(app: App): void {
       const gl = app.renderer.getContext();
       if (draw) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     },
+    /** The open relay breach, if there is one. */
+    hack: () => (app.screens.view instanceof HackPanel ? app.screens.view : null),
     save: (): SaveData => game().snapshot(),
     getDiagnostics() {
       const g = app.game;

@@ -1,7 +1,7 @@
 import { Noise2D, SeededRng, clamp, clamp01, hash2, hashString, lerp, segDist, smoothstep } from "@demos/core";
 import { BIOME_IDS } from "../content/biomes.ts";
 import { buildCity } from "./citygen.ts";
-import { populate } from "./populate.ts";
+import { populate } from "./places/index.ts";
 import { caveSample, terrainHeight } from "./sample.ts";
 import { CELL, GRID, HALF, LAVA_LEVEL, ROAD_BIAS, ROAD_SPAN, type CaveEdge, type CaveMouth, type CaveNode, type Road, type World } from "./types.ts";
 

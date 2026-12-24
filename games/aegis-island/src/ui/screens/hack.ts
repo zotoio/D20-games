@@ -1,10 +1,17 @@
 import { SeededRng } from "@demos/core";
-import { el, fit } from "./dom.ts";
+import type { Action } from "../../content/keys.ts";
+import { el, fit } from "../dom.ts";
+import type { View } from "./view.ts";
 
 const RINGS = 3;
 
 /** Relay breach: stop the sweep inside the gap on each ring. Three misses trip the lockout. */
-export class HackPanel {
+export class HackPanel implements View {
+  readonly backdrop = "";
+  readonly live = true;
+  readonly hud = "keep";
+  /** True once the player has been moved out of reach of the panel. */
+  readonly abandoned: () => boolean;
   readonly root: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
   private readonly note: HTMLElement;
@@ -20,8 +27,9 @@ export class HackPanel {
   private readonly finish: (ok: boolean) => void;
   private readonly sound: (name: string) => void;
 
-  constructor(title: string, level: number, o: { speed: number; tries: number; keys: readonly [press: string, leave: string] }, sound: (name: string) => void, finish: (ok: boolean) => void) {
+  constructor(title: string, level: number, o: { speed: number; tries: number; keys: readonly [press: string, leave: string]; abandoned: () => boolean }, sound: (name: string) => void, finish: (ok: boolean) => void) {
     this.finish = finish;
+    this.abandoned = o.abandoned;
     this.tries = o.tries;
     this.sound = sound;
     const rng = new SeededRng(Math.floor(Math.random() * 1e9));
@@ -31,7 +39,13 @@ export class HackPanel {
     this.root = el("div", { class: "panel hack" }, el("h2", {}, title), this.canvas, this.note, el("div", { class: "keys" }, el("span", { class: "key" }, o.keys[0]), "or click to set", el("span", { class: "key" }, o.keys[1]), "to back out"));
   }
 
-  press(): void {
+  key(a: Action): boolean {
+    const used = a === "jump" || a === "interact";
+    if (used) this.press();
+    return used;
+  }
+
+  private press(): void {
     if (this.over) return;
     const g = this.gaps[this.ring]!;
     const off = Math.abs(Math.atan2(Math.sin(this.angle - g.at), Math.cos(this.angle - g.at)));
@@ -64,7 +78,7 @@ export class HackPanel {
     }
   }
 
-  update(dt: number): void {
+  frame(dt: number): void {
     const cur = this.gaps[this.ring];
     if (cur && !this.over) {
       this.angle += cur.speed * dt;

@@ -1,0 +1,430 @@
+import * as THREE from "three";
+import { Audio } from "../audio/audio.ts";
+import { RELAYS } from "../content/relays.ts";
+import type { Settings } from "../content/settings/index.ts";
+import type { GameUi } from "../game/events.ts";
+import { Game, type Mode } from "../game/game.ts";
+import { Input } from "../game/input.ts";
+import type { RelayProp } from "../game/props/relay.ts";
+import { MAX_IMPORT_BYTES, parseSave, readSave, writeSave, type SaveData } from "../game/save.ts";
+import { effective, hasSettings, parseSettings, readSettings, writeSettings } from "../game/settings.ts";
+import { NetClient, type ServerMessage, type Welcome } from "../net/client.ts";
+import { Stage } from "../render/stage.ts";
+import { download } from "../ui/dom.ts";
+import { Hud } from "../ui/hud.ts";
+import { paintIsland } from "../ui/map/island.ts";
+import { DialoguePanel } from "../ui/screens/dialogue.ts";
+import { HackPanel } from "../ui/screens/hack.ts";
+import { LoadingView, driverResetView } from "../ui/screens/notices.ts";
+import type { Actions, Context, MultiplayerForm } from "../ui/screens/view.ts";
+import { randomSeed } from "../ui/widgets.ts";
+import { generateWorld, parseSeed } from "../world/worldgen.ts";
+import { FrameCounter } from "./frames.ts";
+import { Pacer } from "./pacer.ts";
+import { Screens, type ScreensHost } from "./screens.ts";
+import { TitleCamera } from "./title-camera.ts";
+
+interface StartOptions {
+  mode: Mode;
+  chaos: boolean;
+  save: SaveData | null;
+  net?: { client: NetClient; welcome: Welcome; backlog: ServerMessage[] };
+}
+
+/** How long the island is left to fall silent before the victory screen, in milliseconds. */
+const VICTORY_DELAY = 7000;
+/** Messages worth replaying once the island has loaded. The rest are out of date by then. */
+const FLEETING: ReadonlySet<ServerMessage["t"]> = new Set(["snap", "ai", "aifx", "shot"]);
+
+/** Owns the page: the renderer, saving, and which island is loaded. */
+export class App implements Actions, ScreensHost {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly input: Input;
+  readonly audio = new Audio();
+  readonly hud: Hud;
+  readonly screens: Screens;
+  stage: Stage | null = null;
+  game: Game | null = null;
+  busy = false;
+  /** The QA harness drives frames itself. */
+  manual = false;
+  draw = true;
+  private options: Settings;
+  private seed: number;
+  private map: HTMLCanvasElement | null = null;
+  /** Whether this island has been played on, and so needs building again for a new run. */
+  private used = false;
+  private rebuild = false;
+  private built: Settings["quality"] = "medium";
+  private notice = "";
+  private last = 0;
+  private readonly pacer = new Pacer();
+  private readonly counter = new FrameCounter();
+  private readonly titleCamera = new TitleCamera();
+
+  constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    this.renderer.info.autoReset = false;
+    this.options = this.firstSettings();
+    this.input = new Input(canvas);
+    this.hud = new Hud(this.options, () => this.audio.play("radio", null));
+    this.screens = new Screens(this);
+    ui.append(this.hud.root, this.screens.root);
+    const q = new URLSearchParams(location.search).get("seed");
+    this.seed = q ? parseSeed(q) : (readSave()?.seed ?? randomSeed());
+    this.input.onKey = (a) => this.screens.key(a);
+    this.input.onLockLost = () => {
+      if (this.game && !this.screen) this.open("pause");
+    };
+    this.listen(canvas);
+    this.configure();
+  }
+
+  private listen(canvas: HTMLCanvasElement): void {
+    window.addEventListener("resize", () => {
+      this.stage?.resize();
+      this.screens.view?.resize?.();
+    });
+    window.addEventListener("pointerdown", () => this.audio.start());
+    window.addEventListener("keydown", () => this.audio.start());
+    document.addEventListener("visibilitychange", () => {
+      this.audio.setMuted(document.hidden && this.options.muteHidden);
+      if (!document.hidden) return;
+      this.save(true);
+      if (this.options.autoPause && this.game && !this.screen && !this.game.net) this.open("pause");
+    });
+    window.addEventListener("pagehide", () => this.save(true));
+    canvas.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+      this.save(true);
+      this.screens.show(driverResetView(), "error");
+    });
+  }
+
+  /** Machines without a real GPU start on Low instead of a slideshow. */
+  private firstSettings(): Settings {
+    const s = readSettings();
+    if (hasSettings()) return s;
+    const gl = this.renderer.getContext();
+    const ext = gl.getExtension("WEBGL_debug_renderer_info");
+    const name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : "";
+    return /swiftshader|llvmpipe|software|basic render/i.test(name) ? { ...s, quality: "low", shadows: false } : s;
+  }
+
+  async boot(): Promise<void> {
+    requestAnimationFrame((t) => this.tick(t));
+    await this.load(this.seed);
+    this.title();
+  }
+
+  // ---- Screens -----------------------------------------------------------
+
+  /** Name of the open screen, or null while playing. */
+  get screen(): string | null {
+    return this.screens.current;
+  }
+
+  context(): Context {
+    return { app: this, game: this.game, input: this.input, seed: this.seed, notice: this.notice, map: this.map, sound: (n) => this.audio.play(n, null) };
+  }
+
+  covered(): void {
+    this.input.captureKey(null);
+    this.input.disengage();
+    this.audio.hush();
+  }
+
+  title(): void {
+    this.hud.root.hidden = true;
+    this.screens.replace("title");
+    this.screens.forget();
+    this.notice = "";
+  }
+
+  open(name: string): void {
+    this.screens.open(name);
+  }
+
+  back(): void {
+    if (this.screen === "settings" && this.rebuild && !this.game?.net) void this.regrade();
+    else this.screens.back();
+  }
+
+  resume(): void {
+    if (!this.game || this.busy) return;
+    this.screens.hide();
+    this.game.sys.controls.suppressFire();
+    this.input.engage();
+    (document.activeElement as HTMLElement | null)?.blur();
+  }
+
+  // ---- Islands -----------------------------------------------------------
+
+  private async load(seed: number): Promise<void> {
+    this.busy = true;
+    this.input.disengage();
+    this.game?.dispose();
+    this.game = null;
+    this.stage?.dispose();
+    this.stage = null;
+    this.hud.root.hidden = true;
+    const view = new LoadingView();
+    this.screens.show(view, "loading");
+    this.seed = seed;
+    const world = await generateWorld(seed, view.stage(0, 0.35));
+    this.built = this.options.quality;
+    this.stage = await Stage.create(this.renderer, world, this.graphics(), view.stage(0.35, 0.95));
+    this.map = paintIsland(world);
+    this.used = false;
+    this.pacer.reset();
+    this.rebuild = false;
+    this.titleCamera.update(this.stage, 0);
+    this.stage.update(0.016, 0);
+    this.stage.showView = false;
+    await view.stage(0.95, 1)(0.6, "Lighting the crater");
+    this.stage.render();
+    this.busy = false;
+  }
+
+  private rules(): Settings {
+    return effective(this.options, !!this.game?.net);
+  }
+
+  private graphics(): Settings {
+    return { ...this.rules(), renderScale: this.options.renderScale * this.pacer.scale };
+  }
+
+  /** Rebuilds the current island at a new quality level without losing the run. */
+  private async regrade(): Promise<void> {
+    const g = this.game;
+    const save = g ? g.snapshot() : null;
+    const chaos = g?.chaos ?? false;
+    await this.load(this.seed);
+    if (save) {
+      this.start({ mode: save.mode, chaos, save });
+      this.screens.hide();
+      this.open("pause");
+    } else this.title();
+  }
+
+  private async begin(seed: number, o: StartOptions): Promise<void> {
+    if (this.busy) return;
+    this.audio.start();
+    if (this.used || seed !== this.seed || !this.stage || this.rebuild) await this.load(seed);
+    this.start(o);
+    this.resume();
+  }
+
+  private start(o: StartOptions): void {
+    const stage = this.stage!;
+    this.used = true;
+    this.hud.clear();
+    this.game = new Game({ stage, audio: this.audio, input: this.input, ui: this.gameUi(), settings: effective(this.options, !!o.net), mode: o.mode, chaos: o.chaos, save: o.save });
+    if (o.net) this.connect(this.game, o.net);
+    stage.apply(this.graphics());
+    this.hud.root.hidden = false;
+  }
+
+  private connect(game: Game, { client, welcome, backlog }: NonNullable<StartOptions["net"]>): void {
+    game.sys.online.connect(client, welcome);
+    backlog.forEach((m) => client.onMessage(m));
+    client.onState = (s) => {
+      if (s === "retrying") this.hud.toast("Connection lost. Reconnecting", "warn");
+      else if (s === "offline") {
+        this.game?.net?.goSolo();
+        this.hud.toast("Server unreachable. Carrying on solo", "warn");
+      }
+    };
+  }
+
+  /** What a run can show the player. */
+  private gameUi(): GameUi {
+    const { hud } = this;
+    return {
+      radio: (l) => hud.radio(l),
+      toast: (t, tone) => hud.toast(t, tone),
+      feed: (t) => hud.feed(t),
+      banner: (t, s) => hud.banner(t, s),
+      hitmarker: (k) => hud.hitmarker(k),
+      hurt: (a, k) => hud.hurt(a, k),
+      dialogue: (npc) => {
+        this.screens.show(new DialoguePanel(npc, this.game!, () => this.resume()), "dialogue");
+        this.audio.play("click", null);
+      },
+      terminal: (id) => {
+        this.game!.sys.progress.readTerminal(id);
+        this.audio.play("click", null);
+        this.open(`log:${id}`);
+      },
+      hack: (r) => this.startHack(r),
+      died: (by) => {
+        if (this.screen) this.screens.hide();
+        hud.died(by);
+      },
+      respawned: () => {
+        hud.respawned();
+        if (!this.screen) this.input.engage();
+      },
+      won: () => setTimeout(() => this.game?.won && !this.screen && this.open("victory"), VICTORY_DELAY),
+      save: () => this.save(false),
+    };
+  }
+
+  private startHack(r: RelayProp): void {
+    const g = this.game!;
+    const { hackSpeed: speed, hackTries: tries } = g.settings;
+    const abandoned = () => !g.sys.scenery.relays.some((q) => Math.hypot(q.panel.x - g.player.x, q.panel.z - g.player.z) < 5);
+    const panel = new HackPanel(`Breach the ${RELAYS[r.id].name}`, g.story.relays.size, { speed, tries, keys: [g.key("interact"), g.key("pause")], abandoned }, (n) => this.audio.play(n, null), (ok) => {
+      if (this.screens.view !== panel) return;
+      this.resume();
+      g.sys.progress.hacked(r, ok);
+    });
+    this.screens.show(panel, "hack");
+  }
+
+  // ---- Actions -----------------------------------------------------------
+
+  continueSaved(): void {
+    const save = readSave();
+    if (!save) {
+      this.notice = "The saved run could not be read.";
+      this.title();
+      return;
+    }
+    this.play(save);
+  }
+
+  private play(save: SaveData): void {
+    void this.begin(save.seed, { mode: save.mode, chaos: save.mode === "skirmish", save });
+  }
+
+  newIsland(seed: number, mode: Mode, chaos: boolean): void {
+    void this.begin(seed, { mode, chaos, save: null });
+  }
+
+  async multiplayer(f: MultiplayerForm): Promise<string | null> {
+    const client = new NetClient({ room: f.room, name: f.name, seed: f.seed >>> 0, pvp: f.pvp });
+    const backlog: ServerMessage[] = [];
+    client.onMessage = (m) => {
+      if (!FLEETING.has(m.t)) backlog.push(m);
+    };
+    let welcome: Welcome;
+    try {
+      welcome = await client.connect();
+    } catch (e) {
+      return e instanceof Error ? e.message : "The multiplayer server could not be reached.";
+    }
+    await this.begin(welcome.seed, { mode: "story", chaos: f.chaos, save: null, net: { client, welcome, backlog } });
+    return null;
+  }
+
+  save(quiet: boolean): boolean {
+    const g = this.game;
+    if (!g || g.net || !g.player.alive) return false;
+    const ok = writeSave(g.snapshot());
+    if (!quiet || !ok) this.hud.saved(ok);
+    return ok;
+  }
+
+  saveNow(): void {
+    this.save(false);
+  }
+
+  exportSave(): void {
+    const g = this.game;
+    if (g) download(`isle-of-aegis-${g.stage.world.seed}.json`, g.snapshot());
+  }
+
+  async importSave(file: File): Promise<string | null> {
+    if (file.size > MAX_IMPORT_BYTES) return "That file is too large to be a save.";
+    const r = parseSave(await file.text());
+    if (!r.ok) return r.error;
+    writeSave(r.data);
+    this.used = true;
+    this.play(r.data);
+    return null;
+  }
+
+  exportSettings(): void {
+    download("isle-of-aegis-settings.json", this.options);
+  }
+
+  async importSettings(file: File): Promise<string | null> {
+    if (file.size > MAX_IMPORT_BYTES) return "That file is too large to be a settings file.";
+    const r = parseSettings(await file.text());
+    if (!r.ok) return r.error;
+    this.change(r.settings, true);
+    return null;
+  }
+
+  quit(): void {
+    this.save(true);
+    void this.load(this.seed).then(() => this.title());
+  }
+
+  // ---- Settings ----------------------------------------------------------
+
+  inRoom(): boolean {
+    return !!this.game?.net;
+  }
+
+  settings(): Settings {
+    return this.options;
+  }
+
+  change(s: Settings, commit: boolean): void {
+    const old = this.options;
+    this.options = s;
+    if (!s.autoScale) this.pacer.reset();
+    if (old.quality !== s.quality) this.rebuild = !!this.stage && s.quality !== this.built;
+    this.configure();
+    if (!commit) return;
+    writeSettings(s);
+    // Quality needs new textures and foliage, so it waits for the rebuild.
+    this.stage?.apply(this.graphics());
+  }
+
+  private configure(): void {
+    this.audio.setLevels(this.options);
+    this.input.configure(this.options);
+    this.hud.configure(this.options);
+    this.game?.configure(this.rules());
+  }
+
+  // ---- Frame -------------------------------------------------------------
+
+  private tick(now: number): void {
+    requestAnimationFrame((t) => this.tick(t));
+    const cap = this.options.frameCap;
+    // A little slack, or a 60 Hz screen capped at 60 would drop every other frame.
+    if (cap !== "none" && !this.manual && now - this.last < 1000 / Number(cap) - 2) return;
+    const dt = Math.min(0.1, Math.max(0.001, (now - this.last) / 1000));
+    this.last = now;
+    if (this.manual) return;
+    this.frame(dt);
+    // A low frame rate limit must not read as a slow machine.
+    if (!document.hidden && this.options.autoScale && this.stage && !this.busy && this.pacer.step(dt, cap === "30" ? 30 : 60)) this.stage.apply(this.graphics());
+    const fps = this.counter.count(now);
+    if (fps !== null && this.options.showFps) this.hud.fps(`${fps} fps`);
+  }
+
+  frame(dt: number): void {
+    const { stage, game: g, screens } = this;
+    if (!stage || this.busy) return;
+    if (g) {
+      const live = !screens.view || !!screens.view.live || !!g.net;
+      if (screens.view?.abandoned?.()) this.resume();
+      g.frame(dt * g.settings.slowMotion, !screens.view, !live);
+      this.hud.update(dt, g, this.map!, screens.view, !live);
+      screens.view?.frame?.(dt);
+    } else {
+      this.titleCamera.update(stage, dt);
+      stage.showView = false;
+      stage.update(dt, 0.2);
+      this.audio.idle();
+    }
+    if (!this.draw) return;
+    this.renderer.info.reset();
+    stage.render();
+  }
+}

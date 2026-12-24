@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { clamp, damp, lerp } from "@demos/core";
 import { WEAPONS, WEAPON_IDS, damageScale, type LobShot, type Weapon, type WeaponId } from "../content/weapons.ts";
-import type { Rig } from "../render/models.ts";
+import type { Rig } from "../render/models/index.ts";
 import type { Stage } from "../render/stage.ts";
 import type { Combat, P3, Target } from "./combat.ts";
 import type { Player } from "./player.ts";

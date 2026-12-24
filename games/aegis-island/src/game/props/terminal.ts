@@ -1,4 +1,4 @@
-import type { Rig } from "../../render/models.ts";
+import type { Rig } from "../../render/models/index.ts";
 import type { Stage } from "../../render/stage.ts";
 import type { TerminalSite } from "../../world/types.ts";
 

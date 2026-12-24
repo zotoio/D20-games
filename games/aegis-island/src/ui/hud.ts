@@ -7,13 +7,14 @@ import { WEATHERS } from "../content/weather.ts";
 import type { Game } from "../game/game.ts";
 import { objective, type Objective } from "../game/objective.ts";
 import { el, fit } from "./dom.ts";
-import { drawMinimap, paletteFor } from "./map.ts";
+import { ink, useInk } from "./map/ink.ts";
+import { drawMinimap } from "./map/minimap.ts";
+import type { View } from "./screens/view.ts";
 
 const POINTS: Record<number, string> = { 0: "N", 45: "NW", 90: "W", 135: "SW", 180: "S", 225: "SE", 270: "E", 315: "NE" };
 
 const CROSS = { white: "#ffffff", green: "#5dff6e", cyan: "#54f4ff", yellow: "#ffee4a", magenta: "#ff5cf0" } as const;
 const DOING = { rest: "Resting", graze: "Feeding", roam: "Wandering", alert: "Watching you", flee: "Running", stalk: "Hunting", attack: "Attacking", feed: "Eating", dead: "" } as const;
-let palette = paletteFor("standard");
 
 /** Everything drawn over the world while playing. DOM nodes are only touched when their value changes. */
 export class Hud {
@@ -77,11 +78,11 @@ export class Hud {
   /** Applies every HUD, reading and colour setting. */
   configure(s: Settings): void {
     this.settings = s;
-    palette = paletteFor(s.colours);
+    useInk(s.colours);
     const page = document.documentElement.style;
-    page.setProperty("--teal", palette.ally);
-    page.setProperty("--red", palette.foe);
-    page.setProperty("--gold", palette.rival);
+    page.setProperty("--teal", ink.ally);
+    page.setProperty("--red", ink.foe);
+    page.setProperty("--gold", ink.rival);
     page.setProperty("--text", String(s.textScale));
     const root = this.root.style;
     root.setProperty("--hud", String(s.hudScale));
@@ -198,10 +199,10 @@ export class Hud {
     setTimeout(() => this.show("saved", false), ok ? 1400 : 5000);
   }
 
-  update(dt: number, g: Game, map: HTMLCanvasElement, screen: string | null, paused: boolean): void {
-    const menu = !!screen;
-    this.root.classList.toggle("menu", menu && screen !== "hack");
-    this.root.classList.toggle("talking", screen === "dialogue");
+  update(dt: number, g: Game, map: HTMLCanvasElement, view: View | null, paused: boolean): void {
+    const menu = !!view;
+    this.root.classList.toggle("menu", menu && view.hud !== "keep");
+    this.root.classList.toggle("talking", view?.hud === "talking");
     const p = g.player;
     const inv = g.inventory;
     this.text("hp", String(Math.ceil(p.hp)));
@@ -357,7 +358,7 @@ export class Hud {
       const x = at(Math.atan2(-(m.x - game.player.x), -(m.z - game.player.z)));
       if (x === null) continue;
       g.globalAlpha = Math.max(0.35, fade(x));
-      g.fillStyle = m.label === "Waypoint" ? palette.rival : m.main ? "#ffffff" : palette.ally;
+      g.fillStyle = m.label === "Waypoint" ? ink.rival : m.main ? "#ffffff" : ink.ally;
       g.beginPath();
       g.moveTo(x, 25);
       g.lineTo(x + 5, 30);
@@ -370,7 +371,7 @@ export class Hud {
       }
     }
     g.globalAlpha = 1;
-    g.fillStyle = palette.ally;
+    g.fillStyle = ink.ally;
     g.fillRect(w / 2 - 1, 0, 2, 5);
   }
 }

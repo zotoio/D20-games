@@ -1,6 +1,6 @@
 import { damp } from "@demos/core";
 import { RELAYS, type RelayDef, type RelayId } from "../../content/relays.ts";
-import type { Rig } from "../../render/models.ts";
+import type { Rig } from "../../render/models/index.ts";
 import type { Stage } from "../../render/stage.ts";
 import type { RelaySite } from "../../world/types.ts";
 

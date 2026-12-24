@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { clamp, damp, dampAngle, lerp, wrapAngle } from "@demos/core";
 import { ENEMIES, type EnemyDef, type EnemyKind } from "../../content/enemies.ts";
 import type { DamageKind } from "../../content/weapons.ts";
-import type { Rig } from "../../render/models.ts";
+import type { Rig } from "../../render/models/index.ts";
 import type { Stage } from "../../render/stage.ts";
 import { SEA_LEVEL } from "../../world/types.ts";
 import type { Combat, P3, Target } from "../combat.ts";

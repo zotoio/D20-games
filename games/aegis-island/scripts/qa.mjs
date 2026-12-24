@@ -435,8 +435,8 @@ try {
   check("E starts the breach", (await diag()).screen === "hack");
   await shot("hack");
   await H((h) => {
-    for (let i = 0; i < 400 && h.app.hack; i++) {
-      h.app.hack.solve();
+    for (let i = 0; i < 400 && h.hack(); i++) {
+      h.hack().solve();
       h.step(0.05, false);
     }
     h.step(0.4);

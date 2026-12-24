@@ -1,5 +1,5 @@
 import { clamp, clamp01, damp, lerp } from "@demos/core";
-import { poseLeg } from "../../../render/models.ts";
+import { poseLeg } from "../../../render/models/index.ts";
 import type { Enemy } from "../enemy.ts";
 import type { Chassis } from "./types.ts";
 import { walk } from "./walk.ts";

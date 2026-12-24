@@ -12,7 +12,7 @@ import { CreatureMeshes } from "./creatures.ts";
 import { Foliage, type FoliageQuality } from "./foliage.ts";
 import { Fx } from "./fx.ts";
 import { MaterialLibrary, patch, shared } from "./materials.ts";
-import { ModelFactory } from "./models.ts";
+import { ModelFactory } from "./models/index.ts";
 import { PAL } from "./palette.ts";
 import { Post } from "./post.ts";
 import { Precipitation } from "./precipitation.ts";

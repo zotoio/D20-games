@@ -1,5 +1,5 @@
 import "./ui/style.css";
-import { App } from "./app.ts";
+import { App } from "./app/app.ts";
 import { el } from "./ui/dom.ts";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#view")!;

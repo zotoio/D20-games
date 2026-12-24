@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { clamp, clamp01, damp, lerp } from "@demos/core";
-import { poseLeg, type Rig } from "../render/models.ts";
+import { poseLeg, type Rig } from "../render/models/index.ts";
 import type { Stage } from "../render/stage.ts";
 
 export interface HumanPose {

@@ -3,7 +3,7 @@ import { clamp, clamp01, damp, dampAngle, lerp } from "@demos/core";
 import type { Team } from "../../content/units.ts";
 import { VEHICLES, type VehicleDef, type VehicleKind } from "../../content/vehicles.ts";
 import type { DamageKind } from "../../content/weapons.ts";
-import type { Rig } from "../../render/models.ts";
+import type { Rig } from "../../render/models/index.ts";
 import type { Stage } from "../../render/stage.ts";
 import type { VehicleSite } from "../../world/types.ts";
 import type { Combat, P3, Target } from "../combat.ts";

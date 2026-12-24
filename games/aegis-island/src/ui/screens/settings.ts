@@ -1,22 +1,24 @@
-import { ACTIONS, ACTION_NAMES, isBindable, keyName, type Action } from "../content/keys.ts";
-import { ROOM_TABS, SETTING_IDS, TABS, defOf, type SettingId, type Settings, type TabId } from "../content/settings/index.ts";
-import { PRESETS } from "../content/settings/presets.ts";
-import type { Input } from "../game/input.ts";
-import { applyPreset, bindKey, defaultSettings, matchPreset, resetTab } from "../game/settings.ts";
-import { el } from "./dom.ts";
-import { button, type Actions } from "./screens.ts";
+import { ACTIONS, ACTION_NAMES, isBindable, keyName, type Action } from "../../content/keys.ts";
+import { ROOM_TABS, SETTING_IDS, TABS, defOf, type SettingId, type Settings, type TabId } from "../../content/settings/index.ts";
+import { PRESETS } from "../../content/settings/presets.ts";
+import { WEAPONS, WEAPON_IDS } from "../../content/weapons.ts";
+import type { Input } from "../../game/input.ts";
+import { applyPreset, bindKey, defaultSettings, matchPreset, resetTab } from "../../game/settings.ts";
+import { el } from "../dom.ts";
+import { button } from "../widgets.ts";
+import type { Actions, Context, View } from "./view.ts";
 
 let lastTab: TabId = "difficulty";
 
 const GROUPS: readonly (readonly [string, readonly Action[]])[] = [
   ["Moving", ["forward", "back", "left", "right", "jump", "sprint", "crouch"]],
   ["Acting", ["interact", "vehicle", "camera", "lights", "reload", "emp", "med"]],
-  ["Weapons", ["w1", "w2", "w3", "w4"]],
+  ["Weapons", WEAPON_IDS.map((w) => WEAPONS[w].slot)],
   ["Screens", ["inventory", "map", "guide", "pause"]],
 ];
 
 /** The settings screen. Every row is generated from the settings table, so a new entry there shows up here by itself. */
-export class SettingsScreen {
+export class SettingsScreen implements View {
   readonly root: HTMLElement;
   private readonly app: Actions;
   private readonly input: Input;
@@ -29,10 +31,10 @@ export class SettingsScreen {
   private tab = lastTab;
   private waiting = false;
 
-  constructor(app: Actions, input: Input, seed: number, inRun: boolean) {
+  constructor({ app, input, seed, game }: Context) {
     this.app = app;
     this.input = input;
-    this.inRun = inRun;
+    this.inRun = !!game;
     this.search.addEventListener("input", () => this.fill());
     this.tabs.append(el("h2", {}, "Settings"), this.search);
     for (const [id, name] of TABS) {

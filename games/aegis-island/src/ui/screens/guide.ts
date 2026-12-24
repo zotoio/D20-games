@@ -1,13 +1,14 @@
-import { BIOMES, BIOME_IDS, type BiomeId } from "../content/biomes.ts";
-import { ACTIVE_WORDS, HABITAT_WORDS, SPECIES, SPECIES_BY_ID, TEMPER_WORDS, speciesOf, type Species } from "../content/species/index.ts";
-import type { Game } from "../game/game.ts";
-import type { Genome } from "../world/breeding.ts";
-import { el } from "./dom.ts";
-import { button, type Actions } from "./screens.ts";
+import { BIOMES, BIOME_IDS, type BiomeId } from "../../content/biomes.ts";
+import { ACTIVE_WORDS, HABITAT_WORDS, SPECIES, SPECIES_BY_ID, TEMPER_WORDS, speciesOf, type Species } from "../../content/species/index.ts";
+import type { Game } from "../../game/game.ts";
+import type { Genome } from "../../world/breeding.ts";
+import { el } from "../dom.ts";
+import { button } from "../widgets.ts";
+import type { RunContext, View } from "./view.ts";
 
 
 /** Everything recorded so far, one page per biome. Species you have not met show as outlines. */
-export class GuideScreen {
+export class GuideScreen implements View {
   readonly root: HTMLElement;
   private readonly game: Game;
   private readonly sheet = el("div", { class: "sheet" });
@@ -16,7 +17,7 @@ export class GuideScreen {
   private readonly seen = new Map<string, number[]>();
   private page = 0;
 
-  constructor(app: Actions, game: Game) {
+  constructor({ app, game }: RunContext) {
     this.game = game;
     for (const key of game.sys.guide.entries) {
       const cut = key.lastIndexOf("-");

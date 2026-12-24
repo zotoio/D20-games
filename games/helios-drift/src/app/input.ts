@@ -26,6 +26,8 @@ export class Input {
   private lastY = 0;
   private edgeX = 0;
   private edgeY = 0;
+  /** Set when the game itself lets go of the mouse, so the late event is not taken for the player pressing Escape. */
+  private letting = false;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -57,8 +59,13 @@ export class Input {
       const was = this.locked;
       this.locked = document.pointerLockElement === canvas;
       // The browser grants the lock late, so a menu may have opened since it was asked for.
-      if (this.locked && !this.engaged) document.exitPointerLock();
-      if (was && !this.locked && this.engaged) this.onLockLost();
+      if (this.locked && !this.engaged) this.unlock();
+      if (!was || this.locked) return;
+      const own = this.letting;
+      this.letting = false;
+      if (!this.engaged) return;
+      if (own) this.lock();
+      else this.onLockLost();
     }, o);
   }
 
@@ -121,6 +128,11 @@ export class Input {
     }
   }
 
+  private unlock(): void {
+    this.letting = true;
+    document.exitPointerLock();
+  }
+
   engage(): void {
     this.engaged = true;
     this.lastX = null;
@@ -131,7 +143,7 @@ export class Input {
   disengage(): void {
     this.engaged = false;
     this.controls?.release();
-    if (this.locked) document.exitPointerLock();
+    if (this.locked) this.unlock();
   }
 
   dispose(): void {

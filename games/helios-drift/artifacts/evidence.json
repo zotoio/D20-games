@@ -1,0 +1,323 @@
+{
+  "game": "helios-drift",
+  "seed": 1977,
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "passed": 62,
+  "failed": 0,
+  "heaviest": {
+    "calls": 212,
+    "triangles": 6648521
+  },
+  "checks": [
+    {
+      "name": "WebGL 2 canvas",
+      "pass": true,
+      "detail": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+    },
+    {
+      "name": "opens on the title page",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "starts a career from the seed in the address",
+      "pass": true,
+      "detail": "{\"seed\":1977,\"day\":0,\"credits\":1800,\"ship\":\"dart\",\"body\":\"vitrea\",\"docked\":false,\"landed\":false,\"mode\":\"seat\",\"altitude\":14081.2,\"speed\":0,\"hull\":110,\"fuel\":14,\"supplies\":24,\"cargo\":{},\"carried\":{},\"voyage\":null,\"encounter\":null,\"foes\":0,\"faults\":[]}"
+    },
+    {
+      "name": "pointer lock engages",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "W opens the throttle",
+      "pass": true,
+      "detail": "{\"speed\":30}"
+    },
+    {
+      "name": "the mouse steers",
+      "pass": true,
+      "detail": "{\"radians\":0.18}"
+    },
+    {
+      "name": "sound is running",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "V switches to the chase view",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "T scans the moon from orbit and opens the map",
+      "pass": true,
+      "detail": "{\"sites\":23,\"data\":472,\"target\":\"vitrea/d2\"}"
+    },
+    {
+      "name": "Escape closes a page",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "the landing assist sets her down without damage",
+      "pass": true,
+      "detail": "{\"hull\":110}"
+    },
+    {
+      "name": "F unstraps, the airlock cycles, and the ramp leads outside",
+      "pass": true,
+      "detail": "{\"up\":\"walk\",\"lock\":[1.26,4.4],\"prompt\":\"Cycle the airlock\",\"mode\":\"foot\"}"
+    },
+    {
+      "name": "the hand cutter fills the suit",
+      "pass": true,
+      "detail": "{\"units\":24}"
+    },
+    {
+      "name": "walking up the ramp stows the ore",
+      "pass": true,
+      "detail": "{\"ok\":true,\"cargo\":{\"nickel\":5,\"cryoisotope\":1}}"
+    },
+    {
+      "name": "E docks at a station in reach",
+      "pass": true,
+      "detail": "{\"prompt\":\"Dock at Harrow Freeport\",\"page\":\"station\"}"
+    },
+    {
+      "name": "selling pays",
+      "pass": true,
+      "detail": "{\"before\":1800,\"after\":1899}"
+    },
+    {
+      "name": "prices fall as you sell",
+      "pass": true,
+      "detail": "[20,18]"
+    },
+    {
+      "name": "a contract can be taken",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "an upgrade can be fitted",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "undocking casts off",
+      "pass": true,
+      "detail": "{\"speed\":18}"
+    },
+    {
+      "name": "slow routes save fuel and fast ones save time",
+      "pass": true,
+      "detail": "[{\"days\":13,\"fuel\":3.7,\"dv\":383},{\"days\":5.9,\"fuel\":7,\"dv\":763},{\"days\":3.8,\"fuel\":15,\"dv\":1856}]"
+    },
+    {
+      "name": "the torch lights and the crossing takes time",
+      "pass": true,
+      "detail": "{\"to\":\"meridian\",\"along\":0.002022974493586952,\"asleep\":false,\"halted\":false}"
+    },
+    {
+      "name": "the pilot can walk about while the autopilot flies",
+      "pass": true,
+      "detail": "{\"mode\":\"walk\",\"air\":1.000000000000796}"
+    },
+    {
+      "name": "the cryo-pod compresses time and saves air",
+      "pass": true,
+      "detail": "{\"pod\":\"Enter cryosleep\",\"rate\":43200,\"air\":0.08000000000009777,\"body\":\"meridian\",\"awake\":true,\"crossings\":1,\"airAwake\":1.000000000000796}"
+    },
+    {
+      "name": "she arrives and the pilot wakes",
+      "pass": true,
+      "detail": "{\"rate\":43200,\"air\":0.08000000000009777,\"body\":\"meridian\",\"awake\":true,\"crossings\":1}"
+    },
+    {
+      "name": "distress stops the ship with something to do",
+      "pass": true,
+      "detail": "{\"no\":null,\"now\":\"distress\",\"task\":\"Come within 170 m of the Salt Harvest and hold still. J ignores the call.\",\"foes\":0,\"hulks\":1,\"faults\":[]}"
+    },
+    {
+      "name": "derelict stops the ship with something to do",
+      "pass": true,
+      "detail": "{\"no\":null,\"now\":\"derelict\",\"task\":\"The Salt Harvest. Fly close, stop, cycle the airlock and cut what you want. Press J to leave.\",\"foes\":0,\"hulks\":1,\"faults\":[]}"
+    },
+    {
+      "name": "interdiction stops the ship with something to do",
+      "pass": true,
+      "detail": "{\"no\":null,\"now\":\"interdiction\",\"task\":\"Raiders. 1 left. Destroy them or get 4.2 km clear.\",\"foes\":1,\"hulks\":0,\"faults\":[]}"
+    },
+    {
+      "name": "breach stops the ship with something to do",
+      "pass": true,
+      "detail": "{\"no\":null,\"now\":\"breach\",\"task\":\"Unstrap and repair: life support, shields.\",\"foes\":0,\"hulks\":0,\"faults\":[\"life\",\"shields\"]}"
+    },
+    {
+      "name": "patrol stops the ship with something to do",
+      "pass": true,
+      "detail": "{\"no\":null,\"now\":\"patrol\",\"task\":\"Old drones. 3 left. Destroy them or get 4.2 km clear.\",\"foes\":3,\"hulks\":0,\"faults\":[]}"
+    },
+    {
+      "name": "syndicate stops the ship with something to do",
+      "pass": true,
+      "detail": "{\"no\":null,\"now\":\"syndicate\",\"task\":\"Syndicate. 2 left. Destroy them or get 4.2 km clear.\",\"foes\":2,\"hulks\":0,\"faults\":[]}"
+    },
+    {
+      "name": "holding E at the panel mends the fault, and J resumes",
+      "pass": true,
+      "detail": "{\"fixed\":\"Hold to repair life support\",\"faults\":[],\"under\":true}"
+    },
+    {
+      "name": "the junction room routes power while the clock runs",
+      "pass": true,
+      "detail": "{\"prompt\":\"Route power\",\"page\":\"power\",\"held\":false,\"budget\":8,\"pips\":{\"engines\":2,\"shields\":2,\"weapons\":3}}"
+    },
+    {
+      "name": "volcanic: land and stand on it",
+      "pass": true,
+      "detail": "{\"ok\":true,\"biome\":\"Volcanic forge\",\"gravity\":11.2,\"hazards\":[\"heat\",\"geysers\"],\"growth\":true,\"colours\":453,\"mean\":[142,105,88]}"
+    },
+    {
+      "name": "crystal ice moon: land and stand on it",
+      "pass": true,
+      "detail": "{\"ok\":true,\"biome\":\"Crystalline ice moon\",\"gravity\":2.6,\"hazards\":[\"cold\"],\"growth\":true,\"colours\":397,\"mean\":[50,48,56]}"
+    },
+    {
+      "name": "jungle: land and stand on it",
+      "pass": true,
+      "detail": "{\"ok\":true,\"biome\":\"Bioluminescent jungle\",\"gravity\":8.4,\"hazards\":[\"lightning\"],\"growth\":true,\"colours\":1038,\"mean\":[107,126,112]}"
+    },
+    {
+      "name": "frozen ocean: land and stand on it",
+      "pass": true,
+      "detail": "{\"ok\":true,\"biome\":\"Frozen subsurface ocean\",\"gravity\":7.1,\"hazards\":[\"cold\",\"wind\",\"iceLimit\",\"geysers\"],\"growth\":true,\"colours\":476,\"mean\":[131,142,147]}"
+    },
+    {
+      "name": "storm moon: land and stand on it",
+      "pass": true,
+      "detail": "{\"ok\":true,\"biome\":\"Gas-giant storm moon\",\"gravity\":5.6,\"hazards\":[\"lightning\",\"wind\"],\"growth\":true,\"colours\":270,\"mean\":[37,25,15]}"
+    },
+    {
+      "name": "twilight: land and stand on it",
+      "pass": true,
+      "detail": "{\"ok\":true,\"biome\":\"Tidally locked twilight world\",\"gravity\":9.3,\"hazards\":[\"heat\",\"cold\",\"wind\"],\"growth\":true,\"colours\":715,\"mean\":[145,110,113]}"
+    },
+    {
+      "name": "wasteland: land and stand on it",
+      "pass": true,
+      "detail": "{\"ok\":true,\"biome\":\"Radioactive wasteland\",\"gravity\":9.6,\"hazards\":[\"radiation\",\"scramble\"],\"growth\":true,\"colours\":387,\"mean\":[63,56,39]}"
+    },
+    {
+      "name": "asteroid ring: mining lasers fill the hold in zero-g",
+      "pass": true,
+      "detail": "{\"cargo\":{\"platinum\":12},\"weightless\":true,\"rocks\":413}"
+    },
+    {
+      "name": "no two worlds share a palette",
+      "pass": true,
+      "detail": "{\"closest\":23}"
+    },
+    {
+      "name": "the Horizon scans from high orbit",
+      "pass": true,
+      "detail": "{\"sites\":55}"
+    },
+    {
+      "name": "3 rooms aboard the dart can be walked and used",
+      "pass": true,
+      "detail": "{\"rooms\":[\"Cockpit\",\"Cabin\",\"Locker bay\"],\"fixtures\":7,\"crates\":4,\"prompts\":[\"Take the helm\",\"Enter cryosleep\"]}"
+    },
+    {
+      "name": "5 rooms aboard the mule can be walked and used",
+      "pass": true,
+      "detail": "{\"rooms\":[\"Bridge\",\"Mess and berths\",\"Boarding lock\",\"Cargo hold\",\"Reactor deck\"],\"fixtures\":18,\"crates\":64,\"prompts\":[\"Check the manifest\",\"Extractor control: nominal\",\"Enter cryosleep\"]}"
+    },
+    {
+      "name": "7 rooms aboard the vanguard can be walked and used",
+      "pass": true,
+      "detail": "{\"rooms\":[\"Combat information centre\",\"Power distribution\",\"Port gun corridor\",\"Starboard gun corridor\",\"Med-bay\",\"Ammunition store\",\"Bay\"],\"fixtures\":16,\"crates\":16,\"prompts\":[\"Route power\",\"Load overcharged cells\",\"Treat wounds\"]}"
+    },
+    {
+      "name": "8 rooms aboard the horizon can be walked and used",
+      "pass": true,
+      "detail": "{\"rooms\":[\"Panoramic bridge\",\"Holo-scanning lab\",\"Cryo-quarters\",\"Companionway\",\"Suit prep\",\"Refinery\",\"Cargo bay\",\"Rover garage\"],\"fixtures\":22,\"crates\":24,\"prompts\":[\"Run the scanner\",\"Refine cargo\",\"Deploy the rover\",\"Recharge the suit\"]}"
+    },
+    {
+      "name": "the rover drives out of the garage",
+      "pass": true,
+      "detail": "{\"no\":null,\"driven\":79}"
+    },
+    {
+      "name": "the onboard refinery turns ore into goods",
+      "pass": true,
+      "detail": "{\"optics\":10}"
+    },
+    {
+      "name": "guardians stand over rich veins and can be beaten on foot",
+      "pass": true,
+      "detail": "{\"count\":2,\"name\":\"Guardian walker\"}"
+    },
+    {
+      "name": "a raider can be shot down",
+      "pass": true,
+      "detail": "{\"hull\":16,\"name\":\"Raider interceptor\",\"ok\":true,\"shield\":220}"
+    },
+    {
+      "name": "a reload carries on from the same place",
+      "pass": true,
+      "detail": "{\"ship\":\"Late Tide\",\"credits\":5153,\"time\":570613.3333337473,\"pos\":[43699,6811,15905]}"
+    },
+    {
+      "name": "a damaged save is refused and says where",
+      "pass": true,
+      "detail": "{\"page\":\"pause\",\"said\":\"That save is damaged or from another version (state.ship.fuel).\"}"
+    },
+    {
+      "name": "markup in a save stays text",
+      "pass": true,
+      "detail": "{\"hacked\":false,\"images\":0,\"title\":\"The <img src=x onerror=\\\"window.hacked=1\\\">\"}"
+    },
+    {
+      "name": "settings apply and are kept",
+      "pass": true,
+      "detail": "{\"quality\":\"medium\",\"fov\":72,\"bloom\":1,\"shake\":1,\"flashes\":true,\"sensitivity\":1,\"invert\":true,\"master\":0.8,\"music\":0.6,\"hints\":true}"
+    },
+    {
+      "name": "losing the ship is seen before it is explained",
+      "pass": true,
+      "detail": "{\"quiet\":null,\"page\":\"wreck\"}"
+    },
+    {
+      "name": "the pilot wakes at the last station with a ship that flies",
+      "pass": true,
+      "detail": "{\"seed\":1977,\"day\":6.6,\"credits\":4535,\"ship\":\"vanguard\",\"body\":\"vitrea\",\"docked\":true,\"landed\":false,\"mode\":\"seat\",\"altitude\":9004.1,\"speed\":0,\"hull\":228,\"fuel\":78,\"supplies\":48,\"cargo\":{},\"carried\":{},\"voyage\":null,\"encounter\":null,\"foes\":0,\"faults\":[]}"
+    },
+    {
+      "name": "careers can be left and resumed without leaking graphics memory",
+      "pass": true,
+      "detail": "{\"a\":{\"geometries\":59,\"textures\":29},\"b\":{\"geometries\":59,\"textures\":29}}"
+    },
+    {
+      "name": "every page fits 390 by 844",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "every page fits 844 by 390",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "every page fits 1920 by 1080",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "no console errors",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

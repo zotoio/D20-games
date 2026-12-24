@@ -1,48 +1,717 @@
-// Plays the production build in a real browser. Run `pnpm build` first.
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { chromium } from "playwright";
-import { preview } from "vite";
+import { hooks, launch, open, ready, serve } from "./lib.mjs";
 
+/**
+ * Plays the production build in a real browser, from the title page to a wreck, and records what happened.
+ * Usage: pnpm build && pnpm qa      QA_URL=http://host:port pnpm qa  tests a server that is already running
+ */
 const root = path.resolve(import.meta.dirname, "..");
-const server = await preview({ root, preview: { host: "127.0.0.1", port: 0 } });
-const { CHROME_PATH } = process.env;
-const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"], ...(CHROME_PATH ? { executablePath: CHROME_PATH } : {}) });
-const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
-const errors = [];
-page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-page.on("pageerror", (e) => errors.push(String(e)));
+const shots = path.join(root, "artifacts/qa");
+await mkdir(shots, { recursive: true });
+const SEED = 1977;
+const { base, stop } = await serve();
+const url = `${base}/?qa=1&seed=${SEED}`;
 
-let failed = 0;
-const check = (name, pass, detail) => {
-  console.log(`${pass ? "ok  " : "FAIL"} ${name}  ${JSON.stringify(detail)}`);
-  if (!pass) failed++;
+const checks = [];
+const check = (name, pass, detail = "") => {
+  checks.push({ name, pass: !!pass, detail: typeof detail === "string" ? detail : JSON.stringify(detail) });
+  console.log(`${pass ? "ok  " : "FAIL"} ${name}  ${checks.at(-1).detail}`);
 };
 
-await page.goto(`${server.resolvedUrls.local[0]}?qa=1&seed=7`);
-await page.waitForFunction(() => window.__GAME_TEST_HOOKS__);
-const step = (seconds) =>
-  page.evaluate((s) => {
-    const h = window.__GAME_TEST_HOOKS__;
-    h.manual(true);
-    h.step(s);
-    return h.getDiagnostics();
-  }, seconds);
-const first = await step(0.1);
-check("draws", first.calls > 2, first);
-await page.keyboard.down("KeyD");
-await step(2);
-const moved = await page.evaluate(() => window.__GAME_TEST_HOOKS__.app.game.player.x);
-await page.keyboard.up("KeyD");
-check("steers", moved > 5, moved);
-const end = await step(62);
-check("ends", end.over && (await page.locator(".card").isVisible()), end);
-for (let i = 0; i < 3; i++) await page.keyboard.press("KeyR");
-const again = await step(0.1);
-const drawn = await page.evaluate(() => window.__GAME_TEST_HOOKS__.app.game.stage.beacons.length + 2);
-check("restarts without leaking", !again.over && again.geometries <= drawn, again);
-if (process.env.QA_SHOT) await page.screenshot({ path: process.env.QA_SHOT });
-check("console is clean", errors.length === 0, errors);
+const browser = await launch();
+const { ctx, page, errors } = await open(browser, url);
+const H = (fn, arg) => hooks(page, fn, arg);
+const diag = () => H((h) => h.getDiagnostics());
+const shot = (name) => page.screenshot({ path: path.join(shots, `${name}.jpg`), type: "jpeg", quality: 80 });
+const click = (name) => page.getByRole("button", { name }).click();
+/** Distinct colours in the drawn frame. A blank or flat canvas scores near zero. */
+const variety = () =>
+  H((h) => {
+    h.step(1 / 60);
+    const gl = h.app.stage.renderer.getContext();
+    const n = 64;
+    const px = new Uint8Array(n * n * 4);
+    const seen = new Set();
+    for (let k = 0; k < 9; k++) {
+      gl.readPixels(Math.floor((gl.drawingBufferWidth - n) * ((k % 3) / 2)), Math.floor((gl.drawingBufferHeight - n) * (0.2 + 0.3 * Math.floor(k / 3))), n, n, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      for (let i = 0; i < px.length; i += 4) seen.add((px[i] >> 3) | ((px[i + 1] >> 3) << 5) | ((px[i + 2] >> 3) << 10));
+    }
+    return seen.size;
+  });
+let part = "";
+const section = async (name, f) => {
+  part = name;
+  console.log(`\n${name}`);
+  try {
+    await f();
+  } catch (e) {
+    check(`${name}: ran to the end`, false, String(e.message ?? e).slice(0, 500));
+    await shot(`failed-${name.replace(/\W+/g, "-")}`).catch(() => undefined);
+  }
+};
+const peak = { calls: 0, triangles: 0 };
 
-await browser.close();
-await server.close();
-process.exit(failed ? 1 : 0);
+try {
+  await section("title", async () => {
+    let d = await diag();
+    check("WebGL 2 canvas", /WebGL 2/.test(d.webgl), d.webgl);
+    check("opens on the title page", d.page === "title" && (await page.title()) === "Helios Drift");
+    await page.waitForFunction(() => window.__GAME_TEST_HOOKS__.app.view.ready, null, { timeout: 60_000 });
+    await shot("title");
+    await click("New career");
+    d = await diag();
+    check("starts a career from the seed in the address", d.page === null && d.game.seed === SEED && d.game.ship === "dart", d.game);
+  });
+
+  await section("real keys and mouse", async () => {
+    await page.waitForFunction(() => window.__GAME_TEST_HOOKS__.getDiagnostics().locked, null, { timeout: 15_000 }).catch(() => undefined);
+    let d = await diag();
+    check("pointer lock engages", d.locked);
+    const nose = () => H((h) => h.app.game.ship.forward.toArray());
+    await page.keyboard.down("w");
+    await page.waitForFunction(() => window.__GAME_TEST_HOOKS__.app.game.sys.flight.speed > 20, null, { timeout: 40_000 }).catch(() => undefined);
+    await page.keyboard.up("w");
+    d = await diag();
+    check("W opens the throttle", d.game.speed > 20, { speed: d.game.speed });
+    const from = await nose();
+    await page.mouse.move(400, 250);
+    await page.mouse.move(640, 250, { steps: 5 });
+    await page.waitForTimeout(1500);
+    const to = await nose();
+    const turned = Math.acos(Math.min(1, from[0] * to[0] + from[1] * to[1] + from[2] * to[2]));
+    check("the mouse steers", turned > 0.05, { radians: +turned.toFixed(2) });
+    check("sound is running", d.audio);
+    await page.keyboard.press("v");
+    await page.waitForTimeout(700);
+    await shot("chase");
+    check("V switches to the chase view", await H((h) => h.app.view.rig.chase));
+    await page.keyboard.press("v");
+    await page.keyboard.down("x");
+    await page.waitForTimeout(1200);
+    await page.keyboard.up("x");
+    await page.keyboard.press("t");
+    await page.waitForFunction(() => window.__GAME_TEST_HOOKS__.app.pageId === "scan", null, { timeout: 90_000 });
+    d = await H((h) => ({ sites: h.app.game.sys.scanner.known.length, data: h.app.game.state.data, target: h.app.game.state.target }));
+    check("T scans the moon from orbit and opens the map", d.sites > 5 && d.data > 0 && d.target, d);
+    await shot("scan");
+    await page.keyboard.press("Escape");
+    check("Escape closes a page", (await diag()).page === null);
+    await H((h) => h.manual(true));
+    await H((h) => {
+      h.app.game.controls.release();
+      h.step(1.5);
+    });
+    await shot("overlay");
+  });
+
+  await section("land, walk, mine, stow", async () => {
+    const landed = await H((h) => h.descend(h.app.game.state.target.split("/")[1]));
+    let d = await diag();
+    check("the landing assist sets her down without damage", landed && d.game.landed && d.game.hull === 110, { hull: d.game.hull });
+    await H((h) => h.step(0.5));
+    await shot("landed");
+    const walked = await H((h) => {
+      const { crew, ship } = h.app.game;
+      h.tap("seat");
+      const up = crew.mode;
+      h.step(0.2);
+      const lock = ship.hull.spots.find((s) => s.def.use === "airlock");
+      return { up, lock: [lock.reach.x, lock.reach.z] };
+    });
+    await shot("interior-dart");
+    const out = await H((h) => {
+      const { crew, ship, sys } = h.app.game;
+      h.walk(0, 4.2);
+      crew.yaw = -Math.PI / 2;
+      h.step(0.2);
+      const prompt = sys.boarding.focus?.prompt;
+      h.tap("use");
+      h.until(() => ship.ramp === 1, 6);
+      h.walk(0, 14);
+      return { prompt, mode: crew.mode };
+    });
+    check("F unstraps, the airlock cycles, and the ramp leads outside", walked.up === "walk" && out.prompt === "Cycle the airlock" && out.mode === "foot", { ...walked, ...out });
+    const mined = await H((h) => {
+      const g = h.app.game;
+      h.step(1, false);
+      const near = g.sys.veins.list.filter((v) => v.left > 0 && v.kind === "ore").sort((a, b) => a.pos.distanceTo(g.crew.pos) - b.pos.distanceTo(g.crew.pos));
+      for (const v of near) {
+        if (g.sys.hold.spare <= 0) break;
+        g.crew.pos.copy(v.pos).addScaledVector(g.crew.facing, -3).setLength(v.pos.length());
+        h.lookAt(v.pos);
+        g.controls.fire = true;
+        h.step(5, false);
+      }
+      return Object.values(g.state.pilot.carried).reduce((a, b) => a + b, 0);
+    });
+    await H((h) => {
+      const g = h.app.game;
+      const v = g.sys.veins.list.filter((x) => x.left > 2 && x.kind === "ore")[0];
+      g.state.pilot.carried = { nickel: 5 };
+      g.crew.pos.copy(v.pos).addScaledVector(g.crew.facing, -3.4).setLength(v.pos.length());
+      h.lookAt(v.pos);
+      g.controls.fire = true;
+      h.step(0.7);
+      g.controls.fire = false;
+    });
+    await shot("mining-on-foot");
+    check("the hand cutter fills the suit", mined >= 24, { units: mined });
+    await H((h) => {
+      h.tap("scan");
+      h.step(1.6);
+    });
+    await shot("ping");
+    const stowed = await H((h) => {
+      const g = h.app.game;
+      const r = g.ship.hull.ramp;
+      const away = g.ship.toWorld({ x: r.x + r.dx * (r.length + 3), y: 0, z: r.z + r.dz * (r.length + 3) });
+      g.crew.pos.copy(away);
+      g.crew.facing.set(-r.dx, 0, -r.dz).applyQuaternion(g.ship.quat);
+      g.crew.vel.set(0, 0, 0);
+      g.controls.press("forward");
+      const ok = h.until(() => g.crew.mode === "walk", 8);
+      g.controls.release();
+      return { ok, cargo: g.state.ship.cargo };
+    });
+    check("walking up the ramp stows the ore", stowed.ok && Object.keys(stowed.cargo).length > 0, stowed);
+  });
+
+  await section("station trading", async () => {
+    const near = await H((h) => {
+      const g = h.app.game;
+      g.crew.mode = "seat";
+      g.ship.rampDown = false;
+      h.step(3, false);
+      h.tap("up");
+      h.step(2, false);
+      const p = g.place.ports[0];
+      g.ship.landed = false;
+      h.face(p.core.clone(), 900, 60);
+      h.settle();
+      h.step(0.6);
+      return g.sys.boarding.focus?.prompt ?? null;
+    });
+    await shot("station-approach");
+    const docked = await H((h) => {
+      const g = h.app.game;
+      const p = g.place.ports[0];
+      g.ship.pos.copy(p.pos).addScaledVector(p.toward, -300);
+      g.ship.vel.set(0, 0, 0);
+      h.step(0.2, false);
+      const prompt = g.sys.boarding.focus?.prompt;
+      h.tap("use");
+      h.step(0.2);
+      return { prompt, page: h.app.pageId };
+    });
+    check("E docks at a station in reach", near === null && /^Dock at/.test(docked.prompt) && docked.page === "station", docked);
+    await shot("market");
+    let before = (await diag()).game.credits;
+    await page.locator('[data-key^="sa-"]').first().click();
+    let after = (await diag()).game;
+    check("selling pays", after.credits > before, { before, after: after.credits });
+    const drop = await H((h) => {
+      const t = h.app.game.sys.trade;
+      const c = Object.keys(h.app.game.state.shelves.harrow)[0];
+      h.app.game.state.ship.cargo = { [c]: 40 };
+      const a = t.price(c, 1, "sell");
+      t.sell(c, 40);
+      return [a, t.price(c, 1, "sell")];
+    });
+    check("prices fall as you sell", drop[1] < drop[0], drop);
+    await H((h) => {
+      h.app.game.state.credits += 3000;
+      h.app.page.draw();
+    });
+    await page.getByRole("tab", { name: "Contracts" }).click();
+    await shot("contracts");
+    await page.locator('[data-key^="c-"]:not(:disabled)').first().click();
+    check("a contract can be taken", (await H((h) => h.app.game.state.contracts.length)) === 1);
+    await page.getByRole("tab", { name: "Workshop" }).click();
+    await page.getByRole("button", { name: "Fit Sensor suite" }).click();
+    check("an upgrade can be fitted", (await H((h) => h.app.game.state.ship.upgrades.sensors)) === 1);
+    await shot("workshop");
+    await page.getByRole("tab", { name: "Shipyard" }).click();
+    await shot("shipyard");
+    await click("Undock");
+    after = (await diag()).game;
+    check("undocking casts off", !after.docked && after.speed > 5, { speed: after.speed });
+    before = await H((h) => {
+      h.app.view.rig.chase = true;
+      h.step(2.4);
+      h.app.view.rig.chase = false;
+      return 0;
+    });
+    await shot("station-departure");
+  });
+
+  await section("sublight crossing and cryosleep", async () => {
+    await H((h) => {
+      h.app.open("nav");
+      h.app.page.draw();
+    });
+    await click(/^Meridian/);
+    await click("Constant burn");
+    await shot("route-planner");
+    await click("Economy transfer");
+    const plan = await H((h) => {
+      const t = h.app.game.sys.transit;
+      return ["drift", "cruise", "sprint"].map((p) => {
+        const j = t.plan("meridian", p);
+        return { days: +(j.duration / 86400).toFixed(1), fuel: +j.fuel.toFixed(1), dv: Math.round(j.dv / 1000) };
+      });
+    });
+    check("slow routes save fuel and fast ones save time", plan[0].days > plan[1].days && plan[1].days > plan[2].days && plan[0].fuel < plan[1].fuel && plan[1].fuel < plan[2].fuel, plan);
+    await click("Standard burn");
+    await page.locator('[data-key="launch"]').click();
+    await H((h) => {
+      h.app.game.state.ahead = [];
+      h.settle();
+      h.app.view.rig.chase = true;
+      h.step(3);
+    });
+    await shot("transit-burn");
+    let d = await diag();
+    check("the torch lights and the crossing takes time", d.game.voyage?.to === "meridian" && d.game.voyage.along > 0 && d.game.voyage.along < 0.5, d.game.voyage);
+    const awake = await H((h) => {
+      h.app.view.rig.chase = false;
+      const g = h.app.game;
+      const air = g.state.ship.supplies;
+      const day = g.state.time;
+      h.tap("seat");
+      h.step(2, false);
+      return { mode: g.crew.mode, air: (air - g.state.ship.supplies) / ((g.state.time - day) / 86400) };
+    });
+    check("the pilot can walk about while the autopilot flies", awake.mode === "walk", awake);
+    const pod = await H((h) => {
+      const prompt = h.stand("cryo");
+      h.step(0.3);
+      return prompt;
+    });
+    await shot("cryo-pod");
+    const slept = await H((h) => {
+      const g = h.app.game;
+      h.tap("use");
+      h.step(1.4);
+      return { sleeping: g.sys.transit.sleeping };
+    });
+    await shot("cryo-sleep");
+    const rate = await H((h) => {
+      const g = h.app.game;
+      h.until(() => g.sys.transit.asleep, 5);
+      const air = g.state.ship.supplies;
+      const day = g.state.time;
+      h.step(0.5, false);
+      const r = { rate: g.sys.clock.rate, air: (air - g.state.ship.supplies) / ((g.state.time - day) / 86400) };
+      h.until(() => g.state.voyage === null, 200);
+      h.step(4, false);
+      return { ...r, body: g.state.body, awake: !g.sys.transit.sleeping, crossings: g.state.log.crossings };
+    });
+    check("the cryo-pod compresses time and saves air", pod && slept.sleeping && rate.rate > 3600 && rate.air < awake.air * 0.2, { pod, ...rate, airAwake: awake.air });
+    check("she arrives and the pilot wakes", rate.body === "meridian" && rate.awake && rate.crossings === 1, rate);
+    await H((h) => {
+      h.app.game.crew.mode = "seat";
+      h.settle();
+      h.step(0.5);
+    });
+    await shot("arrival");
+  });
+
+  await section("trouble in the lane", async () => {
+    for (const id of ["distress", "derelict", "interdiction", "breach", "patrol", "syndicate"]) {
+      const r = await H((h, id) => {
+        const g = h.app.game;
+        g.state.voyage = null;
+        g.state.ship.faults = [];
+        h.travel("vitrea");
+        h.give("vanguard");
+        const no = g.sys.transit.launch("verdance", "cruise");
+        g.state.ahead = [{ id, along: 0.3 }];
+        h.until(() => g.sys.transit.halted, 40);
+        h.step(1.2);
+        return { no, now: g.sys.encounters.current?.id, task: g.sys.encounters.current?.run.task, foes: g.sys.enemies.list.length, hulks: g.place.hulks.length, faults: g.state.ship.faults };
+      }, id);
+      await shot(`lane-${id}`);
+      const real = { distress: r.hulks === 1, derelict: r.hulks === 1, interdiction: r.foes > 0, breach: r.faults.includes("life"), patrol: r.foes > 0, syndicate: r.foes > 0 }[id];
+      check(`${id} stops the ship with something to do`, r.now === id && r.task && real, r);
+    }
+    const fixed = await H((h) => {
+      const g = h.app.game;
+      g.sys.enemies.enter();
+      g.state.ship.faults = [];
+      g.sys.damage.fault("life");
+      const prompt = (() => {
+        for (const s of g.ship.hull.spots) {
+          if (!s.def.fixes?.includes("life")) continue;
+          h.stand("repair");
+          g.crew.pos.set(s.reach.x, s.y, s.reach.z);
+        }
+        const s = g.ship.hull.spots.find((o) => o.def.fixes?.includes("life"));
+        for (let i = 0; i < 24; i++) {
+          const a = (i / 24) * Math.PI * 2;
+          g.crew.pos.set(s.reach.x + Math.sin(a) * 0.9, s.y, s.reach.z + Math.cos(a) * 0.9);
+          g.crew.vel.set(0, 0, 0);
+          g.crew.yaw = a;
+          g.crew.pitch = -0.3;
+          h.step(1 / 60, false);
+          if (g.sys.boarding.focus?.prompt.startsWith("Hold")) return g.sys.boarding.focus.prompt;
+        }
+        return null;
+      })();
+      g.controls.press("use");
+      h.step(0.8);
+      return prompt;
+    });
+    await shot("damage-control");
+    const r = await H((h) => {
+      const g = h.app.game;
+      h.until(() => !g.state.ship.faults.includes("life"), 14);
+      g.controls.release();
+      g.crew.mode = "seat";
+      h.tap("resume");
+      const under = g.sys.transit.moving;
+      return { faults: g.state.ship.faults, under };
+    });
+    check("holding E at the panel mends the fault, and J resumes", fixed && !r.faults.includes("life") && r.under, { fixed, ...r });
+    const power = await H((h) => {
+      const g = h.app.game;
+      const prompt = h.stand("power");
+      h.tap("use");
+      const page = h.app.pageId;
+      h.app.frame(1 / 60);
+      return { prompt, page, held: h.app.page?.pauses, budget: g.sys.boarding.budget };
+    });
+    await shot("power");
+    await page.locator('[data-key="weapons+"]').click();
+    const pips = await H((h) => ({ ...h.app.game.state.ship.power }));
+    check("the junction room routes power while the clock runs", power.page === "power" && power.held === false && power.budget === 8 && pips.weapons === 3, { ...power, pips });
+    await page.keyboard.press("Escape");
+  });
+
+  await section("eight biomes", async () => {
+    const worlds = { cinder: "volcanic", vitrea: "crystal ice moon", verdance: "jungle", nereid: "frozen ocean", keraunos: "storm moon", meridian: "twilight", carthage: "wasteland" };
+    const palette = {};
+    for (const [body, what] of Object.entries(worlds)) {
+      const r = await H((h, body) => {
+        const g = h.app.game;
+        h.travel(body);
+        h.give("dart");
+        g.state.pilot.health = 100;
+        g.state.pilot.oxygen = 600;
+        const s = g.place.planet.sites.find((x) => x.kind === "deposit" && !x.guards.length) ?? g.place.planet.sites[0];
+        const ok = h.descend(s.id);
+        h.out(14);
+        g.crew.facing.applyAxisAngle(g.up, 0.35);
+        h.settle();
+        h.step(0.6);
+        return { ok, biome: g.place.biome.name, gravity: g.place.biome.gravity, hazards: Object.entries(g.place.biome.hazards).filter(([, v]) => v > 0).map(([k]) => k), growth: g.place.grove !== null };
+      }, body);
+      const colours = await variety();
+      await shot(`biome-${body}`);
+      const d = await diag();
+      peak.calls = Math.max(peak.calls, d.calls);
+      peak.triangles = Math.max(peak.triangles, d.triangles);
+      palette[body] = await H((h) => {
+        h.step(1 / 60);
+        const gl = h.app.stage.renderer.getContext();
+        const px = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
+        gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        const s = [0, 0, 0];
+        for (let i = 0; i < px.length; i += 4) for (let k = 0; k < 3; k++) s[k] += px[i + k];
+        return s.map((v) => Math.round(v / (px.length / 4)));
+      });
+      check(`${what}: land and stand on it`, r.ok && d.game.mode === "foot" && colours > 90, { ...r, colours, mean: palette[body] });
+    }
+    const belt = await H((h) => {
+      const g = h.app.game;
+      h.travel("shards");
+      h.give("mule");
+      const v = g.sys.veins.list.filter((x) => x.kind === "rock" && x.r > 18).sort((a, b) => a.pos.distanceTo(g.ship.pos) - b.pos.distanceTo(g.ship.pos))[0];
+      g.ship.mode = "mining";
+      h.face(v.pos, v.r + 170, 0);
+      g.controls.fire = true;
+      h.step(4, false);
+      h.step(0.1);
+      g.controls.fire = false;
+      return { cargo: { ...g.state.ship.cargo }, weightless: g.place.weightless, rocks: g.place.rocks.length };
+    });
+    await shot("biome-shards");
+    check("asteroid ring: mining lasers fill the hold in zero-g", belt.weightless && Object.values(belt.cargo).some((n) => n > 2), belt);
+    const means = Object.values(palette);
+    let least = 1e9;
+    for (let i = 0; i < means.length; i++) for (let j = 0; j < i; j++) least = Math.min(least, Math.hypot(...means[i].map((v, k) => v - means[j][k])));
+    check("no two worlds share a palette", least > 12, { closest: Math.round(least) });
+    const orbit = await H((h) => {
+      h.travel("verdance");
+      h.give("horizon");
+      const g = h.app.game;
+      g.ship.pos.setLength(g.place.planet.radius + 20_000);
+      h.settle();
+      h.tap("scan");
+      h.step(8, false);
+      h.app.resume();
+      const down = g.ship.pos.clone().negate().normalize();
+      h.app.game.ship.quat.setFromUnitVectors(down.clone().set(0, 0, -1), down);
+      h.step(0.3);
+      return g.sys.scanner.known.length;
+    });
+    await shot("orbital-scan");
+    check("the Horizon scans from high orbit", orbit > 15, { sites: orbit });
+  });
+
+  await section("four ships", async () => {
+    const views = { dart: ["helm", "cryo"], mule: ["cargo", "repair", "cryo"], vanguard: ["power", "rearm", "heal"], horizon: ["scan", "refine", "rover", "suit"] };
+    for (const [id, uses] of Object.entries(views)) {
+      await H((h, id) => {
+        const g = h.app.game;
+        h.travel("vitrea");
+        h.give(id);
+        g.ship.pos.setLength(g.place.planet.radius + 5000);
+        h.app.view.rig.chase = true;
+        h.settle();
+        h.step(1.2);
+      }, id);
+      await shot(`ship-${id}`);
+      await H((h) => {
+        h.app.view.rig.chase = false;
+      });
+      const found = [];
+      for (const use of uses) {
+        const prompt = await H((h, use) => {
+          const p = h.stand(use);
+          h.step(0.3);
+          return p;
+        }, use);
+        found.push(prompt);
+        await shot(`interior-${id}-${use}`);
+      }
+      const seen = await H((h) => {
+        const { hull, def } = h.app.game.ship;
+        return { rooms: Object.values(def.interior.rooms).map((r) => r.name), fixtures: hull.spots.length, crates: def.crates };
+      });
+      check(`${seen.rooms.length} rooms aboard the ${id} can be walked and used`, found.every(Boolean), { ...seen, prompts: found });
+    }
+  });
+
+  await section("rover, refinery, guardians", async () => {
+    const r = await H((h) => {
+      const g = h.app.game;
+      h.travel("meridian");
+      h.give("horizon");
+      const s = g.place.planet.sites.find((x) => x.kind === "deposit" && !x.guards.length);
+      h.descend(s.id);
+      const no = g.sys.rover.deploy();
+      h.until(() => g.ship.ramp === 1, 5);
+      g.sys.rover.mount();
+      g.controls.press("forward");
+      h.step(3, false);
+      g.controls.release();
+      h.app.view.rig.chase = true;
+      h.step(0.8);
+      return { no, driven: Math.round(g.sys.rover.pos.distanceTo(g.ship.pos)) };
+    });
+    await shot("rover");
+    check("the rover drives out of the garage", r.no === null && r.driven > 25, r);
+    const made = await H((h) => {
+      const g = h.app.game;
+      h.app.view.rig.chase = false;
+      g.sys.rover.stow();
+      g.state.ship.cargo = { silica: 30 };
+      h.stand("refine");
+      h.tap("use");
+      h.app.frame(1 / 60);
+      return h.app.pageId;
+    });
+    await shot("refinery");
+    await click("Refine solar silica");
+    const cargo = (await diag()).game.cargo;
+    check("the onboard refinery turns ore into goods", made === "refine" && cargo.optics === 10, cargo);
+    await page.keyboard.press("Escape");
+    const guard = await H((h) => {
+      const g = h.app.game;
+      h.travel("carthage");
+      h.give("dart");
+      const s = g.place.planet.sites.find((x) => x.guards.length && x.kind === "deposit");
+      h.descend(s.id);
+      h.out(20);
+      h.step(1, false);
+      const f = g.sys.enemies.list[0];
+      g.crew.tool = "pulse";
+      const heart = g.sys.enemies.heart(f);
+      g.crew.pos.copy(heart).addScaledVector(g.ship.right, 22).setLength(f.pos.length());
+      h.step(0.4, false);
+      h.lookAt(g.sys.enemies.heart(f));
+      h.settle();
+      h.step(0.3);
+      return { count: g.sys.enemies.list.length, name: f.def.name };
+    });
+    await shot("guardian");
+    const killed = await H((h) => {
+      const g = h.app.game;
+      const n = g.state.log.kills;
+      g.controls.fire = true;
+      const ok = h.until(() => g.state.log.kills > n, 40, () => {
+        g.state.pilot.health = 100;
+        const f = g.sys.enemies.list[0];
+        if (f) h.lookAt(g.sys.enemies.heart(f));
+      });
+      g.controls.fire = false;
+      return ok;
+    });
+    check("guardians stand over rich veins and can be beaten on foot", guard.count > 0 && killed, guard);
+    const fight = await H((h) => {
+      const g = h.app.game;
+      h.travel("vitrea");
+      h.give("vanguard");
+      g.ship.pos.setLength(g.place.planet.radius + 9000);
+      h.settle();
+      g.sys.enemies.spawn("raider", g.ship.pos.clone().addScaledVector(g.ship.forward, 420).addScaledVector(g.ship.right, 60), null, true);
+      h.step(0.4, false);
+      const f = g.sys.enemies.list[0];
+      h.face(f.pos.clone(), f.pos.distanceTo(g.ship.pos));
+      g.controls.fire = true;
+      h.step(0.35);
+      return { hull: f.hull, name: f.def.name };
+    });
+    await shot("dogfight");
+    const won = await H((h) => {
+      const g = h.app.game;
+      const n = g.state.log.kills;
+      const ok = h.until(() => g.state.log.kills > n, 90, () => {
+        const f = g.sys.enemies.list[0];
+        if (f) h.face(f.pos.clone(), Math.max(250, f.pos.distanceTo(g.ship.pos)));
+      });
+      g.controls.fire = false;
+      h.step(0.4);
+      return { ok, shield: Math.round(g.state.ship.shield) };
+    });
+    check("a raider can be shot down", won.ok, { ...fight, ...won });
+  });
+
+  await section("saves", async () => {
+    const before = await H((h) => {
+      h.app.save();
+      const g = h.app.game;
+      return { ship: g.state.ship.name, credits: g.state.credits, time: g.state.time, pos: g.ship.pos.toArray().map(Math.round), text: localStorage.getItem("helios-drift/career") };
+    });
+    await page.reload();
+    await ready(page);
+    await H((h) => h.manual(true));
+    await shot("title-carry-on");
+    await click(/^Carry on/);
+    const after = await H((h) => {
+      const g = h.app.game;
+      return { ship: g.state.ship.name, credits: g.state.credits, time: g.state.time, pos: g.ship.pos.toArray().map(Math.round) };
+    });
+    check("a reload carries on from the same place", after.ship === before.ship && after.credits === before.credits && after.time === before.time && String(after.pos) === String(before.pos), after);
+    const load = async (name, text) => {
+      await H((h) => h.app.open("pause"));
+      await page.locator('input[type="file"]').setInputFiles({ name, mimeType: "application/json", buffer: Buffer.from(text) });
+      await page.waitForTimeout(400);
+      return H((h) => ({ page: h.app.pageId, said: document.querySelector(".menu .note")?.textContent ?? "" }));
+    };
+    const bad = JSON.parse(before.text);
+    bad.state.ship.fuel = "lots";
+    const refused = await load("bad.json", JSON.stringify(bad));
+    check("a damaged save is refused and says where", refused.page === "pause" && /ship\.fuel/.test(refused.said), refused);
+    await shot("import-refused");
+    const evil = JSON.parse(before.text);
+    evil.state.ship.name = '<img src=x onerror="window.hacked=1">';
+    const loaded = await load("odd.json", JSON.stringify(evil));
+    await H((h) => {
+      h.app.open("cargo");
+      h.app.frame(1 / 60);
+    });
+    const markup = await page.evaluate(() => ({ hacked: window.hacked === 1, images: document.querySelectorAll("#ui img").length, title: document.querySelector("h2")?.textContent }));
+    check("markup in a save stays text", loaded.page !== "pause" && !markup.hacked && markup.images === 0 && markup.title.includes("<img"), markup);
+    await H((h) => {
+      h.app.resume();
+      h.app.open("pause");
+    });
+    await page.getByRole("tab", { name: "Settings" }).click();
+    await shot("settings");
+    await page.locator("#set-invert").check();
+    await click("Medium");
+    await H((h) => {
+      h.app.resume();
+      h.step(0.2);
+    });
+    const kept = await page.evaluate(() => JSON.parse(localStorage.getItem("helios-drift/settings")));
+    check("settings apply and are kept", kept.invert === true && kept.quality === "medium", kept);
+    await H((h) => {
+      h.app.change("quality", "low");
+      h.step(0.2);
+    });
+  });
+
+  await section("losing the ship", async () => {
+    const r = await H((h) => {
+      const g = h.app.game;
+      g.state.ship.cargo = { titanium: 8 };
+      g.sys.damage.ship(1e4, "a very deliberate test");
+      h.step(0.6);
+      const quiet = h.app.pageId;
+      h.step(2.2);
+      return { quiet, page: h.app.pageId };
+    });
+    await shot("wreck");
+    check("losing the ship is seen before it is explained", r.quiet === null && r.page === "wreck", r);
+    await click(/^Wake up at/);
+    const d = await diag();
+    check("the pilot wakes at the last station with a ship that flies", d.game.docked && d.page === "station" && d.game.hull > 50 && Object.keys(d.game.cargo).length === 0, d.game);
+  });
+
+  await section("memory and small windows", async () => {
+    const start = async () => {
+      await H((h) => {
+        h.app.quit();
+        h.app.carryOn();
+        h.settle();
+        h.step(0.3);
+      });
+      const d = await diag();
+      return { geometries: d.geometries, textures: d.textures };
+    };
+    await start();
+    const a = await start();
+    for (let i = 0; i < 4; i++) await start();
+    const b = await start();
+    check("careers can be left and resumed without leaking graphics memory", b.geometries <= a.geometries + 4 && b.textures <= a.textures + 2, { a, b });
+    for (const [w, hgt] of [[390, 844], [844, 390], [1920, 1080]]) {
+      await page.setViewportSize({ width: w, height: hgt });
+      const bad = [];
+      for (const id of ["title", "station", "cargo", "nav", "pause"]) {
+        if (id === "title") await H((h) => h.app.quit());
+        else await H((h, id) => {
+          if (h.app.pageId === "title") h.app.carryOn();
+          h.app.open(id);
+        }, id);
+        const over = await page.evaluate(() => {
+          const s = document.querySelector(".screen");
+          const r = s.getBoundingClientRect();
+          return { wide: document.documentElement.scrollWidth > innerWidth, out: r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 };
+        });
+        if (over.wide || over.out) bad.push(id);
+        if (w === 390 && (id === "title" || id === "station")) await shot(`phone-${id}`);
+      }
+      check(`every page fits ${w} by ${hgt}`, bad.length === 0, bad.join(", "));
+    }
+  });
+
+  check("no console errors", errors.length === 0, errors.slice(0, 5).join(" | "));
+} catch (e) {
+  check(`${part}: the run finished`, false, String(e));
+} finally {
+  const failed = checks.filter((c) => !c.pass).length;
+  const renderer = await page.evaluate(() => {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    const x = gl?.getExtension("WEBGL_debug_renderer_info");
+    return x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : "unknown";
+  }).catch(() => "unknown");
+  await writeFile(path.join(root, "artifacts/evidence.json"), `${JSON.stringify({ game: "helios-drift", seed: SEED, renderer, passed: checks.length - failed, failed, heaviest: peak, checks }, null, 2)}\n`);
+  console.log(`\n${checks.length - failed} passed, ${failed} failed`);
+  await ctx.close();
+  await browser.close();
+  stop();
+  process.exitCode = failed ? 1 : 0;
+}

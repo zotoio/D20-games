@@ -45,6 +45,8 @@ export class Stage {
     this.renderer = new THREE.WebGLRenderer({ canvas, logarithmicDepthBuffer: true, powerPreference: "high-performance" });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // The post chain draws several times a frame, and the counts should cover all of it.
+    this.renderer.info.autoReset = false;
     this.quality = settings.quality;
     this.lib = new Library(settings.quality === "low" ? 256 : 512);
     this.surroundings = new Surroundings(this.renderer);
@@ -214,7 +216,9 @@ export class Stage {
   }
 
   render(s: PostState): void {
-    if (!this.idle) this.post.render(s);
+    if (this.idle) return;
+    this.renderer.info.reset();
+    this.post.render(s);
   }
 
   dispose(): void {

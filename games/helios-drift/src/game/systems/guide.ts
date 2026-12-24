@@ -14,6 +14,7 @@ export class Guide implements System {
   }
 
   get line(): string | null {
-    return GUIDE.find((g) => !this.game.state.facts.includes(g.fact))?.text ?? null;
+    const under = this.game.state.voyage !== null;
+    return GUIDE.find((g) => !this.game.state.facts.includes(g.fact) && !!g.lane === under)?.text ?? null;
   }
 }

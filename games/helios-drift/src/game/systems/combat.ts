@@ -45,8 +45,8 @@ export class Combat implements System {
 
   fire(id: WeaponId, from: Vector3, dir: Vector3, carrier: Vector3 | null, hostile: boolean, power: number, who: Foe | null): void {
     const w = WEAPONS[id];
-    const s = w.spread * (Math.random() + Math.random() - 1);
-    a.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).cross(dir).normalize();
+    const s = w.spread * (this.game.rng.next() + this.game.rng.next() - 1);
+    a.set(this.game.rng.next() - 0.5, this.game.rng.next() - 0.5, this.game.rng.next() - 0.5).cross(dir).normalize();
     const vel = dir.clone().applyQuaternion(spin.setFromAxisAngle(a, s)).multiplyScalar(w.speed);
     if (carrier) vel.add(carrier);
     this.bolts.push({ weapon: w, pos: from, vel, life: w.life, damage: w.damage * power, hostile, from: who });

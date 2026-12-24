@@ -29,7 +29,7 @@ export class Enemies implements System {
   }
 
   spawn(kind: EnemyId, pos: Vector3, grave: string | null = null, awake = false): Foe {
-    const f = new Foe(kind, pos, grave);
+    const f = new Foe(kind, pos, this.game.rng, grave);
     f.awake = awake;
     this.game.place.up(pos, f.up);
     tmp.copy(this.game.ship.pos).sub(pos);
@@ -129,7 +129,7 @@ export class Enemies implements System {
         if (f.cool > 0) return;
         if (f.burst <= 0) f.burst = f.def.burst[0];
         f.burst--;
-        f.cool = f.burst > 0 ? weapon.every : f.def.burst[1] * (0.8 + Math.random() * 0.5);
+        f.cool = f.burst > 0 ? weapon.every : f.def.burst[1] * (0.8 + this.game.rng.next() * 0.5);
         sys.combat.fire(f.def.weapon, this.muzzle(f, f.muzzle++), aim.clone(), ground ? null : f.vel, true, 1, f);
         bus.emit("shot", { hostile: true });
       },
@@ -197,7 +197,7 @@ export class Enemies implements System {
     const at = this.heart(f).clone();
     bus.emit("burst", { kind: "explosion", pos: at, up: f.up, size: f.def.radius * 2.2 });
     bus.emit("sound", { name: "explosion", pos: at });
-    for (const d of f.def.drops) sys.mining.drop(at, d.item, d.units[0] + Math.floor(Math.random() * (d.units[1] - d.units[0] + 1)), f.def.realm === "ground" ? 3 : 14);
+    for (const d of f.def.drops) sys.mining.drop(at, d.item, d.units[0] + Math.floor(this.game.rng.next() * (d.units[1] - d.units[0] + 1)), f.def.realm === "ground" ? 3 : 14);
     this.game.say(`${f.def.name} destroyed. Bounty ${f.def.bounty}.`, "good");
     bus.emit("killed", { enemy: f.kind, pos: at });
   }

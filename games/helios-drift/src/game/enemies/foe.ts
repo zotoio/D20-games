@@ -1,3 +1,4 @@
+import type { SeededRng } from "@demos/core";
 import { Quaternion, Vector3 } from "three";
 import { ENEMIES, type EnemyDef, type EnemyId } from "../../content/enemies.ts";
 
@@ -26,10 +27,12 @@ export class Foe {
   /** Whatever its brain needs to remember. */
   phase = 0;
   side: 1 | -1;
+  readonly rng: SeededRng;
   /** How far along a walk it is, for the legs. */
   stride = 0;
 
-  constructor(kind: EnemyId, pos: Vector3, grave: string | null = null) {
+  constructor(kind: EnemyId, pos: Vector3, rng: SeededRng, grave: string | null = null) {
+    this.rng = rng;
     this.kind = kind;
     this.def = ENEMIES[kind];
     this.pos.copy(pos);
@@ -38,7 +41,7 @@ export class Foe {
     this.shield = this.def.shield;
     this.burst = this.def.burst[0];
     this.grave = grave;
-    this.side = Math.random() < 0.5 ? 1 : -1;
+    this.side = rng.next() < 0.5 ? 1 : -1;
   }
 
   get forward(): Vector3 {

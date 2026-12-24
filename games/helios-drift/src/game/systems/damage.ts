@@ -49,7 +49,7 @@ export class Damage implements System {
     state.ship.hull -= left;
     bus.emit("hurt", clamp01(left / 60));
     bus.emit("sound", { name: "hull-hit" });
-    if (Math.random() < (left / ship.def.hull) * 3.2) this.breakSomething();
+    if (this.game.rng.next() < (left / ship.def.hull) * 3.2) this.breakSomething();
     if (state.ship.hull <= 0) {
       bus.emit("burst", { kind: "explosion", pos: ship.pos.clone(), size: ship.def.radius * 1.6 });
       bus.emit("sound", { name: "explosion" });
@@ -75,7 +75,7 @@ export class Damage implements System {
   breakSomething(): void {
     const whole = SUBSYSTEM_IDS.filter((s) => !this.game.state.ship.faults.includes(s));
     const pool = whole.flatMap((s) => Array.from({ length: SUBSYSTEMS[s].weight }, () => s));
-    if (pool.length && this.game.state.ship.faults.length < 4) this.fault(pool[Math.floor(Math.random() * pool.length)]!);
+    if (pool.length && this.game.state.ship.faults.length < 4) this.fault(pool[Math.floor(this.game.rng.next() * pool.length)]!);
   }
 
   mend(id: SubsystemId): void {

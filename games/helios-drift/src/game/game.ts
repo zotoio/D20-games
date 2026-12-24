@@ -1,4 +1,4 @@
-import { Emitter } from "@demos/core";
+import { Emitter, SeededRng } from "@demos/core";
 import { Quaternion, Vector3 } from "three";
 import type { BodyId } from "../content/bodies.ts";
 import { DEFAULTS, QUALITY, type Settings } from "../content/settings.ts";
@@ -16,6 +16,8 @@ import { makeSystems, ORDER, type Systems } from "./systems/index.ts";
 export class Game {
   readonly bus = new Emitter<GameEvents>();
   readonly controls = new Controls();
+  /** Chance in play: scatter, lightning, breakages. The same save and the same inputs give the same luck. */
+  readonly rng: SeededRng;
   readonly state: State;
   readonly orbits: Orbits;
   readonly crew = new Crew();
@@ -29,6 +31,7 @@ export class Game {
   constructor(state: State, settings: Settings = DEFAULTS) {
     this.state = state;
     this.settings = settings;
+    this.rng = new SeededRng(state.seed).fork(`play-${Math.round(state.played * 60)}`);
     this.orbits = new Orbits(state.seed);
     this.ship = new Ship(state.ship.id);
     this.place = this.makePlace(state.voyage ? null : state.body);

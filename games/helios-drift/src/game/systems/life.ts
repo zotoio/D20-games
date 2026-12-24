@@ -83,11 +83,11 @@ export class Life implements System {
     const { bus, sys, crew, ship, place, settings } = this.game;
     this.bolt -= dt;
     if (this.bolt > 0) return;
-    this.bolt = (60 / perMinute) * (0.4 + Math.random() * 1.2);
+    this.bolt = (60 / perMinute) * (0.4 + this.game.rng.next() * 1.2);
     const t = tangents({ x: up.x, y: up.y, z: up.z });
     // Mostly a show. One in five looks for the player.
-    const far = Math.random() < 0.2 ? Math.random() * 14 : 60 + Math.random() * 520;
-    const a = Math.random() * Math.PI * 2;
+    const far = this.game.rng.next() < 0.2 ? this.game.rng.next() * 14 : 60 + this.game.rng.next() * 520;
+    const a = this.game.rng.next() * Math.PI * 2;
     tmp.copy(at).addScaledVector(new Vector3(t.east.x, t.east.y, t.east.z), Math.cos(a) * far).addScaledVector(new Vector3(t.north.x, t.north.y, t.north.z), Math.sin(a) * far).normalize();
     const d = { x: tmp.x, y: tmp.y, z: tmp.z };
     const pos = tmp.clone().multiplyScalar(place.planet!.radius + place.planet!.height(d));
@@ -107,10 +107,10 @@ export class Life implements System {
     const { crew, bus, place, sys } = this.game;
     this.vent -= dt;
     if (this.vent <= 0) {
-      this.vent = (60 / perMinute) * (0.5 + Math.random());
+      this.vent = (60 / perMinute) * (0.5 + this.game.rng.next());
       const t = tangents({ x: up.x, y: up.y, z: up.z });
-      const a = Math.random() * Math.PI * 2;
-      const far = 3 + Math.random() * 26;
+      const a = this.game.rng.next() * Math.PI * 2;
+      const far = 3 + this.game.rng.next() * 26;
       tmp.copy(crew.pos).addScaledVector(new Vector3(t.east.x, t.east.y, t.east.z), Math.cos(a) * far).addScaledVector(new Vector3(t.north.x, t.north.y, t.north.z), Math.sin(a) * far).normalize();
       const d = { x: tmp.x, y: tmp.y, z: tmp.z };
       const pos = tmp.clone().multiplyScalar(place.planet!.radius + place.planet!.height(d));

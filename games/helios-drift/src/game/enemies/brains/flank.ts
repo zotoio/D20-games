@@ -9,8 +9,8 @@ export const flank: Brain = (f, s) => {
   f.phase += s.dt;
   const breaking = f.phase < 0;
   if (!breaking && s.distance < f.def.keep) {
-    f.phase = -2.4 - Math.random();
-    f.side = Math.random() < 0.5 ? 1 : -1;
+    f.phase = -2.4 - f.rng.next();
+    f.side = f.rng.next() < 0.5 ? 1 : -1;
   }
   v.copy(s.target).sub(f.pos).normalize();
   side.crossVectors(v, f.up).normalize().multiplyScalar(f.side);

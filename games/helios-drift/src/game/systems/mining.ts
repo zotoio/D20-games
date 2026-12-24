@@ -102,7 +102,7 @@ export class Mining implements System {
 
   drop(pos: Vector3, item: CommodityId, n: number, kick: number): void {
     if (n <= 0) return;
-    const vel = new Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(kick);
+    const vel = new Vector3(this.game.rng.next() - 0.5, this.game.rng.next() - 0.5, this.game.rng.next() - 0.5).multiplyScalar(kick);
     this.drops.push({ pos: pos.clone(), vel, item, units: n, age: 0 });
   }
 

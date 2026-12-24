@@ -11,6 +11,23 @@
 - Ten simulated minutes of skirmish with eight Chaos Bots, without an error.
 - The full story ending: three relays, the nexus breach and the hold.
 
+## Visual scorecard
+
+Scored by the author from the frames in `qa/` and `media/`, on D20's 0 to 3 scale. Average 2.4, lowest 2.
+
+| Category | Score | Why |
+| --- | --- | --- |
+| Silhouette and readability | 3 | Relays, crater and Citadel read across the island. Eyes and lamps mark machines. |
+| World and environment depth | 3 | Four regions plus caves, with roads, sea and horizon |
+| Lighting and shadows | 3 | Moving sun, image-based light, night, lit interiors |
+| Materials and surface response | 2 | Good up close. Large rock faces repeat at mid distance. |
+| Colour and composition | 3 | The red and teal code holds everywhere |
+| Animation and motion | 2 | Procedural gaits and recoil. People gesture little. |
+| VFX and impact feedback | 2 | Layered bursts, tracers, decals and shake. No hitstop. |
+| UI and HUD cohesion | 2 | Clean at desktop sizes. Tight below 640 px wide. |
+| Camera and framing | 2 | Damped chase and cockpit views. No portrait layout. |
+| Technical and performance health | 2 | No console errors and stable memory. Real GPU timing is untested. |
+
 ## Decisions
 
 - Time of day starts in the morning. A day lasts 15 minutes and a night 5.5. Online, the clock comes from wall time so everyone sees the same sky.

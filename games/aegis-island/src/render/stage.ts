@@ -258,14 +258,19 @@ export class Stage {
     const smoke = (age: number) => {
       const a = r(0, 6.28);
       const d = r(0, 34);
-      const c = new THREE.Color(0x6d615a).multiplyScalar(0.12 + amb * r(0.5, 0.85)).add(new THREE.Color(0.1, 0.022, 0.006));
+      const c = new THREE.Color(0x6d615a).multiplyScalar(0.12 + amb * r(0.5, 0.85)).add(new THREE.Color(0.012, 0.003, 0.001));
       this.fx.particle({ x: v.x + Math.cos(a) * d, y: LAVA_LEVEL + 12, z: v.z + Math.sin(a) * d, vx: r(-1, 1), vy: r(9, 15), vz: r(-1, 1), life: r(20, 30), s0: 24, s1: r(110, 190), color: c, add: 0, alpha: 0.4, cell: CELL_SMOKE, drag: 0.045, age });
     };
     if (!this.plumeReady) {
       this.plumeReady = true;
       for (let age = 26; age > 0; age -= 0.05 / rate) smoke(age);
     }
-    if (this.under < 0.8 && Math.random() < rate) smoke(0);
+    if (this.under < 0.8 && Math.random() < rate) {
+      smoke(0);
+      const a = r(0, 6.28);
+      const d = r(0, 30);
+      if (vd > 160) this.fx.particle({ x: v.x + Math.cos(a) * d, y: LAVA_LEVEL + 10, z: v.z + Math.sin(a) * d, vy: r(8, 13), life: r(4, 7), s0: 26, s1: 50, color: new THREE.Color(0.55, 0.12, 0.03), add: 1, alpha: 0.2, cell: CELL_SMOKE, drag: 0.05 });
+    }
     if (vd < 420 && this.under < 0.5) {
       const near = 1 - smoothstep(60, 420, vd);
       if (Math.random() < near * scale) this.fx.particle({ x: cam.x + r(-22, 22), y: cam.y + r(3, 12), z: cam.z + r(-22, 22), vx: r(-0.6, 0.6), vy: r(-1.3, -0.6), vz: r(-0.6, 0.6), life: r(5, 9), s0: 0.05, s1: 0.05, color: new THREE.Color(0xb5aca4).multiplyScalar(0.15 + amb * 0.7), add: 0, alpha: 0.75, cell: CELL_GLOW });

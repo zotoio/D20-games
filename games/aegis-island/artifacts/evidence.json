@@ -24,7 +24,7 @@
     {
       "name": "W walks forward",
       "pass": true,
-      "detail": "{\"metres\":2.1}"
+      "detail": "{\"metres\":2}"
     },
     {
       "name": "mouse turns the view",
@@ -44,27 +44,27 @@
     {
       "name": "coast renders",
       "pass": true,
-      "detail": "{\"biome\":\"coast\",\"calls\":252,\"triangles\":506328,\"colours\":486}"
+      "detail": "{\"biome\":\"coast\",\"calls\":252,\"triangles\":506328,\"colours\":493}"
     },
     {
       "name": "city renders",
       "pass": true,
-      "detail": "{\"biome\":\"city\",\"calls\":462,\"triangles\":621156,\"colours\":387}"
+      "detail": "{\"biome\":\"city\",\"calls\":462,\"triangles\":621016,\"colours\":400}"
     },
     {
       "name": "rainforest renders",
       "pass": true,
-      "detail": "{\"biome\":\"rainforest\",\"calls\":136,\"triangles\":605906,\"colours\":322}"
+      "detail": "{\"biome\":\"rainforest\",\"calls\":136,\"triangles\":605906,\"colours\":339}"
     },
     {
       "name": "caves renders",
       "pass": true,
-      "detail": "{\"biome\":\"caves\",\"calls\":489,\"triangles\":676930,\"colours\":880}"
+      "detail": "{\"biome\":\"caves\",\"calls\":489,\"triangles\":676930,\"colours\":886}"
     },
     {
       "name": "volcano renders",
       "pass": true,
-      "detail": "{\"biome\":\"volcano\",\"calls\":261,\"triangles\":512256,\"colours\":355}"
+      "detail": "{\"biome\":\"volcano\",\"calls\":261,\"triangles\":512536,\"colours\":361}"
     },
     {
       "name": "E talks to Okafor",
@@ -89,7 +89,7 @@
     {
       "name": "enemies perceive, fight and can be destroyed",
       "pass": true,
-      "detail": "{\"kills\":2,\"states\":[\"patrol\",\"suspicious\",\"chase\",\"combat\",\"windup\",\"strike\"]}"
+      "detail": "{\"kills\":2,\"states\":[\"patrol\",\"suspicious\",\"chase\",\"combat\",\"windup\"]}"
     },
     {
       "name": "I opens the inventory",
@@ -114,7 +114,7 @@
     {
       "name": "a reload resumes the saved run",
       "pass": true,
-      "detail": "{\"seed\":1977,\"relays\":[\"city\"],\"bytes\":1936}"
+      "detail": "{\"seed\":1977,\"relays\":[\"city\"],\"bytes\":1937}"
     },
     {
       "name": "a tampered save is refused",

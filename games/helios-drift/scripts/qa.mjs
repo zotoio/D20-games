@@ -637,10 +637,11 @@ try {
     });
     const markup = await page.evaluate(() => ({ hacked: window.hacked === 1, images: document.querySelectorAll("#ui img").length, title: document.querySelector("h2")?.textContent }));
     check("markup in a save stays text", loaded.page !== "pause" && !markup.hacked && markup.images === 0 && markup.title.includes("<img"), markup);
-    await H((h) => {
+    await H((h, name) => {
+      h.app.game.state.ship.name = name;
       h.app.resume();
       h.app.open("pause");
-    });
+    }, before.ship);
     await page.getByRole("tab", { name: "Settings" }).click();
     await shot("settings");
     await page.locator("#set-invert").check();
@@ -661,7 +662,7 @@ try {
     const r = await H((h) => {
       const g = h.app.game;
       g.state.ship.cargo = { titanium: 8 };
-      g.sys.damage.ship(1e4, "a very deliberate test");
+      g.sys.damage.ship(1e4, "raider fire");
       h.step(0.6);
       const quiet = h.app.pageId;
       h.step(2.2);

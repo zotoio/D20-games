@@ -1,0 +1,24 @@
+{
+  "name": "game-demos",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Playable browser game demos built to the Open Game Studio (zotoio/D20) conventions.",
+  "packageManager": "pnpm@10.33.4",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "pnpm --filter aegis-island dev",
+    "build": "pnpm --filter aegis-island build && node scripts/assemble.mjs aegis-island",
+    "start": "pnpm --filter aegis-island start",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "qa": "pnpm --filter aegis-island qa"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

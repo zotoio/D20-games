@@ -1,0 +1,27 @@
+{
+  "name": "__SLUG__",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port __PORT__",
+    "build": "tsc --noEmit && vite build",
+    "start": "vite preview --host 127.0.0.1 --port __START_PORT__",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "qa": "node scripts/qa.mjs"
+  },
+  "dependencies": {
+    "@demos/core": "workspace:*",
+    "three": "catalog:"
+  },
+  "devDependencies": {
+    "@demos/testkit": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/three": "catalog:",
+    "playwright": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

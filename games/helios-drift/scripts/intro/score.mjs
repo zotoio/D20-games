@@ -2,7 +2,7 @@
  * Writes the intro's track to artifacts/tmp/intro.wav. It reads the same cue sheet as the film, so every change in the
  * music sits on a cut. `node scripts/intro/score.mjs --stems` also writes each part on its own.
  */
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { SOUNDS } from "../../src/audio/sounds.ts";
 import { RATE as GAME_RATE } from "../../src/audio/voice.ts";
@@ -349,40 +349,39 @@ const sound = (name, at, gain = 1, pan = 0, take = 0) => {
   });
 };
 const shot = (id, frame = 0) => F(CUTS.find((c) => c.id === id).at + frame);
-const boots = (id, from, to, metres, gain, on = "step-grit") => {
-  // A boot falls every 0.85 metres at a walk and a little further apart in a run.
-  for (let f = from, i = 0; f < to; f += (metres[1] / metres[0]) * 60, i++) sound(on, shot(id, f), gain * (i % 2 ? 0.85 : 1), i % 2 ? 0.12 : -0.12, i);
+// When things happen inside a shot is known only once it has been filmed. The film crew leaves a list, in frames.
+const seen = JSON.parse(readFileSync(path.join(import.meta.dirname, "cues.json"), "utf8"));
+const when = (cue) => {
+  const c = seen.cues.find((c) => c.cue === cue);
+  if (!c) throw new Error(`the film has no ${cue}`);
+  return F(c.frame);
 };
-boots("cabin", 6, 112, [3.4, 1.7], 1.2, "step-deck");
-boots("door", 4, 70, [3.4, 1.7], 1, "step-deck");
-sound("gear", shot("gear", 6), 1.6);
-sound("clamp", shot("gear", 84), 1);
-sound("touchdown", shot("settle", 56), 2.4);
-sound("clang", shot("settle", 58), 0.9);
-sound("airlock", shot("ramp", 0), 1.6);
-sound("clang", shot("ramp", 84), 1.4);
-boots("boots", 8, 112, [3.4, 1.7], 1.5);
-boots("dawn", 4, 112, [3.4, 1.7], 1.1);
-boots("morning", 4, 112, [3.4, 1.7], 0.9);
-boots("evening", 4, 112, [3.4, 1.7], 0.9);
-boots("dusk", 4, 90, [3.4, 1.7], 1);
+const STEP = { deck: "step-deck", grit: "step-grit" };
+/** How near the boots are in each shot. */
+const NEAR = { cabin: 1.2, boots: 1.5, dawn: 1.1, morning: 1, noon: 0.8, evening: 0.9, dusk: 1, hunter: 1.1, above: 0.5, climb: 2, bay: 2, through: 2, scramble: 2 };
+const RUN = cut("bolt");
+seen.steps.filter((s) => F(s.frame) < when("seat")).forEach(({ frame, shot: id, on }, i) => {
+  sound(STEP[on], F(frame), (NEAR[id] ?? (cut(id) >= RUN ? 1.7 : 1)) * (i % 2 ? 0.85 : 1), i % 2 ? 0.12 : -0.12, i);
+});
+sound("gear", when("gear-down"), 1.6);
+sound("clamp", when("gear-locked"), 1);
+sound("touchdown", when("touchdown"), 2.4);
+sound("clang", when("touchdown") + 0.03, 0.9);
+sound("airlock", when("ramp-moves"), 1.6);
+sound("clang", when("ramp-down"), 1.4);
 sound("thunder", shot("still", 20), 0.5);
 for (let i = 0; i < 4; i++) {
-  sound("ping", shot("watchers", i * BEAT), 0.7, [-0.6, 0.5, -0.2, 0.7][i]);
-  sound("switch", shot("watchers", i * BEAT), 2.2, [-0.6, 0.5, -0.2, 0.7][i], i);
+  const pan = [-0.6, 0.5, -0.2, 0.7][i];
+  sound("ping", when(`lamp-${i + 1}`), 0.7, pan);
+  sound("switch", when(`lamp-${i + 1}`), 2.2, pan, i);
 }
 sound("sentry-wake", shot("turn", 40), 0.9, 0.7);
-sound("sentry-wake", shot("wake", 10), 2.4);
-sound("clang", shot("wake", 60), 1);
-sound("contact", shot("wake", 86), 1.2);
-for (const id of ["bolt", "beside", "lights", "drive"]) boots(id, 2, CUTS.find((c) => c.id === id).frames, [6.2, 1.9], 1.7);
-boots("climb", 0, 106, [6.2, 1.9], 2, "step-deck");
-boots("bay", 4, 50, [6.2, 1.9], 2, "step-deck");
-boots("through", 4, 48, [6.2, 1.9], 2, "step-deck");
-boots("scramble", 2, 50, [6.2, 1.9], 2, "step-deck");
+sound("sentry-wake", when("wake"), 2.4);
+sound("clang", when("wake") + 0.8, 1);
+sound("contact", when("wake") + 1.3, 1.2);
 sound("airlock", shot("bay", 6), 1.1);
-sound("clamp", shot("seat", 2), 1.8);
-for (let i = 0; i < 5; i++) sound("switch", shot("seat", 10 + i * 8), 1.6, i % 2 ? 0.4 : -0.4, i);
+sound("clamp", when("seat"), 1.8);
+for (let i = 0; i < 5; i++) sound("switch", shot("seat", 4 + i * 8), 1.6, i % 2 ? 0.4 : -0.4, i);
 sound("torch", shot("seat", 22), 0.9);
 sound("chime", eyes + 1.5, 0.35);
 

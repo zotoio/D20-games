@@ -205,4 +205,4 @@ input[type="number"] { width: 120px; padding: 7px 10px; background: var(--ink); 
 .film .card p { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 0.34em; font-size: clamp(48px, 12.5vw, 220px); font-weight: 600; line-height: 0.95; text-transform: uppercase; letter-spacing: 0.02em; }
 .film .card span { white-space: nowrap; }
 .film .card b { font-weight: 600; }
-.limb { position: absolute; left: 50%; top: 62%; width: 190vmax; height: 190vmax; border-radius: 50%; border-top: 2px solid #ffd08a; background: radial-gradient(circle at 50% 50%, #000 69.6%, #f2a33c24 70%, #0000 74%); box-shadow: 0 -6px 46px #f2a33c66, 0 -30px 190px #b5541a55; }
+.limb { --y: calc(62vh + 95vmax); --r: 95vmax; position: absolute; inset: 0 -20vw -40vh; transform-origin: 50% var(--y); background: radial-gradient(circle at 50% var(--y), #000 calc(var(--r) - 5vh), #1a1106 calc(var(--r) - 3px), #ffd08a calc(var(--r) - 1.5px), #ffd08a var(--r), #7a4a1c calc(var(--r) + 2px), #57310f calc(var(--r) + 1.6vh), #2f1808 calc(var(--r) + 5vh), #130904 calc(var(--r) + 11vh), #0000 calc(var(--r) + 21vh)); }

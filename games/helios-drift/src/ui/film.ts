@@ -168,7 +168,7 @@ export class Film {
     const out = [
       this.card.animate([{ opacity: 1, offset: 0 }, { opacity: 1, offset: 0.78 }, { opacity: 0, offset: 0.97 }, { opacity: 0 }], o),
       this.card.querySelector("p")!.animate([{ transform: "scale(1.09)", offset: 0, easing: "cubic-bezier(0.1, 0.8, 0.2, 1)" }, { transform: "scale(1)", offset: 0.35 }, { transform: "scale(0.985)" }], o),
-      this.card.querySelector(".limb")!.animate([{ opacity: 0, transform: "translate(-50%, 6%) scale(0.86)", offset: 0 }, { opacity: 1, offset: 0.05, easing: "cubic-bezier(0.1, 0.7, 0.2, 1)" }, { opacity: 0.85, transform: "translate(-50%, 0) scale(1)", offset: 0.7 }, { opacity: 0.8, transform: "translate(-50%, 0) scale(1.01)" }], o),
+      this.card.querySelector(".limb")!.animate([{ opacity: 0, transform: "translateY(11vmax) scale(0.86)", offset: 0 }, { opacity: 1, offset: 0.05, easing: "cubic-bezier(0.1, 0.7, 0.2, 1)" }, { opacity: 0.85, transform: "scale(1)", offset: 0.7 }, { opacity: 0.8, transform: "scale(1.01)" }], o),
     ];
     // Lit from the middle outwards, like something hot cooling to its own colour.
     const letters = [...this.card.querySelectorAll("b")];

@@ -50,6 +50,19 @@ const variety = () =>
     return seen.size;
   });
 
+/** Mean brightness of the drawn frame, 0 to 255. */
+const brightness = () =>
+  H((h) => {
+    h.step(0.05);
+    const gl = h.app.renderer.getContext();
+    const [w, t] = [gl.drawingBufferWidth, gl.drawingBufferHeight];
+    const px = new Uint8Array(w * t * 4);
+    gl.readPixels(0, 0, w, t, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    let sum = 0;
+    for (let i = 0; i < px.length; i += 4) sum += px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11;
+    return Math.round((sum / (px.length / 4)) * 10) / 10;
+  });
+
 try {
   // Title and a new island, through the real menus.
   await waitScreen(page, "title");
@@ -107,6 +120,215 @@ try {
     await shot(`biome-${name}`);
     check(`${name} renders`, d.game.biome === name && d.calls > 40 && colours > 60, { biome: d.game.biome, calls: d.calls, triangles: d.triangles, colours });
   }
+
+  // The clock: a whole day at the fastest setting, and what night does to the picture.
+  await H((h) => {
+    h.settings({ weather: "clear" });
+    h.setState({ x: -420, z: 700, yaw: 2.4, pitch: 0.05, god: true });
+  });
+  const light = {};
+  for (const [name, time] of Object.entries({ dawn: 0.27, noon: 0.5, dusk: 0.735, night: 0.95 })) {
+    await H((h, t) => {
+      h.setState({ time: t });
+      h.step(1, false);
+      h.setState({ time: t });
+      h.app.hud.clear();
+      h.step(0.05);
+    }, time);
+    light[name] = await brightness();
+    await shot(`sky-${name}`);
+  }
+  check("night is darker than noon, with dawn and dusk between", light.night < light.dusk && light.night < light.dawn && light.dawn < light.noon && light.dusk < light.noon, light);
+  const cycle = await H((h) => {
+    h.settings({ dayLength: 1, nightLength: 1 });
+    h.setState({ time: 0.5 });
+    const from = h.getDiagnostics().sky;
+    let dark = 0;
+    for (let i = 0; i < 125; i++) {
+      h.step(1, false);
+      dark = Math.max(dark, h.getDiagnostics().sky.night);
+    }
+    const to = h.getDiagnostics().sky;
+    h.settings({ dayLength: 15, nightLength: 6 });
+    return { days: to.day - from.day, dark, moon: [from.phase, to.phase] };
+  });
+  check("time passes through a night into the next day, and the moon moves on", cycle.days === 1 && cycle.dark === 1 && cycle.moon[0] !== cycle.moon[1], cycle);
+
+  // Every kind of weather, and what it changes.
+  const sky = {};
+  for (const [kind, at] of Object.entries({ clear: "city", cloudy: "city", overcast: "city", rain: "city", storm: "coast", fog: "rainforest", ash: "volcano" })) {
+    sky[kind] = await H((h, [k, s]) => {
+      h.settings({ weather: k });
+      h.setState({ ...s, time: 0.45 });
+      let bolts = 0;
+      const g = h.app.game;
+      const old = g.stage.onStrike;
+      g.stage.onStrike = (p, m) => {
+        bolts++;
+        old(p, m);
+      };
+      h.step(k === "storm" ? 20 : 2, false);
+      g.stage.onStrike = old;
+      h.setState({ ...s, time: 0.45 });
+      h.app.hud.clear();
+      h.step(0.05);
+      const q = h.getDiagnostics();
+      return { shown: q.sky.kind, wet: +q.sky.wet.toFixed(2), carry: +q.game.carry.toFixed(2), sight: +q.game.sight.toFixed(2), grip: +q.game.grip.toFixed(2), bolts };
+    }, [kind, at === "volcano" ? { x: -170, z: 300, yaw: -0.6, pitch: 0.05 } : biomes[at]]);
+    await shot(`weather-${kind}`);
+  }
+  check("all seven kinds of weather appear", Object.entries(sky).every(([k, v]) => v.shown === k), Object.fromEntries(Object.entries(sky).map(([k, v]) => [k, v.shown])));
+  check("storms wet the ground, throw lightning, hide noise and cost grip", sky.storm.wet > 0.8 && sky.storm.bolts > 0 && sky.storm.carry < 0.7 && sky.storm.grip < 0.8 && sky.clear.bolts === 0 && sky.clear.carry === 1, { storm: sky.storm, clear: sky.clear });
+  check("fog cuts how far machines see", sky.fog.sight < 0.6, sky.fog);
+  const spells = await H((h) => {
+    h.settings({ weather: "dynamic", weatherPace: 6 });
+    const seen = new Set();
+    for (let i = 0; i < 420; i++) {
+      h.step(1, false);
+      seen.add(h.getDiagnostics().sky.kind);
+    }
+    h.settings({ weatherPace: 1, weather: "clear" });
+    return [...seen];
+  });
+  check("left alone, the weather changes by itself", spells.length >= 3, spells);
+
+  // Wildlife: what turns up by day and by night, then every species up close.
+  const spots = { ...biomes, coast: { x: -420, z: 700, yaw: 2.4 }, volcano: { x: -170, z: 300, yaw: -0.6 } };
+  for (const [name, at] of Object.entries(spots)) {
+    const wild = await H((h, [n, s]) => {
+      const g = h.app.game;
+      const own = new Set(h.speciesIds[n]);
+      const found = {};
+      for (const [part, time] of [["day", 0.5], ["night", 0.95]]) {
+        h.settings({ creatures: 0 });
+        g.wildlife.list.length = 0;
+        h.setState({ ...s, time, god: true });
+        h.step(0.5, false);
+        h.settings({ creatures: 1.5 });
+        h.step(20, false);
+        found[part] = [...new Set(h.creatures().map((c) => c.species))].filter((id) => own.has(id));
+      }
+      h.settings({ creatures: 0, temper: "tame", wariness: 0 });
+      g.wildlife.list.length = 0;
+      h.setState({ ...s, pitch: -0.1, time: 0.42 });
+      h.step(0.2, false);
+      const f = [-Math.sin(s.yaw), -Math.cos(s.yaw)];
+      const ids = [...own];
+      const placed = ids.filter((id, i) => {
+        const side = (i - (ids.length - 1) / 2) * (n === "caves" ? 1.1 : 1.9);
+        const far = 6 + (i % 2) * 2;
+        return h.spawn(id, s.x + f[0] * far - f[1] * side, s.z + f[1] * far + f[0] * side, 1) > 0;
+      });
+      h.step(0.4, false);
+      h.app.hud.clear();
+      h.step(0.05);
+      return { species: own.size, placed: placed.length, day: found.day, night: found.night };
+    }, [name, at]);
+    await shot(`wildlife-${name}`);
+    check(`${name} has at least five species, some by day and some by night`, wild.species >= 5 && wild.placed === wild.species && wild.day.length >= 2 && wild.night.length >= 2, wild);
+  }
+  const kin = await H((h) => Object.values(h.speciesIds).flat().map((id) => {
+    const looks = [0, 1, 2].map((v) => h.portrait(id, v, 48, 32));
+    return { id, distinct: new Set(looks.map((l) => l.image)).size, names: looks.map((l) => l.name) };
+  }));
+  check("every species draws visibly different variants", kin.every((k) => k.distinct === 3 && new Set(k.names).size === 3), { species: kin.length, sample: kin.slice(0, 3).map((k) => k.names) });
+  const hunt = await H((h) => {
+    const g = h.app.game;
+    h.settings({ temper: "savage", wariness: 1 });
+    g.wildlife.list.length = 0;
+    h.setState({ x: -170, z: 300, yaw: -0.6, pitch: 0, hp: 100 });
+    g.player.invulnerable = 0;
+    h.spawn("cinder-wyrm", -165, 292, 1);
+    let low = 1e3;
+    const c = g.wildlife.list[0];
+    for (let t = 0; t < 14; t += 0.2) {
+      h.step(0.2, false);
+      low = Math.min(low, g.player.hp + g.player.shield);
+      if (t < 6) continue;
+      g.player.invulnerable = 1e6;
+      g.player.yaw = Math.atan2(-(c.x - g.player.x), -(c.z - g.player.z));
+      g.player.pitch = Math.atan2(c.y + c.h * 0.5 - (g.player.y + 1.62), Math.hypot(c.x - g.player.x, c.z - g.player.z));
+      h.app.input.fire = c.alive;
+    }
+    h.app.input.fire = false;
+    h.settings({ temper: "natural", creatures: 1 });
+    return { low: Math.round(low), dead: !c.alive, guide: h.getDiagnostics().game.guide };
+  });
+  check("a hunter attacks, can be shot, and is written into the field guide", hunt.low < 150 && hunt.dead && hunt.guide.some((k) => k.startsWith("cinder-wyrm")), hunt);
+  await page.keyboard.press("b");
+  await page.waitForFunction(() => document.querySelectorAll(".card .shot canvas").length >= 6, null, { timeout: 60000 });
+  await H((h) => h.step(0.05));
+  check("B opens the field guide with a portrait per species", (await diag()).screen === "guide", await page.locator(".card").count());
+  await shot("guide");
+  await page.keyboard.press("b");
+
+  // Settings, through the real screen.
+  await page.keyboard.press("Escape");
+  await H((h) => h.step(0.05));
+  await shot("pause");
+  await page.getByRole("button", { name: "Settings" }).click();
+  const pages = await page.locator(".tab").allTextContents();
+  let rows = 0;
+  for (const name of pages) {
+    await page.locator(".tab", { hasText: name }).click();
+    rows += await page.locator(".set").count();
+    await H((h) => h.step(0.05));
+    await shot(`settings-${name.toLowerCase().replaceAll(" ", "-")}`);
+  }
+  const limits = await H((h) => h.settingLimits());
+  const keys = await H((h) => Object.keys(h.app.settings().keys).length);
+  check("every setting and key has a row on the settings screen", rows === limits.length + keys, { pages: pages.length, rows, settings: limits.length, keys });
+  await page.locator(".tab", { hasText: "Difficulty" }).click();
+  await page.getByRole("button", { name: "Relentless" }).click();
+  await page.getByLabel("Weapon damage").focus();
+  await page.keyboard.press("ArrowRight");
+  await page.locator(".tab", { hasText: "Time and weather" }).click();
+  await page.getByRole("radio", { name: "Storm" }).click();
+  await page.locator(".tab", { hasText: "Keys" }).click();
+  await page.locator('[data-key="map"] .bind button').first().click();
+  await page.keyboard.press("e");
+  const swapped = await page.locator(".foot .hint").textContent();
+  await page.locator('[data-key="interact"] .undo').click();
+  await page.fill('input[type="search"]', "minimap");
+  const found = await page.locator(".set").count();
+  const chosen = await H((h) => {
+    const s = h.app.settings();
+    return { enemyHealth: s.enemyHealth, playerDamage: s.playerDamage, weather: s.weather, map: s.keys.map, interact: s.keys.interact, used: h.app.game.settings.enemyHealth };
+  });
+  check("presets, sliders, choices, keys and search work", chosen.enemyHealth === 1.8 && chosen.used === 1.8 && chosen.playerDamage === 1.1 && chosen.weather === "storm" && /Talk, hack, open/.test(swapped) && chosen.interact[0] === "KeyE" && found >= 4, { ...chosen, swapped, found });
+  await page.reload();
+  await waitScreen(page, "title");
+  const kept = await H((h) => [h.app.settings().enemyHealth, h.app.settings().weather]);
+  check("settings survive a reload", kept[0] === 1.8 && kept[1] === "storm", kept);
+  await H((h) => h.setSeed(1977));
+  await page.waitForTimeout(200);
+  await waitScreen(page, null);
+  await H((h) => h.manual(true));
+  const extremes = await H((h, all) => {
+    let tried = 0;
+    let bad = null;
+    for (const { id, def, values } of all) {
+      if (id === "quality") continue;
+      for (const v of values) {
+        h.settings({ [id]: v });
+        h.step(1 / 30, false);
+        tried++;
+        const g = h.getDiagnostics().game;
+        if (![g.x, g.y, g.z, g.hp, g.shield].every(Number.isFinite)) bad ??= id;
+      }
+      h.settings({ [id]: def });
+    }
+    for (const end of [0, -1]) {
+      h.settings(Object.fromEntries(all.filter((s) => s.id !== "quality").map((s) => [s.id, s.values.at(end)])));
+      h.app.game.player.invulnerable = 1e6;
+      h.step(3, false);
+      h.step(0.05);
+    }
+    h.settings(Object.fromEntries(all.filter((s) => s.id !== "quality").map((s) => [s.id, s.def])));
+    h.settings({ weather: "clear" });
+    return { tried, bad };
+  }, limits);
+  check("every setting runs at both ends of its range", extremes.bad === null && extremes.tried > 280, extremes);
 
   // Dialogue.
   await H((h) => {
@@ -278,6 +500,16 @@ try {
   await pump(12);
   const [na, nb] = [await diag(), await diag(b)];
   check("two clients share an island over WebSocket", na.seed === nb.seed && na.game.net?.remotes[0]?.name === "Bo" && nb.game.net?.remotes[0]?.name === "Ada", { seeds: [na.seed, nb.seed] });
+  const room = await H((h) => {
+    const s = h.app.settings();
+    h.app.change({ ...s, godMode: true, weather: "fog" }, true);
+    h.step(0.05, false);
+    const used = h.app.game.settings;
+    h.app.change(s, true);
+    return { godMode: used.godMode, weather: used.weather };
+  });
+  const skies = [(await diag()).sky, (await diag(b)).sky];
+  check("a room shares one clock and sky, and ignores private difficulty settings", !room.godMode && room.weather === "dynamic" && Math.abs(skies[0].time - skies[1].time) < 0.01 && skies[0].day === skies[1].day, { room, times: skies.map((q) => +q.time.toFixed(3)) });
   await page.waitForTimeout(2600);
   await page.bringToFront();
   const hpBefore = nb.game.hp + nb.game.shield;

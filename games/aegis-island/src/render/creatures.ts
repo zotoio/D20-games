@@ -67,11 +67,12 @@ varying vec3 vRest; varying vec3 vRestN; varying float vRole; varying vec2 vMood
 uniform vec3 uHide; uniform vec3 uBelly; uniform vec3 uMark; uniform vec3 uHorn; uniform vec3 uGlowCol;
 uniform vec4 uPat; uniform float uShine; uniform float uGloss; uniform sampler2D tNoise;
 float skinMark; float skinGrain; float eyeSpot; float shellSeam;
+float hash2d(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 vec2 cell2(vec2 p) {
   vec2 i = floor(p), f = fract(p); float d = 9.0, id = 0.0;
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-    vec2 g = vec2(float(x), float(y)); vec2 o = vec2(h21(i + g), h21(i + g + 17.3));
-    float r = length(g + o - f); if (r < d) { d = r; id = h21(i + g + 5.1); }
+    vec2 g = vec2(float(x), float(y)); vec2 o = vec2(hash2d(i + g), hash2d(i + g + 17.3));
+    float r = length(g + o - f); if (r < d) { d = r; id = hash2d(i + g + 5.1); }
   }
   return vec2(d, id);
 }`;

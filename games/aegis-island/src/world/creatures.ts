@@ -300,14 +300,31 @@ function tone(h: number, s: number, l: number): string {
   if (s < 0.14) return l < 0.2 ? "black" : l < 0.45 ? "grey" : "silver";
   if (l < 0.13) return "dark";
   const hue = ((h % 1) + 1) % 1;
+  if (hue > 0.03 && hue < 0.12 && l < 0.42) return l < 0.2 ? "umber" : l < 0.32 ? "russet" : "tawny";
   return HUES.find(([top]) => hue < top)![1];
 }
+
+const SPARE_WORDS: readonly string[] = ["Lesser", "Greater", "Northern", "Southern", "Old", "Far"];
 
 /**
  * Breeds one variant. The same island, species, index and strength always give the same animal.
  * `strength` of 0 returns the plain species and larger values stray further from it.
+ * No two variants of a species share a name on one island.
  */
 export function breed(worldSeed: number, species: Species, variant: number, strength = 1): Genome {
+  const taken = new Set<string>();
+  for (let v = 0; ; v++) {
+    const g = cast(worldSeed, species, v, strength);
+    if (strength > 0 && taken.has(g.name)) {
+      const rest = g.name.slice(g.name.indexOf(" "));
+      g.name = [...PATTERN_WORD[g.pattern], ...SPARE_WORDS].map((w) => w + rest).find((n) => !taken.has(n)) ?? g.name;
+    }
+    if (v >= variant) return g;
+    taken.add(g.name);
+  }
+}
+
+function cast(worldSeed: number, species: Species, variant: number, strength: number): Genome {
   const r = new SeededRng((worldSeed ^ hashString(species.id) ^ Math.imul(variant + 1, 0x9e3779b1)) >>> 0);
   const k = strength;
   const rare = k > 0 && r.next() < 0.12;
@@ -343,14 +360,15 @@ export function breed(worldSeed: number, species: Species, variant: number, stre
   else if (scale < 0.8) words[0] = "Dwarf";
   else if (b.horn > 0 && next.horn > b.horn * 1.4) words[0] = "Longhorn";
   else if (b.spike > 0.06 && next.spike > b.spike * 1.55) words[0] = "Crested";
-  else if (b.tail > 0.2 && next.tail > b.tail * 1.5) words[0] = "Longtail";
-  const colour = morph === "pale" ? "ghost" : morph === "black" ? "midnight" : morph === "vivid" ? "royal" : tone(h, s, l);
+  else if ((species.plan === "beast" || species.plan === "hopper" || species.plan === "flyer") && next.tail > b.tail * 1.5) words[0] = "Longtail";
+  const colour = morph === "pale" ? "ghost" : morph === "black" ? "midnight" : morph === "vivid" ? "royal" : l < 0.2 && ms > 0.4 && ml > 0.25 && pattern !== "plain" ? tone(mh, ms, ml) : tone(h, s, l);
   const base = species.name.toLowerCase();
+  const said = base.includes(colour) ? "" : `${colour} `;
   return {
     species,
     variant,
     key: `${species.id}-${variant}`,
-    name: k === 0 ? species.name : `${words[0]} ${colour} ${base}`,
+    name: k === 0 ? species.name : `${words[0]} ${said}${base}`,
     rare,
     scale,
     body: next,

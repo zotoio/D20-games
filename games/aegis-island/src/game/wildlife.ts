@@ -303,7 +303,7 @@ export class Creature implements Target {
         this.enter("roam", 4);
       } else {
         to = q;
-        const reach = this.r + q.r + 0.55 * this.size;
+        const reach = this.front + q.r + 0.45 * this.size;
         if (this.mood === "stalk") {
           speed = s.walk * 1.5 * pace;
           nod = -0.25;
@@ -350,7 +350,8 @@ export class Creature implements Target {
     }
     this.headPitch = damp(this.headPitch, nod, this.windup > 0 || nod < -0.6 ? 14 : 4, dt);
     if (to) {
-      const goal = Math.atan2(-(to.x - this.x), -(to.z - this.z));
+      this.detour = Math.max(0, this.detour - dt);
+      const goal = Math.atan2(-(to.x - this.x), -(to.z - this.z)) + (this.detour > 0 ? this.dodge : 0);
       const agile = this.flies && this.airborne ? 1.7 : speed > s.walk * 2 ? 5 : 2.6;
       const before = this.yaw;
       // Crabs run side-on.
@@ -362,6 +363,25 @@ export class Creature implements Target {
   }
 
   private aim: P3 | null = null;
+  /** Seconds left walking around something, and the angle taken to do it. */
+  private detour = 0;
+  private dodge = 1.25;
+
+  /** How far the body reaches ahead of its centre. */
+  private get front(): number {
+    return Math.max(this.r, this.length * 0.42);
+  }
+
+  /** Keeps the body out of whoever it is walking into, so attackers stop in front of you, not inside you. */
+  private keepOff(q: { x: number; y: number; z: number; r: number }): void {
+    const [dx, dz] = [this.x - q.x, this.z - q.z];
+    const d = Math.hypot(dx, dz);
+    const least = this.front + q.r;
+    if (d >= least || Math.abs(q.y - this.y) > 1.8) return;
+    const k = d > 0.01 ? least / d : 0;
+    this.x = q.x + (k ? dx * k : Math.sin(this.yaw) * least);
+    this.z = q.z + (k ? dz * k : Math.cos(this.yaw) * least);
+  }
 
   private heading(): [number, number] {
     const side = this.species.form.wide && this.speed > 0 && this.aim ? (this.offset > 0.5 ? -1.3 : 1.3) : 0;
@@ -399,6 +419,8 @@ export class Creature implements Target {
         this.z = body.z;
       }
     }
+    this.keepOff(this.wild.player);
+    if (this.prey && this.prey !== (this.wild.player as Target)) this.keepOff(this.prey);
     const g = col.groundAt(this.x, this.z, this.y, 0.7);
     if (this.y > g + 0.02) {
       this.vy -= 16 * dt;
@@ -410,6 +432,15 @@ export class Creature implements Target {
     this.vx = (this.x - ox) / dt;
     this.vz = (this.z - oz) / dt;
     const moving = Math.hypot(this.vx, this.vz);
+    if (this.speed > 0.4 && moving < this.speed * 0.3 && this.detour <= 0) {
+      this.stuck += dt * 2;
+      if (this.stuck > 0.5) {
+        this.stuck = 0;
+        this.detour = rand(0.7, 1.5);
+        this.dodge *= -1.1;
+        if (Math.abs(this.dodge) > 2.4) this.dodge = 1.25;
+      }
+    }
     if (s.plan === "serpent") this.phase += (moving * dt * this.waves) / 6.2832;
     else if (s.plan === "hopper") {
       const rate = moving > 0.1 ? clamp(moving / (0.5 + this.genome.body.leg * this.genome.scale * 3), 0.9, 3.4) : 0;
@@ -763,7 +794,10 @@ export class Wildlife {
     const night = this.stage.sky.night;
     const rain = this.stage.climate.now.rain;
     const options = speciesOf(biome).filter((s) => this.fits(s, p, cave));
-    const weights = options.map((s) => (s.common * activity(s, night, rain, this.settings.bodyClock)) / (1 + this.list.filter((c) => c.species === s).length * 0.55));
+    const herds = (s: Species) => new Set(this.list.filter((c) => c.species === s && c.alive).map((c) => c.herd)).size;
+    // Birds fit anywhere, so without a limit they would crowd out everything that needs a particular place.
+    const room = (s: Species) => (herds(s) < (s.group[1] > 6 || s.habitat === "air" ? 1 : 3) * Math.max(1, this.settings.creatures) ? 1 : 0);
+    const weights = options.map((s) => (room(s) * s.common * activity(s, night, rain, this.settings.bodyClock)) / (1 + herds(s) * 2));
     let r = Math.random() * weights.reduce((a, b) => a + b, 0);
     const s = options.find((_, i) => (r -= weights[i]!) < 0);
     return s ? this.introduce(s, p) : 0;
@@ -824,7 +858,7 @@ export class Wildlife {
     const want = Math.min(MOST, Math.round(BASE_POPULATION * this.settings.creatures));
     let have = this.list.filter((c) => c.alive).length;
     if (have < want) {
-      const tries = moved ? 60 : 3;
+      const tries = moved ? 140 : 4;
       for (let i = 0; i < tries && have < want; i++) have += this.settle(moved);
     }
     // Species whose hour has passed slip away once nobody is watching.

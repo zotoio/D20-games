@@ -1,7 +1,7 @@
 import type { App } from "../app.ts";
 import type { Action } from "../game/input.ts";
 import type { SaveData } from "../game/save.ts";
-import type { Settings } from "../game/settings.ts";
+import { SETTING_IDS, defOf, type Settings } from "../game/settings.ts";
 import { SPECIES_BY_ID, speciesOf } from "../world/creatures.ts";
 import { BIOMES, type BiomeId } from "../world/types.ts";
 
@@ -35,7 +35,18 @@ export function installHooks(app: App): void {
       app.change({ ...app.settings(), ...patch }, true);
       return app.settings();
     },
+    /** Every setting with its default and the furthest values it can take. */
+    settingLimits: () => SETTING_IDS.map((id) => {
+      const d = defOf(id);
+      return { id, def: d.def, values: d.kind === "range" ? [d.min, d.max] : d.kind === "toggle" ? [!d.def] : d.options.map((o) => o[0]) };
+    }),
     speciesIds: Object.fromEntries(BIOMES.map((b) => [b, speciesOf(b).map((s) => s.id)])) as Record<BiomeId, string[]>,
+    /** A field guide portrait as a data URL. */
+    portrait: (species: string, variant: number, w = 300, h = 200) => {
+      const g = game();
+      const genome = g.wildlife.genome(SPECIES_BY_ID.get(species)!, variant);
+      return { name: genome.name, image: g.stage.portrait(genome, w, h).toDataURL() };
+    },
     /** Puts animals in the world at a point. Returns how many arrived. */
     spawn(species: string, x: number, z: number, count = 1, variant?: number) {
       const g = game();

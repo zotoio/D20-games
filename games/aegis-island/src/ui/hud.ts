@@ -211,7 +211,7 @@ export class Hud {
     this.root.classList.toggle("low", p.alive && p.hp < 30);
     this.text("med", String(inv.items.med));
     this.text("emp", String(inv.items.emp));
-    this.text("shard", `${inv.items.shard} shards`);
+    this.text("shard", `${inv.items.shard} ${inv.items.shard === 1 ? "shard" : "shards"}`);
     this.css(this.refs.vignette!, "vig", "opacity", (g.stage.hurt * 0.85).toFixed(2));
 
     this.text("medKey", g.key("med"));

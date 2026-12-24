@@ -47,6 +47,13 @@ describe("save format", () => {
     ["a silent nexus with live relays", (s) => (s.story.relays = ["nexus"])],
   ])("rejects %s", (_, f) => expect(edit(f).ok).toBe(false));
 
+  it("keeps the day, the weather and the field guide, and still loads saves without them", () => {
+    const r = edit((s) => Object.assign(s, { day: 3, weatherClock: 812.5, guide: ["ash-vulture-2", "strand-crab-0"] }));
+    expect(r).toMatchObject({ ok: true, data: { day: 3, weatherClock: 812.5, guide: ["ash-vulture-2", "strand-crab-0"] } });
+    expect(edit((s) => Object.assign(s, { guide: ["<img onerror>"] })).ok).toBe(false);
+    expect(edit((s) => Object.assign(s, { weatherClock: -5 })).ok).toBe(false);
+  });
+
   it("clamps ammunition to what a weapon can hold", () => {
     const r = edit((s) => (s.inventory.ammo.rifle = { mag: 900, reserve: 900 }));
     expect(r.ok && r.data.inventory.ammo.rifle.mag).toBe(36);

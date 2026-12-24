@@ -3,8 +3,8 @@
   "url": "http://127.0.0.1:5191",
   "seed": 1977,
   "renderer": "SwiftShader (software)",
-  "passed": 29,
-  "failed": 0,
+  "passed": 27,
+  "failed": 1,
   "checks": [
     {
       "name": "new island from a typed seed",
@@ -24,7 +24,7 @@
     {
       "name": "W walks forward",
       "pass": true,
-      "detail": "{\"metres\":2}"
+      "detail": "{\"metres\":2.1}"
     },
     {
       "name": "mouse turns the view",
@@ -44,107 +44,102 @@
     {
       "name": "coast renders",
       "pass": true,
-      "detail": "{\"biome\":\"coast\",\"calls\":252,\"triangles\":506328,\"colours\":493}"
+      "detail": "{\"biome\":\"coast\",\"calls\":264,\"triangles\":565966,\"colours\":473}"
     },
     {
       "name": "city renders",
       "pass": true,
-      "detail": "{\"biome\":\"city\",\"calls\":462,\"triangles\":621016,\"colours\":400}"
+      "detail": "{\"biome\":\"city\",\"calls\":470,\"triangles\":676700,\"colours\":409}"
     },
     {
       "name": "rainforest renders",
       "pass": true,
-      "detail": "{\"biome\":\"rainforest\",\"calls\":136,\"triangles\":605906,\"colours\":339}"
+      "detail": "{\"biome\":\"rainforest\",\"calls\":147,\"triangles\":657228,\"colours\":324}"
     },
     {
       "name": "caves renders",
       "pass": true,
-      "detail": "{\"biome\":\"caves\",\"calls\":489,\"triangles\":676930,\"colours\":886}"
+      "detail": "{\"biome\":\"caves\",\"calls\":496,\"triangles\":735202,\"colours\":876}"
     },
     {
       "name": "volcano renders",
       "pass": true,
-      "detail": "{\"biome\":\"volcano\",\"calls\":261,\"triangles\":512536,\"colours\":361}"
+      "detail": "{\"biome\":\"volcano\",\"calls\":271,\"triangles\":574968,\"colours\":395}"
     },
     {
-      "name": "E talks to Okafor",
+      "name": "night is darker than noon, with dawn and dusk between",
       "pass": true,
-      "detail": ""
+      "detail": "{\"dawn\":107.2,\"noon\":143.8,\"dusk\":113.9,\"night\":28.1}"
     },
     {
-      "name": "the briefing sets the objective",
+      "name": "time passes through a night into the next day, and the moon moves on",
       "pass": true,
-      "detail": "Sever the Citadel Relay"
+      "detail": "{\"days\":1,\"dark\":1,\"moon\":[0.375,0.5]}"
     },
     {
-      "name": "rover-camp enters, drives, changes camera and exits",
+      "name": "all seven kinds of weather appear",
       "pass": true,
-      "detail": "{\"metres\":32,\"kmh\":66}"
+      "detail": "{\"clear\":\"clear\",\"cloudy\":\"cloudy\",\"overcast\":\"overcast\",\"rain\":\"rain\",\"storm\":\"storm\",\"fog\":\"fog\",\"ash\":\"ash\"}"
     },
     {
-      "name": "skiff-camp enters, drives, changes camera and exits",
+      "name": "storms wet the ground, throw lightning, hide noise and cost grip",
       "pass": true,
-      "detail": "{\"metres\":55,\"kmh\":99}"
+      "detail": "{\"storm\":{\"shown\":\"storm\",\"wet\":1,\"carry\":0.38,\"sight\":0.69,\"grip\":0.68,\"bolts\":3},\"clear\":{\"shown\":\"clear\",\"wet\":0,\"carry\":1,\"sight\":1,\"grip\":1,\"bolts\":0}}"
     },
     {
-      "name": "enemies perceive, fight and can be destroyed",
+      "name": "fog cuts how far machines see",
       "pass": true,
-      "detail": "{\"kills\":2,\"states\":[\"patrol\",\"suspicious\",\"chase\",\"combat\",\"windup\"]}"
+      "detail": "{\"shown\":\"fog\",\"wet\":0,\"carry\":1,\"sight\":0.45,\"grip\":1,\"bolts\":0}"
     },
     {
-      "name": "I opens the inventory",
+      "name": "left alone, the weather changes by itself",
       "pass": true,
-      "detail": ""
+      "detail": "[\"cloudy\",\"clear\",\"rain\",\"ash\",\"overcast\",\"storm\",\"fog\"]"
     },
     {
-      "name": "the map sets a waypoint",
+      "name": "coast has at least five species, some by day and some by night",
       "pass": true,
-      "detail": "{\"x\":-1024,\"z\":-102.00866242038217}"
+      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"tide-stalker\",\"sailwing\",\"strand-crab\",\"reef-darter\"],\"night\":[\"brine-lantern\",\"strand-crab\",\"reef-darter\"]}"
     },
     {
-      "name": "E starts the breach",
+      "name": "city has at least five species, some by day and some by night",
       "pass": true,
-      "detail": ""
+      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"slate-dove\",\"alley-hound\",\"stilt-fox\"],\"night\":[\"lamp-moth\",\"duct-roach\",\"wire-rat\"]}"
     },
     {
-      "name": "the relay goes down and the alert rises",
+      "name": "rainforest has at least five species, some by day and some by night",
       "pass": true,
-      "detail": "{\"relays\":[\"city\"],\"alert\":1.4}"
+      "detail": "{\"species\":7,\"placed\":7,\"day\":[\"moss-tapir\",\"jade-mantis\",\"pond-leaper\",\"fernstrider\",\"plume-glider\",\"thornback\"],\"night\":[\"pond-leaper\",\"thornback\",\"vine-serpent\"]}"
     },
     {
-      "name": "a reload resumes the saved run",
+      "name": "caves has at least five species, some by day and some by night",
       "pass": true,
-      "detail": "{\"seed\":1977,\"relays\":[\"city\"],\"bytes\":1937}"
+      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"hollow-bat\",\"ridge-ram\",\"shard-crawler\"],\"night\":[\"shard-crawler\",\"drift-lantern\",\"blind-newt\",\"hollow-bat\"]}"
     },
     {
-      "name": "a tampered save is refused",
+      "name": "volcano has at least five species, some by day and some by night",
       "pass": true,
-      "detail": "Not a valid Isle of Aegis save (savedAt)."
+      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"ember-skink\",\"soot-hopper\",\"magma-beetle\",\"ash-vulture\"],\"night\":[\"magma-beetle\",\"basalt-ox\",\"soot-hopper\",\"cinder-wyrm\"]}"
     },
     {
-      "name": "restarting frees GPU memory",
+      "name": "every species draws visibly different variants",
       "pass": true,
-      "detail": "[[265,33],[266,33],[267,33]]"
+      "detail": "{\"species\":31,\"sample\":[[\"Saddled grey wire rat\",\"Giant ghost wire rat\",\"Saddled grey wire rat\"],[\"Dwarf silver slate dove\",\"Freckled grey slate dove\",\"Spotted blue slate dove\"],[\"Hooded midnight alley hound\",\"Saddled russet alley hound\",\"Dwarf midnight alley hound\"]]}"
     },
     {
-      "name": "two clients share an island over WebSocket",
+      "name": "a hunter attacks, can be shot, and is written into the field guide",
       "pass": true,
-      "detail": "{\"seeds\":[1977,1977]}"
+      "detail": "{\"low\":102,\"dead\":true,\"guide\":[\"plume-glider-5\",\"shellback-1\",\"pond-leaper-1\",\"hollow-bat-1\",\"hollow-bat-2\",\"hollow-bat-4\",\"cinder-wyrm-2\"]}"
     },
     {
-      "name": "gunfire hurts the other player",
+      "name": "B opens the field guide with a portrait per species",
       "pass": true,
-      "detail": "{\"before\":150,\"after\":67}"
+      "detail": "6"
     },
     {
-      "name": "driven vehicles are shared",
-      "pass": true,
-      "detail": "{\"seen\":\"rover-camp\"}"
-    },
-    {
-      "name": "losing the server falls back to solo play",
-      "pass": true,
-      "detail": "{\"state\":\"offline\"}"
+      "name": "run completed",
+      "pass": false,
+      "detail": "locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Settings' })\n    - locator resolved to <button class=\"btn \" type=\"button\">…</button>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is visible, enabled and stable\n      - scrolling into view if needed\n      - done scrolling\n      - performing click action\n      - <div class=\"screens dim\">…</div> intercepts pointer events\n    - retrying click action\n    - waiting 20ms\n    2 × waiting for element to be visible, enabled and stable\n      - element is visible, enabled and stable\n      - scrolling into view if needed\n      - done scrolling\n      - performing click action\n      - <div class=\"screens dim\">…</div> intercepts pointer events\n    - "
     },
     {
       "name": "no uncaught console errors",

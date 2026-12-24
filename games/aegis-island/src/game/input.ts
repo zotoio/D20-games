@@ -116,6 +116,8 @@ export class Input {
       const was = this.locked;
       this.locked = document.pointerLockElement === canvas;
       if (this.locked) this.unlockedMode = false;
+      // The browser grants the lock late, so a menu may have opened since it was asked for.
+      if (this.locked && !this.engaged) document.exitPointerLock();
       if (was && !this.locked && this.engaged) this.onLockLost();
     }, o);
     document.addEventListener("pointerlockerror", () => (this.unlockedMode = true), o);

@@ -62,7 +62,7 @@ export function patch<T extends THREE.Material>(mat: T, key: string, edit?: (s: 
       .replace(
         "#include <common>",
         /* glsl */ `#include <common>
-        uniform float uTime; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uFogSun;
+        uniform float uTime; uniform vec2 uWind; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uFogSun;
         uniform float uNight; uniform float uUnder; uniform float uAlert;
         uniform float uWet; uniform float uRain; uniform float uPower; uniform vec3 uCity;
         varying vec3 vWPos;

@@ -65,6 +65,10 @@ export class Boarding implements System {
         }
       }
     }
+    if (controls.take("lamp")) {
+      this.game.ship.lamp = !this.game.ship.lamp;
+      this.game.bus.emit("sound", { name: "switch" });
+    }
     if (crew.aboard && !sys.transit.sleeping) this.keys();
   }
 
@@ -77,10 +81,6 @@ export class Boarding implements System {
     for (const [key, id] of [["powerEngines", "engines"], ["powerShields", "shields"], ["powerWeapons", "weapons"]] as const) if (controls.take(key)) this.route(id, 1);
     if (controls.take("powerEven")) {
       p.engines = p.shields = p.weapons = 2;
-      bus.emit("sound", { name: "switch" });
-    }
-    if (controls.take("lamp")) {
-      this.game.ship.lamp = !this.game.ship.lamp;
       bus.emit("sound", { name: "switch" });
     }
   }

@@ -31,6 +31,15 @@ export interface Hulk {
   name: string;
 }
 
+/** A hull lying where it fell. */
+export interface Fallen {
+  pos: Vector3;
+  up: Vector3;
+  /** Along its length. */
+  axis: Vector3;
+  length: number;
+}
+
 const BELT_SUN = norm({ x: 0.72, y: 0.34, z: 0.6 });
 const UP = new Vector3(0, 1, 0);
 
@@ -47,7 +56,8 @@ export class Place {
   readonly rocks: Rock[] = [];
   readonly ports: Port[] = [];
   readonly hulks: Hulk[] = [];
-  private readonly laneSun: V3;
+  readonly fallen: Fallen[] = [];
+  private laneSun: V3;
 
   /** Pass null for the space between worlds, with the way to the star. */
   constructor(body: BodyId | null, seed: number, density: number, laneSun: V3 = BELT_SUN) {
@@ -60,6 +70,7 @@ export class Place {
     if (this.kind === "world") {
       this.planet = new Planet(body, seed);
       this.grove = new Grove(this.planet, density);
+      for (const s of this.planet.sites) if (s.kind === "wreck") this.fallen.push(this.lay(s.dir, s.radius));
     }
     for (const id of STATION_IDS) if (STATIONS[id].body === body) this.ports.push(this.port(id));
     if (this.kind === "belt") {
@@ -72,6 +83,14 @@ export class Place {
       }
       this.rocks.push(...rockField(seed, `ring-${body}`, def.biome, 420, 7000, clear));
     }
+  }
+
+  private lay(d: V3, turn: number): Fallen {
+    const t = tangents(d);
+    const up = new Vector3(d.x, d.y, d.z);
+    const a = turn * 7 + d.x * 90;
+    const axis = new Vector3(t.east.x, t.east.y, t.east.z).multiplyScalar(Math.cos(a)).addScaledVector(new Vector3(t.north.x, t.north.y, t.north.z), Math.sin(a));
+    return { pos: up.clone().multiplyScalar(this.planet!.radius + this.planet!.height(d)), up, axis, length: 20 };
   }
 
   private port(id: StationId): Port {
@@ -109,6 +128,11 @@ export class Place {
     if (!this.planet || !this.biome) return 0;
     const h = Math.hypot(p.x, p.y, p.z) - this.planet.radius;
     return this.biome.air.density * Math.exp(-Math.max(0, h) / this.biome.air.scale);
+  }
+
+  /** Tells the dark between worlds where in the system it is, so the star stays where it should. */
+  drift(from: V3): void {
+    if (this.kind === "lane") this.laneSun = norm({ x: -from.x, y: -from.y, z: -from.z });
   }
 
   /** Unit vector towards the star. */

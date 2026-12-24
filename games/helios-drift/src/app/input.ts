@@ -1,0 +1,141 @@
+import { ACTIONS, KEYS, type Action } from "../content/keys.ts";
+import type { Controls } from "../game/controls.ts";
+
+const CODES = new Map<string, Action>(ACTIONS.flatMap((a) => KEYS[a].codes.map((c): [string, Action] => [c, a])));
+/** Radians for one pixel of mouse travel at normal speed. */
+const RADIANS = 0.0021;
+
+const typing = (t: EventTarget | null): boolean => (t instanceof HTMLInputElement && !["range", "checkbox", "radio"].includes(t.type)) || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement;
+
+/**
+ * Turns real keys and a real mouse into `Controls`. Pointer lock is preferred. Where a browser refuses it, as some do
+ * for embedded pages, looking works by moving the mouse over the view, and holding it near an edge keeps turning.
+ */
+export class Input {
+  /** True while the game, not a menu, owns the mouse. */
+  engaged = false;
+  locked = false;
+  /** Asks a menu first. It returns true when it used the key. */
+  onKey: (a: Action, e: KeyboardEvent) => boolean = () => false;
+  onLockLost: () => void = () => undefined;
+  sensitivity = 1;
+  private controls: Controls | null = null;
+  private readonly canvas: HTMLCanvasElement;
+  private readonly abort = new AbortController();
+  private lastX: number | null = null;
+  private lastY = 0;
+  private edgeX = 0;
+  private edgeY = 0;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    const o = { signal: this.abort.signal };
+    window.addEventListener("keydown", (e) => this.key(e), o);
+    window.addEventListener("keyup", (e) => {
+      const a = CODES.get(e.code);
+      if (a) this.controls?.lift(a);
+    }, o);
+    window.addEventListener("blur", () => this.controls?.release(), o);
+    canvas.addEventListener("mousedown", (e) => {
+      if (!this.engaged || !this.controls) return;
+      if (!this.locked) this.lock();
+      if (e.button === 0) this.controls.fire = true;
+      if (e.button === 2) this.controls.alt = true;
+    }, o);
+    window.addEventListener("mouseup", (e) => {
+      if (!this.controls) return;
+      if (e.button === 0) this.controls.fire = false;
+      if (e.button === 2) this.controls.alt = false;
+    }, o);
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault(), o);
+    window.addEventListener("mousemove", (e) => this.mouse(e), o);
+    document.addEventListener("mouseleave", () => {
+      this.lastX = null;
+      this.edgeX = this.edgeY = 0;
+    }, o);
+    document.addEventListener("pointerlockchange", () => {
+      const was = this.locked;
+      this.locked = document.pointerLockElement === canvas;
+      // The browser grants the lock late, so a menu may have opened since it was asked for.
+      if (this.locked && !this.engaged) document.exitPointerLock();
+      if (was && !this.locked && this.engaged) this.onLockLost();
+    }, o);
+  }
+
+  attach(c: Controls | null): void {
+    this.controls?.release();
+    this.controls = c;
+  }
+
+  private key(e: KeyboardEvent): void {
+    const a = CODES.get(e.code);
+    if (!a || e.metaKey || e.altKey || (typing(e.target) && e.code !== "Escape")) return;
+    if (e.repeat) {
+      if (this.engaged) e.preventDefault();
+      return;
+    }
+    if (this.onKey(a, e)) {
+      e.preventDefault();
+      return;
+    }
+    if (!this.engaged) return;
+    e.preventDefault();
+    this.controls?.press(a);
+  }
+
+  private mouse(e: MouseEvent): void {
+    if (!this.engaged || !this.controls) return;
+    const k = RADIANS * this.sensitivity;
+    if (this.locked) {
+      // Some browsers send one huge movement right after locking.
+      if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return;
+      this.controls.lookX += e.movementX * k;
+      this.controls.lookY += e.movementY * k;
+      return;
+    }
+    if (this.lastX !== null) {
+      this.controls.lookX += (e.clientX - this.lastX) * k;
+      this.controls.lookY += (e.clientY - this.lastY) * k;
+    }
+    this.lastX = e.clientX;
+    this.lastY = e.clientY;
+    const nx = (e.clientX / window.innerWidth) * 2 - 1;
+    const ny = (e.clientY / window.innerHeight) * 2 - 1;
+    this.edgeX = Math.abs(nx) > 0.84 ? (nx - Math.sign(nx) * 0.84) * 9 : 0;
+    this.edgeY = Math.abs(ny) > 0.88 ? (ny - Math.sign(ny) * 0.88) * 7 : 0;
+  }
+
+  /** Keeps turning while an unlocked mouse rests at an edge. */
+  update(dt: number): void {
+    if (!this.engaged || this.locked || !this.controls) return;
+    this.controls.lookX += this.edgeX * dt * this.sensitivity;
+    this.controls.lookY += this.edgeY * dt * this.sensitivity;
+  }
+
+  private lock(): void {
+    try {
+      const r = this.canvas.requestPointerLock() as Promise<void> | undefined;
+      r?.catch(() => undefined);
+    } catch {
+      // Refused. Looking works without it.
+    }
+  }
+
+  engage(): void {
+    this.engaged = true;
+    this.lastX = null;
+    this.edgeX = this.edgeY = 0;
+    if (!this.locked) this.lock();
+  }
+
+  disengage(): void {
+    this.engaged = false;
+    this.controls?.release();
+    if (this.locked) document.exitPointerLock();
+  }
+
+  dispose(): void {
+    this.abort.abort();
+    if (this.locked) document.exitPointerLock();
+  }
+}

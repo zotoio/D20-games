@@ -138,8 +138,9 @@ export class Transit implements System {
 
   /** Points the ship along her track, or back along it once she has turned. */
   private attitude(): void {
-    const { state, ship } = this.game;
+    const { state, ship, place } = this.game;
     const p = this.now ?? progress(state.voyage!, state.time);
+    place.drift(p.pos);
     heading.copy(p.heading);
     frame(heading, Y, ship.quat);
     ship.quat.multiply(spin.setFromAxisAngle(Y, smoothstep(0, 1, flipAt(state.voyage!, state.time)) * Math.PI));

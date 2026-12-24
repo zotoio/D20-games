@@ -1,0 +1,249 @@
+import * as THREE from "three";
+import { COMMODITIES, type CommodityId } from "../../content/commodities.ts";
+import { STATIONS } from "../../content/stations.ts";
+import { frame } from "../../game/crew.ts";
+import type { Game } from "../../game/game.ts";
+import type { Hulk, Place } from "../../game/place.ts";
+import type { Vein } from "../../game/systems/veins.ts";
+import { oreShape, spireShape } from "../../render/models/minerals.ts";
+import { cache, chunk, cutter, hulk, roverBody, roverWheel, ROVER_WHEELS, wreckPanel } from "../../render/models/props.ts";
+import { buildStation, type StationRig } from "../../render/models/stations/index.ts";
+import type { Stage } from "../stage.ts";
+
+const m = new THREE.Matrix4();
+const q = new THREE.Quaternion();
+const turn = new THREE.Quaternion();
+const v = new THREE.Vector3();
+const s = new THREE.Vector3();
+const c = new THREE.Color();
+const Y = new THREE.Vector3(0, 1, 0);
+const HULK = 46;
+
+/** Stations, wrecks, ore, dropped cargo, caches, the rover, and the tool in the pilot's hand. */
+export class Things {
+  readonly group = new THREE.Group();
+  private readonly game: Game;
+  private readonly stage: Stage;
+  private place: Place | null = null;
+  private readonly stations: StationRig[] = [];
+  private readonly shapes = new Map<string, THREE.BufferGeometry>();
+  private veins: THREE.InstancedMesh[] = [];
+  private veinsAt = -1;
+  private readonly hulks = new Map<Hulk, THREE.Mesh>();
+  private fallen: THREE.InstancedMesh | null = null;
+  private readonly drops: THREE.InstancedMesh;
+  private readonly caches: THREE.InstancedMesh;
+  private readonly rover = new THREE.Group();
+  private readonly wheels: THREE.Mesh[] = [];
+  private roll = 0;
+  private readonly tool: THREE.Mesh;
+  private sway = new THREE.Vector2();
+  /** Where the held tool's muzzle is, for the beam to start from. */
+  readonly muzzle = new THREE.Vector3();
+
+  constructor(game: Game, stage: Stage) {
+    this.game = game;
+    this.stage = stage;
+    const { lib } = stage;
+    this.drops = this.many(this.shape("chunk", chunk), 60, lib.prop);
+    this.caches = this.many(this.shape("cache", cache), 24, lib.prop);
+    this.rover.add(this.solid(this.shape("rover", roverBody)));
+    for (const w of ROVER_WHEELS) {
+      const mesh = this.solid(this.shape("wheel", roverWheel));
+      mesh.position.set(...w);
+      this.rover.add(mesh);
+      this.wheels.push(mesh);
+    }
+    this.tool = this.solid(this.shape("cutter", cutter));
+    this.tool.castShadow = false;
+    this.group.add(this.rover, this.tool, this.drops, this.caches);
+  }
+
+  private shape(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeometry {
+    let g = this.shapes.get(key);
+    if (!g) this.shapes.set(key, (g = make()));
+    return g;
+  }
+
+  private solid(g: THREE.BufferGeometry, mat: THREE.Material = this.stage.lib.prop): THREE.Mesh {
+    const mesh = new THREE.Mesh(g, mat);
+    mesh.castShadow = mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  private many(g: THREE.BufferGeometry, n: number, mat: THREE.Material): THREE.InstancedMesh {
+    const mesh = new THREE.InstancedMesh(g, mat, Math.max(1, n));
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    mesh.count = 0;
+    return mesh;
+  }
+
+  private enter(): void {
+    const { place } = this.game;
+    this.leave();
+    this.place = place;
+    this.veinsAt = -1;
+    for (const p of place.ports) {
+      const rig = buildStation(STATIONS[p.id].kind, p.surface, this.stage.lib);
+      rig.group.position.copy(p.core);
+      // The model's dock faces +z and its own forward is the way ships come in.
+      frame(p.toward, p.up, rig.group.quaternion);
+      this.stations.push(rig);
+      this.group.add(rig.group);
+    }
+    if (place.fallen.length) {
+      this.fallen = this.many(this.shape("hulk", () => hulk(HULK)), place.fallen.length, this.stage.lib.prop);
+      place.fallen.forEach((f, i) => {
+        frame(f.axis, f.up, q).multiply(turn.setFromAxisAngle(v.set(0.4, 0.1, 1).normalize(), 0.5 + i));
+        const k = f.length / HULK;
+        this.fallen!.setMatrixAt(i, m.compose(v.copy(f.pos).addScaledVector(f.up, 1.2), q, s.set(0.72, 0.72, k * 1.35)));
+      });
+      this.fallen.count = place.fallen.length;
+      this.group.add(this.fallen);
+    }
+  }
+
+  private leave(): void {
+    for (const r of this.stations) {
+      this.group.remove(r.group);
+      r.dispose();
+    }
+    this.stations.length = 0;
+    for (const mesh of this.hulks.values()) this.group.remove(mesh);
+    this.hulks.clear();
+    if (this.fallen) {
+      this.group.remove(this.fallen);
+      this.fallen.dispose();
+      this.fallen = null;
+    }
+  }
+
+  update(dt: number, inside: boolean): void {
+    const { game } = this;
+    if (game.place !== this.place) this.enter();
+    for (const r of this.stations) if (r.rim) r.rim.rotation.z += dt * 0.06;
+    this.wrecks();
+    if (this.veinsAt !== game.sys.veins.version) {
+      this.veinsAt = game.sys.veins.version;
+      this.seams();
+    }
+    this.loose();
+    this.drive(dt);
+    this.hold(dt, inside);
+  }
+
+  private wrecks(): void {
+    const { hulks } = this.game.place;
+    for (const [h, mesh] of this.hulks) {
+      if (hulks.includes(h)) continue;
+      this.group.remove(mesh);
+      this.hulks.delete(h);
+    }
+    for (const h of hulks) {
+      if (this.hulks.has(h)) continue;
+      const mesh = this.solid(this.shape("hulk", () => hulk(HULK)));
+      mesh.position.copy(h.pos);
+      mesh.quaternion.setFromUnitVectors(Y, h.up).multiply(turn.setFromAxisAngle(Y, h.yaw));
+      mesh.scale.setScalar(h.length / HULK);
+      this.hulks.set(h, mesh);
+      this.group.add(mesh);
+    }
+  }
+
+  private geometry(d: Vein): THREE.BufferGeometry | null {
+    if (d.kind === "rock") return null;
+    if (d.kind === "panel") return this.shape("panel", wreckPanel);
+    const item: CommodityId = d.item;
+    return d.kind === "ore" ? this.shape(`ore-${item}`, () => oreShape(item)) : this.shape(`spire-${item}`, () => spireShape(item));
+  }
+
+  private seams(): void {
+    for (const mesh of this.veins) {
+      this.group.remove(mesh);
+      mesh.dispose();
+    }
+    this.veins = [];
+    const by = new Map<THREE.BufferGeometry, Vein[]>();
+    for (const d of this.game.sys.veins.list) {
+      const g = d.left > 0 ? this.geometry(d) : null;
+      if (!g) continue;
+      const l = by.get(g);
+      if (l) l.push(d);
+      else by.set(g, [d]);
+    }
+    for (const [g, list] of by) {
+      const mesh = this.many(g, list.length, this.stage.lib.stone);
+      const base = list[0]!.pos;
+      mesh.position.copy(base);
+      list.forEach((d, i) => {
+        q.setFromUnitVectors(Y, d.up).multiply(turn.setFromAxisAngle(Y, d.turn));
+        const k = d.kind === "spire" ? d.size * 0.6 : d.size * (d.kind === "panel" ? 0.8 : 1);
+        mesh.setMatrixAt(i, m.compose(v.copy(d.pos).sub(base), q, s.setScalar(k)));
+      });
+      mesh.count = list.length;
+      this.group.add(mesh);
+      this.veins.push(mesh);
+    }
+  }
+
+  private loose(): void {
+    const { sys, state, place } = this.game;
+    let i = 0;
+    for (const d of sys.mining.drops) {
+      if (i >= this.drops.instanceMatrix.count) break;
+      q.setFromAxisAngle(v.set(0.3, 0.9, 0.2).normalize(), d.age * 1.1 + i);
+      this.drops.setMatrixAt(i, m.compose(d.pos, q, s.setScalar(place.planet ? 0.5 : 1.1)));
+      this.drops.setColorAt(i++, c.set(COMMODITIES[d.item].color));
+    }
+    this.show(this.drops, i);
+    i = 0;
+    for (const d of state.caches) {
+      if (d.body !== place.body || i >= this.caches.instanceMatrix.count) continue;
+      v.set(d.pos.x, d.pos.y, d.pos.z);
+      if (place.planet) q.setFromUnitVectors(Y, s.copy(v).normalize());
+      else q.identity();
+      this.caches.setMatrixAt(i++, m.compose(v, q, s.setScalar(1)));
+    }
+    this.show(this.caches, i);
+  }
+
+  private show(mesh: THREE.InstancedMesh, n: number): void {
+    mesh.count = n;
+    mesh.visible = n > 0;
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }
+
+  private drive(dt: number): void {
+    const { rover } = this.game.sys;
+    this.rover.visible = rover.out;
+    if (!rover.out) return;
+    this.rover.position.copy(rover.pos);
+    frame(rover.facing, rover.lean, this.rover.quaternion);
+    this.roll -= (rover.speed * dt) / 0.5;
+    this.wheels.forEach((w, i) => w.rotation.set(this.roll, i < 2 ? rover.steer * 0.42 : i > 3 ? -rover.steer * 0.3 : 0, 0, "YXZ"));
+  }
+
+  private hold(dt: number, inside: boolean): void {
+    const { crew, controls } = this.game;
+    this.tool.visible = !inside && (crew.mode === "foot" || crew.mode === "eva");
+    if (!this.tool.visible) return;
+    const { camera } = this.stage;
+    const look = controls.look();
+    this.sway.x += (-look.x * 0.6 - this.sway.x) * Math.min(1, dt * 9);
+    this.sway.y += (look.y * 0.6 - this.sway.y) * Math.min(1, dt * 9);
+    const step = crew.mode === "foot" && crew.grounded ? Math.sin(crew.stride * 2.1) * 0.007 : 0;
+    v.set(0.24 + this.sway.x, -0.23 + step + this.sway.y, -0.5).applyQuaternion(camera.quaternion);
+    this.tool.position.copy(camera.position).add(v);
+    this.tool.quaternion.copy(camera.quaternion).multiply(turn.setFromAxisAngle(Y, 0.05));
+    this.tool.updateMatrixWorld();
+    this.muzzle.set(0, 0, -0.48).applyMatrix4(this.tool.matrixWorld);
+  }
+
+  dispose(): void {
+    this.leave();
+    for (const mesh of [...this.veins, this.drops, this.caches]) mesh.dispose();
+    for (const g of this.shapes.values()) g.dispose();
+  }
+}

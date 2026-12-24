@@ -15,6 +15,8 @@ const X = new Vector3(1, 0, 0);
 const Y = new Vector3(0, 1, 0);
 const Z = new Vector3(0, 0, 1);
 const LOOK = 1.45;
+/** Metres from the middle of a crashed hull at which its side stops a walker. */
+const WRECK = 3.6;
 
 /** Legs and jets: on the decks, on the ground, and adrift. The ramp is where one becomes another. */
 export class Walking implements System {
@@ -265,6 +267,15 @@ export class Walking implements System {
       const gap = crew.pos.distanceTo(tmp);
       const least = s.r + W.radius;
       if (gap < least && gap > 0.001) crew.pos.addScaledVector(tmp.sub(crew.pos).negate().normalize(), least - gap);
+    }
+    for (const f of place.fallen) {
+      tmp.copy(crew.pos).sub(f.pos);
+      if (tmp.lengthSq() > 900) continue;
+      const along = Math.max(-f.length / 2, Math.min(f.length / 2, tmp.dot(f.axis)));
+      tmp.addScaledVector(f.axis, -along);
+      tmp.addScaledVector(f.up, -tmp.dot(f.up));
+      const gap = tmp.length();
+      if (gap < WRECK && gap > 0.001) crew.pos.addScaledVector(tmp.normalize(), WRECK - gap);
     }
     if (ship.landed && crew.pos.distanceToSquared(ship.pos) < 3600) ship.collide(crew.pos, W.radius, W.height);
     for (const p of place.ports) {

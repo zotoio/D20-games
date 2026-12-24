@@ -163,7 +163,7 @@ export class Vehicle implements Target {
       this.stun = 3;
       return;
     }
-    this.hp -= dmg * (kind === "blast" || kind === "arc" ? 1.3 : 0.7);
+    this.hp -= (dmg / this.combat.rules.vehicleArmour) * (kind === "blast" || kind === "arc" ? 1.3 : 0.7);
     if (this.hp > 0) return;
     this.wreck(by);
   }
@@ -207,11 +207,13 @@ export class Vehicle implements Target {
     let side = this.vx * cos - this.vz * sin;
 
     this.boosting = i.boost && i.throttle > 0 && this.boost > 0.02;
-    this.boost = clamp01(this.boost + (this.boosting ? -dt / 3.2 : dt / 7));
-    const top = this.boosting ? t.boostTop : t.top;
+    if (this.combat.rules.endlessBoost) this.boost = 1;
+    else this.boost = clamp01(this.boost + (this.boosting ? -dt / 3.2 : dt / 7));
+    const pace = this.combat.rules.vehicleSpeed;
+    const top = (this.boosting ? t.boostTop : t.top) * pace;
     this.throttle = damp(this.throttle, i.throttle, 8, dt);
     const drive = this.grounded || this.type === "skiff" ? 1 : 0.1;
-    const accel = t.accel * (this.boosting ? 1.7 : 1);
+    const accel = t.accel * (this.boosting ? 1.7 : 1) * pace;
     if (i.throttle > 0) fwd += accel * drive * Math.max(0, 1 - Math.max(0, fwd) / top) * dt * (fwd < 0 ? 2.4 : 1.35);
     else if (i.throttle < 0) fwd -= (fwd > 0.5 ? t.accel * 2.1 : t.accel * Math.max(0, 1 + fwd / t.reverse)) * drive * dt;
     else fwd = damp(fwd, 0, this.type === "rover" ? 0.55 : 0.4, dt);
@@ -220,7 +222,7 @@ export class Vehicle implements Target {
     const slope = Math.sin(this.pitch) * GRAVITY * (this.type === "rover" ? 0.72 : 0.5);
     if (this.grounded && (input || Math.abs(this.pitch) > 0.42)) fwd -= slope * dt;
 
-    const grip = i.handbrake ? t.slideGrip : t.grip;
+    const grip = (i.handbrake ? t.slideGrip : t.grip) * (this.type === "rover" ? this.combat.grip : 1);
     const before = side;
     side = damp(side, 0, this.grounded ? grip : 0.1, dt);
     this.slip = damp(this.slip, Math.abs(before), 10, dt);
@@ -262,7 +264,7 @@ export class Vehicle implements Target {
       const lost = v0 - Math.min(v0, v1);
       if (lost > 5) {
         this.ev.crash(this, clamp01(lost / 22));
-        this.hp -= Math.max(0, lost - 9) * 3.4;
+        this.hp -= (Math.max(0, lost - 9) * 3.4) / this.combat.rules.vehicleArmour;
         if (this.hp <= 0) this.wreck(null);
         if (!this.alive) return;
       }
@@ -376,7 +378,7 @@ export class Vehicle implements Target {
     d.normalize();
     const h = this.combat.trace(m, d, 400, (t) => t === this || t === this.driver || (t.team !== "neutral" && t.team === this.driver?.team));
     this.combat.impactFx(h);
-    this.combat.strike({ ...h, head: false }, 17, this.driver, "turret");
+    this.combat.strike({ ...h, head: false }, 17 * (this.driver.kind === "player" ? this.combat.rules.playerDamage : 1), this.driver, "turret");
     this.stage.fx.tracer(m, h, "human");
     this.stage.fx.muzzle(m, d, 0.9);
     this.ev.sound("fire-turret", m);

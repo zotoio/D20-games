@@ -4,9 +4,11 @@ import type { Fx } from "../render/fx.ts";
 import type { CollisionWorld } from "../world/collision.ts";
 import { PAL } from "../render/palette.ts";
 import type { DamageKind, Team } from "./defs.ts";
+import type { Settings } from "./settings.ts";
 
 const SHIELD = new THREE.Color(PAL.human).multiplyScalar(3);
 const PLASMA = new THREE.Color(PAL.aegis).multiplyScalar(5);
+const TUFT = new THREE.Color(0.2, 0.13, 0.1);
 const TRAIL = new THREE.Color(0.5, 0.42, 0.36);
 
 export interface P3 {
@@ -19,7 +21,7 @@ export interface P3 {
 export interface Target extends P3 {
   id: string;
   team: Team | "neutral";
-  kind: "player" | "bot" | "enemy" | "remote" | "remoteEnemy" | "vehicle" | "canister";
+  kind: "player" | "bot" | "enemy" | "remote" | "remoteEnemy" | "vehicle" | "canister" | "creature";
   r: number;
   h: number;
   /** Hits above this height count as critical. Null when there is no weak point. */
@@ -40,7 +42,7 @@ export interface TraceHit extends P3 {
   nz: number;
   target: Target | null;
   head: boolean;
-  surface: "terrain" | "stone" | "metal" | "water" | "none";
+  surface: "terrain" | "stone" | "metal" | "water" | "flesh" | "none";
 }
 
 interface Shot extends P3 {
@@ -73,6 +75,11 @@ export interface CombatEvents {
 export class Combat {
   targets: Target[] = [];
   readonly shots: Shot[] = [];
+  rules!: Settings;
+  /** What the weather leaves of normal hearing, sight and tyre grip. */
+  carry = 1;
+  sight = 1;
+  grip = 1;
   readonly noises: { x: number; z: number; r: number; team: Team; t: number }[] = [];
   private readonly col: CollisionWorld;
   private readonly fx: Fx;
@@ -85,7 +92,7 @@ export class Combat {
   }
 
   noise(p: P3, r: number, team: Team): void {
-    this.noises.push({ x: p.x, z: p.z, r, team, t: 0.3 });
+    this.noises.push({ x: p.x, z: p.z, r: r * this.carry, team, t: 0.3 });
   }
 
   hostile(a: Team, b: Target): boolean {
@@ -123,13 +130,17 @@ export class Combat {
       nz,
       target,
       head: !!target && target.headY !== null && y > target.y + target.headY,
-      surface: target ? (target.metal ? "metal" : "none") : !w ? "none" : w.kind === "water" ? "water" : w.kind === "terrain" ? "terrain" : "stone",
+      surface: target ? (target.metal ? "metal" : target.kind === "creature" ? "flesh" : "none") : !w ? "none" : w.kind === "water" ? "water" : w.kind === "terrain" ? "terrain" : "stone",
     };
   }
 
   impactFx(h: TraceHit, k = 1): void {
     if (h.surface === "none") {
       if (h.target) this.fx.particle({ x: h.x, y: h.y, z: h.z, life: 0.12, s0: 0.2, s1: 0.5, color: SHIELD, add: 1, cell: 0 });
+      return;
+    }
+    if (h.surface === "flesh") {
+      for (let i = 0; i < 4; i++) this.fx.particle({ x: h.x, y: h.y, z: h.z, vx: h.nx * 1.4 + (Math.random() - 0.5) * 2, vy: 0.4 + Math.random(), vz: h.nz * 1.4 + (Math.random() - 0.5) * 2, life: 0.35 + Math.random() * 0.3, s0: 0.05, s1: 0.32, color: TUFT, add: 0, alpha: 0.4, cell: 1, drag: 3, gravity: 1.5 });
       return;
     }
     this.fx.impact(h, { x: h.nx, y: h.ny, z: h.nz }, h.surface, k);

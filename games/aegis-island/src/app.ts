@@ -4,15 +4,18 @@ import { Game, type GameEvents, type Mode } from "./game/game.ts";
 import { Input, type Action } from "./game/input.ts";
 import type { Npc } from "./game/npcs.ts";
 import type { RelayProp } from "./game/props.ts";
-import { MAX_IMPORT_BYTES, parseSave, readSave, readSettings, writeSave, writeSettings, SETTINGS_KEY, type SaveData, type Settings } from "./game/save.ts";
+import { MAX_IMPORT_BYTES, parseSave, readSave, writeSave, type SaveData } from "./game/save.ts";
+import { effective, parseSettings, readSettings, writeSettings, SETTINGS_KEY, type Settings } from "./game/settings.ts";
 import { RELAY_NAMES } from "./game/defs.ts";
 import { NetClient, type ServerMessage, type Welcome } from "./net/client.ts";
 import { Stage } from "./render/stage.ts";
-import { el } from "./ui/dom.ts";
+import { download, el } from "./ui/dom.ts";
+import { GuideScreen } from "./ui/guide.ts";
 import { HackPanel } from "./ui/hack.ts";
 import { Hud } from "./ui/hud.ts";
 import { TacticalMap, paintIsland } from "./ui/map.ts";
-import { DialoguePanel, inventoryScreen, mapScreen, multiplayerScreen, newScreen, onSolo, pauseScreen, randomSeed, settingsScreen, terminalScreen, titleScreen, victoryScreen, type Actions, type MultiplayerForm } from "./ui/screens.ts";
+import { SettingsScreen } from "./ui/options.ts";
+import { DialoguePanel, inventoryScreen, mapScreen, multiplayerScreen, newScreen, onSolo, pauseScreen, randomSeed, terminalScreen, titleScreen, victoryScreen, type Actions, type MultiplayerForm } from "./ui/screens.ts";
 import { generateWorld, parseSeed } from "./world/worldgen.ts";
 
 interface StartOptions {
@@ -45,19 +48,22 @@ export class App implements Actions {
   private used = false;
   private busy = false;
   private rebuild = false;
+  private built: Settings["quality"] = "medium";
   private notice = "";
   private last = 0;
   private attract = 0;
   private slow = 0;
   private quick = 0;
   private auto = 1;
+  private frames = 0;
+  private counted = 0;
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.renderer.info.autoReset = false;
     this.options = this.firstSettings();
     this.input = new Input(canvas);
-    this.hud = new Hud(() => this.audio.play("radio", null));
+    this.hud = new Hud(this.options, () => this.audio.play("radio", null));
     this.host = el("div", { class: "screens", hidden: true });
     ui.append(this.hud.root, this.host);
     const q = new URLSearchParams(location.search).get("seed");
@@ -74,10 +80,10 @@ export class App implements Actions {
     window.addEventListener("pointerdown", () => this.audio.start());
     window.addEventListener("keydown", () => this.audio.start());
     document.addEventListener("visibilitychange", () => {
-      this.audio.setMuted(document.hidden);
+      this.audio.setMuted(document.hidden && this.options.muteHidden);
       if (!document.hidden) return;
       this.save(true);
-      if (this.game && !this.screen && !this.game.net) this.open("pause");
+      if (this.options.autoPause && this.game && !this.screen && !this.game.net) this.open("pause");
     });
     window.addEventListener("pagehide", () => this.save(true));
     canvas.addEventListener("webglcontextlost", (e) => {
@@ -85,7 +91,7 @@ export class App implements Actions {
       this.save(true);
       this.show(el("div", { class: "panel narrow" }, el("h2", {}, "The graphics driver reset"), el("p", { class: "hint" }, "Your run is saved. Reload the page to carry on."), el("div", { class: "line end" }, el("button", { type: "button", class: "btn main", on: { click: () => location.reload() } }, "Reload"))), "error", "dim");
     });
-    this.applyAudio();
+    this.configure();
   }
 
   /** Machines without a real GPU start on Low instead of a slideshow. */
@@ -118,6 +124,7 @@ export class App implements Actions {
     this.host.hidden = false;
     this.host.replaceChildren(node);
     this.screen = name;
+    this.input.captureKey(null);
     this.input.disengage();
     this.audio.hush();
     (node.querySelector<HTMLElement>(".btn.main, input:not([hidden])") ?? null)?.focus({ preventScroll: true });
@@ -148,9 +155,10 @@ export class App implements Actions {
     if (name === "title") this.title();
     else if (name === "new") this.show(newScreen(this, randomSeed(), !!readSave()), name);
     else if (name === "multiplayer") this.show(multiplayerScreen(this, this.seed), name);
-    else if (name === "settings") this.show(settingsScreen(this, this.seed, !!g), name);
+    else if (name === "settings") this.show(new SettingsScreen(this, this.input, this.seed, !!g).root, name);
     else if (!g) return;
     else if (name === "pause") this.show(pauseScreen(this, g), name);
+    else if (name === "guide") this.show(new GuideScreen(this, g).root, name);
     else if (name === "inventory") this.show(inventoryScreen(this, g, () => this.redrawInventory()), name);
     else if (name === "victory") this.show(victoryScreen(this, g), name);
     else if (name.startsWith("log:")) this.show(terminalScreen(this, name.slice(4)), name);
@@ -201,7 +209,7 @@ export class App implements Actions {
         if (a === "pause" && g) this.open("pause");
         return a === "pause";
       }
-      if (a === "pause" || a === "inventory" || a === "map") {
+      if (a === "pause" || a === "inventory" || a === "map" || a === "guide") {
         this.open(a);
         return true;
       }
@@ -213,7 +221,10 @@ export class App implements Actions {
     }
     if (this.screen === "inventory" && a === "inventory") this.resume();
     else if (this.screen === "map" && a === "map") this.resume();
-    else if (this.screen === "inventory" && a === "map") this.swap("map");
+    else if (this.screen === "guide" && a === "guide") this.back();
+    else if ((this.screen === "inventory" || this.screen === "guide") && a === "map") this.swap("map");
+    else if ((this.screen === "inventory" || this.screen === "map") && a === "guide") this.swap("guide");
+    else if (this.screen === "guide" && a === "inventory") this.swap("inventory");
     else if (this.screen === "map" && a === "inventory") this.swap("inventory");
     else if (this.screen === "hack" && (a === "jump" || a === "interact")) this.hack?.press();
     else if (this.screen === "dialogue" && /^w[1-4]$/.test(a)) this.talk?.panel.pick(Number(a[1]) - 1);
@@ -246,6 +257,7 @@ export class App implements Actions {
     };
     this.seed = seed;
     const world = await generateWorld(seed, step(0, 0.35));
+    this.built = this.options.quality;
     this.stage = await Stage.create(this.renderer, world, this.graphics(), step(0.35, 0.95));
     this.map = paintIsland(world);
     this.used = false;
@@ -259,9 +271,12 @@ export class App implements Actions {
     this.busy = false;
   }
 
-  private graphics() {
-    const s = this.options;
-    return { quality: s.quality, renderScale: s.renderScale * this.auto, shadows: s.shadows };
+  private rules(): Settings {
+    return effective(this.options, !!this.game?.net);
+  }
+
+  private graphics(): Settings {
+    return { ...this.rules(), renderScale: this.options.renderScale * this.auto };
   }
 
   /** Rebuilds the current island at a new quality level without losing the run. */
@@ -314,7 +329,7 @@ export class App implements Actions {
       won: () => setTimeout(() => this.game?.won && !this.screen && this.open("victory"), 7000),
       save: () => this.save(false),
     };
-    this.game = new Game({ stage, audio: this.audio, input: this.input, events, settings: this.options, mode: o.mode, chaos: o.chaos, save: o.save });
+    this.game = new Game({ stage, audio: this.audio, input: this.input, events, settings: effective(this.options, !!o.net), mode: o.mode, chaos: o.chaos, save: o.save });
     if (o.net) {
       const { client, welcome, backlog } = o.net;
       this.game.goOnline(client, welcome);
@@ -327,6 +342,7 @@ export class App implements Actions {
         }
       };
     }
+    stage.apply(this.graphics());
     this.hud.root.hidden = false;
   }
 
@@ -340,7 +356,7 @@ export class App implements Actions {
 
   private startHack(r: RelayProp): void {
     const g = this.game!;
-    const panel = new HackPanel(`Breach the ${RELAY_NAMES[r.id]}`, g.story.relays.size, (n) => this.audio.play(n, null), (ok) => {
+    const panel = new HackPanel(`Breach the ${RELAY_NAMES[r.id]}`, g.story.relays.size, { speed: g.settings.hackSpeed, tries: g.settings.hackTries, keys: [g.key("interact"), g.key("pause")] }, (n) => this.audio.play(n, null), (ok) => {
       if (this.screen !== "hack") return;
       this.resume();
       g.hacked(r, ok);
@@ -396,10 +412,23 @@ export class App implements Actions {
   exportSave(): void {
     const g = this.game;
     if (!g) return;
-    const url = URL.createObjectURL(new Blob([JSON.stringify(g.snapshot(), null, 2)], { type: "application/json" }));
-    const a = el("a", { href: url, download: `isle-of-aegis-${g.stage.world.seed}.json` });
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    download(`isle-of-aegis-${g.stage.world.seed}.json`, g.snapshot());
+  }
+
+  exportSettings(): void {
+    download("isle-of-aegis-settings.json", this.options);
+  }
+
+  async importSettings(file: File): Promise<string | null> {
+    if (file.size > MAX_IMPORT_BYTES) return "That file is too large to be a settings file.";
+    const r = parseSettings(await file.text());
+    if (!r.ok) return r.error;
+    this.change(r.settings, true);
+    return null;
+  }
+
+  inRoom(): boolean {
+    return !!this.game?.net;
   }
 
   async importSave(file: File): Promise<string | null> {
@@ -424,26 +453,38 @@ export class App implements Actions {
   change(s: Settings, commit: boolean): void {
     const old = this.options;
     this.options = s;
-    if (this.game) this.game.settings = s;
-    this.applyAudio();
-    if (old.quality !== s.quality) this.rebuild = true;
+    if (!s.autoScale) this.auto = 1;
+    if (old.quality !== s.quality) this.rebuild = !!this.stage && s.quality !== this.built;
+    this.configure();
     if (!commit) return;
     writeSettings(s);
     // Quality needs new textures and foliage, so it waits for the rebuild.
-    this.stage?.apply({ ...this.graphics() });
+    this.stage?.apply(this.graphics());
   }
 
-  private applyAudio(): void {
-    this.audio.setLevels({ master: this.options.master, sfx: this.options.sfx, music: this.options.music });
+  private configure(): void {
+    this.audio.setLevels(this.options);
+    this.input.configure(this.options);
+    this.hud.configure(this.options);
+    this.game?.configure(this.rules());
   }
 
   // ---- Frame -------------------------------------------------------------
 
   private tick(now: number): void {
     requestAnimationFrame((t) => this.tick(t));
+    const cap = this.options.frameCap;
+    // A little slack, or a 60 Hz screen capped at 60 would drop every other frame.
+    if (cap !== "none" && !this.manual && now - this.last < 1000 / Number(cap) - 2) return;
     const dt = Math.min(0.1, Math.max(0.001, (now - this.last) / 1000));
     this.last = now;
-    if (!this.manual) this.frame(dt);
+    if (this.manual) return;
+    this.frame(dt);
+    this.frames++;
+    if (now - this.counted < 500) return;
+    if (this.options.showFps) this.hud.fps(`${Math.round((this.frames * 1000) / (now - this.counted))} fps`);
+    this.frames = 0;
+    this.counted = now;
   }
 
   frame(dt: number): void {
@@ -454,7 +495,7 @@ export class App implements Actions {
       const live = !this.screen || this.screen === "hack" || !!g.net;
       const r = this.hack ? g.relays.find((q) => Math.hypot(q.panel.x - g.player.x, q.panel.z - g.player.z) < 5) : true;
       if (this.screen === "hack" && !r) this.resume();
-      g.frame(dt, !this.screen, !live);
+      g.frame(dt * g.settings.slowMotion, !this.screen, !live);
       this.hud.update(dt, g, this.map!, this.screen, !live);
       this.hack?.update(dt);
       if (this.tactical && g.net) this.tactical.draw();
@@ -491,9 +532,11 @@ export class App implements Actions {
 
   /** Trades resolution for frame rate when a GPU cannot keep up, and gives it back when it can. */
   private pace(dt: number): void {
-    if (this.manual || document.hidden) return;
-    if (dt > 1 / 42) this.slow += dt;
-    else if (dt < 1 / 56) {
+    if (this.manual || document.hidden || !this.options.autoScale) return;
+    // A low frame rate limit must not read as a slow machine.
+    const cap = this.options.frameCap === "30" ? 30 : 60;
+    if (dt > 1 / (cap * 0.7)) this.slow += dt;
+    else if (dt < 1 / (cap * 0.93)) {
       this.quick += dt;
       this.slow = Math.max(0, this.slow - dt * 0.5);
     }

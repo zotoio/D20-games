@@ -2,23 +2,29 @@ import * as THREE from "three";
 import { FixedLoop, clamp, clamp01, damp, dampAngle, lerp, wrapAngle } from "@demos/core";
 import type { Audio } from "../audio/audio.ts";
 import type { NetClient, Welcome } from "../net/client.ts";
+import { shared } from "../render/materials.ts";
 import { sharedTime } from "../render/sky.ts";
 import type { Stage } from "../render/stage.ts";
+import { SPECIES, SPECIES_BY_ID } from "../world/creatures.ts";
 import { biomeAt, terrainHeight, terrainNormal } from "../world/sample.ts";
 import { HALF, SEA_LEVEL, type BiomeId, type EnemyKind, type Landmark } from "../world/types.ts";
+import { carry, traction, visibility } from "../world/weather.ts";
 import { Bot, type BotEvents } from "./bots.ts";
 import { Combat, type P3, type Target } from "./combat.ts";
 import { BIOME_NAMES, ITEMS, MAX_UPGRADE, RELAYS, RELAY_NAMES, WEAPONS, WEAPON_ORDER, upgradeCost, type DamageKind, type ItemId, type RelayId, type WeaponId } from "./defs.ts";
 import { AttackTokens, Enemy, type EnemyEvents } from "./enemies.ts";
 import type { Input } from "./input.ts";
+import { keyFor } from "./keys.ts";
 import { Netplay } from "./netplay.ts";
 import { Npc } from "./npcs.ts";
 import { Player } from "./player.ts";
 import { Canister, Crate, Pickup, RelayProp, TerminalProp, rollCrate, type Loot } from "./props.ts";
-import { newInventory, type Inventory, type SaveData, type Settings } from "./save.ts";
+import { newInventory, type Inventory, type SaveData } from "./save.ts";
+import type { Settings } from "./settings.ts";
 import { LOGS, RADIO, RELAY_RADIO, type DialogueOption, type RadioLine } from "./story.ts";
 import { Vehicle, type DriveInput } from "./vehicles.ts";
 import { WeaponView } from "./weapons.ts";
+import { Wildlife, type Creature } from "./wildlife.ts";
 
 export type Mode = "story" | "skirmish";
 
@@ -58,10 +64,7 @@ export interface Hold {
 
 const GARRISON_NEAR = 240;
 const GARRISON_FAR = 310;
-const ACTIVE_CAP = 14;
-const HOLD_SECONDS = 90;
 const HOLD_RADIUS = 30;
-const RESPAWN_SECONDS = 4;
 const CHASE = { rover: [7.6, 2.7], skiff: [6.6, 2.2] } as const;
 
 /** One run on one island: rules, story, spawning, camera, and everything the UI reads. */
@@ -75,6 +78,7 @@ export class Game {
   readonly combat: Combat;
   readonly weapons: WeaponView;
   readonly vehicles: Vehicle[];
+  readonly wildlife: Wildlife;
   readonly tokens = new AttackTokens();
   readonly npcs: Npc[];
   readonly crates: Crate[];
@@ -86,6 +90,10 @@ export class Game {
   readonly botEvents: BotEvents;
   readonly story = { relays: new Set<RelayId>(), logs: new Set<string>(), flags: new Set<string>(), landmarks: new Set<string>(), alert: 0, kills: 0, waypoint: null as { x: number; z: number } | null };
   readonly cleared = new Map<string, Set<number>>();
+  /** Field guide entries, as species-variant. */
+  readonly guide = new Set<string>();
+  /** The creature being looked at, if any. */
+  watching: Creature | null = null;
   enemies: Enemy[] = [];
   bots: Bot[] = [];
   net: Netplay | null = null;
@@ -107,6 +115,10 @@ export class Game {
   private readonly input: Input;
   private readonly prev = new Map<object, { x: number; y: number; z: number }>();
   private readonly spawned = new Set<string>();
+  private readonly clearedAt = new Map<string, number>();
+  private readonly thunder: { left: number; at: P3; near: boolean; gain: number }[] = [];
+  private botPlan = "";
+  private respawnTotal = 4;
   private suppressed = 0;
   private hunterNo = 0;
   private pursuit = 45;
@@ -120,7 +132,7 @@ export class Game {
   private pitchKick = 0;
   private biomeFor = 0;
   private nextBiome: BiomeId | null = null;
-  private saveClock = 30;
+  private saveClock: number;
   private time = 0;
   private disposed = false;
 
@@ -130,11 +142,15 @@ export class Game {
     this.input = o.input;
     this.events = o.events;
     this.settings = o.settings;
+    this.saveClock = o.settings.autosave;
     this.mode = o.save?.mode ?? o.mode;
     this.chaos = o.chaos;
     const { stage, audio } = o;
     const w = stage.world;
-    const sound = (name: string, p: P3 | null, gain = 1) => audio.play(name, p, gain);
+    const sound = (name: string, p: P3 | null, gain = 1, rate = 1) => audio.play(name, p, gain, rate);
+    stage.onStrike = (at, d) => {
+      this.thunder.push({ left: d / 343, at: { x: at.x, y: at.y + 60, z: at.z }, near: d < 380, gain: clamp(1.25 - d / 1500, 0.35, 1.2) });
+    };
     this.combat = new Combat(stage.collision, stage.fx, {
       sound,
       explosion: (p, r, kind, local) => {
@@ -147,12 +163,14 @@ export class Game {
         if (!this.isMine(by) || t === (this.player as Target) || t.kind === "canister" || dmg <= 0) return;
         if (t.alive) {
           this.events.hitmarker(head ? "crit" : "hit");
-          audio.play(head ? "crit" : "hit", null, 0.7);
+          this.hitSound(head ? "crit" : "hit", 0.7);
         }
       },
     });
     this.player = new Player(w, stage.collision);
-    this.inventory = o.save ? structuredClone(o.save.inventory) : newInventory();
+    this.combat.rules = this.player.rules = o.settings;
+    this.inventory = o.save ? structuredClone(o.save.inventory) : newInventory(o.settings.startKit);
+    this.wildlife = new Wildlife(stage, this.player, this.combat, o.settings, { sound, killed: (c, by) => this.creatureDown(c, by) });
     this.weapons = new WeaponView(stage, this.combat, this.player, this.inventory, {
       sound,
       shot: (id, a, b) => this.net?.shot(id, a, b),
@@ -171,7 +189,7 @@ export class Game {
           wrecked: (v) => {
             if (v !== this.riding) return;
             this.leaveVehicle();
-            this.player.hp = Math.max(8, this.player.hp - 35);
+            if (!this.settings.godMode) this.player.hp = Math.max(8, this.player.hp - 35);
             this.player.invulnerable = 0.6;
             this.events.toast("Vehicle destroyed", "warn");
           },
@@ -197,13 +215,30 @@ export class Game {
     else {
       this.player.place(w.spawn.x, w.spawn.y, w.spawn.z, w.spawn.yaw);
       this.story.landmarks.add("camp");
-      stage.sky.time = 0.34;
+      stage.sky.time = o.settings.startHour / 24;
+      stage.sky.day = 0;
+      stage.climate.clock = 0;
+      stage.climate.settle();
       this.events.radio(this.mode === "story" ? RADIO.start : RADIO.skirmish);
     }
     this.camDist = 7;
   }
 
   // ---- Setup and persistence --------------------------------------------
+
+  configure(s: Settings): void {
+    this.settings = this.combat.rules = this.player.rules = this.wildlife.settings = s;
+    this.saveClock = Math.min(this.saveClock, s.autosave);
+  }
+
+  /** Puts the player's own key names into written lines, for example "Press {map}". */
+  fill(text: string): string {
+    return text.replace(/\{(\w+)\}/g, (all, a: string) => (a in this.settings.keys ? this.key(a as Parameters<typeof keyFor>[1]) : all));
+  }
+
+  key(a: Parameters<typeof keyFor>[1]): string {
+    return keyFor(this.settings.keys, a);
+  }
 
   goOnline(client: NetClient, welcome: Welcome): void {
     this.net = new Netplay(this, client, welcome);
@@ -235,6 +270,8 @@ export class Game {
   private nameOf(t: Target): string {
     if (t instanceof Bot || (t.kind === "remote" && "name" in t)) return (t as Bot).name;
     if (t instanceof Enemy) return { drone: "an AEGIS drone", mech: "an AEGIS mech", stalker: "a stalker" }[t.type];
+    const c = this.wildlife.list.find((q) => q === (t as object));
+    if (c) return `${/^[aeiou]/i.test(c.genome.name) ? "an" : "a"} ${c.genome.name.toLowerCase()}`;
     return t === (this.player as Target) ? "your own blast" : "AEGIS";
   }
 
@@ -256,6 +293,10 @@ export class Game {
     this.won = st.relays.has("nexus");
     this.playSeconds = s.playSeconds;
     this.stage.sky.time = s.timeOfDay;
+    this.stage.sky.day = s.day ?? 0;
+    this.stage.climate.clock = s.weatherClock ?? 0;
+    this.stage.climate.settle();
+    for (const g of s.guide ?? []) this.guide.add(g);
     for (const c of this.crates) if (s.world.crates.includes(c.site.id)) c.open(this.stage, true);
     for (const c of this.canisters) if (s.world.canisters.includes(c.id)) c.clear();
     for (const t of this.terminals) if (st.logs.has(t.site.id)) t.markRead();
@@ -275,6 +316,9 @@ export class Game {
       seed: this.stage.world.seed,
       playSeconds: Math.round(this.playSeconds),
       timeOfDay: this.stage.sky.time,
+      day: this.stage.sky.day,
+      weatherClock: this.stage.climate.clock,
+      guide: [...this.guide],
       mode: this.mode,
       player: { x: p.x, y: p.y, z: p.z, yaw: wrapAngle(p.yaw), pitch: clamp(p.pitch, -1.5, 1.5), hp: clamp(p.hp, 1, 100), shield: clamp(p.shield, 0, 150) },
       inventory: structuredClone(this.inventory),
@@ -393,7 +437,7 @@ export class Game {
   }
 
   raise(k: number): void {
-    if (!this.won) this.story.alert = Math.min(5, this.story.alert + k);
+    if (!this.won) this.story.alert = Math.min(5, this.story.alert + k * this.settings.alertGain);
   }
 
   objective(): Objective {
@@ -469,7 +513,7 @@ export class Game {
         this.events.toast("Health is already full");
         return false;
       }
-      p.healing = 60;
+      p.healing = this.settings.medHeal;
       this.audio.play("med", null);
     } else if (id === "cell") {
       const v = this.riding;
@@ -484,7 +528,7 @@ export class Game {
       if (this.riding) return false;
       const d = this.stage.camera.getWorldDirection(new THREE.Vector3());
       const m = this.stage.camera.position;
-      this.combat.launch({ x: m.x + d.x * 0.6, y: m.y + d.y * 0.6 - 0.1, z: m.z + d.z * 0.6, vx: d.x * 21 + p.vx * 0.5, vy: d.y * 21 + 3.4, vz: d.z * 21 + p.vz * 0.5, gravity: 17, size: 0.14, color: 0x8ff5ee, dmg: 12, splash: 14, by: p, team: p.team, kind: "emp", bounce: true, fuse: 1.7, trail: true });
+      this.combat.launch({ x: m.x + d.x * 0.6, y: m.y + d.y * 0.6 - 0.1, z: m.z + d.z * 0.6, vx: d.x * 21 + p.vx * 0.5, vy: d.y * 21 + 3.4, vz: d.z * 21 + p.vz * 0.5, gravity: 17, size: 0.14, color: 0x8ff5ee, dmg: 12 * this.settings.playerDamage, splash: 14, by: p, team: p.team, kind: "emp", bounce: true, fuse: 1.7, trail: true });
       this.audio.play("throw", null);
     } else return false;
     inv.items[id]--;
@@ -509,7 +553,7 @@ export class Game {
 
   hurtBy(by: P3 | null, dmg: number): void {
     const p = this.player;
-    this.stage.hurt = Math.min(1, this.stage.hurt + dmg / 45);
+    this.stage.hurt = Math.min(1, this.stage.hurt + (dmg / 45) * this.settings.hurtEffect);
     this.shake(clamp(dmg / 60, 0.05, 0.4));
     this.audio.play(p.shield > 0 ? "hurt-shield" : "hurt", null, clamp(dmg / 20, 0.4, 1));
     this.events.hurt(by && by !== (p as P3) ? wrapAngle(Math.atan2(-(by.x - p.x), -(by.z - p.z)) - p.yaw) : null, clamp01(dmg / 30));
@@ -521,7 +565,7 @@ export class Game {
     p.alive = false;
     p.hp = 0;
     if (this.riding) this.leaveVehicle();
-    this.respawnIn = RESPAWN_SECONDS;
+    this.respawnIn = this.respawnTotal = this.settings.respawnDelay;
     this.audio.play("death", null);
     if (this.hold) {
       this.hold = null;
@@ -569,17 +613,17 @@ export class Game {
     if (this.isMine(by)) {
       this.story.kills++;
       this.events.hitmarker("kill");
-      this.audio.play("kill", null, 0.8);
+      this.hitSound("kill", 0.8);
       this.raise(e.type === "mech" ? 0.18 : 0.07);
       if (this.story.kills === 1 && this.mode === "story") this.events.radio(RADIO.firstBlood);
     }
     const drop = (l: Loot) => this.pickups.push(new Pickup(l, e.x + (Math.random() - 0.5) * 1.6, e.y + 0.8, e.z + (Math.random() - 0.5) * 1.6, this.stage));
-    if (Math.random() < e.def.shards) drop({ kind: "item", id: "shard", n: e.type === "mech" ? 2 : 1 });
-    if (Math.random() < 0.42) {
+    if (Math.random() < e.def.shards * this.settings.itemDrops) drop({ kind: "item", id: "shard", n: e.type === "mech" ? 2 : 1 });
+    if (Math.random() < 0.42 * this.settings.ammoDrops) {
       const w = this.inventory.weapons[Math.floor(Math.random() * this.inventory.weapons.length)]!;
       drop({ kind: "ammo", id: w, n: Math.max(2, Math.round(WEAPONS[w].mag * 0.7)) });
     }
-    if (Math.random() < (e.type === "mech" ? 0.6 : 0.1)) drop({ kind: "item", id: Math.random() < 0.6 ? "med" : "cell", n: 1 });
+    if (Math.random() < (e.type === "mech" ? 0.6 : 0.1) * this.settings.itemDrops) drop({ kind: "item", id: Math.random() < 0.6 ? "med" : "cell", n: 1 });
   }
 
   private botDown(b: Bot, by: Target | null, kind: DamageKind): void {
@@ -593,10 +637,45 @@ export class Game {
     if (this.isMine(by)) {
       this.story.kills++;
       this.events.hitmarker("kill");
-      this.audio.play("kill", null, 0.8);
+      this.hitSound("kill", 0.8);
       if (b.team === "resistance") this.events.toast("That was one of ours", "warn");
     }
-    if (b.team === "corsair" && Math.random() < 0.6) this.pickups.push(new Pickup(Math.random() < 0.35 ? { kind: "item", id: Math.random() < 0.5 ? "med" : "emp", n: 1 } : { kind: "ammo", id: "rifle", n: 30 }, b.x, b.y + 1, b.z, this.stage));
+    if (b.team === "corsair" && Math.random() < 0.6 * this.settings.itemDrops) this.pickups.push(new Pickup(Math.random() < 0.35 ? { kind: "item", id: Math.random() < 0.5 ? "med" : "emp", n: 1 } : { kind: "ammo", id: "rifle", n: 30 }, b.x, b.y + 1, b.z, this.stage));
+  }
+
+  private creatureDown(c: Creature, by: Target | null): void {
+    if (this.watching === c) this.watching = null;
+    if (!this.isMine(by)) return;
+    this.events.hitmarker("kill");
+    this.hitSound("kill", 0.5);
+    if (!this.settings.creatureDrops) return;
+    const big = c.species.hp > 60;
+    const put = (l: Loot) => this.pickups.push(new Pickup(l, c.x, c.y + 0.7, c.z, this.stage));
+    const k = this.settings.itemDrops;
+    if (Math.random() < (big ? 0.35 : 0.07) * (c.genome.rare ? 3 : 1) * k) put({ kind: "item", id: "shard", n: 1 });
+    else if (big && Math.random() < 0.3 * k) put({ kind: "item", id: "med", n: 1 });
+  }
+
+  /** Puts what is in view into the field guide once it has been watched for a moment. */
+  private observe(): void {
+    const seen = this.player.alive ? this.wildlife.inView(this.settings.guideRange) : null;
+    const steady = seen === this.watching;
+    this.watching = seen;
+    if (!seen || !steady || this.guide.has(seen.genome.key)) return;
+    const { species: s, genome: g } = seen;
+    const known = [...this.guide].some((k) => k.startsWith(`${s.id}-`));
+    this.guide.add(g.key);
+    if (known) {
+      this.events.toast(`New variant: ${g.name}`);
+      return;
+    }
+    this.audio.play("discover", null, 0.7);
+    this.events.toast(`Field guide: ${s.name}. ${this.speciesSeen} of ${SPECIES.length} species`, "loot");
+    this.grant({ kind: "item", id: "shard", n: 1 });
+  }
+
+  get speciesSeen(): number {
+    return new Set([...this.guide].map((k) => k.replace(/-\d+$/, "")).filter((k) => SPECIES_BY_ID.has(k))).size;
   }
 
   markDead(id: string): void {
@@ -605,6 +684,7 @@ export class Game {
     const set = this.cleared.get(m[1]!) ?? new Set<number>();
     set.add(Number(m[2]));
     this.cleared.set(m[1]!, set);
+    this.clearedAt.set(m[1]!, this.playSeconds);
   }
 
   dropEnemy(e: Enemy): void {
@@ -618,7 +698,11 @@ export class Game {
   }
 
   shake(k: number): void {
-    if (this.settings.shake) this.trauma = Math.min(1, this.trauma + k);
+    if (this.settings.cameraShake > 0) this.trauma = Math.min(1, this.trauma + k);
+  }
+
+  private hitSound(name: "hit" | "crit" | "kill", gain: number): void {
+    if (this.settings.hitSounds) this.audio.play(name, null, gain);
   }
 
   private flat(p: { x: number; z: number }): number {
@@ -634,6 +718,7 @@ export class Game {
   enterVehicle(v: Vehicle): void {
     if (!v.alive || (v.driver && v.driver !== (this.player as Target))) return;
     this.riding = v;
+    this.cockpit = this.cockpit || this.settings.startCockpit;
     v.driver = this.player;
     v.team = "resistance";
     v.remote = false;
@@ -677,7 +762,7 @@ export class Game {
     v.step(dt, cmd);
     if (this.riding !== v) return;
     v.ram(this.combat.targets, (t, dmg) => {
-      t.hit(dmg, this.player, "ram", { x: t.x, y: t.y + 0.8, z: t.z });
+      t.hit(dmg * this.settings.playerDamage, this.player, "ram", { x: t.x, y: t.y + 0.8, z: t.z });
       if (t.alive) this.events.hitmarker("hit");
       this.audio.play("crash", t, 0.8);
       this.shake(0.3);
@@ -692,17 +777,13 @@ export class Game {
     p.vz = v.vz;
     p.invulnerable = Math.max(p.invulnerable, 0.1);
     p.sinceHit += dt;
-    if (p.sinceHit > 5 && p.shield < 50) p.shield = Math.min(50, p.shield + 14 * dt);
-    if (p.healing > 0) {
-      const k = Math.min(p.healing, 30 * dt);
-      p.healing -= k;
-      p.hp = Math.min(100, p.hp + k);
-    }
+    p.recover(dt);
     // The view turns with the hull, then drifts back behind it when the mouse rests.
     p.yaw += wrapAngle(v.yaw - this.lastRideYaw);
     this.lastRideYaw = v.yaw;
     this.idleLook += dt;
-    if (this.idleLook > 1.4 && !i.fire && v.speed > 4) {
+    const wait = this.settings.driveCentre;
+    if (wait > 0 && this.idleLook > wait && !i.fire && v.speed > 4) {
       p.yaw = dampAngle(p.yaw, v.forwardSpeed < -2 && !this.cockpit ? v.yaw + Math.PI : v.yaw, 2.2, dt);
       p.pitch = damp(p.pitch, this.cockpit ? 0 : -0.12, 2, dt);
     }
@@ -712,7 +793,8 @@ export class Game {
 
   private findPrompt(): Prompt | null {
     const p = this.player;
-    if (this.riding) return this.riding.speed < 9 ? { key: "E", text: `Leave ${this.riding.tune.name}`, use: () => this.leaveVehicle() } : null;
+    const key = this.key("interact");
+    if (this.riding) return this.riding.speed < 9 ? { key, text: `Leave ${this.riding.tune.name}`, use: () => this.leaveVehicle() } : null;
     const look = { x: -Math.sin(p.yaw), z: -Math.cos(p.yaw) };
     let best: Prompt | null = null;
     let score = 1e9;
@@ -730,19 +812,19 @@ export class Game {
       score = s;
       best = q;
     };
-    for (const n of this.npcs) offer(n.x, n.y, n.z, 3.2, () => ({ key: "E", text: `Talk to ${n.def.name}`, use: () => this.events.dialogue(n) }));
-    for (const t of this.terminals) offer(t.site.x, t.site.y, t.site.z, 2.6, () => ({ key: "E", text: t.read ? "Read terminal again" : "Read terminal", use: () => this.events.terminal(t.site.id) }));
-    for (const c of this.crates) if (!c.opened) offer(c.site.x, c.site.y, c.site.z, 2.6, () => ({ key: "E", text: ["", "Open supply crate", "Open armoured crate", "Open vault cache"][c.site.tier]!, use: () => this.openCrate(c) }));
+    for (const n of this.npcs) offer(n.x, n.y, n.z, 3.2, () => ({ key, text: `Talk to ${n.def.name}`, use: () => this.events.dialogue(n) }));
+    for (const t of this.terminals) offer(t.site.x, t.site.y, t.site.z, 2.6, () => ({ key, text: t.read ? "Read terminal again" : "Read terminal", use: () => this.events.terminal(t.site.id) }));
+    for (const c of this.crates) if (!c.opened) offer(c.site.x, c.site.y, c.site.z, 2.6, () => ({ key, text: ["", "Open supply crate", "Open armoured crate", "Open vault cache"][c.site.tier]!, use: () => this.openCrate(c) }));
     for (const r of this.relays) {
       if (r.severed || (r.id === "nexus" && this.hold)) continue;
       const q = r.panel;
       offer(q.x, q.y, q.z, 3, () => {
         if (r.id === "caves" && this.inventory.items.keycard === 0) return { key: "", text: "Cage locked. Needs the Kestrel keycard", use: () => this.audio.play("denied", null) };
         if (r.id === "nexus" && this.story.relays.size < 3) return { key: "", text: `Locked until ${3 - this.story.relays.size} more relay${this.story.relays.size === 2 ? " is" : "s are"} severed`, use: () => this.audio.play("denied", null) };
-        return { key: "E", text: `Hack the ${RELAY_NAMES[r.id]}`, use: () => this.events.hack(r) };
+        return { key, text: `Hack the ${RELAY_NAMES[r.id]}`, use: () => this.events.hack(r) };
       });
     }
-    for (const v of this.vehicles) if (v.alive && !v.driver && !v.remote) offer(v.x, v.y, v.z, 4.2, () => ({ key: "E", text: `Drive ${v.tune.name}`, use: () => this.enterVehicle(v) }));
+    for (const v of this.vehicles) if (v.alive && !v.driver && !v.remote) offer(v.x, v.y, v.z, 4.2, () => ({ key, text: `Drive ${v.tune.name}`, use: () => this.enterVehicle(v) }));
     return best;
   }
 
@@ -798,6 +880,13 @@ export class Game {
         continue;
       }
       if (d > GARRISON_NEAR || this.spawned.has(g.id) || this.net?.owns(g.id)) continue;
+      const back = this.settings.garrisonReturn * 60;
+      if (back > 0 && this.cleared.has(g.id)) {
+        // Posts cleared before this session count from when it was loaded.
+        const since = this.clearedAt.get(g.id) ?? 0;
+        if (!this.clearedAt.has(g.id)) this.clearedAt.set(g.id, this.playSeconds);
+        else if (this.playSeconds - since > back) this.cleared.delete(g.id);
+      }
       const dead = this.cleared.get(g.id);
       this.spawned.add(g.id);
       g.units.forEach((type, slot) => {
@@ -807,8 +896,8 @@ export class Game {
     for (const e of [...this.enemies]) if (e.hunter && this.flat(e) > 260) this.dropEnemy(e);
 
     const floor = this.won ? 0 : Math.min(3, this.story.relays.size);
-    if (this.heat < 0.1) this.story.alert = Math.max(floor, this.story.alert - dt * 0.012);
-    this.tokens.limit = 2 + Math.floor(this.story.alert / 2);
+    if (this.heat < 0.1) this.story.alert = Math.max(floor, this.story.alert - dt * 0.012 * this.settings.alertDecay);
+    this.tokens.limit = this.settings.attackers + Math.floor(this.story.alert / 2);
 
     const active = this.enemies.length + (this.net?.mirrors.size ?? 0);
     if (this.hold) {
@@ -818,8 +907,8 @@ export class Game {
     const level = Math.max(this.story.alert, this.mode === "skirmish" ? 1.6 : 0);
     const camp = w.landmarks.find((l) => l.id === "camp") as Landmark;
     if (this.won || level < 1 || !p.alive || this.stage.under > 0.3 || this.flat(camp) < 75) return;
-    this.pursuit -= dt;
-    if (this.pursuit > 0 || active >= ACTIVE_CAP - 2) return;
+    this.pursuit -= dt * this.settings.pursuit;
+    if (this.pursuit > 0 || active >= this.settings.enemyCap - 2) return;
     this.pursuit = lerp(95, 38, clamp01((level - 1) / 4)) * (0.85 + Math.random() * 0.3);
     const at = this.openGround(p, 70, 110);
     if (!at) return;
@@ -835,11 +924,11 @@ export class Game {
     const n = this.relays.find((r) => r.id === "nexus")!;
     const before = h.progress;
     h.inside = this.flat(n.site) < HOLD_RADIUS && Math.abs(this.player.y - n.site.y) < 14;
-    h.progress = clamp01(h.progress + (h.inside ? dt / HOLD_SECONDS : -dt / 45));
+    h.progress = clamp01(h.progress + (h.inside ? dt / this.settings.holdSeconds : -dt / 45));
     n.overload = h.progress;
     if (before < 0.5 && h.progress >= 0.5) this.events.radio(RADIO.nexusHalf);
     this.wave -= dt;
-    if (this.wave <= 0 && active < ACTIVE_CAP - 4) {
+    if (this.wave <= 0 && active < Math.max(2, this.settings.enemyCap - 4)) {
       this.wave = lerp(15, 9, h.progress);
       const k = h.progress;
       const squad: EnemyKind[] = k > 0.6 ? ["mech", "drone", "stalker"] : k > 0.25 ? ["drone", "drone", "stalker"] : ["drone", "stalker"];
@@ -861,13 +950,19 @@ export class Game {
 
   private runBots(dt: number): void {
     const want = this.chaos && (this.net?.host ?? true);
+    const [allies, corsairs] = [this.settings.allyBots, this.settings.corsairBots];
+    const plan = want ? `${allies}:${corsairs}` : "";
+    if (plan !== this.botPlan) {
+      this.botPlan = plan;
+      for (const b of [...this.bots]) this.dropBot(b);
+    }
     if (want && this.bots.length === 0) {
-      for (let i = 0; i < 8; i++) {
-        const b = new Bot(i, i < 3 ? "resistance" : "corsair", this.stage, this.combat, this.botEvents);
+      for (let i = 0; i < allies + corsairs; i++) {
+        const b = new Bot(i, i < allies ? "resistance" : "corsair", this.stage, this.combat, this.botEvents);
         this.placeBot(b);
         this.bots.push(b);
       }
-    } else if (!want && this.bots.length) for (const b of [...this.bots]) this.dropBot(b);
+    }
     for (const b of this.bots) {
       if (!b.alive) {
         b.respawnIn -= dt;
@@ -903,11 +998,13 @@ export class Game {
     for (const e of this.enemies) if (e.alive) t.push(e);
     for (const b of this.bots) if (b.alive) t.push(b);
     for (const c of this.canisters) if (c.alive) t.push(c);
+    for (const c of this.wildlife.list) if (c.alive) t.push(c);
     if (this.net) {
       for (const r of this.net.remotes.values()) if (r.alive) t.push(r);
       for (const m of this.net.mirrors.values()) if (m.unit.alive) t.push(m.unit);
     }
     this.combat.targets = t;
+    this.weather(dt);
 
     const i = this.input;
     if (p.alive) {
@@ -923,6 +1020,8 @@ export class Game {
     for (const v of this.vehicles) if (v !== this.riding && !(v.driver instanceof Bot && v.alive)) v.step(dt, null);
     for (const e of this.enemies) e.step(dt, this.story.alert);
     this.runBots(dt);
+    this.wildlife.riding = !!this.riding;
+    this.wildlife.step(dt);
     this.net?.step(dt);
     this.combat.update(dt);
     for (const c of this.canisters) c.update(dt);
@@ -944,8 +1043,28 @@ export class Game {
     }
     this.saveClock -= dt;
     if (this.saveClock <= 0 && p.alive && !this.net) {
-      this.saveClock = 30;
+      this.saveClock = this.settings.autosave;
       this.events.save();
+    }
+  }
+
+  private weather(dt: number): void {
+    const s = this.stage;
+    const [w, out] = [s.climate.now, 1 - s.under];
+    const c = this.combat;
+    const on = this.settings.weatherPlay;
+    c.carry = on ? lerp(1, carry(w), out) : 1;
+    c.sight = on ? lerp(1, visibility(w), out) : 1;
+    c.grip = on ? lerp(1, traction(s.climate.wet), out) : 1;
+    for (let i = this.thunder.length - 1; i >= 0; i--) {
+      const q = this.thunder[i]!;
+      if ((q.left -= dt) > 0) continue;
+      this.thunder.splice(i, 1);
+      this.audio.play(q.near ? "thunder-near" : "thunder-far", q.at, q.gain * lerp(1, 0.25, s.under), 0.85 + Math.random() * 0.3);
+      if (q.near && s.under < 0.5) {
+        this.wildlife.startle(this.player, 60);
+        this.shake(0.12);
+      }
     }
   }
 
@@ -961,7 +1080,7 @@ export class Game {
     } else this.biomeFor += 0.25;
     if (now !== this.biome && this.biomeFor >= (this.biome ? 1.5 : 0)) {
       this.biome = now;
-      const sub = { city: "AEGIS holds every street", volcano: "Watch the bright cracks", rainforest: "They hunt by sound here", caves: "Press L for light", coast: "Resistance ground" }[now];
+      const sub = { city: "AEGIS holds every street", volcano: "Watch the bright cracks", rainforest: "They hunt by sound here", caves: `Press ${this.key("lights")} for light`, coast: "Resistance ground" }[now];
       this.events.banner(BIOME_NAMES[now], sub);
     }
     let n = 0;
@@ -971,7 +1090,9 @@ export class Game {
     this.enemies.forEach(count);
     this.net?.mirrors.forEach((m) => m.unit instanceof Enemy && count(m.unit));
     if (this.bots.some((b) => b.alive && b.team === "corsair" && b.state === "fight" && this.flat(b) < 60)) n += 0.5;
+    for (const c of this.wildlife.list) if (c.alive && c.mood === "attack" && c.prey === (p as Target) && this.flat(c) < 40) n += 0.22;
     this.heat = this.hold ? 1 : clamp01(n);
+    this.observe();
   }
 
   private keys(): void {
@@ -1015,11 +1136,13 @@ export class Game {
     const p = this.player;
     const look = i.takeLook(dt);
     if (control) {
-      const s = (0.0021 * this.settings.sensitivity) / (this.riding ? 1 : this.weapons.zoom);
+      const o = this.settings;
+      const s = ((0.0021 * o.sensitivity) / (this.riding ? 1 : this.weapons.zoom)) * (this.riding ? o.driveSensitivity : lerp(1, o.aimSensitivity, this.weapons.aim)) * (o.aimHelp > 0 && !this.riding ? this.drag(o.aimHelp) : 1);
+      const sy = s * o.sensitivityY * (o.invertY ? -1 : 1);
       if (Math.abs(look.x) + Math.abs(look.y) > 0.5) this.idleLook = 0;
       if (p.alive) {
         p.yaw -= look.x * s;
-        p.pitch = clamp(p.pitch - look.y * s, -1.5, 1.5);
+        p.pitch = clamp(p.pitch - look.y * sy, -1.5, 1.5);
       }
       this.keys();
     }
@@ -1030,6 +1153,7 @@ export class Game {
         v.pose(dt);
         this.ease(v, v.rig.root.position, alpha);
       }
+      this.wildlife.draw(dt);
       for (const n of this.npcs) n.update(dt, p);
       for (const c of this.crates) c.update(dt);
       for (const r of this.relays) r.update(dt, this.time);
@@ -1040,11 +1164,34 @@ export class Game {
     this.lamp();
     if (!paused) this.weapons.animate(dt, control ? look.x : 0, control ? look.y : 0);
     this.stage.showView = p.alive && !this.riding && !p.swimming;
-    this.stage.hurt = damp(this.stage.hurt, p.alive ? (p.hp < 30 ? 0.35 : 0) : 0.9, 3, dt);
+    this.stage.hurt = damp(this.stage.hurt, p.alive ? (p.hp < 30 ? 0.35 : 0) * this.settings.hurtEffect : 0.9, 3, dt);
     this.stage.glitch = damp(this.stage.glitch, p.alive ? 0 : 0.6, 4, dt);
-    if (this.net) this.stage.sky.time = sharedTime(Date.now());
+    if (this.net) {
+      const s = sharedTime(Date.now());
+      this.stage.sky.time = s.time;
+      this.stage.sky.day = s.day;
+      this.stage.wall = Date.now() / 1000;
+    }
+    // Cutting the Citadel relay takes the city grid with it.
+    shared.uPower.value = damp(shared.uPower.value, this.story.relays.has("city") || this.won ? 0 : 1, 3, dt);
     this.stage.update(paused ? 0 : dt, this.won ? 0 : clamp01(this.story.alert / 5));
     this.sound(dt);
+  }
+
+  /** Slows the view as the crosshair passes over something dangerous. */
+  private drag(k: number): number {
+    const cam = this.stage.camera;
+    const d = cam.getWorldDirection(new THREE.Vector3());
+    let best = 0;
+    for (const t of this.combat.targets) {
+      if (t.team === "neutral" ? !(t.kind === "creature" && (t as Creature).prey === (this.player as Target)) : t.team === this.player.team) continue;
+      const v = new THREE.Vector3(t.x - cam.position.x, t.y + t.h * 0.55 - cam.position.y, t.z - cam.position.z);
+      const l = v.length();
+      if (l > 120 || l < 1) continue;
+      const off = Math.acos(clamp(v.dot(d) / l, -1, 1)) - Math.atan(Math.max(t.r, t.h * 0.4) / l);
+      best = Math.max(best, 1 - clamp01(off / 0.06));
+    }
+    return 1 - best * k * 0.75;
   }
 
   private ease(o: object & P3, out: THREE.Vector3, alpha: number): THREE.Vector3 {
@@ -1075,49 +1222,49 @@ export class Game {
     if (v) {
       const base = v.rig.root.position;
       const boost = clamp01(v.speed / v.tune.boostTop);
-      fov += boost * 12 + (v.boosting ? 5 : 0);
+      fov += (boost * 12 + (v.boosting ? 5 : 0)) * this.settings.fovKick;
       if (this.cockpit) {
         const s = v.type === "rover" ? new THREE.Vector3(-0.34, 1.62, -0.05) : new THREE.Vector3(0, 1.2, 0.25);
         cam.position.copy(s.applyQuaternion(v.quat).add(base));
-        roll = v.roll * 0.8;
+        roll = this.settings.cameraRoll ? v.roll * 0.8 : 0;
       } else {
         const [far, up] = CHASE[v.type];
         const pivot = new THREE.Vector3(base.x, base.y + up, base.z);
         const pitch = clamp(p.pitch, -1.1, 0.45);
         const back = new THREE.Vector3(Math.sin(p.yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(p.yaw) * Math.cos(pitch));
-        const want = far + boost * 1.6;
+        const want = far * this.settings.chaseDistance + boost * 1.6;
         const hit = this.stage.collision.raycast(pivot.x, pivot.y, pivot.z, back.x, back.y, back.z, want + 0.5);
         const room = hit ? Math.max(1.6, hit.t - 0.45) : want;
         this.camDist = room < this.camDist ? room : damp(this.camDist, room, 4, dt);
         cam.position.copy(pivot).addScaledVector(back, this.camDist);
         cam.position.y = Math.max(cam.position.y, this.stage.collision.groundAt(cam.position.x, cam.position.z, cam.position.y, 0.3) + 0.35);
-        roll = clamp(-v.yawRate * boost * 0.045, -0.06, 0.06);
+        if (this.settings.cameraRoll) roll = clamp(-v.yawRate * boost * 0.045, -0.06, 0.06);
       }
     } else {
       this.ease(p, cam.position, alpha);
       const ph = p.stride * Math.PI;
-      const bob = p.grounded && this.settings.shake ? clamp01(p.speed / 8) * (1 - this.weapons.aim * 0.8) : 0;
+      const bob = p.grounded ? clamp01(p.speed / 8) * (1 - this.weapons.aim * 0.8) * this.settings.headBob : 0;
       if (p.alive) {
         cam.position.y += p.eye + p.stepOffset - p.land * 0.16 - Math.abs(Math.sin(ph)) * 0.045 * bob;
         cam.position.x += Math.cos(p.yaw) * Math.cos(ph) * 0.025 * bob;
         cam.position.z -= Math.sin(p.yaw) * Math.cos(ph) * 0.025 * bob;
         roll = Math.cos(ph) * 0.0035 * bob;
-        fov = (fov + (p.sprinting ? 5 : 0)) / this.weapons.zoom;
+        fov = (fov + (p.sprinting ? 5 * this.settings.fovKick : 0)) / this.weapons.zoom;
       } else {
-        const k = clamp01((RESPAWN_SECONDS - this.respawnIn) * 1.6);
+        const k = clamp01((this.respawnTotal - this.respawnIn) * 1.6);
         cam.position.y += lerp(p.eye, 0.3, k * k);
         roll = 0.7 * k * k;
       }
     }
     this.trauma = Math.max(0, this.trauma - dt * 1.7);
-    const s = this.trauma * this.trauma;
+    const s = this.trauma * this.trauma * this.settings.cameraShake;
     const t = this.time * 31;
     const n = (k: number) => Math.sin(t * k) * 0.6 + Math.sin(t * k * 2.3 + 1) * 0.4;
     this.pitchKick = s * 0.035 * n(1.1);
     const pitch = v && !this.cockpit ? clamp(p.pitch, -1.1, 0.45) : p.pitch;
     cam.rotation.set(pitch + this.pitchKick + (v && this.cockpit ? v.pitch * 0.55 : 0), p.yaw + s * 0.03 * n(0.9), roll + s * 0.05 * n(1.4), "YXZ");
     cam.position.y += s * 0.05 * n(1.7);
-    const target = clamp(fov, 15, 118);
+    const target = clamp(fov, 12, 128);
     const next = damp(cam.fov, target, 14, dt || 1);
     if (Math.abs(next - cam.fov) > 0.01) {
       cam.fov = next;
@@ -1160,6 +1307,8 @@ export class Game {
       under: this.stage.under,
       submerged: this.stage.submerged,
       night: this.stage.sky.night,
+      rain: this.stage.climate.now.rain,
+      wind: this.stage.climate.now.wind,
       heat: this.player.alive ? this.heat : 0,
       alert: this.story.alert / 5,
       sea: clamp01(1 - (this.player.y - SEA_LEVEL) / 14) * (this.biome === "coast" || this.biome === "city" ? 1 : 0.4),
@@ -1178,6 +1327,9 @@ export class Game {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.stage.onStrike = null;
+    this.stage.wall = null;
+    this.wildlife.clear();
     this.net?.dispose();
     this.net = null;
     for (const e of this.enemies) e.remove();

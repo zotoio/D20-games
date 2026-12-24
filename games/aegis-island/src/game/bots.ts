@@ -14,8 +14,8 @@ export interface BotEvents {
 }
 
 const NAMES = {
-  resistance: ["Halloran", "Imre", "Quist", "Tolu", "Vesna"],
-  corsair: ["Rook", "Magpie", "Saltlick", "Brasso", "Nettle", "Hex", "Kipper"],
+  resistance: ["Halloran", "Imre", "Quist", "Tolu", "Vesna", "Sefton"],
+  corsair: ["Rook", "Magpie", "Saltlick", "Brasso", "Nettle", "Hex", "Kipper", "Dredge"],
 };
 
 type BotState = "roam" | "fight" | "cover" | "board" | "drive";
@@ -110,7 +110,7 @@ export class Bot implements Target {
     if (this.hp > 0) return;
     this.alive = false;
     this.deaths++;
-    this.respawnIn = 6;
+    this.respawnIn = this.combat.rules.botRespawn;
     this.leave();
     this.view.rig.root.visible = false;
     this.stage.fx.burst({ x: this.x, y: this.y + 1, z: this.z }, 5, [0x4f5a45, 0x25282a], 4);

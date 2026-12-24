@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { CollisionWorld } from "../world/collision.ts";
 import type { LightSite } from "../world/types.ts";
-import type { MaterialLibrary } from "./materials.ts";
+import { shared, type MaterialLibrary } from "./materials.ts";
 import { PAL } from "./palette.ts";
 import { particleAtlas } from "./textures.ts";
 
@@ -283,6 +283,8 @@ export class Fx {
   private readonly m = new THREE.Matrix4();
   /** Scene brightness for smoke, so plumes do not glow at night. */
   ambient = 1;
+  /** Scales explosion and muzzle light for people who are sensitive to flashes. */
+  brightFlash = 1;
 
   constructor(lib: MaterialLibrary, sites: LightSite[], time: { value: number }, wind: { value: THREE.Vector2 }, capacity: number, hard: THREE.Material) {
     this.time = time;
@@ -355,7 +357,7 @@ export class Fx {
     f.light.distance = range;
     f.t = 0;
     f.life = life;
-    f.power = power;
+    f.power = power * this.brightFlash;
   }
 
   tracer(a: THREE.Vector3Like, b: THREE.Vector3Like, side: "human" | "aegis"): void {
@@ -545,12 +547,18 @@ export class Fx {
     }
     for (const l of this.worldLights) {
       l.k = Math.min(1, l.k + dt * 3);
-      l.light.intensity = l.site ? l.site.intensity * l.k * (0.94 + 0.06 * Math.sin(this.time.value * 7 + l.light.position.x)) : 0;
+      l.light.intensity = l.site ? l.site.intensity * this.supply(l.site) * l.k * (0.94 + 0.06 * Math.sin(this.time.value * 7 + l.light.position.x)) : 0;
     }
     for (const f of this.flashes) {
       f.t += dt;
       f.light.intensity = f.t < f.life ? f.power * (1 - f.t / f.life) ** 1.5 : 0;
     }
+  }
+
+  /** Mains lights inside the Citadel go out with its relay. Fires keep burning. */
+  private supply(s: LightSite): number {
+    const c = shared.uCity.value;
+    return s.flame || Math.hypot(s.x - c.x, s.z - c.y) > c.z ? 1 : shared.uPower.value;
   }
 
   dispose(): void {

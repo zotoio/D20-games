@@ -1,14 +1,7 @@
-export type Action =
-  | "forward" | "back" | "left" | "right" | "jump" | "sprint" | "crouch" | "reload" | "interact" | "vehicle" | "camera" | "lights"
-  | "emp" | "med" | "inventory" | "map" | "pause" | "w1" | "w2" | "w3" | "w4";
+import { ACTIONS, type Action } from "./keys.ts";
+import type { Settings } from "./settings.ts";
 
-const KEYS: Record<string, Action[]> = {
-  KeyW: ["forward"], ArrowUp: ["forward"], KeyS: ["back"], ArrowDown: ["back"], KeyA: ["left"], ArrowLeft: ["left"], KeyD: ["right"], ArrowRight: ["right"],
-  Space: ["jump"], ShiftLeft: ["sprint"], ShiftRight: ["sprint"], KeyC: ["crouch"], ControlLeft: ["crouch"], KeyR: ["reload"],
-  KeyE: ["interact"], KeyF: ["vehicle"], KeyV: ["camera"], KeyL: ["lights"], KeyG: ["emp"], KeyH: ["med"],
-  KeyI: ["inventory"], Tab: ["inventory"], KeyM: ["map"], Escape: ["pause"], KeyP: ["pause"],
-  Digit1: ["w1"], Digit2: ["w2"], Digit3: ["w3"], Digit4: ["w4"],
-};
+export type { Action };
 
 /**
  * Keyboard and mouse. Pointer lock is preferred; when the page is embedded and the browser refuses
@@ -35,13 +28,31 @@ export class Input {
   private edgeY = 0;
   private lastX: number | null = null;
   private lastY = 0;
+  private codes = new Map<string, Action[]>();
+  private readonly latched = new Set<Action>();
+  private latching: Record<"aim" | "sprint" | "crouch", boolean> = { aim: false, sprint: false, crouch: false };
+  private buttons: readonly [fire: number, aim: number] = [0, 2];
+  private wheelSign = 1;
+  private edgeSpeed = 1;
+  private smooth = 0;
+  private carryX = 0;
+  private carryY = 0;
+  private capture: ((code: string) => void) | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     const o = { signal: this.abort.signal };
     window.addEventListener("keydown", (e) => {
-      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement;
-      const acts = KEYS[e.code];
+      if (this.capture) {
+        e.preventDefault();
+        e.stopPropagation();
+        const f = this.capture;
+        this.capture = null;
+        f(e.code);
+        return;
+      }
+      const typing = e.target instanceof HTMLInputElement && !["range", "checkbox"].includes(e.target.type) || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement;
+      const acts = this.codes.get(e.code);
       if (!acts || (typing && e.code !== "Escape")) return;
       if (e.repeat) {
         if (this.engaged) e.preventDefault();
@@ -54,24 +65,21 @@ export class Input {
       }
       if (!this.engaged) return;
       e.preventDefault();
-      for (const a of acts) {
-        this.down.add(a);
-        this.pressed.add(a);
-      }
+      for (const a of acts) this.press(a);
     }, o);
     window.addEventListener("keyup", (e) => {
-      for (const a of KEYS[e.code] ?? []) this.down.delete(a);
+      for (const a of this.codes.get(e.code) ?? []) this.down.delete(a);
     }, o);
     window.addEventListener("blur", () => this.release(), o);
     canvas.addEventListener("mousedown", (e) => {
       if (!this.engaged) return;
       if (!this.locked) this.lock();
-      if (e.button === 0) this.fire = true;
-      if (e.button === 2) this.aim = true;
+      if (e.button === this.buttons[0]) this.fire = true;
+      if (e.button === this.buttons[1]) this.aim = this.latching.aim ? !this.aim : true;
     }, o);
     window.addEventListener("mouseup", (e) => {
-      if (e.button === 0) this.fire = false;
-      if (e.button === 2) this.aim = false;
+      if (e.button === this.buttons[0]) this.fire = false;
+      if (e.button === this.buttons[1] && !this.latching.aim) this.aim = false;
     }, o);
     canvas.addEventListener("contextmenu", (e) => e.preventDefault(), o);
     window.addEventListener("mousemove", (e) => {
@@ -102,7 +110,7 @@ export class Input {
     canvas.addEventListener("wheel", (e) => {
       if (!this.engaged) return;
       e.preventDefault();
-      this.wheel += Math.sign(e.deltaY);
+      this.wheel += Math.sign(e.deltaY) * this.wheelSign;
     }, { ...o, passive: false });
     document.addEventListener("pointerlockchange", () => {
       const was = this.locked;
@@ -111,6 +119,30 @@ export class Input {
       if (was && !this.locked && this.engaged) this.onLockLost();
     }, o);
     document.addEventListener("pointerlockerror", () => (this.unlockedMode = true), o);
+  }
+
+  /** Applies bindings and the hold-or-press choices. */
+  configure(s: Settings): void {
+    this.codes = new Map();
+    for (const a of ACTIONS) for (const c of s.keys[a]) if (c) this.codes.set(c, [...(this.codes.get(c) ?? []), a]);
+    this.latching = { aim: s.toggleAim, sprint: s.toggleSprint, crouch: s.toggleCrouch };
+    this.latched.clear();
+    this.buttons = s.swapButtons ? [2, 0] : [0, 2];
+    this.wheelSign = s.invertWheel ? -1 : 1;
+    this.edgeSpeed = s.edgeTurn;
+    this.smooth = s.smoothing;
+  }
+
+  /** Hands the next key press to `f` instead of the game. Pass null to give up waiting. */
+  captureKey(f: ((code: string) => void) | null): void {
+    this.capture = f;
+  }
+
+  private press(a: Action): void {
+    if ((a === "sprint" || a === "crouch") && this.latching[a]) {
+      if (!this.latched.delete(a)) this.latched.add(a);
+    } else this.down.add(a);
+    this.pressed.add(a);
   }
 
   private lock(): void {
@@ -137,13 +169,14 @@ export class Input {
 
   private release(): void {
     this.down.clear();
+    this.latched.clear();
     this.pressed.clear();
     this.fire = this.aim = false;
-    this.lookX = this.lookY = this.wheel = 0;
+    this.lookX = this.lookY = this.carryX = this.carryY = this.wheel = 0;
   }
 
   held(a: Action): boolean {
-    return this.down.has(a);
+    return this.down.has(a) || this.latched.has(a);
   }
 
   /** True once per key press. */
@@ -153,9 +186,14 @@ export class Input {
 
   /** Mouse travel since the last call, in pixels. */
   takeLook(dt: number): { x: number; y: number } {
-    const edge = this.engaged && !this.locked ? 900 * dt : 0;
-    const r = { x: this.lookX + this.edgeX * edge, y: this.lookY + this.edgeY * edge };
+    const edge = this.engaged && !this.locked ? 900 * this.edgeSpeed * dt : 0;
+    this.carryX += this.lookX + this.edgeX * edge;
+    this.carryY += this.lookY + this.edgeY * edge;
     this.lookX = this.lookY = 0;
+    const k = this.smooth > 0 ? 1 - Math.exp((-dt * 60 * (1 - this.smooth)) / (0.4 + this.smooth)) : 1;
+    const r = { x: this.carryX * k, y: this.carryY * k };
+    this.carryX -= r.x;
+    this.carryY -= r.y;
     return r;
   }
 
@@ -171,10 +209,8 @@ export class Input {
 
   /** Used by the QA hooks to drive the game without real devices. */
   simulate(a: Action, on: boolean): void {
-    if (on) {
-      this.down.add(a);
-      this.pressed.add(a);
-    } else this.down.delete(a);
+    if (on) this.press(a);
+    else this.down.delete(a);
   }
 
   dispose(): void {

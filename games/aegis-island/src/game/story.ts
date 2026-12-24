@@ -227,7 +227,7 @@ export const NPCS: Record<string, NpcDef> = {
         text: "Good reason. The relay sits in a cage and the cage wants a card. I took one off a guard in the first week. First chamber, then bear right. The left pocket past the crystal hall is my stash. Help yourself.",
         options: [{ label: "Take the Kestrel keycard.", next: null, give: { keycard: 1 }, set: ["wick-card"], reveal: ["vault", "cave-inland"] }],
       },
-      again: { text: "First chamber, bear right. Light on L. Press L if you like seeing things.", options: [{ label: "Going in.", next: null }] },
+      again: { text: "First chamber, bear right. Light on L. Press {lights} if you like seeing things.", options: [{ label: "Going in.", next: null }] },
       done: { text: "Felt that in my teeth. Whole mountain went quiet. Go and do the big one, and drive slowly on the hairpins. I want that rover back.", options: [{ label: "No promises.", next: null, if: ["!wick-thanks"], give: { emp: 2 }, set: ["wick-thanks"] }, BYE] },
     },
   },
@@ -280,7 +280,7 @@ export const RELAY_RADIO: Record<RelayId, RadioLine[]> = {
 
 export const RADIO = {
   start: [{ from: "Okafor", text: "Radio check. I am at the table by the fire. Come and find me before you go anywhere loud." }],
-  briefed: [{ from: "Okafor", text: "Relays are marked on your map. Press M. There is a rover on the west side of camp." }],
+  briefed: [{ from: "Okafor", text: "Relays are marked on your map. Press {map}. There is a rover on the west side of camp." }],
   firstBlood: [{ from: "AEGIS", text: "One unit lost. Logged. Continue, please. I am learning your habits.", hostile: true }],
   pursuit: [
     { from: "AEGIS", text: "Dispatching a correction to your position.", hostile: true },

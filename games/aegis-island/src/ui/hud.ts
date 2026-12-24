@@ -2,11 +2,18 @@ import * as THREE from "three";
 import { clamp, clamp01, wrapAngle } from "@demos/core";
 import { WEAPONS, WEAPON_ORDER } from "../game/defs.ts";
 import type { Game } from "../game/game.ts";
+import type { Settings } from "../game/settings.ts";
+import { clock } from "../game/settings.ts";
 import type { RadioLine } from "../game/story.ts";
+import { WEATHER_NAMES } from "../world/weather.ts";
 import { el, fit } from "./dom.ts";
-import { drawMinimap } from "./map.ts";
+import { drawMinimap, paletteFor } from "./map.ts";
 
 const POINTS: Record<number, string> = { 0: "N", 45: "NW", 90: "W", 135: "SW", 180: "S", 225: "SE", 270: "E", 315: "NE" };
+
+const CROSS = { white: "#ffffff", green: "#5dff6e", cyan: "#54f4ff", yellow: "#ffee4a", magenta: "#ff5cf0" } as const;
+const DOING = { rest: "Resting", graze: "Feeding", roam: "Wandering", alert: "Watching you", flee: "Running", stalk: "Hunting", attack: "Attacking", feed: "Eating", dead: "" } as const;
+let palette = paletteFor("standard");
 
 /** Everything drawn over the world while playing. DOM nodes are only touched when their value changes. */
 export class Hud {
@@ -25,8 +32,9 @@ export class Hud {
   private onRadio: () => void;
   private readonly marks: HTMLElement[] = [];
   private deathBy = "";
+  private settings!: Settings;
 
-  constructor(onRadio: () => void) {
+  constructor(settings: Settings, onRadio: () => void) {
     this.onRadio = onRadio;
     const r = (name: string, cls: string, tag: "div" | "span" | "b" = "div", ...kids: (Node | string)[]) => (this.refs[name] = el(tag, { class: cls }, ...kids));
     this.compass = el("canvas", { class: "compass", "aria-hidden": "true" });
@@ -39,9 +47,10 @@ export class Hud {
       { class: "hud", hidden: true },
       r("vignette", "vignette"),
       ...this.marks,
-      el("div", { class: "top" }, this.compass, r("hold", "hold", "div", r("holdText", "hold-text", "span"), el("div", { class: "bar" }, r("holdBar", "fill")))),
-      el("div", { class: "goal" }, r("goalTitle", "goal-title"), r("goalDetail", "goal-detail")),
-      el("div", { class: "corner" }, this.mini, el("div", { class: "alert" }, el("span", {}, "Alert"), ...this.pips), r("net", "net"), r("feed", "feed")),
+      r("top", "top", "div", this.compass, r("hold", "hold", "div", r("holdText", "hold-text", "span"), el("div", { class: "bar" }, r("holdBar", "fill")))),
+      r("goal", "goal", "div", r("goalTitle", "goal-title"), r("goalDetail", "goal-detail")),
+      el("div", { class: "corner" }, this.mini, r("sky", "sky", "div", r("clock", "clock", "b"), r("weather", "weather", "span")), r("alert", "alert", "div", el("span", {}, "Alert"), ...this.pips), r("net", "net"), r("fps", "fps"), r("feed", "feed")),
+      r("beast", "beast", "div", r("beastName", "beast-name", "b"), r("beastDoing", "beast-doing", "span")),
       r("banner", "banner", "div", r("bannerTitle", "banner-title"), r("bannerSub", "banner-sub")),
       r("cross", "cross", "div", el("i"), el("i"), el("i"), el("i"), el("b")),
       r("hit", "hit", "div", el("i"), el("i"), el("i"), el("i")),
@@ -53,15 +62,45 @@ export class Hud {
         { class: "vitals" },
         el("div", { class: "row" }, r("hp", "num", "b"), el("div", { class: "bar hp" }, r("hpBar", "fill"))),
         el("div", { class: "row small" }, r("sh", "num", "b"), el("div", { class: "bar sh" }, r("shBar", "fill"))),
-        el("div", { class: "quick" }, el("span", { class: "key" }, "H"), r("med", "q", "span"), el("span", { class: "key" }, "G"), r("emp", "q", "span"), r("shard", "q dim", "span")),
+        el("div", { class: "quick" }, r("medKey", "key", "span"), r("med", "q", "span"), r("empKey", "key", "span"), r("emp", "q", "span"), r("shard", "q dim", "span")),
       ),
       r("arms", "arms", "div", el("div", { class: "ammo" }, r("mag", "mag", "b"), r("reserve", "reserve", "span")), r("gun", "gun"), el("div", { class: "slots" }, ...this.slots)),
-      r("ride", "arms ride", "div", el("div", { class: "ammo" }, r("speed", "mag", "b"), el("span", { class: "reserve" }, "km/h")), r("rideName", "gun"), el("div", { class: "row small" }, el("span", { class: "lbl" }, "Hull"), el("div", { class: "bar hp" }, r("hull", "fill"))), el("div", { class: "row small" }, el("span", { class: "lbl" }, "Boost"), el("div", { class: "bar loot" }, r("boost", "fill")))),
+      r("ride", "arms ride", "div", el("div", { class: "ammo" }, r("speed", "mag", "b"), r("unit", "reserve", "span")), r("rideName", "gun"), el("div", { class: "row small" }, el("span", { class: "lbl" }, "Hull"), el("div", { class: "bar hp" }, r("hull", "fill"))), el("div", { class: "row small" }, el("span", { class: "lbl" }, "Boost"), el("div", { class: "bar loot" }, r("boost", "fill")))),
       r("radio", "radio", "div", r("radioFrom", "from", "b"), r("radioText", "say", "span")),
       r("dead", "dead", "div", r("deadText", "dead-title"), r("deadSub", "dead-sub")),
       r("saved", "saved", "div", "Saved"),
     );
     this.refs.radio!.setAttribute("role", "status");
+    this.configure(settings);
+  }
+
+  /** Applies every HUD, reading and colour setting. */
+  configure(s: Settings): void {
+    this.settings = s;
+    palette = paletteFor(s.colours);
+    const page = document.documentElement.style;
+    page.setProperty("--teal", palette.ally);
+    page.setProperty("--red", palette.foe);
+    page.setProperty("--gold", palette.rival);
+    page.setProperty("--text", String(s.textScale));
+    const root = this.root.style;
+    root.setProperty("--hud", String(s.hudScale));
+    root.setProperty("--show", String(s.hudOpacity));
+    root.setProperty("--say", String(s.radioScale));
+    root.setProperty("--aim", CROSS[s.crosshairColour]);
+    root.setProperty("--reach", String(s.crosshairSize));
+    this.refs.cross!.dataset.shape = s.crosshair;
+    const parts: [HTMLElement, boolean][] = [
+      [this.compass, s.showCompass], [this.mini, s.showMinimap], [this.refs.sky!, s.showClock], [this.refs.alert!, s.showAlert], [this.refs.goal!, s.showGoal],
+      [this.root.querySelector<HTMLElement>(".vitals")!, s.showVitals], [this.refs.arms!, s.showAmmo], [this.refs.ride!, s.showAmmo], [this.refs.prompt!, s.showPrompts],
+      [this.refs.banner!, s.showBanners], [this.refs.feed!, s.showFeed], [this.refs.fps!, s.showFps], [this.refs.hit!, s.hitMarkers], [this.refs.arcs!, s.damageArcs], [this.refs.radio!, s.radioText],
+    ];
+    for (const [e, on] of parts) e.hidden = !on;
+    this.text("unit", s.speedUnit === "mph" ? "mph" : "km/h");
+  }
+
+  fps(text: string): void {
+    this.text("fps", text);
   }
 
   private text(name: string, v: string): void {
@@ -94,6 +133,7 @@ export class Hud {
   }
 
   toast(text: string, tone?: string): void {
+    if (!this.settings.showToasts && tone !== "warn") return;
     const box = this.refs.toasts!;
     const same = [...box.children].find((c) => c.firstChild?.textContent === text) as HTMLElement | undefined;
     same?.remove();
@@ -174,11 +214,17 @@ export class Hud {
     this.text("shard", `${inv.items.shard} shards`);
     this.css(this.refs.vignette!, "vig", "opacity", (g.stage.hurt * 0.85).toFixed(2));
 
+    this.text("medKey", g.key("med"));
+    this.text("empKey", g.key("emp"));
+    const climate = g.stage.climate;
+    this.text("clock", clock(Math.floor(g.stage.sky.time * 1440) / 60));
+    this.text("weather", g.stage.under > 0.5 ? "Underground" : WEATHER_NAMES[climate.kind]);
+
     const v = g.riding;
     this.show("arms", !v && p.alive);
     this.show("ride", !!v);
     if (v) {
-      this.text("speed", String(Math.round(v.speed * 3.6)));
+      this.text("speed", String(Math.round(v.speed * (this.settings.speedUnit === "mph" ? 2.237 : 3.6))));
       this.text("rideName", v.tune.name);
       this.css(this.refs.hull!, "hull", "--v", clamp01(v.hp / v.tune.hp).toFixed(3));
       this.css(this.refs.boost!, "boost", "--v", v.boost.toFixed(3));
@@ -210,7 +256,7 @@ export class Hud {
 
     const aim = p.alive && !menu;
     this.show("cross", aim);
-    const gap = v ? 9 : clamp((Math.tan(g.weapons.spread) / Math.tan((g.stage.camera.fov * Math.PI) / 360)) * (window.innerHeight / 2), 3, 90);
+    const gap = v || !this.settings.crosshairMoves ? 9 : clamp((Math.tan(g.weapons.spread) / Math.tan((g.stage.camera.fov * Math.PI) / 360)) * (window.innerHeight / 2), 3, 90);
     this.css(this.refs.cross!, "gap", "--gap", `${gap.toFixed(1)}px`);
     this.refs.cross!.classList.toggle("ads", !v && g.weapons.aim > 0.6 && g.weapons.current !== "scatter");
     this.show("prompt", !!g.prompt && !menu);
@@ -228,21 +274,35 @@ export class Hud {
       this.show("radio", !!next);
       if (next) {
         this.text("radioFrom", next.from);
-        this.text("radioText", next.text);
+        this.text("radioText", g.fill(next.text));
         this.refs.radio!.classList.toggle("hostile", !!next.hostile);
-        this.radioFor = 2.2 + next.text.length * 0.052;
+        this.radioFor = (2.2 + next.text.length * 0.052) * this.settings.radioPace;
         this.onRadio();
       }
     }
     if (!p.alive) this.text("deadSub", `${this.deathBy}. Back in ${Math.max(1, Math.ceil(g.respawnIn))}`);
 
     this.placeMarks(g, o.marks, menu);
+    this.placeName(g, menu);
     this.miniClock -= dt;
     if (this.miniClock <= 0) {
       this.miniClock = 1 / 30;
-      drawMinimap(this.mini, map, g);
-      this.drawCompass(g, o.marks);
+      if (this.settings.showMinimap) drawMinimap(this.mini, map, g);
+      if (this.settings.showCompass) this.drawCompass(g, o.marks);
     }
+  }
+
+  private placeName(g: Game, menu: boolean): void {
+    const c = this.settings.creatureNames && !menu && g.player.alive ? g.watching : null;
+    const e = this.refs.beast!;
+    const q = c && new THREE.Vector3(c.x, c.y + c.h + 0.25, c.z).project(g.stage.camera);
+    const on = !!q && q.z < 1 && Math.abs(q.x) < 0.95 && Math.abs(q.y) < 1.2;
+    e.classList.toggle("on", on);
+    if (!c || !q || !on) return;
+    e.style.transform = `translate(${(((q.x + 1) / 2) * window.innerWidth).toFixed(1)}px, ${Math.max(90, ((1 - q.y) / 2) * window.innerHeight).toFixed(1)}px)`;
+    this.text("beastName", c.genome.name);
+    this.text("beastDoing", c.prey === (g.player as unknown) && c.mood === "attack" ? "Attacking you" : c.prey === (g.player as unknown) && c.mood === "stalk" ? "Hunting you" : DOING[c.mood]);
+    e.classList.toggle("angry", c.prey === (g.player as unknown));
   }
 
   private placeMarks(g: Game, marks: ReturnType<Game["objective"]>["marks"], menu: boolean): void {
@@ -250,7 +310,7 @@ export class Hud {
     const list = marks.filter((m) => m.main || m.label === "Waypoint");
     this.marks.forEach((node, i) => {
       const m = list[i];
-      if (!m || menu || !g.player.alive) {
+      if (!m || menu || !g.player.alive || !this.settings.showMarks) {
         node.classList.remove("on");
         return;
       }
@@ -297,7 +357,7 @@ export class Hud {
       const x = at(Math.atan2(-(m.x - game.player.x), -(m.z - game.player.z)));
       if (x === null) continue;
       g.globalAlpha = Math.max(0.35, fade(x));
-      g.fillStyle = m.label === "Waypoint" ? "#f0c35a" : m.main ? "#ffffff" : "#3fd0c0";
+      g.fillStyle = m.label === "Waypoint" ? palette.rival : m.main ? "#ffffff" : palette.ally;
       g.beginPath();
       g.moveTo(x, 25);
       g.lineTo(x + 5, 30);
@@ -310,7 +370,7 @@ export class Hud {
       }
     }
     g.globalAlpha = 1;
-    g.fillStyle = "#3fd0c0";
+    g.fillStyle = palette.ally;
     g.fillRect(w / 2 - 1, 0, 2, 5);
   }
 }

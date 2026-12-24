@@ -37,10 +37,10 @@ export const WEAPON_ORDER: readonly WeaponId[] = ["rifle", "scatter", "rail", "a
 
 export type ItemId = "med" | "cell" | "emp" | "shard" | "keycard";
 
-export const ITEMS: Record<ItemId, { name: string; blurb: string; max: number; use: string | null; key: string | null }> = {
-  med: { name: "Med-stim", blurb: "Restores 60 health over two seconds.", max: 6, use: "Inject", key: "H" },
+export const ITEMS: Record<ItemId, { name: string; blurb: string; max: number; use: string | null; key: "med" | "emp" | null }> = {
+  med: { name: "Med-stim", blurb: "Restores health over two seconds.", max: 6, use: "Inject", key: "med" },
   cell: { name: "Repair cell", blurb: "Refills your shield, or repairs the vehicle you are in.", max: 6, use: "Charge", key: null },
-  emp: { name: "EMP charge", blurb: "Stuns every machine within 14 metres for five seconds.", max: 5, use: "Throw", key: "G" },
+  emp: { name: "EMP charge", blurb: "Stuns every machine within 14 metres for five seconds.", max: 5, use: "Throw", key: "emp" },
   shard: { name: "Data shard", blurb: "Stripped from AEGIS hardware. Spend them to tune your weapons.", max: 99, use: null, key: null },
   keycard: { name: "Kestrel keycard", blurb: "Opens the relay cage in Vault Kestrel.", max: 1, use: null, key: null },
 };

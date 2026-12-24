@@ -13,6 +13,13 @@ export const shared = {
   uNight: { value: 0 },
   uUnder: { value: 0 },
   uAlert: { value: 0 },
+  /** 0 dry, 1 soaked. Zero underground. */
+  uWet: { value: 0 },
+  uRain: { value: 0 },
+  /** Mains power in the Citadel. Falls to 0 once its relay is cut. */
+  uPower: { value: 1 },
+  /** Citadel centre and radius, so only its own lights go out. */
+  uCity: { value: new THREE.Vector3() },
 };
 
 const FOG = /* glsl */ `
@@ -57,8 +64,10 @@ export function patch<T extends THREE.Material>(mat: T, key: string, edit?: (s: 
         /* glsl */ `#include <common>
         uniform float uTime; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uFogSun;
         uniform float uNight; uniform float uUnder; uniform float uAlert;
+        uniform float uWet; uniform float uRain; uniform float uPower; uniform vec3 uCity;
         varying vec3 vWPos;
-        float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }`,
+        float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        float mains() { return mix(uPower, 1.0, smoothstep(uCity.z * 0.98, uCity.z * 1.04, distance(vWPos.xz, uCity.xy))); }`,
       )
       .replace("#include <fog_fragment>", "")
       .replace("#include <opaque_fragment>", `#include <opaque_fragment>\n${FOG}`);
@@ -150,8 +159,8 @@ export function triplanar(mat: THREE.MeshStandardMaterial, key: string, o: TriOp
       : "";
     s.fragmentShader = s.fragmentShader
       .replace("#include <common>", `#include <common>\n${TRI_FRAG_PARS}\nvarying float vLow;\nfloat position_sign() { return vLow; }\n${o.pars ?? ""}`)
-      .replace("#include <map_fragment>", `triSample();\ndiffuseColor.rgb *= triAlb.rgb;\n${wear}\n${o.color ?? ""}`)
-      .replace("#include <roughnessmap_fragment>", `float roughnessFactor = roughness * triDet.b;\n${o.rough ?? ""}`)
+      .replace("#include <map_fragment>", `triSample();\ndiffuseColor.rgb *= triAlb.rgb;\n${wear}\n${o.color ?? ""}\ndiffuseColor.rgb *= 1.0 - 0.26 * uWet;`)
+      .replace("#include <roughnessmap_fragment>", `float roughnessFactor = roughness * triDet.b;\n${o.rough ?? ""}\nroughnessFactor = mix(roughnessFactor, roughnessFactor * 0.42 + 0.03, uWet);`)
       .replace("#include <metalnessmap_fragment>", `float metalnessFactor = metalness * triDet.a;\n${o.metal ?? ""}`)
       .replace("#include <normal_fragment_maps>", "normal = normalize(vT2V * triN);\n#ifdef DOUBLE_SIDED\n normal *= faceDirection;\n#endif")
       .replace("#include <emissivemap_fragment>", o.emissive ?? "");

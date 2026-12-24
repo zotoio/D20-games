@@ -1,7 +1,11 @@
 import { ITEMS, ITEM_ORDER, MAX_UPGRADE, WEAPONS, WEAPON_ORDER, upgradeCost } from "../game/defs.ts";
 import type { Game } from "../game/game.ts";
 import type { Npc } from "../game/npcs.ts";
-import type { SaveData, Settings } from "../game/save.ts";
+import { ACTION_NAMES, keyName, type Action, type KeyMap } from "../game/keys.ts";
+import type { SaveData } from "../game/save.ts";
+import { clock, type Settings } from "../game/settings.ts";
+import { SPECIES } from "../world/creatures.ts";
+import { PHASES, WEATHER_NAMES } from "../world/weather.ts";
 import { LOGS } from "../game/story.ts";
 import { parseSeed } from "../world/worldgen.ts";
 import { el, time } from "./dom.ts";
@@ -28,19 +32,49 @@ export interface Actions {
   back(): void;
   settings(): Settings;
   change(s: Settings, commit: boolean): void;
+  exportSettings(): void;
+  importSettings(file: File): Promise<string | null>;
+  /** True in a shared room, where difficulty and weather are fixed. */
+  inRoom(): boolean;
 }
 
-const button = (label: string, act: () => void, cls = "", note = "") => el("button", { type: "button", class: `btn ${cls}`, on: { click: act } }, el("span", {}, label), note ? el("small", {}, note) : null);
+export const button = (label: string, act: () => void, cls = "", note = "") => el("button", { type: "button", class: `btn ${cls}`, on: { click: act } }, el("span", {}, label), note ? el("small", {}, note) : null);
 
 export const randomSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0]!;
 
-const CONTROLS: readonly (readonly [string, string])[] = [
-  ["W A S D", "Move, drive"], ["Mouse", "Look, aim the turret"], ["Left / right click", "Fire / aim"], ["Shift", "Sprint, vehicle boost"], ["Space", "Jump, again to jet. Handbrake"], ["C or Ctrl", "Crouch"], ["R", "Reload"], ["1 to 4, wheel", "Weapons"],
-  ["E", "Talk, hack, open, drive"], ["F", "Enter or leave a vehicle"], ["V", "Chase or cockpit view"], ["L", "Flashlight, headlights"], ["G", "Throw an EMP charge"], ["H", "Med-stim. Horn when driving"], ["I or Tab", "Inventory"], ["M", "Map"], ["Esc or P", "Pause"],
-];
+const LISTED: readonly Action[] = ["jump", "sprint", "crouch", "reload", "interact", "vehicle", "camera", "lights", "emp", "med", "inventory", "map", "guide", "pause"];
 
-export function controlsList(): HTMLElement {
-  return el("dl", { class: "controls" }, ...CONTROLS.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
+export function controlsList(s: Settings): HTMLElement {
+  const keys = (a: Action) => s.keys[a].filter(Boolean).map(keyName).join(" or ") || "Not set";
+  const first = (...a: Action[]) => a.map((k) => keyName(s.keys[k as keyof KeyMap][0] ?? s.keys[k][1]) || "?").join(" ");
+  const rows: [string, string][] = [
+    [first("forward", "left", "back", "right"), "Move, drive"],
+    ["Mouse", "Look, aim the turret"],
+    [s.swapButtons ? "Right / left click" : "Left / right click", "Fire / aim"],
+    [`${first("w1", "w2", "w3", "w4")}, wheel`, "Weapons"],
+    ...LISTED.map((a): [string, string] => [keys(a), ACTION_NAMES[a]]),
+  ];
+  return el("dl", { class: "controls" }, ...rows.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
+}
+
+/** Clock, moon and what the weather is about to do. Solo runs can move the clock. */
+function skyPanel(g: Game): HTMLElement {
+  const { sky, climate } = g.stage;
+  const next = climate.forecast();
+  const soon = next ? `${WEATHER_NAMES[next.kind]} ${next.seconds < 75 ? "within a minute" : `in about ${Math.round(next.seconds / 60)} minutes`}` : "Settled";
+  const out = el("b", {}, clock(sky.time * 24));
+  const input = el("input", { type: "range", id: "hour", min: "0", max: "23.75", step: "0.25", "aria-label": "Time of day", on: { input: () => {
+    sky.time = Number(input.value) / 24;
+    out.textContent = clock(Number(input.value));
+  } } });
+  input.value = String(sky.time * 24);
+  return el(
+    "div",
+    { class: "sky-panel" },
+    el("dl", { class: "controls" }, el("dt", {}, `Day ${sky.day + 1}`), el("dd", {}, out), el("dt", {}, "Weather"), el("dd", {}, WEATHER_NAMES[climate.kind]), el("dt", {}, "Forecast"), el("dd", {}, soon), el("dt", {}, "Moon"), el("dd", {}, PHASES[Math.round(sky.phase * 8) % 8]!)),
+    g.net ? null : el("label", { for: "hour" }, "Move the clock"),
+    g.net ? null : input,
+  );
 }
 
 export function titleScreen(a: Actions, save: SaveData | null, seed: number, notice: string): HTMLElement {
@@ -132,72 +166,6 @@ export const onSolo = (f: () => void): void => {
   solo.onclick = f;
 };
 
-function slider(label: string, value: number, min: number, max: number, step: number, show: (v: number) => string, set: (v: number, commit: boolean) => void): HTMLElement {
-  const id = `s-${label.toLowerCase().replaceAll(" ", "-")}`;
-  const out = el("output", {}, show(value));
-  const input = el("input", {
-    type: "range",
-    id,
-    min: String(min),
-    max: String(max),
-    step: String(step),
-    on: {
-      input: () => {
-        out.textContent = show(Number(input.value));
-        set(Number(input.value), false);
-      },
-      change: () => set(Number(input.value), true),
-    },
-  });
-  input.value = String(value);
-  return el("div", { class: "field" }, el("label", { for: id }, label), input, out);
-}
-
-export function settingsScreen(a: Actions, seed: number, inRun: boolean): HTMLElement {
-  const s = { ...a.settings() };
-  const set = (patch: Partial<Settings>, commit = true) => {
-    Object.assign(s, patch);
-    a.change({ ...s }, commit);
-  };
-  const pct = (v: number) => `${Math.round(v * 100)}%`;
-  const quality = el("div", { class: "seg", role: "radiogroup", "aria-label": "Graphics" });
-  for (const q of ["low", "medium", "high"] as const) {
-    const b = el("button", {
-      type: "button",
-      role: "radio",
-      "aria-checked": String(s.quality === q),
-      on: {
-        click: () => {
-          for (const o of quality.children) o.setAttribute("aria-checked", String(o === b));
-          set({ quality: q });
-        },
-      },
-    }, q[0]!.toUpperCase() + q.slice(1));
-    quality.append(b);
-  }
-  const check = (label: string, note: string, key: "shadows" | "shake") => {
-    const c = el("input", { type: "checkbox", checked: s[key], on: { change: () => set({ [key]: c.checked }) } });
-    return el("label", { class: "check" }, c, el("span", {}, label, note ? el("small", {}, note) : null));
-  };
-  return el(
-    "div",
-    { class: "panel narrow" },
-    el("h2", {}, "Settings"),
-    el("div", { class: "field" }, el("span", { class: "lab" }, "Graphics"), quality, el("output")),
-    inRun ? el("p", { class: "hint" }, "Changing graphics rebuilds the island when you close this. It takes a few seconds and keeps your run.") : null,
-    slider("Render scale", s.renderScale, 0.5, 1.25, 0.05, pct, (v, c) => set({ renderScale: v }, c)),
-    check("Shadows", "", "shadows"),
-    slider("Look sensitivity", s.sensitivity, 0.2, 3, 0.05, (v) => v.toFixed(2), (v, c) => set({ sensitivity: v }, c)),
-    slider("Field of view", s.fov, 60, 105, 1, (v) => String(v), (v, c) => set({ fov: v }, c)),
-    check("Camera shake and head bob", "", "shake"),
-    slider("Master volume", s.master, 0, 1, 0.05, pct, (v, c) => set({ master: v }, c)),
-    slider("Effects volume", s.sfx, 0, 1, 0.05, pct, (v, c) => set({ sfx: v }, c)),
-    slider("Music volume", s.music, 0, 1, 0.05, pct, (v, c) => set({ music: v }, c)),
-    el("p", { class: "seedline" }, "Island seed ", el("b", {}, String(seed))),
-    el("div", { class: "line end" }, button("Done", () => a.back(), "main")),
-  );
-}
-
 export function pauseScreen(a: Actions, g: Game): HTMLElement {
   const note = el("p", { class: "hint", role: "status" });
   const file = el("input", {
@@ -221,12 +189,12 @@ export function pauseScreen(a: Actions, g: Game): HTMLElement {
       "div",
       { class: "pause-menu" },
       el("h2", {}, "Paused"),
-      el("nav", {}, button("Resume", () => a.resume(), "main"), button("Settings", () => a.open("settings")), g.net ? null : button("Save now", () => { a.saveNow(); note.classList.remove("warn"); note.textContent = "Run saved in this browser."; }), button("Export save", () => a.exportSave()), g.net ? null : button("Import save", () => file.click()), g.net ? null : button("New Island", () => a.open("new")), button("Quit to title", () => a.quit())),
+      el("nav", {}, button("Resume", () => a.resume(), "main"), button("Settings", () => a.open("settings")), button("Field guide", () => a.open("guide"), "", `${g.speciesSeen} of ${SPECIES.length} species`), g.net ? null : button("Save now", () => { a.saveNow(); note.classList.remove("warn"); note.textContent = "Run saved in this browser."; }), button("Export save", () => a.exportSave()), g.net ? null : button("Import save", () => file.click()), g.net ? null : button("New Island", () => a.open("new")), button("Quit to title", () => a.quit())),
       file,
       note,
       el("p", { class: "seedline" }, g.net ? `Room ${g.net.room}, island ` : "Island seed ", el("b", {}, String(g.stage.world.seed))),
     ),
-    el("div", {}, el("h3", {}, "Controls"), controlsList()),
+    el("div", {}, skyPanel(g), el("h3", {}, "Controls"), controlsList(a.settings())),
   );
 }
 
@@ -259,7 +227,7 @@ export function inventoryScreen(a: Actions, g: Game, redraw: () => void): HTMLEl
       "li",
       { class: `itemrow ${n ? "" : "none"}` },
       el("b", { class: "count" }, String(n)),
-      el("div", { class: "who" }, el("b", {}, it.name, it.key ? el("span", { class: "key" }, it.key) : null), el("small", {}, it.blurb)),
+      el("div", { class: "who" }, el("b", {}, it.name, it.key ? el("span", { class: "key" }, g.key(it.key)) : null), el("small", {}, it.blurb)),
       it.use ? el("button", { type: "button", class: "btn sm", disabled: n === 0, on: { click: () => { const used = g.useItem(id); if (used && id === "emp") a.resume(); else redraw(); } } }, el("span", {}, it.use)) : null,
     );
   });
@@ -279,7 +247,7 @@ export function mapScreen(a: Actions, canvas: HTMLCanvasElement, clear: () => vo
     "div",
     { class: "panel map" },
     canvas,
-    el("aside", {}, el("h2", {}, "Island map"), el("ul", { class: "legend" }, key("me", "You"), key("npc", "People"), key("veh", "Vehicle"), key("relay", "Relay"), key("foe", "AEGIS machine"), key("way", "Waypoint"), key("cave", "Tunnel")), el("p", { class: "hint" }, "Click to set a waypoint. Click it again to clear it. Scroll to zoom, drag to pan."), button("Clear waypoint", clear), button("Close", () => a.resume(), "main")),
+    el("aside", {}, el("h2", {}, "Island map"), el("ul", { class: "legend" }, key("me", "You"), key("npc", "People"), key("veh", "Vehicle"), key("relay", "Relay"), key("foe", "AEGIS machine"), key("way", "Waypoint"), key("cave", "Tunnel"), key("beast", "Creature")), el("p", { class: "hint" }, "Click to set a waypoint. Click it again to clear it. Scroll to zoom, drag to pan."), button("Clear waypoint", clear), button("Close", () => a.resume(), "main")),
   );
 }
 
@@ -317,7 +285,7 @@ export class DialoguePanel {
       else this.close();
     });
     this.root.replaceChildren(
-      el("div", { class: "talk-in" }, el("p", { class: "who" }, el("b", {}, this.npc.def.name), el("small", {}, this.npc.def.role)), el("p", { class: "line-text" }, n.text), el("ol", {}, ...options.map((o, i) => el("li", {}, el("button", { type: "button", on: { click: () => this.picks[i]!() } }, el("span", { class: "key" }, String(i + 1)), o.label))))),
+      el("div", { class: "talk-in" }, el("p", { class: "who" }, el("b", {}, this.npc.def.name), el("small", {}, this.npc.def.role)), el("p", { class: "line-text" }, this.game.fill(n.text)), el("ol", {}, ...options.map((o, i) => el("li", {}, el("button", { type: "button", on: { click: () => this.picks[i]!() } }, el("span", { class: "key" }, String(i + 1)), o.label))))),
     );
     (this.root.querySelector("button") as HTMLButtonElement | null)?.focus({ preventScroll: true });
   }

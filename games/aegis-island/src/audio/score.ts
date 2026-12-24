@@ -36,6 +36,8 @@ export class Score {
   private step = 0;
   private state: ScoreState = { biome: "coast", heat: 0, alert: 0, won: false, night: 0 };
   private heat = 0;
+  /** Drums and bass during fights. */
+  drums = true;
 
   constructor(ctx: AudioContext, dest: AudioNode) {
     this.ctx = ctx;
@@ -64,7 +66,7 @@ export class Score {
     this.state = s;
     const t = this.ctx.currentTime;
     this.heat += (s.heat - this.heat) * (s.heat > this.heat ? 0.03 : 0.004);
-    this.fight.gain.setTargetAtTime(clamp01(this.heat * 1.25) * 0.85, t, 0.3);
+    this.fight.gain.setTargetAtTime(this.drums ? clamp01(this.heat * 1.25) * 0.85 : 0, t, 0.3);
     this.calm.gain.setTargetAtTime(0.55 - this.heat * 0.25, t, 0.6);
     // After a background tab wakes up, skip ahead instead of playing the backlog at once.
     if (this.next < t - 0.3) this.next = t + 0.05;

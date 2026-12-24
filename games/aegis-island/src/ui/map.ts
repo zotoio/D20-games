@@ -1,12 +1,22 @@
 import { clamp, clamp01, lerp } from "@demos/core";
 import type { Game } from "../game/game.ts";
+import type { Settings } from "../game/settings.ts";
 import { RELAY_NAMES } from "../game/defs.ts";
 import { BIOMES, CELL, GRID, HALF, LAVA_LEVEL, SEA_LEVEL, WORLD_SIZE, type World } from "../world/types.ts";
 import { fit } from "./dom.ts";
 
-const TEAL = "#3fd0c0";
-const RED = "#ff5a3c";
-const GOLD = "#f0c35a";
+/** Marker colours. Every pair stays apart for the kind of colour vision it is named after. */
+const PALETTES: Record<Settings["colours"], { ally: string; foe: string; rival: string }> = {
+  standard: { ally: "#3fd0c0", foe: "#ff5a3c", rival: "#f0c35a" },
+  redgreen: { ally: "#5ab4ff", foe: "#ff8a1f", rival: "#f7ec6e" },
+  blueyellow: { ally: "#4fd98a", foe: "#ff4060", rival: "#f3b6dc" },
+  contrast: { ally: "#00ffff", foe: "#ff3b30", rival: "#ffff00" },
+};
+let { ally: TEAL, foe: RED, rival: GOLD } = PALETTES.standard;
+export function paletteFor(id: Settings["colours"]): { ally: string; foe: string; rival: string } {
+  ({ ally: TEAL, foe: RED, rival: GOLD } = PALETTES[id]);
+  return PALETTES[id];
+}
 const BONE = "#ece7da";
 const TINT: Record<string, readonly [number, number, number]> = { city: [104, 112, 116], volcano: [92, 68, 58], rainforest: [58, 84, 60], caves: [112, 106, 84], coast: [134, 128, 100] };
 
@@ -150,6 +160,12 @@ function vehicleIcon(g: G2, x: number, y: number, color: string): void {
 
 /** Icons shared by the minimap and the tactical map. `at` maps world metres to pixels. */
 function plot(g: G2, game: Game, at: (x: number, z: number) => [number, number], turn: number, full: boolean, inView: (x: number, y: number) => boolean): void {
+  const show = game.settings;
+  if (show.minimapCreatures || full) for (const c of game.wildlife.list) {
+    if (!c.alive || Math.hypot(c.x - game.player.x, c.z - game.player.z) > 100) continue;
+    const [x, y] = at(c.x, c.z);
+    if (inView(x, y)) dot(g, x, y, 2, c.prey === (game.player as unknown) ? RED : "#c9b48c");
+  }
   for (const v of game.vehicles) {
     if (!v.alive || v === game.riding) continue;
     const [x, y] = at(v.x, v.z);
@@ -166,7 +182,7 @@ function plot(g: G2, game: Game, at: (x: number, z: number) => [number, number],
   // Machines only show when they are close or have already noticed you.
   const foes = [...game.enemies, ...(game.net ? [...game.net.mirrors.values()].map((m) => m.unit) : []), ...game.bots];
   for (const e of foes) {
-    if (!e.alive) continue;
+    if (!e.alive || (!full && !show.minimapFoes && e.team !== game.player.team)) continue;
     const d = Math.hypot(e.x - p.x, e.z - p.z);
     if (d > 100 || (e.kind === "enemy" && e.state === "patrol" && d > 45)) continue;
     const [x, y] = at(e.x, e.z);
@@ -195,9 +211,9 @@ export function drawMinimap(c: HTMLCanvasElement, base: HTMLCanvasElement, game:
   const g = fit(c);
   const s = c.clientWidth;
   const p = game.player;
-  const span = game.riding ? 300 : game.stage.under > 0.4 ? 130 : 190;
+  const span = (game.riding ? 300 : game.stage.under > 0.4 ? 130 : 190) / game.settings.minimapZoom;
   const k = s / span;
-  const yaw = p.yaw;
+  const yaw = game.settings.minimapTurns ? p.yaw : 0;
   g.clearRect(0, 0, s, s);
   g.save();
   g.beginPath();
@@ -231,7 +247,7 @@ export function drawMinimap(c: HTMLCanvasElement, base: HTMLCanvasElement, game:
     }
     diamond(g, x, y, m.main ? 6 : 4.5, m.label === "Waypoint" ? GOLD : m.main ? BONE : TEAL, !m.main && m.label !== "Waypoint");
   }
-  arrow(g, s / 2, s / 2, 0, 8, "#ffffff");
+  arrow(g, s / 2, s / 2, p.yaw - yaw, 8, "#ffffff");
   g.restore();
   const [nx, ny] = [s / 2 + sin * (s / 2 - 9), s / 2 - cos * (s / 2 - 9)];
   label(g, "N", nx, ny + 4, BONE);
@@ -363,7 +379,7 @@ export class TacticalMap {
       if (!game.story.flags.has("briefed") && game.story.relays.size === 0 && !r.severed) continue;
       const [x, y] = at(r.site.x, r.site.z);
       diamond(g, x, y, 8, r.severed ? TEAL : RED, r.severed);
-      label(g, r.severed ? `${RELAY_NAMES[r.id]}: severed` : RELAY_NAMES[r.id], x, y + 23, r.severed ? TEAL : "#ff8a70");
+      label(g, r.severed ? `${RELAY_NAMES[r.id]}: severed` : RELAY_NAMES[r.id], x, y + 23, r.severed ? TEAL : RED);
     }
     const wp = game.story.waypoint;
     const p = game.player;

@@ -3,23 +3,25 @@ import { clamp01, damp, hash2, smoothstep } from "@demos/core";
 import { CollisionWorld } from "../world/collision.ts";
 import { biomeAt, terrainHeight } from "../world/sample.ts";
 import { LAVA_LEVEL, SEA_LEVEL, type BiomeId, type World } from "../world/types.ts";
+import type { Genome } from "../world/creatures.ts";
+import { Climate } from "../world/weather.ts";
+import type { Settings } from "../game/settings.ts";
+import { CreatureMeshes } from "./creatures.ts";
 import { Foliage, type FoliageQuality } from "./foliage.ts";
 import { CELL_GLOW, CELL_SMOKE, CELL_SPARK, Fx } from "./fx.ts";
 import { MaterialLibrary, patch, shared } from "./materials.ts";
 import { ModelFactory } from "./models.ts";
 import { PAL } from "./palette.ts";
 import { Post } from "./post.ts";
+import { Precipitation } from "./precipitation.ts";
 import { Sky, type Tint } from "./sky.ts";
 import { CaveMesh, Structures } from "./structures.ts";
 import { Terrain, WorldTextures, createLavaLake, createOcean } from "./terrain.ts";
 
 export type Quality = "low" | "medium" | "high";
 
-export interface GraphicsOptions {
-  quality: Quality;
-  renderScale: number;
-  shadows: boolean;
-}
+/** Everything the renderer reads from the settings. `renderScale` already includes automatic scaling. */
+export type GraphicsOptions = Settings;
 
 interface Preset {
   texture: number;
@@ -47,6 +49,7 @@ const TINTS: Record<BiomeId, Tint> = {
   caves: { fog: new THREE.Color(0x9a978c), density: 1, ambient: 1 },
   coast: { fog: new THREE.Color(0xa9bcc2), density: 0.85, ambient: 1.05 },
 };
+const LIT = new THREE.Color();
 const UNDERGROUND = new THREE.Color(0x0b1a1a);
 
 const FLAME = [new THREE.Color(3.4, 1.0, 0.16), new THREE.Color(4.2, 1.7, 0.35), new THREE.Color(2.2, 0.45, 0.07)] as const;
@@ -61,7 +64,13 @@ export class Stage {
   readonly lib: MaterialLibrary;
   readonly models: ModelFactory;
   readonly fx: Fx;
+  readonly creatures: CreatureMeshes;
   readonly sky: Sky;
+  readonly climate: Climate;
+  /** Shared clock in seconds when online, otherwise null and the island keeps its own time. */
+  wall: number | null = null;
+  /** Called for each lightning strike with its distance in metres. */
+  onStrike: ((at: THREE.Vector3, distance: number) => void) | null = null;
   readonly world: World;
   readonly collision: CollisionWorld;
   readonly tint: Tint = { fog: new THREE.Color(0xa9bcc2), density: 1, ambient: 1 };
@@ -80,6 +89,7 @@ export class Stage {
   private readonly structures: Structures;
   private readonly caves: CaveMesh;
   private readonly foliage: Foliage;
+  private readonly precipitation: Precipitation;
   private readonly pylonMats: THREE.Material[] = [];
   private readonly pylonMeshes: THREE.InstancedMesh[] = [];
   private readonly viewSun = new THREE.DirectionalLight(0xffffff, 2);
@@ -100,29 +110,33 @@ export class Stage {
     this.tex = parts.tex;
     this.foliage = parts.foliage;
     this.camera = new THREE.PerspectiveCamera(75, 1, 0.12, this.preset.view);
-    this.viewCamera = new THREE.PerspectiveCamera(52, 1, 0.01, 6);
+    this.viewCamera = new THREE.PerspectiveCamera(options.weaponFov, 1, 0.01, 6);
     this.models = new ModelFactory(this.lib);
+    this.creatures = new CreatureMeshes(this.lib, options.shadows);
     this.sky = new Sky(renderer, this.lib.noise);
     this.sky.addTo(this.scene);
-    this.sky.configureShadows(options.shadows, this.preset.shadowSize, this.preset.shadowFar);
+    this.climate = new Climate(world.seed);
     this.terrain = new Terrain(world, this.tex, this.lib);
     this.ocean = createOcean(this.tex);
     this.lava = createLavaLake(world, this.lib);
     this.structures = new Structures(world, this.lib);
     this.caves = new CaveMesh(world, this.lib);
     this.fx = new Fx(this.lib, world.lights, shared.uTime, shared.uWind, this.preset.particles, this.models.hard);
-    this.scene.add(this.terrain.group, this.ocean, this.lava, this.structures.group, this.caves.group, this.foliage.group, this.fx.group);
+    this.precipitation = new Precipitation(this.preset.particles / 3000);
+    this.scene.add(this.creatures.group, this.precipitation.group, this.terrain.group, this.ocean, this.lava, this.structures.group, this.caves.group, this.foliage.group, this.fx.group);
     this.buildPylons();
     this.viewScene.add(this.viewCamera, this.viewSun, this.viewSun.target, this.viewFlash);
     this.viewFlash.position.set(0.1, -0.05, -0.9);
     if (this.preset.post) this.post = new Post(renderer, this.scene, this.camera, this.viewScene, this.viewCamera, this.preset.samples);
-    this.resize();
+    shared.uCity.value.set(world.city.x, world.city.z, world.city.radius);
+    shared.uPower.value = 1;
+    this.apply(options);
   }
 
   static async create(renderer: THREE.WebGLRenderer, world: World, options: GraphicsOptions, progress: (f: number, label: string) => Promise<void>): Promise<Stage> {
     const preset = PRESETS[options.quality];
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.92;
+    renderer.toneMappingExposure = 0.92 * options.brightness;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.enabled = true;
@@ -162,8 +176,27 @@ export class Stage {
   }
 
   apply(options: GraphicsOptions): void {
-    this.options = options;
-    this.sky.configureShadows(options.shadows, this.preset.shadowSize, this.preset.shadowFar);
+    const o = options;
+    this.options = o;
+    this.sky.configureShadows(o.shadows, o.shadowDetail === "auto" ? this.preset.shadowSize : Number(o.shadowDetail), this.preset.shadowFar * o.shadowRange);
+    this.renderer.toneMappingExposure = 0.92 * o.brightness;
+    this.camera.far = this.preset.view * o.viewRange;
+    this.viewCamera.fov = o.weaponFov;
+    this.sky.flows = o.timeFlows;
+    this.sky.daySeconds = o.dayLength * 60;
+    this.sky.nightSeconds = o.nightLength * 60;
+    this.sky.moon = o.moon;
+    this.sky.nightLight = o.nightLight;
+    this.sky.stars = o.stars;
+    this.sky.brightFlash = o.flashes;
+    this.sky.farthest = this.camera.far;
+    const before = JSON.stringify(this.climate.rules);
+    this.climate.rules = { mode: o.weather, pace: o.weatherPace, roughness: o.roughness, rainfall: o.rainfall, wind: o.wind, haze: o.haze, cloud: o.cloudCover, lightning: o.lightning, puddles: o.puddles };
+    if (JSON.stringify(this.climate.rules) !== before) this.climate.settle();
+    this.precipitation.density(o.particles);
+    this.foliage.tune(o.treeRange, o.grass);
+    this.fx.brightFlash = o.flashes;
+    this.post?.configure(o);
     this.resize();
   }
 
@@ -196,13 +229,28 @@ export class Stage {
     this.tint.fog.lerp(this.under > 0.4 ? UNDERGROUND : t.fog, this.under > 0.4 ? 1 - Math.exp(-dt * 4) : k);
     this.tint.density += (t.density - this.tint.density) * k;
     this.tint.ambient += (t.ambient - this.tint.ambient) * k;
+    this.climate.update(dt, this.biome, this.wall);
+    const w = this.climate.now;
+    const open = 1 - this.under;
+    shared.uWind.value.set(0.8, 0.45).multiplyScalar(w.wind);
+    shared.uWet.value = this.climate.wet * open;
+    shared.uRain.value = w.rain * open;
+    const strike = this.climate.strike();
+    if (strike && this.under < 0.9) {
+      const at = new THREE.Vector3(cam.x + Math.cos(strike.angle) * strike.distance, 0, cam.z + Math.sin(strike.angle) * strike.distance);
+      at.y = Math.max(SEA_LEVEL, terrainHeight(this.world.height, at.x, at.z));
+      this.precipitation.strike(at, cam);
+      this.onStrike?.(at, strike.distance);
+    }
     this.submerged = cam.y < SEA_LEVEL - 0.05 && this.under < 0.1 ? 1 : 0;
-    this.sky.update(dt, this.tint, this.under, this.scene);
+    this.sky.update(dt, this.tint, this.under, this.scene, w, this.precipitation.flash);
+    const wash = LIT.copy(this.sky.fog.color).multiplyScalar(0.9).addScalar(0.02 + 0.05 * (1 - this.sky.night));
+    this.precipitation.update(dt, cam, this.submerged ? 0 : w.rain * open, this.submerged ? 0 : w.ash * open, wash, this.collision);
     if (this.submerged) {
       this.sky.fog.color.setRGB(0.02, 0.16, 0.18);
       this.sky.fog.density = 0.055;
     }
-    this.fx.ambient = clamp01(1 - this.sky.night * 0.86) * (1 - this.under * 0.75);
+    this.fx.ambient = clamp01(1 - this.sky.night * 0.86) * (1 - this.under * 0.75) * (1 - w.cloud * 0.25);
 
     const deep = this.under > 0.93;
     this.terrain.group.visible = !deep;
@@ -210,7 +258,7 @@ export class Stage {
     this.ocean.visible = !deep;
     this.lava.visible = !deep;
     this.caves.group.visible = this.world.mouths.some((m) => Math.hypot(m.x - cam.x, m.z - cam.z) < 160) || this.under > 0;
-    this.terrain.update(cam, this.preset.detail);
+    this.terrain.update(cam, this.preset.detail * this.options.groundDetail);
     this.camera.updateMatrixWorld();
     this.foliage.update(this.camera, deep);
     this.ocean.position.x = Math.round(cam.x / 40) * 40;
@@ -224,7 +272,7 @@ export class Stage {
     }
     this.sunlit = damp(this.sunlit, this.sunTarget, 6, dt);
     this.viewSun.color.copy(this.sky.lightColor);
-    this.viewSun.intensity = this.sky.light.intensity * this.sunlit;
+    this.viewSun.intensity = this.sky.light.intensity * this.sunlit + this.precipitation.flash * this.options.flashes * open * 2;
     this.viewSun.position.copy(this.sky.lightDir).transformDirection(this.camera.matrixWorldInverse).multiplyScalar(4);
     this.viewScene.environment = this.scene.environment;
     this.viewScene.environmentIntensity = Math.max(0.09, this.sky.envIntensity);
@@ -241,7 +289,7 @@ export class Stage {
   private ambientEmitters(dt: number, cam: THREE.Vector3): void {
     this.emitClock += dt;
     if (this.emitClock < 0.05) return;
-    const scale = this.preset.particles / 3000;
+    const scale = (this.preset.particles / 3000) * this.options.particles;
     const v = this.world.volcano;
     const vd = Math.hypot(cam.x - v.x, cam.z - v.z);
     const amb = this.fx.ambient;
@@ -291,6 +339,10 @@ export class Stage {
     }
   }
 
+  portrait(g: Genome, w: number, h: number): HTMLCanvasElement {
+    return this.creatures.portrait(this.renderer, g, w, h, this.sky.environment);
+  }
+
   render(): void {
     if (this.post) this.post.render({ time: shared.uTime.value, hurt: this.hurt, glitch: this.glitch, water: this.submerged }, this.showView);
     else {
@@ -317,6 +369,8 @@ export class Stage {
     this.structures.dispose();
     this.caves.dispose();
     this.foliage.dispose();
+    this.precipitation.dispose();
+    this.creatures.dispose();
     this.fx.dispose();
     for (const m of this.pylonMeshes) m.dispose();
     for (const m of this.pylonMats) m.dispose();

@@ -1,0 +1,35 @@
+export const ACTIONS = [
+  "forward", "back", "left", "right", "jump", "sprint", "crouch", "reload", "interact", "vehicle", "camera", "lights",
+  "emp", "med", "inventory", "map", "guide", "pause", "w1", "w2", "w3", "w4",
+] as const;
+export type Action = (typeof ACTIONS)[number];
+export type KeyPair = [string | null, string | null];
+export type KeyMap = Record<Action, KeyPair>;
+
+export const ACTION_NAMES: Record<Action, string> = {
+  forward: "Forward, accelerate", back: "Back, reverse", left: "Left", right: "Right", jump: "Jump, handbrake", sprint: "Sprint, boost", crouch: "Crouch",
+  reload: "Reload", interact: "Talk, hack, open", vehicle: "Enter or leave vehicle", camera: "Vehicle view", lights: "Lights", emp: "Throw EMP", med: "Med-stim, horn",
+  inventory: "Inventory", map: "Map", guide: "Field guide", pause: "Pause", w1: "Rifle", w2: "Scattergun", w3: "Rail lance", w4: "Arc launcher",
+};
+
+export const DEFAULT_KEYS: KeyMap = {
+  forward: ["KeyW", "ArrowUp"], back: ["KeyS", "ArrowDown"], left: ["KeyA", "ArrowLeft"], right: ["KeyD", "ArrowRight"],
+  jump: ["Space", null], sprint: ["ShiftLeft", "ShiftRight"], crouch: ["KeyC", "ControlLeft"], reload: ["KeyR", null],
+  interact: ["KeyE", null], vehicle: ["KeyF", null], camera: ["KeyV", null], lights: ["KeyL", null], emp: ["KeyG", null], med: ["KeyH", null],
+  inventory: ["KeyI", "Tab"], map: ["KeyM", null], guide: ["KeyB", null], pause: ["Escape", "KeyP"],
+  w1: ["Digit1", null], w2: ["Digit2", null], w3: ["Digit3", null], w4: ["Digit4", null],
+};
+
+/** Codes a browser reports for physical keys. Function keys are left to the browser. */
+const CODE = /^(Key[A-Z]|Digit\d|Numpad[A-Za-z0-9]{1,10}|Arrow(Up|Down|Left|Right)|(Shift|Control|Alt)(Left|Right)|Space|Tab|Enter|Backspace|CapsLock|Escape|Backquote|Minus|Equal|Bracket(Left|Right)|Backslash|Semicolon|Quote|Comma|Period|Slash|Insert|Delete|Home|End|Page(Up|Down)|IntlBackslash)$/;
+export const isBindable = (code: string): boolean => CODE.test(code);
+
+const NAMES: Record<string, string> = {
+  Space: "Space", Escape: "Esc", ShiftLeft: "Shift", ShiftRight: "Right Shift", ControlLeft: "Ctrl", ControlRight: "Right Ctrl", AltLeft: "Alt", AltRight: "Right Alt",
+  ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right", Backquote: "`", Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]", Backslash: "\\", IntlBackslash: "\\",
+  Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/", CapsLock: "Caps", PageUp: "Page Up", PageDown: "Page Down",
+};
+export const keyName = (code: string | null): string => (!code ? "" : (NAMES[code] ?? code.replace(/^(Key|Digit)/, "").replace(/^Numpad/, "Num ")));
+
+/** The key to show in a prompt: the first one bound, or a question mark when there is none. */
+export const keyFor = (keys: KeyMap, a: Action): string => keyName(keys[a][0] ?? keys[a][1]) || "?";

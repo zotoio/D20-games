@@ -187,13 +187,17 @@ function groundCover(geo: THREE.BufferGeometry, count: number, radius: number, t
   const up = new THREE.Vector3(0, 1, 0);
   let seed = 1;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < side * side; i++) {
+  // Cells are shuffled by a stride that shares no factor with the total, so drawing fewer thins the field evenly.
+  const total = side * side;
+  const stride = side % 7919 ? 7919 : 7907;
+  for (let i = 0; i < total; i++) {
     const s = 0.65 + rnd() * 0.75;
     q.setFromAxisAngle(up, rnd() * Math.PI * 2);
     m.compose(new THREE.Vector3((((i % side) + rnd()) / side) * span, rnd(), ((Math.floor(i / side) + rnd()) / side) * span), q, new THREE.Vector3(s, s, s));
-    mesh.setMatrixAt(i, m);
+    mesh.setMatrixAt((i * stride) % total, m);
   }
-  mesh.count = side * side;
+  mesh.count = total;
+  mesh.userData.total = total;
   mesh.frustumCulled = false;
   mesh.receiveShadow = true;
   patch(mat, `cover-${key}`, (s) => {
@@ -254,6 +258,7 @@ export class Foliage {
   private readonly lastPos = new THREE.Vector3(1e9, 0, 0);
   private readonly lastDir = new THREE.Vector3();
   private readonly quality: FoliageQuality;
+  private range = 1;
 
   private constructor(quality: FoliageQuality) {
     this.quality = quality;
@@ -381,6 +386,16 @@ export class Foliage {
     return mesh;
   }
 
+  /** Scales how far trees stay detailed and how much ground cover is drawn. */
+  tune(range: number, cover: number): void {
+    this.range = range;
+    this.lastPos.set(1e9, 0, 0);
+    for (const c of this.covers) {
+      c.count = Math.round((c.userData.total as number) * cover);
+      c.visible = c.count > 0;
+    }
+  }
+
   /** Re-sorts instances into near, mid and billboard sets when the view has moved enough. */
   update(cam: THREE.Camera, underground: boolean): void {
     this.group.visible = !underground;
@@ -402,13 +417,13 @@ export class Foliage {
       let n = 0;
       let c = 0;
       let f = 0;
-      const nearR = kind === 3 ? this.quality.near * 0.7 : this.quality.near;
-      const midR = kind === 3 ? this.quality.mid * 0.6 : this.quality.mid;
+      const nearR = this.quality.near * this.range * (kind === 3 ? 0.7 : 1);
+      const midR = this.quality.mid * this.range * (kind === 3 ? 0.6 : 1);
       for (const t of this.byKind[kind]!) {
         const dx = t.x - cam.position.x;
         const dz = t.z - cam.position.z;
         const d = Math.hypot(dx, dz);
-        if (d > this.quality.far) continue;
+        if (d > this.quality.far * this.range) continue;
         if (d > 34 && (dx * fx + dz * fz) / d < wide) continue;
         let part: THREE.InstancedMesh[] | null = null;
         let slot = 0;

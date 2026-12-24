@@ -2,7 +2,6 @@ import { z } from "zod";
 import { MAX_UPGRADE, WEAPONS, WEAPON_ORDER, type WeaponId } from "./defs.ts";
 
 export const SAVE_KEY = "isle-of-aegis.save.v1";
-export const SETTINGS_KEY = "isle-of-aegis.settings.v1";
 /** Real saves are a few kilobytes. Anything larger is not one of ours. */
 export const MAX_IMPORT_BYTES = 256 * 1024;
 
@@ -14,21 +13,6 @@ const ids = z.array(id).max(400);
 const weaponId = z.enum(["rifle", "scatter", "rail", "arc"]);
 const relayId = z.enum(["city", "rainforest", "caves", "nexus"]);
 
-export const settingsSchema = z.strictObject({
-  quality: z.enum(["low", "medium", "high"]),
-  renderScale: num.min(0.5).max(1.25),
-  shadows: z.boolean(),
-  sensitivity: num.min(0.2).max(3),
-  fov: num.min(60).max(105),
-  master: num.min(0).max(1),
-  sfx: num.min(0).max(1),
-  music: num.min(0).max(1),
-  shake: z.boolean(),
-});
-export type Settings = z.infer<typeof settingsSchema>;
-
-export const DEFAULT_SETTINGS: Settings = { quality: "medium", renderScale: 1, shadows: true, sensitivity: 1, fov: 78, master: 0.8, sfx: 0.9, music: 0.7, shake: true };
-
 const ammo = z.strictObject({ mag: count, reserve: count });
 
 export const saveSchema = z.strictObject({
@@ -37,6 +21,11 @@ export const saveSchema = z.strictObject({
   seed: z.number().int().min(0).max(0xffffffff),
   playSeconds: num.min(0),
   timeOfDay: num.min(0).max(1),
+  /** Nights survived, which sets the moon. Absent in saves from before weather existed, like the next two. */
+  day: z.number().int().min(0).max(1_000_000).optional(),
+  weatherClock: num.min(0).optional(),
+  /** Creatures recorded in the field guide, as species-variant. */
+  guide: ids.optional(),
   mode: z.enum(["story", "skirmish"]),
   player: z.strictObject({
     x: coord,
@@ -124,24 +113,6 @@ export function writeSave(data: SaveData): boolean {
   }
 }
 
-export function readSettings(): Settings {
-  try {
-    const raw: unknown = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "null");
-    const r = settingsSchema.safeParse(raw);
-    return r.success ? r.data : { ...DEFAULT_SETTINGS };
-  } catch {
-    return { ...DEFAULT_SETTINGS };
-  }
-}
-
-export function writeSettings(s: Settings): void {
-  try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
-  } catch {
-    // Private windows can block storage. Settings then last for the session only.
-  }
-}
-
 export interface Inventory {
   weapons: WeaponId[];
   equipped: WeaponId;
@@ -150,9 +121,9 @@ export interface Inventory {
   items: SaveData["inventory"]["items"];
 }
 
-export function newInventory(): Inventory {
+export function newInventory(kit: "rifle" | "two" | "all" = "rifle"): Inventory {
   return {
-    weapons: ["rifle"],
+    weapons: kit === "all" ? [...WEAPON_ORDER] : kit === "two" ? ["rifle", "scatter"] : ["rifle"],
     equipped: "rifle",
     ammo: { rifle: { mag: 36, reserve: 144 }, scatter: { mag: 6, reserve: 18 }, rail: { mag: 4, reserve: 8 }, arc: { mag: 5, reserve: 10 } },
     upgrades: { rifle: 0, scatter: 0, rail: 0, arc: 0 },

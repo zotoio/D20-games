@@ -2,7 +2,6 @@ import { SeededRng } from "@demos/core";
 import { el, fit } from "./dom.ts";
 
 const RINGS = 3;
-const STRIKES = 3;
 
 /** Relay breach: stop the sweep inside the gap on each ring. Three misses trip the lockout. */
 export class HackPanel {
@@ -16,18 +15,20 @@ export class HackPanel {
   private flash = 0;
   private good = false;
   private over = false;
+  private readonly tries: number;
   private lastTick = 0;
   private readonly finish: (ok: boolean) => void;
   private readonly sound: (name: string) => void;
 
-  constructor(title: string, level: number, sound: (name: string) => void, finish: (ok: boolean) => void) {
+  constructor(title: string, level: number, o: { speed: number; tries: number; keys: readonly [press: string, leave: string] }, sound: (name: string) => void, finish: (ok: boolean) => void) {
     this.finish = finish;
+    this.tries = o.tries;
     this.sound = sound;
     const rng = new SeededRng(Math.floor(Math.random() * 1e9));
-    this.gaps = Array.from({ length: RINGS }, (_, i) => ({ at: rng.range(0, Math.PI * 2), width: 0.62 - i * 0.08 - level * 0.05, speed: (i % 2 ? -1 : 1) * (2 + i * 0.55 + level * 0.3) }));
+    this.gaps = Array.from({ length: RINGS }, (_, i) => ({ at: rng.range(0, Math.PI * 2), width: 0.62 - i * 0.08 - level * 0.05, speed: (i % 2 ? -1 : 1) * (2 + i * 0.55 + level * 0.3) * o.speed }));
     this.canvas = el("canvas", { class: "hack-ring", on: { pointerdown: () => this.press() } });
     this.note = el("p", { class: "hack-note" }, "Stop the sweep inside the gap. Three rings.");
-    this.root = el("div", { class: "panel hack" }, el("h2", {}, title), this.canvas, this.note, el("div", { class: "keys" }, el("span", { class: "key" }, "Space"), "or click to set", el("span", { class: "key" }, "Esc"), "to back out"));
+    this.root = el("div", { class: "panel hack" }, el("h2", {}, title), this.canvas, this.note, el("div", { class: "keys" }, el("span", { class: "key" }, o.keys[0]), "or click to set", el("span", { class: "key" }, o.keys[1]), "to back out"));
   }
 
   press(): void {
@@ -45,8 +46,8 @@ export class HackPanel {
     } else {
       this.sound("hack-bad");
       this.strikes++;
-      this.note.textContent = this.strikes < STRIKES ? `Missed. ${STRIKES - this.strikes} ${STRIKES - this.strikes === 1 ? "try" : "tries"} left.` : "Lockout.";
-      if (this.strikes >= STRIKES) this.end(false);
+      this.note.textContent = this.strikes < this.tries ? `Missed. ${this.tries - this.strikes} ${this.tries - this.strikes === 1 ? "try" : "tries"} left.` : "Lockout.";
+      if (this.strikes >= this.tries) this.end(false);
     }
   }
 
@@ -108,9 +109,9 @@ export class HackPanel {
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.fillText(`${this.ring}/${RINGS}`, cx, cy);
-    for (let i = 0; i < STRIKES; i++) {
+    for (let i = 0; i < this.tries; i++) {
       g.fillStyle = i < this.strikes ? "#ff5a3c" : "rgba(236,231,218,0.25)";
-      g.fillRect(cx - 20 + i * 15, cy + 18, 10, 3);
+      g.fillRect(cx - (this.tries * 15 - 5) / 2 + i * 15, cy + 18, 10, 3);
     }
   }
 }

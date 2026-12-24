@@ -1,5 +1,6 @@
 import { clamp, clamp01, damp } from "@demos/core";
 import type { BiomeId } from "../world/types.ts";
+import type { Settings } from "../game/settings.ts";
 import { Score } from "./score.ts";
 import { RATE, SOUNDS, renderBed, type Bed } from "./synth.ts";
 
@@ -26,17 +27,28 @@ export interface AudioScene {
   lava: number;
   won: boolean;
   low: boolean;
+  rain: number;
+  wind: number;
   engine: EngineState | null;
 }
 
-const BEDS: readonly Bed[] = ["wind", "sea", "jungle", "city", "lava", "cave"];
+const BEDS: readonly Bed[] = ["wind", "sea", "jungle", "night", "city", "lava", "cave", "rain"];
 const MAX_VOICES = 40;
+
+type Bus = "sfx" | "place" | "weather" | "wild" | "engine" | "ui";
+const BUSES: readonly Bus[] = ["sfx", "place", "weather", "wild", "engine", "ui"];
+const LEVEL_OF = { sfx: "sfx", place: "ambience", weather: "weatherVolume", wild: "wildlifeVolume", engine: "engineVolume", ui: "uiVolume" } as const satisfies Record<Bus, keyof Settings>;
+const UI = new Set(["click", "hover", "denied", "radio", "pickup", "discover", "hack-tick", "hack-good", "hack-bad"]);
+const busOf = (name: string): Bus => (name.startsWith("call-") ? "wild" : name.startsWith("thunder") ? "weather" : name.startsWith("horn") ? "engine" : UI.has(name) ? "ui" : "sfx");
+const MIX = { wide: { threshold: -5, ratio: 2.2, makeup: 1 }, normal: { threshold: -14, ratio: 5, makeup: 1 }, night: { threshold: -32, ratio: 12, makeup: 1.5 } } as const;
+export type AudioLevels = Pick<Settings, "master" | "sfx" | "music" | "ambience" | "weatherVolume" | "wildlifeVolume" | "engineVolume" | "uiVolume" | "dynamics" | "mono" | "heartbeat" | "combatMusic">;
 
 /** All sound in the game, synthesised at load. Silent until the first click, as browsers require. */
 export class Audio {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
-  private sfx!: GainNode;
+  private comp!: DynamicsCompressorNode;
+  private readonly bus = {} as Record<Bus, GainNode>;
   private world!: BiquadFilterNode;
   private echo!: GainNode;
   private beds = new Map<Bed, GainNode>();
@@ -44,7 +56,7 @@ export class Audio {
   private readonly last = new Map<string, number>();
   private engine: { osc: OscillatorNode; sub: OscillatorNode; whine: OscillatorNode; lp: BiquadFilterNode; out: GainNode; whineGain: GainNode; skid: GainNode } | null = null;
   private score: Score | null = null;
-  private levels = { master: 0.8, sfx: 0.9, music: 0.7 };
+  private levels: AudioLevels = { master: 0.8, sfx: 0.9, music: 0.7, ambience: 0.9, weatherVolume: 0.9, wildlifeVolume: 0.9, engineVolume: 0.9, uiVolume: 0.9, dynamics: "normal", mono: false, heartbeat: true, combatMusic: true };
   private ear = { x: 0, y: 0, z: 0, yaw: 0 };
   private voices = 0;
   private rpm = 0;
@@ -68,25 +80,26 @@ export class Audio {
       return;
     }
     this.ctx = ctx;
-    const comp = new DynamicsCompressorNode(ctx, { threshold: -14, ratio: 5, attack: 0.004, release: 0.18, knee: 10 });
+    this.comp = new DynamicsCompressorNode(ctx, { threshold: -14, ratio: 5, attack: 0.004, release: 0.18, knee: 10 });
     this.master = new GainNode(ctx, { gain: 0 });
-    this.master.connect(comp).connect(ctx.destination);
-    this.sfx = new GainNode(ctx);
+    this.master.connect(this.comp).connect(ctx.destination);
     this.world = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 18000, Q: 0.4 });
-    this.world.connect(this.sfx).connect(this.master);
+    this.world.connect(this.master);
+    // Menus stay clear when the rest of the mix is muffled by water or low health.
+    for (const b of BUSES) (this.bus[b] = new GainNode(ctx)).connect(b === "ui" ? this.master : this.world);
     const delay = new DelayNode(ctx, { delayTime: 0.13, maxDelayTime: 0.5 });
     const tone = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 1500 });
     const feed = new GainNode(ctx, { gain: 0.42 });
     this.echo = new GainNode(ctx, { gain: 0 });
     this.world.connect(this.echo).connect(delay).connect(tone).connect(feed).connect(delay);
-    tone.connect(this.sfx);
+    tone.connect(this.master);
     for (const b of BEDS) {
       const data = renderBed(b);
       const buf = ctx.createBuffer(1, data.length, RATE);
       buf.getChannelData(0).set(data);
       const src = new AudioBufferSourceNode(ctx, { buffer: buf, loop: true });
       const g = new GainNode(ctx, { gain: 0 });
-      src.connect(g).connect(this.world);
+      src.connect(g).connect(this.bus[b === "rain" || b === "wind" ? "weather" : b === "night" ? "wild" : "place"]);
       src.start(0, Math.random() * buf.duration);
       this.beds.set(b, g);
     }
@@ -102,13 +115,20 @@ export class Audio {
     else void this.ctx.resume();
   }
 
-  setLevels(l: { master: number; sfx: number; music: number }): void {
+  setLevels(l: AudioLevels): void {
     this.levels = { ...l };
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    this.master.gain.setTargetAtTime(l.master ** 1.5, t, 0.05);
-    this.sfx.gain.setTargetAtTime(l.sfx ** 1.5, t, 0.05);
-    this.score?.setLevel(l.music ** 1.5);
+    const mix = MIX[l.dynamics];
+    this.master.gain.setTargetAtTime(l.master ** 1.5 * mix.makeup, t, 0.05);
+    this.comp.threshold.setTargetAtTime(mix.threshold, t, 0.05);
+    this.comp.ratio.setTargetAtTime(mix.ratio, t, 0.05);
+    this.master.channelCount = l.mono ? 1 : 2;
+    this.master.channelCountMode = l.mono ? "explicit" : "max";
+    for (const b of BUSES) this.bus[b].gain.setTargetAtTime(l[LEVEL_OF[b]] ** 1.5, t, 0.05);
+    if (!this.score) return;
+    this.score.setLevel(l.music ** 1.5);
+    this.score.drums = l.combatMusic;
   }
 
   private buildEngine(ctx: AudioContext): void {
@@ -130,7 +150,7 @@ export class Audio {
     lp.connect(out);
     whine.connect(whineGain).connect(out);
     noise.connect(band).connect(skid).connect(out);
-    out.connect(this.world);
+    out.connect(this.bus.engine);
     for (const s of [osc, sub, whine, noise]) s.start();
     this.engine = { osc, sub, whine, lp, out, whineGain, skid };
   }
@@ -151,7 +171,7 @@ export class Audio {
   }
 
   /** Plays a sound at a place in the world, or in your head when `p` is null. */
-  play(name: string, p: { x: number; y: number; z: number } | null, gain = 1): void {
+  play(name: string, p: { x: number; y: number; z: number } | null, gain = 1, rate = 1): void {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== "running" || this.voices >= MAX_VOICES) return;
     const now = ctx.currentTime;
@@ -163,23 +183,23 @@ export class Audio {
       const dx = p.x - this.ear.x;
       const dz = p.z - this.ear.z;
       const d = Math.hypot(dx, p.y - this.ear.y, dz);
-      const reach = name === "explosion" || name === "alarm" || name === "emp" ? 420 : name.startsWith("fire") ? 260 : 90;
+      const reach = name === "explosion" || name === "alarm" || name === "emp" ? 420 : name.startsWith("thunder") ? 4000 : name.startsWith("fire") ? 260 : 90;
       if (d > reach) return;
-      g *= (1 - d / reach) / (1 + d * 0.045);
+      g *= name.startsWith("thunder") ? 1 : (1 - d / reach) / (1 + d * 0.045);
       const right = dx * Math.cos(this.ear.yaw) - dz * Math.sin(this.ear.yaw);
       pan = clamp((right / Math.max(4, d)) * 0.85, -1, 1);
-      cut = 16000 * Math.exp(-d / 80) + 500;
+      cut = name.startsWith("thunder") ? 9000 * Math.exp(-d / 500) + 350 : 16000 * Math.exp(-d / 80) + 500;
     }
     if (g < 0.004) return;
     const list = this.buffers(name);
     if (!list?.length) return;
     this.last.set(name, now);
-    const src = new AudioBufferSourceNode(ctx, { buffer: list[Math.floor(Math.random() * list.length)]!, playbackRate: name.startsWith("reload") ? 1 : 0.95 + Math.random() * 0.1 });
+    const src = new AudioBufferSourceNode(ctx, { buffer: list[Math.floor(Math.random() * list.length)]!, playbackRate: name.startsWith("reload") ? 1 : rate * (0.95 + Math.random() * 0.1) });
     const vol = new GainNode(ctx, { gain: g });
     let node: AudioNode = src;
     if (cut) node = node.connect(new BiquadFilterNode(ctx, { type: "lowpass", frequency: cut, Q: 0.3 }));
     if (p) node = node.connect(new StereoPannerNode(ctx, { pan }));
-    node.connect(vol).connect(this.world);
+    node.connect(vol).connect(this.bus[busOf(name)]);
     this.voices++;
     src.onended = () => {
       this.voices--;
@@ -198,9 +218,11 @@ export class Audio {
     const t = ctx.currentTime;
     const out = 1 - s.under;
     const level: Record<Bed, number> = {
-      wind: out * (s.biome === "volcano" ? 0.55 : s.biome === "coast" ? 0.4 : 0.2),
+      wind: out * (s.biome === "volcano" ? 0.55 : s.biome === "coast" ? 0.4 : 0.2) * (0.45 + s.wind * 0.55),
+      rain: Math.max(out * Math.min(1.2, s.rain) ** 0.7 * 0.75, s.under > 0.05 && s.under < 0.95 ? s.rain * 0.12 : 0),
+      night: out * s.night * (1 - Math.min(1, s.rain * 1.6)) * (s.biome === "rainforest" ? 0.6 : s.biome === "coast" ? 0.34 : s.biome === "volcano" ? 0.06 : 0.16),
       sea: out * s.sea * 0.5,
-      jungle: out * (s.biome === "rainforest" ? 0.9 : s.biome === "coast" ? 0.12 : 0),
+      jungle: out * (1 - s.night * 0.55) * (s.biome === "rainforest" ? 0.9 : s.biome === "coast" ? 0.12 : 0),
       city: out * (s.biome === "city" && !s.won ? 0.28 : 0),
       lava: Math.max(out * s.lava, s.under * 0.12) * 0.9,
       cave: s.under * 0.8,
@@ -209,7 +231,7 @@ export class Audio {
     this.world.frequency.setTargetAtTime(s.submerged ? 420 : s.low ? 3200 : 18000, t, 0.12);
     this.echo.gain.setTargetAtTime(s.under * 0.5, t, 0.3);
     this.score?.update({ biome: s.under > 0.5 ? "caves" : s.biome, heat: s.heat, alert: s.alert, won: s.won, night: s.night });
-    if (s.low) {
+    if (s.low && this.levels.heartbeat) {
       this.heartbeat -= dt;
       if (this.heartbeat <= 0) {
         this.heartbeat = 0.85;
@@ -239,7 +261,7 @@ export class Audio {
 
   /** Title screen: just the sea and the slow score. */
   idle(): void {
-    this.update(0.016, { biome: "coast", under: 0, submerged: 0, night: 0, heat: 0, alert: 0, sea: 1, lava: 0, won: false, low: false, engine: null });
+    this.update(0.016, { biome: "coast", under: 0, submerged: 0, night: 0, heat: 0, alert: 0, sea: 1, lava: 0, won: false, low: false, rain: 0, wind: 1, engine: null });
   }
 
   hush(): void {

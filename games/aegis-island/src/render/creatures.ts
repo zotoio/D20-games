@@ -1,0 +1,316 @@
+import * as THREE from "three";
+import type { Genome, Pattern, Plan } from "../world/creatures.ts";
+import { grow, type Carcass } from "./flesh.ts";
+import { patch, shared, type MaterialLibrary } from "./materials.ts";
+
+const CAP = 24;
+/** Built meshes kept ready. Past this, the ones unused for longest are thrown away. */
+const KEEP = 48;
+const PATTERNS: readonly Pattern[] = ["plain", "stripes", "spots", "bands", "saddle", "marbled"];
+const GLOSS: Record<Plan, number> = { beast: 0.86, hopper: 0.6, strider: 0.8, crawler: 0.42, flyer: 0.84, fish: 0.26, serpent: 0.44, jelly: 0.18 };
+
+const POSE = /* glsl */ `
+attribute vec4 aHip; attribute vec4 aKnee; attribute vec4 aSway; attribute float aRole;
+/* phase, stride, wing spread, head pitch */
+attribute vec4 iAnim;
+/* head turn, hit flash, own offset, glow */
+attribute vec4 iMood;
+uniform vec3 uNeck; uniform vec4 uWave;
+vec3 turnX(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c); }
+vec3 turnY(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c); }
+vec3 turnZ(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(p.x * c - p.y * s, p.x * s + p.y * c, p.z); }
+void pose(inout vec3 p, inout vec3 n, float t) {
+  float ph = (iAnim.x + aSway.x) * 6.28318;
+  float st = iAnim.y;
+  float air = iAnim.z;
+  float side = aHip.x < 0.0 ? -1.0 : 1.0;
+  if (aSway.w > 0.5 && aSway.w < 1.5) {
+    float a = -aKnee.w * max(0.0, cos(ph)) * min(1.0, st * 1.4) * (1.0 - air);
+    p = turnX(p - aKnee.xyz, a) + aKnee.xyz; n = turnX(n, a);
+    a = mix(aHip.w * st * sin(ph), -1.25, air);
+    p = turnX(p - aHip.xyz, a) + aHip.xyz; n = turnX(n, a);
+  } else if (aSway.w > 1.5 && aSway.w < 2.5) {
+    float a = side * aHip.w * st * sin(ph);
+    float l = side * 0.3 * min(1.0, st * 1.5) * max(0.0, cos(ph));
+    p = turnZ(turnY(p - aHip.xyz, a), l) + aHip.xyz; n = turnZ(turnY(n, a), l);
+  } else if (aSway.w > 2.5 && aSway.w < 3.5) {
+    float a = side * aKnee.w * (0.55 * sin(ph - 1.0) * st - 0.08) * air;
+    p = turnZ(p - aKnee.xyz, a) + aKnee.xyz; n = turnZ(n, a);
+    p -= aHip.xyz;
+    p.x *= mix(0.62, 1.0, air);
+    float f = 1.0 - air;
+    p = turnX(p, 1.15 * f); n = turnX(n, 1.15 * f);
+    p = turnY(p, -side * 1.38 * f); n = turnY(n, -side * 1.38 * f);
+    a = side * (0.14 + 0.78 * sin(ph) * st) * air;
+    p = turnZ(p, a) + aHip.xyz; n = turnZ(n, a);
+  } else if (aSway.w > 3.5) {
+    float k = sin(ph) * aHip.w;
+    p.xz *= 1.0 + 0.16 * k * clamp(1.5 - p.y / max(aHip.y * 1.6, 0.01), 0.0, 1.0);
+    p.y += aHip.y * 0.12 * k;
+  }
+  if (aSway.y > 0.001) {
+    float a = iAnim.w * aSway.y;
+    float y = iMood.x * aSway.y;
+    p = turnY(turnX(p - uNeck, a), y) + uNeck; n = turnY(turnX(n, a), y);
+  }
+  if (aSway.z > 0.001) {
+    float w = (iAnim.x * uWave.z + iMood.z) * 6.28318 + t * uWave.w - p.z * uWave.y;
+    float amp = uWave.x * aSway.z * (0.45 + 0.55 * min(1.0, st + 0.2));
+    if (aSway.w < 0.5 && uWave.w > 1.45 && uWave.w < 1.55) { w = iMood.z * 6.28318 + t * uWave.w + p.y * uWave.y; p.z += cos(w * 0.8) * amp; }
+    p.x += sin(w) * amp;
+    n.x += 0.0;
+  }
+}`;
+
+const SKIN_PARS = /* glsl */ `
+varying vec3 vRest; varying vec3 vRestN; varying float vRole; varying vec2 vMood;
+uniform vec3 uHide; uniform vec3 uBelly; uniform vec3 uMark; uniform vec3 uHorn; uniform vec3 uGlowCol;
+uniform vec4 uPat; uniform float uShine; uniform float uGloss; uniform sampler2D tNoise;
+float skinMark; float skinGrain; float eyeSpot; float shellSeam;
+vec2 cell2(vec2 p) {
+  vec2 i = floor(p), f = fract(p); float d = 9.0, id = 0.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(float(x), float(y)); vec2 o = vec2(h21(i + g), h21(i + g + 17.3));
+    float r = length(g + o - f); if (r < d) { d = r; id = h21(i + g + 5.1); }
+  }
+  return vec2(d, id);
+}`;
+
+const SKIN_MAP = /* glsl */ `
+{
+  vec3 q = vRest * uPat.y;
+  vec3 rn = normalize(vRestN);
+  vec2 flank = vec2(q.z, q.y + abs(q.x) * 0.7);
+  vec3 cloud = texture2D(tNoise, flank * 0.16).rgb;
+  skinGrain = texture2D(tNoise, vec2(vRest.z * 0.9, vRest.y + vRest.x) * uPat.w * 0.8).g;
+  float kind = uPat.x;
+  float m = 0.0;
+  if (kind > 0.5 && kind < 1.5) m = smoothstep(0.1, 0.42, sin(q.z * 7.0 + (cloud.r - 0.5) * 7.0 + q.y * 1.4));
+  else if (kind < 2.5 && kind > 1.5) { vec2 c = cell2(flank * 2.3); m = smoothstep(0.42, 0.32, c.x + (cloud.g - 0.5) * 0.3) * step(0.28, c.y); }
+  else if (kind < 3.5 && kind > 2.5) m = smoothstep(0.05, 0.3, sin(q.z * 3.3 + (cloud.r - 0.5) * 1.6));
+  else if (kind < 4.5 && kind > 3.5) m = smoothstep(0.05, 0.4, rn.y + (cloud.r - 0.5) * 1.1);
+  else if (kind > 4.5) m = smoothstep(0.47, 0.56, cloud.r * 0.65 + cloud.b * 0.35);
+  m *= uPat.z;
+  float under = smoothstep(-0.1, -0.75, rn.y + (cloud.g - 0.5) * 0.5);
+  float role = vRole;
+  vec3 col = mix(uHide, uBelly, under * 0.85);
+  col = mix(col, uMark, m * (1.0 - under * 0.7));
+  skinMark = m * (1.0 - under * 0.7);
+  if (role <= 1.0) { col = mix(col, uMark, role); skinMark = max(skinMark, role * 0.8); }
+  col *= 0.72 + skinGrain * 0.56;
+  eyeSpot = 0.0; shellSeam = 0.0;
+  if (role > 1.5 && role < 2.5) { col = uHorn * (0.62 + 0.5 * skinGrain) * (0.86 + 0.14 * sin(length(vRest) * 90.0)); skinMark = 0.0; }
+  else if (role > 2.5 && role < 3.5) { col = vec3(0.012, 0.01, 0.012); eyeSpot = 1.0; skinMark = 0.0; }
+  else if (role > 3.5 && role < 4.5) { col = uGlowCol * 0.5; skinMark = 2.0; }
+  else if (role > 4.5 && role < 5.5) { col = mix(uHide, uMark, 0.3) * (0.7 + skinGrain * 0.5); }
+  else if (role > 5.5) {
+    vec2 c = cell2(vec2(vRest.z, vRest.x) * uPat.w * 0.42);
+    float e = 1.0 - c.x;
+    shellSeam = smoothstep(0.28, 0.12, e);
+    col = mix(uHide * 0.75, uMark, 0.25 + 0.6 * m) * (0.7 + 0.5 * e) * (0.8 + skinGrain * 0.4);
+    col *= 1.0 - shellSeam * 0.6; skinMark = shellSeam;
+  }
+  diffuseColor.rgb = col;
+}`;
+
+interface Herd {
+  mesh: THREE.InstancedMesh;
+  material: THREE.MeshStandardMaterial;
+  depth: THREE.MeshDepthMaterial | null;
+  body: Carcass;
+  anim: THREE.InstancedBufferAttribute;
+  mood: THREE.InstancedBufferAttribute;
+  n: number;
+  idle: number;
+}
+
+export interface Pose {
+  phase: number;
+  stride: number;
+  spread: number;
+  pitch: number;
+  turn: number;
+  flash: number;
+  offset: number;
+  glow: number;
+}
+
+/** Draws every creature. Each variant is one instanced mesh, and all limb motion happens in the vertex shader. */
+export class CreatureMeshes {
+  readonly group = new THREE.Group();
+  /** Multiplies glowing markings. */
+  shine = 1;
+  private readonly herds = new Map<string, Herd>();
+  private readonly lib: MaterialLibrary;
+  private readonly shadows: boolean;
+
+  constructor(lib: MaterialLibrary, shadows: boolean) {
+    this.lib = lib;
+    this.shadows = shadows;
+  }
+
+  get built(): number {
+    return this.herds.size;
+  }
+
+  body(g: Genome): Carcass {
+    return this.herd(g).body;
+  }
+
+  private herd(g: Genome): Herd {
+    // Strength and size settings change the genome without changing its key, so both are part of the cache name.
+    const key = `${g.key}:${g.name}:${g.scale.toFixed(3)}`;
+    let h = this.herds.get(key);
+    if (h) return h;
+    const body = grow(g);
+    const uniforms = {
+      uNeck: { value: new THREE.Vector3(...body.neck) },
+      uWave: { value: new THREE.Vector4(...body.wave) },
+      uHide: { value: new THREE.Color(g.hide) },
+      uBelly: { value: new THREE.Color(g.belly) },
+      uMark: { value: new THREE.Color(g.mark) },
+      uHorn: { value: new THREE.Color(g.horn) },
+      uGlowCol: { value: new THREE.Color(g.glow) },
+      uPat: { value: new THREE.Vector4(PATTERNS.indexOf(g.pattern), (g.patternScale * 1.15) / Math.max(0.12, body.length * 0.5), g.patternStrength, 2.4 / Math.max(0.1, body.radius)) },
+      uShine: { value: 0 },
+      uGloss: { value: GLOSS[g.species.plan] },
+      tNoise: { value: this.lib.noise },
+    };
+    const material = patch(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide, transparent: g.species.plan === "jelly", opacity: g.species.plan === "jelly" ? 0.8 : 1 }), "creature", (s) => {
+      Object.assign(s.uniforms, uniforms);
+      s.vertexShader = s.vertexShader
+        .replace("#include <common>", `#include <common>\n${POSE}\nvarying vec3 vRest; varying vec3 vRestN; varying float vRole; varying vec2 vMood;`)
+        .replace("#include <beginnormal_vertex>", "vec3 objectNormal = normal;\nvec3 posed = position;\npose(posed, objectNormal, uTime);\nvRest = position; vRestN = normal; vRole = aRole; vMood = vec2(iMood.y, iMood.w);")
+        .replace("#include <begin_vertex>", "vec3 transformed = posed;");
+      s.fragmentShader = s.fragmentShader
+        .replace("#include <common>", `#include <common>\n${SKIN_PARS}`)
+        .replace("#include <map_fragment>", SKIN_MAP)
+        .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(uGloss + (skinGrain - 0.5) * 0.4, 0.1, 1.0);\nif (eyeSpot > 0.5) roughnessFactor = 0.07;\nelse if (vRole > 5.5) roughnessFactor = 0.34 + shellSeam * 0.4;\nroughnessFactor = mix(roughnessFactor, roughnessFactor * 0.55, uWet);")
+        .replace("#include <normal_fragment_maps>", "normal = normalize(normal + (viewMatrix * vec4(texture2D(tNoise, vec2(vRest.z, vRest.y + vRest.x) * uPat.w * 1.7).rgb - 0.5, 0.0)).xyz * 0.35 * (1.0 - eyeSpot));")
+        .replace(
+          "#include <emissivemap_fragment>",
+          `totalEmissiveRadiance += uGlowCol * skinMark * uShine * vMood.y * mix(0.3, 1.5, max(uNight, uUnder)) * (0.8 + 0.2 * sin(uTime * 1.7 + vRest.z * 6.0));
+           totalEmissiveRadiance += vec3(1.0, 0.72, 0.55) * vMood.x * 0.9;`,
+        );
+    });
+    material.userData.uShine = uniforms.uShine;
+    material.userData.base = g.shine;
+    const mesh = new THREE.InstancedMesh(body.geometry, material, CAP);
+    const anim = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4).setUsage(THREE.DynamicDrawUsage);
+    const mood = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4).setUsage(THREE.DynamicDrawUsage);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    body.geometry.setAttribute("iAnim", anim);
+    body.geometry.setAttribute("iMood", mood);
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    mesh.receiveShadow = true;
+    let depth: THREE.MeshDepthMaterial | null = null;
+    if (this.shadows && g.species.plan !== "jelly") {
+      mesh.castShadow = true;
+      depth = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
+      depth.onBeforeCompile = (s) => {
+        Object.assign(s.uniforms, { uNeck: uniforms.uNeck, uWave: uniforms.uWave, uTime: shared.uTime });
+        s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nuniform float uTime;\n${POSE}`).replace("#include <begin_vertex>", "vec3 transformed = position; vec3 dn = vec3(0.0, 1.0, 0.0); pose(transformed, dn, uTime);");
+      };
+      depth.customProgramCacheKey = () => "creature-depth";
+      mesh.customDepthMaterial = depth;
+    }
+    this.group.add(mesh);
+    h = { mesh, material, depth, body, anim, mood, n: 0, idle: 0 };
+    this.herds.set(key, h);
+    return h;
+  }
+
+  begin(): void {
+    for (const h of this.herds.values()) h.n = 0;
+  }
+
+  draw(g: Genome, m: THREE.Matrix4, p: Pose): void {
+    const h = this.herd(g);
+    if (h.n >= CAP) return;
+    h.mesh.setMatrixAt(h.n, m);
+    h.anim.setXYZW(h.n, p.phase, p.stride, p.spread, p.pitch);
+    h.mood.setXYZW(h.n, p.turn, p.flash, p.offset, p.glow);
+    h.n++;
+  }
+
+  end(dt: number): void {
+    for (const h of this.herds.values()) {
+      h.mesh.count = h.n;
+      h.mesh.visible = h.n > 0;
+      h.idle = h.n ? 0 : h.idle + dt;
+      (h.material.userData.uShine as { value: number }).value = (h.material.userData.base as number) * this.shine;
+      if (!h.n) continue;
+      h.mesh.instanceMatrix.needsUpdate = h.anim.needsUpdate = h.mood.needsUpdate = true;
+    }
+    if (this.herds.size <= KEEP) return;
+    const spare = [...this.herds].filter(([, h]) => h.idle > 6).sort((a, b) => b[1].idle - a[1].idle);
+    for (const [k, h] of spare.slice(0, this.herds.size - KEEP)) this.drop(k, h);
+  }
+
+  private drop(key: string, h: Herd): void {
+    this.group.remove(h.mesh);
+    h.mesh.geometry.dispose();
+    h.mesh.dispose();
+    h.material.dispose();
+    h.depth?.dispose();
+    this.herds.delete(key);
+  }
+
+  /** Photographs one variant for the field guide. Returns a canvas with a clear background. */
+  portrait(renderer: THREE.WebGLRenderer, g: Genome, w: number, h: number, environment: THREE.Texture | null): HTMLCanvasElement {
+    const solo = new CreatureMeshes(this.lib, false);
+    solo.shine = 0.8;
+    const b = solo.body(g);
+    const fly = g.species.plan === "flyer";
+    solo.begin();
+    solo.draw(g, new THREE.Matrix4(), { phase: 0.13, stride: fly ? 0.3 : 0.55, spread: fly ? 1 : 0, pitch: 0, turn: 0.35, flash: 0, offset: 0.2, glow: 1 });
+    solo.end(0);
+    const scene = new THREE.Scene();
+    const key = new THREE.DirectionalLight(0xffeedd, 3.2);
+    key.position.set(-2, 3, -2.4);
+    const rim = new THREE.DirectionalLight(0x9fd8e0, 2.2);
+    rim.position.set(2.4, 1.2, 2);
+    scene.add(solo.group, key, rim, new THREE.HemisphereLight(0xcfe0e4, 0x4a4238, 1.1));
+    scene.environment = environment;
+    scene.environmentIntensity = 0.35;
+    const box = new THREE.Box3().setFromBufferAttribute(b.geometry.getAttribute("position") as THREE.BufferAttribute);
+    const size = box.getSize(new THREE.Vector3());
+    const mid = box.getCenter(new THREE.Vector3());
+    const cam = new THREE.PerspectiveCamera(24, w / h, 0.05, 60);
+    const wide = Math.max(size.y * 1.15, (Math.hypot(size.x * 0.8, size.z * 0.72) * h) / w);
+    const d = wide / 2 / Math.tan((12 * Math.PI) / 180) + Math.max(size.x, size.z) * 0.3;
+    cam.position.set(mid.x - d * 0.74, mid.y + d * 0.26, mid.z - d * 0.62);
+    cam.lookAt(mid);
+    const scale = 2;
+    const target = new THREE.WebGLRenderTarget(w * scale, h * scale, { samples: 0 });
+    target.texture.colorSpace = THREE.SRGBColorSpace;
+    const color = renderer.getClearColor(new THREE.Color());
+    const alpha = renderer.getClearAlpha();
+    const auto = renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.setRenderTarget(target);
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear();
+    renderer.render(scene, cam);
+    const px = new Uint8Array(w * h * scale * scale * 4);
+    renderer.readRenderTargetPixels(target, 0, 0, w * scale, h * scale, px);
+    renderer.setRenderTarget(null);
+    renderer.setClearColor(color, alpha);
+    renderer.shadowMap.autoUpdate = auto;
+    const c = document.createElement("canvas");
+    [c.width, c.height] = [w * scale, h * scale];
+    const img = new ImageData(c.width, c.height);
+    for (let y = 0; y < c.height; y++) img.data.set(px.subarray(y * c.width * 4, (y + 1) * c.width * 4), (c.height - 1 - y) * c.width * 4);
+    c.getContext("2d")!.putImageData(img, 0, 0);
+    target.dispose();
+    key.dispose();
+    rim.dispose();
+    solo.dispose();
+    return c;
+  }
+
+  dispose(): void {
+    for (const [k, h] of [...this.herds]) this.drop(k, h);
+  }
+}

@@ -86,7 +86,7 @@ export class WeaponView {
 
   reload(): void {
     const a = this.inv.ammo[this.current];
-    if (this.reloading > 0 || this.pending || a.mag >= this.def.mag || a.reserve <= 0) return;
+    if (this.reloading > 0 || this.pending || a.mag >= this.def.mag || (a.reserve <= 0 && !this.combat.rules.infiniteAmmo)) return;
     this.reloading = this.def.reload;
     this.ev.sound(`reload-${this.current}`, null);
   }
@@ -120,9 +120,10 @@ export class WeaponView {
       if (this.reloading <= 0) {
         this.reloading = 0;
         const a = this.inv.ammo[this.current];
-        const n = Math.min(d.mag - a.mag, a.reserve);
+        const free = this.combat.rules.infiniteAmmo;
+        const n = free ? d.mag - a.mag : Math.min(d.mag - a.mag, a.reserve);
         a.mag += n;
-        a.reserve -= n;
+        if (!free) a.reserve -= n;
       }
     }
     const move = clamp(p.speed / 8, 0, 1) * 0.012 + (p.grounded ? 0 : 0.014) - (p.crouching ? 0.003 : 0);
@@ -135,8 +136,10 @@ export class WeaponView {
         this.fire(d);
       } else {
         this.cooldown = 0.25;
-        this.ev.sound("empty", null);
-        if (a.reserve > 0) this.reload();
+        if (!this.triggerHeld || this.combat.rules.autoReload) this.ev.sound("empty", null);
+        if (a.reserve > 0 || this.combat.rules.infiniteAmmo) {
+          if (this.combat.rules.autoReload) this.reload();
+        }
         else this.ev.empty();
       }
     }
@@ -149,7 +152,7 @@ export class WeaponView {
     const o = cam.position;
     const m = this.muzzle();
     const dir = new THREE.Vector3();
-    const dmg = d.damage * damageScale(this.inv.upgrades[d.id]);
+    const dmg = d.damage * damageScale(this.inv.upgrades[d.id]) * this.combat.rules.playerDamage;
     const own = (t: Target) => t === (this.player as Target);
     let end: P3 = o;
     for (let i = 0; i < d.pellets; i++) {
@@ -182,7 +185,7 @@ export class WeaponView {
     cam.getWorldDirection(dir);
     this.stage.fx.muzzle(m, dir, d.id === "rifle" ? 0.7 : 1.2, d.id === "rail" ? 0x8ff5ee : 0xffb060);
     this.stage.viewKick(d.id === "rifle" ? 2.2 : 5);
-    const k = d.recoil * lerp(1, 0.62, this.aim) * (this.player.crouching ? 0.75 : 1);
+    const k = d.recoil * lerp(1, 0.62, this.aim) * (this.player.crouching ? 0.75 : 1) * this.combat.rules.recoil;
     this.recoilPitch += k;
     this.recoilYaw += (Math.random() - 0.5) * k * 0.8;
     this.bloom = Math.min(0.03, this.bloom + d.recoil * 0.35);
@@ -208,7 +211,7 @@ export class WeaponView {
     this.bob = damp(this.bob, p.grounded ? clamp(p.speed / 6, 0, 1.4) : 0, 8, dt);
     this.sprint = damp(this.sprint, p.sprinting && p.speed > 5 && this.reloading <= 0 ? 1 : 0, 9, dt);
     const a = this.aim;
-    const free = 1 - a * 0.88;
+    const free = (1 - a * 0.88) * this.combat.rules.weaponSway;
     const phase = p.stride * Math.PI;
     const hip = HIP[this.current];
     const ads = rig.joints.ads!.position;
@@ -235,7 +238,7 @@ export class WeaponView {
   }
 
   get zoom(): number {
-    return lerp(1, this.def.zoom, this.aim);
+    return lerp(1, 1 + (this.def.zoom - 1) * this.combat.rules.aimZoom, this.aim);
   }
 
   dispose(): void {

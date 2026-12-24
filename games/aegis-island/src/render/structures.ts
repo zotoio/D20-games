@@ -36,14 +36,14 @@ const HAZARD = /* glsl */ `
   diffuseColor.rgb = mix(vec3(0.03), vec3(0.72, 0.36, 0.05), st) * (0.55 + 0.6 * triAlb.a);
 }`;
 
-function glowMaterial(color: number, strength: number, key: string, pulse: number): THREE.MeshBasicMaterial {
+function glowMaterial(color: number, strength: number, key: string, pulse: number, mains = false): THREE.MeshBasicMaterial {
   const mat = new THREE.MeshBasicMaterial({ color });
   mat.color.multiplyScalar(strength);
   return patch(mat, `glow-${key}`, (s) => {
     s.fragmentShader = s.fragmentShader.replace(
       "#include <map_fragment>",
       `float gl = 1.0 - ${pulse.toFixed(2)} * (0.5 + 0.5 * sin(uTime * 1.9 + vWPos.x * 0.11 + vWPos.y * 0.3 + vWPos.z * 0.09));
-       diffuseColor.rgb *= gl * mix(0.62, 1.0, uNight + uUnder);`,
+       diffuseColor.rgb *= gl * mix(0.62, 1.0, uNight + uUnder)${mains ? " * mains()" : ""};`,
     );
   });
 }
@@ -67,14 +67,14 @@ export class Structures {
         color: FACADE,
         rough: "roughnessFactor = mix(roughnessFactor, 0.06 + 0.1 * triAlb.a, facadeGlass);",
         metal: "metalnessFactor = facadeGlass * 0.35;",
-        emissive: "totalEmissiveRadiance += facadeCol * facadeLit * mix(0.28, 1.7, uNight);",
+        emissive: "totalEmissiveRadiance += facadeCol * facadeLit * mix(0.28, 1.7, uNight) * mains();",
       }),
       metal: triplanar(std(), "metal", { pair: metal, tile: 0.34, boxWear: 0.8, rough: "roughnessFactor = clamp(roughnessFactor + 0.1, 0.0, 1.0);", metal: "metalnessFactor *= 0.6;" }),
       stone: triplanar(std(), "stone", { pair: lib.pair("stone"), tile: 0.22, boxWear: 0.35, bump: 1.3, metal: "metalnessFactor = 0.0;" }),
       hazard: triplanar(std(), "hazard", { pair: metal, tile: 0.4, boxWear: 0.7, color: HAZARD, metal: "metalnessFactor = 0.1;" }),
       canvas: triplanar(std(), "canvas", { pair: lib.pair("sand"), tile: 0.9, bump: 0.35, boxWear: 0.2, color: "diffuseColor.rgb *= 1.5;", metal: "metalnessFactor = 0.0;" }),
       glow: glowMaterial(PAL.aegis, 3.4, "aegis", 0.35),
-      glowWarm: glowMaterial(0xffb066, 3.2, "warm", 0.06),
+      glowWarm: glowMaterial(0xffb066, 3.2, "warm", 0.06, true),
       glowCool: glowMaterial(PAL.human, 2.4, "cool", 0.15),
     };
     this.materials.push(...Object.values(mats));

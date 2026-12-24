@@ -88,6 +88,7 @@ export class Enemy implements Target {
   vz = 0;
   yaw: number;
   hp: number;
+  readonly maxHp: number;
   state: AiState = "patrol";
   stateTime = 0;
   target: Target | null = null;
@@ -135,7 +136,7 @@ export class Enemy implements Target {
     this.r = this.def.r;
     this.h = this.def.h;
     this.headY = this.def.head;
-    this.hp = this.def.hp;
+    this.hp = this.maxHp = this.def.hp * combat.rules.enemyHealth;
     this.home = { x: o.x, y: o.y, z: o.z };
     this.homeRadius = o.radius;
     this.seed = o.slot * 7.31 + o.x * 0.17 + o.z * 0.11;
@@ -177,7 +178,7 @@ export class Enemy implements Target {
       if (!this.target || !this.target.alive) this.target = by;
       if (this.state === "patrol" || this.state === "suspicious" || this.state === "search") this.enter("chase");
     }
-    const armour = this.type === "mech" ? this.hp / this.def.hp : 1;
+    const armour = this.type === "mech" ? this.hp / this.maxHp : 1;
     if (this.type === "mech" && armour < this.plates / 3 && this.plates > 0) {
       this.plates--;
       this.stage.fx.burst({ x: this.x, y: this.y + 2.4, z: this.z }, 6, [0xd9d4c6, 0x9c2f1c], 5);
@@ -203,7 +204,7 @@ export class Enemy implements Target {
   follow(x: number, y: number, z: number, yaw: number, hp: number, state: AiState): void {
     const far = Math.hypot(x - this.x, z - this.z) > 14;
     Object.assign(this.mirror, { x, y, z, yaw });
-    this.hp = hp * this.def.hp;
+    this.hp = hp * this.maxHp;
     this.state = state;
     if (far) Object.assign(this, { x, y, z, yaw });
   }
@@ -244,7 +245,7 @@ export class Enemy implements Target {
 
   private sense(dt: number, alert: number): void {
     const d = this.def;
-    const sight = d.sight * (1 + alert * 0.09) * (this.stage.sky.night > 0.5 ? 0.8 : 1);
+    const sight = d.sight * (1 + alert * 0.09) * (this.stage.sky.night > 0.5 ? 0.8 : 1) * this.combat.rules.enemySight * this.combat.sight;
     let best: Target | null = null;
     let bestScore = 0;
     for (const t of this.combat.targets) {
@@ -281,7 +282,7 @@ export class Enemy implements Target {
     for (const n of this.combat.noises) {
       if (n.team === "aegis") continue;
       const dist = Math.hypot(n.x - this.x, n.z - this.z);
-      if (dist > n.r * this.def.hearing) continue;
+      if (dist > n.r * this.def.hearing * this.combat.rules.enemyHearing) continue;
       if (this.sinceSeen > 0.5) this.memory = { x: n.x + Math.sin(this.seed + this.stateTime) * dist * 0.12, y: this.y, z: n.z + Math.cos(this.seed + this.stateTime) * dist * 0.12 };
       this.awareness = Math.max(this.awareness, dist < n.r * 0.35 ? 0.85 : 0.6);
     }
@@ -320,7 +321,8 @@ export class Enemy implements Target {
   }
 
   /** Steers toward a point, sliding around whatever is in the way. */
-  drive(x: number, z: number, speed: number, dt: number, turn = true): void {
+  drive(x: number, z: number, pace: number, dt: number, turn = true): void {
+    const speed = pace * this.combat.rules.enemySpeed;
     let dx = x - this.x;
     let dz = z - this.z;
     const l = Math.hypot(dx, dz);
@@ -486,7 +488,7 @@ export class Enemy implements Target {
   private pounce(): void {
     const t = this.target!;
     const d = Math.max(1, this.dist(t));
-    const v = clamp(d * 1.9, 9, 17);
+    const v = clamp(d * 1.9, 9, 17) * lerp(1, this.combat.rules.enemySpeed, 0.5);
     this.vx = ((t.x + t.vx * 0.3 - this.x) / d) * v;
     this.vz = ((t.z + t.vz * 0.3 - this.z) / d) * v;
     this.vy = 4.4;
@@ -499,7 +501,7 @@ export class Enemy implements Target {
     if (this.type === "stalker") {
       this.leap -= dt;
       if (t && this.leap > 0 && this.dist(t) < 1.9 + t.r * 0.5 && Math.abs(t.y - this.y) < 2.4) {
-        t.hit(24, this, "melee", { x: t.x, y: t.y + 1, z: t.z });
+        t.hit(24 * this.combat.rules.enemyDamage, this, "melee", { x: t.x, y: t.y + 1, z: t.z });
         this.stage.fx.impact({ x: t.x, y: t.y + 1.1, z: t.z }, { x: 0, y: 1, z: 0 }, "metal", 1);
         this.ev.sound("slash", this);
         this.vx *= -0.35;
@@ -517,21 +519,22 @@ export class Enemy implements Target {
       return;
     }
     this.burstClock = this.type === "mech" ? 0.085 : 0.13;
+    const aim = this.combat.rules.enemyAim;
     if (t) {
-      const k = 0.24;
+      const k = clamp01(0.24 * aim);
       this.lockPoint.x += (t.x - this.lockPoint.x) * k;
       this.lockPoint.y += (t.y + t.h * 0.6 - this.lockPoint.y) * k;
       this.lockPoint.z += (t.z - this.lockPoint.z) * k;
     }
     const m = this.muzzle();
-    const err = this.type === "mech" ? 0.03 : 0.022;
+    const err = (this.type === "mech" ? 0.03 : 0.022) / aim;
     const d = new THREE.Vector3(this.lockPoint.x - m.x, this.lockPoint.y - m.y, this.lockPoint.z - m.z).normalize();
     d.x += (Math.random() - 0.5) * err * 2;
     d.y += (Math.random() - 0.5) * err;
     d.z += (Math.random() - 0.5) * err * 2;
     d.normalize();
     const speed = this.type === "mech" ? 78 : 46;
-    this.combat.launch({ x: m.x, y: m.y, z: m.z, vx: d.x * speed, vy: d.y * speed, vz: d.z * speed, gravity: 0, size: this.type === "mech" ? 0.13 : 0.15, color: 0xff4b2b, dmg: this.type === "mech" ? 8 : 7, splash: 0, by: this, team: "aegis", kind: "plasma" });
+    this.combat.launch({ x: m.x, y: m.y, z: m.z, vx: d.x * speed, vy: d.y * speed, vz: d.z * speed, gravity: 0, size: this.type === "mech" ? 0.13 : 0.15, color: 0xff4b2b, dmg: (this.type === "mech" ? 8 : 7) * this.combat.rules.enemyDamage, splash: 0, by: this, team: "aegis", kind: "plasma" });
     this.stage.fx.muzzle(m, d, this.type === "mech" ? 1.1 : 0.7, 0xff5a36);
     this.ev.sound(`fire-${this.type}`, m);
     this.ev.bolt(m, { x: m.x + d.x * 60, y: m.y + d.y * 60, z: m.z + d.z * 60 });
@@ -598,7 +601,7 @@ export class Enemy implements Target {
         this.z += (dz / d) * (min - d) * 0.2;
       }
     }
-    if (this.hp < this.def.hp * 0.45) {
+    if (this.hp < this.maxHp * 0.45) {
       this.smoke -= dt;
       if (this.smoke <= 0) {
         this.smoke = 0.12;

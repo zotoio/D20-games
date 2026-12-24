@@ -4,6 +4,7 @@ import { terrainNormal } from "../world/sample.ts";
 import { CELL, GRID, HALF, LAVA_LEVEL, SEA_LEVEL, type World } from "../world/types.ts";
 import type { DamageKind } from "./defs.ts";
 import type { P3, Target } from "./combat.ts";
+import type { Settings } from "./settings.ts";
 
 export interface MoveInput {
   x: number;
@@ -20,7 +21,6 @@ const WALK = 5.1;
 const SPRINT = 8.4;
 const CROUCH = 2.7;
 const AIM = 3.1;
-const SHIELD_DELAY = 5;
 
 /** The local player: movement, vitals, and the target other fighters shoot at. */
 export class Player implements Target {
@@ -39,6 +39,7 @@ export class Player implements Target {
   h = 1.8;
   yaw = 0;
   pitch = 0;
+  rules!: Settings;
   hp = 100;
   shield = 50;
   maxShield = 100;
@@ -90,7 +91,9 @@ export class Player implements Target {
   }
 
   damage(dmg: number, by: Target | null, kind: DamageKind, at: P3 | null): void {
-    if (!this.alive || this.invulnerable > 0 || dmg <= 0) return;
+    const r = this.rules;
+    dmg *= kind === "fall" ? r.fallDamage : kind === "lava" ? r.lavaDamage : r.damageTaken;
+    if (!this.alive || this.invulnerable > 0 || r.godMode || dmg <= 0) return;
     this.sinceHit = 0;
     const absorbed = kind === "fall" || kind === "lava" ? 0 : Math.min(this.shield, dmg);
     this.shield -= absorbed;
@@ -98,15 +101,23 @@ export class Player implements Target {
     this.onDamage(dmg, by, kind, at);
   }
 
+  /** Shield recharge, stims and health regeneration, on foot or in a seat. */
+  recover(dt: number): void {
+    const r = this.rules;
+    if (this.sinceHit > r.shieldDelay) {
+      if (this.shield < 50) this.shield = Math.min(50, this.shield + r.shieldRate * dt);
+      if (r.healthRegen > 0 && this.hp < 100) this.hp = Math.min(100, this.hp + r.healthRegen * dt);
+    }
+    if (this.healing <= 0) return;
+    const k = Math.min(this.healing, 30 * dt);
+    this.healing -= k;
+    this.hp = Math.min(100, this.hp + k);
+  }
+
   step(dt: number, i: MoveInput): void {
     this.sinceHit += dt;
     this.invulnerable = Math.max(0, this.invulnerable - dt);
-    if (this.sinceHit > SHIELD_DELAY && this.shield < 50) this.shield = Math.min(50, this.shield + 14 * dt);
-    if (this.healing > 0) {
-      const k = Math.min(this.healing, 30 * dt);
-      this.healing -= k;
-      this.hp = Math.min(100, this.hp + k);
-    }
+    this.recover(dt);
 
     const depth = this.col.inCave(this.x, this.y + 0.5, this.z) ? 0 : SEA_LEVEL - this.y;
     const wasSwimming = this.swimming;
@@ -126,6 +137,8 @@ export class Player implements Target {
     let max = this.crouching ? CROUCH : i.aim ? AIM : this.sprinting ? SPRINT : WALK;
     if (this.swimming) max = i.sprint ? 4.4 : 3.2;
     else if (depth > 0.4) max *= lerp(1, 0.55, clamp01(depth / 1.2));
+    max *= this.rules.moveSpeed;
+    const spring = Math.sqrt(this.rules.jumpPower);
     const sin = Math.sin(this.yaw);
     const cos = Math.cos(this.yaw);
     const wx = (mx * cos + mz * sin) * max;
@@ -143,16 +156,16 @@ export class Player implements Target {
       this.fallTop = this.y;
     } else {
       if (this.buffer > 0 && this.coyote > 0) {
-        this.vy = 6.7;
+        this.vy = 6.7 * spring;
         this.grounded = false;
         this.coyote = this.buffer = 0;
         this.jumps = 1;
         this.onEvent("jump", 1);
-      } else if (this.buffer > 0 && !this.grounded && this.jumps < 2) {
-        this.vy = 7.2;
+      } else if (this.buffer > 0 && !this.grounded && Math.max(1, this.jumps) <= this.rules.airJumps) {
+        this.vy = 7.2 * spring;
         this.vx += (wx - this.vx) * 0.55;
         this.vz += (wz - this.vz) * 0.55;
-        this.jumps = 2;
+        this.jumps = Math.max(1, this.jumps) + 1;
         this.buffer = 0;
         this.fallTop = this.y;
         this.onEvent("jet", 1);

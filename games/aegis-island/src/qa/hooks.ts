@@ -1,6 +1,9 @@
 import type { App } from "../app.ts";
 import type { Action } from "../game/input.ts";
 import type { SaveData } from "../game/save.ts";
+import type { Settings } from "../game/settings.ts";
+import { SPECIES_BY_ID, speciesOf } from "../world/creatures.ts";
+import { BIOMES, type BiomeId } from "../world/types.ts";
 
 /** Automation surface for scripts/qa.mjs. Loaded only in development or with ?qa=1. */
 export function installHooks(app: App): void {
@@ -27,6 +30,21 @@ export function installHooks(app: App): void {
       if (s.time !== undefined) g.stage.sky.time = s.time;
       if (s.god) p.invulnerable = 1e6;
     },
+    /** Changes settings the way the settings screen does. */
+    settings(patch: Partial<Settings>) {
+      app.change({ ...app.settings(), ...patch }, true);
+      return app.settings();
+    },
+    speciesIds: Object.fromEntries(BIOMES.map((b) => [b, speciesOf(b).map((s) => s.id)])) as Record<BiomeId, string[]>,
+    /** Puts animals in the world at a point. Returns how many arrived. */
+    spawn(species: string, x: number, z: number, count = 1, variant?: number) {
+      const g = game();
+      const s = SPECIES_BY_ID.get(species)!;
+      const c = g.stage.collision;
+      const cave = s.habitat === "cave" || s.habitat === "caveAir";
+      return g.wildlife.introduce(s, { x, y: c.groundAt(x, z, cave ? g.player.y + 2 : 1e4, 0), z }, count, variant);
+    },
+    creatures: () => game().wildlife.list.map((c) => ({ species: c.species.id, key: c.genome.key, name: c.genome.name, mood: c.mood, x: c.x, y: c.y, z: c.z, h: c.h, hp: c.hp, alive: c.alive })),
     hold(a: Action, on: boolean) {
       app.input.simulate(a, on);
     },
@@ -54,9 +72,11 @@ export function installHooks(app: App): void {
         triangles: i.render.triangles,
         pointerLocked: app.input.locked,
         audio: app.audio.running,
+        sky: app.stage && { time: app.stage.sky.time, day: app.stage.sky.day, night: app.stage.sky.night, phase: app.stage.sky.phase, kind: app.stage.climate.kind, wet: app.stage.climate.wet, ...app.stage.climate.now },
         game: g && {
           x: g.player.x, y: g.player.y, z: g.player.z, yaw: g.player.yaw, hp: g.player.hp, shield: g.player.shield, alive: g.player.alive, biome: g.biome, under: g.stage.under,
           riding: g.riding?.id ?? null, speed: g.riding?.speed ?? g.player.speed, enemies: g.enemies.map((e) => [e.id, e.state, Math.round(e.hp)]), bots: g.bots.filter((b) => b.alive).length, alert: g.story.alert, relays: [...g.story.relays], prompt: g.prompt?.text ?? null, objective: g.objective().title,
+          creatures: g.wildlife.list.length, watching: g.watching?.genome.key ?? null, guide: [...g.guide], carry: g.combat.carry, sight: g.combat.sight, grip: g.combat.grip,
           net: g.net && { state: g.net.client.state, remotes: [...g.net.remotes.values()].map((r) => ({ name: r.name, x: r.x, y: r.y, z: r.z, alive: r.alive, riding: r.vehicle?.id ?? null })), mirrors: g.net.mirrors.size },
         },
       };

@@ -153,13 +153,33 @@ const TERRAIN_MAP = /* glsl */ `
   diffuseColor.rgb *= 1.0 - 0.3 * paved * smoothstep(0.55, 0.75, mid.g);
   det.b = mix(det.b, 0.32, paved * smoothstep(0.62, 0.72, big.g + mid.r * 0.2) * 0.8);
 
+  // Rain darkens the ground, then pools in the flat hollows.
+  float flat1 = smoothstep(0.972, 0.996, gn.y);
+  float dip = big.g * 0.55 + mid.r * 0.35 + (0.5 - alb.a) * 0.3;
+  float pool = uWet * flat1 * smoothstep(0.66 - uWet * 0.2, 0.74 - uWet * 0.2, dip + paved * 0.06) * (1.0 - wet);
+  float soak = uWet * (1.0 - wet) * (1.0 - sb.r);
+  diffuseColor.rgb *= mix(1.0, 0.66, soak);
+  det.b = mix(det.b, det.b * 0.62, soak);
+  pool *= 1.0 - smoothstep(0.1, 0.4, sb.r);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.45 + vec3(0.004, 0.006, 0.006), pool);
+  det.b = mix(det.b, 0.045, pool);
+  det.xy = mix(det.xy, vec2(0.5), pool);
+  if (pool > 0.05 && uRain > 0.02 && dist < 30.0) {
+    vec2 rp = p * 2.6; vec2 rc = floor(rp);
+    float phase = h21(rc); float beat = uTime * 1.6 + phase * 7.0;
+    vec2 off = rp - rc - 0.5 - (vec2(h21(rc + floor(beat)), h21(rc.yx + floor(beat) + 3.0)) - 0.5) * 0.5;
+    float rd = length(off); float rt = fract(beat);
+    float ring = sin((rd - rt * 0.5) * 46.0) * smoothstep(0.09, 0.0, abs(rd - rt * 0.45)) * (1.0 - rt);
+    det.xy += off / max(rd, 0.02) * ring * 0.22 * min(1.0, uRain) * pool * (1.0 - dist / 30.0);
+  }
+
   terLava = sb.r * (1.0 - road);
   float crust = texture2D(tNoise, p * 0.052 + vec2(uTime * 0.004, uTime * 0.0026)).g * 0.62 + texture2D(tNoise, p * 0.19 - uTime * 0.003).b * 0.38;
   terLava *= smoothstep(0.66, 0.34, crust + (0.5 - terLava) * 0.5);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.02), min(1.0, sb.r * 1.6) * (1.0 - road));
 
   float nf = 1.0 / (1.0 + dist * 0.012);
-  terN = normalize(gn + vec3(det.x - 0.5, 0.0, det.y - 0.5) * 2.0 * nf);
+  terN = normalize(mix(gn, vec3(0.0, 1.0, 0.0), pool * 0.8) + vec3(det.x - 0.5, 0.0, det.y - 0.5) * 2.0 * nf);
   terDet = det;
 }`;
 
@@ -191,7 +211,7 @@ export class Terrain {
         .replace(
           "#include <emissivemap_fragment>",
           `totalEmissiveRadiance += mix(vec3(1.0, 0.1, 0.012), vec3(1.0, 0.42, 0.08), terLava) * terLava * 5.2;
-           totalEmissiveRadiance += vec3(1.0, 0.3, 0.16) * terGlow * mix(0.5, 2.2, uNight);`,
+           totalEmissiveRadiance += vec3(1.0, 0.3, 0.16) * terGlow * mix(0.5, 2.2, uNight) * mains();`,
         );
     });
 
@@ -312,16 +332,17 @@ export function createOcean(tex: WorldTextures): THREE.Mesh<THREE.BufferGeometry
         vec4 n1 = texture2D(tWater, vWPos.xz * 0.043 + uTime * vec2(0.012, 0.008));
         vec4 n2 = texture2D(tWater, vWPos.zx * 0.0117 - uTime * vec2(0.006, 0.0043));
         float wd = length(vWPos - cameraPosition);
-        vec2 nn = (n1.xy - 0.5) * 0.55 + (n2.xy - 0.5) * 0.75;
+        float chop = clamp(length(uWind) * 0.9, 0.4, 2.2);
+        vec2 nn = ((n1.xy - 0.5) * 0.55 + (n2.xy - 0.5) * 0.75) * mix(0.6, 1.0, chop);
         seaN = normalize(vec3(nn.x, 1.0 + wd * 0.0012, nn.y));
         float surge = sin(depth * 2.6 - uTime * 0.9 + n2.b * 5.0) * 0.5 + 0.5;
-        seaFoam = smoothstep(1.35, 0.0, depth + n1.b * 0.7 - surge * 0.45) + smoothstep(0.93, 1.0, n1.b * n2.b * 1.75) * 0.35;
+        seaFoam = smoothstep(1.35, 0.0, depth + n1.b * 0.7 - surge * 0.45) + smoothstep(0.93 - max(0.0, chop - 1.0) * 0.26, 1.0, n1.b * n2.b * 1.75) * 0.35;
         seaFoam = clamp(seaFoam * (0.35 + n1.b * 1.2), 0.0, 1.0);
         diffuseColor.rgb = mix(vec3(0.045, 0.24, 0.235), vec3(0.004, 0.035, 0.062), 1.0 - exp(-depth * 0.17));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.86, 0.86), seaFoam);
         diffuseColor.a = clamp(0.42 + depth * 0.2 + seaFoam, 0.0, 0.985) * smoothstep(0.0, 0.12, depth);`,
       )
-      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(roughness, 0.8, seaFoam);")
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(roughness + min(1.0, uRain) * 0.16, 0.8, seaFoam);")
       .replace("#include <normal_fragment_maps>", "normal = normalize(mat3(viewMatrix) * seaN);");
   });
   const geo = new THREE.PlaneGeometry(WORLD_SIZE * 5, WORLD_SIZE * 5, 1, 1).rotateX(-Math.PI / 2);

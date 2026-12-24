@@ -146,14 +146,27 @@ export const SOUNDS: Record<string, readonly [Recipe, number, number]> = {
   "hack-tick": [(s) => v(0.05, s).tone({ f: 1480, decay: 0.008, gain: 0.35, shape: "square" }).done(), 1, 0.16],
   "hack-good": [chime([660, 990], 0.05, 0.09, 0.45), 1, 0.45],
   "hack-bad": [(s) => v(0.5, s).tone({ f: 230, to: 90, decay: 0.12, gain: 0.7, shape: "saw" }).noise({ low: 2500, decay: 0.06, gain: 0.5 }).done(), 1, 0.45],
+  "thunder-near": [(s) => v(5.5, s).noise({ low: 7500, lowTo: 900, sweep: 0.06, high: 500, decay: 0.09, gain: 2.6 }).noise({ at: 0.09, low: 5200, lowTo: 500, sweep: 0.09, high: 300, decay: 0.12, gain: 2 }).noise({ at: 0.16, low: 900, lowTo: 110, sweep: 0.5, decay: 0.7, gain: 2.6 }).tone({ at: 0.12, f: 70, to: 28, sweep: 0.3, decay: 0.8, gain: 1.3 }).noise({ at: 1.1, low: 340, lowTo: 80, sweep: 0.8, decay: 0.9, gain: 1.7, attack: 0.25 }).noise({ at: 2.3, low: 220, lowTo: 70, decay: 0.8, gain: 1.4, attack: 0.4 }).done(1.6), 2, 1],
+  "thunder-far": [(s) => v(7, s).noise({ low: 330, lowTo: 90, sweep: 1, decay: 1, gain: 2.4, attack: 0.35 }).noise({ at: 1.2 + (s % 3) * 0.3, low: 260, lowTo: 70, sweep: 1, decay: 1, gain: 2.2, attack: 0.5 }).noise({ at: 3, low: 170, decay: 1, gain: 1.8, attack: 0.6 }).done(1.3), 3, 0.7],
+  "call-chirp": [(s) => { const o = v(0.7, s); for (let i = 0; i < 2 + (s % 3); i++) o.tone({ at: i * 0.13, f: 2300 + (s % 5) * 160, to: 3300 - i * 170, sweep: 0.03, decay: 0.028, gain: 0.5, attack: 0.008 }); return o.done(); }, 4, 0.35],
+  "call-squeak": [(s) => v(0.4, s).tone({ f: 1500, to: 2500 + (s % 3) * 200, sweep: 0.05, decay: 0.05, gain: 0.5, attack: 0.01, fm: 0.12, fmRatio: 0.5 }).tone({ at: 0.14, f: 2100, to: 1400, decay: 0.045, gain: 0.4, attack: 0.008 }).done(), 3, 0.35],
+  "call-growl": [(s) => v(1.3, s).tone({ f: 92 + (s % 3) * 6, to: 66, sweep: 0.5, decay: 0.32, gain: 0.9, attack: 0.09, shape: "saw", fm: 0.55, fmRatio: 0.27 }).noise({ low: 620, lowTo: 260, sweep: 0.4, decay: 0.28, gain: 0.9, attack: 0.1 }).done(1.3), 3, 0.55],
+  "call-grunt": [(s) => v(0.7, s).tone({ f: 128, to: 82, sweep: 0.08, decay: 0.08, gain: 0.9, attack: 0.02, shape: "saw", fm: 0.3, fmRatio: 0.4 }).noise({ low: 720, decay: 0.07, gain: 0.8, attack: 0.02 }).tone({ at: 0.24, f: 112, to: 76, decay: 0.07, gain: 0.7, attack: 0.02, shape: "saw", fm: 0.3 }).done(), 3, 0.5],
+  "call-hiss": [(s) => v(1.1, s).noise({ low: 7800, high: 2200, decay: 0.26, gain: 1.2, attack: 0.1 }).noise({ at: 0.05, low: 3400, high: 1200, decay: 0.16, gain: 0.4, attack: 0.1 }).done(), 2, 0.42],
+  "call-click": [(s) => { const o = v(0.6, s); for (let i = 0; i < 5 + (s % 4); i++) o.tone({ at: i * 0.05 + (i % 2) * 0.012, f: 2700, to: 1200, sweep: 0.004, decay: 0.006, gain: 0.7, shape: "tri" }); return o.done(); }, 4, 0.4],
+  "call-croak": [(s) => { const o = v(0.8, s); for (let i = 0; i < 9; i++) o.tone({ at: i * 0.028, f: 250 + i * 7 + (s % 3) * 12, to: 180, sweep: 0.01, decay: 0.014, gain: 0.8, shape: "saw" }); return o.noise({ low: 900, high: 200, decay: 0.1, gain: 0.3, attack: 0.04 }).done(1.2); }, 3, 0.45],
+  "call-bleat": [(s) => v(0.9, s).tone({ f: 470 + (s % 3) * 25, to: 400, sweep: 0.3, decay: 0.2, gain: 0.5, attack: 0.04, shape: "saw", fm: 0.09, fmRatio: 0.032 }).tone({ f: 940, to: 800, sweep: 0.3, decay: 0.14, gain: 0.25, attack: 0.04, fm: 0.09, fmRatio: 0.016 }).done(), 3, 0.38],
+  "call-screech": [(s) => v(1.1, s).tone({ f: 2500, to: 1450, sweep: 0.3, decay: 0.24, gain: 0.45, attack: 0.03, shape: "saw", fm: 0.1, fmRatio: 0.05 }).noise({ low: 5200, high: 1500, decay: 0.17, gain: 0.5, attack: 0.03 }).done(), 3, 0.4],
+  "call-hum": [(s) => v(2.4, s).tone({ f: 196 + (s % 3) * 24, to: 262, sweep: 0.7, decay: 0.55, gain: 0.5, attack: 0.3, fm: 0.012, fmRatio: 0.03 }).tone({ f: 393, to: 524, sweep: 0.7, decay: 0.45, gain: 0.2, attack: 0.35 }).done(), 3, 0.45],
+  "call-buzz": [(s) => v(0.9, s).tone({ f: 168 + (s % 3) * 14, to: 190, sweep: 0.2, decay: 0.2, gain: 0.5, attack: 0.05, shape: "saw", fm: 0.2, fmRatio: 0.16 }).tone({ f: 1350, decay: 0.16, gain: 0.12, attack: 0.05, shape: "square", fm: 0.4, fmRatio: 0.125 }).done(), 3, 0.35],
   radio: [(s) => v(0.22, s).noise({ low: 3000, high: 900, decay: 0.05, gain: 0.6, attack: 0.01 }).tone({ at: 0.03, f: 1100, decay: 0.03, gain: 0.18 }).done(), 2, 0.3],
 };
 
-export type Bed = "wind" | "sea" | "jungle" | "city" | "lava" | "cave";
+export type Bed = "wind" | "sea" | "jungle" | "city" | "lava" | "cave" | "rain" | "night";
 
 /** Seamless ambience loops, a few seconds of filtered noise plus whatever lives there. */
 export function renderBed(bed: Bed): Float32Array {
-  const seconds = { wind: 9, sea: 11, jungle: 12, city: 8, lava: 9, cave: 14 }[bed];
+  const seconds = { wind: 9, sea: 11, jungle: 12, city: 8, lava: 9, cave: 14, rain: 9, night: 11 }[bed];
   const n = Math.floor(seconds * RATE);
   const x = Math.floor(RATE * 1.2);
   const raw = new Float32Array(n + x);
@@ -180,6 +193,16 @@ export function renderBed(bed: Bed): Float32Array {
     } else if (bed === "city") {
       a += (w - a) * 0.05;
       raw[i] = (Math.sin(TAU * 50 * t) * 0.32 + Math.sin(TAU * 100 * t) * 0.2 + Math.sin(TAU * 201 * t) * 0.05 * lfo(2) + Math.sin(TAU * 1210 * t) * 0.006 * lfo(4)) + a * 0.3;
+    } else if (bed === "rain") {
+      a += (w - a) * 0.55;
+      b += (w - b) * 0.09;
+      c += (w - c) * 0.012;
+      // Hiss of the whole field, a low roar under it, and single drops close by.
+      raw[i] = (a - b) * 0.2 * (0.85 + 0.15 * lfo(4.5)) + b * 0.34 + c * 0.7 + (rng.next() < 0.0016 ? (rng.next() - 0.5) * 0.7 : 0);
+    } else if (bed === "night") {
+      const cricket = (f: number, rate: number, gate: number, ph: number) => Math.sin(TAU * f * t) * Math.max(0, Math.sin(TAU * rate * t)) ** 2 * (lfo(gate, ph) > 0.35 ? 1 : 0);
+      a += (w - a) * 0.3;
+      raw[i] = cricket(4300, 23, 1.1, 0) * 0.05 + cricket(4720, 27, 2.2, 1.4) * 0.035 + cricket(3150, 14, 5.5, 3) * 0.03 + a * 0.012;
     } else if (bed === "lava") {
       a += (w - a) * 0.008;
       b += (a - b) * 0.02;

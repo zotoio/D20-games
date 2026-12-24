@@ -16,7 +16,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props =
 }
 
 export const fit = (c: HTMLCanvasElement): CanvasRenderingContext2D => {
-  const r = Math.min(2, window.devicePixelRatio || 1);
+  const r = Math.min(2, (window.devicePixelRatio || 1) * ((c as { currentCSSZoom?: number }).currentCSSZoom ?? 1));
   const w = Math.round(c.clientWidth * r);
   const h = Math.round(c.clientHeight * r);
   if (c.width !== w || c.height !== h) {
@@ -27,6 +27,13 @@ export const fit = (c: HTMLCanvasElement): CanvasRenderingContext2D => {
   g.setTransform(r, 0, 0, r, 0, 0);
   return g;
 };
+
+/** Saves an object as a JSON file. */
+export function download(name: string, data: unknown): void {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+  el("a", { href: url, download: name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
 
 export const time = (s: number): string => {
   const m = Math.floor(s / 60);

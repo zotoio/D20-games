@@ -42,6 +42,7 @@ Scored by the author from the frames in `qa/` and `media/`, on D20's 0 to 3 scal
 - High draws up to 5 million triangles in the rainforest. Medium is the default.
 - Clients report their own hits. The hub caps damage, rate and range, but does not replay shots.
 - Rooms live in one process. See the README.
+- AEGIS says the district lights go out when the Citadel relay falls, but the tower and windows stay lit.
 
 ## Next
 

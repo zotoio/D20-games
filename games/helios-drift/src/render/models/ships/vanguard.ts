@@ -23,7 +23,10 @@ export const vanguard: ShipShell = (k, legs, def) => {
   ], PANE, { fore: true, skip: [0, 2] });
   k.of("paint").slab([[-3.1, -1.5], [3.1, -1.5], [3.9, 2.4], [-3.9, 2.4]], 0.34, plate, [0, 2.62, -12.2], [-Math.PI / 2 + 0.12, 0, Math.PI], 0.1);
   k.of("dark");
-  for (let i = 0; i <= 4; i++) k.rod([-2.4 + i * 1.2, 0.85, -14.3], [-2.2 + i * 1.1, 1.8, -14.2], 0.1, PAINT.graphite, 6);
+  // An even number of bars, so none stands in the pilot's line of fire.
+  for (let i = 0; i < 4; i++) k.rod([-2.4 + i * 1.6, 0.85, -14.3], [-2.2 + i * 1.467, 1.8, -14.2], 0.07, PAINT.graphite, 6);
+  k.rod([-2.5, 0.88, -14.3], [2.5, 0.88, -14.3], 0.1, PAINT.graphite, 6).rod([-2.3, 1.78, -14.2], [2.3, 1.78, -14.2], 0.1, PAINT.graphite, 6);
+  k.both((s) => k.rod([s * 2.45, 0.88, -14.3], [s * 3.26, 0.94, -13], 0.1, PAINT.graphite, 6).rod([s * 2.25, 1.78, -14.2], [s * 3.05, 1.95, -13], 0.1, PAINT.graphite, 6));
   // Armour courses, laid like tiles.
   k.both((s) => {
     for (let i = 0; i < 5; i++) k.of("paint").box(0.34, 1.5, 2.9, i % 2 ? plate : body, [s * (4.95 + (i > 0 ? 0.08 : -0.3)), 1.4, -6 + i * 3.1], [0, i === 0 ? s * 0.18 : 0, -s * 0.12], 0.12);

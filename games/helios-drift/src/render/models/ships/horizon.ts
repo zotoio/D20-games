@@ -30,8 +30,8 @@ export const horizon: ShipShell = (k, legs, def) => {
     { z: -9.6, pts: [[-4.72, 3.7], [4.72, 3.7], [3.8, 6.56], [-3.8, 6.56]] },
   ], PANE, { fore: true, skip: [0] });
   k.of("metal");
-  for (let i = 0; i <= 4; i++) {
-    const t = i / 4 - 0.5;
+  for (let i = 0; i < 4; i++) {
+    const t = i / 3 - 0.5;
     k.rod([t * 5.8, 3.48, -16.45], [t * 5.2, 5.12, -16.42], 0.07, PAINT.brass, 6).rod([t * 5.2, 5.12, -16.42], [t * 7.4, 6.46, -14], 0.07, PAINT.brass, 6).rod([t * 7.4, 6.46, -14], [t * 7.6, 6.6, -9.6], 0.06, PAINT.brass, 6);
   }
   k.both((s) => {

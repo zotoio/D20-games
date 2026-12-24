@@ -4,4 +4,5 @@ dist/
 .env*
 .DS_Store
 .vercel/
-artifacts/tmp/
+**/artifacts/tmp/
+**/artifacts/film/

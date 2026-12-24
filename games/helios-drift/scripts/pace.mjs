@@ -2,6 +2,8 @@ import { hooks, launch, open, serve } from "./lib.mjs";
 
 /**
  * Times frames in the places that cost most, at each level of detail, with no limit on the frame rate.
+ * Without a limit the browser queues frames in bursts and then waits, so the middle gap between two of them says little:
+ * "fps" counts every frame over six seconds, and "drawn ms" is one frame of game and picture with the card made to finish.
  * Usage: pnpm build && QA_GPU=1 pnpm pace      Numbers from a software renderer say nothing about players' machines.
  */
 const { base, stop } = await serve();
@@ -51,7 +53,7 @@ try {
         h.manual(false);
       });
       await page.waitForTimeout(2000);
-      const ms = await page.evaluate(
+      const { mean, gaps } = await page.evaluate(
         () =>
           new Promise((done) => {
             const out = [];
@@ -61,14 +63,24 @@ try {
               out.push(t - last);
               last = t;
               if (t - start < 6000) requestAnimationFrame(tick);
-              else done(out.slice(1).sort((a, b) => a - b));
+              else done({ mean: (last - start) / (out.length - 1), gaps: out.slice(1).sort((a, b) => a - b) });
             };
             requestAnimationFrame(tick);
           }),
       );
       const d = await H((h) => ({ triangles: h.getDiagnostics().triangles, scale: h.app.stage.scale, page: h.app.pageId }));
-      const at = (q) => +(ms[Math.floor((ms.length - 1) * q)] ?? Number.NaN).toFixed(2);
-      rows.push({ place, quality, "median ms": at(0.5), "p99 ms": at(0.99), fps: Math.round(1000 / at(0.5)), ...d });
+      const drawn = await H((h) => {
+        h.manual(true);
+        const out = [];
+        for (let i = 0; i < 240; i++) {
+          const t = performance.now();
+          h.step(1 / 60);
+          out.push(performance.now() - t);
+        }
+        return out.sort((a, b) => a - b);
+      });
+      const at = (ms, q) => +(ms[Math.floor((ms.length - 1) * q)] ?? Number.NaN).toFixed(2);
+      rows.push({ place, quality, fps: Math.round(1000 / mean), "mean ms": +mean.toFixed(2), "median gap": at(gaps, 0.5), "p99 gap": at(gaps, 0.99), "drawn ms": at(drawn, 0.5), "drawn p99": at(drawn, 0.99), ...d });
     }
   console.table(rows);
 } finally {

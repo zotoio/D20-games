@@ -5,7 +5,7 @@ import { SUBSYSTEMS, type SubsystemId } from "../../content/faults.ts";
 import type { UseId } from "../../content/fixtures.ts";
 import { RULES } from "../../content/rules.ts";
 import { STATIONS } from "../../content/stations.ts";
-import type { Spot } from "../../world/interior.ts";
+import { roomAt, type Spot } from "../../world/interior.ts";
 import { put } from "../stats.ts";
 import type { Game } from "../game.ts";
 import type { System } from "./system.ts";
@@ -148,8 +148,10 @@ export class Boarding implements System {
     dir.set(-Math.sin(crew.yaw) * Math.cos(crew.pitch), Math.sin(crew.pitch), -Math.cos(crew.yaw) * Math.cos(crew.pitch));
     let best: Spot | null = null;
     let least = Infinity;
+    // Nothing can be reached through a wall.
+    const room = roomAt(ship.def, crew.pos);
     for (const s of ship.hull.spots) {
-      if (!s.def.use) continue;
+      if (!s.def.use || s.room !== room) continue;
       const dx = s.reach.x - eye.x;
       const dy = s.reach.y - eye.y;
       const dz = s.reach.z - eye.z;

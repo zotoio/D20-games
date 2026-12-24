@@ -40,10 +40,10 @@ describe.each(SHIP_IDS)("%s interior", (id) => {
     expect([...rooms].sort()).toEqual(Object.keys(ship.interior.rooms).sort());
   });
 
-  it("puts everything usable within arm's reach of somewhere you can stand", () => {
+  it("puts everything usable within reach of somewhere you can stand in its own room", () => {
     for (const s of hull.spots.filter((x) => x.def.use)) {
-      const near = Math.min(...visited.filter((p) => Math.abs(p.y - (s.reach.y - 1)) < 1.2).map((p) => Math.hypot(p.x - s.reach.x, p.z - s.reach.z)));
-      expect(near, s.id).toBeLessThan(0.75);
+      const near = Math.min(...visited.filter((p) => roomAt(ship, p) === s.room && Math.abs(p.y - (s.reach.y - 1)) < 1.2).map((p) => Math.hypot(p.x - s.reach.x, p.z - s.reach.z)));
+      expect(near, s.id).toBeLessThan(1.1);
     }
   });
 

@@ -40,6 +40,7 @@ export class ModelFactory {
   readonly hard: THREE.MeshStandardMaterial;
   readonly gun: THREE.MeshStandardMaterial;
   readonly cloth: THREE.MeshStandardMaterial;
+  readonly pane = new THREE.MeshStandardMaterial({ color: 0x9fb8b4, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.2, depthWrite: false });
   readonly glass = new THREE.MeshStandardMaterial({ color: 0x0c1518, roughness: 0.06, metalness: 0.6 });
   readonly flash = hdr(0xffd9c0, 1.6);
   readonly glow = {
@@ -298,7 +299,7 @@ export class ModelFactory {
       k.cyl(0.012, 0.012, 1.3, D, [0.6, 2.5, 0.9], [0.06, 0, 0], 6);
     });
     body.add(hull);
-    body.add(this.mesh("rover-screen", this.glass, (k) => k.box(1.18, 0.03, 0.72, 0xffffff, [0, 1.46, -0.8], [0.42 + Math.PI / 2, 0, 0], 0.01), false));
+    body.add(this.mesh("rover-screen", this.pane, (k) => k.box(1.18, 0.03, 0.72, 0xffffff, [0, 1.46, -0.8], [0.42 + Math.PI / 2, 0, 0], 0.01), false));
     const wheelRing = this.joint(body, -0.34, 1.16, -0.42);
     wheelRing.add(this.mesh("rover-steer", this.hard, (k) => k.torus(0.17, 0.02, D, [0, 0, 0], [-0.5, 0, 0]).box(0.3, 0.02, 0.03, S, [0, 0, 0], [-0.5, 0, 0]), false));
     const lamps = this.mesh("rover-lamps", this.glow.off, (k) => k.cyl(0.12, 0.12, 0.03, 0xffffff, [0.52, 0.88, -2.08], [Math.PI / 2, 0, 0]).cyl(0.12, 0.12, 0.03, 0xffffff, [-0.52, 0.88, -2.08], [Math.PI / 2, 0, 0]).box(0.9, 0.06, 0.04, 0xffffff, [0, 1.96, -0.66]), false);
@@ -352,7 +353,7 @@ export class ModelFactory {
       k.box(0.22, 0.22, 0.4, G, [0, -0.12, -1.55], undefined, 0.05).cyl(0.03, 0.03, 0.5, D, [0, -0.14, -1.95], [Math.PI / 2, 0, 0]);
     });
     body.add(hull);
-    body.add(this.mesh("skiff-screen", this.glass, (k) => k.box(0.56, 0.02, 0.44, 0xffffff, [0, 0.72, -0.62], [0.8, 0, 0], 0.01), false));
+    body.add(this.mesh("skiff-screen", this.pane, (k) => k.box(0.56, 0.02, 0.44, 0xffffff, [0, 0.72, -0.62], [0.8, 0, 0], 0.01), false));
     const pads = this.mesh("skiff-pads", this.glow.human, (k) => {
       for (const s of [-1, 1]) k.box(0.24, 0.02, 1.4, 0xffffff, [s * 0.98, -0.14, 0.2]).cyl(0.13, 0.13, 0.02, 0xffffff, [s * 0.98, 0.04, 1.77], [Math.PI / 2, 0, 0]);
       k.box(0.5, 0.02, 1.8, 0xffffff, [0, -0.17, 0]);
@@ -550,6 +551,6 @@ export class ModelFactory {
 
   dispose(): void {
     for (const g of this.geos.values()) g.dispose();
-    for (const m of [this.hard, this.gun, this.cloth, this.glass, this.flash, ...Object.values(this.glow)]) m.dispose();
+    for (const m of [this.hard, this.gun, this.cloth, this.glass, this.pane, this.flash, ...Object.values(this.glow)]) m.dispose();
   }
 }

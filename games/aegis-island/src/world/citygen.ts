@@ -1,4 +1,5 @@
 import type { SeededRng } from "@demos/core";
+import { touchesRoad } from "./sample.ts";
 import type { Box, BoxMaterial, World } from "./types.ts";
 
 const BLOCK = 48;
@@ -126,6 +127,11 @@ export function buildCity(world: World, rng: SeededRng): void {
   const { city } = world;
   const b = new BoxBuilder(world.boxes, city.x, city.z, city.yaw, city.y);
   const reach = city.radius - 22;
+  // The ring road clips the outer blocks on some seeds, so nothing solid goes up beside it.
+  const nearRoad = (u: number, v: number, within: number) => {
+    const p = b.at(u, v);
+    return touchesRoad(world, p.x, p.z, within);
+  };
 
   // The citadel: a split monolith the rest of the skyline defers to.
   for (const s of [-1, 1]) {
@@ -150,6 +156,7 @@ export function buildCity(world: World, rng: SeededRng): void {
         relayPlaza(world, b, u, v);
         continue;
       }
+      if (nearRoad(u, v, 20)) continue;
       const closeness = 1 - Math.hypot(u, v) / reach;
       const height = 14 + closeness * 46 + rng.range(0, 22);
       const style = rng.next();
@@ -182,6 +189,7 @@ export function buildCity(world: World, rng: SeededRng): void {
         const flip = rng.chance(0.5);
         const cu = flip ? u + off : u + along;
         const cv = flip ? v + along : v + off;
+        if (nearRoad(cu, cv, 3)) continue;
         if (rng.chance(0.55)) {
           const yaw = (flip ? 0 : Math.PI / 2) + rng.range(-0.25, 0.25);
           b.add("concrete", cu, -0.1, cv, 3.2, 0.45, 0.9, 0xb9b6ae, true, yaw);

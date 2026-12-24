@@ -58,7 +58,7 @@ b { font-weight: 600; }
 .low .vitals .row:first-child .num { color: #ff8a70; }
 .quick { display: flex; align-items: center; gap: 7px; margin: 12px 0 0 69px; font-size: 17px; }
 .quick .q { margin-right: 10px; font-family: "IBM Plex Mono", monospace; font-size: 16px; }
-.quick .dim { color: var(--gold); font-family: inherit; font-size: 17px; margin: 0; }
+.quick .dim { white-space: nowrap; color: var(--gold); font-family: inherit; font-size: 17px; margin: 0; }
 .key { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border: 1px solid rgba(236, 231, 218, 0.55); border-radius: 3px; background: rgba(13, 19, 21, 0.6); font-size: 15px; font-weight: 600; line-height: 1; text-shadow: none; }
 .arms { position: absolute; right: 26px; bottom: 26px; text-align: right; display: none; }
 .arms.on { display: block; }
@@ -124,6 +124,9 @@ b { font-weight: 600; }
 .mark span { position: absolute; top: 11px; transform: translateX(-50%); white-space: pre; font-size: 16px; font-weight: 600; }
 .mark.way i { border-color: var(--gold); }
 .mark.way span { color: var(--gold); }
+
+.hud.menu > :not(.vitals, .toasts, .saved, .vignette) { visibility: hidden; }
+.hud.talking .vitals { visibility: hidden; }
 
 /* ---- Screens ---- */
 .screens { position: absolute; inset: 0; pointer-events: auto; display: grid; place-items: center; overflow: auto; padding: 24px; }
@@ -247,6 +250,13 @@ nav { display: flex; flex-direction: column; gap: 6px; }
   .vitals { width: 210px; left: 16px; bottom: 16px; }
   .arms { right: 16px; bottom: 16px; }
   .radio { font-size: 18px; width: 52vw; }
+  .screens { padding: 12px; }
+  .panel { padding: 18px 22px; max-height: calc(100vh - 24px); }
+  .map { padding: 0 18px 0 0; height: calc(100vh - 24px); }
+  .map aside { padding: 14px 0; }
+  .btn { font-size: 18px; padding: 8px 14px; }
+}
+@media (max-width: 760px) {
   .inv, .pause { grid-template-columns: 1fr; gap: 20px; }
   .map { grid-template-columns: 1fr; grid-template-rows: 1fr auto; padding: 0; }
   .map aside { padding: 0 16px 14px; }

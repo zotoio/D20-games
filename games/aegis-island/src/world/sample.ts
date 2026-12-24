@@ -43,6 +43,16 @@ export function roadDistance(world: World, x: number, z: number): number {
   return (world.splatB[cellIndex(x, z) * 4 + 2]! / 255) * ROAD_SPAN - ROAD_BIAS;
 }
 
+/** True when a circle touches any road surface. Exact, so world generation can use it before the splat maps exist. */
+export function touchesRoad(world: Pick<World, "roads">, x: number, z: number, radius: number): boolean {
+  return world.roads.some((r) =>
+    r.points.some((b, i) => {
+      const a = r.points[i - 1];
+      return !!a && segDist(x, z, a.x, a.z, b.x, b.z).d < radius + r.halfWidth;
+    }),
+  );
+}
+
 export interface CaveSample {
   sd: number;
   floor: number;

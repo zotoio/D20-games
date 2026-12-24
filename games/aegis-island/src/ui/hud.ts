@@ -158,7 +158,10 @@ export class Hud {
     setTimeout(() => this.show("saved", false), ok ? 1400 : 5000);
   }
 
-  update(dt: number, g: Game, map: HTMLCanvasElement, menu: boolean): void {
+  update(dt: number, g: Game, map: HTMLCanvasElement, screen: string | null, paused: boolean): void {
+    const menu = !!screen;
+    this.root.classList.toggle("menu", menu && screen !== "hack");
+    this.root.classList.toggle("talking", screen === "dialogue");
     const p = g.player;
     const inv = g.inventory;
     this.text("hp", String(Math.ceil(p.hp)));
@@ -218,8 +221,8 @@ export class Hud {
     }
 
     if ((this.hitFor -= dt) <= 0) this.show("hit", false);
-    if ((this.bannerFor -= dt) <= 0) this.show("banner", false);
-    this.radioFor -= dt;
+    if ((this.bannerFor -= paused ? 0 : dt) <= 0) this.show("banner", false);
+    if (!paused) this.radioFor -= dt;
     if (this.radioFor <= 0) {
       const next = this.radioQueue.shift();
       this.show("radio", !!next);

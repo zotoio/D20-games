@@ -180,10 +180,11 @@ const SURFACES = {
     const w = fbm(u, v, 5, 5, 95);
     const s = cells(u, v * 0.3, 12, 97);
     const scratch = smoothstep(0.035, 0.0, Math.abs(s.f2 - s.f1)) * (s.id > 0.62 ? 1 : 0);
-    const worn = smoothstep(0.56, 0.72, w);
+    const grime = fbm(u, v, 24, 3, 99);
+    const worn = smoothstep(0.46, 0.8, w) * (0.4 + grime);
     o.h = 0.6 + brush * 0.08 - scratch * 0.16 - worn * 0.1;
-    mix3(o, [0.62, 0.63, 0.64], [0.42, 0.39, 0.36], worn * 0.8);
-    shade(o, 0.86 + brush * 0.24);
+    mix3(o, [0.62, 0.63, 0.64], [0.47, 0.44, 0.41], clamp01(worn * 0.55));
+    shade(o, 0.82 + brush * 0.2 + grime * 0.12);
     o.rough = clamp01(0.34 + brush * 0.16 + worn * 0.34 - scratch * 0.1);
     o.metal = clamp01(0.92 - worn * 0.5);
   },

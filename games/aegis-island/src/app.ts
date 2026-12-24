@@ -34,6 +34,7 @@ export class App implements Actions {
   hack: HackPanel | null = null;
   /** The QA harness drives frames itself. */
   manual = false;
+  draw = true;
   private readonly host: HTMLElement;
   private options: Settings;
   private seed: number;
@@ -53,6 +54,7 @@ export class App implements Actions {
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    this.renderer.info.autoReset = false;
     this.options = this.firstSettings();
     this.input = new Input(canvas);
     this.hud = new Hud(() => this.audio.play("radio", null));
@@ -453,7 +455,7 @@ export class App implements Actions {
       const r = this.hack ? g.relays.find((q) => Math.hypot(q.panel.x - g.player.x, q.panel.z - g.player.z) < 5) : true;
       if (this.screen === "hack" && !r) this.resume();
       g.frame(dt, !this.screen, !live);
-      this.hud.update(dt, g, this.map!, !!this.screen);
+      this.hud.update(dt, g, this.map!, this.screen, !live);
       this.hack?.update(dt);
       if (this.tactical && g.net) this.tactical.draw();
     } else {
@@ -462,7 +464,10 @@ export class App implements Actions {
       stage.update(dt, 0.2);
       this.audio.idle();
     }
-    stage.render();
+    if (this.draw) {
+      this.renderer.info.reset();
+      stage.render();
+    }
     this.pace(dt);
   }
 

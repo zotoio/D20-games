@@ -1,6 +1,6 @@
 import { SeededRng, clamp01, hash2, smoothstep } from "@demos/core";
 import { BoxBuilder } from "./citygen.ts";
-import { caveSample, roadDistance, terrainHeight, terrainNormal } from "./sample.ts";
+import { caveSample, roadDistance, terrainHeight, terrainNormal, touchesRoad } from "./sample.ts";
 import { CELL, GRID, HALF, LAVA_LEVEL, type EnemyKind, type World } from "./types.ts";
 
 interface Sites {
@@ -43,7 +43,12 @@ export function populate(world: World, rng: SeededRng, sites: Sites): void {
     container(-6, -13.2, 0.04, 0x5b6a68, 2.72);
     container(13, -4, Math.PI / 2 - 0.1, 0x3f6f6b);
     container(12.4, 6, Math.PI / 2 + 0.16, 0x9a5b3c);
-    for (const [u, v, t] of [[3, 12, 0.2], [-6, 13, -0.15]] as const) {
+    const open = (u: number, v: number, r: number) => {
+      const p = b.at(u, v);
+      return !touchesRoad(world, p.x, p.z, r);
+    };
+    const tents = ([[3, 12, 0.2], [-6, 13, -0.15], [12, 14, -0.3], [-14, 11, 0.4], [-16, -4, 1.4]] as const).filter(([u, v]) => open(u, v, 3)).slice(0, 2);
+    for (const [u, v, t] of tents) {
       b.add("canvas", u, 0, v, 4.6, 1.5, 3.6, 0x7d8168, true, t);
       b.add("canvas", u, 1.5, v, 4.2, 0.5, 2.6, 0x6e735c, false, t);
       b.add("canvas", u, 2, v, 4, 0.4, 1.3, 0x646952, false, t);
@@ -55,6 +60,7 @@ export function populate(world: World, rng: SeededRng, sites: Sites): void {
     b.add("glowCool", 8, 13, 14, 0.4, 0.4, 0.4, 0xffffff, false);
     for (let i = 0; i < 7; i++) {
       const a = Math.PI * (0.62 + i * 0.125);
+      if (!open(Math.cos(a) * 17, Math.sin(a) * 17, 1.6)) continue;
       b.add("canvas", Math.cos(a) * 17, -0.1, Math.sin(a) * 17, 3.1, 0.95, 0.95, 0x9a8f74, true, -a + Math.PI / 2);
     }
     const fire = b.at(-1, 2);
@@ -153,6 +159,7 @@ export function populate(world: World, rng: SeededRng, sites: Sites): void {
       if (u < 12 && Math.abs(v) < 5) continue;
       const q = b.at(u, v);
       const h = rng.chance(0.5) ? rng.range(5, 7.5) : rng.range(1.2, 3);
+      if (touchesRoad(world, q.x, q.z, 1.4)) continue;
       const off = ground(q.x, q.z) - y;
       b.add("stone", u, off - 1, v, 1.5, h + 1, 1.5, rng.pick(moss), true, a);
       if (h > 5) b.add("stone", u, off + h, v, 2.1, 0.6, 2.1, rng.pick(moss), false, a);
@@ -161,6 +168,7 @@ export function populate(world: World, rng: SeededRng, sites: Sites): void {
       const u = rng.range(-18, 8);
       const v = rng.range(8, 24) * (rng.chance(0.5) ? 1 : -1);
       const q = b.at(u, v);
+      if (touchesRoad(world, q.x, q.z, 3)) continue;
       b.add("stone", u, ground(q.x, q.z) - y - 0.8, v, rng.range(3, 7), rng.range(1.8, 3.2), 1.1, rng.pick(moss), true, rng.range(0, 3));
     }
     garrison("ruins", p.x, p.z, y, 24, ["mech", "stalker", "stalker", "drone"]);
@@ -292,11 +300,13 @@ export function populate(world: World, rng: SeededRng, sites: Sites): void {
     const b = new BoxBuilder(world.boxes, volcano.x, volcano.z, 0, y);
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+      if (touchesRoad(world, volcano.x + Math.cos(a) * 19, volcano.z + Math.sin(a) * 19, 2)) continue;
       b.add("dark", Math.cos(a) * 19, -2, Math.sin(a) * 19, 2.6, 12, 1.5, 0x3d4147, true, -a);
       b.add("glow", Math.cos(a) * 18.2, 0.5, Math.sin(a) * 18.2, 0.1, 8, 0.24, 0xffffff, false, -a);
     }
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
+      if (touchesRoad(world, volcano.x + Math.cos(a) * 12, volcano.z + Math.sin(a) * 12, 2.5)) continue;
       b.add("concrete", Math.cos(a) * 12, -0.2, Math.sin(a) * 12, 0.9, 1.4, 3.6, 0x8f8f8b, true, -a);
     }
     b.add("dark", 0, -0.2, 0, 9, 0.6, 9, 0x4a4e54);

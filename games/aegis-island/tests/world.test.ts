@@ -41,6 +41,27 @@ describe("world generation", () => {
     }
   });
 
+  it("leaves every road clear of buildings on any seed", async () => {
+    const hits: string[] = [];
+    for (const seed of [1883, 1977, 7, 42, 90210]) {
+      const w = seed === 1883 ? world : await generateWorld(seed);
+      const solid = w.boxes.filter((b) => b.solid && b.h > 0.6);
+      for (const r of w.roads) {
+        for (const p of r.points) {
+          for (const b of solid) {
+            if (b.y > p.y + 3 || b.y + b.h < p.y + 0.7) continue;
+            const dx = p.x - b.x;
+            const dz = p.z - b.z;
+            const u = dx * Math.cos(b.yaw) - dz * Math.sin(b.yaw);
+            const v = dx * Math.sin(b.yaw) + dz * Math.cos(b.yaw);
+            if (Math.abs(u) < b.w / 2 + 1.5 && Math.abs(v) < b.d / 2 + 1.5) hits.push(`${seed} ${r.id} ${Math.round(p.x)},${Math.round(p.z)} ${b.mat}`);
+          }
+        }
+      }
+    }
+    expect(hits).toEqual([]);
+  }, 120000);
+
   it("covers every cave with rock and meets the surface at the mouths", () => {
     const cs = { sd: 0, floor: 0, ceil: 0 };
     for (const n of world.caveNodes) {

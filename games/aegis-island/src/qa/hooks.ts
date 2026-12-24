@@ -30,12 +30,16 @@ export function installHooks(app: App): void {
     hold(a: Action, on: boolean) {
       app.input.simulate(a, on);
     },
-    /** Simulates without drawing, then draws once. */
-    step(seconds: number) {
-      const g = game();
-      const live = !app.screen || app.screen === "hack" || !!g.net;
-      for (let t = 0; t < seconds; t += 1 / 60) if (live) g.tick(1 / 60, !app.screen);
-      app.frame(1 / 60);
+    /** Runs frames without drawing, then draws the last one and waits for the GPU. */
+    step(seconds: number, draw = true) {
+      const n = Math.max(1, Math.round(seconds * 60));
+      for (let i = 1; i <= n; i++) {
+        app.draw = draw && i === n;
+        app.frame(1 / 60);
+      }
+      app.draw = true;
+      const gl = app.renderer.getContext();
+      if (draw) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     },
     save: (): SaveData => game().snapshot(),
     getDiagnostics() {

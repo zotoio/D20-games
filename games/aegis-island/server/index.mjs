@@ -3,6 +3,7 @@ import { stat } from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
 import { attachHub } from "./hub.mjs";
+import { WS_PATH } from "./protocol.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../dist");
 const HOST = process.env.HOST ?? "127.0.0.1";
@@ -46,4 +47,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 attachHub(server);
+server.on("upgrade", (req, socket) => {
+  if ((req.url ?? "").split("?")[0] !== WS_PATH) socket.destroy();
+});
 server.listen(PORT, HOST, () => console.log(`Isle of Aegis on http://${HOST}:${PORT}`));

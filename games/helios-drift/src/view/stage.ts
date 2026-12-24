@@ -54,14 +54,19 @@ export class Stage {
     }
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.05;
-    this.scene.add(this.sun, this.sun.target, this.sky, this.lamp, this.lamp.target);
     for (let i = 0; i < 2; i++) {
       const light = new THREE.PointLight(0xffffff, 0, 0, 2);
-      this.scene.add(light);
       this.sparks.push({ light, power: 0, fade: 1 });
     }
+    this.clear();
     this.post = this.makePost();
     this.shadows();
+  }
+
+  /** Empties the scene down to the lights. */
+  clear(): void {
+    this.scene.clear();
+    this.scene.add(this.sun, this.sun.target, this.sky, this.lamp, this.lamp.target, ...this.sparks.map((s) => s.light));
   }
 
   private makePost(): Post {

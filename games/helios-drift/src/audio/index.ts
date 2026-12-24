@@ -107,7 +107,7 @@ export class Audio {
   /** Plays a sound, from a place in the world if it has one. */
   play(name: string, at: V3 | null = null, gain = 1): void {
     const { ctx } = this;
-    if (!ctx || ctx.state !== "running" || this.live >= VOICES) return;
+    if (ctx?.state !== "running" || this.live >= VOICES) return;
     // Two of the same thing on one frame only sound louder, not better.
     if (ctx.currentTime - (this.recent.get(name) ?? -1) < 0.03) return;
     const takes = this.takes(name);

@@ -42,4 +42,8 @@ describe("architecture", () => {
     const found = [...src.keys()].filter((f) => /^(world|game|view)\//.test(f)).flatMap((f) => ids.filter((i) => readFileSync(path.resolve(import.meta.dirname, "../src", f), "utf8").includes(i)).map((i) => `${f}: ${i}`));
     expect(found).toEqual([]);
   });
+
+  it("takes all chance in the rules from the seed", () => {
+    expect([...src.keys()].filter((f) => /^(content|world|game)\//.test(f) && readFileSync(path.resolve(import.meta.dirname, "../src", f), "utf8").includes("Math.random"))).toEqual([]);
+  });
 });

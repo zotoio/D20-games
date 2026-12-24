@@ -21,6 +21,8 @@ export class Rig {
   private readonly game: Game;
   private readonly stage: Stage;
   chase = false;
+  /** Circles the ship slowly, for the title page. */
+  orbit = false;
   /** Trauma, 0 to 1. It fades by itself. */
   shake = 0;
   private readonly was = { ship: pose(), eye: pose() };
@@ -28,6 +30,7 @@ export class Rig {
   private fov = 72;
   private readonly trail = new THREE.Vector3();
   private far = 0;
+  private angle = -0.55;
   private readonly now = { ship: pose(), eye: pose() };
 
   constructor(game: Game, stage: Stage) {
@@ -44,7 +47,7 @@ export class Rig {
   }
 
   get outsideView(): boolean {
-    return this.chase && (this.game.crew.mode === "seat" || this.game.crew.mode === "rover");
+    return this.orbit || this.chase && (this.game.crew.mode === "seat" || this.game.crew.mode === "rover");
   }
 
   update(dt: number, alpha: number): void {
@@ -61,7 +64,8 @@ export class Rig {
     camera.position.lerpVectors(this.was.eye.pos, this.now.eye.pos, k);
     camera.quaternion.slerpQuaternions(this.was.eye.quat, this.now.eye.quat, k);
 
-    if (this.outsideView) this.follow(dt);
+    if (this.orbit) this.circle(dt);
+    else if (this.outsideView) this.follow(dt);
     else {
       this.far = 0;
       const walk = crew.mode === "walk" || crew.mode === "foot";
@@ -92,6 +96,17 @@ export class Rig {
       camera.updateProjectionMatrix();
     }
     camera.updateMatrixWorld();
+  }
+
+  private circle(dt: number): void {
+    const { camera } = this.stage;
+    const r = this.game.ship.def.radius;
+    this.angle += dt * 0.045;
+    v.set(Math.sin(this.angle) * 3.1, 0.75, Math.cos(this.angle) * 3.1).multiplyScalar(r).applyQuaternion(this.ship.quat);
+    camera.position.copy(this.ship.pos).add(v);
+    // Looks past the ship, so it sits to one side of the menu.
+    back.crossVectors(v, this.game.up).normalize().multiplyScalar(r * 0.95).add(this.ship.pos);
+    camera.quaternion.setFromRotationMatrix(m.lookAt(camera.position, back, this.game.up));
   }
 
   private follow(dt: number): void {

@@ -12,8 +12,46 @@ export function installHooks(app: App): void {
     if (!app.game) throw new Error("no game running");
     return app.game;
   };
+  const round = (n: number) => Math.round(n * 10) / 10;
   const hooks = {
     app,
+    /** One plain object that says what is going on, for assertions. */
+    getDiagnostics() {
+      const { stage, view, game: g } = app;
+      const gl = stage.renderer.getContext();
+      return {
+        page: app.pageId,
+        locked: app.input.locked,
+        audio: app.audio.running,
+        webgl: String(gl.getParameter(gl.VERSION)),
+        calls: stage.renderer.info.render.calls,
+        triangles: stage.renderer.info.render.triangles,
+        geometries: stage.renderer.info.memory.geometries,
+        textures: stage.renderer.info.memory.textures,
+        settled: view?.settled ?? false,
+        game: g && {
+          seed: g.state.seed,
+          day: round(g.state.time / 86400),
+          credits: g.state.credits,
+          ship: g.state.ship.id,
+          body: g.state.body,
+          docked: g.state.docked,
+          landed: g.ship.landed,
+          mode: g.crew.mode,
+          altitude: round(g.sys.flight.altitude),
+          speed: round(g.sys.flight.speed),
+          hull: round(g.state.ship.hull),
+          fuel: round(g.state.ship.fuel),
+          supplies: round(g.state.ship.supplies),
+          cargo: { ...g.state.ship.cargo },
+          carried: { ...g.state.pilot.carried },
+          voyage: g.state.voyage && { to: g.state.voyage.to, along: g.sys.transit.now?.along ?? 0, asleep: g.sys.transit.asleep, halted: g.sys.transit.halted },
+          encounter: g.sys.encounters.current?.id ?? null,
+          foes: g.sys.enemies.list.length,
+          faults: [...g.state.ship.faults],
+        },
+      };
+    },
     /** Takes over the clock. Frames then only happen through step(). */
     manual(on: boolean) {
       app.manual = on;

@@ -86,6 +86,6 @@ export class View {
 
   dispose(): void {
     for (const d of [this.world, this.ship, this.foes, this.things, this.effects]) d.dispose();
-    this.stage.scene.clear();
+    this.stage.clear();
   }
 }

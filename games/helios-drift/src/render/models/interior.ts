@@ -1,0 +1,392 @@
+import { hash2 } from "@demos/core";
+import * as THREE from "three";
+import { PAINT, SIGNAL } from "../../content/palette.ts";
+import type { RoomDef, RoomLook, ShipDef } from "../../content/ships/index.ts";
+import type { Hull, WallPiece } from "../../world/interior.ts";
+import { Kit, type P3 } from "../kit.ts";
+import type { Library } from "../materials.ts";
+import { FIXTURE_MODELS, type ScreenKind } from "./fixtures/index.ts";
+
+interface Look {
+  wall: number;
+  panel: number;
+  trim: number;
+  floor: number;
+  ceiling: number;
+  /** Metres between seams. */
+  pitch: number;
+  style: "padded" | "plate" | "rib" | "clean";
+}
+const LOOKS: Readonly<Record<RoomLook, Look>> = {
+  cockpit: { wall: 0x2b2d2f, panel: 0x4c4b47, trim: 0x232527, floor: 0x35373a, ceiling: 0x3a3b3c, pitch: 0.8, style: "plate" },
+  living: { wall: 0x5a5248, panel: 0xa3957e, trim: 0x4b4238, floor: 0x5d4a39, ceiling: 0x8c8375, pitch: 0.95, style: "padded" },
+  industrial: { wall: 0x3c4042, panel: 0x74756f, trim: 0x35393b, floor: 0x43474a, ceiling: 0x565a5b, pitch: 1.15, style: "plate" },
+  medical: { wall: 0x7b7f7d, panel: 0xc6c8c2, trim: 0x5d6d70, floor: 0x7f8786, ceiling: 0xb4b6b0, pitch: 1.1, style: "clean" },
+  lab: { wall: 0x6e6c66, panel: 0xc2bcac, trim: 0x8a6a34, floor: 0x5f615e, ceiling: 0xa9a598, pitch: 1.2, style: "clean" },
+  hold: { wall: 0x42453f, panel: 0x7f7a68, trim: 0x4a4d4e, floor: 0x4b4d4b, ceiling: 0x4c4f4e, pitch: 1.6, style: "rib" },
+  combat: { wall: 0x2f3438, panel: 0x59626a, trim: 0x2a2e31, floor: 0x3b3f42, ceiling: 0x444a4e, pitch: 1.05, style: "plate" },
+};
+
+/** A strip light and the room it lights, in ship space. */
+export interface RoomLight {
+  a: THREE.Vector3;
+  b: THREE.Vector3;
+  lo: THREE.Vector3;
+  hi: THREE.Vector3;
+  color: THREE.Color;
+  power: number;
+}
+
+export interface InteriorModel {
+  group: THREE.Group;
+  screens: { kind: ScreenKind; mesh: THREE.Mesh }[];
+  lights: RoomLight[];
+  /** One per slot, shown as the hold fills. */
+  crates: THREE.InstancedMesh;
+  /** 0 shut, 1 down. */
+  setRamp(t: number): void;
+  dispose(): void;
+}
+
+const TURN: Record<WallPiece["side"], number> = { fore: 0, aft: Math.PI, port: Math.PI / 2, starboard: -Math.PI / 2 };
+
+/** Puts `build` in a frame on the wall: x along it, y up from the piece's foot, z into the room. */
+function onWall(k: Kit, p: WallPiece, build: (w: number, h: number) => void): void {
+  const mid = (p.u0 + p.u1) / 2;
+  const pos: P3 = p.side === "fore" || p.side === "aft" ? [mid, p.v0, p.at] : [p.at, p.v0, mid];
+  k.at(pos, [0, TURN[p.side], 0], () => build(p.u1 - p.u0, p.v1 - p.v0));
+}
+
+function wall(k: Kit, p: WallPiece, room: RoomDef, seed: number): void {
+  const L = LOOKS[room.look];
+  const foot = p.v0 - room.y < 0.05;
+  const top = room.y + room.h - p.v1 < 0.05;
+  onWall(k, p, (w, h) => {
+    k.of("dark").box(w, h, 0.05, L.wall, [0, h / 2, -0.03], undefined, 0);
+    const y0 = foot ? 0.16 : 0.015;
+    const y1 = h - (top && h > 1 ? 0.13 : 0.015);
+    if (foot) k.of("rubber").box(w, 0.13, 0.035, L.trim, [0, 0.065, 0.012], undefined, 0.012);
+    if (top && h > 1) k.of("dark").box(w, 0.1, 0.09, L.trim, [0, h - 0.05, 0.03], undefined, 0.02);
+    if (y1 - y0 < 0.06 || w < 0.05) return;
+    const n = Math.max(1, Math.round(w / L.pitch));
+    const pw = w / n;
+    const full = y1 - y0 > 1.35;
+    const rows: [number, number, boolean][] = full ? [[y0, y0 + 0.72, false], [y0 + 0.82, Math.min(y1, y0 + 2.1), true]] : [[y0, y1, true]];
+    if (full && y1 - y0 > 2.4) for (let y = y0 + 2.13; y < y1 - 0.3; y += 1.5) rows.push([y, Math.min(y1, y + 1.47), true]);
+    for (let i = 0; i < n; i++) {
+      const x = -w / 2 + (i + 0.5) * pw;
+      for (const [a, b, upper] of rows) {
+        const r = hash2(i * 7 + Math.round(p.at * 10), Math.round(a * 10) + Math.round(p.u0 * 10), seed);
+        const ph = b - a;
+        const shade = 0.93 + r * 0.14;
+        const c = new THREE.Color(upper ? L.panel : L.wall).multiplyScalar(upper ? shade : shade * 1.35).getHex();
+        if (L.style === "padded" && upper) k.of("cloth").box(pw - 0.03, ph - 0.02, 0.055, c, [x, a + ph / 2, 0.02], undefined, 0.026);
+        else if (L.style === "clean") k.of("gloss").box(pw - 0.018, ph - 0.018, 0.03, c, [x, a + ph / 2, 0.01], undefined, 0.012);
+        else k.of("paint").box(pw - 0.022, ph - 0.022, 0.035, c, [x, a + ph / 2, 0.012], undefined, 0.012);
+        if (pw < 0.5 || ph < 0.5 || L.style === "padded") continue;
+        // Something on about one panel in three: a vent, a hatch, a label or a run of conduit.
+        if (r > 0.86) {
+          k.of("dark").box(pw * 0.5, 0.2, 0.012, PAINT.ink, [x, a + ph * 0.6, 0.032], undefined, 0);
+          for (let j = 0; j < 4; j++) k.of("metal").box(pw * 0.48, 0.016, 0.02, L.trim, [x, a + ph * 0.6 - 0.07 + j * 0.046, 0.036], [0.5, 0, 0], 0);
+        } else if (r > 0.74) k.of("paint").box(pw * 0.46, Math.min(0.42, ph * 0.5), 0.02, L.trim, [x, a + ph * 0.5, 0.034], undefined, 0.008).of("metal").box(0.08, 0.02, 0.02, PAINT.steel, [x, a + ph * 0.38, 0.05], undefined, 0.004);
+        else if (r > 0.66) k.of("paint").box(pw * 0.3, 0.05, 0.004, PAINT.ochre, [x - pw * 0.2, b - 0.1, 0.031], undefined, 0);
+        else if (r < 0.08 && upper) k.of("lit", 1.6).box(0.05, 0.012, 0.01, SIGNAL.instrument, [x + pw * 0.3, b - 0.12, 0.033], undefined, 0);
+      }
+      if (L.style === "rib" && full) k.of("dark").box(0.14, h, 0.16, L.trim, [x - pw / 2, h / 2, 0.06], undefined, 0.03);
+    }
+    if (full) {
+      k.of("dark").box(w, 0.07, 0.05, L.trim, [0, y0 + 0.77, 0.022], undefined, 0.016);
+      if (L.style === "clean" || L.style === "padded") k.of("metal").rod([-w / 2 + 0.06, y0 + 0.77, 0.075], [w / 2 - 0.06, y0 + 0.77, 0.075], 0.014, PAINT.steel, 8);
+      else if (w > 1.6) k.of("metal").rod([-w / 2, h - 0.2, 0.07], [w / 2, h - 0.2, 0.07], 0.026, PAINT.steel, 8).rod([-w / 2, h - 0.27, 0.06], [w / 2, h - 0.27, 0.06], 0.016, PAINT.brass, 8);
+    }
+  });
+}
+
+function floor(k: Kit, r: RoomDef): void {
+  const L = LOOKS[r.look];
+  const [w, d] = [r.x[1] - r.x[0], r.z[1] - r.z[0]];
+  const [cx, cz] = [(r.x[0] + r.x[1]) / 2, (r.z[0] + r.z[1]) / 2];
+  k.of("dark").box(w, 0.1, d, L.wall, [cx, r.y - 0.065, cz], undefined, 0);
+  const nx = Math.max(1, Math.round(w / 1.15));
+  const nz = Math.max(1, Math.round(d / 1.15));
+  k.of(r.look === "living" ? "cloth" : "dark");
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+    const s = 0.92 + hash2(i, j, 41) * 0.16;
+    k.box(w / nx - 0.014, 0.03, d / nz - 0.014, new THREE.Color(L.floor).multiplyScalar(s).getHex(), [r.x[0] + ((i + 0.5) * w) / nx, r.y - 0.015, r.z[0] + ((j + 0.5) * d) / nz], undefined, 0.007);
+  }
+  if (r.look === "hold" || r.look === "industrial") {
+    k.of("paint");
+    for (const s of [-1, 1]) if (w > 4) k.box(0.07, 0.004, d - 0.3, PAINT.warn, [cx + s * (w * 0.13 + 0.55), r.y + 0.001, cz], undefined, 0);
+  }
+}
+
+function ceiling(k: Kit, r: RoomDef, name: string, h: Hull): void {
+  const L = LOOKS[r.look];
+  const y = r.y + r.h;
+  const hole = h.panes.find((p) => p.room === name && p.roof)?.roof;
+  const plate = (x0: number, x1: number, z0: number, z1: number) => {
+    if (x1 - x0 > 0.02 && z1 - z0 > 0.02) k.of("paint").box(x1 - x0, 0.08, z1 - z0, L.ceiling, [(x0 + x1) / 2, y + 0.04, (z0 + z1) / 2], undefined, 0);
+  };
+  if (hole) {
+    plate(r.x[0], r.x[1], r.z[0], hole.z0);
+    plate(r.x[0], r.x[1], hole.z1, r.z[1]);
+    plate(r.x[0], hole.x0, hole.z0, hole.z1);
+    plate(hole.x1, r.x[1], hole.z0, hole.z1);
+    k.of("dark");
+    const frame = 0.09;
+    for (const x of [hole.x0, hole.x1]) k.box(frame, 0.16, hole.z1 - hole.z0 + frame, L.trim, [x, y, (hole.z0 + hole.z1) / 2]);
+    for (const z of [hole.z0, hole.z1]) k.box(hole.x1 - hole.x0 + frame, 0.16, frame, L.trim, [(hole.x0 + hole.x1) / 2, y, z]);
+    const n = Math.max(1, Math.round((hole.x1 - hole.x0) / 1.3));
+    for (let i = 1; i < n; i++) k.box(0.07, 0.13, hole.z1 - hole.z0, L.trim, [hole.x0 + ((hole.x1 - hole.x0) * i) / n, y, (hole.z0 + hole.z1) / 2]);
+  } else plate(r.x[0], r.x[1], r.z[0], r.z[1]);
+  k.of("dark");
+  const w = r.x[1] - r.x[0];
+  const deep = r.h > 4 ? 0.34 : 0.09;
+  for (let z = r.z[0] + 0.7; z < r.z[1] - 0.2; z += r.h > 4 ? 2.4 : 1.25) if (!hole || z < hole.z0 - 0.1 || z > hole.z1 + 0.1) k.box(w, deep, deep * 0.8, L.trim, [(r.x[0] + r.x[1]) / 2, y - deep / 2, z], undefined, 0.02);
+  if (r.look === "industrial" || r.look === "combat" || r.look === "hold") {
+    k.of("metal");
+    for (const [o, rad, c] of [[0.24, 0.045, PAINT.steel], [0.38, 0.03, PAINT.brass], [0.5, 0.055, 0x6b7074]] as const) k.rod([r.x[0] + o, y - 0.12, r.z[0]], [r.x[0] + o, y - 0.12, r.z[1]], rad, c, 10);
+  }
+}
+
+/** The fittings are drawn here. The same numbers light the room, in the shader. */
+function lamps(k: Kit, r: RoomDef, hole: { z0: number; z1: number } | undefined): RoomLight[] {
+  const [w, d] = [r.x[1] - r.x[0], r.z[1] - r.z[0]];
+  const y = r.y + r.h - (r.h > 4 ? 0.5 : 0.1);
+  const z0 = hole ? Math.min(r.z[1] - 0.6, hole.z1 + 0.2) : r.z[0] + Math.min(0.5, d * 0.16);
+  const z1 = r.z[1] - Math.min(0.5, d * 0.16);
+  const rows = w > 5 ? [-0.24, 0.24] : [0];
+  const cx = (r.x[0] + r.x[1]) / 2;
+  for (const o of rows) {
+    const n = Math.max(1, Math.round((z1 - z0) / 2.2));
+    for (let i = 0; i < n; i++) {
+      const l = (z1 - z0) / n - 0.25;
+      const z = z0 + ((i + 0.5) * (z1 - z0)) / n;
+      k.of("dark").box(0.24, 0.06, l + 0.1, PAINT.graphite, [cx + o * w, y + 0.03, z], undefined, 0.015);
+      k.of("lit", r.look === "cockpit" ? 1.2 : 2.4).box(0.13, 0.02, l, r.light, [cx + o * w, y - 0.005, z], undefined, 0.004);
+    }
+  }
+  const c = new THREE.Color(r.light).multiplyScalar(r.look === "cockpit" ? 0.5 : r.look === "combat" ? 0.72 : 0.95);
+  const fall = 0.55 + (r.h * 0.55) ** 2 + (w * 0.18) ** 2;
+  return rows.map((o) => ({
+    a: new THREE.Vector3(cx + o * w, y - 0.12, z0),
+    b: new THREE.Vector3(cx + o * w, y - 0.12, z1),
+    lo: new THREE.Vector3(r.x[0], r.y, r.z[0]),
+    hi: new THREE.Vector3(r.x[1], r.y + r.h, r.z[1]),
+    color: c.clone().multiplyScalar(rows.length > 1 ? 0.6 : 1),
+    power: 2.5 * fall,
+  }));
+}
+
+function windows(k: Kit, h: Hull, glass: THREE.BufferGeometry[]): void {
+  for (const p of h.panes) {
+    if (p.roof) {
+      const { x0, x1, z0, z1, y } = p.roof;
+      glass.push(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(Math.PI / 2).translate((x0 + x1) / 2, y + 0.02, (z0 + z1) / 2));
+      continue;
+    }
+    onWall(k, p, (w, hh) => {
+      k.of("dark");
+      for (const y of [0, hh]) k.box(w + 0.1, 0.07, 0.16, PAINT.graphite, [0, y, -0.02], undefined, 0.015);
+      for (const x of [-w / 2, w / 2]) k.box(0.07, hh, 0.16, PAINT.graphite, [x, hh / 2, -0.02], undefined, 0.015);
+      const n = Math.max(1, Math.round(w / 1.55));
+      for (let i = 1; i < n; i++) k.box(0.055, hh, 0.13, PAINT.graphite, [-w / 2 + (w * i) / n, hh / 2, -0.02], undefined, 0.015);
+    });
+    const g = new THREE.PlaneGeometry(p.u1 - p.u0, p.v1 - p.v0).rotateY(TURN[p.side]);
+    const mid = (p.u0 + p.u1) / 2;
+    const flat = p.side === "fore" || p.side === "aft";
+    glass.push(g.translate(flat ? mid : p.at, (p.v0 + p.v1) / 2, flat ? p.at : mid));
+  }
+}
+
+function doorways(k: Kit, h: Hull): void {
+  for (const d of h.doorways) {
+    const across = d.side === "fore" || d.side === "aft";
+    k.at([d.x, d.y, d.z], [0, across ? 0 : Math.PI / 2, 0], () => {
+      const t = d.gap + 0.16;
+      k.of("dark");
+      for (const s of [-1, 1]) k.box(0.1, d.h + 0.06, t, PAINT.slate, [s * (d.w / 2 + 0.03), d.h / 2, 0], undefined, 0.025);
+      k.box(d.w + 0.16, 0.1, t, PAINT.slate, [0, d.h + 0.03, 0], undefined, 0.025);
+      k.of("metal").box(d.w, 0.03, t, PAINT.steel, [0, -0.012, 0], undefined, 0.006);
+      k.of("lit", 2).box(d.w * 0.5, 0.018, t + 0.012, SIGNAL.instrument, [0, d.h + 0.05, 0], undefined, 0);
+    });
+  }
+}
+
+function decks(k: Kit, ship: ShipDef): void {
+  for (const d of ship.interior.decks) {
+    const [w, l] = [d.x[1] - d.x[0], d.z[1] - d.z[0]];
+    const [cx, cz] = [(d.x[0] + d.x[1]) / 2, (d.z[0] + d.z[1]) / 2];
+    if (d.look === "stairs") {
+      const rise = Math.abs(d.y[1] - d.y[0]);
+      const n = Math.round(rise / 0.2);
+      const zUp = d.along === "z";
+      for (let i = 0; i < n; i++) {
+        const t = (i + 0.5) / n;
+        const y = d.y[0] + (d.y[1] - d.y[0]) * t;
+        k.of("metal").box(zUp ? w - 0.06 : l / n + 0.06, 0.04, zUp ? l / n + 0.06 : l - 0.06, 0x5c6266, zUp ? [cx, y, d.z[0] + t * l] : [d.x[0] + t * w, y, cz], undefined, 0.008);
+      }
+      k.of("dark");
+      for (const s of [-1, 1]) {
+        const x = cx + s * (w / 2 - 0.02);
+        k.box(0.05, 0.24, Math.hypot(l, rise), PAINT.slate, [x, (d.y[0] + d.y[1]) / 2 - 0.05, cz], [-Math.atan2(d.y[1] - d.y[0], l), 0, 0]);
+        k.of("metal").rod([x, d.y[0] + 0.95, d.z[0]], [x, d.y[1] + 0.95, d.z[1]], 0.022, PAINT.ochre).of("dark");
+      }
+      continue;
+    }
+    const y = d.y[0];
+    // Grating: bars both ways over beams.
+    k.of("metal");
+    for (let x = d.x[0] + 0.1; x < d.x[1]; x += 0.16) k.box(0.03, 0.03, l, 0x585e62, [x, y - 0.018, cz], undefined, 0);
+    for (let z = d.z[0] + 0.15; z < d.z[1]; z += 0.45) k.box(w, 0.035, 0.03, 0x4a5054, [cx, y - 0.03, z], undefined, 0);
+    k.of("dark");
+    for (const x of d.x) k.box(0.08, 0.16, l, PAINT.slate, [x + (x < cx ? 0.04 : -0.04), y - 0.09, cz], undefined, 0.02);
+    for (const z of d.z) k.box(w, 0.16, 0.08, PAINT.slate, [cx, y - 0.09, z + (z < cz ? 0.04 : -0.04)], undefined, 0.02);
+  }
+  for (const r of ship.interior.rails) {
+    const [a, b] = [r.from, r.to];
+    k.of("metal").rod([a[0], r.y + 1.05, a[1]], [b[0], r.y + 1.05, b[1]], 0.026, PAINT.ochre).rod([a[0], r.y + 0.55, a[1]], [b[0], r.y + 0.55, b[1]], 0.016, PAINT.steel);
+    const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.5));
+    for (let i = 0; i <= n; i++) {
+      const x = a[0] + ((b[0] - a[0]) * i) / n;
+      const z = a[1] + ((b[1] - a[1]) * i) / n;
+      k.rod([x, r.y - 0.05, z], [x, r.y + 1.05, z], 0.022, PAINT.steel);
+    }
+  }
+}
+
+function crateGeometry(s: number): THREE.BufferGeometry {
+  const k = new Kit();
+  k.of("paint").box(s - 0.06, s - 0.06, s - 0.06, 0xffffff, [0, 0, 0], undefined, 0.02);
+  k.of("dark");
+  for (const x of [-1, 1]) for (const y of [-1, 1]) {
+    const o = (s - 0.1) / 2;
+    k.box(0.1, 0.1, s - 0.01, 0x8c9196, [x * o, y * o, 0], undefined, 0.02).box(s - 0.01, 0.1, 0.1, 0x8c9196, [0, x * o, y * o], undefined, 0.02).box(0.1, s - 0.01, 0.1, 0x8c9196, [x * o, 0, y * o], undefined, 0.02);
+  }
+  for (const [r, z] of [[0, s / 2], [Math.PI, -s / 2]] as const) k.of("lit", 0.35).box(s * 0.3, s * 0.12, 0.01, 0xffffff, [0, s * 0.12, z - Math.sign(z) * 0.024], [0, r, 0], 0);
+  return k.build();
+}
+
+/** Everything inside a ship, from its floor plan. */
+export function buildInterior(ship: ShipDef, hull: Hull, lib: Library): InteriorModel {
+  const group = new THREE.Group();
+  const walls = new Kit();
+  const fit = new Kit();
+  const glass: THREE.BufferGeometry[] = [];
+  const lights: RoomLight[] = [];
+  const screens: InteriorModel["screens"] = [];
+  const rooms = ship.interior.rooms;
+  const plane = new THREE.PlaneGeometry(1, 1);
+
+  hull.walls.forEach((p, i) => wall(walls, p, rooms[p.room]!, i));
+  for (const [name, r] of Object.entries(rooms)) {
+    floor(walls, r);
+    ceiling(walls, r, name, hull);
+    lights.push(...lamps(fit, r, hull.panes.find((p) => p.room === name && p.roof)?.roof));
+  }
+  windows(walls, hull, glass);
+  doorways(walls, hull);
+  decks(walls, ship);
+  const sizes = new Map(hull.spots.map((s) => [s, s.def.size]));
+  for (const s of hull.spots) {
+    const rot = (s.turn * Math.PI) / 2;
+    fit.at([s.x, s.y, s.z], [0, rot, 0], () => {
+      FIXTURE_MODELS[s.kind](fit, sizes.get(s)!, {
+        room: rooms[s.room]!,
+        at: s,
+        screen: (kind, w, h, pos, r = [0, 0, 0]) => {
+          const m = new THREE.Mesh(plane);
+          const o = new THREE.Object3D();
+          o.position.set(s.x, s.y, s.z);
+          o.rotation.y = rot;
+          m.position.set(...pos);
+          m.rotation.set(...r);
+          m.scale.set(w, h, 1);
+          o.add(m);
+          o.updateMatrixWorld(true);
+          // Flattened, so the display hangs straight off the ship.
+          m.matrix.copy(m.matrixWorld);
+          m.matrixAutoUpdate = false;
+          group.add(m);
+          screens.push({ kind, mesh: m });
+        },
+      });
+    });
+  }
+
+  const mesh = (k: Kit, m: THREE.Material) => {
+    const o = new THREE.Mesh(k.build(), m);
+    o.receiveShadow = true;
+    group.add(o);
+    return o;
+  };
+  const shell = mesh(walls, lib.wall);
+  shell.castShadow = true;
+  mesh(fit, lib.fitting).castShadow = true;
+  const panes = glass.map((g) => {
+    const m = new THREE.Mesh(g, lib.glass);
+    m.renderOrder = 20;
+    group.add(m);
+    return m;
+  });
+
+  const crates = new THREE.InstancedMesh(crateGeometry(ship.crateSize), lib.fitting, Math.max(1, hull.slots.length));
+  crates.frustumCulled = false;
+  crates.receiveShadow = true;
+  const m4 = new THREE.Matrix4();
+  hull.slots.forEach((s, i) => {
+    crates.setMatrixAt(i, m4.makeTranslation(s.x, s.y, s.z));
+    crates.setColorAt(i, new THREE.Color(1, 1, 1));
+  });
+  crates.count = 0;
+  group.add(crates);
+
+  // The ramp is the door: it hinges down, then a second leaf slides out to the ground.
+  const r = hull.ramp;
+  const hinge = new THREE.Group();
+  hinge.position.set(r.x + r.dx * 0.12, r.y, r.z + r.dz * 0.12);
+  hinge.rotation.y = Math.atan2(r.dx, r.dz);
+  const leaf = (w: number, l: number, inner: boolean) => {
+    const k = new Kit();
+    k.of("dark").box(w, 0.1, l, PAINT.slate, [0, -0.05, l / 2], undefined, 0.02);
+    k.of("metal");
+    for (let z = 0.2; z < l - 0.05; z += 0.32) k.box(w - 0.3, 0.02, 0.05, PAINT.steel, [0, 0.005, z], undefined, 0.004);
+    k.of("paint");
+    for (const s of [-1, 1]) k.box(0.07, 0.014, l - 0.1, PAINT.warn, [s * (w / 2 - 0.08), 0.004, l / 2], undefined, 0);
+    if (inner) for (const s of [-1, 1]) k.of("lit", 2.2).box(0.03, 0.015, l - 0.4, SIGNAL.instrument, [s * (w / 2 - 0.02), 0.004, l / 2], undefined, 0);
+    const m = new THREE.Mesh(k.build(), lib.prop);
+    m.castShadow = m.receiveShadow = true;
+    return m;
+  };
+  const full = Math.hypot(r.length, r.drop);
+  const first = leaf(r.w - 0.04, r.h, true);
+  const second = leaf(r.w - 0.2, full - r.h + 0.5, false);
+  second.position.y = -0.1;
+  hinge.add(first, second);
+  group.add(hinge);
+  const down = Math.atan2(r.drop, r.length);
+  const setRamp = (t: number) => {
+    const swing = Math.min(1, t / 0.7);
+    const slide = Math.max(0, (t - 0.55) / 0.45);
+    hinge.rotation.set(-Math.PI / 2 + (Math.PI / 2 + down) * (swing * swing * (3 - 2 * swing)), Math.atan2(r.dx, r.dz), 0, "YXZ");
+    second.position.z = Math.max(0.02, r.h - 0.5 - (1 - slide) * (full - r.h));
+    second.visible = t > 0.5;
+  };
+  setRamp(0);
+
+  return {
+    group,
+    screens,
+    lights,
+    crates,
+    setRamp,
+    dispose: () => {
+      group.traverse((o) => {
+        if (o instanceof THREE.Mesh) o.geometry.dispose();
+      });
+      for (const p of panes) p.geometry.dispose();
+      crates.dispose();
+      plane.dispose();
+    },
+  };
+}

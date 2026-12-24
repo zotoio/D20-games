@@ -53,7 +53,7 @@ export interface BiomeDef {
     scale: number;
     scatter: number;
     glow: number;
-    /** Extra fog near the ground, as a share lost per kilometre. */
+    /** Extra fog near the ground, as roughly the share lost over two kilometres. */
     haze: number;
   };
   ground: { low: number; mid: number; high: number; steep: number; accent: number; detail: SurfaceKind };

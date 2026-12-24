@@ -4,7 +4,7 @@ export const volcanic: BiomeDef = {
   name: "Volcanic forge",
   tag: "Basalt ridges over open magma. Heavy metals at the vents.",
   gravity: 11.2,
-  air: { density: 1.1, scale: 2600, scatter: 0x8a4a35, glow: 0xff7a3a, haze: 0.3 },
+  air: { density: 0.8, scale: 2600, scatter: 0x7a4a42, glow: 0xff7a3a, haze: 0.3 },
   ground: { low: 0x2a2422, mid: 0x3a312d, high: 0x4b4039, steep: 0x1f1b1a, accent: 0x6b3a22, detail: "rock" },
   bands: [60, 700],
   glow: { color: 0xff5a14, strength: 5 },

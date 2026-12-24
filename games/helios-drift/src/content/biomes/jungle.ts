@@ -4,7 +4,7 @@ export const jungle: BiomeDef = {
   name: "Bioluminescent jungle",
   tag: "Dense canopy under permanent fog. Living samples sell for more than ore.",
   gravity: 8.4,
-  air: { density: 1.5, scale: 2800, scatter: 0x3f8a86, glow: 0xd9a06a, haze: 1.5 },
+  air: { density: 1.5, scale: 2800, scatter: 0x3f8a86, glow: 0xd9a06a, haze: 0.8 },
   ground: { low: 0x1b2f2a, mid: 0x2c4a36, high: 0x5d6a4e, steep: 0x2b3330, accent: 0x6a3357, detail: "grit" },
   bands: [40, 520],
   glow: { color: 0xe0569c, strength: 1.5 },

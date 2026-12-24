@@ -4,7 +4,7 @@ export const twilight: BiomeDef = {
   name: "Tidally locked twilight world",
   tag: "One side glass, one side ice. Safe in the dusk ring between them.",
   gravity: 9.3,
-  air: { density: 0.7, scale: 2400, scatter: 0xa8584a, glow: 0xff9a5a, haze: 0.32 },
+  air: { density: 0.7, scale: 2400, scatter: 0x86688c, glow: 0xff9a5a, haze: 0.25 },
   ground: { low: 0x5a3a30, mid: 0x7d5442, high: 0xa88570, steep: 0x44302a, accent: 0x7fb2c0, detail: "grit" },
   bands: [40, 480],
   glow: { color: 0xffa860, strength: 0.4 },

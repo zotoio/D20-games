@@ -4,7 +4,7 @@ export const ocean: BiomeDef = {
   name: "Frozen subsurface ocean",
   tag: "Ice sheets over a black sea. Pearls in the fissures, if the ice holds.",
   gravity: 7.1,
-  air: { density: 0.8, scale: 2200, scatter: 0x9fb4cf, glow: 0xe9d3c0, haze: 1.1 },
+  air: { density: 0.8, scale: 2200, scatter: 0x6f9cc4, glow: 0xe4e0dc, haze: 0.55 },
   ground: { low: 0x3f6f78, mid: 0xd5e0e4, high: 0xf0f3f3, steep: 0x7fa6b4, accent: 0x2f7c80, detail: "ice" },
   bands: [-6, 260],
   glow: { color: 0x2fb7b0, strength: 0.7 },

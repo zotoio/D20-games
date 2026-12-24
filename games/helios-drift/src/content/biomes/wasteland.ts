@@ -4,7 +4,7 @@ export const wasteland: BiomeDef = {
   name: "Radioactive wasteland",
   tag: "A dead megacity. Isotopes in the craters, reactors in the ruins.",
   gravity: 9.6,
-  air: { density: 0.95, scale: 2500, scatter: 0x8c8a55, glow: 0xe8c070, haze: 0.75 },
+  air: { density: 0.95, scale: 2500, scatter: 0x86906a, glow: 0xe8c070, haze: 0.4 },
   ground: { low: 0x3b3a2b, mid: 0x5b5640, high: 0x767056, steep: 0x37342b, accent: 0x5a6a2a, detail: "grit" },
   bands: [25, 380],
   glow: { color: 0xa8e03a, strength: 1.6 },

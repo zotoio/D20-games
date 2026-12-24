@@ -3,10 +3,12 @@ import path from "node:path";
 import { chromium } from "playwright";
 
 const root = path.resolve(import.meta.dirname, "..");
-export const ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"];
+/** Draws in software, the same on every machine. QA_GPU=1 uses the graphics card, and QA_ANGLE names a backend for it. */
+const DRAW = process.env.QA_GPU ? ["--enable-gpu", `--use-angle=${process.env.QA_ANGLE ?? "vulkan"}`] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
+export const ARGS = [...DRAW, "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"];
 
 /** Uses an installed Chrome when there is one, otherwise Playwright's own browser. */
-export const launch = () => chromium.launch({ args: ARGS, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) });
+export const launch = (extra = []) => chromium.launch({ args: [...ARGS, ...extra], ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) });
 
 /** Serves the production build, unless QA_URL names a server that is already running. */
 export async function serve() {

@@ -5,6 +5,7 @@ Playable browser games in one pnpm workspace, built to the conventions of [zotoi
 | Game | Folder | What it is |
 | --- | --- | --- |
 | **Isle of Aegis** (flagship) | `games/aegis-island` | Open-world sci-fi FPS on a procedural volcanic island, solo or online |
+| **Helios Drift** | `games/helios-drift` | Space sim with four walkable ships and eight worlds, and no faster-than-light travel |
 
 ![The Citadel District on High](games/aegis-island/artifacts/media/city.jpg)
 
@@ -100,6 +101,32 @@ The hub is a plain Node WebSocket server (`games/aegis-island/server/hub.mjs`) a
 
 Rooms live in the memory of one process. A host that spreads connections over several instances would need a shared store for players to be sure of meeting. When the hub cannot be reached, the game offers Live Skirmish with Chaos Bots, and a run already in progress carries on solo.
 
+## Helios Drift
+
+![A Dart on the ground under the ringed giant Tempest](games/helios-drift/artifacts/media/giant.jpg)
+
+```bash
+pnpm --filter helios-drift dev      # http://127.0.0.1:5200
+pnpm --filter helios-drift build && pnpm --filter helios-drift qa
+```
+
+You start strapped into a small ship over an ice moon. Scan it from orbit, land on what looks worth having, walk down the ramp and cut it out of the ground. Sell it, buy a better ship, and plot a crossing to somewhere richer. Crossings take days of ship time: walk the decks, or sleep through it.
+
+| Keys | Flying | On foot |
+| --- | --- | --- |
+| W S, mouse | Throttle, steer | Walk, look |
+| A D, Space C | Strafe, rise and sink | Strafe, jump and jet, crouch |
+| Q R, Shift, X | Roll, boost, cut throttle and hold | Shift sprints |
+| Left click, B | Fire, guns or mining laser | Cut or shoot, beam or pulse |
+| E | Dock | Use what you are looking at |
+| F | Unstrap | Sit down, leave the rover |
+| T, N, I | Scan, route planner, manifest and fuel caches | T pings nearby ore |
+| L, J, Enter | Landing assist, resume a crossing, wake from cryosleep | |
+| 1 2 3 4 | Power to drives, shields, weapons, or even | Same, while aboard |
+| V, G, Esc | Chase view, lights, pause and settings | G for the lamp |
+
+[Its own page](games/helios-drift/ARCHITECTURE.md) says where things go and how to add to them.
+
 ## Third-party work
 
-Three.js and [EZ-Tree](https://github.com/dgreenheck/ez-tree) (MIT, including its bark and leaf textures), Zod, ws, Barlow Condensed and IBM Plex Mono (SIL OFL). All other textures, models, music and sound are generated in code.
+Three.js and [EZ-Tree](https://github.com/dgreenheck/ez-tree) (MIT, including its bark and leaf textures), Zod, ws, Barlow Condensed, IBM Plex Mono, Saira Semi Condensed and Martian Mono (SIL OFL). All other textures, models, music and sound are generated in code.

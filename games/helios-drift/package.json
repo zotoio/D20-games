@@ -9,7 +9,10 @@
     "start": "vite preview --host 127.0.0.1 --port 5201",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "qa": "node scripts/qa.mjs"
+    "qa": "node scripts/qa.mjs",
+    "media": "node scripts/media.mjs",
+    "film": "node scripts/film.mjs",
+    "pace": "node scripts/pace.mjs"
   },
   "dependencies": {
     "@demos/core": "workspace:*",

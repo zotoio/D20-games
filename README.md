@@ -52,9 +52,15 @@ Every key can be changed in Settings, with two keys per action.
 
 A day lasts 15 minutes and a night 6, with a moon that changes shape each night. Weather drifts between clear, cloudy, overcast, rain, storm, fog and ashfall, and each region has its own mix. It is not only for show: rain hides the noise you make, fog shortens how far machines see, and wet roads are slippery. The pause menu shows the next spell and can move the clock.
 
+![Rain in the Citadel District at dusk](games/aegis-island/artifacts/media/rain.jpg)
+
 ## Wildlife
 
 31 species live on the island, at least six in each region. Every island seed breeds its own variants of each one (six by default, up to twelve), which differ in build, colour, markings, horns, speed, toughness, nerve and voice.
+
+![All 31 species](games/aegis-island/artifacts/media/wildlife.jpg)
+
+![Six variants each of five species on island 1977](games/aegis-island/artifacts/media/variants.jpg)
 
 | Region | Species |
 | --- | --- |

@@ -57,6 +57,12 @@
    "seconds": 33.25
   },
   {
+   "cue": "helmet-lamp",
+   "shot": "dusk",
+   "frame": 2632,
+   "seconds": 43.867
+  },
+  {
    "cue": "lamp-1",
    "shot": "watchers",
    "frame": 2800,
@@ -296,17 +302,22 @@
    "on": "grit"
   },
   {
-   "frame": 3311,
+   "frame": 3307,
    "shot": "hunter",
    "on": "grit"
   },
   {
-   "frame": 3328,
+   "frame": 3324,
    "shot": "hunter",
    "on": "grit"
   },
   {
-   "frame": 3345,
+   "frame": 3341,
+   "shot": "hunter",
+   "on": "grit"
+  },
+  {
+   "frame": 3358,
    "shot": "hunter",
    "on": "grit"
   },
@@ -446,37 +457,32 @@
    "on": "grit"
   },
   {
-   "frame": 3808,
+   "frame": 3810,
    "shot": "climb",
    "on": "grit"
   },
   {
-   "frame": 3825,
+   "frame": 3827,
    "shot": "climb",
    "on": "grit"
   },
   {
-   "frame": 3845,
+   "frame": 3848,
    "shot": "climb",
    "on": "deck"
   },
   {
-   "frame": 3862,
+   "frame": 3865,
    "shot": "climb",
    "on": "deck"
   },
   {
-   "frame": 3879,
+   "frame": 3882,
    "shot": "climb",
    "on": "deck"
   },
   {
-   "frame": 3896,
-   "shot": "climb",
-   "on": "deck"
-  },
-  {
-   "frame": 3913,
+   "frame": 3899,
    "shot": "climb",
    "on": "deck"
   },

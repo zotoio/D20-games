@@ -375,6 +375,7 @@ for (let i = 0; i < 4; i++) {
   sound("ping", when(`lamp-${i + 1}`), 0.7, pan);
   sound("switch", when(`lamp-${i + 1}`), 2.2, pan, i);
 }
+for (const [i, late] of [0, 0.1].entries()) sound("switch", when("helmet-lamp") + late, 1.8, 0.1, i);
 sound("sentry-wake", shot("turn", 40), 0.9, 0.7);
 sound("sentry-wake", when("wake"), 2.4);
 sound("clang", when("wake") + 0.8, 1);

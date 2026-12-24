@@ -22,7 +22,7 @@ Scored by the author from the frames in `qa/` and `media/`, on D20's 0 to 3 scal
 | Lighting and shadows | 2 | One hard sun and practical lamps aboard. No bounced light in rooms. |
 | Materials and surface response | 2 | Panels, bark, ice and rock hold up close. Plains repeat at mid distance. |
 | Colour and composition | 3 | Each world keeps to its three hues and one accent. Signal colours carry. |
-| Animation and motion | 2 | Procedural walkers, gear, ramps and tools. No visible hands or crew. |
+| Animation and motion | 2 | Procedural walkers, gear, ramps and tools, and a pilot who walks, runs and sits. No other crew. |
 | VFX and impact feedback | 2 | Torches, beams, bursts, frost and shake. Explosions are small. |
 | UI and HUD cohesion | 2 | One palette from console to page. Small type at 960 pixels wide. |
 | Camera and framing | 2 | Cockpit frames keep clear of the crosshair. The chase view is plain. |
@@ -38,11 +38,18 @@ Scored by the author from the frames in `qa/` and `media/`, on D20's 0 to 3 scal
 - Interiors are data that the walls, the picture and the tests all read, so what looks like a door is a door.
 - Nothing can be used through a wall: a fixture answers only from its own room.
 - Plants, rocks and ruins are picked one by one each frame: what the camera sees, plus what can drop a shadow into the 60 metres round the player that have shadows. Far trees, ferns and spores use lighter builds. Together these took the heaviest frame in the QA run from 6.6 to 0.9 million triangles.
+- The game opens with a film of itself. The shots are the game's own places, ships and machines, filmed frame by frame with a scripted camera. Some light, exposure and poses were staged for the camera.
+- The picture stops at black. The title, the opening eyes and the menu are live, so waking up in the seat has no seam and the film works at any window size.
+- The music and the cuts come from one table, at 128.6 beats a minute, quickening to 180 for the run aboard. All 37 cuts in the finished file were measured to be on their frame.
+- Browsers refuse sound before a press, so the film asks for one rather than play silent.
+- The menu looks out on Cinder because its lava still shows on the night side.
 - A world with moons is drawn in front of their sky and behind their clouds. Everything else in space is hidden by daylight.
 
 ## Known limits
 
-- Frame rate on a real GPU is unmeasured. All QA ran on a software renderer. Resolution drops automatically when frames run long.
+- The only real GPU measured is an RTX 4090. At 1080p, high detail, it runs from 651 frames a second in the jungle to 1,448 in orbit without a frame limit. Laptops and older cards are unmeasured. Resolution drops automatically when frames run long.
+- The film's track was mixed by measuring levels and spectra. Nobody had listened to it when this was written.
+- The film is 25 MB and streams as it plays.
 - Prices, fuel, combat and hazards were balanced by scripts and arithmetic, and need human play.
 - Keys cannot be changed yet. There is no gamepad or touch control.
 - Pages fit a phone, but playing needs a keyboard and mouse.
@@ -51,5 +58,5 @@ Scored by the author from the frames in `qa/` and `media/`, on D20's 0 to 3 scal
 ## Next
 
 - Playtest the first hour and tune prices and the fight with two raiders.
-- Profile on real hardware and set the three detail levels from that.
+- Profile on a laptop with integrated graphics and set the three detail levels from that.
 - Rebindable keys, on the pattern Isle of Aegis uses.

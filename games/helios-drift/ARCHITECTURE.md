@@ -89,7 +89,18 @@ The film you see before the menu is a picture file and a score, both made from o
 - `src/game/vista.ts` flies the ship behind the menu, and `src/content/title.ts` picks the world outside the window and where it sits.
 - The film does not play with `?qa=1`, unless `&intro=1` is added, nor for people who ask for reduced motion.
 
-`scripts/intro/score.mjs` synthesises the soundtrack from the same cue sheet. Moving a shot moves its music, but the picture then needs filming again.
+To make it again, after `pnpm --filter helios-drift build`:
+
+```bash
+cd games/helios-drift
+QA_GPU=1 node scripts/intro/film.mjs   # 38 shots from the running game, staged in shots.js. --sheet gives quick stills
+node scripts/intro/assemble.mjs        # joins them, and lists every footstep and clank in scripts/intro/cues.json
+node scripts/intro/score.mjs           # the soundtrack, synthesised from the cue sheet and that list
+node scripts/intro/mux.mjs game        # src/media/intro.webm
+QA_GPU=1 node scripts/intro/ending.mjs && node scripts/intro/mux.mjs watch   # an MP4 with the live ending, to share
+```
+
+Moving a shot in the cue sheet moves its music too. All of these need `ffmpeg` on the path or in `FFMPEG`.
 
 ## The trailer
 

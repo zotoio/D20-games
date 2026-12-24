@@ -8,12 +8,12 @@ import { FFMPEG, ffmpeg, tmp } from "./lot.mjs";
  * Joins the filmed shots into one silent picture: 30 frames a second, every second frame of the 60 that were filmed. Each
  * of those was open for a sixtieth of a second, which is the half-turn shutter of a film camera.
  *
- *   node scripts/intro/assemble.mjs           artifacts/intro/picture.mp4, picture-sheet.jpg and picture-cues.json
+ *   node scripts/intro/assemble.mjs           picture.mp4 and picture-sheet.jpg in artifacts/tmp/intro, and cues.json here
  *   node scripts/intro/assemble.mjs --rough   the same as rough.mp4 at 960x540, from film.mjs --rough
  */
 const rough = process.argv.includes("--rough");
 const from = path.join(tmp, rough ? "rough" : "shots");
-const out = path.resolve(import.meta.dirname, "../../artifacts/intro");
+const out = tmp;
 const name = rough ? "rough" : "picture";
 await mkdir(out, { recursive: true });
 
@@ -65,5 +65,5 @@ await ffmpeg("-i", film, "-vf", [`select='${any(picks)}'`, "scale=426:240:flags=
 const takes = JSON.parse(await readFile(path.join(tmp, "takes.json"), "utf8"));
 const cues = CUTS.flatMap((c) => Object.entries(takes[c.id].marks).map(([cue, f]) => ({ cue, shot: c.id, frame: c.at + f, seconds: +((c.at + f) / 60).toFixed(3) }))).sort((a, b) => a.frame - b.frame);
 const steps = CUTS.flatMap((c) => takes[c.id].heard.filter((s) => s.name.startsWith("step-")).map((s) => ({ frame: c.at + s.frame, shot: c.id, on: s.name.slice(5) })));
-await writeFile(path.join(out, `${name}-cues.json`), `${JSON.stringify({ fps: 60, frames: CUES.black, cues, steps }, null, 1)}\n`);
+await writeFile(rough ? path.join(out, "rough-cues.json") : path.join(import.meta.dirname, "cues.json"), `${JSON.stringify({ fps: 60, frames: CUES.black, cues, steps }, null, 1)}\n`);
 console.log(`${name}.mp4: ${n} frames, ${cues.length} cues, ${steps.length} footsteps`);

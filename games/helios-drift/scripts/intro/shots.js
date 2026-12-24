@@ -5,8 +5,7 @@
  */
 (() => {
   const { F, CUTS } = window;
-  const h = window.__GAME_TEST_HOOKS__;
-  const { v3, curve, lerp, clamp, smooth, smoother, ramp, sway, jolt, look, facing, ofShip } = F;
+  const { v3, curve, lerp, clamp, smooth, smoother, ramp, sway, jolt, facing, ofShip } = F;
   const G = () => F.g;
   const BEAT = 28;
   const WALK = 3.4 / 60;

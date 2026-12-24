@@ -22,7 +22,7 @@
     {
       "name": "the menu is a live view from the pilot's seat",
       "pass": true,
-      "detail": "{\"a\":[-67583,126017,1131],\"b\":[-67583,126017,1184]}"
+      "detail": "{\"a\":[-67583,126017,1158],\"b\":[-67583,126016,1210]}"
     },
     {
       "name": "automated runs go straight to the menu",
@@ -87,7 +87,7 @@
     {
       "name": "V shows the pilot from behind on foot, and V again goes back",
       "pass": true,
-      "detail": "{\"chase\":true,\"visible\":true,\"gap\":4.072558010634497,\"back\":false}"
+      "detail": "{\"chase\":true,\"visible\":true,\"gap\":4.037613210133896,\"back\":false}"
     },
     {
       "name": "walking up the ramp stows the ore",
@@ -132,7 +132,7 @@
     {
       "name": "the torch lights and the crossing takes time",
       "pass": true,
-      "detail": "{\"to\":\"meridian\",\"along\":0.0020229741669211035,\"asleep\":false,\"halted\":false}"
+      "detail": "{\"to\":\"meridian\",\"along\":0.0020229741015879888,\"asleep\":false,\"halted\":false}"
     },
     {
       "name": "the pilot can walk about while the autopilot flies",
@@ -192,37 +192,37 @@
     {
       "name": "volcanic: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Volcanic forge\",\"gravity\":11.2,\"hazards\":[\"heat\",\"geysers\"],\"growth\":true,\"colours\":484,\"mean\":[142,105,87]}"
+      "detail": "{\"ok\":true,\"biome\":\"Volcanic forge\",\"gravity\":11.2,\"hazards\":[\"heat\",\"geysers\"],\"growth\":true,\"colours\":461,\"mean\":[142,105,88]}"
     },
     {
       "name": "crystal ice moon: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Crystalline ice moon\",\"gravity\":2.6,\"hazards\":[\"cold\"],\"growth\":true,\"colours\":421,\"mean\":[47,45,53]}"
+      "detail": "{\"ok\":true,\"biome\":\"Crystalline ice moon\",\"gravity\":2.6,\"hazards\":[\"cold\"],\"growth\":true,\"colours\":362,\"mean\":[47,45,54]}"
     },
     {
       "name": "jungle: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Bioluminescent jungle\",\"gravity\":8.4,\"hazards\":[\"lightning\"],\"growth\":true,\"colours\":1026,\"mean\":[106,125,111]}"
+      "detail": "{\"ok\":true,\"biome\":\"Bioluminescent jungle\",\"gravity\":8.4,\"hazards\":[\"lightning\"],\"growth\":true,\"colours\":1014,\"mean\":[107,126,112]}"
     },
     {
       "name": "frozen ocean: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Frozen subsurface ocean\",\"gravity\":7.1,\"hazards\":[\"cold\",\"wind\",\"iceLimit\",\"geysers\"],\"growth\":true,\"colours\":387,\"mean\":[133,144,148]}"
+      "detail": "{\"ok\":true,\"biome\":\"Frozen subsurface ocean\",\"gravity\":7.1,\"hazards\":[\"cold\",\"wind\",\"iceLimit\",\"geysers\"],\"growth\":true,\"colours\":414,\"mean\":[132,143,148]}"
     },
     {
       "name": "storm moon: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Gas-giant storm moon\",\"gravity\":5.6,\"hazards\":[\"lightning\",\"wind\"],\"growth\":true,\"colours\":233,\"mean\":[40,27,16]}"
+      "detail": "{\"ok\":true,\"biome\":\"Gas-giant storm moon\",\"gravity\":5.6,\"hazards\":[\"lightning\",\"wind\"],\"growth\":true,\"colours\":219,\"mean\":[40,28,17]}"
     },
     {
       "name": "twilight: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Tidally locked twilight world\",\"gravity\":9.3,\"hazards\":[\"heat\",\"cold\",\"wind\"],\"growth\":true,\"colours\":657,\"mean\":[146,110,113]}"
+      "detail": "{\"ok\":true,\"biome\":\"Tidally locked twilight world\",\"gravity\":9.3,\"hazards\":[\"heat\",\"cold\",\"wind\"],\"growth\":true,\"colours\":667,\"mean\":[145,110,113]}"
     },
     {
       "name": "wasteland: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Radioactive wasteland\",\"gravity\":9.6,\"hazards\":[\"radiation\",\"scramble\"],\"growth\":true,\"colours\":360,\"mean\":[65,57,39]}"
+      "detail": "{\"ok\":true,\"biome\":\"Radioactive wasteland\",\"gravity\":9.6,\"hazards\":[\"radiation\",\"scramble\"],\"growth\":true,\"colours\":363,\"mean\":[63,56,37]}"
     },
     {
       "name": "the ringed giant fills the storm moon's sky",
@@ -287,7 +287,7 @@
     {
       "name": "a reload carries on from the same place",
       "pass": true,
-      "detail": "{\"ship\":\"Late Tide\",\"credits\":5153,\"time\":570624.4500004472,\"pos\":[43699,6811,15905]}"
+      "detail": "{\"ship\":\"Late Tide\",\"credits\":5153,\"time\":570624.6333337806,\"pos\":[43699,6811,15905]}"
     },
     {
       "name": "a damaged save is refused and says where",
@@ -337,17 +337,17 @@
     {
       "name": "plays with sound over a menu that cannot be touched yet",
       "pass": true,
-      "detail": "{\"phase\":\"playing\",\"covers\":true,\"inert\":true,\"volume\":0.7155417527999328,\"muted\":false,\"length\":82.274,\"size\":[1280,720]}"
+      "detail": "{\"phase\":\"playing\",\"covers\":true,\"inert\":true,\"volume\":0.7155417527999328,\"muted\":false,\"length\":82.274,\"size\":[1920,1080]}"
     },
     {
       "name": "is as long as its cue sheet",
       "pass": true,
-      "detail": "{\"phase\":\"playing\",\"covers\":true,\"inert\":true,\"volume\":0.7155417527999328,\"muted\":false,\"length\":82.274,\"size\":[1280,720]}"
+      "detail": "{\"phase\":\"playing\",\"covers\":true,\"inert\":true,\"volume\":0.7155417527999328,\"muted\":false,\"length\":82.274,\"size\":[1920,1080]}"
     },
     {
       "name": "the title gives way to opening eyes",
       "pass": true,
-      "detail": "{\"open\":0.06397109790391846,\"blur\":1}"
+      "detail": "{\"open\":0.8602966716316973,\"blur\":0.6816491047816214}"
     },
     {
       "name": "ends wide awake at the menu",
@@ -367,7 +367,7 @@
     {
       "name": "no errors in the page while it plays",
       "pass": true,
-      "detail": "http://127.0.0.1:5203/assets/intro-DFBobMYi.webm net::ERR_ABORTED | http://127.0.0.1:5203/assets/intro-DFBobMYi.webm net::ERR_ABORTED"
+      "detail": "http://127.0.0.1:5203/assets/intro-CgrDQGbz.webm net::ERR_ABORTED | http://127.0.0.1:5203/assets/intro-CgrDQGbz.webm net::ERR_ABORTED | http://127.0.0.1:5203/assets/intro-CgrDQGbz.webm net::ERR_ABORTED"
     },
     {
       "name": "asks for a press where sound needs one",

@@ -29,7 +29,7 @@ if (wants("game")) {
   await mkdir(path.dirname(out), { recursive: true });
   // The black must be true black, so the live title can take over from it without a step.
   const v = ["-i", picture, "-vf", `trim=end_frame=${frames},tpad=stop_mode=add:stop_duration=${length},trim=duration=${length},format=yuv420p`,
-    "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "31", "-row-mt", "1", "-tile-columns", "2", "-g", String(RATE * 4), "-r", String(RATE)];
+    "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "35", "-row-mt", "1", "-tile-columns", "2", "-g", String(RATE * 4), "-r", String(RATE)];
   ffmpeg(...v, "-an", "-pass", "1", "-cpu-used", "4", "-f", "null", "/dev/null");
   ffmpeg(...v, "-pass", "2", "-cpu-used", "2", "-an", "picture.webm");
   ffmpeg("-i", "picture.webm", "-i", track, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "libopus", "-b:a", "160k", "-t", String(length), out);

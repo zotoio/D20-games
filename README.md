@@ -23,7 +23,7 @@ pnpm dev        # http://127.0.0.1:5188, with the multiplayer hub on the same po
 | `pnpm build` | Type-checks and builds the flagship, then copies it to `dist/` for hosting |
 | `pnpm start` | Serves the production build and the hub on http://127.0.0.1:5190 |
 | `pnpm typecheck` | Every workspace |
-| `pnpm test` | Unit tests: world generation, collision, saves, loot, and the multiplayer hub |
+| `pnpm test` | Unit tests: world generation, weather, wildlife, settings, collision, saves, loot, and the multiplayer hub |
 | `pnpm qa` | Plays the production build in a real browser and writes `games/aegis-island/artifacts/evidence.json` (run `pnpm build` first) |
 
 `pnpm qa` uses Playwright's Chromium. Install it with `pnpm --filter aegis-island exec playwright install chromium`, or point `CHROME_PATH` at an installed Chrome.
@@ -43,7 +43,36 @@ pnpm dev        # http://127.0.0.1:5188, with the multiplayer hub on the same po
 | L, G | Lights, throw an EMP charge |
 | H | Med-stim. Horn when driving |
 | I or Tab, M | Inventory, tactical map |
+| B | Field guide to the creatures you have seen |
 | Esc or P | Pause, settings, save, export, import |
+
+Every key can be changed in Settings, with two keys per action.
+
+## Day, night and weather
+
+A day lasts 15 minutes and a night 6, with a moon that changes shape each night. Weather drifts between clear, cloudy, overcast, rain, storm, fog and ashfall, and each region has its own mix. It is not only for show: rain hides the noise you make, fog shortens how far machines see, and wet roads are slippery. The pause menu shows the next spell and can move the clock.
+
+## Wildlife
+
+31 species live on the island, at least six in each region. Every island seed breeds its own variants of each one (six by default, up to twelve), which differ in build, colour, markings, horns, speed, toughness, nerve and voice.
+
+| Region | Species |
+| --- | --- |
+| Landfall Coast | Strand crab, sailwing, reef darter, shellback, tide stalker, brine lantern |
+| Citadel District | Wire rat, slate dove, alley hound, duct roach, stilt fox, lamp moth |
+| Drowned Canopy | Moss tapir, thornback, plume glider, pond leaper, jade mantis, vine serpent, fernstrider |
+| Kestrel Caverns | Ridge ram, hollow bat, blind newt, shard crawler, pale weaver, drift lantern |
+| Ashfall Slopes | Ember skink, ash vulture, magma beetle, basalt ox, cinder wyrm, soot hopper |
+
+Some come out only by day or only by night, and rain changes who is about. Some flee, some defend themselves, and a few hunt. Look at one for a moment to record it in the field guide.
+
+## Settings
+
+There are 164 settings and 22 rebindable actions over nine pages: difficulty, time and weather, wildlife, graphics, mouse and camera, keys, sound, HUD, and accessibility. Difficulty, time and weather, wildlife and graphics have presets. The page has a search box, a reset for each row and page, and export and import as JSON.
+
+All of them come from one table, `games/aegis-island/src/game/settings.ts`. Add a row there and the default, validation and settings screen follow.
+
+Shared rooms run the difficulty page and the time and weather page at their defaults, so everyone plays by the same rules under the same sky.
 
 ## Layout
 
@@ -65,7 +94,7 @@ To add a game, create `games/<slug>/` with the same script names. To make it the
 
 ## Multiplayer
 
-The hub is a plain Node WebSocket server (`games/aegis-island/server/hub.mjs`) attached to whichever HTTP server is running: Vite in development, `server/index.mjs` in production, or `api/ws.mjs` on a serverless host. Players in the same room code share a seed, avatars, gunfire, explosions, vehicles, enemies and relay progress. Every message is validated and rate limited, and player health lives on the server.
+The hub is a plain Node WebSocket server (`games/aegis-island/server/hub.mjs`) attached to whichever HTTP server is running: Vite in development, `server/index.mjs` in production, or `api/ws.mjs` on a serverless host. Players in the same room code share a seed, avatars, gunfire, explosions, vehicles, enemies and relay progress. Every message is validated and rate limited, and player health lives on the server. The clock and weather come from the time and the room seed, so everyone sees the same sky. Creatures are not shared: each player meets their own.
 
 Rooms live in the memory of one process. A host that spreads connections over several instances would need a shared store for players to be sure of meeting. When the hub cannot be reached, the game offers Live Skirmish with Chaos Bots, and a run already in progress carries on solo.
 

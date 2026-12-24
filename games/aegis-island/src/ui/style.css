@@ -324,6 +324,12 @@ nav { display: flex; flex-direction: column; gap: 6px; }
   .tab { white-space: nowrap; }
   .set { grid-template-columns: 1fr 1fr 62px 24px; }
 }
+@media (max-height: 460px) {
+  .foot { margin-top: 0; gap: 6px; flex-wrap: nowrap; }
+  .foot .btn { font-size: 16px; padding: 6px 10px; min-height: 0; white-space: nowrap; }
+  .foot .hint { min-width: 0; font-size: 16px; }
+  .foot .main { margin-left: auto; }
+}
 @media (prefers-reduced-motion: reduce) {
   .banner.on, .toast, .hit.on { animation-duration: 0.01s; animation-iteration-count: 1; }
   .banner.on { animation: none; opacity: 1; }

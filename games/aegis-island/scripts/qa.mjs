@@ -257,9 +257,11 @@ try {
   check("a hunter attacks, can be shot, and is written into the field guide", hunt.low < 150 && hunt.dead && hunt.guide.some((k) => k.startsWith("cinder-wyrm")), hunt);
   await page.keyboard.press("b");
   await page.waitForFunction(() => document.querySelectorAll(".card .shot canvas").length >= 6, null, { timeout: 60000 });
+  await page.setViewportSize({ width: 1280, height: 720 });
   await H((h) => h.step(0.05));
   check("B opens the field guide with a portrait per species", (await diag()).screen === "guide", await page.locator(".card").count());
   await shot("guide");
+  await page.setViewportSize({ width: 640, height: 360 });
   await page.keyboard.press("b");
 
   // Settings, through the real screen.
@@ -267,6 +269,7 @@ try {
   await H((h) => h.step(0.05));
   await shot("pause");
   await page.getByRole("button", { name: "Settings" }).click();
+  await page.setViewportSize({ width: 1280, height: 720 });
   const pages = await page.locator(".tab").allTextContents();
   let rows = 0;
   for (const name of pages) {
@@ -277,10 +280,11 @@ try {
   }
   const limits = await H((h) => h.settingLimits());
   const keys = await H((h) => Object.keys(h.app.settings().keys).length);
+  await page.setViewportSize({ width: 640, height: 360 });
   check("every setting and key has a row on the settings screen", rows === limits.length + keys, { pages: pages.length, rows, settings: limits.length, keys });
   await page.locator(".tab", { hasText: "Difficulty" }).click();
   await page.getByRole("button", { name: "Relentless" }).click();
-  await page.getByLabel("Weapon damage").focus();
+  await page.getByRole("slider", { name: "Weapon damage" }).focus();
   await page.keyboard.press("ArrowRight");
   await page.locator(".tab", { hasText: "Time and weather" }).click();
   await page.getByRole("radio", { name: "Storm" }).click();
@@ -289,13 +293,14 @@ try {
   await page.keyboard.press("e");
   const swapped = await page.locator(".foot .hint").textContent();
   await page.locator('[data-key="interact"] .undo').click();
+  await page.locator('[data-key="map"] .undo').click();
   await page.fill('input[type="search"]', "minimap");
   const found = await page.locator(".set").count();
   const chosen = await H((h) => {
     const s = h.app.settings();
     return { enemyHealth: s.enemyHealth, playerDamage: s.playerDamage, weather: s.weather, map: s.keys.map, interact: s.keys.interact, used: h.app.game.settings.enemyHealth };
   });
-  check("presets, sliders, choices, keys and search work", chosen.enemyHealth === 1.8 && chosen.used === 1.8 && chosen.playerDamage === 1.1 && chosen.weather === "storm" && /Talk, hack, open/.test(swapped) && chosen.interact[0] === "KeyE" && found >= 4, { ...chosen, swapped, found });
+  check("presets, sliders, choices, keys and search work", chosen.enemyHealth === 1.8 && chosen.used === 1.8 && chosen.playerDamage === 1.1 && chosen.weather === "storm" && /Talk, hack, open/.test(swapped) && chosen.interact[0] === "KeyE" && chosen.map[0] === "KeyM" && found >= 4, { ...chosen, swapped, found });
   await page.reload();
   await waitScreen(page, "title");
   const kept = await H((h) => [h.app.settings().enemyHealth, h.app.settings().weather]);

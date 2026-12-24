@@ -30,6 +30,15 @@ First person, 78 degree field of view. Chase or cockpit camera in vehicles.
 - **Escalation:** alert runs 0 to 5. From 1 it sends pursuit squads. Each band makes them larger and closer together.
 - **Recovery:** the camp is never raided, shields refill after five quiet seconds, and alert drains when nobody sees you.
 
+## Living island
+
+- **Clock:** 15 minutes of day, 6 of night. Night costs sight for everyone and changes which species are out.
+- **Weather:** seven kinds, weighted by region. Each one trades something: rain covers noise but costs grip, fog hides both sides.
+- **Wildlife:** at least five species per region, each with a job there. Every region has harmless prey and something that fights back, and every region but the coast has a hunter. Creatures never block the story.
+- **Variants:** bred from the island seed, so two islands never have the same animals, and the same seed always does.
+- **Field guide:** the reason to look closely. A new species pays one data shard.
+- **Settings:** anything a player may reasonably want to change is a row in one table. Defaults are the designed game, and shared rooms use them.
+
 ## Art and audio direction
 
 Photoreal materials under a filmic tone curve, with a strict colour code so the player can read any scene at a glance. Values are Munsell notations.

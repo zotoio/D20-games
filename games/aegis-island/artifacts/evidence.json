@@ -3,8 +3,8 @@
   "url": "http://127.0.0.1:5191",
   "seed": 1977,
   "renderer": "SwiftShader (software)",
-  "passed": 27,
-  "failed": 1,
+  "passed": 48,
+  "failed": 0,
   "checks": [
     {
       "name": "new island from a typed seed",
@@ -24,7 +24,7 @@
     {
       "name": "W walks forward",
       "pass": true,
-      "detail": "{\"metres\":2.1}"
+      "detail": "{\"metres\":2}"
     },
     {
       "name": "mouse turns the view",
@@ -44,32 +44,32 @@
     {
       "name": "coast renders",
       "pass": true,
-      "detail": "{\"biome\":\"coast\",\"calls\":264,\"triangles\":565966,\"colours\":473}"
+      "detail": "{\"biome\":\"coast\",\"calls\":261,\"triangles\":565186,\"colours\":473}"
     },
     {
       "name": "city renders",
       "pass": true,
-      "detail": "{\"biome\":\"city\",\"calls\":470,\"triangles\":676700,\"colours\":409}"
+      "detail": "{\"biome\":\"city\",\"calls\":470,\"triangles\":669596,\"colours\":380}"
     },
     {
       "name": "rainforest renders",
       "pass": true,
-      "detail": "{\"biome\":\"rainforest\",\"calls\":147,\"triangles\":657228,\"colours\":324}"
+      "detail": "{\"biome\":\"rainforest\",\"calls\":143,\"triangles\":655994,\"colours\":418}"
     },
     {
       "name": "caves renders",
       "pass": true,
-      "detail": "{\"biome\":\"caves\",\"calls\":496,\"triangles\":735202,\"colours\":876}"
+      "detail": "{\"biome\":\"caves\",\"calls\":499,\"triangles\":741488,\"colours\":875}"
     },
     {
       "name": "volcano renders",
       "pass": true,
-      "detail": "{\"biome\":\"volcano\",\"calls\":271,\"triangles\":574968,\"colours\":395}"
+      "detail": "{\"biome\":\"volcano\",\"calls\":273,\"triangles\":575492,\"colours\":436}"
     },
     {
       "name": "night is darker than noon, with dawn and dusk between",
       "pass": true,
-      "detail": "{\"dawn\":107.2,\"noon\":143.8,\"dusk\":113.9,\"night\":28.1}"
+      "detail": "{\"dawn\":107.2,\"noon\":143.8,\"dusk\":113.9,\"night\":28.2}"
     },
     {
       "name": "time passes through a night into the next day, and the moon moves on",
@@ -99,37 +99,37 @@
     {
       "name": "coast has at least five species, some by day and some by night",
       "pass": true,
-      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"tide-stalker\",\"sailwing\",\"strand-crab\",\"reef-darter\"],\"night\":[\"brine-lantern\",\"strand-crab\",\"reef-darter\"]}"
+      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"strand-crab\",\"sailwing\",\"tide-stalker\"],\"night\":[\"tide-stalker\",\"reef-darter\",\"strand-crab\",\"brine-lantern\"]}"
     },
     {
       "name": "city has at least five species, some by day and some by night",
       "pass": true,
-      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"slate-dove\",\"alley-hound\",\"stilt-fox\"],\"night\":[\"lamp-moth\",\"duct-roach\",\"wire-rat\"]}"
+      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"stilt-fox\",\"slate-dove\",\"alley-hound\"],\"night\":[\"duct-roach\",\"alley-hound\",\"wire-rat\",\"lamp-moth\"]}"
     },
     {
       "name": "rainforest has at least five species, some by day and some by night",
       "pass": true,
-      "detail": "{\"species\":7,\"placed\":7,\"day\":[\"moss-tapir\",\"jade-mantis\",\"pond-leaper\",\"fernstrider\",\"plume-glider\",\"thornback\"],\"night\":[\"pond-leaper\",\"thornback\",\"vine-serpent\"]}"
+      "detail": "{\"species\":7,\"placed\":7,\"day\":[\"pond-leaper\",\"plume-glider\",\"fernstrider\",\"moss-tapir\",\"jade-mantis\",\"thornback\"],\"night\":[\"vine-serpent\",\"pond-leaper\",\"thornback\"]}"
     },
     {
       "name": "caves has at least five species, some by day and some by night",
       "pass": true,
-      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"hollow-bat\",\"ridge-ram\",\"shard-crawler\"],\"night\":[\"shard-crawler\",\"drift-lantern\",\"blind-newt\",\"hollow-bat\"]}"
+      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"ridge-ram\",\"hollow-bat\",\"blind-newt\"],\"night\":[\"drift-lantern\",\"hollow-bat\",\"shard-crawler\"]}"
     },
     {
       "name": "volcano has at least five species, some by day and some by night",
       "pass": true,
-      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"ember-skink\",\"soot-hopper\",\"magma-beetle\",\"ash-vulture\"],\"night\":[\"magma-beetle\",\"basalt-ox\",\"soot-hopper\",\"cinder-wyrm\"]}"
+      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"ash-vulture\",\"soot-hopper\",\"ember-skink\",\"basalt-ox\",\"magma-beetle\"],\"night\":[\"basalt-ox\",\"soot-hopper\",\"cinder-wyrm\",\"magma-beetle\"]}"
     },
     {
       "name": "every species draws visibly different variants",
       "pass": true,
-      "detail": "{\"species\":31,\"sample\":[[\"Saddled grey wire rat\",\"Giant ghost wire rat\",\"Saddled grey wire rat\"],[\"Dwarf silver slate dove\",\"Freckled grey slate dove\",\"Spotted blue slate dove\"],[\"Hooded midnight alley hound\",\"Saddled russet alley hound\",\"Dwarf midnight alley hound\"]]}"
+      "detail": "{\"species\":31,\"sample\":[[\"Saddled grey wire rat\",\"Giant ghost wire rat\",\"Mantled grey wire rat\"],[\"Dwarf silver slate dove\",\"Freckled grey slate dove\",\"Spotted blue slate dove\"],[\"Hooded midnight alley hound\",\"Saddled russet alley hound\",\"Dwarf midnight alley hound\"]]}"
     },
     {
       "name": "a hunter attacks, can be shot, and is written into the field guide",
       "pass": true,
-      "detail": "{\"low\":102,\"dead\":true,\"guide\":[\"plume-glider-5\",\"shellback-1\",\"pond-leaper-1\",\"hollow-bat-1\",\"hollow-bat-2\",\"hollow-bat-4\",\"cinder-wyrm-2\"]}"
+      "detail": "{\"low\":102,\"dead\":true,\"guide\":[\"pond-leaper-0\",\"cinder-wyrm-2\"]}"
     },
     {
       "name": "B opens the field guide with a portrait per species",
@@ -137,9 +137,109 @@
       "detail": "6"
     },
     {
-      "name": "run completed",
-      "pass": false,
-      "detail": "locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Settings' })\n    - locator resolved to <button class=\"btn \" type=\"button\">…</button>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is visible, enabled and stable\n      - scrolling into view if needed\n      - done scrolling\n      - performing click action\n      - <div class=\"screens dim\">…</div> intercepts pointer events\n    - retrying click action\n    - waiting 20ms\n    2 × waiting for element to be visible, enabled and stable\n      - element is visible, enabled and stable\n      - scrolling into view if needed\n      - done scrolling\n      - performing click action\n      - <div class=\"screens dim\">…</div> intercepts pointer events\n    - "
+      "name": "every setting and key has a row on the settings screen",
+      "pass": true,
+      "detail": "{\"pages\":9,\"rows\":186,\"settings\":164,\"keys\":22}"
+    },
+    {
+      "name": "presets, sliders, choices, keys and search work",
+      "pass": true,
+      "detail": "{\"enemyHealth\":1.8,\"playerDamage\":1.1,\"weather\":\"storm\",\"map\":[\"KeyM\",null],\"interact\":[\"KeyE\",null],\"used\":1.8,\"swapped\":\"E was taken from \\\"Talk, hack, open\\\".\",\"found\":5}"
+    },
+    {
+      "name": "settings survive a reload",
+      "pass": true,
+      "detail": "[1.8,\"storm\"]"
+    },
+    {
+      "name": "every setting runs at both ends of its range",
+      "pass": true,
+      "detail": "{\"tried\":304,\"bad\":null}"
+    },
+    {
+      "name": "E talks to Okafor",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "the briefing sets the objective",
+      "pass": true,
+      "detail": "Sever the Citadel Relay"
+    },
+    {
+      "name": "rover-camp enters, drives, changes camera and exits",
+      "pass": true,
+      "detail": "{\"metres\":32,\"kmh\":66}"
+    },
+    {
+      "name": "skiff-camp enters, drives, changes camera and exits",
+      "pass": true,
+      "detail": "{\"metres\":55,\"kmh\":99}"
+    },
+    {
+      "name": "enemies perceive, fight and can be destroyed",
+      "pass": true,
+      "detail": "{\"kills\":2,\"states\":[\"patrol\",\"suspicious\",\"chase\",\"combat\",\"windup\",\"recover\"]}"
+    },
+    {
+      "name": "I opens the inventory",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "the map sets a waypoint",
+      "pass": true,
+      "detail": "{\"x\":-1024,\"z\":-102.00866242038217}"
+    },
+    {
+      "name": "E starts the breach",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "the relay goes down and the alert rises",
+      "pass": true,
+      "detail": "{\"relays\":[\"city\"],\"alert\":1.4}"
+    },
+    {
+      "name": "a reload resumes the saved run",
+      "pass": true,
+      "detail": "{\"seed\":1977,\"relays\":[\"city\"],\"bytes\":1980}"
+    },
+    {
+      "name": "a tampered save is refused",
+      "pass": true,
+      "detail": "Not a valid Isle of Aegis save (savedAt)."
+    },
+    {
+      "name": "restarting frees GPU memory",
+      "pass": true,
+      "detail": "[[280,35],[284,35],[283,35]]"
+    },
+    {
+      "name": "two clients share an island over WebSocket",
+      "pass": true,
+      "detail": "{\"seeds\":[1977,1977]}"
+    },
+    {
+      "name": "a room shares one clock and sky, and ignores private difficulty settings",
+      "pass": true,
+      "detail": "{\"room\":{\"godMode\":false,\"weather\":\"dynamic\"},\"times\":[0.44,0.44]}"
+    },
+    {
+      "name": "gunfire hurts the other player",
+      "pass": true,
+      "detail": "{\"before\":150,\"after\":66}"
+    },
+    {
+      "name": "driven vehicles are shared",
+      "pass": true,
+      "detail": "{\"seen\":\"rover-camp\"}"
+    },
+    {
+      "name": "losing the server falls back to solo play",
+      "pass": true,
+      "detail": "{\"state\":\"offline\"}"
     },
     {
       "name": "no uncaught console errors",

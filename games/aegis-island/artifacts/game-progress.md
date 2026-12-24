@@ -7,6 +7,7 @@
 
 - `pnpm typecheck`, `pnpm test` and `pnpm build` pass.
 - `pnpm qa` plays the production build in Chrome. Results are in `evidence.json`, frames in `qa/`.
+- `pnpm qa` also covers a full day and night, all seven kinds of weather, every species in its region, a hunt, the field guide, and all 164 settings at both ends of their range.
 - Scripted drives: the rover and the skiff each lap the ring road, and both climb from the Slag Gate to the nexus.
 - Ten simulated minutes of skirmish with eight Chaos Bots, without an error.
 - The ending: with the outer relays severed by script, the nexus breach, the full hold and the victory screen. Combat and hold tests ran with the player invulnerable, so difficulty still needs human playtesting.
@@ -30,7 +31,10 @@ Scored by the author from the frames in `qa/` and `media/`, on D20's 0 to 3 scal
 
 ## Decisions
 
-- Time of day starts in the morning. A day lasts 15 minutes and a night 5.5. Online, the clock comes from wall time so everyone sees the same sky.
+- Time of day starts in the morning. A day lasts 15 minutes and a night 6. Online, the clock and weather come from wall time and the room seed so everyone sees the same sky.
+- Settings are one table that generates the defaults, the validation and the screen. Shared rooms use the defaults for anything that changes the rules.
+- Creatures are bred from the island seed and simulated by each client for itself. Sharing them would add traffic for something that never affects the story.
+- No two variants of a species share a name on one island.
 - The first player in a room picks the seed and rules, and the longest-connected player runs the bots.
 - Each client simulates the garrisons it woke and mirrors the rest.
 - First visits on a software renderer start on Low.
@@ -42,7 +46,8 @@ Scored by the author from the frames in `qa/` and `media/`, on D20's 0 to 3 scal
 - High draws up to 5 million triangles in the rainforest. Medium is the default.
 - Clients report their own hits. The hub caps damage, rate and range, but does not replay shots.
 - Rooms live in one process. See the README.
-- AEGIS says the district lights go out when the Citadel relay falls, but the tower and windows stay lit.
+- Online, two players standing together see different animals.
+- Creature balance has had scripted fights only, no human playtest.
 
 ## Next
 

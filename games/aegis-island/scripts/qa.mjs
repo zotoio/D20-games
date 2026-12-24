@@ -118,7 +118,7 @@ try {
     const colours = await variety();
     d = await diag();
     await shot(`biome-${name}`);
-    check(`${name} renders`, d.game.biome === name && d.calls > 40 && colours > 60, { biome: d.game.biome, calls: d.calls, triangles: d.triangles, colours });
+    check(`${name} renders`, d.game.sys.surroundings.biome === name && d.calls > 40 && colours > 60, { biome: d.game.sys.surroundings.biome, calls: d.calls, triangles: d.triangles, colours });
   }
 
   // The clock: a whole day at the fastest setting, and what night does to the picture.
@@ -201,7 +201,7 @@ try {
       const found = {};
       for (const [part, time] of [["day", 0.5], ["night", 0.95]]) {
         h.settings({ creatures: 0 });
-        g.wildlife.list.length = 0;
+        g.sys.fauna.wildlife.list.length = 0;
         h.setState({ ...s, time, god: true });
         h.step(0.5, false);
         h.settings({ creatures: 1.5 });
@@ -209,7 +209,7 @@ try {
         found[part] = [...new Set(h.creatures().map((c) => c.species))].filter((id) => own.has(id));
       }
       h.settings({ creatures: 0, temper: "tame", wariness: 0 });
-      g.wildlife.list.length = 0;
+      g.sys.fauna.wildlife.list.length = 0;
       h.setState({ ...s, pitch: -0.1, time: 0.42 });
       h.step(0.2, false);
       const f = [-Math.sin(s.yaw), -Math.cos(s.yaw)];
@@ -235,12 +235,12 @@ try {
   const hunt = await H((h) => {
     const g = h.app.game;
     h.settings({ temper: "savage", wariness: 1 });
-    g.wildlife.list.length = 0;
+    g.sys.fauna.wildlife.list.length = 0;
     h.setState({ x: -170, z: 300, yaw: -0.6, pitch: 0, hp: 100 });
     g.player.invulnerable = 0;
     h.spawn("cinder-wyrm", -165, 292, 1);
     let low = 1e3;
-    const c = g.wildlife.list[0];
+    const c = g.sys.fauna.wildlife.list[0];
     for (let t = 0; t < 14; t += 0.2) {
       h.step(0.2, false);
       low = Math.min(low, g.player.hp + g.player.shield);
@@ -337,7 +337,7 @@ try {
 
   // Dialogue.
   await H((h) => {
-    const n = h.app.game.npcs.find((q) => q.id === "okafor");
+    const n = h.app.game.sys.scenery.npcs.find((q) => q.id === "okafor");
     h.setState({ x: n.x + 1.8, z: n.z + 1.4, y: n.y + 0.2, yaw: Math.atan2(1.8, 1.4), pitch: 0 });
     h.step(0.4);
   });
@@ -354,7 +354,7 @@ try {
   // Both vehicles, with the real keys.
   for (const id of ["rover-camp", "skiff-camp"]) {
     await H((h, v) => {
-      const q = h.app.game.vehicles.find((o) => o.id === v);
+      const q = h.app.game.sys.garage.vehicles.find((o) => o.id === v);
       h.setState({ x: q.x + 2.6, z: q.z, y: q.y + 0.3, yaw: Math.PI / 2 });
       h.step(0.2);
     }, id);
@@ -370,7 +370,7 @@ try {
     await page.keyboard.press("v");
     await H((h) => h.step(0.4));
     if (id === "rover-camp") await shot("cockpit");
-    const cockpit = await H((h) => h.app.game.cockpit);
+    const cockpit = await H((h) => h.app.game.sys.garage.cockpit);
     await page.keyboard.press("v");
     await H((h) => h.step(4, false));
     await page.keyboard.press("f");
@@ -387,7 +387,7 @@ try {
     const states = new Set();
     const p = g.player;
     for (let t = 0; t < 25 && g.story.kills < 2; t += 1 / 60) {
-      const e = g.enemies
+      const e = g.sys.machines.list
         .filter((o) => o.alive && Math.hypot(o.x - p.x, o.z - p.z) < 80 && g.stage.collision.lineOfSight(p.x, p.y + 1.6, p.z, o.x, o.y + (o.type === "drone" ? 0.2 : 1.4), o.z))
         .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
       if (e) {
@@ -397,7 +397,7 @@ try {
       }
       h.app.input.fire = !!e;
       h.step(1 / 60, false);
-      g.enemies.forEach((o) => states.add(o.state));
+      g.sys.machines.list.forEach((o) => states.add(o.state));
     }
     h.step(0.05);
     h.app.input.fire = false;
@@ -422,12 +422,12 @@ try {
   // Hack a relay from the prompt to the blackout.
   await H((h) => {
     const g = h.app.game;
-    const r = g.relays.find((q) => q.id === "city");
+    const r = g.sys.scenery.relays.find((q) => q.id === "city");
     const p = r.panel;
     for (let a = 0; a < 6.28; a += 0.3) {
       h.setState({ x: p.x + Math.cos(a) * 1.6, z: p.z + Math.sin(a) * 1.6, y: p.y, yaw: Math.atan2(Math.cos(a), Math.sin(a)), pitch: 0, god: true });
       h.step(0.05, false);
-      if (g.prompt?.text.includes("Hack")) break;
+      if (g.sys.interaction.prompt?.text.includes("Hack")) break;
     }
   });
   await page.keyboard.press("e");
@@ -442,7 +442,7 @@ try {
     h.step(0.4);
   });
   d = await diag();
-  check("the relay goes down and the alert rises", d.game.relays.includes("city") && d.game.alert > 1, { relays: d.game.relays, alert: d.game.alert });
+  check("the relay goes down and the alert rises", d.game.sys.scenery.relays.includes("city") && d.game.alert > 1, { relays: d.game.sys.scenery.relays, alert: d.game.alert });
 
   // Save, reload, resume.
   const before = await H((h) => {
@@ -534,7 +534,7 @@ try {
   await pump(5);
   const hit = (await diag(b)).game;
   check("gunfire hurts the other player", hit.hp + hit.shield < hpBefore, { before: hpBefore, after: Math.round(hit.hp + hit.shield) });
-  await H((h) => h.app.game.enterVehicle(h.app.game.vehicles.find((v) => v.id === "rover-camp")));
+  await H((h) => h.app.game.sys.garage.enter(h.app.game.sys.garage.vehicles.find((v) => v.id === "rover-camp")));
   await H((h) => h.hold("forward", true));
   await H((h) => h.step(1.5, false));
   await pump(8);

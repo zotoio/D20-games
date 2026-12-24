@@ -39,7 +39,7 @@ export class Player implements Target {
   h = 1.8;
   yaw = 0;
   pitch = 0;
-  rules!: Settings;
+  rules: Settings;
   hp = 100;
   shield = 50;
   maxShield = 100;
@@ -67,9 +67,10 @@ export class Player implements Target {
   private readonly col: CollisionWorld;
   private readonly world: World;
 
-  constructor(world: World, col: CollisionWorld) {
+  constructor(world: World, col: CollisionWorld, rules: Settings) {
     this.world = world;
     this.col = col;
+    this.rules = rules;
   }
 
   place(x: number, y: number, z: number, yaw: number): void {

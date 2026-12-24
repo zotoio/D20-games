@@ -190,7 +190,7 @@ export function pauseScreen(a: Actions, g: Game): HTMLElement {
       "div",
       { class: "pause-menu" },
       el("h2", {}, "Paused"),
-      el("nav", {}, button("Resume", () => a.resume(), "main"), button("Settings", () => a.open("settings")), button("Field guide", () => a.open("guide"), "", `${g.speciesSeen} of ${SPECIES.length} species`), g.net ? null : button("Save now", () => { a.saveNow(); note.classList.remove("warn"); note.textContent = "Run saved in this browser."; }), button("Export save", () => a.exportSave()), g.net ? null : button("Import save", () => file.click()), g.net ? null : button("New Island", () => a.open("new")), button("Quit to title", () => a.quit())),
+      el("nav", {}, button("Resume", () => a.resume(), "main"), button("Settings", () => a.open("settings")), button("Field guide", () => a.open("guide"), "", `${g.sys.guide.speciesSeen} of ${SPECIES.length} species`), g.net ? null : button("Save now", () => { a.saveNow(); note.classList.remove("warn"); note.textContent = "Run saved in this browser."; }), button("Export save", () => a.exportSave()), g.net ? null : button("Import save", () => file.click()), g.net ? null : button("New Island", () => a.open("new")), button("Quit to title", () => a.quit())),
       file,
       note,
       el("p", { class: "seedline" }, g.net ? `Room ${g.net.room}, island ` : "Island seed ", el("b", {}, String(g.stage.world.seed))),
@@ -207,7 +207,7 @@ export function inventoryScreen(a: Actions, g: Game, redraw: () => void): HTMLEl
     if (!own) return el("li", { class: "gunrow none" }, el("div", { class: "who" }, el("b", {}, d.name), el("small", {}, d.hint)));
     const lv = inv.upgrades[w];
     const cost = upgradeCost(lv);
-    const held = g.weapons.current === w;
+    const held = g.sys.arsenal.weapons.current === w;
     return el(
       "li",
       { class: `gunrow ${held ? "held" : ""}` },
@@ -216,8 +216,8 @@ export function inventoryScreen(a: Actions, g: Game, redraw: () => void): HTMLEl
       el(
         "div",
         { class: "line" },
-        el("button", { type: "button", class: "btn sm", disabled: held, on: { click: () => { g.weapons.equip(w); a.resume(); } } }, el("span", {}, held ? "Held" : "Equip")),
-        el("button", { type: "button", class: "btn sm", disabled: lv >= MAX_UPGRADE || inv.items.shard < cost, on: { click: () => { if (g.upgrade(w)) redraw(); } } }, el("span", {}, lv >= MAX_UPGRADE ? "Fully tuned" : `Tune +15% (${cost} shards)`)),
+        el("button", { type: "button", class: "btn sm", disabled: held, on: { click: () => { g.sys.arsenal.weapons.equip(w); a.resume(); } } }, el("span", {}, held ? "Held" : "Equip")),
+        el("button", { type: "button", class: "btn sm", disabled: lv >= MAX_UPGRADE || inv.items.shard < cost, on: { click: () => { if (g.sys.pack.upgrade(w)) redraw(); } } }, el("span", {}, lv >= MAX_UPGRADE ? "Fully tuned" : `Tune +15% (${cost} shards)`)),
       ),
     );
   });
@@ -229,7 +229,7 @@ export function inventoryScreen(a: Actions, g: Game, redraw: () => void): HTMLEl
       { class: `itemrow ${n ? "" : "none"}` },
       el("b", { class: "count" }, String(n)),
       el("div", { class: "who" }, el("b", {}, it.name, it.key ? el("span", { class: "key" }, g.key(it.key)) : null), el("small", {}, it.blurb)),
-      it.use ? el("button", { type: "button", class: "btn sm", disabled: n === 0, on: { click: () => { const used = g.useItem(id); if (used && id === "emp") a.resume(); else redraw(); } } }, el("span", {}, it.use)) : null,
+      it.use ? el("button", { type: "button", class: "btn sm", disabled: n === 0, on: { click: () => { const used = g.sys.pack.use(id); if (used && id === "emp") a.resume(); else redraw(); } } }, el("span", {}, it.use)) : null,
     );
   });
   const logs = [...g.story.logs].filter((l) => LOGS[l]);
@@ -270,7 +270,7 @@ export class DialoguePanel {
     this.game = game;
     this.close = close;
     this.root = el("div", { class: "talk" });
-    this.go((npc.def.start.find((s) => game.check(s.if)) ?? npc.def.start.at(-1)!).node);
+    this.go((npc.def.start.find((s) => game.sys.progress.check(s.if)) ?? npc.def.start.at(-1)!).node);
   }
 
   private go(node: string): void {
@@ -279,9 +279,9 @@ export class DialoguePanel {
       this.close();
       return;
     }
-    const options = n.options.filter((o) => this.game.check(o.if));
+    const options = n.options.filter((o) => this.game.sys.progress.check(o.if));
     this.picks = options.map((o) => () => {
-      this.game.choose(o);
+      this.game.sys.progress.choose(o);
       if (o.next) this.go(o.next);
       else this.close();
     });

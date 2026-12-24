@@ -1,23 +1,22 @@
 import * as THREE from "three";
-import { damp, dampAngle } from "@demos/core";
-import { CREWS, type BotTeam } from "../content/bots.ts";
-import { ENEMY_KINDS } from "../content/enemies.ts";
-import type { RelayId } from "../content/relays.ts";
-import { WEAPONS, WEAPON_IDS, type DamageKind, type WeaponId } from "../content/weapons.ts";
-import type { Card, NetClient, ServerMessage, Welcome } from "../net/client.ts";
-import { Bot } from "./bots.ts";
-import type { P3, Target } from "./combat.ts";
-import { AI_STATES } from "./enemies/brain.ts";
-import { Enemy } from "./enemies/enemy.ts";
-import type { Game } from "./game.ts";
-import { HumanView, disposeTag, nameTag } from "./human.ts";
-import type { Vehicle } from "./vehicles/vehicle.ts";
-import { lob } from "./weapons.ts";
+import { dampAngle } from "@demos/core";
+import { CREWS, type BotTeam } from "../../content/bots.ts";
+import { ENEMY_KINDS } from "../../content/enemies.ts";
+import type { RelayId } from "../../content/relays.ts";
+import { WEAPONS, WEAPON_IDS, type DamageKind, type WeaponId } from "../../content/weapons.ts";
+import type { Card, NetClient, ServerMessage, Welcome } from "../../net/client.ts";
+import { Bot } from "../bots.ts";
+import type { P3, Target } from "../combat.ts";
+import { AI_STATES } from "../enemies/brain.ts";
+import { Enemy } from "../enemies/enemy.ts";
+import type { Game } from "../game.ts";
+import { Remote } from "./remote.ts";
+import type { Vehicle } from "../vehicles/vehicle.ts";
+import { lob } from "../weapons.ts";
 
 const v3 = (p: P3): [number, number, number] => [round(p.x), round(p.y), round(p.z)];
 const round = (n: number) => Math.round(n * 100) / 100;
 const angle = (a: number) => round(Math.atan2(Math.sin(a), Math.cos(a)));
-const SUITS = [0x4f5a45, 0x3c4a5a, 0x5a4a3c, 0x55454f];
 
 /** Damage the hub accepts from a player. It knows a limit for each. */
 const REPORTED: ReadonlySet<DamageKind> = new Set<DamageKind>([...WEAPON_IDS, "turret", "ram", "emp"]);
@@ -27,81 +26,6 @@ const BLAST: WeaponId = "arc";
 const CREW_IDS = Object.keys(CREWS) as BotTeam[];
 const crewKind = (team: BotTeam): number => ENEMY_KINDS.length + CREW_IDS.indexOf(team);
 
-/** Another human on the island. */
-export class Remote implements Target {
-  readonly id: string;
-  readonly name: string;
-  readonly kind = "remote";
-  team: "resistance" | "corsair";
-  readonly metal = false;
-  readonly headY = 1.45;
-  readonly r = 0.42;
-  h = 1.8;
-  alive = false;
-  x = 0;
-  y = 0;
-  z = 0;
-  vx = 0;
-  vy = 0;
-  vz = 0;
-  yaw = 0;
-  pitch = 0;
-  hp = 100;
-  flags = 0;
-  vehicle: Vehicle | null = null;
-  seenAt = 0;
-  private readonly to = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
-  private readonly view: HumanView;
-  private readonly tag: THREE.Sprite;
-  private readonly report: (r: Remote, dmg: number, by: Target | null, kind: DamageKind) => void;
-
-  constructor(card: Card, i: number, pvp: boolean, game: Game, report: Remote["report"]) {
-    this.id = card.id;
-    this.name = card.name;
-    this.team = pvp ? "corsair" : "resistance";
-    this.report = report;
-    const m = game.stage.models;
-    this.view = new HumanView(game.stage, m.human(`remote-${i % 4}-${pvp}`, SUITS[i % 4]!, pvp ? 0x8a5236 : 0x2c6f6a, pvp ? m.glow.loot : m.glow.human, { armed: true, pack: i % 2 === 0 }), true);
-    this.view.rig.root.visible = false;
-    this.tag = nameTag(card.name, pvp ? "#f0c35a" : "#7fe6da");
-    this.view.rig.root.add(this.tag);
-  }
-
-  hit(dmg: number, by: Target | null, kind: DamageKind): void {
-    this.view.hit();
-    this.report(this, dmg, by, kind);
-  }
-
-  follow(x: number, y: number, z: number, yaw: number, pitch: number, flags: number, hp: number): void {
-    if (!this.alive || Math.hypot(x - this.x, z - this.z) > 25) Object.assign(this, { x, y, z, yaw });
-    Object.assign(this.to, { x, y, z, yaw, pitch });
-    this.flags = flags;
-    this.hp = hp;
-    this.h = flags & 1 ? 1.25 : 1.8;
-    this.alive = hp > 0;
-    this.seenAt = performance.now();
-  }
-
-  step(dt: number): void {
-    const x = damp(this.x, this.to.x, 12, dt);
-    const z = damp(this.z, this.to.z, 12, dt);
-    this.vx = (x - this.x) / dt;
-    this.vz = (z - this.z) / dt;
-    this.x = x;
-    this.z = z;
-    this.y = damp(this.y, this.to.y, 14, dt);
-    this.yaw = dampAngle(this.yaw, this.to.yaw, 14, dt);
-    this.pitch = damp(this.pitch, this.to.pitch, 14, dt);
-    this.view.rig.root.visible = this.alive;
-    if (this.alive) this.view.update(dt, { x: this.x, y: this.vehicle ? this.y - 0.1 : this.y, z: this.z, yaw: this.yaw, pitch: this.pitch, vx: this.vx, vz: this.vz, crouch: !!(this.flags & 1), air: !!(this.flags & 4), seated: !!this.vehicle, idle: false });
-  }
-
-  dispose(): void {
-    if (this.vehicle) this.vehicle.remote = false;
-    disposeTag(this.tag);
-    this.view.dispose();
-  }
-}
 
 interface Mirror {
   owner: string;
@@ -158,7 +82,7 @@ export class Netplay {
     this.score = w.players;
     for (const p of w.players) if (p.id !== w.id && !this.remotes.has(p.id)) this.add(p);
     for (const id of [...this.remotes.keys()]) if (!this.order.includes(id)) this.drop(id);
-    for (const r of w.relays) this.game.relayCut(r, null);
+    for (const r of w.relays) this.game.sys.progress.cut(r, null);
     for (const r of this.game.story.relays) if (!w.relays.includes(r)) this.client.send({ t: "relay", id: r });
     for (const v of w.vehicles) this.vehicle(v.id, v.driver, v.p);
   }
@@ -191,11 +115,11 @@ export class Netplay {
   }
 
   private vehicle(id: string, driver: string | null, p: readonly number[]): void {
-    const v = this.game.vehicles.find((q) => q.id === id);
+    const v = this.game.sys.garage.vehicles.find((q) => q.id === id);
     if (!v) return;
-    const me = this.game.riding === v;
+    const me = this.game.sys.garage.riding === v;
     if (me && driver === this.client.id) return;
-    if (me) this.game.leaveVehicle();
+    if (me) this.game.sys.garage.leave();
     const r = driver ? this.remotes.get(driver) : undefined;
     for (const q of this.remotes.values()) if (q.vehicle === v && q !== r) q.vehicle = null;
     if (r) {
@@ -221,15 +145,15 @@ export class Netplay {
     switch (m.t) {
       case "welcome":
         this.adopt(m);
-        g.events.toast(`Back online in room ${m.room}`);
+        g.ui.toast(`Back online in room ${m.room}`);
         break;
       case "joined":
         this.order.push(m.id);
         this.add(m);
-        g.events.toast(`${m.name} landed on the island`);
+        g.ui.toast(`${m.name} landed on the island`);
         break;
       case "left":
-        g.events.toast(`${this.remotes.get(m.id)?.name ?? "A player"} left`);
+        g.ui.toast(`${this.remotes.get(m.id)?.name ?? "A player"} left`);
         this.order = this.order.filter((i) => i !== m.id);
         this.score = this.score.filter((s) => s.id !== m.id);
         this.drop(m.id);
@@ -265,19 +189,19 @@ export class Netplay {
         g.player.hp = Math.max(m.hp, 0.01);
         g.player.shield = m.sh;
         this.sent = { hp: m.hp, sh: m.sh };
-        if (lost > 2 && m.by) g.hurtBy(this.remotes.get(m.by) ?? null, lost);
+        if (lost > 2 && m.by) g.sys.life.hurtBy(this.remotes.get(m.by) ?? null, lost);
         break;
       }
       case "kill": {
         this.score = m.score;
         const who = (id: string | null) => (id === this.client.id ? "You" : (this.remotes.get(id ?? "")?.name ?? "AEGIS"));
-        if (m.id === this.client.id) g.die(m.by ? who(m.by) : null);
+        if (m.id === this.client.id) g.sys.life.die(m.by ? who(m.by) : null);
         else {
           const r = this.remotes.get(m.id);
           if (r) r.alive = false;
         }
-        g.events.feed(`${who(m.by)}  >  ${m.id === this.client.id ? "you" : who(m.id)}`);
-        if (m.by === this.client.id) g.events.hitmarker("kill");
+        g.ui.feed(`${who(m.by)}  >  ${m.id === this.client.id ? "you" : who(m.id)}`);
+        if (m.by === this.client.id) g.ui.hitmarker("kill");
         break;
       }
       case "spawn":
@@ -290,7 +214,7 @@ export class Netplay {
         break;
       case "aihit": {
         const by = this.remotes.get(m.by) ?? null;
-        const e = g.enemies.find((q) => q.id === m.id) ?? g.bots.find((q) => q.id === m.id);
+        const e = g.sys.machines.list.find((q) => q.id === m.id) ?? g.sys.skirmish.bots.find((q) => q.id === m.id);
         if (e && !e.puppet) e.hit(m.dmg, by, "rifle", { x: e.x, y: e.y + e.h * 0.6, z: e.z });
         break;
       }
@@ -302,7 +226,7 @@ export class Netplay {
         this.vehicle(m.id, m.driver, m.p);
         break;
       case "relay":
-        if (m.by !== this.client.id) g.relayCut(m.id as RelayId, this.remotes.get(m.by)?.name ?? "A player");
+        if (m.by !== this.client.id) g.sys.progress.cut(m.id as RelayId, this.remotes.get(m.by)?.name ?? "A player");
         break;
       default:
     }
@@ -311,19 +235,19 @@ export class Netplay {
   private mirror(owner: string, row: [string, number, number, number, number, number, number, number]): void {
     const [id, kind, x, y, z, yaw, hp, state] = row;
     const g = this.game;
-    const mine = g.enemies.find((e) => e.id === id && !e.puppet) ?? g.bots.find((b) => b.id === id && !b.puppet);
+    const mine = g.sys.machines.list.find((e) => e.id === id && !e.puppet) ?? g.sys.skirmish.bots.find((b) => b.id === id && !b.puppet);
     if (mine) {
       // Two players woke the same machine at once. The lower id keeps it.
       if (owner < this.client.id) {
-        if (mine instanceof Enemy) g.dropEnemy(mine);
-        else g.dropBot(mine);
+        if (mine instanceof Enemy) g.sys.machines.drop(mine);
+        else g.sys.skirmish.drop(mine);
       } else return;
     }
     let m = this.mirrors.get(id);
     const crew = CREW_IDS[kind - ENEMY_KINDS.length];
     if (crew) {
       if (!m) {
-        const b = new Bot(Number(id.split("-")[1]) || 0, crew, g.stage, g.combat, g.botEvents);
+        const b = new Bot(Number(id.split("-")[1]) || 0, crew, g.stage, g.combat, g.sys.skirmish.events);
         b.puppet = (dmg) => this.client.send({ t: "aihit", owner, id, dmg: Math.min(400, dmg) });
         m = { owner, unit: b, at: 0 };
         this.mirrors.set(id, m);
@@ -339,13 +263,13 @@ export class Netplay {
         g.audio.play("explosion", { x, y, z }, 0.6);
         this.mirrors.delete(id);
       }
-      g.markDead(id);
+      g.sys.machines.markDead(id);
       return;
     }
     const type = ENEMY_KINDS[kind];
     if (!type) return;
     if (!m) {
-      const e = new Enemy({ id, type, x, y, z, radius: 1, garrison: null, slot: 0 }, g.stage, g.combat, g.tokens, g.enemyEvents);
+      const e = new Enemy({ id, type, x, y, z, radius: 1, garrison: null, slot: 0 }, g.stage, g.combat, g.sys.machines.tokens, g.sys.machines.events);
       e.puppet = (dmg) => this.client.send({ t: "aihit", owner, id, dmg: Math.min(400, dmg) });
       Object.assign(e, { x, y, z, yaw });
       m = { owner, unit: e, at: 0 };
@@ -361,8 +285,8 @@ export class Netplay {
     return false;
   }
 
-  died(e: Enemy | Bot, kind: number): void {
-    this.deaths.push({ row: [e.id, kind, round(e.x), round(e.y), round(e.z), angle(e.yaw), 0, 0], until: performance.now() + 900 });
+  died(e: Enemy): void {
+    this.deaths.push({ row: [e.id, ENEMY_KINDS.indexOf(e.type), round(e.x), round(e.y), round(e.z), angle(e.yaw), 0, 0], until: performance.now() + 900 });
   }
 
   bolt(o: P3, e: P3): void {
@@ -402,7 +326,7 @@ export class Netplay {
       else m.unit.step(dt, []);
     }
     for (const [id, t] of this.vehTargets) {
-      const v = g.vehicles.find((q) => q.id === id);
+      const v = g.sys.garage.vehicles.find((q) => q.id === id);
       if (!v?.remote) continue;
       const k = 1 - Math.exp(-dt * 11);
       const [px, pz] = [v.x, v.z];
@@ -422,8 +346,8 @@ export class Netplay {
     if (this.stateClock <= 0 && g.player.alive) {
       this.stateClock = 1 / 15;
       const p = g.player;
-      const v = g.riding;
-      const f = (p.crouching ? 1 : 0) | (p.sprinting ? 2 : 0) | (p.grounded || v ? 0 : 4) | (g.weapons.aim > 0.5 ? 8 : 0) | (g.lampOn ? 16 : 0) | (g.stage.under > 0.5 ? 32 : 0);
+      const v = g.sys.garage.riding;
+      const f = (p.crouching ? 1 : 0) | (p.sprinting ? 2 : 0) | (p.grounded || v ? 0 : 4) | (g.sys.arsenal.weapons.aim > 0.5 ? 8 : 0) | (g.sys.lamp.on ? 16 : 0) | (g.stage.under > 0.5 ? 32 : 0);
       this.client.send({ t: "state", p: v3(p), yaw: angle(p.yaw), pitch: angle(p.pitch), w: g.inventory.equipped, f, veh: v?.id ?? null, vp: v ? this.pose(v) : null, vv: v ? round(v.forwardSpeed) : 0 });
     }
     this.aiClock -= dt;
@@ -431,8 +355,8 @@ export class Netplay {
       this.aiClock = 0.1;
       this.deaths = this.deaths.filter((d) => d.until > now);
       const rows: unknown[] = this.deaths.map((d) => d.row);
-      for (const e of g.enemies) if (!e.puppet && e.alive) rows.push([e.id, ENEMY_KINDS.indexOf(e.type), round(e.x), round(e.y), round(e.z), angle(e.yaw), Math.max(0.01, round(e.hp / e.maxHp)), AI_STATES.indexOf(e.state)]);
-      for (const b of g.bots) if (!b.puppet) rows.push([b.id, crewKind(b.team), round(b.x), round(b.y), round(b.z), angle(b.yaw), b.alive ? Math.max(0.01, round(b.hp / 100)) : 0, 0]);
+      for (const e of g.sys.machines.list) if (!e.puppet && e.alive) rows.push([e.id, ENEMY_KINDS.indexOf(e.type), round(e.x), round(e.y), round(e.z), angle(e.yaw), Math.max(0.01, round(e.hp / e.maxHp)), AI_STATES.indexOf(e.state)]);
+      for (const b of g.sys.skirmish.bots) if (!b.puppet) rows.push([b.id, crewKind(b.team), round(b.x), round(b.y), round(b.z), angle(b.yaw), b.alive ? Math.max(0.01, round(b.hp / 100)) : 0, 0]);
       if (rows.length) this.client.send({ t: "ai", l: rows.slice(0, 24) });
     }
     this.healClock -= dt;

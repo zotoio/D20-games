@@ -18,7 +18,7 @@ export class GuideScreen {
 
   constructor(app: Actions, game: Game) {
     this.game = game;
-    for (const key of game.guide) {
+    for (const key of game.sys.guide.entries) {
       const cut = key.lastIndexOf("-");
       const id = key.slice(0, cut);
       if (SPECIES_BY_ID.has(id)) this.seen.set(id, [...(this.seen.get(id) ?? []), Number(key.slice(cut + 1))].sort((a, b) => a - b));
@@ -30,9 +30,9 @@ export class GuideScreen {
       this.tabs.set(b, t);
       list.append(t);
     }
-    list.append(el("p", { class: "seedline" }, `${game.speciesSeen} of ${SPECIES.length} species, ${game.guide.size} variants`), el("p", { class: "hint" }, "Look at a creature for a moment to record it. Each new species is worth a data shard."));
+    list.append(el("p", { class: "seedline" }, `${game.sys.guide.speciesSeen} of ${SPECIES.length} species, ${game.sys.guide.entries.size} variants`), el("p", { class: "hint" }, "Look at a creature for a moment to record it. Each new species is worth a data shard."));
     this.root = el("div", { class: "panel guide" }, list, this.sheet, el("div", { class: "foot" }, el("p", { class: "hint" }, `Variants are bred from the island seed, so island ${game.stage.world.seed} has its own.`), button("Close", () => app.back(), "main")));
-    this.go(game.biome ?? "coast");
+    this.go(game.sys.surroundings.biome ?? "coast");
   }
 
   private go(b: BiomeId): void {
@@ -66,7 +66,7 @@ export class GuideScreen {
     const facts = `${HABITAT_WORDS[s.habitat]}. ${ACTIVE_WORDS[s.active]}. ${TEMPER_WORDS[s.temper]}.`;
     grid.append(el("article", { class: `card ${known.length ? "" : "unknown"}`, "data-species": s.id }, frame, name, known.length ? which : null, el("p", {}, known.length ? s.note : `${HABITAT_WORDS[s.habitat]}. ${ACTIVE_WORDS[s.active]}.`), known.length ? el("p", {}, facts) : null, kin));
     const pick = (v: number) => {
-      const g = this.game.wildlife.genome(s, v);
+      const g = this.game.sys.fauna.wildlife.genome(s, v);
       const c = this.shot(g);
       c.setAttribute("role", "img");
       c.setAttribute("aria-label", known.length ? g.name : "Outline of an unrecorded creature");
@@ -76,7 +76,7 @@ export class GuideScreen {
     };
     return () => {
       if (known.length > 1) for (const v of known) {
-        const g = this.game.wildlife.genome(s, v);
+        const g = this.game.sys.fauna.wildlife.genome(s, v);
         const thumb = el("canvas", { width: 114, height: 80 });
         thumb.getContext("2d")!.drawImage(this.shot(g), 0, 0, 114, 80);
         kin.append(el("button", { type: "button", "aria-label": g.name, title: g.name, on: { click: () => pick(v) } }, thumb));

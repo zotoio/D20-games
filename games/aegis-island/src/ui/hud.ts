@@ -5,6 +5,7 @@ import type { RadioLine } from "../content/story/index.ts";
 import { WEAPONS, WEAPON_IDS } from "../content/weapons.ts";
 import { WEATHERS } from "../content/weather.ts";
 import type { Game } from "../game/game.ts";
+import { objective, type Objective } from "../game/objective.ts";
 import { el, fit } from "./dom.ts";
 import { drawMinimap, paletteFor } from "./map.ts";
 
@@ -219,7 +220,7 @@ export class Hud {
     this.text("clock", clock(Math.floor(g.stage.sky.time * 1440) / 60));
     this.text("weather", g.stage.under > 0.5 ? "Underground" : WEATHERS[climate.kind].name);
 
-    const v = g.riding;
+    const v = g.sys.garage.riding;
     this.show("arms", !v && p.alive);
     this.show("ride", !!v);
     if (v) {
@@ -228,25 +229,25 @@ export class Hud {
       this.css(this.refs.hull!, "hull", "--v", clamp01(v.hp / v.def.hp).toFixed(3));
       this.css(this.refs.boost!, "boost", "--v", v.boost.toFixed(3));
     } else {
-      const a = inv.ammo[g.weapons.current];
-      this.text("mag", g.weapons.reloading > 0 ? "--" : String(a.mag));
+      const a = inv.ammo[g.sys.arsenal.weapons.current];
+      this.text("mag", g.sys.arsenal.weapons.reloading > 0 ? "--" : String(a.mag));
       this.text("reserve", String(a.reserve));
-      this.text("gun", WEAPONS[g.weapons.current].name);
-      this.refs.mag!.classList.toggle("warn", a.mag <= WEAPONS[g.weapons.current].mag * 0.25);
+      this.text("gun", WEAPONS[g.sys.arsenal.weapons.current].name);
+      this.refs.mag!.classList.toggle("warn", a.mag <= WEAPONS[g.sys.arsenal.weapons.current].mag * 0.25);
     }
     WEAPON_IDS.forEach((w, i) => {
       const s = this.slots[i]!;
       s.classList.toggle("own", inv.weapons.includes(w));
-      s.classList.toggle("on", g.weapons.current === w);
+      s.classList.toggle("on", g.sys.arsenal.weapons.current === w);
     });
 
-    const o = g.objective();
+    const o = objective(g);
     this.text("goalTitle", o.title);
     this.text("goalDetail", o.detail);
-    this.show("hold", !!g.hold);
-    if (g.hold) {
-      this.text("holdText", g.hold.inside ? `Shutdown ${Math.floor(g.hold.progress * 100)}%` : "Return to the ring");
-      this.css(this.refs.holdBar!, "holdw", "--v", g.hold.progress.toFixed(3));
+    this.show("hold", !!g.sys.nexus.hold);
+    if (g.sys.nexus.hold) {
+      this.text("holdText", g.sys.nexus.hold.inside ? `Shutdown ${Math.floor(g.sys.nexus.hold.progress * 100)}%` : "Return to the ring");
+      this.css(this.refs.holdBar!, "holdw", "--v", g.sys.nexus.hold.progress.toFixed(3));
     }
     const alert = g.won ? 0 : g.story.alert;
     this.pips.forEach((e, i) => this.css(e, `pip${i}`, "--v", clamp01(alert - i).toFixed(2)));
@@ -255,14 +256,14 @@ export class Hud {
 
     const aim = p.alive && !menu;
     this.show("cross", aim);
-    const gap = v || !this.settings.crosshairMoves ? 9 : clamp((Math.tan(g.weapons.spread) / Math.tan((g.stage.camera.fov * Math.PI) / 360)) * (window.innerHeight / 2), 3, 90);
+    const gap = v || !this.settings.crosshairMoves ? 9 : clamp((Math.tan(g.sys.arsenal.weapons.spread) / Math.tan((g.stage.camera.fov * Math.PI) / 360)) * (window.innerHeight / 2), 3, 90);
     this.css(this.refs.cross!, "gap", "--gap", `${gap.toFixed(1)}px`);
-    this.refs.cross!.classList.toggle("ads", !v && g.weapons.aim > 0.6 && g.weapons.current !== "scatter");
-    this.show("prompt", !!g.prompt && !menu);
-    if (g.prompt) {
-      this.text("promptKey", g.prompt.key);
-      this.refs.promptKey!.hidden = !g.prompt.key;
-      this.text("promptText", g.prompt.text);
+    this.refs.cross!.classList.toggle("ads", !v && g.sys.arsenal.weapons.aim > 0.6 && !WEAPONS[g.sys.arsenal.weapons.current].aimCrosshair);
+    this.show("prompt", !!g.sys.interaction.prompt && !menu);
+    if (g.sys.interaction.prompt) {
+      this.text("promptKey", g.sys.interaction.prompt.key);
+      this.refs.promptKey!.hidden = !g.sys.interaction.prompt.key;
+      this.text("promptText", g.sys.interaction.prompt.text);
     }
 
     if ((this.hitFor -= dt) <= 0) this.show("hit", false);
@@ -279,7 +280,7 @@ export class Hud {
         this.onRadio();
       }
     }
-    if (!p.alive) this.text("deadSub", `${this.deathBy}. Back in ${Math.max(1, Math.ceil(g.respawnIn))}`);
+    if (!p.alive) this.text("deadSub", `${this.deathBy}. Back in ${Math.max(1, Math.ceil(g.sys.life.respawnIn))}`);
 
     this.placeMarks(g, o.marks, menu);
     this.placeName(g, menu);
@@ -292,7 +293,7 @@ export class Hud {
   }
 
   private placeName(g: Game, menu: boolean): void {
-    const c = this.settings.creatureNames && !menu && g.player.alive ? g.watching : null;
+    const c = this.settings.creatureNames && !menu && g.player.alive ? g.sys.guide.watching : null;
     const e = this.refs.beast!;
     const q = c && new THREE.Vector3(c.x, c.y + c.h + 0.25, c.z).project(g.stage.camera);
     const on = !!q && q.z < 1 && Math.abs(q.x) < 0.95 && Math.abs(q.y) < 1.2;
@@ -304,7 +305,7 @@ export class Hud {
     e.classList.toggle("angry", c.prey === (g.player as unknown));
   }
 
-  private placeMarks(g: Game, marks: ReturnType<Game["objective"]>["marks"], menu: boolean): void {
+  private placeMarks(g: Game, marks: Objective["marks"], menu: boolean): void {
     const cam = g.stage.camera;
     const list = marks.filter((m) => m.main || m.label === "Waypoint");
     this.marks.forEach((node, i) => {
@@ -325,7 +326,7 @@ export class Hud {
     });
   }
 
-  private drawCompass(game: Game, marks: ReturnType<Game["objective"]>["marks"]): void {
+  private drawCompass(game: Game, marks: Objective["marks"]): void {
     const c = this.compass;
     const g = fit(c);
     const w = c.clientWidth;

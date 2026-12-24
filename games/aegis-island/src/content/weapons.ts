@@ -20,6 +20,9 @@ export interface LobShot {
   splash: number;
 }
 
+/** What an explosion looks and sounds like. */
+export type BlastKind = "arc" | "emp" | "wreck";
+
 export interface WeaponDef {
   name: string;
   blurb: string;
@@ -45,6 +48,8 @@ export interface WeaponDef {
   range: number;
   falloff: number;
   zoom: number;
+  /** Keeps the crosshair up while aiming, for weapons with no sight worth using. */
+  aimCrosshair?: boolean;
   /** Metres at which machines hear it. */
   noise: number;
   shot: RayShot | LobShot;
@@ -77,7 +82,7 @@ const ROWS = {
   },
   scatter: {
     name: "Breaker Scattergun", blurb: "Nine slugs at once. Ends arguments inside fifteen metres.", slot: "w2", label: "Scattergun", key: "Digit2", hint: "In the camp crates",
-    damage: 12, pellets: 9, rate: 1.35, auto: false, mag: 6, startReserve: 18, maxReserve: 42, reload: 2.1, spread: [0.05, 0.034], recoil: 0.05, range: 75, falloff: 16, zoom: 1.2, noise: 95,
+    damage: 12, pellets: 9, rate: 1.35, auto: false, mag: 6, startReserve: 18, maxReserve: 42, reload: 2.1, spread: [0.05, 0.034], recoil: 0.05, range: 75, falloff: 16, zoom: 1.2, aimCrosshair: true, noise: 95,
     shot: { kind: "ray", targets: 1, trail: "tracer", impact: 1 },
     flash: { size: 1.2, color: POWDER },
     feel: { hip: [0.14, -0.14, -0.33], kick: 1, kickTurn: 1, glare: 5, shake: 0.28, slide: { travel: 0.1, close: 5, hand: 0.1 } },

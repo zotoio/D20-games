@@ -140,3 +140,19 @@ export function newInventory(kit: KitId = "rifle"): Inventory {
     items: fill(ITEM_IDS, (i) => ITEMS[i].start),
   };
 }
+
+/** An empty save for each system to fill in. */
+export const blankSave = (seed: number, mode: SaveData["mode"], inventory: Inventory): SaveData => ({
+  v: 1,
+  savedAt: Date.now(),
+  seed,
+  playSeconds: 0,
+  timeOfDay: 0,
+  mode,
+  player: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, hp: 100, shield: 0 },
+  inventory,
+  story: { relays: [], logs: [], flags: [], landmarks: [], alert: 0, kills: 0, waypoint: null },
+  world: { crates: [], canisters: [], cleared: {} },
+  vehicles: [],
+  riding: null,
+});

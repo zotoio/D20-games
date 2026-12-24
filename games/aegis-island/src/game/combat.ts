@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { clamp01 } from "@demos/core";
 import type { Settings } from "../content/settings/index.ts";
 import type { Team } from "../content/units.ts";
-import type { DamageKind } from "../content/weapons.ts";
+import type { BlastKind, DamageKind } from "../content/weapons.ts";
 import type { Fx } from "../render/fx.ts";
 import { PAL } from "../render/palette.ts";
 import type { CollisionWorld } from "../world/collision.ts";
@@ -21,6 +21,8 @@ export interface P3 {
 /** Anything that can be shot. `y` is the underside of its hit cylinder. */
 export interface Target extends P3 {
   id: string;
+  /** What the feed and the death screen call it. AEGIS takes the credit for anything without one. */
+  label?: string;
   team: Team | "neutral";
   kind: "player" | "bot" | "enemy" | "remote" | "remoteEnemy" | "vehicle" | "canister" | "creature";
   r: number;
@@ -67,7 +69,7 @@ interface Shot extends P3 {
 }
 
 export interface CombatEvents {
-  explosion(p: P3, r: number, kind: "arc" | "emp" | "wreck", local: boolean): void;
+  explosion(p: P3, r: number, kind: BlastKind, local: boolean): void;
   sound(name: string, p: P3, gain?: number): void;
   landed(target: Target, dmg: number, head: boolean, by: Target | null): void;
 }
@@ -76,7 +78,7 @@ export interface CombatEvents {
 export class Combat {
   targets: Target[] = [];
   readonly shots: Shot[] = [];
-  rules!: Settings;
+  rules: Settings;
   /** What the weather leaves of normal hearing, sight and tyre grip. */
   carry = 1;
   sight = 1;
@@ -86,9 +88,10 @@ export class Combat {
   private readonly fx: Fx;
   private readonly ev: CombatEvents;
 
-  constructor(col: CollisionWorld, fx: Fx, ev: CombatEvents) {
+  constructor(col: CollisionWorld, fx: Fx, rules: Settings, ev: CombatEvents) {
     this.col = col;
     this.fx = fx;
+    this.rules = rules;
     this.ev = ev;
   }
 
@@ -158,7 +161,7 @@ export class Combat {
     this.shots.push({ life: 5, trail: false, ghost: false, bounce: false, fuse: 99, ...s });
   }
 
-  explode(p: P3, r: number, dmg: number, by: Target | null, kind: "arc" | "emp" | "wreck", ghost = false): void {
+  explode(p: P3, r: number, dmg: number, by: Target | null, kind: BlastKind, ghost = false): void {
     this.fx.explosion(p, r, kind);
     this.ev.explosion(p, r, kind, !ghost);
     const g = this.col.groundAt(p.x, p.z, p.y + 0.5);

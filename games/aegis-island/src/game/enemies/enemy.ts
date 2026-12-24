@@ -27,6 +27,7 @@ export class Enemy implements Target {
   readonly kind = "enemy";
   readonly type: EnemyKind;
   readonly def: EnemyDef;
+  readonly label: string;
   readonly chassis: Chassis;
   readonly attack: Attack;
   readonly rig: Rig;
@@ -88,6 +89,7 @@ export class Enemy implements Target {
     this.id = o.id;
     this.type = o.type;
     this.def = ENEMIES[o.type];
+    this.label = this.def.noun;
     this.plates = this.def.plates?.count ?? 0;
     this.garrison = o.garrison;
     this.slot = o.slot;

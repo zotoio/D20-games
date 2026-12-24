@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { BlastKind } from "../content/weapons.ts";
 import type { CollisionWorld } from "../world/collision.ts";
 import type { LightSite } from "../world/types.ts";
 import { shared, type MaterialLibrary } from "./materials.ts";
@@ -406,7 +407,7 @@ export class Fx {
     } else this.particle({ x: p.x, y: p.y, z: p.z, life: 0.07, s0: 0.3, s1: 0.5, color: FIRE[0]!, add: 1, cell: CELL_GLOW });
   }
 
-  explosion(p: THREE.Vector3Like, r: number, kind: "arc" | "emp" | "wreck" = "wreck"): void {
+  explosion(p: THREE.Vector3Like, r: number, kind: BlastKind = "wreck"): void {
     const at = { x: p.x, y: p.y, z: p.z };
     if (kind === "emp") {
       this.flash(p, 0x9fe8ff, 420, 0.45, r * 4);

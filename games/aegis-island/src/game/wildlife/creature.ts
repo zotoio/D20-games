@@ -27,6 +27,7 @@ export class Creature implements Target {
   readonly metal = false;
   readonly headY: number | null;
   readonly genome: Genome;
+  readonly label: string;
   readonly species: Species;
   readonly herd: number;
   readonly r: number;
@@ -78,6 +79,7 @@ export class Creature implements Target {
     this.id = o.id;
     this.wild = wild;
     this.genome = o.genome;
+    this.label = `${/^[aeiou]/i.test(o.genome.name) ? "an" : "a"} ${o.genome.name.toLowerCase()}`;
     this.species = o.genome.species;
     this.herd = o.herd;
     this.size = o.size;

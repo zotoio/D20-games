@@ -20,6 +20,7 @@ type BotState = "roam" | "fight" | "cover" | "board" | "drive";
 export class Bot implements Target {
   readonly id: string;
   readonly name: string;
+  readonly label: string;
   readonly kind = "bot";
   readonly team: BotTeam;
   readonly metal = false;
@@ -72,6 +73,7 @@ export class Bot implements Target {
     this.id = `bot-${i}`;
     this.team = team;
     this.name = crew.names[i % crew.names.length]!;
+    this.label = this.name;
     this.rng = new SeededRng(stage.world.seed ^ (i * 7919 + 13));
     this.stage = stage;
     this.combat = combat;

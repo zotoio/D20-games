@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { Audio } from "./audio/audio.ts";
 import { RELAYS } from "./content/relays.ts";
 import type { Settings } from "./content/settings/index.ts";
-import { Game, type GameEvents, type Mode } from "./game/game.ts";
+import type { GameUi } from "./game/events.ts";
+import { Game, type Mode } from "./game/game.ts";
 import { Input, type Action } from "./game/input.ts";
 import type { Npc } from "./game/npcs.ts";
 import type { RelayProp } from "./game/props/relay.ts";
@@ -196,7 +197,7 @@ export class App implements Actions {
   resume(): void {
     if (!this.game || this.busy) return;
     this.hide();
-    this.game.suppressFire();
+    this.game.sys.controls.suppressFire();
     this.input.engage();
     (document.activeElement as HTMLElement | null)?.blur();
   }
@@ -305,7 +306,7 @@ export class App implements Actions {
     const stage = this.stage!;
     this.used = true;
     this.hud.clear();
-    const events: GameEvents = {
+    const ui: GameUi = {
       radio: (l) => this.hud.radio(l),
       toast: (t, tone) => this.hud.toast(t, tone),
       feed: (t) => this.hud.feed(t),
@@ -314,7 +315,7 @@ export class App implements Actions {
       hurt: (a, k) => this.hud.hurt(a, k),
       dialogue: (n) => this.talkTo(n),
       terminal: (id) => {
-        this.game!.readTerminal(id);
+        this.game!.sys.progress.readTerminal(id);
         this.audio.play("click", null);
         this.open(`log:${id}`);
       },
@@ -330,10 +331,10 @@ export class App implements Actions {
       won: () => setTimeout(() => this.game?.won && !this.screen && this.open("victory"), 7000),
       save: () => this.save(false),
     };
-    this.game = new Game({ stage, audio: this.audio, input: this.input, events, settings: effective(this.options, !!o.net), mode: o.mode, chaos: o.chaos, save: o.save });
+    this.game = new Game({ stage, audio: this.audio, input: this.input, ui, settings: effective(this.options, !!o.net), mode: o.mode, chaos: o.chaos, save: o.save });
     if (o.net) {
       const { client, welcome, backlog } = o.net;
-      this.game.goOnline(client, welcome);
+      this.game.sys.online.connect(client, welcome);
       backlog.forEach((m) => client.onMessage(m));
       client.onState = (s) => {
         if (s === "retrying") this.hud.toast("Connection lost. Reconnecting", "warn");
@@ -360,7 +361,7 @@ export class App implements Actions {
     const panel = new HackPanel(`Breach the ${RELAYS[r.id].name}`, g.story.relays.size, { speed: g.settings.hackSpeed, tries: g.settings.hackTries, keys: [g.key("interact"), g.key("pause")] }, (n) => this.audio.play(n, null), (ok) => {
       if (this.screen !== "hack") return;
       this.resume();
-      g.hacked(r, ok);
+      g.sys.progress.hacked(r, ok);
     });
     this.show(panel.root, "hack", "");
     this.hack = panel;
@@ -494,7 +495,7 @@ export class App implements Actions {
     const g = this.game;
     if (g) {
       const live = !this.screen || this.screen === "hack" || !!g.net;
-      const r = this.hack ? g.relays.find((q) => Math.hypot(q.panel.x - g.player.x, q.panel.z - g.player.z) < 5) : true;
+      const r = this.hack ? g.sys.scenery.relays.find((q) => Math.hypot(q.panel.x - g.player.x, q.panel.z - g.player.z) < 5) : true;
       if (this.screen === "hack" && !r) this.resume();
       g.frame(dt * g.settings.slowMotion, !this.screen, !live);
       this.hud.update(dt, g, this.map!, this.screen, !live);

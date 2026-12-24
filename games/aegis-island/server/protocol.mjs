@@ -24,6 +24,8 @@ const unit = num.min(-1.01).max(1.01);
 const angle = num.min(-20).max(20);
 const id = z.string().regex(/^[a-z0-9-]{1,24}$/);
 const weapon = z.enum(["rifle", "scatter", "rail", "arc", "turret", "ram", "emp"]);
+/** A place in one of the content tables, such as an enemy kind or state. Readers skip any they do not know. */
+const index = z.number().int().min(0).max(63);
 const pose = z.tuple([coord, coord, coord, unit, unit, unit, unit]);
 
 export const clientMessage = z.discriminatedUnion("t", [
@@ -56,7 +58,7 @@ export const clientMessage = z.discriminatedUnion("t", [
   z.strictObject({
     t: z.literal("ai"),
     /** [id, kind, x, y, z, yaw, health fraction, state] */
-    l: z.array(z.tuple([id, z.number().int().min(0).max(4), coord, coord, coord, angle, num.min(0).max(1), z.number().int().min(0).max(12)])).max(24),
+    l: z.array(z.tuple([id, index, coord, coord, coord, angle, num.min(0).max(1), index])).max(24),
   }),
   z.strictObject({ t: z.literal("aihit"), owner: id, id, dmg: num.min(0).max(400) }),
   z.strictObject({ t: z.literal("aidmg"), target: id, dmg: num.min(0).max(80) }),

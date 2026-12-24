@@ -1,7 +1,9 @@
 import { clamp, clamp01, lerp } from "@demos/core";
 import { BIOMES, BIOME_IDS } from "../content/biomes.ts";
 import type { Settings } from "../content/settings/index.ts";
+import { OPENING } from "../content/story/index.ts";
 import type { Game } from "../game/game.ts";
+import { objective } from "../game/objective.ts";
 import { CELL, GRID, HALF, LAVA_LEVEL, SEA_LEVEL, WORLD_SIZE, type World } from "../world/types.ts";
 import { fit } from "./dom.ts";
 
@@ -160,17 +162,17 @@ function vehicleIcon(g: G2, x: number, y: number, color: string): void {
 /** Icons shared by the minimap and the tactical map. `at` maps world metres to pixels. */
 function plot(g: G2, game: Game, at: (x: number, z: number) => [number, number], turn: number, full: boolean, inView: (x: number, y: number) => boolean): void {
   const show = game.settings;
-  if (show.minimapCreatures || full) for (const c of game.wildlife.list) {
+  if (show.minimapCreatures || full) for (const c of game.sys.fauna.wildlife.list) {
     if (!c.alive || Math.hypot(c.x - game.player.x, c.z - game.player.z) > 100) continue;
     const [x, y] = at(c.x, c.z);
     if (inView(x, y)) dot(g, x, y, 2, c.prey === (game.player as unknown) ? RED : "#c9b48c");
   }
-  for (const v of game.vehicles) {
-    if (!v.alive || v === game.riding) continue;
+  for (const v of game.sys.garage.vehicles) {
+    if (!v.alive || v === game.sys.garage.riding) continue;
     const [x, y] = at(v.x, v.z);
     if (inView(x, y)) vehicleIcon(g, x, y, v.driver ? (v.driver.team === "resistance" ? TEAL : GOLD) : BONE);
   }
-  for (const n of game.npcs) {
+  for (const n of game.sys.scenery.npcs) {
     const [x, y] = at(n.x, n.z);
     const known = Math.hypot(n.x - game.player.x, n.z - game.player.z) < 130 || [...game.story.flags].some((f) => f.startsWith(n.id)) || n.def.mapped === true || (typeof n.def.mapped === "string" && game.story.flags.has(n.def.mapped));
     if (!known || !inView(x, y)) continue;
@@ -179,7 +181,7 @@ function plot(g: G2, game: Game, at: (x: number, z: number) => [number, number],
   }
   const p = game.player;
   // Machines only show when they are close or have already noticed you.
-  const foes = [...game.enemies, ...(game.net ? [...game.net.mirrors.values()].map((m) => m.unit) : []), ...game.bots];
+  const foes = [...game.sys.machines.list, ...(game.net ? [...game.net.mirrors.values()].map((m) => m.unit) : []), ...game.sys.skirmish.bots];
   for (const e of foes) {
     if (!e.alive || (!full && !show.minimapFoes && e.team !== game.player.team)) continue;
     const d = Math.hypot(e.x - p.x, e.z - p.z);
@@ -210,7 +212,7 @@ export function drawMinimap(c: HTMLCanvasElement, base: HTMLCanvasElement, game:
   const g = fit(c);
   const s = c.clientWidth;
   const p = game.player;
-  const span = (game.riding ? 300 : game.stage.under > 0.4 ? 130 : 190) / game.settings.minimapZoom;
+  const span = (game.sys.garage.riding ? 300 : game.stage.under > 0.4 ? 130 : 190) / game.settings.minimapZoom;
   const k = s / span;
   const yaw = game.settings.minimapTurns ? p.yaw : 0;
   g.clearRect(0, 0, s, s);
@@ -237,7 +239,7 @@ export function drawMinimap(c: HTMLCanvasElement, base: HTMLCanvasElement, game:
   };
   const R = s / 2 - 8;
   plot(g, game, at, yaw, false, (x, y) => Math.hypot(x - s / 2, y - s / 2) < s / 2);
-  for (const m of game.objective().marks) {
+  for (const m of objective(game).marks) {
     let [x, y] = at(m.x, m.z);
     const d = Math.hypot(x - s / 2, y - s / 2);
     if (d > R) {
@@ -374,8 +376,8 @@ export class TacticalMap {
       } else label(g, "?", x, y + 4, "rgba(236,231,218,0.5)");
     }
     plot(g, game, at, 0, true, (x, y) => x > -20 && y > -20 && x < w + 20 && y < h + 20);
-    for (const r of game.relays) {
-      if (!game.story.flags.has("briefed") && game.story.relays.size === 0 && !r.severed) continue;
+    for (const r of game.sys.scenery.relays) {
+      if (!game.story.flags.has(OPENING.flag) && game.story.relays.size === 0 && !r.severed) continue;
       const [x, y] = at(r.site.x, r.site.z);
       diamond(g, x, y, 8, r.severed ? TEAL : RED, r.severed);
       label(g, r.severed ? `${r.def.name}: severed` : r.def.name, x, y + 23, r.severed ? TEAL : RED);

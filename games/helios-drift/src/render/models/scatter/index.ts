@@ -4,8 +4,8 @@ import type { ScatterDef, ScatterKind } from "../../../content/biomes/index.ts";
 import { Kit } from "../../kit.ts";
 import { crystal, dim, grounded, lump, mix } from "../forms.ts";
 
-/** Builds one growth, standing at the origin, a few metres tall at scale 1. */
-type Grow = (k: Kit, d: ScatterDef, rng: SeededRng) => { height: number; low?: number };
+/** Builds one growth, standing at the origin, a few metres tall at scale 1. `lite` asks for the one seen from afar. */
+type Grow = (k: Kit, d: ScatterDef, rng: SeededRng, lite: boolean) => { height: number; low?: number };
 
 const TAU = Math.PI * 2;
 
@@ -39,29 +39,30 @@ const GROW: Readonly<Record<ScatterKind, Grow>> = {
     k.of("stone").add(lump(1, { seed: rng.int(0, 999), detail: 2, rough: 0.3, scale: [1.3, 0.42, 1.2] }), dim(d.color, 0.5));
     return { height: 2.2, low: 0.35 };
   },
-  canopy: (k, d, rng) => {
+  canopy: (k, d, rng, lite) => {
     // A trunk of twisted cords holding up stacked caps that light their own undersides.
     const H = rng.range(17, 21);
     const bark = 0x3a3230;
     k.of("stone");
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * TAU;
+    for (let i = 0; i < (lite ? 3 : 6); i++) {
+      const a = (i / (lite ? 3 : 6)) * TAU;
       const at = (r: number, y: number, t: number): [number, number, number] => [Math.cos(a + t) * r, y, Math.sin(a + t) * r];
-      k.pipe([at(2.6, -0.8, 0), at(1.1, 0.9, 0.2), at(0.42, 4, 0.7), at(0.34, H * 0.62, 1.5), at(1.6, H * 0.9, 2)], i % 2 ? 0.3 : 0.24, i % 2 ? bark : 0x443a35, 6);
+      k.pipe([at(2.6, -0.8, 0), at(1.1, 0.9, 0.2), at(0.42, 4, 0.7), at(0.34, H * 0.62, 1.5), at(1.6, H * 0.9, 2)], lite ? 0.42 : i % 2 ? 0.3 : 0.24, i % 2 ? bark : 0x443a35, lite ? 3 : 5);
     }
     const cap = (x: number, y: number, z: number, r: number) => {
-      k.of("cloth").lathe([[r, -0.14 * r], [r * 0.97, 0], [r * 0.72, r * 0.2], [r * 0.34, r * 0.32], [0, r * 0.36]], d.color, [x, y, z], undefined, 18);
-      k.of("cloth").lathe([[0, r * 0.12], [r * 0.4, r * 0.06], [r * 0.8, -r * 0.06], [r, -r * 0.14]], mix(d.color, 0x101810, 0.4), [x, y, z], undefined, 18);
+      k.of("cloth").lathe([[r, -0.14 * r], [r * 0.97, 0], [r * 0.72, r * 0.2], [r * 0.34, r * 0.32], [0, r * 0.36]], d.color, [x, y, z], undefined, lite ? 9 : 16);
+      k.of("cloth").lathe([[0, r * 0.12], [r * 0.4, r * 0.06], [r * 0.8, -r * 0.06], [r, -r * 0.14]], mix(d.color, 0x101810, 0.4), [x, y, z], undefined, lite ? 9 : 16);
       k.of("lit", 1.1);
-      for (let i = 0; i < 9; i++) {
-        const a = (i / 9) * TAU + x;
-        k.rod([x + Math.cos(a) * r * 0.25, y + r * 0.02, z + Math.sin(a) * r * 0.25], [x + Math.cos(a) * r * 0.86, y - r * 0.12, z + Math.sin(a) * r * 0.86], 0.035, d.glow!, 4);
+      for (let i = 0; i < (lite ? 5 : 9); i++) {
+        const a = (i / (lite ? 5 : 9)) * TAU + x;
+        k.rod([x + Math.cos(a) * r * 0.25, y + r * 0.02, z + Math.sin(a) * r * 0.25], [x + Math.cos(a) * r * 0.86, y - r * 0.12, z + Math.sin(a) * r * 0.86], lite ? 0.06 : 0.035, d.glow!, 3);
       }
       // Threads hang from the rim.
       for (let i = 0; i < 7; i++) {
         const a = (i / 7) * TAU + y;
         const l = rng.range(1.2, 4.2);
-        k.of("cloth").rod([x + Math.cos(a) * r * 0.9, y - r * 0.12, z + Math.sin(a) * r * 0.9], [x + Math.cos(a) * r * 0.9, y - r * 0.12 - l, z + Math.sin(a) * r * 0.9], 0.03, dim(d.color, 0.7), 3).of("lit", 1.8).ball(0.075, d.glow!, [x + Math.cos(a) * r * 0.9, y - r * 0.12 - l, z + Math.sin(a) * r * 0.9], undefined, 6);
+        if (lite) continue;
+        k.of("cloth").rod([x + Math.cos(a) * r * 0.9, y - r * 0.12, z + Math.sin(a) * r * 0.9], [x + Math.cos(a) * r * 0.9, y - r * 0.12 - l, z + Math.sin(a) * r * 0.9], 0.03, dim(d.color, 0.7), 3).of("lit", 1.8).ball(0.075, d.glow!, [x + Math.cos(a) * r * 0.9, y - r * 0.12 - l, z + Math.sin(a) * r * 0.9], undefined, 5);
       }
     };
     cap(0, H * 0.9, 0, 6.4);
@@ -188,12 +189,15 @@ const GROW: Readonly<Record<ScatterKind, Grow>> = {
   },
 };
 
-/** A few versions of one growth, so a field of them does not repeat. */
-export function growthShapes(d: ScatterDef, seed: number): THREE.BufferGeometry[] {
+/** Growths with so many parts that the far ones need a lighter build. */
+export const HAS_LITE: ReadonlySet<ScatterKind> = new Set(["canopy"]);
+
+/** A few versions of one growth, so a field of them does not repeat. The lite ones match them in order and outline. */
+export function growthShapes(d: ScatterDef, seed: number, lite = false): THREE.BufferGeometry[] {
   const rng = new SeededRng(seed).fork(d.kind);
   return Array.from({ length: d.kind === "dune" ? 1 : 3 }, () => {
     const k = new Kit();
-    const { height, low } = GROW[d.kind](k, d, rng);
+    const { height, low } = GROW[d.kind](k, d, rng, lite);
     return grounded(k.build(), height, low);
   });
 }

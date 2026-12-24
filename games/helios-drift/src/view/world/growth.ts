@@ -1,11 +1,13 @@
 import * as THREE from "three";
 import type { Place } from "../../game/place.ts";
-import { growthShapes } from "../../render/models/scatter/index.ts";
+import { growthShapes, HAS_LITE } from "../../render/models/scatter/index.ts";
 import { cellsAround, type CellRef } from "../../world/scatter.ts";
 import type { Stage } from "../stage.ts";
 
 const NEAR = 2;
 const FAR = 6;
+/** Metres past which a growth with a lighter build uses it. A cell more than looks needed, as rings refill once a cell. */
+const LITE = 260;
 const m = new THREE.Matrix4();
 const q = new THREE.Quaternion();
 const turn = new THREE.Quaternion();
@@ -18,9 +20,11 @@ const Y = new THREE.Vector3(0, 1, 0);
 export class Growths {
   readonly group = new THREE.Group();
   private readonly place: Place;
-  /** By scatter row, then by variation. */
+  /** By scatter row, then by variation. A row with lighter builds has them after the full ones. */
   private readonly meshes: THREE.InstancedMesh[][];
   private readonly rows: readonly { far: boolean }[];
+  /** How many variations each row has, not counting lighter builds. */
+  private readonly kinds: number[] = [];
   private at = { near: "", far: "" };
 
   constructor(place: Place, stage: Stage) {
@@ -30,7 +34,11 @@ export class Growths {
     this.meshes = biome.scatter.map((d, i) => {
       const cells = d.far ? (FAR * 2 + 1) ** 2 : (NEAR * 2 + 1) ** 2;
       const room = Math.ceil(d.count * 1.3 * cells);
-      return growthShapes(d, place.planet!.seed + i).map((g) => {
+      const seed = place.planet!.seed + i;
+      const shapes = growthShapes(d, seed);
+      this.kinds.push(shapes.length);
+      if (HAS_LITE.has(d.kind)) shapes.push(...growthShapes(d, seed, true));
+      return shapes.map((g) => {
         const mesh = new THREE.InstancedMesh(g, stage.lib.stone, room);
         mesh.count = 0;
         mesh.castShadow = (d.scale[1] ?? 1) > 0.5;
@@ -80,14 +88,16 @@ export class Growths {
     });
     for (const c of cells) {
       for (const g of grove.cell(c, far).items) {
-        const kinds = this.meshes[g.def]!;
-        const k = Math.floor(g.turn * 97) % kinds.length;
-        const mesh = kinds[k]!;
+        up.set(g.up.x, g.up.y, g.up.z);
+        p.set(g.dir.x, g.dir.y, g.dir.z).multiplyScalar(radius + g.h);
+        const row = this.meshes[g.def]!;
+        const kinds = this.kinds[g.def]!;
+        const k = (Math.floor(g.turn * 97) % kinds) + (row.length > kinds && p.distanceTo(eye) > LITE ? kinds : 0);
+        const mesh = row[k]!;
         const i = n[g.def]![k]!;
         if (i >= mesh.instanceMatrix.count) continue;
         n[g.def]![k] = i + 1;
-        up.set(g.up.x, g.up.y, g.up.z);
-        p.set(g.dir.x, g.dir.y, g.dir.z).multiplyScalar(radius + g.h).sub(base);
+        p.sub(base);
         q.setFromUnitVectors(Y, up).multiply(turn.setFromAxisAngle(Y, g.turn));
         mesh.setMatrixAt(i, m.compose(p, q, s.setScalar(g.scale)));
       }

@@ -12,6 +12,7 @@ export const volcanic: BiomeDef = {
   clouds: { cover: 0.52, height: 3400, color: 0x4a3c37 },
   weather: { kind: "ash", amount: 0.7, color: 0x9a8f88 },
   hazards: { ...CALM, heat: 1.25, geysers: 2 },
+  sound: { bed: "lava", root: -5, dark: 0.7 },
   scatter: [
     { kind: "column", count: 9, scale: [0.7, 2.6], color: 0x35302e, far: true, solid: 1.5, slope: 0.5 },
     { kind: "rock", count: 34, scale: [0.25, 1.8], color: 0x3d3531, lean: true },

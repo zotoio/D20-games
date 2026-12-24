@@ -12,6 +12,7 @@ export const wasteland: BiomeDef = {
   clouds: { cover: 0.5, height: 2400, color: 0x9a9468 },
   weather: { kind: "dust", amount: 0.5, color: 0xb0a874 },
   hazards: { ...CALM, radiation: 1.1, scramble: 0.85 },
+  sound: { bed: "static", root: -3, dark: 0.9 },
   scatter: [
     { kind: "tower", count: 5, scale: [0.6, 2.3], color: 0x5d5a4e, far: true, solid: 6.5, slope: 0.4 },
     { kind: "rebar", count: 16, scale: [0.6, 1.8], color: 0x625c4c, solid: 0.8 },

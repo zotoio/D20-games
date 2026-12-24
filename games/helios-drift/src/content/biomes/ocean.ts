@@ -12,6 +12,7 @@ export const ocean: BiomeDef = {
   clouds: { cover: 0.55, height: 2100, color: 0xdfe6ea },
   weather: { kind: "snow", amount: 1, color: 0xffffff },
   hazards: { ...CALM, cold: 0.95, iceLimit: 130, geysers: 3.5, wind: 9 },
+  sound: { bed: "wind", root: 0, dark: 0.3 },
   scatter: [
     { kind: "spike", count: 16, scale: [0.6, 3.2], color: 0xc6dbe2, far: true, solid: 0.5 },
     { kind: "slab", count: 12, scale: [0.6, 2.6], color: 0xb9d2da, glow: 0x2fb7b0, lean: true },

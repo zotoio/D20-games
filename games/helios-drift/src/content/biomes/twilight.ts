@@ -12,6 +12,7 @@ export const twilight: BiomeDef = {
   clouds: { cover: 0.34, height: 2700, color: 0xd09a80 },
   weather: { kind: "dust", amount: 0.4, color: 0xd8a184 },
   hazards: { ...CALM, heat: 3.2, cold: 2.6, wind: 6 },
+  sound: { bed: "wind", root: 2, dark: 0.4 },
   scatter: [
     { kind: "spire", count: 6, scale: [0.5, 2.6], color: 0x6a4a3c, far: true, solid: 1.3, slope: 0.6 },
     { kind: "shard", count: 6, scale: [0.4, 1.9], color: 0xc8b49a, glow: 0xffb070, solid: 0.8 },

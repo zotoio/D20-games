@@ -42,6 +42,8 @@ export interface ScatterDef {
   lean?: boolean;
 }
 
+export type BedId = "wind" | "life" | "lava" | "glass" | "static";
+
 export interface BiomeDef {
   name: string;
   /** One line for the scanner. */
@@ -65,6 +67,8 @@ export interface BiomeDef {
   clouds: { cover: number; height: number; color: number } | null;
   weather: { kind: WeatherKind; amount: number; color: number };
   hazards: Hazards;
+  /** What the place sounds like, the note its music sits on in semitones, and how uneasy the chords are, 0 to 1. */
+  sound: { bed: BedId; root: number; dark: number };
   scatter: readonly ScatterDef[];
   /** `light` is the sun's height it forms in, -1 to 1. Only matters on worlds that do not turn. */
   deposits: readonly { item: CommodityId; weight: number; units: readonly [number, number]; light?: readonly [number, number] }[];

@@ -12,6 +12,7 @@ export const jungle: BiomeDef = {
   clouds: { cover: 0.6, height: 2600, color: 0xa9c4bd },
   weather: { kind: "spores", amount: 0.6, color: 0xf08ac0 },
   hazards: { ...CALM, lightning: 2.4 },
+  sound: { bed: "life", root: 3, dark: 0.2 },
   scatter: [
     { kind: "canopy", count: 13, scale: [0.8, 1.7], color: 0x2f5a42, glow: 0x3fd8b0, far: true, solid: 0.55, slope: 0.5 },
     { kind: "fern", count: 90, scale: [0.6, 1.7], color: 0x2f6a48, slope: 0.6 },

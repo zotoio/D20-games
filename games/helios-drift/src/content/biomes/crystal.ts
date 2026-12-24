@@ -12,6 +12,7 @@ export const crystal: BiomeDef = {
   clouds: null,
   weather: { kind: "snow", amount: 0.12, color: 0xdfeaf2 },
   hazards: { ...CALM, cold: 0.35 },
+  sound: { bed: "glass", root: 5, dark: 0.1 },
   scatter: [
     { kind: "shard", count: 11, scale: [0.7, 4.2], color: 0xa9c8da, glow: 0x8f7fd6, far: true, solid: 0.8, slope: 0.7 },
     { kind: "rock", count: 16, scale: [0.3, 1.6], color: 0xa9bac4, lean: true },

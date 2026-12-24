@@ -12,6 +12,7 @@ export const shards: BiomeDef = {
   clouds: null,
   weather: { kind: "none", amount: 0, color: 0xffffff },
   hazards: CALM,
+  sound: { bed: "static", root: -2, dark: 0.4 },
   scatter: [],
   deposits: [
     { item: "nickel", weight: 7, units: [6, 14] },

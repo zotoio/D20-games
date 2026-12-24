@@ -12,6 +12,7 @@ export const storm: BiomeDef = {
   clouds: { cover: 0.66, height: 3000, color: 0xc9ab7c },
   weather: { kind: "dust", amount: 0.8, color: 0xc9ab7c },
   hazards: { ...CALM, lightning: 7, wind: 17 },
+  sound: { bed: "wind", root: -4, dark: 0.6 },
   scatter: [
     { kind: "spire", count: 5, scale: [0.8, 3.4], color: 0x7d6a4c, glow: 0x9fc4ff, far: true, solid: 1.3, slope: 0.6 },
     { kind: "rock", count: 26, scale: [0.3, 1.9], color: 0x7a674a, lean: true },

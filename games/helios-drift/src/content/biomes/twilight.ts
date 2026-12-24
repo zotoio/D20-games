@@ -1,0 +1,29 @@
+import { CALM, type BiomeDef } from "./types.ts";
+
+export const twilight: BiomeDef = {
+  name: "Tidally locked twilight world",
+  tag: "One side glass, one side ice. Safe in the dusk ring between them.",
+  gravity: 9.3,
+  air: { density: 0.7, scale: 2400, scatter: 0xa8584a, glow: 0xff9a5a, haze: 0.32 },
+  ground: { low: 0x5a3a30, mid: 0x7d5442, high: 0xa88570, steep: 0x44302a, accent: 0x7fb2c0, detail: "grit" },
+  bands: [40, 480],
+  glow: { color: 0xffa860, strength: 0.4 },
+  sea: null,
+  clouds: { cover: 0.34, height: 2700, color: 0xd09a80 },
+  weather: { kind: "dust", amount: 0.4, color: 0xd8a184 },
+  hazards: { ...CALM, heat: 3.2, cold: 2.6, wind: 6 },
+  scatter: [
+    { kind: "spire", count: 6, scale: [0.5, 2.6], color: 0x6a4a3c, far: true, solid: 1.3, slope: 0.6 },
+    { kind: "shard", count: 6, scale: [0.4, 1.9], color: 0xc8b49a, glow: 0xffb070, solid: 0.8 },
+    { kind: "rock", count: 28, scale: [0.3, 1.9], color: 0x6b4a3b, lean: true },
+    { kind: "dune", count: 7, scale: [0.7, 1.9], color: 0x86604a, lean: true },
+  ],
+  deposits: [
+    { item: "silica", weight: 5, units: [5, 9] },
+    { item: "nightcrystal", weight: 4, units: [3, 6] },
+    { item: "scrap", weight: 1, units: [5, 8] },
+  ],
+  guards: ["walker", "sentry"],
+  floaters: 0,
+  warning: "The terminator is behind you. Every metre from dusk costs more.",
+};

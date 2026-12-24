@@ -1,0 +1,36 @@
+/** What the player can ask for, and the keys that ask. The help screen and the prompts are written from this list. */
+export const KEYS = {
+  forward: { label: "Throttle up, walk forward", codes: ["KeyW"], show: "W" },
+  back: { label: "Throttle down, walk back", codes: ["KeyS"], show: "S" },
+  left: { label: "Strafe left", codes: ["KeyA"], show: "A" },
+  right: { label: "Strafe right", codes: ["KeyD"], show: "D" },
+  up: { label: "Rise, jump, hold to jet", codes: ["Space"], show: "Space" },
+  down: { label: "Sink, crouch", codes: ["KeyC", "ControlLeft"], show: "C" },
+  rollLeft: { label: "Roll left", codes: ["KeyQ"], show: "Q" },
+  rollRight: { label: "Roll right", codes: ["KeyR"], show: "R" },
+  boost: { label: "Boost, sprint", codes: ["ShiftLeft", "ShiftRight"], show: "Shift" },
+  stop: { label: "Cut throttle and hold", codes: ["KeyX"], show: "X" },
+  use: { label: "Use what you are looking at, dock", codes: ["KeyE"], show: "E" },
+  seat: { label: "Unstrap, sit down, leave the rover", codes: ["KeyF"], show: "F" },
+  land: { label: "Landing assist", codes: ["KeyL"], show: "L" },
+  scan: { label: "Scan the world below, or ping nearby ore on foot", codes: ["KeyT"], show: "T" },
+  nav: { label: "Route planner", codes: ["KeyN", "KeyM"], show: "N" },
+  cargo: { label: "Manifest and caches", codes: ["KeyI", "Tab"], show: "I" },
+  resume: { label: "Resume or abandon a crossing", codes: ["KeyJ"], show: "J" },
+  cryo: { label: "Wake from cryosleep", codes: ["Enter"], show: "Enter" },
+  camera: { label: "Cockpit or chase view", codes: ["KeyV"], show: "V" },
+  lamp: { label: "Lights", codes: ["KeyG"], show: "G" },
+  mode: { label: "Guns or mining laser, cutter or pulse", codes: ["KeyB"], show: "B" },
+  powerEngines: { label: "Power to drives", codes: ["Digit1"], show: "1" },
+  powerShields: { label: "Power to shields", codes: ["Digit2"], show: "2" },
+  powerWeapons: { label: "Power to weapons", codes: ["Digit3"], show: "3" },
+  powerEven: { label: "Even power", codes: ["Digit4"], show: "4" },
+  pitchUp: { label: "Nose up", codes: ["ArrowDown"], show: "Down arrow" },
+  pitchDown: { label: "Nose down", codes: ["ArrowUp"], show: "Up arrow" },
+  yawLeft: { label: "Turn left", codes: ["ArrowLeft"], show: "Left arrow" },
+  yawRight: { label: "Turn right", codes: ["ArrowRight"], show: "Right arrow" },
+  pause: { label: "Pause, save and settings", codes: ["Escape", "KeyP"], show: "Esc" },
+} as const satisfies Record<string, { label: string; codes: readonly string[]; show: string }>;
+
+export type Action = keyof typeof KEYS;
+export const ACTIONS = Object.keys(KEYS) as Action[];

@@ -45,6 +45,9 @@ export class Bot implements Target {
   respawnIn = 0;
   vehicle: Vehicle | null = null;
   state: BotState = "roam";
+  /** Set on mirrors of the host's bots: damage is reported to the host instead of applied. */
+  puppet: ((dmg: number) => void) | null = null;
+  private readonly mirror = { x: 0, y: 0, z: 0, yaw: 0 };
   private readonly view: HumanView;
   private readonly tag: THREE.Sprite;
   private readonly rng: SeededRng;
@@ -93,6 +96,11 @@ export class Bot implements Target {
 
   hit(dmg: number, by: Target | null, kind: DamageKind): void {
     if (!this.alive || kind === "emp") return;
+    if (this.puppet) {
+      this.view.hit();
+      this.puppet(dmg);
+      return;
+    }
     this.hp -= dmg * (by?.kind === "player" || by?.kind === "vehicle" ? 1 : 0.6);
     this.view.hit();
     if (by && by.team !== this.team && this.rng.chance(0.7)) {
@@ -110,6 +118,29 @@ export class Bot implements Target {
     this.ev.killed(this, by, kind);
   }
 
+  follow(x: number, y: number, z: number, yaw: number, hp: number): void {
+    if (hp <= 0) {
+      if (this.alive) this.stage.fx.burst({ x: this.x, y: this.y + 1, z: this.z }, 5, [0x4f5a45, 0x25282a], 4);
+      this.alive = this.view.rig.root.visible = false;
+      return;
+    }
+    if (!this.alive || Math.hypot(x - this.x, z - this.z) > 20) Object.assign(this, { x, y, z, yaw });
+    this.alive = this.view.rig.root.visible = true;
+    this.hp = hp * 100;
+    Object.assign(this.mirror, { x, y, z, yaw });
+  }
+
+  private mirrorStep(dt: number): void {
+    const x = damp(this.x, this.mirror.x, 9, dt);
+    const z = damp(this.z, this.mirror.z, 9, dt);
+    this.vx = (x - this.x) / dt;
+    this.vz = (z - this.z) / dt;
+    this.x = x;
+    this.z = z;
+    this.y = damp(this.y, this.mirror.y, 9, dt);
+    this.yaw = dampAngle(this.yaw, this.mirror.yaw, 9, dt);
+  }
+
   leave(): void {
     if (this.vehicle) {
       this.vehicle.driver = null;
@@ -120,14 +151,17 @@ export class Bot implements Target {
 
   step(dt: number, vehicles: readonly Vehicle[]): void {
     if (!this.alive) return;
-    this.think -= dt;
-    this.cool -= dt;
-    if (this.think <= 0) {
-      this.think = 0.25 + this.rng.next() * 0.1;
-      this.decide(vehicles);
+    if (this.puppet) this.mirrorStep(dt);
+    else {
+      this.think -= dt;
+      this.cool -= dt;
+      if (this.think <= 0) {
+        this.think = 0.25 + this.rng.next() * 0.1;
+        this.decide(vehicles);
+      }
+      if (this.vehicle) this.driveStep(dt);
+      else this.walk(dt);
     }
-    if (this.vehicle) this.driveStep(dt);
-    else this.walk(dt);
     this.view.update(dt, { x: this.x, y: this.y, z: this.z, yaw: this.yaw, pitch: this.pitch, vx: this.vx, vz: this.vz, crouch: this.crouch, air: false, seated: !!this.vehicle, idle: false });
   }
 

@@ -65,7 +65,7 @@ export class Input {
     window.addEventListener("blur", () => this.release(), o);
     canvas.addEventListener("mousedown", (e) => {
       if (!this.engaged) return;
-      if (!this.locked && !this.unlockedMode) this.lock();
+      if (!this.locked) this.lock();
       if (e.button === 0) this.fire = true;
       if (e.button === 2) this.aim = true;
     }, o);
@@ -107,6 +107,7 @@ export class Input {
     document.addEventListener("pointerlockchange", () => {
       const was = this.locked;
       this.locked = document.pointerLockElement === canvas;
+      if (this.locked) this.unlockedMode = false;
       if (was && !this.locked && this.engaged) this.onLockLost();
     }, o);
     document.addEventListener("pointerlockerror", () => (this.unlockedMode = true), o);

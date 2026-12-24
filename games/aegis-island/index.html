@@ -3,11 +3,17 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0d1315" />
+    <meta name="description" content="Cut four relays, silence AEGIS, and drive off a procedurally built volcanic island. A first-person game for the browser." />
+    <meta property="og:title" content="Isle of Aegis" />
+    <meta property="og:description" content="Four relays keep the island awake. Put it to sleep." />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <title>Isle of Aegis</title>
   </head>
   <body>
-    <canvas id="view"></canvas>
+    <canvas id="view" tabindex="-1" aria-label="Game view"></canvas>
     <div id="ui"></div>
+    <noscript>Isle of Aegis needs JavaScript and WebGL 2.</noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -1,11 +1,18 @@
-import * as THREE from "three";
-import { generateWorld } from "./world/worldgen.ts";
-import { Stage } from "./render/stage.ts";
-const canvas = document.querySelector("#view") as HTMLCanvasElement;
-document.body.style.margin = "0";
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-const q = new URLSearchParams(location.search);
-const world = await generateWorld(Number(q.get("seed") ?? 1977));
-const stage = await Stage.create(renderer, world, { quality: (q.get("q") ?? "low") as never, renderScale: 1, shadows: true }, async (f, l) => console.log(f, l));
-stage.showView = false;
-Object.assign(window, { stage, world, THREE, ready: true });
+import "./ui/style.css";
+import { App } from "./app.ts";
+import { el } from "./ui/dom.ts";
+
+const canvas = document.querySelector<HTMLCanvasElement>("#view")!;
+const ui = document.querySelector<HTMLElement>("#ui")!;
+
+try {
+  const app = new App(canvas, ui);
+  if (import.meta.env.DEV || new URLSearchParams(location.search).get("qa") === "1") {
+    const { installHooks } = await import("./qa/hooks.ts");
+    installHooks(app);
+  }
+  await app.boot();
+} catch (e) {
+  console.error(e);
+  ui.replaceChildren(el("div", { class: "screens solid" }, el("div", { class: "panel narrow" }, el("h2", {}, "Isle of Aegis could not start"), el("p", { class: "hint" }, "This browser did not provide WebGL 2. Turn on hardware acceleration, or try a current version of Chrome, Edge, Firefox or Safari."))));
+}

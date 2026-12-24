@@ -1,0 +1,248 @@
+import { clamp, clamp01, damp } from "@demos/core";
+import type { BiomeId } from "../world/types.ts";
+import { Score } from "./score.ts";
+import { RATE, SOUNDS, renderBed, type Bed } from "./synth.ts";
+
+export interface EngineState {
+  kind: "rover" | "skiff";
+  rpm: number;
+  load: number;
+  boost: boolean;
+  slip: number;
+  x: number;
+  y: number;
+  z: number;
+  mine: boolean;
+}
+
+export interface AudioScene {
+  biome: BiomeId;
+  under: number;
+  submerged: number;
+  night: number;
+  heat: number;
+  alert: number;
+  sea: number;
+  lava: number;
+  won: boolean;
+  low: boolean;
+  engine: EngineState | null;
+}
+
+const BEDS: readonly Bed[] = ["wind", "sea", "jungle", "city", "lava", "cave"];
+const MAX_VOICES = 40;
+
+/** All sound in the game, synthesised at load. Silent until the first click, as browsers require. */
+export class Audio {
+  private ctx: AudioContext | null = null;
+  private master!: GainNode;
+  private sfx!: GainNode;
+  private world!: BiquadFilterNode;
+  private echo!: GainNode;
+  private beds = new Map<Bed, GainNode>();
+  private readonly cache = new Map<string, AudioBuffer[]>();
+  private readonly last = new Map<string, number>();
+  private engine: { osc: OscillatorNode; sub: OscillatorNode; whine: OscillatorNode; lp: BiquadFilterNode; out: GainNode; whineGain: GainNode; skid: GainNode } | null = null;
+  private score: Score | null = null;
+  private levels = { master: 0.8, sfx: 0.9, music: 0.7 };
+  private ear = { x: 0, y: 0, z: 0, yaw: 0 };
+  private voices = 0;
+  private rpm = 0;
+  private heartbeat = 0;
+  private muted = false;
+
+  get running(): boolean {
+    return this.ctx?.state === "running";
+  }
+
+  /** Must be called from a user gesture at least once. */
+  start(): void {
+    if (this.ctx) {
+      if (this.ctx.state === "suspended" && !this.muted) void this.ctx.resume();
+      return;
+    }
+    let ctx: AudioContext;
+    try {
+      ctx = new AudioContext({ latencyHint: "interactive" });
+    } catch {
+      return;
+    }
+    this.ctx = ctx;
+    const comp = new DynamicsCompressorNode(ctx, { threshold: -14, ratio: 5, attack: 0.004, release: 0.18, knee: 10 });
+    this.master = new GainNode(ctx, { gain: 0 });
+    this.master.connect(comp).connect(ctx.destination);
+    this.sfx = new GainNode(ctx);
+    this.world = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 18000, Q: 0.4 });
+    this.world.connect(this.sfx).connect(this.master);
+    const delay = new DelayNode(ctx, { delayTime: 0.13, maxDelayTime: 0.5 });
+    const tone = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 1500 });
+    const feed = new GainNode(ctx, { gain: 0.42 });
+    this.echo = new GainNode(ctx, { gain: 0 });
+    this.world.connect(this.echo).connect(delay).connect(tone).connect(feed).connect(delay);
+    tone.connect(this.sfx);
+    for (const b of BEDS) {
+      const data = renderBed(b);
+      const buf = ctx.createBuffer(1, data.length, RATE);
+      buf.getChannelData(0).set(data);
+      const src = new AudioBufferSourceNode(ctx, { buffer: buf, loop: true });
+      const g = new GainNode(ctx, { gain: 0 });
+      src.connect(g).connect(this.world);
+      src.start(0, Math.random() * buf.duration);
+      this.beds.set(b, g);
+    }
+    this.buildEngine(ctx);
+    this.score = new Score(ctx, this.master);
+    this.setLevels(this.levels);
+  }
+
+  setMuted(on: boolean): void {
+    this.muted = on;
+    if (!this.ctx) return;
+    if (on) void this.ctx.suspend();
+    else void this.ctx.resume();
+  }
+
+  setLevels(l: { master: number; sfx: number; music: number }): void {
+    this.levels = { ...l };
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.master.gain.setTargetAtTime(l.master ** 1.5, t, 0.05);
+    this.sfx.gain.setTargetAtTime(l.sfx ** 1.5, t, 0.05);
+    this.score?.setLevel(l.music ** 1.5);
+  }
+
+  private buildEngine(ctx: AudioContext): void {
+    const out = new GainNode(ctx, { gain: 0 });
+    const lp = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 400, Q: 1.2 });
+    const osc = new OscillatorNode(ctx, { type: "sawtooth", frequency: 50 });
+    const sub = new OscillatorNode(ctx, { type: "square", frequency: 25 });
+    const whine = new OscillatorNode(ctx, { type: "triangle", frequency: 300 });
+    const whineGain = new GainNode(ctx, { gain: 0 });
+    const subGain = new GainNode(ctx, { gain: 0.5 });
+    const n = ctx.createBuffer(1, RATE, RATE);
+    const d = n.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const noise = new AudioBufferSourceNode(ctx, { buffer: n, loop: true });
+    const band = new BiquadFilterNode(ctx, { type: "bandpass", frequency: 900, Q: 1.6 });
+    const skid = new GainNode(ctx, { gain: 0 });
+    osc.connect(lp);
+    sub.connect(subGain).connect(lp);
+    lp.connect(out);
+    whine.connect(whineGain).connect(out);
+    noise.connect(band).connect(skid).connect(out);
+    out.connect(this.world);
+    for (const s of [osc, sub, whine, noise]) s.start();
+    this.engine = { osc, sub, whine, lp, out, whineGain, skid };
+  }
+
+  private buffers(name: string): AudioBuffer[] | null {
+    const hit = this.cache.get(name);
+    if (hit) return hit;
+    const def = SOUNDS[name];
+    if (!def || !this.ctx) return null;
+    const list = Array.from({ length: def[1] }, (_, i) => {
+      const data = def[0](i * 131 + name.length * 17 + 3);
+      const b = this.ctx!.createBuffer(1, data.length, RATE);
+      b.getChannelData(0).set(data);
+      return b;
+    });
+    this.cache.set(name, list);
+    return list;
+  }
+
+  /** Plays a sound at a place in the world, or in your head when `p` is null. */
+  play(name: string, p: { x: number; y: number; z: number } | null, gain = 1): void {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== "running" || this.voices >= MAX_VOICES) return;
+    const now = ctx.currentTime;
+    if (now - (this.last.get(name) ?? -1) < 0.022) return;
+    let g = gain * (SOUNDS[name]?.[2] ?? 0.5);
+    let pan = 0;
+    let cut = 0;
+    if (p) {
+      const dx = p.x - this.ear.x;
+      const dz = p.z - this.ear.z;
+      const d = Math.hypot(dx, p.y - this.ear.y, dz);
+      const reach = name === "explosion" || name === "alarm" || name === "emp" ? 420 : name.startsWith("fire") ? 260 : 90;
+      if (d > reach) return;
+      g *= (1 - d / reach) / (1 + d * 0.045);
+      const right = dx * Math.cos(this.ear.yaw) - dz * Math.sin(this.ear.yaw);
+      pan = clamp((right / Math.max(4, d)) * 0.85, -1, 1);
+      cut = 16000 * Math.exp(-d / 80) + 500;
+    }
+    if (g < 0.004) return;
+    const list = this.buffers(name);
+    if (!list?.length) return;
+    this.last.set(name, now);
+    const src = new AudioBufferSourceNode(ctx, { buffer: list[Math.floor(Math.random() * list.length)]!, playbackRate: name.startsWith("reload") ? 1 : 0.95 + Math.random() * 0.1 });
+    const vol = new GainNode(ctx, { gain: g });
+    let node: AudioNode = src;
+    if (cut) node = node.connect(new BiquadFilterNode(ctx, { type: "lowpass", frequency: cut, Q: 0.3 }));
+    if (p) node = node.connect(new StereoPannerNode(ctx, { pan }));
+    node.connect(vol).connect(this.world);
+    this.voices++;
+    src.onended = () => {
+      this.voices--;
+      vol.disconnect();
+    };
+    src.start();
+  }
+
+  listener(p: { x: number; y: number; z: number }, yaw: number): void {
+    this.ear = { x: p.x, y: p.y, z: p.z, yaw };
+  }
+
+  update(dt: number, s: AudioScene): void {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== "running") return;
+    const t = ctx.currentTime;
+    const out = 1 - s.under;
+    const level: Record<Bed, number> = {
+      wind: out * (s.biome === "volcano" ? 0.55 : s.biome === "coast" ? 0.4 : 0.2),
+      sea: out * s.sea * 0.5,
+      jungle: out * (s.biome === "rainforest" ? 0.9 : s.biome === "coast" ? 0.12 : 0),
+      city: out * (s.biome === "city" && !s.won ? 0.28 : 0),
+      lava: Math.max(out * s.lava, s.under * 0.12) * 0.9,
+      cave: s.under * 0.8,
+    };
+    for (const b of BEDS) this.beds.get(b)!.gain.setTargetAtTime(level[b], t, 0.9);
+    this.world.frequency.setTargetAtTime(s.submerged ? 420 : s.low ? 3200 : 18000, t, 0.12);
+    this.echo.gain.setTargetAtTime(s.under * 0.5, t, 0.3);
+    this.score?.update({ biome: s.under > 0.5 ? "caves" : s.biome, heat: s.heat, alert: s.alert, won: s.won, night: s.night });
+    if (s.low) {
+      this.heartbeat -= dt;
+      if (this.heartbeat <= 0) {
+        this.heartbeat = 0.85;
+        this.play("land", null, 0.6);
+      }
+    }
+    const g = this.engine!;
+    const e = s.engine;
+    if (!e) {
+      g.out.gain.setTargetAtTime(0, t, 0.15);
+      return;
+    }
+    const d = e.mine ? 0 : Math.hypot(e.x - this.ear.x, e.y - this.ear.y, e.z - this.ear.z);
+    this.rpm = damp(this.rpm, clamp01(e.rpm + e.load * 0.16), 5, dt);
+    // Rover: revs climb and drop back through gears. Skiff: one long turbine sweep.
+    const gears = this.rpm * 4;
+    const inGear = e.kind === "rover" ? 0.35 + (gears - Math.floor(Math.min(3.99, gears))) * 0.45 + this.rpm * 0.35 : this.rpm;
+    const base = e.kind === "rover" ? 34 + inGear * 74 : 62 + this.rpm * 120;
+    g.osc.frequency.setTargetAtTime(base, t, 0.05);
+    g.sub.frequency.setTargetAtTime(base / 2, t, 0.05);
+    g.whine.frequency.setTargetAtTime(e.kind === "rover" ? 420 + this.rpm * 700 : 380 + this.rpm * 1500 + (e.boost ? 240 : 0), t, 0.08);
+    g.whineGain.gain.setTargetAtTime(e.kind === "rover" ? 0.03 + (e.boost ? 0.09 : 0) : 0.2, t, 0.1);
+    g.lp.frequency.setTargetAtTime(220 + inGear * 900 + e.load * 500, t, 0.06);
+    g.skid.gain.setTargetAtTime(e.slip * 0.7, t, 0.05);
+    g.out.gain.setTargetAtTime(((0.13 + e.load * 0.07 + this.rpm * 0.06) * (e.kind === "skiff" ? 0.75 : 1)) / (1 + d * 0.08), t, 0.08);
+  }
+
+  /** Title screen: just the sea and the slow score. */
+  idle(): void {
+    this.update(0.016, { biome: "coast", under: 0, submerged: 0, night: 0, heat: 0, alert: 0, sea: 1, lava: 0, won: false, low: false, engine: null });
+  }
+
+  hush(): void {
+    if (this.engine && this.ctx) this.engine.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+  }
+}

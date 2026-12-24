@@ -99,6 +99,9 @@ export class Enemy implements Target {
   seed: number;
   /** Pursuit squads are born hunting. */
   hunter = false;
+  /** Set on mirrors of another player's machine: damage is reported to its owner instead of applied. */
+  puppet: ((dmg: number) => void) | null = null;
+  private readonly mirror = { x: 0, y: 0, z: 0, yaw: 0 };
   private readonly home: P3;
   private readonly homeRadius: number;
   private goal: { x: number; z: number } | null = null;
@@ -157,6 +160,11 @@ export class Enemy implements Target {
 
   hit(dmg: number, by: Target | null, kind: DamageKind, at: P3): void {
     if (!this.alive) return;
+    if (this.puppet) {
+      this.flash = 0.07;
+      this.puppet(dmg);
+      return;
+    }
     if (kind === "emp") {
       this.stunLeft = 5;
       this.enter("stunned");
@@ -189,6 +197,33 @@ export class Enemy implements Target {
     this.ev.killed(this, by, kind);
     // Machines burst when they fail. The wreck only threatens what is standing right beside it.
     this.combat.explode(p, this.type === "mech" ? 5 : 2.8, this.type === "mech" ? 45 : 16, by, "wreck");
+  }
+
+  /** Latest network state for a mirror. */
+  follow(x: number, y: number, z: number, yaw: number, hp: number, state: AiState): void {
+    const far = Math.hypot(x - this.x, z - this.z) > 14;
+    Object.assign(this.mirror, { x, y, z, yaw });
+    this.hp = hp * this.def.hp;
+    this.state = state;
+    if (far) Object.assign(this, { x, y, z, yaw });
+  }
+
+  private mirrorStep(dt: number): void {
+    const x = damp(this.x, this.mirror.x, 9, dt);
+    const z = damp(this.z, this.mirror.z, 9, dt);
+    this.vx = (x - this.x) / dt;
+    this.vz = (z - this.z) / dt;
+    this.x = x;
+    this.z = z;
+    this.y = damp(this.y, this.mirror.y, 9, dt);
+    this.yaw = dampAngle(this.yaw, this.mirror.yaw, 9, dt);
+    this.animate(dt);
+  }
+
+  /** Visual death of a mirror. The owner resolves the blast. */
+  burstOnly(): void {
+    this.stage.fx.burst({ x: this.x, y: this.y + this.h * 0.5, z: this.z }, 12, [0xd9d4c6, 0x23272a, 0x9c2f1c], 7);
+    this.remove();
   }
 
   remove(): void {
@@ -256,6 +291,10 @@ export class Enemy implements Target {
     if (!this.alive) return;
     this.stateTime += dt;
     this.flash -= dt;
+    if (this.puppet) {
+      this.mirrorStep(dt);
+      return;
+    }
     this.senseClock -= dt;
     if (this.senseClock <= 0) {
       const elapsed = 0.16 - this.senseClock;

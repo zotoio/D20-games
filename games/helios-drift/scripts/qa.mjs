@@ -107,7 +107,7 @@ try {
 
   await section("land, walk, mine, stow", async () => {
     const landed = await H((h) => h.descend(h.app.game.state.target.split("/")[1]));
-    let d = await diag();
+    const d = await diag();
     check("the landing assist sets her down without damage", landed && d.game.landed && d.game.hull === 110, { hull: d.game.hull });
     await H((h) => h.step(0.5));
     await shot("landed");
@@ -271,7 +271,7 @@ try {
       h.step(3);
     });
     await shot("transit-burn");
-    let d = await diag();
+    const d = await diag();
     check("the torch lights and the crossing takes time", d.game.voyage?.to === "meridian" && d.game.voyage.along > 0 && d.game.voyage.along < 0.5, d.game.voyage);
     const awake = await H((h) => {
       h.app.view.rig.chase = false;
@@ -340,24 +340,7 @@ try {
       g.sys.enemies.enter();
       g.state.ship.faults = [];
       g.sys.damage.fault("life");
-      const prompt = (() => {
-        for (const s of g.ship.hull.spots) {
-          if (!s.def.fixes?.includes("life")) continue;
-          h.stand("repair");
-          g.crew.pos.set(s.reach.x, s.y, s.reach.z);
-        }
-        const s = g.ship.hull.spots.find((o) => o.def.fixes?.includes("life"));
-        for (let i = 0; i < 24; i++) {
-          const a = (i / 24) * Math.PI * 2;
-          g.crew.pos.set(s.reach.x + Math.sin(a) * 0.9, s.y, s.reach.z + Math.cos(a) * 0.9);
-          g.crew.vel.set(0, 0, 0);
-          g.crew.yaw = a;
-          g.crew.pitch = -0.3;
-          h.step(1 / 60, false);
-          if (g.sys.boarding.focus?.prompt.startsWith("Hold")) return g.sys.boarding.focus.prompt;
-        }
-        return null;
-      })();
+      const prompt = h.stand("repair", (s) => s.def.fixes?.includes("life"));
       g.controls.press("use");
       h.step(0.8);
       return prompt;
@@ -422,6 +405,36 @@ try {
       });
       check(`${what}: land and stand on it`, r.ok && d.game.mode === "foot" && colours > 90, { ...r, colours, mean: palette[body] });
     }
+    const giant = await H((h) => {
+      const g = h.app.game;
+      h.travel("keraunos");
+      h.step(0.1);
+      const orb = h.app.view.world.heavens.sky.orbs.get("tempest");
+      const to = orb.material.uniforms.uDir.value;
+      const site = [...g.place.planet.sites].sort((a, b) => Math.abs(to.dot(a.dir) - 0.4) - Math.abs(to.dot(b.dir) - 0.4))[0];
+      h.descend(site.id);
+      h.out(14);
+      h.lookAt(g.eye().pos.clone().addScaledVector(to, 1000));
+      g.crew.pitch *= 0.6;
+      h.settle();
+      const gl = h.app.stage.renderer.getContext();
+      const n = gl.drawingBufferWidth * gl.drawingBufferHeight * 4;
+      const [a, b] = [new Uint8Array(n), new Uint8Array(n)];
+      const read = (px) => gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      h.step(0.5);
+      read(a);
+      // The same frame without it. The difference is how much of the picture it fills.
+      orb.material.visible = false;
+      h.step(1 / 60);
+      read(b);
+      orb.material.visible = true;
+      h.step(1 / 60);
+      let differs = 0;
+      for (let i = 0; i < n; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 24) differs++;
+      return { share: +((differs * 4) / n).toFixed(2), height: +g.up.dot(to).toFixed(2) };
+    });
+    await shot("giant-in-the-sky");
+    check("the ringed giant fills the storm moon's sky", giant.share > 0.1, giant);
     const belt = await H((h) => {
       const g = h.app.game;
       h.travel("shards");

@@ -71,10 +71,10 @@ function helpers() {
     controls.lift("forward");
     return ok;
   };
-  /** Stands in front of the first fixture with this use, looking at it. */
-  h.stand = (use) => {
+  /** Stands in front of the first fixture with this use, looking at it, somewhere the walls allow. */
+  h.stand = (use, which = () => true) => {
     const { ship, crew } = g();
-    const s = ship.hull.spots.find((o) => o.def.use === use);
+    const s = ship.hull.spots.find((o) => o.def.use === use && which(o));
     if (!s) return null;
     const hull = ship.hull;
     crew.mode = "walk";

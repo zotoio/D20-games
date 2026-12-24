@@ -9,7 +9,7 @@ export const storm: BiomeDef = {
   bands: [50, 460],
   glow: { color: 0x9fc4ff, strength: 0.8 },
   sea: null,
-  clouds: { cover: 0.66, height: 3000, color: 0xc9ab7c },
+  clouds: { cover: 0.5, height: 3000, color: 0xc9ab7c },
   weather: { kind: "dust", amount: 0.8, color: 0xc9ab7c },
   hazards: { ...CALM, lightning: 7, wind: 17 },
   sound: { bed: "wind", root: -4, dark: 0.6 },

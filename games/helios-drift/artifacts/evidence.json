@@ -2,11 +2,11 @@
   "game": "helios-drift",
   "seed": 1977,
   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
-  "passed": 62,
+  "passed": 63,
   "failed": 0,
   "heaviest": {
-    "calls": 212,
-    "triangles": 6648521
+    "calls": 215,
+    "triangles": 2439071
   },
   "checks": [
     {
@@ -32,7 +32,7 @@
     {
       "name": "W opens the throttle",
       "pass": true,
-      "detail": "{\"speed\":30}"
+      "detail": "{\"speed\":21.4}"
     },
     {
       "name": "the mouse steers",
@@ -117,17 +117,17 @@
     {
       "name": "the torch lights and the crossing takes time",
       "pass": true,
-      "detail": "{\"to\":\"meridian\",\"along\":0.002022974493586952,\"asleep\":false,\"halted\":false}"
+      "detail": "{\"to\":\"meridian\",\"along\":0.002022974356981179,\"asleep\":false,\"halted\":false}"
     },
     {
       "name": "the pilot can walk about while the autopilot flies",
       "pass": true,
-      "detail": "{\"mode\":\"walk\",\"air\":1.000000000000796}"
+      "detail": "{\"mode\":\"walk\",\"air\":1.0000000000007958}"
     },
     {
       "name": "the cryo-pod compresses time and saves air",
       "pass": true,
-      "detail": "{\"pod\":\"Enter cryosleep\",\"rate\":43200,\"air\":0.08000000000009777,\"body\":\"meridian\",\"awake\":true,\"crossings\":1,\"airAwake\":1.000000000000796}"
+      "detail": "{\"pod\":\"Enter cryosleep\",\"rate\":43200,\"air\":0.08000000000009777,\"body\":\"meridian\",\"awake\":true,\"crossings\":1,\"airAwake\":1.0000000000007958}"
     },
     {
       "name": "she arrives and the pilot wakes",
@@ -137,12 +137,12 @@
     {
       "name": "distress stops the ship with something to do",
       "pass": true,
-      "detail": "{\"no\":null,\"now\":\"distress\",\"task\":\"Come within 170 m of the Salt Harvest and hold still. J ignores the call.\",\"foes\":0,\"hulks\":1,\"faults\":[]}"
+      "detail": "{\"no\":null,\"now\":\"distress\",\"task\":\"Come within 170 m of the Paper Lantern and hold still. J ignores the call.\",\"foes\":0,\"hulks\":1,\"faults\":[]}"
     },
     {
       "name": "derelict stops the ship with something to do",
       "pass": true,
-      "detail": "{\"no\":null,\"now\":\"derelict\",\"task\":\"The Salt Harvest. Fly close, stop, cycle the airlock and cut what you want. Press J to leave.\",\"foes\":0,\"hulks\":1,\"faults\":[]}"
+      "detail": "{\"no\":null,\"now\":\"derelict\",\"task\":\"The Paper Tide. Fly close, stop, cycle the airlock and cut what you want. Press J to leave.\",\"foes\":0,\"hulks\":1,\"faults\":[]}"
     },
     {
       "name": "interdiction stops the ship with something to do",
@@ -177,37 +177,42 @@
     {
       "name": "volcanic: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Volcanic forge\",\"gravity\":11.2,\"hazards\":[\"heat\",\"geysers\"],\"growth\":true,\"colours\":453,\"mean\":[142,105,88]}"
+      "detail": "{\"ok\":true,\"biome\":\"Volcanic forge\",\"gravity\":11.2,\"hazards\":[\"heat\",\"geysers\"],\"growth\":true,\"colours\":422,\"mean\":[143,106,88]}"
     },
     {
       "name": "crystal ice moon: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Crystalline ice moon\",\"gravity\":2.6,\"hazards\":[\"cold\"],\"growth\":true,\"colours\":397,\"mean\":[50,48,56]}"
+      "detail": "{\"ok\":true,\"biome\":\"Crystalline ice moon\",\"gravity\":2.6,\"hazards\":[\"cold\"],\"growth\":true,\"colours\":378,\"mean\":[48,45,54]}"
     },
     {
       "name": "jungle: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Bioluminescent jungle\",\"gravity\":8.4,\"hazards\":[\"lightning\"],\"growth\":true,\"colours\":1038,\"mean\":[107,126,112]}"
+      "detail": "{\"ok\":true,\"biome\":\"Bioluminescent jungle\",\"gravity\":8.4,\"hazards\":[\"lightning\"],\"growth\":true,\"colours\":983,\"mean\":[107,126,112]}"
     },
     {
       "name": "frozen ocean: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Frozen subsurface ocean\",\"gravity\":7.1,\"hazards\":[\"cold\",\"wind\",\"iceLimit\",\"geysers\"],\"growth\":true,\"colours\":476,\"mean\":[131,142,147]}"
+      "detail": "{\"ok\":true,\"biome\":\"Frozen subsurface ocean\",\"gravity\":7.1,\"hazards\":[\"cold\",\"wind\",\"iceLimit\",\"geysers\"],\"growth\":true,\"colours\":427,\"mean\":[134,145,149]}"
     },
     {
       "name": "storm moon: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Gas-giant storm moon\",\"gravity\":5.6,\"hazards\":[\"lightning\",\"wind\"],\"growth\":true,\"colours\":270,\"mean\":[37,25,15]}"
+      "detail": "{\"ok\":true,\"biome\":\"Gas-giant storm moon\",\"gravity\":5.6,\"hazards\":[\"lightning\",\"wind\"],\"growth\":true,\"colours\":280,\"mean\":[39,27,17]}"
     },
     {
       "name": "twilight: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Tidally locked twilight world\",\"gravity\":9.3,\"hazards\":[\"heat\",\"cold\",\"wind\"],\"growth\":true,\"colours\":715,\"mean\":[145,110,113]}"
+      "detail": "{\"ok\":true,\"biome\":\"Tidally locked twilight world\",\"gravity\":9.3,\"hazards\":[\"heat\",\"cold\",\"wind\"],\"growth\":true,\"colours\":665,\"mean\":[146,111,114]}"
     },
     {
       "name": "wasteland: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Radioactive wasteland\",\"gravity\":9.6,\"hazards\":[\"radiation\",\"scramble\"],\"growth\":true,\"colours\":387,\"mean\":[63,56,39]}"
+      "detail": "{\"ok\":true,\"biome\":\"Radioactive wasteland\",\"gravity\":9.6,\"hazards\":[\"radiation\",\"scramble\"],\"growth\":true,\"colours\":391,\"mean\":[64,57,39]}"
+    },
+    {
+      "name": "the ringed giant fills the storm moon's sky",
+      "pass": true,
+      "detail": "{\"share\":0.24,\"height\":0.41}"
     },
     {
       "name": "asteroid ring: mining lasers fill the hold in zero-g",
@@ -217,7 +222,7 @@
     {
       "name": "no two worlds share a palette",
       "pass": true,
-      "detail": "{\"closest\":23}"
+      "detail": "{\"closest\":25}"
     },
     {
       "name": "the Horizon scans from high orbit",
@@ -267,7 +272,7 @@
     {
       "name": "a reload carries on from the same place",
       "pass": true,
-      "detail": "{\"ship\":\"Late Tide\",\"credits\":5153,\"time\":570613.3333337473,\"pos\":[43699,6811,15905]}"
+      "detail": "{\"ship\":\"Late Tide\",\"credits\":5153,\"time\":570623.916667114,\"pos\":[43699,6811,15905]}"
     },
     {
       "name": "a damaged save is refused and says where",

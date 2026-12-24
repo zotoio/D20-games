@@ -296,6 +296,10 @@
         this.after = (i) => {
           fly(this.path, 0.7)(i);
           G().crew.yaw = 0;
+          // The eyes go over the moon and down to the hands. The left hand brings the power up.
+          F.head = { yaw: curve([[0, 0.12], [34, -0.42], [66, -0.38], [92, 0.1], [112, 0.12]])(i), pitch: curve([[0, -0.12], [34, 0.1], [66, 0.08], [92, -0.22], [112, -0.05]])(i) };
+          const roll = Math.sin(i * 0.07) * 0.05 + Math.sin(i * 0.19) * 0.02;
+          F.hands = [[curve([[0, 0], [60, 0], [96, 0.24], [112, 0.25]])(i), 0, curve([[0, 0], [60, 0], [96, -0.2], [112, -0.2]])(i)], [roll, roll * 1.6, roll * 0.7]];
         };
         this.after(-31);
       },
@@ -394,7 +398,12 @@
         const f = land();
         const go = curve([[-30, 74, 52], [0, 58, 40], [60, 30, 22], [112, 13, 12]]);
         this.path = (i) => ({ pos: f.air(...ahead(-go(i).x, 0), go(i).y), ahead: way(HEADING, curve([[-30, -0.5], [60, -0.36], [112, -0.24]])(i)), up: f.up, roll: curve([[-30, 0.22], [50, 0.02], [112, -0.05]])(i) });
-        this.after = fly(this.path, 0.6);
+        this.after = (i) => {
+          fly(this.path, 0.6)(i);
+          F.head = { yaw: curve([[0, 0.3], [30, 0.34], [58, -0.36], [84, -0.3], [112, 0.02]])(i), pitch: curve([[0, -0.18], [58, -0.22], [84, -0.1], [112, -0.24]])(i) };
+          const roll = Math.sin(i * 0.11) * 0.06 + Math.sin(i * 0.31) * 0.03;
+          F.hands = [[curve([[0, 0.24], [40, 0.2], [100, -0.02], [112, -0.03]])(i), 0, curve([[0, -0.2], [100, 0.02], [112, 0.02]])(i)], [roll, roll * 1.5, roll * 0.8]];
+        };
         this.after(-31);
       },
       cam(t) {
@@ -527,8 +536,11 @@
     // ---- One day --------------------------------------------------------------
 
     dawn: {
-      exposure: 0.55,
-      bloom: 0.45,
+      exposure: 0.62,
+      bloom: 0.12,
+      haze: 0.08,
+      fill: 0.12,
+      disc: [2500, 0.02],
       sun: true,
       set() {
         park();
@@ -556,28 +568,40 @@
       },
     },
     noon: {
-      exposure: 0.85,
+      exposure: 0.8,
+      bloom: 0.15,
+      haze: 0.1,
+      fill: 0.6,
+      disc: [2500, 0.02],
       sun: true,
-      reach: 130,
+      reach: 60,
       set() {
         park();
-        stroll(-105, -19, -62);
+        stroll(-110, -9, -80);
       },
-      step: walking(-62),
+      step: walking(-80),
       after(i) {
         hour(224)(i);
-        F.focus = land().at(-110, -14);
+        F.exposure = curve([[0, 0.8], [100, 1.12], [140, 1.08], [224, 0.76]])(i);
+        // Cool and pale to begin with, white and hard at the top of the day, amber at the end of it.
+        const [r, g, b] = curve([[0, 0.9, 0.98, 1.14], [90, 1.12, 1.12, 1.14], [140, 1.12, 1.11, 1.08], [224, 1.08, 0.95, 0.78]])(i).toArray();
+        F.grade = { tint: [r, g, b], sat: curve([[0, 0.6], [90, 0.36], [140, 0.42], [224, 1.12]])(i), hard: curve([[0, 0], [90, 0.75], [140, 0.7], [224, 0.1]])(i) };
       },
+      // Once round the pilot while the sun goes over: it is in the picture at the start, and comes down into it again at the end.
       cam(t) {
-        const f = land();
-        const p = curve([[0, -101, -37, 3.2], [112, -109, -37, 6], [224, -118, -34, 7.5]])(t);
-        const to = curve([[0, -104, -16, 2.4], [224, -113, -10, 0.5]])(t);
-        return { pos: f.air(p.x, p.y, p.z), look: f.air(to.x, to.y, to.z), up: f.up, fov: curve([[0, 38], [224, 44]])(t), roll: curve([[0, 0.03], [224, -0.03]])(t) };
+        const u = land().up;
+        const [from, far, high] = curve([[0, 262, 5.6, 0.7], [112, 184, 6.4, 2.5], [224, 98, 6.2, 0.55]])(t).toArray();
+        const at = feet().clone();
+        const pos = at.clone().addScaledVector(way(from), far).addScaledVector(u, high);
+        return { pos: F.clear(pos, 0.45), look: at.addScaledVector(u, curve([[0, 1.7], [112, 0.9], [224, 2.5]])(t)).addScaledVector(way(from - 90), curve([[0, 0.9], [112, 0.4], [224, -1.1]])(t)), up: u, fov: curve([[0, 46], [112, 44], [224, 52]])(t), roll: curve([[0, 0.03], [224, -0.03]])(t) };
       },
     },
     evening: {
-      exposure: 0.5,
-      bloom: 0.45,
+      exposure: 0.62,
+      bloom: 0.12,
+      haze: 0.08,
+      fill: 0.12,
+      disc: [2500, 0.02],
       sun: true,
       reach: 90,
       set() {
@@ -595,14 +619,26 @@
     },
     dusk: {
       exposure: 0.75,
-      bloom: 0.6,
+      bloom: 0.35,
+      haze: 0.45,
+      marks: { "helmet-lamp": 56 },
       sun: true,
       set() {
         park();
         stroll(-90, 0, -98);
       },
       step: walking(-98),
-      after: hour(560),
+      after(i) {
+        hour(560)(i);
+        F.exposure = curve([[0, 0.72], [56, 0.55], [112, 0.4]])(i);
+        const k = smooth(i / 112);
+        F.grade = { tint: [lerp(1.06, 1.12, k), lerp(0.94, 0.7, k), lerp(0.78, 0.52, k)], sat: lerp(1.1, 1.25, k), hard: 0 };
+        // The lamps catch, go out and catch again.
+        const on = i < 56 ? 0 : i < 59 ? 0.7 : i < 62 ? 0.1 : ramp(62, 72, i);
+        G().ship.lamp = on > 0;
+        F.lamp.power = 240 * on;
+        F.helmet = 0.004 + 0.25 * on;
+      },
       cam(t) {
         const pos = about(curve([[0, -3.4], [112, -6.4]])(t), curve([[0, 1.6], [112, 0.4]])(t), curve([[0, 1.1], [112, 0.55]])(t));
         return { pos: F.clear(pos, 0.35), look: about(12, curve([[0, -1.2], [112, -1.6]])(t), curve([[0, 3], [112, 6.2]])(t)), up: land().up, fov: curve([[0, 46], [112, 58]])(t), roll: sway(t, 6) * 0.008 };
@@ -617,7 +653,15 @@
         outside(-62 + FAR, 2, -96);
         G().ship.lamp = true;
       },
-      after: midnight(0),
+      after(i) {
+        midnight(0)(i);
+        F.moon.power = 0.8;
+        F.breath = { at: -1.6 + i * 0.045 };
+        F.head = { yaw: curve([[0, -0.1], [30, -0.05], [84, 0.62], [112, 0.66]])(i), pitch: curve([[0, 0], [84, 0.05], [112, 0.04]])(i) };
+        const f = land();
+        F.rim(0, f.at(-60.2 + FAR, 3.6, 2.6), 0xbfd4ff, 9, 7);
+        F.rim(1, f.at(-60.4 + FAR, 0.2, 2.3), 0xffb070, 5, 7);
+      },
       cam(t) {
         const f = land();
         const p = curve([[0, -70, 4.6, 1.2], [112, -65.6, 3.0, 1.45]])(t);
@@ -751,7 +795,16 @@
         dash(-91, 2, 78);
       },
       step: running(78),
-      after: chase(616, 5.2),
+      after(i) {
+        this.hunt ??= chase(616, 5.2);
+        this.hunt(i);
+        // Light from in front of it, so that its edge shows before its lamp does.
+        const [a] = F.pack;
+        const d = way(78);
+        const u = land().up;
+        F.rim(0, a.pos.clone().addScaledVector(d, 1.9).addScaledVector(u, 3.5).addScaledVector(way(168), -1.6), 0xa9c6ff, 26, 9);
+        F.rim(1, a.pos.clone().addScaledVector(d, 1.2).addScaledVector(u, 1.6).addScaledVector(way(168), 3), 0xffa860, 9, 7);
+      },
       cam(t) {
         const [a] = F.pack;
         const f = land();
@@ -843,7 +896,7 @@
         F.keys("forward", "boost");
         const { crew } = G();
         if (crew.mode === "foot") head(...berth(0, 4), 0.5);
-        else headAboard(crew.pos.z > 3 ? 0.05 : 0, -4, 0.3);
+        else headAboard(crew.pos.z > 2.7 ? -0.22 : 0, crew.pos.z > 2.7 ? 1.2 : -4, 0.3);
       },
       after(i) {
         const { crew } = G();
@@ -856,7 +909,7 @@
         });
       },
       cam(t) {
-        const p = curve([[0, 0.62, 1.0, 3.35], [70, 0.55, 1.18, 2.5], [106, 0.42, 1.3, 1.95]])(t);
+        const p = curve([[0, 0.66, 1.0, 3.35], [60, 0.98, 1.2, 2.6], [106, 1.02, 1.36, 2.1]])(t);
         const { crew, ship } = G();
         const z = crew.mode === "walk" ? crew.pos.z : ship.toLocal(crew.pos).z;
         const near = ramp(5, 2.6, z);
@@ -1042,7 +1095,7 @@
     return (i) => time(hours(from + i + 1));
   }
   function hours(t) {
-    hours.of ??= curve([[-40, 1096], [0, 1097], [112, 1108], [224, 1150], [448, 1995], [560, 2138], [672, 2188]]);
+    hours.of ??= curve([[-40, 1110], [0, 1117], [112, 1137], [224, 1162], [448, 1995], [560, 2138], [672, 2232]]);
     return hours.of(t);
   }
   function night() {

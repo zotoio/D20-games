@@ -203,12 +203,33 @@
       lamp.target.position.copy(crew.pos).addScaledVector(up, 1.78 + F.lamp.tilt * 20).addScaledVector(crew.facing, 20);
       lamp.target.updateMatrixWorld();
     };
+    let air = null;
+    const disc = { value: { x: 60, y: 0.0125 } };
+    stage.scene.traverse((o) => {
+      const mat = o.material;
+      if (!air && mat?.uniforms?.uAirM) air = mat.uniforms;
+      if (!mat?.uniforms?.uTurn || mat.uniforms.uDisc) return;
+      // The disc of the sun, strong enough to be seen through the air when a shot asks for it.
+      mat.uniforms.uDisc = disc;
+      mat.fragmentShader = mat.fragmentShader.replace("uniform vec3 uSun;", "uniform vec3 uSun; uniform vec2 uDisc;").replace("smoothstep(0.0125, 0.0112, ang)", "smoothstep(uDisc.y, uDisc.y * 0.92, ang)").replace("disc * 60.0", "disc * uDisc.x");
+      mat.needsUpdate = true;
+    });
     const { light } = stage;
     if (!stage.dressed) stage.light = (g, dt, focus, reach, inside, bolt) => {
       // The sun's shadows cover sixty metres round a walker. A wide shot needs more.
       light.call(stage, g, dt, F.focus ?? focus, F.reach ?? reach, inside, bolt);
       // The camera has a stop of its own, and a cleaner lens for shooting into the sun.
       stage.renderer.toneMappingExposure *= F.exposure;
+      // Haze lights up round the sun until it hides the sun. A shot into it can have thinner haze.
+      air.uAirM.value.copy(haze(air)).multiplyScalar(F.haze);
+      [disc.value.x, disc.value.y] = F.disc;
+      // Less light from the sky leaves whoever stands against the sun dark.
+      stage.sky.intensity *= F.fill;
+      stage.scene.environmentIntensity = F.fill;
+      const { grade } = stage.post;
+      grade.uniforms.uTint.value.set(...F.grade.tint);
+      grade.uniforms.uSat.value = F.grade.sat;
+      grade.uniforms.uHard.value = F.grade.hard;
       stage.post.bloom.strength = 0.4 * F.bloom;
       // A lit giant that fills an eighth of the sky lights the ground at night. The game has only the sun.
       if (F.moon) {
@@ -223,6 +244,15 @@
     const pass = stage.post.bloom.materialHighPassFilter;
     pass.fragmentShader = pass.fragmentShader.replace(/(vec4 texel = [^;]*;)/, "$1 texel.rgb = min(max(texel.rgb, vec3(0.0)), vec3(14.0));");
     pass.needsUpdate = true;
+    // The colour of the hour, laid over the finished picture.
+    const { material } = stage.post.grade;
+    Object.assign(stage.post.grade.uniforms, { uTint: { value: v3(1, 1, 1) }, uSat: { value: 1 }, uHard: { value: 0 } });
+    material.fragmentShader = material.fragmentShader
+      .replace("void main() {", "uniform vec3 uTint; uniform float uSat; uniform float uHard;\nvoid main() {")
+      .replace("float edge =", `col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, uSat) * uTint;
+      col = mix(col, clamp((col - 0.45) * 1.35 + 0.5, 0.0, 1.0), uHard);
+      float edge =`);
+    material.needsUpdate = true;
 
     // The pilot's own walk is kept. A head can be turned on top of it, and sitting down can take time.
     const { pilot, foes, things } = app.view;
@@ -247,6 +277,22 @@
         body.head.rotation.x += F.head.pitch ?? 0;
         body.torso.rotation.y += (F.head.yaw ?? 0) * 0.3;
       }
+      if (F.breath) {
+        const b = Math.sin(F.breath.at);
+        body.torso.position.y += 0.007 * b;
+        body.torso.rotation.x -= 0.022 * b;
+        body.arms.forEach(({ shoulder, elbow }, i) => {
+          shoulder.rotation.z += (i ? 1 : -1) * 0.035 * (b + 1);
+          elbow.rotation.x += 0.05 * (b + 1);
+        });
+      }
+      // Left hand on the throttle, right hand on the stick.
+      if (F.hands) body.arms.forEach(({ shoulder, elbow }, i) => {
+        const [x, z, e] = F.hands[i];
+        shoulder.rotation.x += x;
+        shoulder.rotation.z += z;
+        elbow.rotation.x += e;
+      });
     };
     const tool = things.update;
     things.update = (...a) => {
@@ -373,6 +419,16 @@
       }
     };
   };
+  /** The haze of this world as the game has it. */
+  const haze = (air) => {
+    const { planet, biome } = G().place;
+    if (!planet || !biome) return air.uAirM.value.set(0, 0, 0);
+    if (haze.of !== planet) {
+      haze.of = planet;
+      haze.is = air.uAirM.value.clone();
+    }
+    return haze.is;
+  };
   /** Turns the two white lamps on a helmet down. At full they hide the face from a camera in front. */
   const dim = (g, k) => {
     const { pbr } = g.attributes;
@@ -465,6 +521,21 @@
     bloom: 1,
     /** How bright the lamps on the helmet look, of what the game gives them. */
     helmet: 0.25,
+    haze: 1,
+    fill: 1,
+    disc: [60, 0.0125],
+    grade: { tint: [1, 1, 1], sat: 1, hard: 0 },
+    breath: null,
+    hands: null,
+    /** A small light of the film's own, that stays where it is put. */
+    rim(n, pos, color, power, reach) {
+      const k = stage.sparks[n];
+      k.light.position.copy(pos);
+      k.light.color.set(color);
+      k.light.distance = reach;
+      k.power = power;
+      k.fade = 0;
+    },
     /** How bright the lamps of the machines are in the visor. */
     mirror: 0,
     moon: null,
@@ -572,7 +643,7 @@
       F.heard.length = 0;
       F.marks = {};
       F.deep = shot.deep ?? true;
-      Object.assign(F, { exposure: shot.exposure ?? 1, bloom: shot.bloom ?? 1, helmet: shot.helmet ?? 0.25, mirror: shot.mirror ?? 0, moon: null, tool: false, hidden: false, sitting: null, head: null, reach: shot.reach ?? null, focus: null });
+      Object.assign(F, { exposure: shot.exposure ?? 1, bloom: shot.bloom ?? 1, helmet: shot.helmet ?? 0.25, mirror: shot.mirror ?? 0, haze: shot.haze ?? 1, fill: shot.fill ?? 1, disc: shot.disc ?? [60, 0.0125], breath: null, hands: null, grade: { tint: [1, 1, 1], sat: 1, hard: 0 }, moon: null, tool: false, hidden: false, sitting: null, head: null, reach: shot.reach ?? null, focus: null });
       G().sys.enemies.enter();
       G().controls.release();
       app.view.effects.particles.clear?.();

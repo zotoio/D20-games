@@ -194,6 +194,7 @@ export class CaveMesh {
         const x = x0 + i * C;
         const z = z0 + k * C;
         caveSample(world, x, z, cs);
+        const rough = this.mouthDistance(world, x, z);
         for (let j = 0; j < ny; j++) {
           const id = (k * ny + j) * nx + i;
           if (cs.sd > 4) {
@@ -203,8 +204,9 @@ export class CaveMesh {
           const y = y0 + j * C;
           const v = Math.max(0, (y - cs.floor) / Math.max(1, cs.ceil - cs.floor));
           const n = noise.fbm(x * 0.11 + y * 0.09, z * 0.11 - y * 0.07, 3) * 1.5 + noise.get(x * 0.35 + y * 0.3, z * 0.35) * 0.35;
-          const wall = cs.sd + 1.9 * v * v * v + n;
-          field[id] = Math.max(wall, cs.floor - y, y - cs.ceil + n * 0.8);
+          // The rock relaxes to the bare tunnel shape at each mouth so it meets the steel portal cleanly.
+          const wall = cs.sd + (1.9 * v * v * v + n) * rough;
+          field[id] = Math.max(wall, cs.floor - y, y - cs.ceil + n * 0.8 * rough);
         }
       }
     }
@@ -288,8 +290,12 @@ export class CaveMesh {
         vec3 cn = normalize(vTNor);
         float strata = texture2D(tNoise, vec2(vWPos.y * 0.09, (vWPos.x + vWPos.z) * 0.006)).g;
         diffuseColor.rgb *= mix(vec3(1.15, 1.2, 1.35), vec3(1.9, 1.55, 1.25), smoothstep(0.4, 0.65, strata));
-        float veinA = texture2D(tNoise, vWPos.xz * 0.021 + vWPos.y * 0.017).r;
-        float vein = smoothstep(0.012, 0.0, abs(veinA - 0.5)) * smoothstep(0.35, 0.6, texture2D(tNoise, vWPos.zx * 0.011 + vWPos.y * 0.01).g);`,
+        vec2 vuv = vWPos.xz * 0.021 + vWPos.y * 0.017;
+        float veinA = texture2D(tNoise, vuv).r;
+        // Dividing by the gradient turns the noise level set into a line of constant width.
+        vec2 vg = vec2(texture2D(tNoise, vuv + vec2(0.006, 0.0)).r, texture2D(tNoise, vuv + vec2(0.0, 0.006)).r) - veinA;
+        float veinD = abs(veinA - 0.5) / max(length(vg) / 0.29, 0.02);
+        float vein = smoothstep(0.17, 0.02, veinD + (triAlb.a - 0.5) * 0.09) * smoothstep(0.5, 0.62, texture2D(tNoise, vWPos.zx * 0.011 + vWPos.y * 0.01).g);`,
       rough: "roughnessFactor = mix(roughnessFactor * 0.8, 0.2, smoothstep(0.55, 0.72, strata) * 0.6);",
       emissive: "totalEmissiveRadiance += vec3(0.06, 0.85, 0.72) * vein * (0.75 + 0.35 * sin(uTime * 1.3 + vWPos.x * 0.2)) * 1.5;",
       extra: (s) => {
@@ -303,6 +309,17 @@ export class CaveMesh {
     const mesh = new THREE.Mesh(g, mat);
     mesh.receiveShadow = true;
     return mesh;
+  }
+
+  /** 0 at a cave mouth, 1 from eight metres in. */
+  private mouthDistance(world: World, x: number, z: number): number {
+    let k = 1;
+    for (const m of world.mouths) {
+      const a = (x - m.x) * m.dx + (z - m.z) * m.dz;
+      const l = Math.abs(-(x - m.x) * m.dz + (z - m.z) * m.dx);
+      if (l < 12) k = Math.min(k, smoothstep(1.5, 8, a));
+    }
+    return k;
   }
 
   private crystals(world: World): THREE.InstancedMesh {
@@ -379,7 +396,7 @@ export class CaveMesh {
 function maskSun(s: { fragmentShader: string }, mask: string): void {
   s.fragmentShader = s.fragmentShader
     .replace("#include <lights_fragment_begin>", THREE.ShaderChunk.lights_fragment_begin.replace("getSunLightInfo( sunLight, directLight );", `getSunLightInfo( sunLight, directLight ); directLight.color *= ${mask};`))
-    .replace("#include <lights_fragment_end>", `irradiance *= mix(0.25, 1.0, max(${mask}, uUnder));\n#include <lights_fragment_end>`);
+    .replace("#include <lights_fragment_end>", `irradiance *= mix(0.3, 1.0, max(${mask}, uUnder));\n#include <lights_fragment_end>`);
 }
 
 const EDGES: readonly (readonly [number, number, number, number, number, number])[] = [

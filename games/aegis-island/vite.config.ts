@@ -1,3 +1,4 @@
+import type { Server } from "node:http";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { defineConfig, type Plugin } from "vite";
@@ -25,7 +26,7 @@ function multiplayer(): Plugin {
   return {
     name: "aegis-multiplayer",
     configureServer(server) {
-      if (server.httpServer) attachHub(server.httpServer);
+      if (server.httpServer) attachHub(server.httpServer as Server);
     },
   };
 }

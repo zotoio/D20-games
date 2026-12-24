@@ -1,0 +1,342 @@
+import * as THREE from "three";
+import { SeededRng, clamp, damp, dampAngle, wrapAngle } from "@demos/core";
+import { PAL } from "../render/palette.ts";
+import type { Stage } from "../render/stage.ts";
+import { SEA_LEVEL, type Road } from "../world/types.ts";
+import type { Combat, P3, Target } from "./combat.ts";
+import { WEAPONS, type DamageKind } from "./defs.ts";
+import { HumanView, disposeTag, nameTag } from "./human.ts";
+import type { DriveInput, Vehicle } from "./vehicles.ts";
+
+export interface BotEvents {
+  sound(name: string, p: P3, gain?: number): void;
+  killed(b: Bot, by: Target | null, kind: DamageKind): void;
+}
+
+const NAMES = {
+  resistance: ["Halloran", "Imre", "Quist", "Tolu", "Vesna"],
+  corsair: ["Rook", "Magpie", "Saltlick", "Brasso", "Nettle", "Hex", "Kipper"],
+};
+
+type BotState = "roam" | "fight" | "cover" | "board" | "drive";
+
+/** A Chaos Bot: a person with a rifle, a grudge, and occasionally a vehicle. */
+export class Bot implements Target {
+  readonly id: string;
+  readonly name: string;
+  readonly kind = "bot";
+  readonly team: "resistance" | "corsair";
+  readonly metal = false;
+  readonly headY = 1.45;
+  readonly r = 0.42;
+  h = 1.8;
+  alive = true;
+  x = 0;
+  y = 0;
+  z = 0;
+  vx = 0;
+  vy = 0;
+  vz = 0;
+  yaw = 0;
+  pitch = 0;
+  hp = 100;
+  kills = 0;
+  deaths = 0;
+  respawnIn = 0;
+  vehicle: Vehicle | null = null;
+  state: BotState = "roam";
+  private readonly view: HumanView;
+  private readonly tag: THREE.Sprite;
+  private readonly rng: SeededRng;
+  private readonly weapon: "rifle" | "scatter";
+  private target: Target | null = null;
+  private wanted: Vehicle | null = null;
+  private goal: P3 | null = null;
+  private think = 0;
+  private strafe = 1;
+  private strafeFor = 0;
+  private burst = 0;
+  private cool = 0;
+  private seen = false;
+  private stuck = 0;
+  private roadIndex = 0;
+  private roadDir = 1;
+  private crouch = false;
+  private rideFor = 0;
+  private readonly stage: Stage;
+  private readonly combat: Combat;
+  private readonly ev: BotEvents;
+  private readonly road: Road;
+
+  constructor(i: number, team: "resistance" | "corsair", stage: Stage, combat: Combat, ev: BotEvents) {
+    this.id = `bot-${i}`;
+    this.team = team;
+    this.name = NAMES[team][i % NAMES[team].length]!;
+    this.rng = new SeededRng(stage.world.seed ^ (i * 7919 + 13));
+    this.stage = stage;
+    this.combat = combat;
+    this.ev = ev;
+    this.road = stage.world.roads[0]!;
+    this.weapon = i % 3 === 2 ? "scatter" : "rifle";
+    const m = stage.models;
+    const look = team === "resistance" ? m.human("ally", 0x4f5a45, 0x2c6f6a, m.glow.human, { armed: true }) : m.human("corsair", 0x54443a, 0x8a5236, m.glow.loot, { armed: true, pack: true });
+    this.view = new HumanView(stage, look, true);
+    this.tag = nameTag(this.name, team === "resistance" ? "#7fe6da" : "#f0c35a");
+    this.view.rig.root.add(this.tag);
+  }
+
+  spawn(x: number, z: number): void {
+    const y = this.stage.collision.groundAt(x, z, 1e4, 0);
+    Object.assign(this, { x, y, z, vx: 0, vy: 0, vz: 0, hp: 100, alive: true, target: null, goal: null, state: "roam", vehicle: null, wanted: null });
+    this.view.rig.root.visible = true;
+  }
+
+  hit(dmg: number, by: Target | null, kind: DamageKind): void {
+    if (!this.alive || kind === "emp") return;
+    this.hp -= dmg * (by?.kind === "player" || by?.kind === "vehicle" ? 1 : 0.6);
+    this.view.hit();
+    if (by && by.team !== this.team && this.rng.chance(0.7)) {
+      this.target = by;
+      this.seen = true;
+    }
+    if (this.hp > 0) return;
+    this.alive = false;
+    this.deaths++;
+    this.respawnIn = 6;
+    this.leave();
+    this.view.rig.root.visible = false;
+    this.stage.fx.burst({ x: this.x, y: this.y + 1, z: this.z }, 5, [0x4f5a45, 0x25282a], 4);
+    this.stage.fx.particle({ x: this.x, y: this.y + 1, z: this.z, life: 0.5, s0: 0.6, s1: 2.4, color: new THREE.Color(this.team === "resistance" ? PAL.human : PAL.loot).multiplyScalar(2), add: 1, alpha: 0.6, cell: 3 });
+    this.ev.killed(this, by, kind);
+  }
+
+  leave(): void {
+    if (this.vehicle) {
+      this.vehicle.driver = null;
+      this.vehicle.team = "neutral";
+    }
+    this.vehicle = null;
+  }
+
+  step(dt: number, vehicles: readonly Vehicle[]): void {
+    if (!this.alive) return;
+    this.think -= dt;
+    this.cool -= dt;
+    if (this.think <= 0) {
+      this.think = 0.25 + this.rng.next() * 0.1;
+      this.decide(vehicles);
+    }
+    if (this.vehicle) this.driveStep(dt);
+    else this.walk(dt);
+    this.view.update(dt, { x: this.x, y: this.y, z: this.z, yaw: this.yaw, pitch: this.pitch, vx: this.vx, vz: this.vz, crouch: this.crouch, air: false, seated: !!this.vehicle, idle: false });
+  }
+
+  private decide(vehicles: readonly Vehicle[]): void {
+    let best: Target | null = null;
+    let score = 75;
+    for (const t of this.combat.targets) {
+      if (!t.alive || t.kind === "canister" || !this.combat.hostile(this.team, t)) continue;
+      const d = Math.hypot(t.x - this.x, t.z - this.z) * (t === this.target ? 0.7 : 1);
+      if (d >= score) continue;
+      if (!this.stage.collision.lineOfSight(this.x, this.y + 1.6, this.z, t.x, t.y + t.h * 0.7, t.z)) continue;
+      score = d;
+      best = t;
+    }
+    this.seen = !!best;
+    if (best) this.target = best;
+    else if (this.target && (!this.target.alive || this.rng.chance(0.1))) this.target = null;
+    if (this.vehicle) {
+      this.state = "drive";
+      if (!this.vehicle.alive || this.vehicle.hp < 80 || (this.rideFor -= 0.3) < 0) this.leave();
+      return;
+    }
+    if (this.seen) this.state = this.hp < 35 ? "cover" : "fight";
+    else if (this.wanted) this.state = this.wanted.driver || !this.wanted.alive ? "roam" : "board";
+    else this.state = "roam";
+    if (this.state === "roam") {
+      this.wanted = null;
+      if (this.rng.chance(0.06)) this.wanted = vehicles.find((v) => v.alive && !v.driver && !v.remote && Math.hypot(v.x - this.x, v.z - this.z) < 60) ?? null;
+    }
+  }
+
+  private walk(dt: number): void {
+    const c = this.stage.collision;
+    let dx = 0;
+    let dz = 0;
+    let speed = 4.6;
+    this.crouch = false;
+    const t = this.target;
+    if ((this.state === "fight" || this.state === "cover") && t) {
+      const ex = t.x - this.x;
+      const ez = t.z - this.z;
+      const d = Math.hypot(ex, ez) || 1;
+      this.strafeFor -= dt;
+      if (this.strafeFor <= 0) {
+        this.strafeFor = this.rng.range(0.7, 2.1);
+        this.strafe = this.rng.chance(0.5) ? 1 : -1;
+        this.crouch = this.rng.chance(0.2);
+      }
+      const near = this.weapon === "scatter" ? 9 : 20;
+      const close = this.state === "cover" ? -1 : clamp((d - near) / 8, -1, 1);
+      dx = (ex / d) * close - (ez / d) * this.strafe * 0.8;
+      dz = (ez / d) * close + (ex / d) * this.strafe * 0.8;
+      this.yaw = dampAngle(this.yaw, Math.atan2(-ex, -ez), 9, dt);
+      this.pitch = damp(this.pitch, Math.atan2(t.y + t.h * 0.6 - this.y - 1.5, d), 9, dt);
+      if (this.seen) this.shoot(t, d, dt);
+    } else {
+      if (this.state === "board" && this.wanted) {
+        this.goal = { x: this.wanted.x, y: 0, z: this.wanted.z };
+        if (Math.hypot(this.goal.x - this.x, this.goal.z - this.z) < 3) {
+          this.board(this.wanted);
+          return;
+        }
+      }
+      if (!this.goal || Math.hypot(this.goal.x - this.x, this.goal.z - this.z) < 5) this.goal = this.pickGoal();
+      const ex = this.goal.x - this.x;
+      const ez = this.goal.z - this.z;
+      const d = Math.hypot(ex, ez) || 1;
+      dx = ex / d;
+      dz = ez / d;
+      speed = 6;
+      this.yaw = dampAngle(this.yaw, Math.atan2(-this.vx, -this.vz), 6, dt);
+      this.pitch = damp(this.pitch, 0, 5, dt);
+    }
+    const l = Math.hypot(dx, dz);
+    if (l > 0.05) {
+      dx /= l;
+      dz /= l;
+      if (c.raycast(this.x, this.y + 0.8, this.z, dx, 0, dz, 2.6)) {
+        const a = 1.15 * this.strafe;
+        [dx, dz] = [dx * Math.cos(a) - dz * Math.sin(a), dx * Math.sin(a) + dz * Math.cos(a)];
+      }
+    }
+    this.vx = damp(this.vx, dx * speed, 6, dt);
+    this.vz = damp(this.vz, dz * speed, 6, dt);
+    const ox = this.x;
+    const oz = this.z;
+    this.x += this.vx * dt;
+    this.z += this.vz * dt;
+    c.resolve(this, 0.4, 1.8);
+    const moved = Math.hypot(this.x - ox, this.z - oz) / dt;
+    this.stuck = moved < 1 && l > 0.1 ? this.stuck + dt : 0;
+    if (this.stuck > 0.9) {
+      this.stuck = 0;
+      this.strafe = -this.strafe;
+      this.goal = null;
+      if (this.vy === 0) this.vy = 6;
+    }
+    this.vy -= 18 * dt;
+    this.y += this.vy * dt;
+    const g = Math.max(c.groundAt(this.x, this.z, this.y + 0.2, 0.7), c.inCave(this.x, this.y + 0.5, this.z) ? -99 : SEA_LEVEL - 1.2);
+    if (this.y <= g + (this.vy <= 0 ? 0.4 : 0)) {
+      this.y = g;
+      this.vy = 0;
+    }
+  }
+
+  private pickGoal(): P3 {
+    // Bots drift toward the action: the player's surroundings, then any landmark.
+    const me = this.combat.targets.find((t) => t.kind === "player");
+    if (me && this.rng.chance(0.65)) {
+      const a = this.rng.range(0, 6.28);
+      const r = this.rng.range(12, 55);
+      return { x: me.x + Math.cos(a) * r, y: 0, z: me.z + Math.sin(a) * r };
+    }
+    const l = this.rng.pick(this.stage.world.landmarks);
+    return { x: l.x, y: 0, z: l.z };
+  }
+
+  private shoot(t: Target, d: number, dt: number): void {
+    void dt;
+    if (this.cool > 0) return;
+    if (Math.abs(wrapAngle(Math.atan2(-(t.x - this.x), -(t.z - this.z)) - this.yaw)) > 0.25) return;
+    const w = WEAPONS[this.weapon];
+    if (d > w.range) return;
+    if (this.burst <= 0) {
+      this.burst = this.weapon === "rifle" ? this.rng.int(4, 9) : 1;
+      this.cool = this.weapon === "rifle" ? this.rng.range(0.5, 1.2) : 1;
+      return;
+    }
+    this.burst--;
+    this.cool = this.weapon === "rifle" ? 0.115 : 0.9;
+    const m = { x: this.x - Math.sin(this.yaw) * 0.8 + Math.cos(this.yaw) * 0.12, y: this.y + 1.36, z: this.z - Math.cos(this.yaw) * 0.8 - Math.sin(this.yaw) * 0.12 };
+    this.fireFrom(m, t, this.weapon === "rifle" ? 7 : 8, this.weapon === "rifle" ? 1 : 6, this.weapon === "rifle" ? 0.03 : 0.07);
+    this.ev.sound(`fire-${this.weapon}`, m, 0.7);
+  }
+
+  private fireFrom(m: P3, t: Target, dmg: number, pellets: number, err: number): void {
+    const base = new THREE.Vector3(t.x - m.x, t.y + t.h * 0.6 - m.y, t.z - m.z).normalize();
+    for (let i = 0; i < pellets; i++) {
+      const d = base.clone();
+      d.x += (Math.random() - 0.5) * err * 2;
+      d.y += (Math.random() - 0.5) * err * 2;
+      d.z += (Math.random() - 0.5) * err * 2;
+      d.normalize();
+      const h = this.combat.trace(m, d, 220, (o) => o === (this as Target) || o.team === this.team || o === this.vehicle);
+      this.combat.impactFx(h);
+      this.combat.strike({ ...h, head: false }, dmg, this, this.weapon);
+      this.stage.fx.tracer(m, h, "human");
+    }
+    this.stage.fx.muzzle(m, base, 0.7);
+    this.combat.noise(this, 60, this.team);
+  }
+
+  private board(v: Vehicle): void {
+    this.vehicle = v;
+    this.wanted = null;
+    v.driver = this;
+    v.team = this.team;
+    this.rideFor = this.rng.range(25, 60);
+    let best = 1e9;
+    this.road.points.forEach((p, i) => {
+      const d = Math.hypot(p.x - v.x, p.z - v.z);
+      if (d < best) {
+        best = d;
+        this.roadIndex = i;
+      }
+    });
+    this.roadDir = this.rng.chance(0.5) ? 1 : -1;
+  }
+
+  /** Follows the ring road and shoots at whatever it passes. */
+  private driveStep(dt: number): void {
+    const v = this.vehicle!;
+    const n = this.road.points.length;
+    const p = this.road.points[this.roadIndex]!;
+    if (Math.hypot(p.x - v.x, p.z - v.z) < 16) this.roadIndex = (this.roadIndex + this.roadDir * 2 + n) % n;
+    const want = Math.atan2(-(p.x - v.x), -(p.z - v.z));
+    const off = wrapAngle(want - v.yaw);
+    const t = this.target;
+    const input: DriveInput = { throttle: Math.abs(off) > 1.1 ? 0.35 : 0.85, steer: clamp(-off * 2, -1, 1), handbrake: false, boost: Math.abs(off) < 0.12 && this.rng.chance(0.4), fire: false, aim: { x: -Math.sin(v.yaw), y: 0, z: -Math.cos(v.yaw) } };
+    if (t && this.seen) {
+      const d = new THREE.Vector3(t.x - v.x, t.y + t.h * 0.5 - v.y - 1.6, t.z - v.z).normalize();
+      input.aim = d;
+      input.fire = this.rng.chance(0.5);
+    }
+    if (v.speed < 1.2) this.stuck += dt;
+    else this.stuck = 0;
+    if (this.stuck > 2.5) {
+      this.stuck = 0;
+      this.leave();
+      return;
+    }
+    v.step(dt, input);
+    if (!v.alive) {
+      this.leave();
+      return;
+    }
+    const s = v.seat(new THREE.Vector3());
+    this.x = s.x;
+    this.z = s.z;
+    this.y = s.y - 1.15;
+    this.vx = v.vx;
+    this.vz = v.vz;
+    this.yaw = v.yaw;
+  }
+
+  dispose(): void {
+    this.leave();
+    disposeTag(this.tag);
+    this.view.dispose();
+  }
+}

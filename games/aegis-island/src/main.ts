@@ -1,0 +1,11 @@
+import * as THREE from "three";
+import { generateWorld } from "./world/worldgen.ts";
+import { Stage } from "./render/stage.ts";
+const canvas = document.querySelector("#view") as HTMLCanvasElement;
+document.body.style.margin = "0";
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+const q = new URLSearchParams(location.search);
+const world = await generateWorld(Number(q.get("seed") ?? 1977));
+const stage = await Stage.create(renderer, world, { quality: (q.get("q") ?? "low") as never, renderScale: 1, shadows: true }, async (f, l) => console.log(f, l));
+stage.showView = false;
+Object.assign(window, { stage, world, THREE, ready: true });

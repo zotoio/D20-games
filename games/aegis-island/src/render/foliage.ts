@@ -103,7 +103,7 @@ function palmGeometry(near: boolean): { branches: THREE.BufferGeometry; leaves: 
   const pos = trunk.attributes.position!;
   for (let i = 0; i < pos.count; i++) {
     const y = pos.getY(i);
-    const c = curve.getPoint(Math.min(1, y / 8.2));
+    const c = curve.getPoint(Math.min(1, Math.max(0, y / 8.2)));
     const flare = 1 + 1.1 * Math.exp(-y * 1.4) - y * 0.035;
     pos.setX(i, c.x + (pos.getX(i) - c.x) * flare);
     pos.setZ(i, c.z + (pos.getZ(i) - c.z) * flare);
@@ -281,10 +281,10 @@ export class Foliage {
       windMaterial(new THREE.MeshStandardMaterial({ map, color: tint, alphaTest: cut, side: THREE.DoubleSide, roughness: 0.62 }), `leaf-${key}`, 0.00012, 0.022, true);
 
     const kinds = [
-      { near: ezTree("Ash Large", 29919, 23, "near", 1.15), mid: ezTree("Ash Large", 29919, 23, "mid", 1.15), bark: barkMat("a", 0x9a8d7c), leaf: leafMat("a", ash, 0x9dbb7c, 0.42) },
-      { near: ezTree("Oak Medium", 4211, 13, "near", 1.1), mid: ezTree("Oak Medium", 4211, 13, "mid", 1.1), bark: barkMat("b", 0x87796a), leaf: leafMat("b", oak, 0x93b56f, 0.42) },
+      { near: ezTree("Ash Large", 29919, 23, "near", 1.15), mid: ezTree("Ash Large", 29919, 23, "mid", 1.15), bark: barkMat("a", 0x9a8d7c), leaf: leafMat("a", ash, 0xc9b878, 0.42) },
+      { near: ezTree("Oak Medium", 4211, 13, "near", 1.1), mid: ezTree("Oak Medium", 4211, 13, "mid", 1.1), bark: barkMat("b", 0x87796a), leaf: leafMat("b", oak, 0xbfae6a, 0.42) },
       { near: palmGeometry(true), mid: palmGeometry(false), bark: barkMat("c", 0xb3a48c), leaf: leafMat("c", palmTex, 0xffffff, 0.4) },
-      { near: ezTree("Bush 1", 77, 2.5, "near", 1.3), mid: ezTree("Bush 1", 77, 2.5, "mid", 1.4), bark: barkMat("d", 0x77695a), leaf: leafMat("d", ash, 0x86aa62, 0.42) },
+      { near: ezTree("Bush 1", 77, 2.5, "near", 1.3), mid: ezTree("Bush 1", 77, 2.5, "mid", 1.4), bark: barkMat("d", 0x77695a), leaf: leafMat("d", ash, 0xc0b26a, 0.42) },
       { near: ezTree("Ash Medium", 9, 8.5, "near", 1), mid: ezTree("Ash Medium", 9, 8.5, "mid", 1), bark: barkMat("e", 0x2a2624), leaf: null },
     ];
     for (const t of world.trees) f.byKind[t.kind]!.push(t);

@@ -159,13 +159,13 @@ export class Sky {
     this.light.position.copy(this.lightDir);
     this.light.color.copy(this.lightColor);
     this.light.intensity = Math.max(0, strength);
-    this.hemi.intensity = lerp(0.14, 0.42, day) * tint.ambient * (1 - under * 0.75);
-    this.hemi.color.copy(this.horizon).lerp(new THREE.Color(1, 1, 1), 0.3);
+    this.hemi.intensity = lerp(lerp(0.14, 0.42, day) * tint.ambient, 1.15, under);
+    this.hemi.color.copy(this.horizon).lerp(new THREE.Color(1, 1, 1), 0.3).lerp(new THREE.Color(0.32, 0.56, 0.6), under);
 
     this.fog.color.copy(this.horizon).multiplyScalar(0.86).lerp(tint.fog, clamp01(under * 0.97 + (1 - under) * tint.density * 0.12));
     if (under < 0.5) this.fog.color.lerp(tint.fog, 0.28 * day);
-    this.fog.density = lerp(0.00088 * tint.density, 0.014, under);
-    this.envIntensity = lerp(0.62, 0.055, under) * lerp(0.55, 1, day);
+    this.fog.density = lerp(0.00088 * tint.density, 0.0095, under);
+    this.envIntensity = lerp(0.62 * lerp(0.55, 1, day), 0.13, under);
     scene.environmentIntensity = this.envIntensity;
     shared.uFogSun.value.copy(this.sunColor).multiplyScalar(0.95).lerp(this.horizon, 0.35);
     shared.uSunDir.value.copy(this.lightDir);

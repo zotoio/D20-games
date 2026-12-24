@@ -387,7 +387,7 @@ export async function generateWorld(seed: number, progress: Progress = () => und
       const n = detail.fbm(x * 0.02, z * 0.02, 3);
 
       const volcanic = 1 - smoothstep(330, 440, vr + n * 40);
-      const cityW = 1 - smoothstep(CITY_RADIUS - 4, CITY_RADIUS + 8, cd + n * 3);
+      const cityW = 1 - smoothstep(CITY_RADIUS - 6, CITY_RADIUS + 5, cd + n * 26);
       const sandW = (1 - smoothstep(3.6, 6.2, h + n * 1.6)) * (1 - cityW);
       const highlandW = 1 - smoothstep(110, 170, gd + n * 26);
       const rockW = clamp01(smoothstep(0.62, 0.95, slope + n * 0.12) + highlandW * 0.45 * smoothstep(-0.3, 0.4, n)) * (1 - cityW * 0.7);

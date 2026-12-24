@@ -77,7 +77,7 @@ export class ShipView {
     local.copy(camera.position);
     this.group.worldToLocal(local);
 
-    const within = crew.aboard && !rig.outsideView;
+    const { within } = rig;
     const near = local.length() < ship.def.radius * 2.4;
     const { interior, exterior, flames, globe } = this;
     interior!.group.visible = within || (near && (ship.ramp > 0.02 || rig.outsideView));
@@ -132,6 +132,7 @@ export class ShipView {
       inside.uRoomColor.value[i]!.copy(r.color).multiplyScalar(dim);
     }
     inside.uShipView.value.multiplyMatrices(this.stage.camera.matrixWorldInverse, this.group.matrixWorld);
+    inside.uIntoShip.value.copy(this.group.matrixWorld).invert();
     inside.uSunIn.value = this.stage.sun.castShadow ? 1 : 0.18;
   }
 

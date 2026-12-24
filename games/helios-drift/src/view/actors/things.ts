@@ -119,7 +119,8 @@ export class Things {
     }
   }
 
-  update(dt: number, inside: boolean): void {
+  /** `hand` is set when the pilot is seen from outside. */
+  update(dt: number, inside: boolean, hand: THREE.Vector3 | null): void {
     const { game } = this;
     if (game.place !== this.place) this.enter();
     for (const r of this.stations) if (r.rim) r.rim.rotation.z += dt * 0.06;
@@ -130,7 +131,7 @@ export class Things {
     }
     this.loose();
     this.drive(dt);
-    this.hold(dt, inside);
+    this.hold(dt, inside, hand);
   }
 
   private wrecks(): void {
@@ -225,7 +226,7 @@ export class Things {
     this.wheels.forEach((w, i) => w.rotation.set(this.roll, i < 2 ? rover.steer * 0.42 : i > 3 ? -rover.steer * 0.3 : 0, 0, "YXZ"));
   }
 
-  private hold(dt: number, inside: boolean): void {
+  private hold(dt: number, inside: boolean, hand: THREE.Vector3 | null): void {
     const { crew, controls } = this.game;
     this.tool.visible = !inside && (crew.mode === "foot" || crew.mode === "eva");
     if (!this.tool.visible) return;
@@ -235,8 +236,9 @@ export class Things {
     this.sway.y += (look.y * 0.6 - this.sway.y) * Math.min(1, dt * 9);
     const step = crew.mode === "foot" && crew.grounded ? Math.sin(crew.stride * 2.1) * 0.007 : 0;
     v.set(0.24 + this.sway.x, -0.23 + step + this.sway.y, -0.5).applyQuaternion(camera.quaternion);
-    this.tool.position.copy(camera.position).add(v);
-    this.tool.quaternion.copy(camera.quaternion).multiply(turn.setFromAxisAngle(Y, 0.05));
+    this.tool.position.copy(hand ?? v.add(camera.position));
+    this.tool.quaternion.copy(hand ? this.game.eye(v, turn).quat : camera.quaternion);
+    if (!hand) this.tool.quaternion.multiply(turn.setFromAxisAngle(Y, 0.05));
     this.tool.updateMatrixWorld();
     this.muzzle.set(0, 0, -0.48).applyMatrix4(this.tool.matrixWorld);
   }

@@ -1,0 +1,118 @@
+import { clamp, clamp01, damp, lerp } from "@demos/core";
+import * as THREE from "three";
+import { RULES } from "../../content/rules.ts";
+import { frame } from "../../game/crew.ts";
+import type { Game } from "../../game/game.ts";
+import { LIMB, rigPilot, type PilotRig } from "../../render/models/pilot.ts";
+import type { Rig } from "../rig.ts";
+import type { Stage } from "../stage.ts";
+
+const q = new THREE.Quaternion();
+const Y = new THREE.Vector3(0, 1, 0);
+const local = new THREE.Vector3();
+const TAU = Math.PI * 2;
+
+/** The pilot, for whenever the picture is not taken from their own eyes. */
+export class Pilot {
+  readonly group: THREE.Group;
+  private readonly game: Game;
+  private readonly stage: Stage;
+  private readonly rig: PilotRig;
+  private phase = 0;
+  private walked = 0;
+  /** 0 standing, 1 walking, 2 running. */
+  private gait = 0;
+  /** 0 to 1, how far into the seat. */
+  private seated = 0;
+  private lean = 0;
+
+  constructor(game: Game, stage: Stage) {
+    this.game = game;
+    this.stage = stage;
+    this.rig = rigPilot(stage.lib.prop);
+    this.group = this.rig.group;
+  }
+
+  update(dt: number, rig: Rig): void {
+    const { crew, ship } = this.game;
+    const { group } = this;
+    group.visible = rig.outsideView && crew.mode !== "rover" && !this.game.sys.transit.sleeping;
+    const moved = crew.stride - this.walked;
+    this.walked = crew.stride;
+    if (!group.visible) return;
+    this.rig.setMaterial(crew.aboard ? this.stage.lib.suit : this.stage.lib.prop);
+    const seat = crew.mode === "seat";
+    this.rig.pack.visible = !seat;
+    if (crew.mode === "eva") {
+      group.quaternion.copy(rig.eye.quat);
+      group.position.copy(rig.eye.pos).add(local.set(0, -1.1, 0).applyQuaternion(group.quaternion));
+    } else if (crew.mode === "foot") {
+      frame(crew.facing, this.game.up, group.quaternion);
+      group.position.copy(rig.eye.pos).addScaledVector(this.game.up, -(RULES.walk.eye - crew.crouch * 0.6));
+    } else {
+      if (seat) {
+        const helm = ship.hull.spots.find((s) => s.def.use === "helm")!;
+        local.set(helm.x, helm.y, helm.z + 0.1);
+      } else local.copy(crew.pos);
+      group.position.copy(local.applyQuaternion(rig.ship.quat)).add(rig.ship.pos);
+      group.quaternion.copy(rig.ship.quat);
+      if (!seat) group.quaternion.multiply(q.setFromAxisAngle(Y, crew.yaw));
+    }
+    const speed = dt > 0 ? Math.max(0, moved) / dt : 0;
+    const { speed: walk, sprint } = RULES.walk;
+    this.gait = damp(this.gait, crew.grounded && !seat ? (speed <= walk ? speed / walk : 1 + (speed - walk) / (sprint - walk)) : 0, 7, dt);
+    this.seated = seat ? 1 : damp(this.seated, 0, 9, dt);
+    // Longer strides at speed, so the legs do not blur.
+    this.phase = (this.phase + (Math.max(0, moved) * TAU) / lerp(1.9, 3.3, clamp01(this.gait - 1))) % TAU;
+    this.pose(dt);
+  }
+
+  private pose(dt: number): void {
+    const { crew, state } = this.game;
+    const { hips, torso, head, legs, arms } = this.rig;
+    const go = clamp01(this.gait);
+    const run = clamp01(this.gait - 1);
+    const afloat = crew.mode === "eva" || (crew.mode === "foot" && !crew.grounded) ? 1 : 0;
+    const t = state.played;
+    const sit = this.seated;
+    let reach = 0;
+    legs.forEach((l, i) => {
+      const a = this.phase + i * Math.PI;
+      const swing = Math.sin(a) * lerp(0.46, 0.86, run) * go + run * 0.16;
+      // The knee folds as the leg comes forward, and gives a little under the weight.
+      const fold = (Math.max(0, Math.cos(a)) ** 1.5 * lerp(0.95, 1.75, run) + 0.12 + run * 0.18) * go + 0.05;
+      const drift = 0.35 + 0.12 * Math.sin(t * 0.9 + i * 2);
+      const h = lerp(lerp(swing, drift, afloat), 1.5, sit);
+      const k = lerp(lerp(fold, 0.7 + 0.1 * Math.sin(t * 0.7 + i), afloat), 1.4, sit);
+      l.hip.rotation.set(h, 0, (i ? 1 : -1) * (0.03 + sit * 0.09));
+      l.knee.rotation.x = -k;
+      // How far down this foot reaches. The lower one carries the body.
+      reach = Math.max(reach, LIMB.thigh * Math.cos(h) + LIMB.shin * Math.cos(h - k));
+    });
+    const crouch = crew.crouch * 0.4;
+    const bounce = run * Math.max(0, Math.sin(this.phase * 2 + 0.6)) * 0.07;
+    hips.position.y = lerp(afloat ? LIMB.thigh + LIMB.shin : reach + bounce - crouch, 0.52, sit);
+    hips.position.x = Math.cos(this.phase) * 0.022 * go * (1 - sit);
+    hips.rotation.set(0, Math.sin(this.phase) * 0.12 * go, Math.cos(this.phase) * 0.035 * go);
+    this.lean = damp(this.lean, -(go * 0.05 + run * 0.24 + crew.crouch * 0.5) - afloat * 0.12, 6, dt);
+    torso.rotation.set(lerp(this.lean + Math.sin(t * 1.5) * 0.008, 0.1, sit), -Math.sin(this.phase) * 0.22 * go, 0);
+    head.rotation.set(clamp(lerp(crew.mode === "eva" ? 0 : crew.pitch * 0.7, 0, sit) - this.lean * 0.85, -0.7, 0.7), Math.sin(this.phase) * 0.09 * go + (sit ? clamp(crew.yaw, -1, 1) : 0), 0);
+    arms.forEach((l, i) => {
+      const a = this.phase + i * Math.PI;
+      const side = i ? 1 : -1;
+      const swing = -Math.sin(a) * lerp(0.4, 0.95, run) * go;
+      l.shoulder.rotation.set(lerp(swing + run * 0.05 + afloat * 0.5, 0.62, sit), 0, side * lerp(0.13 + run * 0.07 + afloat * 0.35, 0.1, sit));
+      l.elbow.rotation.x = lerp(0.18 + go * 0.2 + run * 1.15 + Math.max(0, -Math.sin(a)) * 0.3 * go + afloat * 0.5, 0.75, sit);
+    });
+  }
+
+  /** Where the right hand is, for what it holds. */
+  hand(out: THREE.Vector3): THREE.Vector3 {
+    this.group.updateMatrixWorld();
+    return this.rig.arms[1]!.elbow.localToWorld(out.set(0, -LIMB.fore, -0.06));
+  }
+
+  dispose(): void {
+    this.rig.dispose();
+  }
+}

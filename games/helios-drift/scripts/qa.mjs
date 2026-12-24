@@ -758,13 +758,16 @@ try {
     await seek(CUES.title / FPS + 0.6);
     await one.page.waitForFunction(() => !document.querySelector(".film .card").hidden, null, { timeout: 20_000 });
     await one.page.screenshot({ path: path.join(shots, "intro-title.jpg"), type: "jpeg", quality: 80 });
-    await seek(CUES.eyes / FPS - 0.2);
+    // Held there, because a software renderer can take longer over one picture than the eyes take to open.
+    await film(one.page, (app) => app.film.video.pause());
+    await seek(CUES.eyes / FPS + 2.6);
     const lids = await one.page.waitForFunction(() => {
       const { film, view } = window.__GAME_TEST_HOOKS__.app;
-      return film && !film.covers && view.eyes.open > 0.05 && view.eyes.open < 0.95 && view.eyes.blur > 0.2 ? { ...view.eyes } : false;
+      return film && !film.covers && view.eyes.open > 0.05 ? { ...view.eyes } : false;
     }, null, { timeout: 40_000 }).then((h) => h.jsonValue());
     await one.page.screenshot({ path: path.join(shots, "intro-eyes.jpg"), type: "jpeg", quality: 80 });
-    check("the title gives way to opening eyes", lids.open > 0, lids);
+    check("the title gives way to opening eyes", lids.open < 0.95 && lids.blur > 0.2, lids);
+    await film(one.page, (app) => void app.film.video.play());
     await seek(CUES.end / FPS - 0.2).catch(() => undefined);
     await over(one.page);
     let m = await menu(one.page);

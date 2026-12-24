@@ -9,6 +9,7 @@
 - `pnpm qa` plays the production build in Chrome. Results are in `evidence.json`, frames in `qa/`.
 - `pnpm qa` also covers a full day and night, all seven kinds of weather, every species in its region, a hunt, the field guide, and all 164 settings at both ends of their range.
 - Scripted drives: the rover and the skiff each lap the ring road, and both climb from the Slag Gate to the nexus.
+- The restructuring into content tables, systems and registries was compared with the version before it: the same scripted playthrough gave the same state, saves, sounds and on-screen text on all 1,046 recorded lines, and generated worlds, models and creature bodies hashed the same.
 - Ten simulated minutes of skirmish with eight Chaos Bots, without an error.
 - The ending: with the outer relays severed by script, the nexus breach, the full hold and the victory screen. Combat and hold tests ran with the player invulnerable, so difficulty still needs human playtesting.
 
@@ -31,6 +32,8 @@ Scored by the author from the frames in `qa/` and `media/`, on D20's 0 to 3 scal
 
 ## Decisions
 
+- Content is data and behaviour is looked up by kind. `ARCHITECTURE.md` has the layers and a recipe for each kind of addition. A trial weapon, machine, species, weather, setting and system were added that way, played, and removed again.
+- The hub keeps its own relay list and weapon limits so it can run without the game's source. A contract test compares them with the content tables.
 - Time of day starts in the morning. A day lasts 15 minutes and a night 6. Online, the clock and weather come from wall time and the room seed so everyone sees the same sky.
 - Settings are one table that generates the defaults, the validation and the screen. Shared rooms use the defaults for anything that changes the rules.
 - Creatures are bred from the island seed and simulated by each client for itself. Sharing them would add traffic for something that never affects the story.

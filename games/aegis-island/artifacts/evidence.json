@@ -3,8 +3,8 @@
   "url": "http://127.0.0.1:5191",
   "seed": 1977,
   "renderer": "SwiftShader (software)",
-  "passed": 8,
-  "failed": 1,
+  "passed": 48,
+  "failed": 0,
   "checks": [
     {
       "name": "new island from a typed seed",
@@ -42,9 +42,204 @@
       "detail": ""
     },
     {
-      "name": "run completed",
-      "pass": false,
-      "detail": "TypeError: Cannot read properties of undefined (reading 'surroundings')\n    at file:///agent/repos/tmp-5a8f5903df7449c5/games/aegis-island/scripts/qa.mjs:121:41"
+      "name": "coast renders",
+      "pass": true,
+      "detail": "{\"biome\":\"coast\",\"calls\":259,\"triangles\":557428,\"colours\":488}"
+    },
+    {
+      "name": "city renders",
+      "pass": true,
+      "detail": "{\"biome\":\"city\",\"calls\":471,\"triangles\":671696,\"colours\":469}"
+    },
+    {
+      "name": "rainforest renders",
+      "pass": true,
+      "detail": "{\"biome\":\"rainforest\",\"calls\":147,\"triangles\":664048,\"colours\":403}"
+    },
+    {
+      "name": "caves renders",
+      "pass": true,
+      "detail": "{\"biome\":\"caves\",\"calls\":496,\"triangles\":734962,\"colours\":850}"
+    },
+    {
+      "name": "volcano renders",
+      "pass": true,
+      "detail": "{\"biome\":\"volcano\",\"calls\":270,\"triangles\":573504,\"colours\":373}"
+    },
+    {
+      "name": "night is darker than noon, with dawn and dusk between",
+      "pass": true,
+      "detail": "{\"dawn\":107.2,\"noon\":143.8,\"dusk\":113.9,\"night\":28.1}"
+    },
+    {
+      "name": "time passes through a night into the next day, and the moon moves on",
+      "pass": true,
+      "detail": "{\"days\":1,\"dark\":1,\"moon\":[0.375,0.5]}"
+    },
+    {
+      "name": "all seven kinds of weather appear",
+      "pass": true,
+      "detail": "{\"clear\":\"clear\",\"cloudy\":\"cloudy\",\"overcast\":\"overcast\",\"rain\":\"rain\",\"storm\":\"storm\",\"fog\":\"fog\",\"ash\":\"ash\"}"
+    },
+    {
+      "name": "storms wet the ground, throw lightning, hide noise and cost grip",
+      "pass": true,
+      "detail": "{\"storm\":{\"shown\":\"storm\",\"wet\":1,\"carry\":0.38,\"sight\":0.69,\"grip\":0.68,\"bolts\":3},\"clear\":{\"shown\":\"clear\",\"wet\":0,\"carry\":1,\"sight\":1,\"grip\":1,\"bolts\":0}}"
+    },
+    {
+      "name": "fog cuts how far machines see",
+      "pass": true,
+      "detail": "{\"shown\":\"fog\",\"wet\":0,\"carry\":1,\"sight\":0.45,\"grip\":1,\"bolts\":0}"
+    },
+    {
+      "name": "left alone, the weather changes by itself",
+      "pass": true,
+      "detail": "[\"cloudy\",\"clear\",\"rain\",\"ash\",\"overcast\",\"storm\",\"fog\"]"
+    },
+    {
+      "name": "coast has at least five species, some by day and some by night",
+      "pass": true,
+      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"sailwing\",\"strand-crab\",\"tide-stalker\",\"reef-darter\"],\"night\":[\"strand-crab\",\"reef-darter\",\"brine-lantern\",\"tide-stalker\"]}"
+    },
+    {
+      "name": "city has at least five species, some by day and some by night",
+      "pass": true,
+      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"slate-dove\",\"alley-hound\",\"stilt-fox\"],\"night\":[\"alley-hound\",\"lamp-moth\",\"duct-roach\",\"wire-rat\"]}"
+    },
+    {
+      "name": "rainforest has at least five species, some by day and some by night",
+      "pass": true,
+      "detail": "{\"species\":7,\"placed\":7,\"day\":[\"fernstrider\",\"pond-leaper\",\"plume-glider\",\"moss-tapir\",\"thornback\",\"jade-mantis\"],\"night\":[\"vine-serpent\",\"thornback\",\"pond-leaper\"]}"
+    },
+    {
+      "name": "caves has at least five species, some by day and some by night",
+      "pass": true,
+      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"pale-weaver\",\"hollow-bat\",\"ridge-ram\",\"blind-newt\"],\"night\":[\"shard-crawler\",\"hollow-bat\",\"blind-newt\",\"pale-weaver\"]}"
+    },
+    {
+      "name": "volcano has at least five species, some by day and some by night",
+      "pass": true,
+      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"magma-beetle\",\"ember-skink\",\"soot-hopper\",\"ash-vulture\"],\"night\":[\"basalt-ox\",\"soot-hopper\",\"cinder-wyrm\",\"magma-beetle\"]}"
+    },
+    {
+      "name": "every species draws visibly different variants",
+      "pass": true,
+      "detail": "{\"species\":31,\"sample\":[[\"Saddled grey wire rat\",\"Giant ghost wire rat\",\"Mantled grey wire rat\"],[\"Dwarf silver slate dove\",\"Freckled grey slate dove\",\"Spotted blue slate dove\"],[\"Hooded midnight alley hound\",\"Saddled russet alley hound\",\"Dwarf midnight alley hound\"]]}"
+    },
+    {
+      "name": "a hunter attacks, can be shot, and is written into the field guide",
+      "pass": true,
+      "detail": "{\"low\":95,\"dead\":true,\"guide\":[\"sailwing-5\",\"sailwing-0\",\"basalt-ox-2\",\"pond-leaper-3\",\"shard-crawler-0\",\"basalt-ox-5\",\"cinder-wyrm-4\"]}"
+    },
+    {
+      "name": "B opens the field guide with a portrait per species",
+      "pass": true,
+      "detail": "6"
+    },
+    {
+      "name": "every setting and key has a row on the settings screen",
+      "pass": true,
+      "detail": "{\"pages\":9,\"rows\":186,\"settings\":164,\"keys\":22}"
+    },
+    {
+      "name": "presets, sliders, choices, keys and search work",
+      "pass": true,
+      "detail": "{\"enemyHealth\":1.8,\"playerDamage\":1.1,\"weather\":\"storm\",\"map\":[\"KeyM\",null],\"interact\":[\"KeyE\",null],\"used\":1.8,\"swapped\":\"E was taken from \\\"Talk, hack, open\\\".\",\"found\":5}"
+    },
+    {
+      "name": "settings survive a reload",
+      "pass": true,
+      "detail": "[1.8,\"storm\"]"
+    },
+    {
+      "name": "every setting runs at both ends of its range",
+      "pass": true,
+      "detail": "{\"tried\":304,\"bad\":null}"
+    },
+    {
+      "name": "E talks to Okafor",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "the briefing sets the objective",
+      "pass": true,
+      "detail": "Sever the Citadel Relay"
+    },
+    {
+      "name": "rover-camp enters, drives, changes camera and exits",
+      "pass": true,
+      "detail": "{\"metres\":32,\"kmh\":66}"
+    },
+    {
+      "name": "skiff-camp enters, drives, changes camera and exits",
+      "pass": true,
+      "detail": "{\"metres\":55,\"kmh\":99}"
+    },
+    {
+      "name": "enemies perceive, fight and can be destroyed",
+      "pass": true,
+      "detail": "{\"kills\":2,\"states\":[\"patrol\",\"suspicious\",\"chase\",\"combat\",\"windup\"]}"
+    },
+    {
+      "name": "I opens the inventory",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "the map sets a waypoint",
+      "pass": true,
+      "detail": "{\"x\":-1024,\"z\":-102.00866242038217}"
+    },
+    {
+      "name": "E starts the breach",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "the relay goes down and the alert rises",
+      "pass": true,
+      "detail": "{\"relays\":[\"city\"],\"alert\":1.4}"
+    },
+    {
+      "name": "a reload resumes the saved run",
+      "pass": true,
+      "detail": "{\"seed\":1977,\"relays\":[\"city\"],\"bytes\":1980}"
+    },
+    {
+      "name": "a tampered save is refused",
+      "pass": true,
+      "detail": "Not a valid Isle of Aegis save (savedAt)."
+    },
+    {
+      "name": "restarting frees GPU memory",
+      "pass": true,
+      "detail": "[[283,35],[283,35],[284,35]]"
+    },
+    {
+      "name": "two clients share an island over WebSocket",
+      "pass": true,
+      "detail": "{\"seeds\":[1977,1977]}"
+    },
+    {
+      "name": "a room shares one clock and sky, and ignores private difficulty settings",
+      "pass": true,
+      "detail": "{\"room\":{\"godMode\":false,\"weather\":\"dynamic\"},\"times\":[0.723,0.723]}"
+    },
+    {
+      "name": "gunfire hurts the other player",
+      "pass": true,
+      "detail": "{\"before\":150,\"after\":67}"
+    },
+    {
+      "name": "driven vehicles are shared",
+      "pass": true,
+      "detail": "{\"seen\":\"rover-camp\"}"
+    },
+    {
+      "name": "losing the server falls back to solo play",
+      "pass": true,
+      "detail": "{\"state\":\"offline\"}"
     },
     {
       "name": "no uncaught console errors",

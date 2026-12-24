@@ -16,7 +16,7 @@ export const KEYS = {
   scan: { label: "Scan the world below, or ping nearby ore on foot", codes: ["KeyT"], show: "T" },
   nav: { label: "Route planner", codes: ["KeyN", "KeyM"], show: "N" },
   cargo: { label: "Manifest and caches", codes: ["KeyI", "Tab"], show: "I" },
-  resume: { label: "Resume or abandon a crossing", codes: ["KeyJ"], show: "J" },
+  resume: { label: "Resume a crossing", codes: ["KeyJ"], show: "J" },
   cryo: { label: "Wake from cryosleep", codes: ["Enter"], show: "Enter" },
   camera: { label: "Cockpit or chase view", codes: ["KeyV"], show: "V" },
   lamp: { label: "Lights", codes: ["KeyG"], show: "G" },

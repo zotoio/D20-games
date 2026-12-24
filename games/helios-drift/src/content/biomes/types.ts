@@ -66,7 +66,8 @@ export interface BiomeDef {
   weather: { kind: WeatherKind; amount: number; color: number };
   hazards: Hazards;
   scatter: readonly ScatterDef[];
-  deposits: readonly { item: CommodityId; weight: number; units: readonly [number, number] }[];
+  /** `light` is the sun's height it forms in, -1 to 1. Only matters on worlds that do not turn. */
+  deposits: readonly { item: CommodityId; weight: number; units: readonly [number, number]; light?: readonly [number, number] }[];
   guards: readonly EnemyId[];
   /** Mineral spires that hang in the air near deposits. */
   floaters: number;

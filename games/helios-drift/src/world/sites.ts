@@ -40,9 +40,6 @@ const inBall = (rng: SeededRng): V3 => {
   }
 };
 
-/** Share of full daylight a deposit forms in, by commodity. Only matters on worlds that do not turn. */
-const LIGHT: Partial<Record<CommodityId, readonly [number, number]>> = { silica: [0.2, 0.62], nightcrystal: [-0.62, -0.2] };
-
 /** Everything worth visiting on a body. The ones near its station come first. */
 export function buildSites(body: BodyId, seed: number, noon: V3): Site[] {
   const def = BODIES[body];
@@ -77,7 +74,7 @@ export function buildSites(body: BodyId, seed: number, noon: V3): Site[] {
     out.push({
       id: `d${i}`,
       kind: "deposit",
-      dir: place(near, locked ? LIGHT[item] ?? dusk : undefined),
+      dir: place(near, locked ? biome.deposits.find((d) => d.item === item)?.light ?? dusk : undefined),
       radius: 62,
       item,
       richness,

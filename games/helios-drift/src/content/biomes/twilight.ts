@@ -19,8 +19,8 @@ export const twilight: BiomeDef = {
     { kind: "dune", count: 7, scale: [0.7, 1.9], color: 0x86604a, lean: true },
   ],
   deposits: [
-    { item: "silica", weight: 5, units: [5, 9] },
-    { item: "nightcrystal", weight: 4, units: [3, 6] },
+    { item: "silica", weight: 5, units: [5, 9], light: [0.2, 0.62] },
+    { item: "nightcrystal", weight: 4, units: [3, 6], light: [-0.62, -0.2] },
     { item: "scrap", weight: 1, units: [5, 8] },
   ],
   guards: ["walker", "sentry"],

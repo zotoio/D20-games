@@ -9,7 +9,7 @@
 - `pnpm qa` plays the production build in Chrome. Results are in `evidence.json`, frames in `qa/`.
 - Scripted drives: the rover and the skiff each lap the ring road, and both climb from the Slag Gate to the nexus.
 - Ten simulated minutes of skirmish with eight Chaos Bots, without an error.
-- The full story ending: three relays, the nexus breach and the hold.
+- The ending: with the outer relays severed by script, the nexus breach, the full hold and the victory screen. Combat and hold tests ran with the player invulnerable, so difficulty still needs human playtesting.
 
 ## Visual scorecard
 

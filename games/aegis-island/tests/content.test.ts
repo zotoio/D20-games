@@ -9,7 +9,7 @@ import { SPECIES } from "../src/content/species/index.ts";
 import { LOGS, NPCS, ON_FLAG, OPENING } from "../src/content/story/index.ts";
 import { VEHICLE_KINDS } from "../src/content/vehicles.ts";
 import { WEAPON_IDS } from "../src/content/weapons.ts";
-import { WEATHERS, WEATHER_FIELDS } from "../src/content/weather.ts";
+import { LOOKS, WEATHERS, WEATHER_FIELDS } from "../src/content/weather.ts";
 import type { World } from "../src/world/types.ts";
 import { generateWorld } from "../src/world/worldgen.ts";
 
@@ -102,6 +102,11 @@ describe("content", () => {
     expect(PURSUIT.at(-1)!.level).toBe(0);
     expect(NEXUS_WAVES.at(-1)!.above).toBeLessThan(0);
     for (const list of [PURSUIT.map((p) => p.level), NEXUS_WAVES.map((w) => w.above)]) expect(list).toEqual([...list].sort((a, b) => b - a));
+  });
+
+  it("calls every kind of weather by its own name", () => {
+    for (const w of Object.values(WEATHERS)) expect(LOOKS.find((l) => l.when(w.sky))?.kind).toBe(w.id);
+    expect(LOOKS.at(-1)!.when(WEATHERS.clear.sky)).toBe(true);
   });
 
   it("keeps numbers in range", () => {

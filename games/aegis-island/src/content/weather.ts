@@ -31,6 +31,18 @@ const ROWS = {
 export type WeatherKind = keyof typeof ROWS;
 export const WEATHERS: Table<WeatherKind, WeatherDef> = table<WeatherKind, WeatherDef>(ROWS);
 export const WEATHER_KINDS = idsOf(WEATHERS);
+
+/** What to call a sky, which may be halfway between two kinds. The first match wins, so the most striking come first. */
+export const LOOKS: readonly { kind: WeatherKind; when: (w: Weather) => boolean }[] = [
+  { kind: "storm", when: (w) => w.bolt > 0.35 },
+  { kind: "ash", when: (w) => w.ash > 0.3 && w.ash > w.rain },
+  { kind: "rain", when: (w) => w.rain > 0.12 },
+  { kind: "fog", when: (w) => w.fog > 0.45 },
+  { kind: "overcast", when: (w) => w.cloud > 0.72 },
+  { kind: "cloudy", when: (w) => w.cloud > 0.3 },
+  { kind: "clear", when: () => true },
+];
+
 /** Every island opens with this, so nobody's first view is a wall of fog. */
 export const FIRST_WEATHER: WeatherKind = "cloudy";
 

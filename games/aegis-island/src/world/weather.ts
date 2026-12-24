@@ -1,6 +1,6 @@
 import { clamp01, damp, hash2, lerp, smoothstep } from "@demos/core";
 import { BIOMES, type BiomeId } from "../content/biomes.ts";
-import { FIRST_WEATHER, WEATHERS, WEATHER_FIELDS, WEATHER_KINDS, type Weather, type WeatherKind } from "../content/weather.ts";
+import { FIRST_WEATHER, LOOKS, WEATHERS, WEATHER_FIELDS, WEATHER_KINDS, type Weather, type WeatherKind } from "../content/weather.ts";
 
 /** Seconds one spell lasts at normal pace, and how much of it is spent changing from the last one. */
 export const SPELL = 240;
@@ -35,13 +35,7 @@ export function weatherAt(seed: number, clock: number, roughness: number): Weath
 export const inBiome = (w: Weather, biome: BiomeId): Weather => ({ ...w, ...BIOMES[biome].climate(w) });
 
 /** Names what a sky looks like, for the HUD. */
-export function describe(w: Weather): WeatherKind {
-  if (w.bolt > 0.35) return "storm";
-  if (w.ash > 0.3 && w.ash > w.rain) return "ash";
-  if (w.rain > 0.12) return "rain";
-  if (w.fog > 0.45) return "fog";
-  return w.cloud > 0.72 ? "overcast" : w.cloud > 0.3 ? "cloudy" : "clear";
-}
+export const describe = (w: Weather): WeatherKind => LOOKS.find((l) => l.when(w))!.kind;
 
 /** Decides whether lightning hits during one second, and where it lands relative to the viewer. */
 export function strikeAt(seed: number, second: number, rate: number): { angle: number; distance: number } | null {

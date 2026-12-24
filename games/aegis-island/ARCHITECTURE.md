@@ -33,7 +33,7 @@ After any of these, run `pnpm typecheck && pnpm test`. A forgotten step is repor
 | --- | --- | --- |
 | **Species** | A row in `src/content/species/<region>.ts` | Nothing. Variants, field guide, sounds and spawning follow |
 | **Body plan** | `src/render/creatures/plans/<plan>.ts`, and the name in `Plan` (`content/species/types.ts`) | A line in `plans/index.ts` and in `GLOSS` (`creatures/index.ts`). Check its gait in `src/game/wildlife` |
-| **Weather** | A row in `src/content/weather.ts` | Nothing. The forecast and the settings page follow. Seeds then get different weather |
+| **Weather** | A row in `src/content/weather.ts` | A line in `LOOKS`, in the same file, saying when to call the sky that. The forecast and the settings page follow. Seeds then get different weather |
 | **Setting** | A row in the matching file in `src/content/settings/` | Read it in a system's `configure`, or as `game.settings.<id>` |
 | **Weapon** | A row in `src/content/weapons.ts` and a model in `src/render/models/weapons/` | A line in that folder's `index.ts`, ammunition and a place to find it in `content/crates.ts` or a conversation, and a limit in `server/protocol.mjs` |
 | **Machine** | A row at the end of `src/content/enemies.ts` and a model in `src/render/models/enemies/` | A line in that folder's `index.ts`, and a squad (`PURSUIT`, `NEXUS_WAVES`) or a garrison in `src/world/places/` |

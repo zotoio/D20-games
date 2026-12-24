@@ -150,7 +150,7 @@
       pass: true,
       set() {
         space();
-        this.go = curve([[-30, 2.6, 4.6, -62], [18, 1.4, 3.7, 0], [90, 1.5, 1.4, 42], [224, 14, 9, 128]]);
+        this.go = curve([[-30, 2.6, 4.6, -62], [18, 1.4, 3.7, 0], [90, 1.5, 1.4, 42], [224, 19, 7, 92]]);
         this.path = (i) => {
           const pos = this.go(i);
           const d = this.go(i + 1).sub(this.go(i - 1));
@@ -167,6 +167,7 @@
     },
     flyby: {
       pass: true,
+      bloom: 0.3,
       set() {
         space();
         // Metres a second along a line, past the camera at the second beat.
@@ -183,7 +184,7 @@
         const late = t - 2.5 - 3 * Math.exp(-(((t - 56) / 14) ** 2));
         const to = this.path(late).pos;
         const near = Math.exp(-(((t - 54) / 16) ** 2));
-        return { pos: pos.addScaledVector(S.u, jolt(t * 2.4, 3) * 0.05 * near), look: to, up: S.u, fov: curve([[0, 34], [30, 42], [52, 74], [72, 52], [112, 24]])(t), roll: 0.25 * Math.sin((t - 54) / 40) + jolt(t * 2.6, 1) * 0.02 * near };
+        return { pos: pos.addScaledVector(S.u, jolt(t * 2.4, 3) * 0.05 * near), look: to, up: S.u, fov: curve([[0, 13], [26, 22], [44, 58], [54, 80], [72, 52], [112, 24]])(t), roll: 0.25 * Math.sin((t - 54) / 40) + jolt(t * 2.6, 1) * 0.02 * near };
       },
     },
     bank: {
@@ -269,17 +270,17 @@
     },
     window: {
       set() {
-        this.turn = drifting([1, 0.1, -0.68], 10);
-        aboard(0.5, -4.84, -0.12);
+        this.turn = drifting([1, 0.1, -0.2], 12);
+        aboard(0.35, -4.75, 0.25);
       },
       step(i) {
         F.keys();
         G().crew.pitch = lerp(0, 0.06, smooth(i / 112));
-        F.head = { yaw: curve([[0, 0.12], [36, 0.05], [84, -0.5], [112, -0.58]])(i) };
+        F.head = { yaw: curve([[0, 0.3], [30, 0.25], [84, -0.14], [112, -0.22]])(i) };
       },
       cam(t) {
-        const p = curve([[0, -1.0, 1.4, -4.12], [112, -0.92, 1.54, -4.62]])(t);
-        return { pos: ofShip(p.x, p.y, p.z), look: ofShip(1.15, 1.46, curve([[0, -5.0], [112, -5.35]])(t)), up: G().ship.up, fov: curve([[0, 56], [112, 46]])(t), roll: 0, inside: true };
+        const p = curve([[0, -0.95, 1.62, -5.75], [112, -0.78, 1.58, -5.3]])(t);
+        return { pos: ofShip(p.x, p.y, p.z), look: ofShip(1.0, 1.6, curve([[0, -5.2], [112, -5.0]])(t)), up: G().ship.up, fov: curve([[0, 56], [112, 46]])(t), roll: 0, inside: true };
       },
     },
     helm: {
@@ -307,7 +308,7 @@
     // ---- Down -----------------------------------------------------------------
 
     entry: {
-      bloom: 0.5,
+      bloom: 0.25,
       set() {
         time(1100);
         aloft();
@@ -569,9 +570,9 @@
       },
       cam(t) {
         const f = land();
-        const p = curve([[0, -103, -44, 5], [112, -110, -46, 9], [224, -119, -44, 11]])(t);
+        const p = curve([[0, -101, -37, 3.2], [112, -109, -37, 6], [224, -118, -34, 7.5]])(t);
         const to = curve([[0, -104, -16, 2.4], [224, -113, -10, 0.5]])(t);
-        return { pos: f.air(p.x, p.y, p.z), look: f.air(to.x, to.y, to.z), up: f.up, fov: curve([[0, 40], [224, 46]])(t), roll: curve([[0, 0.03], [224, -0.03]])(t) };
+        return { pos: f.air(p.x, p.y, p.z), look: f.air(to.x, to.y, to.z), up: f.up, fov: curve([[0, 38], [224, 44]])(t), roll: curve([[0, 0.03], [224, -0.03]])(t) };
       },
     },
     evening: {
@@ -649,6 +650,7 @@
       },
     },
     turn: {
+      mirror: 1,
       set() {
         night();
         outside(-62 + FAR, 2, -150);
@@ -691,8 +693,10 @@
       },
       cam(t) {
         const f = land();
-        const k = t < 84 ? smooth(t / 84) : 1;
-        return { pos: f.at(lerp(-68.8, -70.6, k) + FAR, lerp(3.1, 1.6, k), lerp(0.4, 0.55, k)), look: f.at(-76.5 + FAR, lerp(0.7, -0.2, k), lerp(0.9, 1.75, k)), up: f.up, fov: lerp(44, 38, k), roll: lerp(0.05, -0.02, k) };
+        // Everything out there stops for the last beat, and only the camera still creeps in.
+        const k = curve([[0, 0], [40, 0.42], [84, 0.94], [112, 1.0]])(t);
+        const near = Math.max(0, t - 70) * 0.006;
+        return { pos: f.at(lerp(-68.8, -70.6, k) - near + FAR, lerp(3.1, 1.6, k), lerp(0.4, 0.55, k)), look: f.at(-76.5 + FAR, lerp(0.7, -0.2, k), lerp(0.9, 1.75, k)), up: f.up, fov: lerp(44, 38, k), roll: lerp(0.05, -0.02, k) };
       },
     },
 
@@ -757,6 +761,7 @@
       },
     },
     above: {
+      exposure: 1.9,
       set() {
         night();
         dash(-70, 5, 80);

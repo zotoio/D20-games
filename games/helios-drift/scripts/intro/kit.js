@@ -230,7 +230,10 @@
     pilot.update = (dt, rig) => {
       walk.call(pilot, dt, rig);
       const { group, rig: body } = pilot;
-      dim(body.head.children[0].geometry, F.helmet);
+      const helmet = body.head.children[0];
+      if (!helmet.visor) face(helmet);
+      helmet.visor();
+      dim(helmet.geometry, F.helmet);
       if (F.hidden) group.visible = false;
       if (F.sitting !== null) {
         const k = F.sitting;
@@ -275,6 +278,100 @@
     mat.trimmed = true;
     mat.fragmentShader = mat.fragmentShader.replaceAll("pow(1.0 - vZ,", "pow(max(1.0 - vZ, 0.0),").replaceAll("(1.0 - vZ);", "max(1.0 - vZ, 0.0);");
     mat.needsUpdate = true;
+  };
+  /**
+   * The helmet is three balls, one through another, and the line where they meet is ragged from close by. This takes the two
+   * inner ones out, and fits a gold visor with a round seal in their place. The lamps of the machines show in the gold.
+   */
+  const face = (mesh) => {
+    const g = mesh.geometry;
+    const { position, pbr, color } = g.attributes;
+    const [A, G3, Mesh] = [position.constructor, Object.getPrototypeOf(g).constructor, Object.getPrototypeOf(mesh).constructor];
+    const inner = (i) => Math.hypot(position.getX(i), position.getY(i) - 0.125, position.getZ(i) + 0.033) < 0.168 && ((pbr.getX(i) < 0.2 && pbr.getZ(i) === 0) || (Math.abs(pbr.getX(i) - 0.6) < 0.01 && Math.abs(position.getX(i)) < 0.1549 && Math.abs(pbr.getY(i) - 0.6) < 0.01 && color.getX(i) < 0.05));
+    const c = v3();
+    for (let i = 0; i < position.count; i += 3) if (inner(i) && inner(i + 1) && inner(i + 2)) for (let j = i; j < i + 3; j++) position.setXYZ(j, 0, 0.13, 0);
+    position.needsUpdate = true;
+    // A place on the helmet, by turn and height, `out` times as far from its middle.
+    const at = (a, r, out) => {
+      const k = r / (Math.abs(Math.cos(a)) ** 2.7 + Math.abs(Math.sin(a)) ** 2.7) ** (1 / 2.7);
+      const [az, el] = [1.12 * k * Math.cos(a), -0.06 + 0.56 * k * Math.sin(a)];
+      return v3(Math.sin(az) * Math.cos(el) * 0.17 * out, 0.13 + Math.sin(el) * 0.18 * out, 0.015 - Math.cos(az) * Math.cos(el) * 0.1785 * out);
+    };
+    const make = (rows, cols, point, tint, finish) => {
+      const [pos, nor] = [[], []];
+      const normal = (u, w) => {
+        const e = 1e-3;
+        const n = point(u + e, w).sub(point(u - e, w)).cross(point(u, w + e).sub(point(u, w - e))).normalize();
+        return n;
+      };
+      const add = (u, w) => {
+        pos.push(...point(u, w).toArray());
+        nor.push(...normal(u, w).toArray());
+      };
+      for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+        const [u0, u1, w0, w1] = [i / cols, (i + 1) / cols, j / rows, (j + 1) / rows];
+        for (const [u, w] of [[u0, w0], [u1, w0], [u1, w1], [u0, w0], [u1, w1], [u0, w1]]) add(u, w);
+      }
+      const n = pos.length / 3;
+      const out = new G3();
+      out.setAttribute("position", new A(new Float32Array(pos), 3));
+      out.setAttribute("normal", new A(new Float32Array(nor), 3));
+      out.setAttribute("color", new A(new Float32Array(Array.from({ length: n }, () => tint).flat()), 3));
+      out.setAttribute("pbr", new A(new Float32Array(Array.from({ length: n }, () => finish).flat()), 3));
+      return out;
+    };
+    const TURN = Math.PI * 2;
+    const gold = make(18, 96, (u, w) => at(u * TURN, 0.02 + w * 0.98, 1.006 + 0.05 * (1 - (0.02 + w * 0.98) ** 2)), [0.62, 0.3, 0.075], [0.1, 0.92, 0]);
+    const seal = make(12, 128, (u, w) => {
+      const p = at(u * TURN, 1, 1.004);
+      const along = at(u * TURN + 0.01, 1, 1.004).sub(at(u * TURN - 0.01, 1, 1.004)).normalize();
+      const off = p.clone().sub(c.set(0, 0.13, 0.015)).normalize();
+      const side = along.clone().cross(off).normalize();
+      return p.addScaledVector(off, Math.sin(w * TURN) * 0.0085).addScaledVector(side, Math.cos(w * TURN) * 0.0115);
+    }, [0.022, 0.024, 0.028], [0.5, 0.3, 0]);
+    const eyes = { value: Array.from({ length: 8 }, () => v3(0, 0, 0)) };
+    const on = { value: 0 };
+    const mirror = (was) => {
+      const skin = was.clone();
+      skin.side = 2;
+      skin.onBeforeCompile = (s, r) => {
+        was.onBeforeCompile.call(was, s, r);
+        Object.assign(s.uniforms, { uBump: { value: 0 }, uEyes: eyes, uEyesOn: on });
+        s.fragmentShader = s.fragmentShader
+          .replace("#include <common>", "#include <common>\nuniform vec3 uEyes[8]; uniform float uEyesOn;")
+          .replace("totalEmissiveRadiance +=", `if (vPbr.y > 0.8) for (int i = 0; i < 8; i++) {
+            vec3 back = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);
+            float a = acos(clamp(dot(back, normalize(uEyes[i] - vWPos)), -1.0, 1.0));
+            totalEmissiveRadiance += uEyesOn * vec3(1.0, 0.05, 0.025) * (7.0 * smoothstep(0.05, 0.032, a) + 0.5 * exp(-a * 9.0));
+          }
+          totalEmissiveRadiance +=`);
+      };
+      skin.customProgramCacheKey = () => `${was.customProgramCacheKey()}-visor`;
+      return skin;
+    };
+    const skins = { in: mirror(stage.lib.suit), out: mirror(stage.lib.prop) };
+    const parts = [gold, seal].map((k) => {
+      const m = new Mesh(k, skins.out);
+      m.receiveShadow = true;
+      mesh.parent.add(m);
+      return m;
+    });
+    mesh.visor = () => {
+      for (const m of parts) m.material = mesh.material === stage.lib.suit ? skins.in : skins.out;
+      const lit = (F.pack ?? []).filter((f) => f.eyes && app.view.foes.bodies.get(f)).slice(0, 4);
+      on.value = F.mirror;
+      for (let i = 0; i < 8; i++) {
+        const f = lit[i >> 1];
+        if (!f) {
+          eyes.value[i].set(0, 1e6, 0);
+          continue;
+        }
+        const { group } = app.view.foes.bodies.get(f).rig;
+        group.updateWorldMatrix(true, false);
+        // Set wider than they are, or a pair would be one spot in a mirror this round.
+        eyes.value[i].set(i & 1 ? 0.62 : -0.62, 1.5, -1).applyMatrix4(group.matrixWorld);
+      }
+    };
   };
   /** Turns the two white lamps on a helmet down. At full they hide the face from a camera in front. */
   const dim = (g, k) => {
@@ -368,6 +465,8 @@
     bloom: 1,
     /** How bright the lamps on the helmet look, of what the game gives them. */
     helmet: 0.25,
+    /** How bright the lamps of the machines are in the visor. */
+    mirror: 0,
     moon: null,
     /** Puts one of the game's machines in the shot, asleep. Its brain is left out: the shot says where it goes. */
     foe(kind, pos, towards) {
@@ -473,7 +572,7 @@
       F.heard.length = 0;
       F.marks = {};
       F.deep = shot.deep ?? true;
-      Object.assign(F, { exposure: shot.exposure ?? 1, bloom: shot.bloom ?? 1, helmet: shot.helmet ?? 0.25, moon: null, tool: false, hidden: false, sitting: null, head: null, reach: shot.reach ?? null, focus: null });
+      Object.assign(F, { exposure: shot.exposure ?? 1, bloom: shot.bloom ?? 1, helmet: shot.helmet ?? 0.25, mirror: shot.mirror ?? 0, moon: null, tool: false, hidden: false, sitting: null, head: null, reach: shot.reach ?? null, focus: null });
       G().sys.enemies.enter();
       G().controls.release();
       app.view.effects.particles.clear?.();
@@ -532,7 +631,7 @@
     };
     const put = program("in vec2 uv; uniform sampler2D t; uniform float w; out vec4 o; void main() { o = vec4(pow(texture(t, uv).rgb, vec3(2.2)) * w, w); }");
     // A little grain at the end, which also hides the steps in a dark sky.
-    const get = program("in vec2 uv; uniform sampler2D t; uniform float s; out vec4 o; float h(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); } void main() { vec3 c = pow(texture(t, uv).rgb, vec3(1.0 / 2.2)); float n = h(gl_FragCoord.xy + s * 17.31) + h(gl_FragCoord.xy + s * 7.77 + 91.7) - 1.0; o = vec4(c + n * 0.0075, 1.0); }");
+    const get = program("in vec2 uv; uniform sampler2D t; uniform float s; out vec4 o; float h(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); } void main() { vec3 c = pow(texture(t, uv).rgb, vec3(1.0 / 2.2)); float n = h(gl_FragCoord.xy + s * 17.31) + h(gl_FragCoord.xy + s * 7.77 + 91.7) - 1.0; o = vec4(c + n * 0.0075 * smoothstep(0.0, 0.03, max(c.r, max(c.g, c.b))), 1.0); }");
     const [picture, sum] = [gl.createTexture(), gl.createTexture()];
     const target = gl.createFramebuffer();
     const buffer = { w: 0, h: 0, data: null };

@@ -1,11 +1,10 @@
 import * as THREE from "three";
 import { clamp, clamp01, wrapAngle } from "@demos/core";
-import { WEAPONS, WEAPON_ORDER } from "../game/defs.ts";
+import { clock, type Settings } from "../content/settings/index.ts";
+import type { RadioLine } from "../content/story/index.ts";
+import { WEAPONS, WEAPON_IDS } from "../content/weapons.ts";
+import { WEATHERS } from "../content/weather.ts";
 import type { Game } from "../game/game.ts";
-import type { Settings } from "../game/settings.ts";
-import { clock } from "../game/settings.ts";
-import type { RadioLine } from "../game/story.ts";
-import { WEATHER_NAMES } from "../world/weather.ts";
 import { el, fit } from "./dom.ts";
 import { drawMinimap, paletteFor } from "./map.ts";
 
@@ -40,7 +39,7 @@ export class Hud {
     this.compass = el("canvas", { class: "compass", "aria-hidden": "true" });
     this.mini = el("canvas", { class: "mini", "aria-hidden": "true" });
     for (let i = 0; i < 5; i++) this.pips.push(el("i"));
-    WEAPON_ORDER.forEach((_, i) => this.slots.push(el("span", { class: "slot" }, String(i + 1))));
+    WEAPON_IDS.forEach((_, i) => this.slots.push(el("span", { class: "slot" }, String(i + 1))));
     for (let i = 0; i < 4; i++) this.marks.push(el("div", { class: "mark" }, el("i"), el("span")));
     this.root = el(
       "div",
@@ -218,15 +217,15 @@ export class Hud {
     this.text("empKey", g.key("emp"));
     const climate = g.stage.climate;
     this.text("clock", clock(Math.floor(g.stage.sky.time * 1440) / 60));
-    this.text("weather", g.stage.under > 0.5 ? "Underground" : WEATHER_NAMES[climate.kind]);
+    this.text("weather", g.stage.under > 0.5 ? "Underground" : WEATHERS[climate.kind].name);
 
     const v = g.riding;
     this.show("arms", !v && p.alive);
     this.show("ride", !!v);
     if (v) {
       this.text("speed", String(Math.round(v.speed * (this.settings.speedUnit === "mph" ? 2.237 : 3.6))));
-      this.text("rideName", v.tune.name);
-      this.css(this.refs.hull!, "hull", "--v", clamp01(v.hp / v.tune.hp).toFixed(3));
+      this.text("rideName", v.def.name);
+      this.css(this.refs.hull!, "hull", "--v", clamp01(v.hp / v.def.hp).toFixed(3));
       this.css(this.refs.boost!, "boost", "--v", v.boost.toFixed(3));
     } else {
       const a = inv.ammo[g.weapons.current];
@@ -235,7 +234,7 @@ export class Hud {
       this.text("gun", WEAPONS[g.weapons.current].name);
       this.refs.mag!.classList.toggle("warn", a.mag <= WEAPONS[g.weapons.current].mag * 0.25);
     }
-    WEAPON_ORDER.forEach((w, i) => {
+    WEAPON_IDS.forEach((w, i) => {
       const s = this.slots[i]!;
       s.classList.toggle("own", inv.weapons.includes(w));
       s.classList.toggle("on", g.weapons.current === w);

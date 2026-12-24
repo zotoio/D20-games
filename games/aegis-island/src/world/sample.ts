@@ -1,5 +1,6 @@
 import { clamp, segDist } from "@demos/core";
-import { BIOMES, CELL, GRID, HALF, ROAD_BIAS, ROAD_SPAN, type BiomeId, type World } from "./types.ts";
+import { BIOME_IDS, type BiomeId } from "../content/biomes.ts";
+import { CELL, GRID, HALF, ROAD_BIAS, ROAD_SPAN, type World } from "./types.ts";
 
 /** Height of the rendered triangle at x,z, so physics and visuals agree exactly at LOD 0. */
 export function terrainHeight(height: Float32Array, x: number, z: number): number {
@@ -35,7 +36,7 @@ function cellIndex(x: number, z: number): number {
 }
 
 export function biomeAt(world: World, x: number, z: number): BiomeId {
-  return BIOMES[world.biome[cellIndex(x, z)]!]!;
+  return BIOME_IDS[world.biome[cellIndex(x, z)]!]!;
 }
 
 /** Signed distance to the nearest road edge in metres. Negative means on the road. Saturates at 24. */

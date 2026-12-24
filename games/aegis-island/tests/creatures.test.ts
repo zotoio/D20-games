@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { SPECIES, SPECIES_BY_ID, activity, breed, speciesOf } from "../src/world/creatures.ts";
-import { BIOMES } from "../src/world/types.ts";
+import { BIOME_IDS } from "../src/content/biomes.ts";
+import { SPECIES, SPECIES_BY_ID, speciesOf } from "../src/content/species/index.ts";
+import { activity, breed } from "../src/world/breeding.ts";
 
 describe("creatures", () => {
   it("gives every biome at least five species, with something out by day and by night", () => {
-    for (const b of BIOMES) {
+    for (const b of BIOME_IDS) {
       const s = speciesOf(b);
       expect(s.length, b).toBeGreaterThanOrEqual(5);
       expect(s.filter((c) => activity(c, 0, 0, true) > 0.5).length, `${b} by day`).toBeGreaterThanOrEqual(3);

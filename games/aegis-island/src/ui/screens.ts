@@ -1,12 +1,13 @@
-import { ITEMS, ITEM_ORDER, MAX_UPGRADE, WEAPONS, WEAPON_ORDER, upgradeCost } from "../game/defs.ts";
+import { ITEMS, ITEM_IDS } from "../content/items.ts";
+import { ACTION_NAMES, keyName, type Action, type KeyMap } from "../content/keys.ts";
+import { clock, type Settings } from "../content/settings/index.ts";
+import { SPECIES } from "../content/species/index.ts";
+import { LOGS } from "../content/story/index.ts";
+import { MAX_UPGRADE, WEAPONS, WEAPON_IDS, upgradeCost } from "../content/weapons.ts";
+import { PHASES, WEATHERS } from "../content/weather.ts";
 import type { Game } from "../game/game.ts";
 import type { Npc } from "../game/npcs.ts";
-import { ACTION_NAMES, keyName, type Action, type KeyMap } from "../game/keys.ts";
 import type { SaveData } from "../game/save.ts";
-import { clock, type Settings } from "../game/settings.ts";
-import { SPECIES } from "../world/creatures.ts";
-import { PHASES, WEATHER_NAMES } from "../world/weather.ts";
-import { LOGS } from "../game/story.ts";
 import { parseSeed } from "../world/worldgen.ts";
 import { el, time } from "./dom.ts";
 
@@ -61,7 +62,7 @@ export function controlsList(s: Settings): HTMLElement {
 function skyPanel(g: Game): HTMLElement {
   const { sky, climate } = g.stage;
   const next = climate.forecast();
-  const soon = next ? `${WEATHER_NAMES[next.kind]} ${next.seconds < 75 ? "within a minute" : `in about ${Math.round(next.seconds / 60)} minutes`}` : "Settled";
+  const soon = next ? `${WEATHERS[next.kind].name} ${next.seconds < 75 ? "within a minute" : `in about ${Math.round(next.seconds / 60)} minutes`}` : "Settled";
   const out = el("b", {}, clock(sky.time * 24));
   const input = el("input", { type: "range", id: "hour", min: "0", max: "23.75", step: "0.25", "aria-label": "Time of day", on: { input: () => {
     sky.time = Number(input.value) / 24;
@@ -71,7 +72,7 @@ function skyPanel(g: Game): HTMLElement {
   return el(
     "div",
     { class: "sky-panel" },
-    el("dl", { class: "controls" }, el("dt", {}, `Day ${sky.day + 1}`), el("dd", {}, out), el("dt", {}, "Weather"), el("dd", {}, WEATHER_NAMES[climate.kind]), el("dt", {}, "Forecast"), el("dd", {}, soon), el("dt", {}, "Moon"), el("dd", {}, PHASES[Math.round(sky.phase * 8) % 8]!)),
+    el("dl", { class: "controls" }, el("dt", {}, `Day ${sky.day + 1}`), el("dd", {}, out), el("dt", {}, "Weather"), el("dd", {}, WEATHERS[climate.kind].name), el("dt", {}, "Forecast"), el("dd", {}, soon), el("dt", {}, "Moon"), el("dd", {}, PHASES[Math.round(sky.phase * 8) % 8]!)),
     g.net ? null : el("label", { for: "hour" }, "Move the clock"),
     g.net ? null : input,
   );
@@ -200,10 +201,10 @@ export function pauseScreen(a: Actions, g: Game): HTMLElement {
 
 export function inventoryScreen(a: Actions, g: Game, redraw: () => void): HTMLElement {
   const inv = g.inventory;
-  const weapons = WEAPON_ORDER.map((w) => {
+  const weapons = WEAPON_IDS.map((w) => {
     const d = WEAPONS[w];
     const own = inv.weapons.includes(w);
-    if (!own) return el("li", { class: "gunrow none" }, el("div", { class: "who" }, el("b", {}, d.name), el("small", {}, { rifle: "", scatter: "In the camp crates", rail: "Sable trades for it at the Slag Gate", arc: "Rourke has one, on the city edge" }[w])));
+    if (!own) return el("li", { class: "gunrow none" }, el("div", { class: "who" }, el("b", {}, d.name), el("small", {}, d.hint)));
     const lv = inv.upgrades[w];
     const cost = upgradeCost(lv);
     const held = g.weapons.current === w;
@@ -220,7 +221,7 @@ export function inventoryScreen(a: Actions, g: Game, redraw: () => void): HTMLEl
       ),
     );
   });
-  const items = ITEM_ORDER.map((id) => {
+  const items = ITEM_IDS.map((id) => {
     const it = ITEMS[id];
     const n = inv.items[id];
     return el(

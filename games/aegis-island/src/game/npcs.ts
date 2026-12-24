@@ -1,9 +1,9 @@
 import type * as THREE from "three";
 import { dampAngle, wrapAngle } from "@demos/core";
+import { NPCS, type NpcDef } from "../content/story/index.ts";
 import type { Stage } from "../render/stage.ts";
 import type { NpcSite } from "../world/types.ts";
 import { HumanView, disposeTag, nameTag } from "./human.ts";
-import { NPCS, type NpcDef } from "./story.ts";
 
 /** Someone to talk to. They stand their ground, idle, and look at you when you come close. */
 export class Npc {

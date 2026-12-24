@@ -1,30 +1,41 @@
 import * as THREE from "three";
 import { FixedLoop, clamp, clamp01, damp, dampAngle, lerp, wrapAngle } from "@demos/core";
 import type { Audio } from "../audio/audio.ts";
+import { BIOMES, type BiomeId } from "../content/biomes.ts";
+import type { EnemyKind } from "../content/enemies.ts";
+import { ITEMS, type ItemId } from "../content/items.ts";
+import { keyFor } from "../content/keys.ts";
+import { RELAYS, RELAY_IDS, type RelayId } from "../content/relays.ts";
+import type { Settings } from "../content/settings/index.ts";
+import { SPECIES, SPECIES_BY_ID } from "../content/species/index.ts";
+import { LOGS, RADIO, RELAY_RADIO, type DialogueOption, type RadioLine } from "../content/story/index.ts";
+import { MAX_UPGRADE, WEAPONS, WEAPON_IDS, upgradeCost, type DamageKind, type WeaponId } from "../content/weapons.ts";
 import type { NetClient, Welcome } from "../net/client.ts";
 import { shared } from "../render/materials.ts";
 import { sharedTime } from "../render/sky.ts";
 import type { Stage } from "../render/stage.ts";
-import { SPECIES, SPECIES_BY_ID } from "../world/creatures.ts";
 import { biomeAt, terrainHeight, terrainNormal } from "../world/sample.ts";
-import { HALF, SEA_LEVEL, type BiomeId, type EnemyKind, type Landmark } from "../world/types.ts";
+import { HALF, SEA_LEVEL, type Landmark } from "../world/types.ts";
 import { carry, traction, visibility } from "../world/weather.ts";
 import { Bot, type BotEvents } from "./bots.ts";
 import { Combat, type P3, type Target } from "./combat.ts";
-import { BIOME_NAMES, ITEMS, MAX_UPGRADE, RELAYS, RELAY_NAMES, WEAPONS, WEAPON_ORDER, upgradeCost, type DamageKind, type ItemId, type RelayId, type WeaponId } from "./defs.ts";
-import { AttackTokens, Enemy, type EnemyEvents } from "./enemies.ts";
+import { Enemy, type EnemyEvents } from "./enemies/enemy.ts";
+import { AttackTokens } from "./enemies/tokens.ts";
 import type { Input } from "./input.ts";
-import { keyFor } from "./keys.ts";
 import { Netplay } from "./netplay.ts";
 import { Npc } from "./npcs.ts";
 import { Player } from "./player.ts";
-import { Canister, Crate, Pickup, RelayProp, TerminalProp, rollCrate, type Loot } from "./props.ts";
+import { rollCrate, type Loot } from "./loot.ts";
+import { Canister } from "./props/canister.ts";
+import { Crate } from "./props/crate.ts";
+import { Pickup } from "./props/pickup.ts";
+import { RelayProp } from "./props/relay.ts";
+import { TerminalProp } from "./props/terminal.ts";
 import { newInventory, type Inventory, type SaveData } from "./save.ts";
-import type { Settings } from "./settings.ts";
-import { LOGS, RADIO, RELAY_RADIO, type DialogueOption, type RadioLine } from "./story.ts";
-import { Vehicle, type DriveInput } from "./vehicles.ts";
+import { Vehicle, type DriveInput } from "./vehicles/vehicle.ts";
 import { WeaponView } from "./weapons.ts";
-import { Wildlife, type Creature } from "./wildlife.ts";
+import type { Creature } from "./wildlife/creature.ts";
+import { Wildlife } from "./wildlife/wildlife.ts";
 
 export type Mode = "story" | "skirmish";
 
@@ -403,7 +414,7 @@ export class Game {
     if (this.story.relays.has(id)) return;
     const r = this.relays.find((q) => q.id === id)!;
     if (id === "nexus") {
-      for (const k of RELAYS) this.story.relays.add(k);
+      for (const k of RELAY_IDS) this.story.relays.add(k);
       for (const q of this.relays) q.sever();
       this.finish();
       return;
@@ -413,7 +424,7 @@ export class Game {
     this.stage.fx.explosion({ x: r.site.x, y: r.site.y + 3, z: r.site.z }, 9, "emp");
     this.audio.play("relay-down", null);
     this.shake(0.5);
-    this.events.banner(`${RELAY_NAMES[id]} severed`, by ? `Cut by ${by}` : `${this.story.relays.size} of 4 relays down`);
+    this.events.banner(`${RELAYS[id].name} severed`, by ? `Cut by ${by}` : `${this.story.relays.size} of 4 relays down`);
     this.events.radio(RELAY_RADIO[id]);
     if (this.story.relays.size === 3) this.events.radio(RADIO.threeDown);
     this.story.alert = Math.max(this.story.alert, this.story.relays.size + 0.4);
@@ -463,13 +474,13 @@ export class Game {
     }
     const open = this.relays.filter((r) => r.id !== "nexus" && !r.severed);
     const near = open.reduce((a, b) => (this.flat(a.site) < this.flat(b.site) ? a : b));
-    for (const r of open) if (r !== near) at(r.panel, RELAY_NAMES[r.id], false);
+    for (const r of open) if (r !== near) at(r.panel, RELAYS[r.id].name, false);
     if (near.id === "caves" && this.inventory.items.keycard === 0) {
       at(this.npcs.find((n) => n.id === "wick")!, "Wick", true);
       return { title: "Get into Vault Kestrel", detail: "The relay cage takes a keycard. Wick has one.", marks };
     }
-    at(near.panel, RELAY_NAMES[near.id], true);
-    return { title: `Sever the ${RELAY_NAMES[near.id]}`, detail: `${s.relays.size} of 3 outer relays down`, marks };
+    at(near.panel, RELAYS[near.id].name, true);
+    return { title: `Sever the ${RELAYS[near.id].name}`, detail: `${s.relays.size} of 3 outer relays down`, marks };
   }
 
   // ---- Inventory ---------------------------------------------------------
@@ -483,7 +494,7 @@ export class Game {
         return;
       }
       inv.weapons.push(l.id);
-      inv.weapons.sort((a, b) => WEAPON_ORDER.indexOf(a) - WEAPON_ORDER.indexOf(b));
+      inv.weapons.sort((a, b) => WEAPON_IDS.indexOf(a) - WEAPON_IDS.indexOf(b));
       this.weapons.equip(l.id);
       this.events.toast(`${WEAPONS[l.id].name} acquired`, "loot");
       return;
@@ -517,7 +528,7 @@ export class Game {
       this.audio.play("med", null);
     } else if (id === "cell") {
       const v = this.riding;
-      if (v && v.hp < v.tune.hp) v.hp = Math.min(v.tune.hp, v.hp + v.tune.hp * 0.6);
+      if (v && v.hp < v.def.hp) v.hp = Math.min(v.def.hp, v.hp + v.def.hp * 0.6);
       else if (p.shield < p.maxShield) p.shield = p.maxShield;
       else {
         this.events.toast("Shield is already full");
@@ -618,7 +629,7 @@ export class Game {
       if (this.story.kills === 1 && this.mode === "story") this.events.radio(RADIO.firstBlood);
     }
     const drop = (l: Loot) => this.pickups.push(new Pickup(l, e.x + (Math.random() - 0.5) * 1.6, e.y + 0.8, e.z + (Math.random() - 0.5) * 1.6, this.stage));
-    if (Math.random() < e.def.shards * this.settings.itemDrops) drop({ kind: "item", id: "shard", n: e.type === "mech" ? 2 : 1 });
+    if (Math.random() < e.def.drops.shardChance * this.settings.itemDrops) drop({ kind: "item", id: "shard", n: e.type === "mech" ? 2 : 1 });
     if (Math.random() < 0.42 * this.settings.ammoDrops) {
       const w = this.inventory.weapons[Math.floor(Math.random() * this.inventory.weapons.length)]!;
       drop({ kind: "ammo", id: w, n: Math.max(2, Math.round(WEAPONS[w].mag * 0.7)) });
@@ -794,7 +805,7 @@ export class Game {
   private findPrompt(): Prompt | null {
     const p = this.player;
     const key = this.key("interact");
-    if (this.riding) return this.riding.speed < 9 ? { key, text: `Leave ${this.riding.tune.name}`, use: () => this.leaveVehicle() } : null;
+    if (this.riding) return this.riding.speed < 9 ? { key, text: `Leave ${this.riding.def.name}`, use: () => this.leaveVehicle() } : null;
     const look = { x: -Math.sin(p.yaw), z: -Math.cos(p.yaw) };
     let best: Prompt | null = null;
     let score = 1e9;
@@ -821,10 +832,10 @@ export class Game {
       offer(q.x, q.y, q.z, 3, () => {
         if (r.id === "caves" && this.inventory.items.keycard === 0) return { key: "", text: "Cage locked. Needs the Kestrel keycard", use: () => this.audio.play("denied", null) };
         if (r.id === "nexus" && this.story.relays.size < 3) return { key: "", text: `Locked until ${3 - this.story.relays.size} more relay${this.story.relays.size === 2 ? " is" : "s are"} severed`, use: () => this.audio.play("denied", null) };
-        return { key, text: `Hack the ${RELAY_NAMES[r.id]}`, use: () => this.events.hack(r) };
+        return { key, text: `Hack the ${RELAYS[r.id].name}`, use: () => this.events.hack(r) };
       });
     }
-    for (const v of this.vehicles) if (v.alive && !v.driver && !v.remote) offer(v.x, v.y, v.z, 4.2, () => ({ key, text: `Drive ${v.tune.name}`, use: () => this.enterVehicle(v) }));
+    for (const v of this.vehicles) if (v.alive && !v.driver && !v.remote) offer(v.x, v.y, v.z, 4.2, () => ({ key, text: `Drive ${v.def.name}`, use: () => this.enterVehicle(v) }));
     return best;
   }
 
@@ -1081,7 +1092,7 @@ export class Game {
     if (now !== this.biome && this.biomeFor >= (this.biome ? 1.5 : 0)) {
       this.biome = now;
       const sub = { city: "AEGIS holds every street", volcano: "Watch the bright cracks", rainforest: "They hunt by sound here", caves: `Press ${this.key("lights")} for light`, coast: "Resistance ground" }[now];
-      this.events.banner(BIOME_NAMES[now], sub);
+      this.events.banner(BIOMES[now].name, sub);
     }
     let n = 0;
     const count = (e: Enemy) => {
@@ -1122,7 +1133,7 @@ export class Game {
     if (i.take("emp")) this.useItem("emp");
     if (this.riding) return;
     if (i.take("reload")) this.weapons.reload();
-    WEAPON_ORDER.forEach((w, k) => {
+    WEAPON_IDS.forEach((w, k) => {
       if (i.take(`w${k + 1}` as "w1")) this.weapons.equip(w);
     });
     const wheel = i.takeWheel();
@@ -1221,7 +1232,7 @@ export class Game {
     let roll = 0;
     if (v) {
       const base = v.rig.root.position;
-      const boost = clamp01(v.speed / v.tune.boostTop);
+      const boost = clamp01(v.speed / v.def.boostTop);
       fov += (boost * 12 + (v.boosting ? 5 : 0)) * this.settings.fovKick;
       if (this.cockpit) {
         const s = v.type === "rover" ? new THREE.Vector3(-0.34, 1.62, -0.05) : new THREE.Vector3(0, 1.2, 0.25);
@@ -1315,7 +1326,7 @@ export class Game {
       lava: clamp01(1 - (Math.hypot(this.player.x - vol.x, this.player.z - vol.z) - vol.rim * 0.5) / 160),
       won: this.won,
       low: this.player.alive && this.player.hp < 30,
-      engine: v ? { kind: v.type, rpm: clamp01(Math.abs(v.forwardSpeed) / v.tune.boostTop), load: Math.abs(v.throttle), boost: v.boosting, slip: v.type === "rover" ? clamp01((v.slip - 3) / 6) : 0, x: v.x, y: v.y, z: v.z, mine: v === this.riding } : null,
+      engine: v ? { kind: v.type, rpm: clamp01(Math.abs(v.forwardSpeed) / v.def.boostTop), load: Math.abs(v.throttle), boost: v.boosting, slip: v.type === "rover" ? clamp01((v.slip - 3) / 6) : 0, x: v.x, y: v.y, z: v.z, mine: v === this.riding } : null,
     });
   }
 

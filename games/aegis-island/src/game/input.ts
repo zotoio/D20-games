@@ -1,5 +1,5 @@
-import { ACTIONS, type Action } from "./keys.ts";
-import type { Settings } from "./settings.ts";
+import { ACTIONS, type Action } from "../content/keys.ts";
+import type { Settings } from "../content/settings/index.ts";
 
 export type { Action };
 

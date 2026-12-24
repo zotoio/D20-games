@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { caveSample, terrainHeight } from "../src/world/sample.ts";
-import { generateWorld, parseSeed } from "../src/world/worldgen.ts";
 import type { World } from "../src/world/types.ts";
+import { generateWorld, parseSeed } from "../src/world/worldgen.ts";
 
 let world: World;
 beforeAll(async () => {

@@ -1,9 +1,9 @@
 import type { App } from "../app.ts";
+import { BIOME_IDS, type BiomeId } from "../content/biomes.ts";
+import { SETTING_IDS, defOf, type Settings } from "../content/settings/index.ts";
+import { SPECIES_BY_ID, speciesOf } from "../content/species/index.ts";
 import type { Action } from "../game/input.ts";
 import type { SaveData } from "../game/save.ts";
-import { SETTING_IDS, defOf, type Settings } from "../game/settings.ts";
-import { SPECIES_BY_ID, speciesOf } from "../world/creatures.ts";
-import { BIOMES, type BiomeId } from "../world/types.ts";
 
 /** Automation surface for scripts/qa.mjs. Loaded only in development or with ?qa=1. */
 export function installHooks(app: App): void {
@@ -40,7 +40,7 @@ export function installHooks(app: App): void {
       const d = defOf(id);
       return { id, def: d.def, values: d.kind === "range" ? [d.min, d.max] : d.kind === "toggle" ? [!d.def] : d.options.map((o) => o[0]) };
     }),
-    speciesIds: Object.fromEntries(BIOMES.map((b) => [b, speciesOf(b).map((s) => s.id)])) as Record<BiomeId, string[]>,
+    speciesIds: Object.fromEntries(BIOME_IDS.map((b) => [b, speciesOf(b).map((s) => s.id)])) as Record<BiomeId, string[]>,
     /** A field guide portrait as a data URL. */
     portrait: (species: string, variant: number, w = 300, h = 200) => {
       const g = game();

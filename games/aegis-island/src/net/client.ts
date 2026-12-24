@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PROTOCOL, WS_PATH, RELAY_IDS } from "../../server/protocol.mjs";
+import { PROTOCOL, RELAY_IDS, WS_PATH } from "../../server/protocol.mjs";
 
 const n = z.number().finite();
 const v3 = z.tuple([n, n, n]);

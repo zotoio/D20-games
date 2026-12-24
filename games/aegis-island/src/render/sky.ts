@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { SunLight } from "three/addons/lights/SunLight.js";
 import { clamp01, lerp, smoothstep } from "@demos/core";
-import { moonLit, type Weather } from "../world/weather.ts";
+import type { Weather } from "../content/weather.ts";
+import { moonLit } from "../world/weather.ts";
 import { shared } from "./materials.ts";
 
 const TMP = new THREE.Color();

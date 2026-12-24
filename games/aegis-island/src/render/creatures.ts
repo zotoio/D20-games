@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import type { Genome, Pattern, Plan } from "../world/creatures.ts";
+import type { Pattern, Plan } from "../content/species/index.ts";
+import type { Genome } from "../world/breeding.ts";
 import { grow, type Carcass } from "./flesh.ts";
 import { patch, shared, type MaterialLibrary } from "./materials.ts";
 

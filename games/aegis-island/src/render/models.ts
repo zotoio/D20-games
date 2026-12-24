@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import type { EnemyKind, VehicleKind } from "../world/types.ts";
+import type { EnemyKind } from "../content/enemies.ts";
+import type { VehicleKind } from "../content/vehicles.ts";
 import { Kit } from "./kit.ts";
 import type { MaterialLibrary } from "./materials.ts";
 import { PAL } from "./palette.ts";

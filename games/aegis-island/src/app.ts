@@ -1,12 +1,13 @@
 import * as THREE from "three";
 import { Audio } from "./audio/audio.ts";
+import { RELAYS } from "./content/relays.ts";
+import type { Settings } from "./content/settings/index.ts";
 import { Game, type GameEvents, type Mode } from "./game/game.ts";
 import { Input, type Action } from "./game/input.ts";
 import type { Npc } from "./game/npcs.ts";
-import type { RelayProp } from "./game/props.ts";
+import type { RelayProp } from "./game/props/relay.ts";
 import { MAX_IMPORT_BYTES, parseSave, readSave, writeSave, type SaveData } from "./game/save.ts";
-import { effective, parseSettings, readSettings, writeSettings, SETTINGS_KEY, type Settings } from "./game/settings.ts";
-import { RELAY_NAMES } from "./game/defs.ts";
+import { SETTINGS_KEY, effective, parseSettings, readSettings, writeSettings } from "./game/settings.ts";
 import { NetClient, type ServerMessage, type Welcome } from "./net/client.ts";
 import { Stage } from "./render/stage.ts";
 import { download, el } from "./ui/dom.ts";
@@ -356,7 +357,7 @@ export class App implements Actions {
 
   private startHack(r: RelayProp): void {
     const g = this.game!;
-    const panel = new HackPanel(`Breach the ${RELAY_NAMES[r.id]}`, g.story.relays.size, { speed: g.settings.hackSpeed, tries: g.settings.hackTries, keys: [g.key("interact"), g.key("pause")] }, (n) => this.audio.play(n, null), (ok) => {
+    const panel = new HackPanel(`Breach the ${RELAYS[r.id].name}`, g.story.relays.size, { speed: g.settings.hackSpeed, tries: g.settings.hackTries, keys: [g.key("interact"), g.key("pause")] }, (n) => this.audio.play(n, null), (ok) => {
       if (this.screen !== "hack") return;
       this.resume();
       g.hacked(r, ok);

@@ -1,6 +1,8 @@
+import { ACTIONS, ACTION_NAMES, isBindable, keyName, type Action } from "../content/keys.ts";
+import { ROOM_TABS, SETTING_IDS, TABS, defOf, type SettingId, type Settings, type TabId } from "../content/settings/index.ts";
+import { PRESETS } from "../content/settings/presets.ts";
 import type { Input } from "../game/input.ts";
-import { ACTIONS, ACTION_NAMES, isBindable, keyName, type Action } from "../game/keys.ts";
-import { PRESETS, ROOM_TABS, SETTING_IDS, TABS, applyPreset, bindKey, defOf, defaultSettings, matchPreset, resetTab, type SettingId, type Settings, type TabId } from "../game/settings.ts";
+import { applyPreset, bindKey, defaultSettings, matchPreset, resetTab } from "../game/settings.ts";
 import { el } from "./dom.ts";
 import { button, type Actions } from "./screens.ts";
 

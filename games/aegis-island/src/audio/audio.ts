@@ -1,11 +1,12 @@
 import { clamp, clamp01, damp } from "@demos/core";
-import type { BiomeId } from "../world/types.ts";
-import type { Settings } from "../game/settings.ts";
+import { BIOMES, type BiomeId } from "../content/biomes.ts";
+import type { Settings } from "../content/settings/index.ts";
+import { VEHICLES, type VehicleKind } from "../content/vehicles.ts";
 import { Score } from "./score.ts";
 import { RATE, SOUNDS, renderBed, type Bed } from "./synth.ts";
 
 export interface EngineState {
-  kind: "rover" | "skiff";
+  kind: VehicleKind;
   rpm: number;
   load: number;
   boost: boolean;
@@ -217,13 +218,14 @@ export class Audio {
     if (!ctx || ctx.state !== "running") return;
     const t = ctx.currentTime;
     const out = 1 - s.under;
+    const here = BIOMES[s.biome].sound;
     const level: Record<Bed, number> = {
-      wind: out * (s.biome === "volcano" ? 0.55 : s.biome === "coast" ? 0.4 : 0.2) * (0.45 + s.wind * 0.55),
+      wind: out * here.wind * (0.45 + s.wind * 0.55),
       rain: Math.max(out * Math.min(1.2, s.rain) ** 0.7 * 0.75, s.under > 0.05 && s.under < 0.95 ? s.rain * 0.12 : 0),
-      night: out * s.night * (1 - Math.min(1, s.rain * 1.6)) * (s.biome === "rainforest" ? 0.6 : s.biome === "coast" ? 0.34 : s.biome === "volcano" ? 0.06 : 0.16),
+      night: out * s.night * (1 - Math.min(1, s.rain * 1.6)) * here.night,
       sea: out * s.sea * 0.5,
-      jungle: out * (1 - s.night * 0.55) * (s.biome === "rainforest" ? 0.9 : s.biome === "coast" ? 0.12 : 0),
-      city: out * (s.biome === "city" && !s.won ? 0.28 : 0),
+      jungle: out * (1 - s.night * 0.55) * here.jungle,
+      city: out * (s.won ? 0 : here.city),
       lava: Math.max(out * s.lava, s.under * 0.12) * 0.9,
       cave: s.under * 0.8,
     };
@@ -246,17 +248,18 @@ export class Audio {
     }
     const d = e.mine ? 0 : Math.hypot(e.x - this.ear.x, e.y - this.ear.y, e.z - this.ear.z);
     this.rpm = damp(this.rpm, clamp01(e.rpm + e.load * 0.16), 5, dt);
-    // Rover: revs climb and drop back through gears. Skiff: one long turbine sweep.
-    const gears = this.rpm * 4;
-    const inGear = e.kind === "rover" ? 0.35 + (gears - Math.floor(Math.min(3.99, gears))) * 0.45 + this.rpm * 0.35 : this.rpm;
-    const base = e.kind === "rover" ? 34 + inGear * 74 : 62 + this.rpm * 120;
+    const eng = VEHICLES[e.kind].engine;
+    // With gears, revs climb and drop back at each one. Without, it is a single turbine sweep.
+    const gears = this.rpm * eng.gears;
+    const inGear = eng.gears ? 0.35 + (gears - Math.floor(Math.min(eng.gears - 0.01, gears))) * 0.45 + this.rpm * 0.35 : this.rpm;
+    const base = eng.note[0] + inGear * eng.note[1];
     g.osc.frequency.setTargetAtTime(base, t, 0.05);
     g.sub.frequency.setTargetAtTime(base / 2, t, 0.05);
-    g.whine.frequency.setTargetAtTime(e.kind === "rover" ? 420 + this.rpm * 700 : 380 + this.rpm * 1500 + (e.boost ? 240 : 0), t, 0.08);
-    g.whineGain.gain.setTargetAtTime(e.kind === "rover" ? 0.03 + (e.boost ? 0.09 : 0) : 0.2, t, 0.1);
+    g.whine.frequency.setTargetAtTime(eng.whine[0] + this.rpm * eng.whine[1] + (e.boost ? eng.whineBoost : 0), t, 0.08);
+    g.whineGain.gain.setTargetAtTime(eng.whineLevel + (e.boost ? eng.whineLevelBoost : 0), t, 0.1);
     g.lp.frequency.setTargetAtTime(220 + inGear * 900 + e.load * 500, t, 0.06);
     g.skid.gain.setTargetAtTime(e.slip * 0.7, t, 0.05);
-    g.out.gain.setTargetAtTime(((0.13 + e.load * 0.07 + this.rpm * 0.06) * (e.kind === "skiff" ? 0.75 : 1)) / (1 + d * 0.08), t, 0.08);
+    g.out.gain.setTargetAtTime(((0.13 + e.load * 0.07 + this.rpm * 0.06) * eng.volume) / (1 + d * 0.08), t, 0.08);
   }
 
   /** Title screen: just the sea and the slow score. */

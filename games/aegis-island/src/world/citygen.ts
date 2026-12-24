@@ -244,6 +244,6 @@ function relayPlaza(world: World, b: BoxBuilder, u: number, v: number): void {
     b.add("concrete", u + su * 13.5, 0, v + sv * 3, 1, 1.15, 5, 0xb9b6ae);
   }
   const p = b.at(u, v);
-  world.relays.push({ id: "city", name: "Citadel Relay", x: p.x, y: world.city.y + 1, z: p.z, yaw: world.city.yaw });
+  world.relays.push({ id: "city", x: p.x, y: world.city.y + 1, z: p.z, yaw: world.city.yaw });
   world.lights.push({ x: p.x, y: world.city.y + 6, z: p.z, color: 0xff5a36, intensity: 160, range: 30 });
 }

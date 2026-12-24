@@ -1,7 +1,8 @@
 import { SeededRng, clamp01, hash2, smoothstep } from "@demos/core";
+import type { EnemyKind } from "../content/enemies.ts";
 import { BoxBuilder } from "./citygen.ts";
 import { caveSample, roadDistance, terrainHeight, terrainNormal, touchesRoad } from "./sample.ts";
-import { CELL, GRID, HALF, LAVA_LEVEL, type EnemyKind, type World } from "./types.ts";
+import { CELL, GRID, HALF, LAVA_LEVEL, type World } from "./types.ts";
 
 interface Sites {
   camp: { x: number; z: number };
@@ -153,7 +154,7 @@ export function populate(world: World, rng: SeededRng, sites: Sites): void {
       b.add("stone", u, -1, 0, 1.1, top + 1, 4.2, 0xa8a792);
     }
     const p = b.at(pyr, 0);
-    world.relays.push({ id: "rainforest", name: "Canopy Relay", x: p.x, y: topY, z: p.z, yaw });
+    world.relays.push({ id: "rainforest", x: p.x, y: topY, z: p.z, yaw });
     world.lights.push({ x: p.x, y: topY + 4, z: p.z, color: 0xff5a36, intensity: 130, range: 28 });
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2 + rng.range(-0.1, 0.1);
@@ -234,7 +235,7 @@ export function populate(world: World, rng: SeededRng, sites: Sites): void {
       v.add(i % 3 === 0 ? "glow" : "glowCool", Math.cos(a) * (r - 0.57), 0.5, Math.sin(a) * (r - 0.57), 0.05, 2, 0.12, 0xffffff, false, -a);
     }
     v.add("dark", 0, -0.2, 0, 7, 0.6, 7, 0x4a4e54);
-    world.relays.push({ id: "caves", name: "Vault Relay", x: vault!.x, y: vault!.floor + 0.4, z: vault!.z, yaw: 0 });
+    world.relays.push({ id: "caves", x: vault!.x, y: vault!.floor + 0.4, z: vault!.z, yaw: 0 });
     world.lights.push({ x: vault!.x, y: vault!.floor + 5, z: vault!.z, color: 0xff5a36, intensity: 150, range: 26 });
     garrison("vault", vault!.x, vault!.z, vault!.floor, 13, ["mech", "drone", "drone"]);
     garrison("crystal-hall", crystal!.x, crystal!.z, crystal!.floor, 20, ["stalker", "stalker", "drone"]);
@@ -314,7 +315,7 @@ export function populate(world: World, rng: SeededRng, sites: Sites): void {
       b.add("concrete", Math.cos(a) * 12, -0.2, Math.sin(a) * 12, 0.9, 1.4, 3.6, 0x8f8f8b, true, -a);
     }
     b.add("dark", 0, -0.2, 0, 9, 0.6, 9, 0x4a4e54);
-    world.relays.push({ id: "nexus", name: "Geothermal Nexus", x: volcano.x, y: y + 0.4, z: volcano.z, yaw: 0 });
+    world.relays.push({ id: "nexus", x: volcano.x, y: y + 0.4, z: volcano.z, yaw: 0 });
     world.lights.push({ x: volcano.x, y: y + 8, z: volcano.z, color: 0xff4b2b, intensity: 300, range: 46 });
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2 + 0.4;

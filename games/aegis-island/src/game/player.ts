@@ -1,10 +1,10 @@
 import { clamp, clamp01, damp, lerp } from "@demos/core";
+import type { Settings } from "../content/settings/index.ts";
+import type { DamageKind } from "../content/weapons.ts";
 import type { CollisionWorld } from "../world/collision.ts";
 import { terrainNormal } from "../world/sample.ts";
 import { CELL, GRID, HALF, LAVA_LEVEL, SEA_LEVEL, type World } from "../world/types.ts";
-import type { DamageKind } from "./defs.ts";
 import type { P3, Target } from "./combat.ts";
-import type { Settings } from "./settings.ts";
 
 export interface MoveInput {
   x: number;

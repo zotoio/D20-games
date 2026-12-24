@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CLIMATE, Climate, SPELL, WEATHER_KINDS, carry, describe as nameOf, inBiome, kindAt, moonLit, traction, visibility, weatherAt } from "../src/world/weather.ts";
+import { WEATHER_KINDS } from "../src/content/weather.ts";
+import { Climate, DEFAULT_CLIMATE, SPELL, carry, describe as nameOf, inBiome, kindAt, moonLit, traction, visibility, weatherAt } from "../src/world/weather.ts";
 
 describe("weather", () => {
   it("repeats for the same seed and clock, and differs between islands", () => {

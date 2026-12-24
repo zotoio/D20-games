@@ -1,20 +1,13 @@
 import { clamp01 } from "@demos/core";
-import type { BiomeId } from "../world/types.ts";
+import { BIOMES, type BiomeId } from "../content/biomes.ts";
 
 const BPM = 92;
 const BEAT = 60 / BPM;
 const STEP = BEAT / 4;
 const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
 
-/** Two-chord-per-place harmony. Roots are MIDI notes, all over a D centre so crossfades stay in key. */
-const CHORDS: Record<BiomeId | "won", readonly (readonly number[])[]> = {
-  coast: [[50, 57, 62, 65], [46, 58, 62, 65], [53, 57, 60, 65], [48, 55, 60, 64]],
-  rainforest: [[50, 57, 60, 65], [55, 58, 62, 65], [50, 57, 60, 65], [48, 58, 62, 67]],
-  city: [[50, 56, 62, 65], [49, 56, 61, 64], [50, 56, 62, 65], [46, 53, 61, 65]],
-  volcano: [[38, 50, 57, 58], [39, 51, 58, 62], [38, 50, 57, 58], [36, 48, 55, 58]],
-  caves: [[50, 57, 64, 69], [47, 57, 62, 66], [50, 57, 64, 69], [45, 57, 60, 64]],
-  won: [[50, 57, 62, 66], [55, 59, 62, 66], [47, 54, 62, 66], [57, 61, 64, 69]],
-};
+/** Major, for an island at peace. The rest of the harmony lives with each biome. */
+const WON: readonly (readonly number[])[] = [[50, 57, 62, 66], [55, 59, 62, 66], [47, 54, 62, 66], [57, 61, 64, 69]];
 const RIFF = [0, 0, 12, 0, 0, 10, 0, 12, 0, 0, 12, 0, 13, 12, 10, 0];
 
 export interface ScoreState {
@@ -79,7 +72,7 @@ export class Score {
 
   private play(step: number, t: number): void {
     const bar = Math.floor(step / 16);
-    const set = CHORDS[this.state.won ? "won" : this.state.biome];
+    const set = this.state.won ? WON : BIOMES[this.state.biome].sound.chords;
     const chord = set[Math.floor(bar / 2) % set.length]!;
     const s = step % 16;
     if (step % 32 === 0) for (const [i, m] of chord.entries()) this.pad(m, t, BEAT * 8, i === 0 ? 0.13 : 0.075);

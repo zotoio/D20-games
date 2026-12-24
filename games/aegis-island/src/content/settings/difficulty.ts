@@ -1,0 +1,53 @@
+import { choice, mins, orOff, put, range, secs, times, toggle, whole } from "./kinds.ts";
+
+export const DIFFICULTY = {
+  ...put("difficulty", "AEGIS machines", {
+    enemyHealth: range("Machine health", 1, 0.3, 3, 0.1, times),
+    enemyDamage: range("Machine damage", 1, 0, 3, 0.1, orOff(times)),
+    enemySpeed: range("Machine speed", 1, 0.6, 1.5, 0.05, times),
+    enemyAim: range("Machine accuracy", 1, 0.3, 2, 0.1, times),
+    enemySight: range("Sight range", 1, 0.3, 2, 0.05, times),
+    enemyHearing: range("Hearing range", 1, 0, 2, 0.05, orOff(times)),
+    attackers: range("Attackers at once", 2, 1, 8, 1, whole, "How many may fire on one target together. Rises with the alert level"),
+    enemyCap: range("Machines hunting you", 14, 4, 20, 1, whole, "Most that can be active before pursuit squads wait"),
+    garrisonReturn: range("Garrisons return after", 0, 0, 30, 1, (v) => (v ? mins(v) : "Never"), "Minutes until a cleared post is manned again"),
+  }),
+  ...put("difficulty", "Alert", {
+    alertGain: range("Alert gain", 1, 0, 3, 0.1, orOff(times)),
+    alertDecay: range("Alert cools down", 1, 0, 4, 0.1, (v) => (v ? times(v) : "Never")),
+    pursuit: range("Pursuit squads", 1, 0, 3, 0.1, orOff(times), "How often they are sent"),
+  }),
+  ...put("difficulty", "You", {
+    playerDamage: range("Weapon damage", 1, 0.3, 3, 0.1, times),
+    damageTaken: range("Damage taken", 1, 0, 3, 0.1, orOff(times)),
+    healthRegen: range("Health regeneration", 0, 0, 10, 0.5, (v) => (v ? `${v} / s` : "Off")),
+    shieldDelay: range("Shield recharge delay", 5, 1, 12, 0.5, secs),
+    shieldRate: range("Shield recharge rate", 14, 0, 40, 1, (v) => (v ? `${v} / s` : "Off")),
+    medHeal: range("Med-stim heals", 60, 20, 100, 5, whole),
+    fallDamage: range("Fall damage", 1, 0, 2, 0.1, orOff(times)),
+    lavaDamage: range("Lava damage", 1, 0, 3, 0.1, orOff(times)),
+    respawnDelay: range("Respawn delay", 4, 1, 15, 1, secs),
+    moveSpeed: range("Movement speed", 1, 0.7, 1.6, 0.05, times),
+    jumpPower: range("Jump height", 1, 0.7, 2, 0.05, times),
+    airJumps: range("Jump jets in the air", 1, 0, 4, 1, whole),
+    infiniteAmmo: toggle("Endless reserve ammunition", false, "You still reload"),
+    godMode: toggle("Cannot be hurt", false),
+  }),
+  ...put("difficulty", "Supplies and vehicles", {
+    startKit: choice("Start new islands with", "rifle", [["rifle", "Rifle"], ["two", "Rifle, scattergun"], ["all", "Everything"]]),
+    ammoDrops: range("Ammunition drops", 1, 0, 3, 0.1, orOff(times)),
+    itemDrops: range("Item drops", 1, 0, 3, 0.1, orOff(times)),
+    vehicleArmour: range("Vehicle armour", 1, 0.5, 4, 0.1, times),
+    vehicleSpeed: range("Vehicle speed", 1, 0.6, 1.5, 0.05, times),
+    endlessBoost: toggle("Endless vehicle boost", false),
+  }),
+  ...put("difficulty", "Relays, bots and saving", {
+    hackSpeed: range("Breach sweep speed", 1, 0.3, 2, 0.05, times),
+    hackTries: range("Breach mistakes allowed", 3, 1, 8, 1, whole),
+    holdSeconds: range("Nexus shutdown time", 90, 20, 240, 10, secs),
+    allyBots: range("Allied Chaos Bots", 3, 0, 6, 1, whole),
+    corsairBots: range("Corsair Chaos Bots", 5, 0, 8, 1, whole),
+    botRespawn: range("Bot respawn delay", 6, 1, 40, 1, secs),
+    autosave: range("Autosave every", 30, 10, 300, 10, secs),
+  }),
+};

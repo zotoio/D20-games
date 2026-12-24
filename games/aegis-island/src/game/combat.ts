@@ -1,10 +1,11 @@
 import * as THREE from "three";
 import { clamp01 } from "@demos/core";
+import type { Settings } from "../content/settings/index.ts";
+import type { Team } from "../content/units.ts";
+import type { DamageKind } from "../content/weapons.ts";
 import type { Fx } from "../render/fx.ts";
-import type { CollisionWorld } from "../world/collision.ts";
 import { PAL } from "../render/palette.ts";
-import type { DamageKind, Team } from "./defs.ts";
-import type { Settings } from "./settings.ts";
+import type { CollisionWorld } from "../world/collision.ts";
 
 const SHIELD = new THREE.Color(PAL.human).multiplyScalar(3);
 const PLASMA = new THREE.Color(PAL.aegis).multiplyScalar(5);

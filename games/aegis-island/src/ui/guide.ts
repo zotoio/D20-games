@@ -1,7 +1,7 @@
-import { BIOME_NAMES } from "../game/defs.ts";
+import { BIOMES, BIOME_IDS, type BiomeId } from "../content/biomes.ts";
+import { ACTIVE_WORDS, HABITAT_WORDS, SPECIES, SPECIES_BY_ID, TEMPER_WORDS, speciesOf, type Species } from "../content/species/index.ts";
 import type { Game } from "../game/game.ts";
-import { ACTIVE_WORDS, HABITAT_WORDS, SPECIES, SPECIES_BY_ID, TEMPER_WORDS, speciesOf, type Genome, type Species } from "../world/creatures.ts";
-import { BIOMES, type BiomeId } from "../world/types.ts";
+import type { Genome } from "../world/breeding.ts";
 import { el } from "./dom.ts";
 import { button, type Actions } from "./screens.ts";
 
@@ -24,9 +24,9 @@ export class GuideScreen {
       if (SPECIES_BY_ID.has(id)) this.seen.set(id, [...(this.seen.get(id) ?? []), Number(key.slice(cut + 1))].sort((a, b) => a - b));
     }
     const list = el("div", { class: "tabs", role: "tablist", "aria-label": "Field guide", "aria-orientation": "vertical" }, el("h2", {}, "Field guide"));
-    for (const b of BIOMES) {
+    for (const b of BIOME_IDS) {
       const all = speciesOf(b);
-      const t = el("button", { type: "button", class: "tab", role: "tab", on: { click: () => this.go(b) } }, BIOME_NAMES[b], el("small", {}, `${all.filter((s) => this.seen.has(s.id)).length}/${all.length}`));
+      const t = el("button", { type: "button", class: "tab", role: "tab", on: { click: () => this.go(b) } }, BIOMES[b].name, el("small", {}, `${all.filter((s) => this.seen.has(s.id)).length}/${all.length}`));
       this.tabs.set(b, t);
       list.append(t);
     }

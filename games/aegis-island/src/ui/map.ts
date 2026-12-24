@@ -1,8 +1,8 @@
 import { clamp, clamp01, lerp } from "@demos/core";
+import { BIOMES, BIOME_IDS } from "../content/biomes.ts";
+import type { Settings } from "../content/settings/index.ts";
 import type { Game } from "../game/game.ts";
-import type { Settings } from "../game/settings.ts";
-import { RELAY_NAMES } from "../game/defs.ts";
-import { BIOMES, CELL, GRID, HALF, LAVA_LEVEL, SEA_LEVEL, WORLD_SIZE, type World } from "../world/types.ts";
+import { CELL, GRID, HALF, LAVA_LEVEL, SEA_LEVEL, WORLD_SIZE, type World } from "../world/types.ts";
 import { fit } from "./dom.ts";
 
 /** Marker colours. Every pair stays apart for the kind of colour vision it is named after. */
@@ -18,7 +18,6 @@ export function paletteFor(id: Settings["colours"]): { ally: string; foe: string
   return PALETTES[id];
 }
 const BONE = "#ece7da";
-const TINT: Record<string, readonly [number, number, number]> = { city: [104, 112, 116], volcano: [92, 68, 58], rainforest: [58, 84, 60], caves: [112, 106, 84], coast: [134, 128, 100] };
 
 /** Paints the island from its real heightfield: hillshade, contours, biomes, roads, lava and buildings. */
 export function paintIsland(world: World): HTMLCanvasElement {
@@ -41,7 +40,7 @@ export function paintIsland(world: World): HTMLCanvasElement {
         gg = lerp(76, 27, d);
         b = lerp(82, 36, d);
       } else {
-        const t = TINT[BIOMES[world.biome[i]!]!]!;
+        const t = BIOMES[BIOME_IDS[world.biome[i]!]!].map;
         const dx = (h[i + 1]! - e) / CELL;
         const dz = (h[i + GRID]! - e) / CELL;
         const shade = clamp(0.82 + (dx + dz) * 0.62, 0.32, 1.5);
@@ -173,7 +172,7 @@ function plot(g: G2, game: Game, at: (x: number, z: number) => [number, number],
   }
   for (const n of game.npcs) {
     const [x, y] = at(n.x, n.z);
-    const known = Math.hypot(n.x - game.player.x, n.z - game.player.z) < 130 || [...game.story.flags].some((f) => f.startsWith(n.id)) || n.id === "okafor" || (n.id === "wick" && game.story.flags.has("briefed"));
+    const known = Math.hypot(n.x - game.player.x, n.z - game.player.z) < 130 || [...game.story.flags].some((f) => f.startsWith(n.id)) || n.def.mapped === true || (typeof n.def.mapped === "string" && game.story.flags.has(n.def.mapped));
     if (!known || !inView(x, y)) continue;
     dot(g, x, y, 4, TEAL);
     if (full) label(g, n.def.name, x, y + 16, TEAL);
@@ -379,7 +378,7 @@ export class TacticalMap {
       if (!game.story.flags.has("briefed") && game.story.relays.size === 0 && !r.severed) continue;
       const [x, y] = at(r.site.x, r.site.z);
       diamond(g, x, y, 8, r.severed ? TEAL : RED, r.severed);
-      label(g, r.severed ? `${RELAY_NAMES[r.id]}: severed` : RELAY_NAMES[r.id], x, y + 23, r.severed ? TEAL : RED);
+      label(g, r.severed ? `${r.def.name}: severed` : r.def.name, x, y + 23, r.severed ? TEAL : RED);
     }
     const wp = game.story.waypoint;
     const p = game.player;

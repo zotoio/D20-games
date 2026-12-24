@@ -1,11 +1,15 @@
+import type { BiomeId } from "../content/biomes.ts";
+import type { CrateTier } from "../content/crates.ts";
+import type { EnemyKind } from "../content/enemies.ts";
+import type { RelayId } from "../content/relays.ts";
+import type { VehicleKind } from "../content/vehicles.ts";
+
 export const WORLD_SIZE = 2048;
 export const HALF = WORLD_SIZE / 2;
 export const GRID = 1025;
 export const CELL = WORLD_SIZE / (GRID - 1);
 export const SEA_LEVEL = 0;
 export const LAVA_LEVEL = 153;
-
-export type BiomeId = "city" | "volcano" | "rainforest" | "caves" | "coast";
 
 export interface Vec2 {
   x: number;
@@ -72,8 +76,6 @@ export interface Landmark {
   radius: number;
 }
 
-export type EnemyKind = "drone" | "mech" | "stalker";
-
 export interface Garrison {
   id: string;
   x: number;
@@ -84,8 +86,7 @@ export interface Garrison {
 }
 
 export interface RelaySite {
-  id: "city" | "rainforest" | "caves" | "nexus";
-  name: string;
+  id: RelayId;
   x: number;
   y: number;
   z: number;
@@ -106,7 +107,7 @@ export interface CrateSite {
   y: number;
   z: number;
   yaw: number;
-  tier: 1 | 2 | 3;
+  tier: CrateTier;
 }
 
 export interface CanisterSite {
@@ -123,8 +124,6 @@ export interface NpcSite {
   z: number;
   yaw: number;
 }
-
-export type VehicleKind = "rover" | "skiff";
 
 export interface VehicleSite {
   id: string;
@@ -194,7 +193,6 @@ export interface World {
   spawn: { x: number; y: number; z: number; yaw: number };
 }
 
-export const BIOMES: readonly BiomeId[] = ["city", "volcano", "rainforest", "caves", "coast"];
 /** Road distance is stored in 8 bits: value = (sd + ROAD_BIAS) / ROAD_SPAN. */
 export const ROAD_BIAS = 8;
 export const ROAD_SPAN = 32;

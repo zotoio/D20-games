@@ -1,22 +1,18 @@
 import * as THREE from "three";
 import { SeededRng, clamp, damp, dampAngle, wrapAngle } from "@demos/core";
+import { BOT_ARMS, CREWS, type BotArm, type BotTeam } from "../content/bots.ts";
+import { WEAPONS, type DamageKind } from "../content/weapons.ts";
 import { PAL } from "../render/palette.ts";
 import type { Stage } from "../render/stage.ts";
 import { SEA_LEVEL, type Road } from "../world/types.ts";
 import type { Combat, P3, Target } from "./combat.ts";
-import { WEAPONS, type DamageKind } from "./defs.ts";
 import { HumanView, disposeTag, nameTag } from "./human.ts";
-import type { DriveInput, Vehicle } from "./vehicles.ts";
+import type { DriveInput, Vehicle } from "./vehicles/vehicle.ts";
 
 export interface BotEvents {
   sound(name: string, p: P3, gain?: number): void;
   killed(b: Bot, by: Target | null, kind: DamageKind): void;
 }
-
-const NAMES = {
-  resistance: ["Halloran", "Imre", "Quist", "Tolu", "Vesna", "Sefton"],
-  corsair: ["Rook", "Magpie", "Saltlick", "Brasso", "Nettle", "Hex", "Kipper", "Dredge"],
-};
 
 type BotState = "roam" | "fight" | "cover" | "board" | "drive";
 
@@ -25,7 +21,7 @@ export class Bot implements Target {
   readonly id: string;
   readonly name: string;
   readonly kind = "bot";
-  readonly team: "resistance" | "corsair";
+  readonly team: BotTeam;
   readonly metal = false;
   readonly headY = 1.45;
   readonly r = 0.42;
@@ -51,7 +47,7 @@ export class Bot implements Target {
   private readonly view: HumanView;
   private readonly tag: THREE.Sprite;
   private readonly rng: SeededRng;
-  private readonly weapon: "rifle" | "scatter";
+  private readonly arm: BotArm;
   private target: Target | null = null;
   private wanted: Vehicle | null = null;
   private goal: P3 | null = null;
@@ -71,20 +67,21 @@ export class Bot implements Target {
   private readonly ev: BotEvents;
   private readonly road: Road;
 
-  constructor(i: number, team: "resistance" | "corsair", stage: Stage, combat: Combat, ev: BotEvents) {
+  constructor(i: number, team: BotTeam, stage: Stage, combat: Combat, ev: BotEvents) {
+    const crew = CREWS[team];
     this.id = `bot-${i}`;
     this.team = team;
-    this.name = NAMES[team][i % NAMES[team].length]!;
+    this.name = crew.names[i % crew.names.length]!;
     this.rng = new SeededRng(stage.world.seed ^ (i * 7919 + 13));
     this.stage = stage;
     this.combat = combat;
     this.ev = ev;
     this.road = stage.world.roads[0]!;
-    this.weapon = i % 3 === 2 ? "scatter" : "rifle";
+    this.arm = BOT_ARMS[i % BOT_ARMS.length]!;
     const m = stage.models;
-    const look = team === "resistance" ? m.human("ally", 0x4f5a45, 0x2c6f6a, m.glow.human, { armed: true }) : m.human("corsair", 0x54443a, 0x8a5236, m.glow.loot, { armed: true, pack: true });
+    const look = m.human(team, crew.suit, crew.armor, team === "resistance" ? m.glow.human : m.glow.loot, { armed: true, pack: crew.pack });
     this.view = new HumanView(stage, look, true);
-    this.tag = nameTag(this.name, team === "resistance" ? "#7fe6da" : "#f0c35a");
+    this.tag = nameTag(this.name, crew.tag);
     this.view.rig.root.add(this.tag);
   }
 
@@ -210,13 +207,12 @@ export class Bot implements Target {
         this.strafe = this.rng.chance(0.5) ? 1 : -1;
         this.crouch = this.rng.chance(0.2);
       }
-      const near = this.weapon === "scatter" ? 9 : 20;
-      const close = this.state === "cover" ? -1 : clamp((d - near) / 8, -1, 1);
+            const close = this.state === "cover" ? -1 : clamp((d - this.arm.near) / 8, -1, 1);
       dx = (ex / d) * close - (ez / d) * this.strafe * 0.8;
       dz = (ez / d) * close + (ex / d) * this.strafe * 0.8;
       this.yaw = dampAngle(this.yaw, Math.atan2(-ex, -ez), 9, dt);
       this.pitch = damp(this.pitch, Math.atan2(t.y + t.h * 0.6 - this.y - 1.5, d), 9, dt);
-      if (this.seen) this.shoot(t, d, dt);
+      if (this.seen) this.shoot(t, d);
     } else {
       if (this.state === "board" && this.wanted) {
         this.goal = { x: this.wanted.x, y: 0, z: this.wanted.z };
@@ -280,22 +276,22 @@ export class Bot implements Target {
     return { x: l.x, y: 0, z: l.z };
   }
 
-  private shoot(t: Target, d: number, dt: number): void {
-    void dt;
+  private shoot(t: Target, d: number): void {
     if (this.cool > 0) return;
     if (Math.abs(wrapAngle(Math.atan2(-(t.x - this.x), -(t.z - this.z)) - this.yaw)) > 0.25) return;
-    const w = WEAPONS[this.weapon];
+    const w = WEAPONS[this.arm.weapon];
     if (d > w.range) return;
+    const { weapon, burst, pause, every, damage, pellets, error } = this.arm;
     if (this.burst <= 0) {
-      this.burst = this.weapon === "rifle" ? this.rng.int(4, 9) : 1;
-      this.cool = this.weapon === "rifle" ? this.rng.range(0.5, 1.2) : 1;
+      this.burst = typeof burst === "number" ? burst : this.rng.int(...burst);
+      this.cool = typeof pause === "number" ? pause : this.rng.range(...pause);
       return;
     }
     this.burst--;
-    this.cool = this.weapon === "rifle" ? 0.115 : 0.9;
+    this.cool = every;
     const m = { x: this.x - Math.sin(this.yaw) * 0.8 + Math.cos(this.yaw) * 0.12, y: this.y + 1.36, z: this.z - Math.cos(this.yaw) * 0.8 - Math.sin(this.yaw) * 0.12 };
-    this.fireFrom(m, t, this.weapon === "rifle" ? 7 : 8, this.weapon === "rifle" ? 1 : 6, this.weapon === "rifle" ? 0.03 : 0.07);
-    this.ev.sound(`fire-${this.weapon}`, m, 0.7);
+    this.fireFrom(m, t, damage, pellets, error);
+    this.ev.sound(`fire-${weapon}`, m, 0.7);
   }
 
   private fireFrom(m: P3, t: Target, dmg: number, pellets: number, err: number): void {
@@ -308,7 +304,7 @@ export class Bot implements Target {
       d.normalize();
       const h = this.combat.trace(m, d, 220, (o) => o === (this as Target) || o.team === this.team || o === this.vehicle);
       this.combat.impactFx(h);
-      this.combat.strike({ ...h, head: false }, dmg, this, this.weapon);
+      this.combat.strike({ ...h, head: false }, dmg, this, this.arm.weapon);
       this.stage.fx.tracer(m, h, "human");
     }
     this.stage.fx.muzzle(m, base, 0.7);

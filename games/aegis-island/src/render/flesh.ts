@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { clamp01, lerp, smoothstep } from "@demos/core";
-import type { Genome } from "../world/creatures.ts";
+import type { Genome } from "../world/breeding.ts";
 
 type V3 = [number, number, number];
 interface Ring {
@@ -294,7 +294,7 @@ function beast(f: Flesh, g: Genome): Omit<Carcass, "geometry"> {
   face(f, hp(h * 0.45), h, g, headRig, 0.86, hop && low ? 0.2 : 0.42);
 
   if (b.ear > 0.01) for (const s of SIDES) {
-    const gill = g.species.id === "blind-newt";
+    const gill = !!form.gills;
     for (let i = 0; i < (gill ? 3 : 1); i++) {
       const root = hp(-h * 0.05 + (gill ? i * h * 0.22 - h * 0.1 : 0), h * (gill ? 0.2 : 0.66));
       const up = gill ? 0.3 - i * 0.22 : hop ? 1 : 0.8;
@@ -312,12 +312,12 @@ function beast(f: Flesh, g: Genome): Omit<Carcass, "geometry"> {
   if (b.tail > 0.03) {
     const r0: V3 = [0, lift(L * 0.5) + G * 0.1, L * 0.48];
     const down = low ? 0.3 : 0.8;
-    const thick = low ? G * 0.6 : G * (b.tail > 0.35 && g.species.id === "stilt-fox" ? 0.5 : 0.2);
-    const bush = g.species.id === "stilt-fox";
+    const thick = low ? G * 0.6 : G * (form.brush ? 0.5 : 0.2);
+    const bush = !!form.brush;
     const end = (t: number): V3 => [0, r0[1] - Math.sin(down) * b.tail * t * (low ? t : 1) * (low ? 1.1 : 1), r0[2] + Math.cos(down) * b.tail * t];
     const tr = [0, 0.25, 0.5, 0.75, 1].map((t) => ring(end(t), Math.max(0.003, bush ? thick * (0.4 + Math.sin(t * 2.7) * 0.85) * (1 - t * 0.3) : thick * (1 - t) ** 0.8 + 0.004)));
     f.tube(tr, 8, { tail: (t) => t * t, role: (t) => (bush ? smoothstep(0.7, 0.85, t) : 0) }, 10);
-    if (g.species.id === "basalt-ox") f.blob(end(1), [0.05, 0.12, 0.06], { tail: 1, role: MARK }, 7, 4);
+    if (form.tuft) f.blob(end(1), [0.05, 0.12, 0.06], { tail: 1, role: MARK }, 7, 4);
   }
 
   const role = g.species.glow ? MARK : b.spike > 0.12 ? HORN : MARK;

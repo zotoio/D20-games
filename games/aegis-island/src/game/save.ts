@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { MAX_UPGRADE, WEAPONS, WEAPON_ORDER, type WeaponId } from "./defs.ts";
+import { ITEMS, ITEM_IDS, type ItemId } from "../content/items.ts";
+import { FINAL_RELAY, RELAY_IDS } from "../content/relays.ts";
+import { KITS, MAX_UPGRADE, STARTER, WEAPONS, WEAPON_IDS, type KitId, type WeaponId } from "../content/weapons.ts";
 
 export const SAVE_KEY = "isle-of-aegis.save.v1";
 /** Real saves are a few kilobytes. Anything larger is not one of ours. */
@@ -10,10 +12,18 @@ const coord = num.min(-3000).max(3000);
 const count = z.number().int().min(0).max(999);
 const id = z.string().regex(/^[a-z0-9-]{1,32}$/);
 const ids = z.array(id).max(400);
-const weaponId = z.enum(["rifle", "scatter", "rail", "arc"]);
-const relayId = z.enum(["city", "rainforest", "caves", "nexus"]);
+const weaponId = z.enum(WEAPON_IDS);
+const relayId = z.enum(RELAY_IDS);
+
+const fill = <K extends string, V>(keys: readonly K[], value: (k: K) => V) => Object.fromEntries(keys.map((k) => [k, value(k)])) as Record<K, V>;
+/** One entry per id in a content table. Rows added since a save was written start at `fresh`. */
+const each = <K extends string, T extends z.ZodType>(keys: readonly K[], one: T, fresh: (k: K) => z.output<T>) =>
+  z.strictObject(fill(keys, (k) => one.default(() => fresh(k) as never)));
 
 const ammo = z.strictObject({ mag: count, reserve: count });
+const level = z.number().int().min(0).max(MAX_UPGRADE);
+
+const freshAmmo = (w: WeaponId) => ({ mag: WEAPONS[w].mag, reserve: WEAPONS[w].startReserve });
 
 export const saveSchema = z.strictObject({
   v: z.literal(1),
@@ -37,14 +47,14 @@ export const saveSchema = z.strictObject({
     shield: num.min(0).max(150),
   }),
   inventory: z.strictObject({
-    weapons: z.array(weaponId).min(1).max(4),
+    weapons: z.array(weaponId).min(1).max(WEAPON_IDS.length),
     equipped: weaponId,
-    ammo: z.strictObject({ rifle: ammo, scatter: ammo, rail: ammo, arc: ammo }),
-    upgrades: z.strictObject({ rifle: z.number().int().min(0).max(MAX_UPGRADE), scatter: z.number().int().min(0).max(MAX_UPGRADE), rail: z.number().int().min(0).max(MAX_UPGRADE), arc: z.number().int().min(0).max(MAX_UPGRADE) }),
-    items: z.strictObject({ med: count, cell: count, emp: count, shard: count, keycard: count }),
+    ammo: each(WEAPON_IDS, ammo, freshAmmo),
+    upgrades: each(WEAPON_IDS, level, () => 0),
+    items: each(ITEM_IDS, count, () => 0),
   }),
   story: z.strictObject({
-    relays: z.array(relayId).max(4),
+    relays: z.array(relayId).max(RELAY_IDS.length),
     logs: ids,
     flags: ids,
     landmarks: ids,
@@ -84,11 +94,11 @@ export function parseSave(text: string): ParseResult {
   const d = r.data;
   const inv = d.inventory;
   if (!inv.weapons.includes(inv.equipped)) return { ok: false, error: "The save equips a weapon it does not own." };
-  for (const w of WEAPON_ORDER) {
+  for (const w of WEAPON_IDS) {
     inv.ammo[w].mag = Math.min(inv.ammo[w].mag, WEAPONS[w].mag);
     inv.ammo[w].reserve = Math.min(inv.ammo[w].reserve, WEAPONS[w].maxReserve);
   }
-  if (d.story.relays.includes("nexus") && new Set(d.story.relays).size < 4) return { ok: false, error: "The save's relay progress is inconsistent." };
+  if (d.story.relays.includes(FINAL_RELAY) && new Set(d.story.relays).size < RELAY_IDS.length) return { ok: false, error: "The save's relay progress is inconsistent." };
   return { ok: true, data: d };
 }
 
@@ -116,17 +126,17 @@ export function writeSave(data: SaveData): boolean {
 export interface Inventory {
   weapons: WeaponId[];
   equipped: WeaponId;
-  ammo: SaveData["inventory"]["ammo"];
-  upgrades: SaveData["inventory"]["upgrades"];
-  items: SaveData["inventory"]["items"];
+  ammo: Record<WeaponId, { mag: number; reserve: number }>;
+  upgrades: Record<WeaponId, number>;
+  items: Record<ItemId, number>;
 }
 
-export function newInventory(kit: "rifle" | "two" | "all" = "rifle"): Inventory {
+export function newInventory(kit: KitId = "rifle"): Inventory {
   return {
-    weapons: kit === "all" ? [...WEAPON_ORDER] : kit === "two" ? ["rifle", "scatter"] : ["rifle"],
-    equipped: "rifle",
-    ammo: { rifle: { mag: 36, reserve: 144 }, scatter: { mag: 6, reserve: 18 }, rail: { mag: 4, reserve: 8 }, arc: { mag: 5, reserve: 10 } },
-    upgrades: { rifle: 0, scatter: 0, rail: 0, arc: 0 },
-    items: { med: 2, cell: 1, emp: 1, shard: 0, keycard: 0 },
+    weapons: [...KITS[kit]],
+    equipped: STARTER.weapon,
+    ammo: fill(WEAPON_IDS, freshAmmo),
+    upgrades: fill(WEAPON_IDS, () => 0),
+    items: fill(ITEM_IDS, (i) => ITEMS[i].start),
   };
 }

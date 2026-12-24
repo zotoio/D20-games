@@ -1,15 +1,23 @@
-export const ACTIONS = [
+import { WEAPONS, WEAPON_IDS, type WeaponSlot } from "./weapons.ts";
+
+const BASE_ACTIONS = [
   "forward", "back", "left", "right", "jump", "sprint", "crouch", "reload", "interact", "vehicle", "camera", "lights",
-  "emp", "med", "inventory", "map", "guide", "pause", "w1", "w2", "w3", "w4",
+  "emp", "med", "inventory", "map", "guide", "pause",
 ] as const;
-export type Action = (typeof ACTIONS)[number];
+type BaseAction = (typeof BASE_ACTIONS)[number];
+/** Everything a key can do. Each weapon in the content table adds its own slot. */
+export type Action = BaseAction | WeaponSlot;
+export const ACTIONS: readonly Action[] = [...BASE_ACTIONS, ...WEAPON_IDS.map((w) => WEAPONS[w].slot)];
 export type KeyPair = [string | null, string | null];
 export type KeyMap = Record<Action, KeyPair>;
+
+const perSlot = <T>(pick: (w: (typeof WEAPONS)[keyof typeof WEAPONS]) => T) => Object.fromEntries(WEAPON_IDS.map((id) => [WEAPONS[id].slot, pick(WEAPONS[id])])) as Record<WeaponSlot, T>;
 
 export const ACTION_NAMES: Record<Action, string> = {
   forward: "Forward, accelerate", back: "Back, reverse", left: "Left", right: "Right", jump: "Jump, handbrake", sprint: "Sprint, boost", crouch: "Crouch",
   reload: "Reload", interact: "Talk, hack, open", vehicle: "Enter or leave vehicle", camera: "Vehicle view", lights: "Lights", emp: "Throw EMP", med: "Med-stim, horn",
-  inventory: "Inventory", map: "Map", guide: "Field guide", pause: "Pause", w1: "Rifle", w2: "Scattergun", w3: "Rail lance", w4: "Arc launcher",
+  inventory: "Inventory", map: "Map", guide: "Field guide", pause: "Pause",
+  ...perSlot((w) => w.label),
 };
 
 export const DEFAULT_KEYS: KeyMap = {
@@ -17,7 +25,7 @@ export const DEFAULT_KEYS: KeyMap = {
   jump: ["Space", null], sprint: ["ShiftLeft", "ShiftRight"], crouch: ["KeyC", "ControlLeft"], reload: ["KeyR", null],
   interact: ["KeyE", null], vehicle: ["KeyF", null], camera: ["KeyV", null], lights: ["KeyL", null], emp: ["KeyG", null], med: ["KeyH", null],
   inventory: ["KeyI", "Tab"], map: ["KeyM", null], guide: ["KeyB", null], pause: ["Escape", "KeyP"],
-  w1: ["Digit1", null], w2: ["Digit2", null], w3: ["Digit3", null], w4: ["Digit4", null],
+  ...perSlot((w): KeyPair => [w.key, null]),
 };
 
 /** Codes a browser reports for physical keys. Function keys are left to the browser. */

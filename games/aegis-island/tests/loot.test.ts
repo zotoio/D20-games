@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { rollCrate } from "../src/game/props.ts";
+import { rollCrate } from "../src/game/loot.ts";
 import { generateWorld } from "../src/world/worldgen.ts";
 
 it("rolls the same loot for the same seed and crate", async () => {

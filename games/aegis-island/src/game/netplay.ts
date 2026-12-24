@@ -1,19 +1,31 @@
 import * as THREE from "three";
 import { damp, dampAngle } from "@demos/core";
+import { CREWS, type BotTeam } from "../content/bots.ts";
+import { ENEMY_KINDS } from "../content/enemies.ts";
+import type { RelayId } from "../content/relays.ts";
+import { WEAPONS, WEAPON_IDS, type DamageKind, type WeaponId } from "../content/weapons.ts";
 import type { Card, NetClient, ServerMessage, Welcome } from "../net/client.ts";
-import type { EnemyKind } from "../world/types.ts";
 import { Bot } from "./bots.ts";
 import type { P3, Target } from "./combat.ts";
-import type { DamageKind, RelayId } from "./defs.ts";
-import { AI_STATES, ENEMY_KINDS, Enemy } from "./enemies.ts";
+import { AI_STATES } from "./enemies/brain.ts";
+import { Enemy } from "./enemies/enemy.ts";
 import type { Game } from "./game.ts";
 import { HumanView, disposeTag, nameTag } from "./human.ts";
-import type { Vehicle } from "./vehicles.ts";
+import type { Vehicle } from "./vehicles/vehicle.ts";
+import { lob } from "./weapons.ts";
 
 const v3 = (p: P3): [number, number, number] => [round(p.x), round(p.y), round(p.z)];
 const round = (n: number) => Math.round(n * 100) / 100;
 const angle = (a: number) => round(Math.atan2(Math.sin(a), Math.cos(a)));
 const SUITS = [0x4f5a45, 0x3c4a5a, 0x5a4a3c, 0x55454f];
+
+/** Damage the hub accepts from a player. It knows a limit for each. */
+const REPORTED: ReadonlySet<DamageKind> = new Set<DamageKind>([...WEAPON_IDS, "turret", "ram", "emp"]);
+/** Second-hand blasts count against the launcher's limit. */
+const BLAST: WeaponId = "arc";
+/** Kinds travel as numbers: machines by their place in the enemy table, then one for each crew. */
+const CREW_IDS = Object.keys(CREWS) as BotTeam[];
+const crewKind = (team: BotTeam): number => ENEMY_KINDS.length + CREW_IDS.indexOf(team);
 
 /** Another human on the island. */
 export class Remote implements Target {
@@ -173,8 +185,8 @@ export class Netplay {
   private report(r: Remote, dmg: number, by: Target | null, kind: DamageKind): void {
     if (!by) return;
     if (by.kind === "player" || by.kind === "vehicle") {
-      const w = kind === "blast" ? "arc" : kind;
-      if (this.pvp && ["rifle", "scatter", "rail", "arc", "turret", "ram", "emp"].includes(w)) this.client.send({ t: "hit", target: r.id, w, dmg: Math.min(400, dmg) });
+      const w = kind === "blast" ? BLAST : kind;
+      if (this.pvp && REPORTED.has(w)) this.client.send({ t: "hit", target: r.id, w, dmg: Math.min(400, dmg) });
     } else if (by.kind === "enemy" || by.kind === "bot") this.client.send({ t: "aidmg", target: r.id, dmg: Math.min(80, dmg) });
   }
 
@@ -234,13 +246,12 @@ export class Netplay {
       case "shot": {
         const o = { x: m.o[0], y: m.o[1], z: m.o[2] };
         const e = { x: m.e[0], y: m.e[1], z: m.e[2] };
-        if (m.w === "rail") g.stage.fx.rail(o, e);
-        else if (m.w !== "arc") g.stage.fx.tracer(o, e, "human");
-        else {
-          const d = new THREE.Vector3(e.x - o.x, e.y - o.y, e.z - o.z).normalize();
-          g.combat.launch({ ...o, vx: d.x * 46, vy: d.y * 46 + 2.6, vz: d.z * 46, gravity: 16, size: 0.16, color: 0xffb060, dmg: 0, splash: 0, by: this.remotes.get(m.id) ?? null, team: "resistance", kind: "arc", trail: true, ghost: true });
-        }
-        g.stage.fx.muzzle(o, new THREE.Vector3(e.x - o.x, e.y - o.y, e.z - o.z).normalize(), 0.8);
+        const dir = new THREE.Vector3(e.x - o.x, e.y - o.y, e.z - o.z).normalize();
+        const shot = m.w in WEAPONS ? WEAPONS[m.w as WeaponId].shot : null;
+        if (shot?.kind === "lob") g.combat.launch({ ...lob(shot, o, dir), dmg: 0, splash: 0, by: this.remotes.get(m.id) ?? null, team: "resistance", kind: m.w as WeaponId, trail: true, ghost: true });
+        else if (shot?.trail === "rail") g.stage.fx.rail(o, e);
+        else g.stage.fx.tracer(o, e, "human");
+        g.stage.fx.muzzle(o, dir, 0.8);
         g.audio.play(`fire-${m.w}`, o);
         // Machines this client owns should hear other players too.
         g.combat.noise(o, 85, "resistance");
@@ -309,9 +320,10 @@ export class Netplay {
       } else return;
     }
     let m = this.mirrors.get(id);
-    if (kind >= 3) {
+    const crew = CREW_IDS[kind - ENEMY_KINDS.length];
+    if (crew) {
       if (!m) {
-        const b = new Bot(Number(id.split("-")[1]) || 0, kind === 3 ? "resistance" : "corsair", g.stage, g.combat, g.botEvents);
+        const b = new Bot(Number(id.split("-")[1]) || 0, crew, g.stage, g.combat, g.botEvents);
         b.puppet = (dmg) => this.client.send({ t: "aihit", owner, id, dmg: Math.min(400, dmg) });
         m = { owner, unit: b, at: 0 };
         this.mirrors.set(id, m);
@@ -330,8 +342,10 @@ export class Netplay {
       g.markDead(id);
       return;
     }
+    const type = ENEMY_KINDS[kind];
+    if (!type) return;
     if (!m) {
-      const e = new Enemy({ id, type: ENEMY_KINDS[kind] as EnemyKind, x, y, z, radius: 1, garrison: null, slot: 0 }, g.stage, g.combat, g.tokens, g.enemyEvents);
+      const e = new Enemy({ id, type, x, y, z, radius: 1, garrison: null, slot: 0 }, g.stage, g.combat, g.tokens, g.enemyEvents);
       e.puppet = (dmg) => this.client.send({ t: "aihit", owner, id, dmg: Math.min(400, dmg) });
       Object.assign(e, { x, y, z, yaw });
       m = { owner, unit: e, at: 0 };
@@ -418,7 +432,7 @@ export class Netplay {
       this.deaths = this.deaths.filter((d) => d.until > now);
       const rows: unknown[] = this.deaths.map((d) => d.row);
       for (const e of g.enemies) if (!e.puppet && e.alive) rows.push([e.id, ENEMY_KINDS.indexOf(e.type), round(e.x), round(e.y), round(e.z), angle(e.yaw), Math.max(0.01, round(e.hp / e.maxHp)), AI_STATES.indexOf(e.state)]);
-      for (const b of g.bots) if (!b.puppet) rows.push([b.id, b.team === "resistance" ? 3 : 4, round(b.x), round(b.y), round(b.z), angle(b.yaw), b.alive ? Math.max(0.01, round(b.hp / 100)) : 0, 0]);
+      for (const b of g.bots) if (!b.puppet) rows.push([b.id, crewKind(b.team), round(b.x), round(b.y), round(b.z), angle(b.yaw), b.alive ? Math.max(0.01, round(b.hp / 100)) : 0, 0]);
       if (rows.length) this.client.send({ t: "ai", l: rows.slice(0, 24) });
     }
     this.healClock -= dt;

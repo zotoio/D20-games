@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import { clamp, damp, lerp } from "@demos/core";
+import { WEAPONS, WEAPON_IDS, damageScale, type LobShot, type Weapon, type WeaponId } from "../content/weapons.ts";
 import type { Rig } from "../render/models.ts";
 import type { Stage } from "../render/stage.ts";
 import type { Combat, P3, Target } from "./combat.ts";
-import { WEAPONS, WEAPON_ORDER, damageScale, type WeaponDef, type WeaponId } from "./defs.ts";
 import type { Player } from "./player.ts";
 import type { Inventory } from "./save.ts";
 
@@ -14,12 +14,10 @@ export interface WeaponEvents {
   shake(k: number): void;
 }
 
-const HIP: Record<WeaponId, readonly [number, number, number]> = {
-  rifle: [0.135, -0.135, -0.36],
-  scatter: [0.14, -0.14, -0.33],
-  rail: [0.15, -0.15, -0.36],
-  arc: [0.155, -0.15, -0.36],
-};
+/** The start of a lobbed round's flight. Other players' rounds use it too, so both screens agree. */
+export const lob = (shot: LobShot, from: P3, dir: P3) => ({
+  x: from.x, y: from.y, z: from.z, vx: dir.x * shot.speed, vy: dir.y * shot.speed + shot.lift, vz: dir.z * shot.speed, gravity: shot.gravity, size: shot.size, color: shot.color, trail: true,
+});
 
 /** First-person weapon: firing, recoil, reloads, and all of the viewmodel's movement. */
 export class WeaponView {
@@ -59,7 +57,7 @@ export class WeaponView {
     this.ev = ev;
     this.current = inv.equipped;
     stage.viewCamera.add(this.holder);
-    for (const id of WEAPON_ORDER) {
+    for (const id of WEAPON_IDS) {
       const rig = stage.models.weapon(id);
       rig.root.visible = id === this.current;
       this.holder.add(rig.root);
@@ -67,7 +65,7 @@ export class WeaponView {
     }
   }
 
-  get def(): WeaponDef {
+  get def(): Weapon {
     return WEAPONS[this.current];
   }
 
@@ -79,7 +77,7 @@ export class WeaponView {
   }
 
   cycle(dir: number): void {
-    const own = WEAPON_ORDER.filter((w) => this.inv.weapons.includes(w));
+    const own = WEAPON_IDS.filter((w) => this.inv.weapons.includes(w));
     const i = own.indexOf(this.pending ?? this.current);
     this.equip(own[(i + dir + own.length) % own.length]!);
   }
@@ -146,32 +144,32 @@ export class WeaponView {
     this.triggerHeld = fire;
   }
 
-  private fire(d: WeaponDef): void {
+  private fire(d: Weapon): void {
     this.cooldown = 1 / d.rate;
     const cam = this.stage.camera;
     const o = cam.position;
     const m = this.muzzle();
     const dir = new THREE.Vector3();
     const dmg = d.damage * damageScale(this.inv.upgrades[d.id]) * this.combat.rules.playerDamage;
+    const { shot, feel } = d;
     const own = (t: Target) => t === (this.player as Target);
     let end: P3 = o;
     for (let i = 0; i < d.pellets; i++) {
       const a = Math.random() * Math.PI * 2;
       const s = Math.sqrt(Math.random()) * this.spread;
       dir.set(Math.cos(a) * s, Math.sin(a) * s, -1).normalize().applyQuaternion(cam.quaternion);
-      if (d.id === "arc") {
-        this.combat.launch({ x: m.x, y: m.y, z: m.z, vx: dir.x * 46 + this.player.vx * 0.4, vy: dir.y * 46 + 2.6, vz: dir.z * 46 + this.player.vz * 0.4, gravity: 16, size: 0.16, color: 0xffb060, dmg, splash: 5.5, by: this.player, team: this.player.team, kind: "arc", trail: true });
-        end = { x: m.x + dir.x * 46, y: m.y + dir.y * 46, z: m.z + dir.z * 46 };
+      if (shot.kind === "lob") {
+        this.combat.launch({ ...lob(shot, m, dir), vx: dir.x * shot.speed + this.player.vx * 0.4, vz: dir.z * shot.speed + this.player.vz * 0.4, dmg, splash: shot.splash, by: this.player, team: this.player.team, kind: d.id });
+        end = { x: m.x + dir.x * shot.speed, y: m.y + dir.y * shot.speed, z: m.z + dir.z * shot.speed };
         continue;
       }
       let from: P3 = o;
       let left = d.range;
-      // The rail passes through the first target it kills time on; everything else stops at the first hit.
-      const pierced = new Set<Target>();
-      for (let pass = 0; pass < (d.id === "rail" ? 3 : 1); pass++) {
+            const pierced = new Set<Target>();
+      for (let pass = 0; pass < shot.targets; pass++) {
         const h = this.combat.trace(from, dir, left, (t) => own(t) || pierced.has(t));
         end = h;
-        this.combat.impactFx(h, d.id === "rail" ? 2.4 : 1);
+        this.combat.impactFx(h, shot.impact);
         if (!h.target) break;
         const fall = h.t > d.falloff ? Math.max(0.35, 1 - (h.t - d.falloff) / (d.range - d.falloff)) : 1;
         this.combat.strike(h, dmg * fall, this.player, d.id);
@@ -179,21 +177,21 @@ export class WeaponView {
         left -= h.t;
         from = { x: h.x, y: h.y, z: h.z };
       }
-      if (d.id === "rail") this.stage.fx.rail(m, end);
+      if (shot.trail === "rail") this.stage.fx.rail(m, end);
       else this.stage.fx.tracer(m, end, "human");
     }
     cam.getWorldDirection(dir);
-    this.stage.fx.muzzle(m, dir, d.id === "rifle" ? 0.7 : 1.2, d.id === "rail" ? 0x8ff5ee : 0xffb060);
-    this.stage.viewKick(d.id === "rifle" ? 2.2 : 5);
+    this.stage.fx.muzzle(m, dir, d.flash.size, d.flash.color);
+    this.stage.viewKick(feel.glare);
     const k = d.recoil * lerp(1, 0.62, this.aim) * (this.player.crouching ? 0.75 : 1) * this.combat.rules.recoil;
     this.recoilPitch += k;
     this.recoilYaw += (Math.random() - 0.5) * k * 0.8;
     this.bloom = Math.min(0.03, this.bloom + d.recoil * 0.35);
-    this.kick = Math.min(1.4, this.kick + (d.id === "rifle" ? 0.34 : 1));
-    this.kickRot = Math.min(1.4, this.kickRot + (d.id === "rifle" ? 0.22 : 1));
+    this.kick = Math.min(1.4, this.kick + feel.kick);
+    this.kickRot = Math.min(1.4, this.kickRot + feel.kickTurn);
     this.slide = 1;
     this.ev.sound(`fire-${d.id}`, null);
-    this.ev.shake(d.id === "rifle" ? 0.05 : 0.28);
+    this.ev.shake(feel.shake);
     this.ev.shot(d.id, m, end);
     this.combat.noise(this.player, d.noise, this.player.team);
   }
@@ -203,9 +201,10 @@ export class WeaponView {
     this.time += dt;
     const p = this.player;
     const rig = this.rigs.get(this.current)!;
+    const { feel } = this.def;
     this.kick = damp(this.kick, 0, 13, dt);
     this.kickRot = damp(this.kickRot, 0, 10, dt);
-    this.slide = damp(this.slide, 0, this.current === "scatter" ? 5 : 22, dt);
+    this.slide = damp(this.slide, 0, feel.slide.close, dt);
     this.swayX = damp(this.swayX, clamp(-lookX * 0.0011, -0.05, 0.05), 9, dt);
     this.swayY = damp(this.swayY, clamp(lookY * 0.0011, -0.045, 0.045), 9, dt);
     this.bob = damp(this.bob, p.grounded ? clamp(p.speed / 6, 0, 1.4) : 0, 8, dt);
@@ -213,7 +212,7 @@ export class WeaponView {
     const a = this.aim;
     const free = (1 - a * 0.88) * this.combat.rules.weaponSway;
     const phase = p.stride * Math.PI;
-    const hip = HIP[this.current];
+    const { hip } = feel;
     const ads = rig.joints.ads!.position;
     const x = lerp(hip[0], 0, a) + this.swayX * free + Math.cos(phase) * 0.012 * this.bob * free;
     const y = lerp(hip[1], -ads.y, a) + this.swayY * free - Math.abs(Math.sin(phase)) * 0.014 * this.bob * free + Math.sin(this.time * 1.4) * 0.0018 * free - p.land * 0.05 - (p.grounded ? 0 : clamp(-p.vy * 0.003, -0.02, 0.03));
@@ -232,9 +231,9 @@ export class WeaponView {
     const { mag, left, slide } = rig.joints;
     mag!.position.set(-drop * 0.05, -drop * 0.26, drop * 0.08);
     const base = (left!.userData.base ??= left!.position.clone()) as THREE.Vector3;
-    left!.position.set(base.x - drop * 0.06, base.y - drop * 0.3, base.z + drop * 0.2 + (this.current === "scatter" ? this.slide * 0.1 : 0));
-    slide!.position.z = this.slide * (this.current === "scatter" ? 0.1 : 0.045);
-    if (this.current === "arc") mag!.rotation.z = damp(mag!.rotation.z, (this.inv.ammo.arc.mag * Math.PI) / 3, 12, dt);
+    left!.position.set(base.x - drop * 0.06, base.y - drop * 0.3, base.z + drop * 0.2 + this.slide * feel.slide.hand);
+    slide!.position.z = this.slide * feel.slide.travel;
+    if (feel.drum) mag!.rotation.z = damp(mag!.rotation.z, (this.inv.ammo[this.current].mag * Math.PI * 2) / feel.drum, 12, dt);
   }
 
   get zoom(): number {

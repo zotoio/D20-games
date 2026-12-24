@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { ACTIONS } from "../src/game/keys.ts";
-import { PRESETS, SETTING_IDS, TABS, applyPreset, bindKey, defOf, defaultSettings, effective, matchPreset, mergeSettings, parseSettings, resetTab, type Settings } from "../src/game/settings.ts";
+import { ACTIONS } from "../src/content/keys.ts";
+import { SETTING_IDS, TABS, defOf, type Settings } from "../src/content/settings/index.ts";
+import { PRESETS } from "../src/content/settings/presets.ts";
+import { applyPreset, bindKey, defaultSettings, effective, matchPreset, mergeSettings, parseSettings, resetTab } from "../src/game/settings.ts";
 
 const values = (s: Settings) => s as unknown as Record<string, unknown>;
 

@@ -75,6 +75,7 @@ varying vec3 vShip;`;
 const ROOM_LIGHT = /* glsl */ `
 {
   float ao = 1.0;
+  float cavity = mix(0.74, 1.0, smoothstep(0.16, 0.56, surf.b));
   for (int i = 0; i < ${ROOMS}; i++) {
     vec3 lo = uRoomLo[i], hi = uRoomHi[i];
     vec3 over = max(max(lo - vShip, vShip - hi), 0.0);
@@ -87,18 +88,44 @@ const ROOM_LIGHT = /* glsl */ `
     float d2 = dot(to, to);
     IncidentLight room;
     room.direction = normalize(to);
-    // Fittings throw their light down and out, not up at the ceiling they hang from.
-    room.color = uRoomColor[i] * uRoomA[i].w * spill * smoothstep(-0.05, 0.55, (at.y - vShip.y) / sqrt(d2 + 0.01)) / (0.55 + d2);
+    // Fittings throw a soft downward cone so overhead strips illuminate evenly without blowing out walls.
+    room.color = uRoomColor[i] * uRoomA[i].w * spill * smoothstep(-0.08, 0.52, (at.y - vShip.y) / sqrt(d2 + 0.04)) / (0.82 + d2);
     room.visible = true;
     RE_Direct(room, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
-    // Corners gather shade: near a wall, floor or ceiling, less of the room can be seen.
-    vec3 near = min(vShip - lo, hi - vShip) + abs(normalize(vTNor)) * 4.0;
-    float corner = smoothstep(-0.12, 0.75, min(near.x, min(near.y, near.z)));
-    reflectedLight.indirectDiffuse += uRoomColor[i] * spill * 0.3 * mix(0.3, 1.0, corner) * material.diffuseColor;
-    ao = min(ao, mix(1.0, mix(0.55, 1.0, corner), spill));
+    // Wall corners and deck contact seams gather realistic ambient shadow.
+    vec3 near = min(vShip - lo, hi - vShip) + abs(normalize(vTNor)) * 3.5;
+    float corner = smoothstep(-0.1, 0.72, min(near.x, min(near.y, near.z)));
+    float deckContact = mix(0.58, 1.0, smoothstep(0.0, 0.34, vShip.y - lo.y));
+    float roomAo = corner * mix(1.0, deckContact, 1.0 - abs(normalize(vTNor).y) * 0.45);
+    float upBias = normalize(vTNor).y * 0.5 + 0.5;
+    vec3 bounce = mix(uRoomColor[i] * vec3(0.76, 0.68, 0.58), uRoomColor[i] * vec3(0.95, 0.98, 1.04), upBias);
+    reflectedLight.indirectDiffuse += bounce * spill * 0.32 * mix(0.28, 1.0, roomAo) * cavity * material.diffuseColor;
+    ao = min(ao, mix(1.0, mix(0.46, 1.0, roomAo), spill));
   }
-  reflectedLight.directDiffuse *= mix(0.75, 1.0, ao);
-  reflectedLight.indirectSpecular *= ao * (0.15 + 0.85 * uMains);
+  reflectedLight.directDiffuse *= mix(0.72, 1.0, ao) * mix(0.84, 1.0, cavity);
+  reflectedLight.indirectSpecular *= ao * cavity * (0.18 + 0.82 * uMains);
+}`;
+
+const OUTER_RIM = /* glsl */ `
+{
+  float cavity = mix(0.72, 1.0, smoothstep(0.16, 0.58, surf.b));
+  reflectedLight.indirectDiffuse *= cavity;
+  reflectedLight.indirectSpecular *= cavity;
+  vec3 wN = normalize((vec4(geometryNormal, 0.0) * viewMatrix).xyz);
+  float ndv = max(dot(geometryNormal, geometryViewDir), 0.0);
+  float fres = pow(1.0 - ndv, 3.2);
+  float inSpace = uR <= 0.0 ? 1.0 : smoothstep(uAirH * 1.4, uAirH * 5.0, max(0.0, length(vWPos) - uR));
+  // Subtle starlight rim and grazing specular separation keep dark hulls readable against black space.
+  vec3 rimTint = mix(vec3(0.05, 0.075, 0.115), uSunColor * 0.16, smoothstep(-0.2, 0.7, dot(wN, uSun)));
+  float specBias = mix(1.15, 0.38, roughnessFactor);
+  reflectedLight.indirectSpecular += rimTint * fres * specBias * (0.28 + 0.72 * inSpace) * mix(vec3(0.45), material.diffuseColor + material.specularColor, 0.65);
+  if (uR > 0.0 && inSpace > 0.02) {
+    vec3 planetUp = normalize(vWPos);
+    float daySide = smoothstep(-0.25, 0.45, dot(planetUp, uSun));
+    float towardPlanet = max(0.0, dot(wN, -planetUp));
+    vec3 albedoBounce = (uAirS + uAirM + vec3(1e-5)) / max(max(uAirS.x + uAirM.x, uAirS.y + uAirM.y), max(uAirS.z + uAirM.z, 1e-5));
+    reflectedLight.indirectDiffuse += albedoBounce * uSunColor * towardPlanet * daySide * inSpace * 0.14 * material.diffuseColor;
+  }
 }`;
 
 interface HardOptions {
@@ -128,7 +155,7 @@ export function hardSurface(o: HardOptions): THREE.MeshStandardMaterial {
       .replace("#include <common>", `#include <common>\n${AIR_UNIFORMS}\n${TRI_FRAG}\n${o.interior ? ROOM_PARS : AIR}`)
       .replace("#include <map_fragment>", "triSample();\nvec3 paint = vColor.rgb;\n")
       .replace("#include <color_fragment>", "diffuseColor.rgb = paint * mix(surf.b * 2.0, 1.0, min(1.0, vPbr.z)) ;")
-      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(vPbr.x * (0.45 + surf.a * 0.85), 0.05, 1.0);")
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(vPbr.x * (0.42 + surf.a * 0.88), 0.05, 1.0);")
       .replace("#include <metalnessmap_fragment>", "float metalnessFactor = vPbr.y;")
       .replace("#include <normal_fragment_maps>", "normal = normalize(vT2V * surfN);\n#ifdef DOUBLE_SIDED\n normal *= faceDirection;\n#endif")
       .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += paint * vPbr.z * uGlow;")
@@ -137,6 +164,9 @@ export function hardSurface(o: HardOptions): THREE.MeshStandardMaterial {
     if (o.interior) {
       const begin = THREE.ShaderChunk.lights_fragment_begin.replace("getDirectionalLightInfo( directionalLight, directLight );", "getDirectionalLightInfo( directionalLight, directLight );\n directLight.color *= uSunIn;").replace("irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal );", "");
       s.fragmentShader = s.fragmentShader.replace("#include <lights_fragment_begin>", begin).replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${ROOM_LIGHT}`);
+    } else {
+      s.fragmentShader = s.fragmentShader.replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+${OUTER_RIM}`);
     }
     o.edit?.(s);
   };
@@ -163,16 +193,28 @@ export class Library {
   readonly glass: THREE.MeshStandardMaterial;
 
   constructor(size: number) {
-    const names: SurfaceName[] = ["rock", "grit", "ice", "plate", "worn"];
+    const names: SurfaceName[] = ["rock", "grit", "ice", "plate", "worn", "bulkhead"];
     this.surfaces = Object.fromEntries(names.map((n) => [n, surfaceTexture(n, size)])) as Record<SurfaceName, THREE.DataTexture>;
     const s = this.surfaces;
-    this.hull = hardSurface({ surface: s.plate, tile: 1 / 5.2, bump: 0.8 });
-    this.prop = hardSurface({ surface: s.worn, tile: 0.8, bump: 0.7 });
-    this.stone = hardSurface({ surface: s.rock, tile: 0.34, bump: 1.1 });
-    this.wall = hardSurface({ surface: s.worn, tile: 0.4, bump: 0.22, interior: true });
-    this.fitting = hardSurface({ surface: s.worn, tile: 0.8, bump: 0.22, interior: true });
+    this.hull = hardSurface({ surface: s.plate, tile: 1 / 4.6, bump: 0.98 });
+    this.prop = hardSurface({ surface: s.worn, tile: 0.85, bump: 0.82 });
+    this.stone = hardSurface({ surface: s.rock, tile: 0.36, bump: 1.35 });
+    this.wall = hardSurface({ surface: s.bulkhead, tile: 0.52, bump: 0.44, interior: true });
+    this.fitting = hardSurface({ surface: s.worn, tile: 0.9, bump: 0.36, interior: true });
     this.suit = hardSurface({ surface: s.worn, tile: 0.8, bump: 0.3, interior: true, key: "moving", edit: (o) => { o.vertexShader = o.vertexShader.replace("#include <common>", "#include <common>\nuniform mat4 uIntoShip;").replace("vShip = position;", "vShip = (uIntoShip * modelMatrix * vec4(position, 1.0)).xyz;"); } });
-    this.glass = new THREE.MeshStandardMaterial({ color: 0x9fb4b8, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 0.5 });
+    this.glass = new THREE.MeshStandardMaterial({ color: 0xa8c4cc, roughness: 0.03, metalness: 0.08, transparent: true, opacity: 0.06, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 0.9 });
+    this.glass.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace(
+        "#include <opaque_fragment>",
+        /* glsl */ `#include <opaque_fragment>
+        {
+          float gFres = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 3.4);
+          gl_FragColor.rgb += mix(vec3(0.08, 0.14, 0.18), vec3(0.22, 0.19, 0.14), gFres * 0.5) * gFres;
+          gl_FragColor.a = clamp(mix(0.03, 0.25, gFres), 0.0, 0.45);
+        }`,
+      );
+    };
+    this.glass.customProgramCacheKey = () => "canopy-glass";
   }
 
   dispose(): void {

@@ -147,7 +147,7 @@ interface TriOptions {
   extra?: (s: Shader) => void;
 }
 
-export function triplanar(mat: THREE.MeshStandardMaterial, key: string, o: TriOptions): THREE.MeshStandardMaterial {
+export function triplanar<T extends THREE.MeshStandardMaterial>(mat: T, key: string, o: TriOptions): T {
   return patch(mat, `tri-${key}`, (s) => {
     s.uniforms.tAlb = { value: o.pair.albedo };
     s.uniforms.tDet = { value: o.pair.detail };
@@ -222,17 +222,141 @@ export class MaterialLibrary {
     return surfaceArray(names.map((n) => this.surface(n)), this.aniso);
   }
 
-  /** Painted or bare metal for props, vehicles, machines and characters. Colour comes from vertex colours. */
+  /** Brushed aerospace titanium / industrial alloy for robots, heavy frames and props. */
   hardSurface(name: string, tile: number, params: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
-    return triplanar(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, ...params }), `hard-${name}`, {
-      pair: this.pair("metal"),
+    return triplanar(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, envMapIntensity: 1.4, ...params }), `hard-${name}`, {
+      pair: this.pair("titanium"),
       tile,
-      bump: 0.9,
-      color: "diffuseColor.rgb *= 1.36;",
-      // Dark paint reads as matte polymer/composite, light paint as CNC anodized alloy.
-      metal: "float lum = dot(vColor.rgb, vec3(0.33)); metalnessFactor *= smoothstep(0.03, 0.36, lum) * 0.88;",
-      rough: "roughnessFactor = clamp(roughnessFactor * 1.06 + 0.05, 0.06, 1.0);",
+      bump: 0.92,
+      color: "diffuseColor.rgb *= 1.32;",
+      // Preserve metallic luster even on dark gunmetal/slate housings while keeping matte grime darker.
+      metal: "float lum = dot(vColor.rgb, vec3(0.33)); metalnessFactor *= mix(0.68, 0.98, smoothstep(0.04, 0.42, lum));",
+      rough: "roughnessFactor = clamp(roughnessFactor * 0.92 + 0.04, 0.08, 0.92);",
     });
+  }
+
+  /** Precision CNC-machined anodized weapon steel / gunmetal with authentic dark-metal reflections. */
+  gunSurface(name: string, tile: number, params: THREE.MeshPhysicalMaterialParameters = {}): THREE.MeshPhysicalMaterial {
+    return triplanar(
+      new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 1, metalness: 1, clearcoat: 0.18, clearcoatRoughness: 0.3, envMapIntensity: 1.7, ...params }),
+      `gun-${name}`,
+      {
+        pair: this.pair("gunmetal"),
+        tile,
+        bump: 0.85,
+        color: "diffuseColor.rgb *= 1.38;",
+        metal: "metalnessFactor = clamp(metalnessFactor * 0.94, 0.58, 0.98);",
+        rough: "roughnessFactor = clamp(roughnessFactor * 0.86 + 0.04, 0.08, 0.72);",
+      },
+    );
+  }
+
+  /** Polished / satin brushed stainless steel & chrome for barrels, bolts, hydraulic pistons, shocks and exhausts. */
+  chromeSurface(name: string, tile: number, params: THREE.MeshPhysicalMaterialParameters = {}): THREE.MeshPhysicalMaterial {
+    return triplanar(
+      new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.48, metalness: 1, clearcoat: 0.45, clearcoatRoughness: 0.1, envMapIntensity: 2.15, ...params }),
+      `chrome-${name}`,
+      {
+        pair: this.pair("gunmetal"),
+        tile,
+        bump: 0.35,
+        color: "diffuseColor.rgb *= 1.36;",
+        metal: "metalnessFactor = clamp(0.88 + triDet.a * 0.12, 0.86, 1.0);",
+        rough: "roughnessFactor = clamp(triDet.b * 0.45 + 0.04, 0.05, 0.32);",
+      },
+    );
+  }
+
+  /** Automotive / marine metallic clearcoat paint for vehicle bodies, skiff hulls and glossy robot cowlings. */
+  paintSurface(name: string, tile: number, params: THREE.MeshPhysicalMaterialParameters = {}): THREE.MeshPhysicalMaterial {
+    return triplanar(
+      new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.62, clearcoat: 0.88, clearcoatRoughness: 0.09, ior: 1.52, envMapIntensity: 1.32, ...params }),
+      `paint-${name}`,
+      {
+        pair: this.pair("titanium"),
+        tile,
+        bump: 0.38,
+        color: "diffuseColor.rgb *= 1.18;",
+        metal: "float lum = dot(vColor.rgb, vec3(0.33)); metalnessFactor = clamp(mix(0.32, 0.62, smoothstep(0.05, 0.55, lum)) * triDet.a, 0.22, 0.72);",
+        rough: "roughnessFactor = clamp(triDet.b * 0.72 + 0.08, 0.14, 0.62);",
+      },
+    );
+  }
+
+  /** Satin-anodized composite / ceramic ballistic armor plates for humanoids & tactical units. */
+  armorSurface(name: string, tile: number, params: THREE.MeshPhysicalMaterialParameters = {}): THREE.MeshPhysicalMaterial {
+    return triplanar(
+      new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.62, clearcoat: 0.46, clearcoatRoughness: 0.22, envMapIntensity: 1.52, ...params }),
+      `armor-${name}`,
+      {
+        pair: this.pair("titanium"),
+        tile,
+        bump: 0.75,
+        color: "diffuseColor.rgb *= 1.32;",
+        metal: "metalnessFactor = clamp(triDet.a * 0.58, 0.22, 0.72);",
+        rough: "roughnessFactor = clamp(triDet.b * 0.82 + 0.08, 0.16, 0.68);",
+      },
+    );
+  }
+
+  /** 2x2 diagonal twill carbon-fiber composite under satin resin for stocks, chassis, dash trim and armor accents. */
+  carbonSurface(name: string, tile: number, params: THREE.MeshPhysicalMaterialParameters = {}): THREE.MeshPhysicalMaterial {
+    return triplanar(
+      new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.5, clearcoat: 0.68, clearcoatRoughness: 0.18, envMapIntensity: 1.48, ...params }),
+      `carbon-${name}`,
+      {
+        pair: this.pair("carbon"),
+        tile,
+        bump: 0.95,
+        color: "diffuseColor.rgb *= 1.75;",
+        metal: "metalnessFactor = clamp(triDet.a * 0.9, 0.1, 0.35);",
+        rough: "roughnessFactor = clamp(triDet.b * 0.85 + 0.08, 0.14, 0.58);",
+      },
+    );
+  }
+
+  /** Ballistic Cordura / ripstop kevlar weave for suits, gloves, sleeves and tactical pouches. */
+  fabricSurface(name: string, tile: number, params: THREE.MeshPhysicalMaterialParameters = {}): THREE.MeshPhysicalMaterial {
+    return triplanar(
+      new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 1, metalness: 0.05, sheen: 0.38, sheenRoughness: 0.74, sheenColor: new THREE.Color(0xcbd5dc), envMapIntensity: 0.72, ...params }),
+      `fabric-${name}`,
+      {
+        pair: this.pair("fabric"),
+        tile,
+        bump: 0.95,
+        color: "diffuseColor.rgb *= 1.35;",
+        metal: "metalnessFactor = 0.02;",
+        rough: "roughnessFactor = clamp(triDet.b * 0.95 + 0.06, 0.68, 0.98);",
+      },
+    );
+  }
+
+  /** Stippled vulcanized tire rubber / non-slip grip polymer. */
+  rubberSurface(name: string, tile: number, params: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
+    return triplanar(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0.05, envMapIntensity: 0.55, ...params }), `rubber-${name}`, {
+      pair: this.pair("rubber"),
+      tile,
+      bump: 1.05,
+      color: "diffuseColor.rgb *= 1.65;",
+      metal: "metalnessFactor = 0.02;",
+      rough: "roughnessFactor = clamp(triDet.b * 0.96 + 0.06, 0.68, 0.98);",
+    });
+  }
+
+  /** Fine-grained automotive/marine Nappa cockpit & bolster leather with warm satin sheen. */
+  leatherSurface(name: string, tile: number, params: THREE.MeshPhysicalMaterialParameters = {}): THREE.MeshPhysicalMaterial {
+    return triplanar(
+      new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.95, metalness: 0.04, sheen: 0.24, sheenRoughness: 0.52, clearcoat: 0.16, clearcoatRoughness: 0.36, envMapIntensity: 0.95, ...params }),
+      `leather-${name}`,
+      {
+        pair: this.pair("leather"),
+        tile,
+        bump: 0.46,
+        color: "diffuseColor.rgb *= 1.48;",
+        metal: "metalnessFactor = 0.02;",
+        rough: "roughnessFactor = clamp(triDet.b * 0.92 + 0.06, 0.34, 0.72);",
+      },
+    );
   }
 
   dispose(): void {

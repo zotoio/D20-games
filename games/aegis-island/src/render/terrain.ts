@@ -328,7 +328,7 @@ function chunkIndex(n: number): THREE.BufferAttribute {
  */
 export function createOcean(tex: WorldTextures): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> {
   const normals = waterNormals(512);
-  const mat = patch(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.06, metalness: 0.04, transparent: true }), "ocean", (s) => {
+  const mat = patch(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.05, metalness: 0.08, envMapIntensity: 1.55, transparent: true }), "ocean", (s) => {
     s.uniforms.tWater = { value: normals };
     s.uniforms.tHeight = { value: tex.height };
     s.fragmentShader = s.fragmentShader
@@ -363,7 +363,7 @@ export function createOcean(tex: WorldTextures): THREE.Mesh<THREE.BufferGeometry
         seaRefl = skyRefl * fresnel * (1.0 - uUnder);
         vec3 halfV = normalize(uSunDir + viewW);
         float ndh = max(dot(seaN, halfV), 0.0);
-        seaGlint = (pow(ndh, 320.0) * 2.2 + pow(ndh, 48.0) * 0.22) * (1.0 - uUnder);
+        seaGlint = (pow(ndh, 420.0) * 3.4 + pow(ndh, 52.0) * 0.32) * (1.0 - uUnder);
 
         // Surging shoreline foam + shallow seabed sunlight caustics + deep whitecaps.
         float surge = sin(depth * 2.9 - uTime * 1.15 + n2.b * 5.2) * 0.5 + 0.5;

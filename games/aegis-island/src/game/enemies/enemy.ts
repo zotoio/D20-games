@@ -497,8 +497,8 @@ export class Enemy implements Target {
     const m = this.stage.models;
     const eye = this.state === "windup" || this.state === "strike" ? m.glow.hot : this.state === "patrol" ? m.glow.calm : this.state === "stunned" ? m.glow.off : m.glow.aegis;
     for (const e of eyes) e.material = eye;
-    const mat = this.flash > 0 ? m.flash : m.hard;
-    for (const s of skin) s.material = mat;
+    const flashing = this.flash > 0;
+    for (const s of skin) s.material = flashing ? m.flash : ((s.userData.baseMat as THREE.Material | undefined) ?? m.hard);
     const sin = Math.sin(this.yaw);
     const cos = Math.cos(this.yaw);
     const fwd = -(this.vx * sin + this.vz * cos);

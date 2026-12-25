@@ -1,0 +1,81 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { launch, open, serve, waitScreen } from "./lib.mjs";
+
+/**
+ * Joins the shots that scripts/film.mjs took into videos/gameplay-trailer.mp4. The sound is the game's own: everything it
+ * asked for while a shot was filmed is played again into one recording, so its score runs on across the cuts.
+ * Usage: node scripts/cut.mjs [shot,shot]      FFMPEG names an ffmpeg that is not on the path
+ */
+const root = path.resolve(import.meta.dirname, "..");
+const tmp = path.join(root, "artifacts/tmp/film");
+const mp4 = path.join(root, "videos/gameplay-trailer.mp4");
+const { fps, every, shots } = JSON.parse(await readFile(path.join(tmp, "film.json"), "utf8"));
+const only = process.argv[2]?.split(",");
+const names = shots.filter((s) => !only || only.includes(s));
+
+const heard = [];
+let frames = 0;
+for (const s of names) {
+  const shot = JSON.parse(await readFile(path.join(tmp, s, "sounds.json"), "utf8"));
+  for (const e of shot.heard) heard.push({ ...e, f: e.f + frames });
+  frames += shot.frames;
+}
+const seconds = frames / fps;
+
+const server = await serve(5194);
+const browser = await launch();
+const { page } = await open(browser, `${server.base}/?qa=1`, { width: 320, height: 180 });
+await waitScreen(page, "title");
+const pcm = await page.evaluate(replay, { heard, frames, fps });
+await browser.close();
+server.stop();
+const wav = path.join(tmp, "sound.f32");
+await writeFile(wav, Buffer.from(pcm, "base64"));
+
+/** Gives a second copy of the game's audio a clock that waits at every frame of the film. Runs in the page. */
+async function replay({ heard, frames, fps }) {
+  const RATE = 48_000;
+  const ctx = new OfflineAudioContext(2, Math.ceil((frames / fps) * RATE), RATE);
+  Object.defineProperty(ctx, "state", { get: () => "running" });
+  window.AudioContext = new Proxy(AudioContext, { construct: () => ctx });
+  const audio = new window.__GAME_TEST_HOOKS__.app.audio.constructor();
+  audio.start();
+  let next = 0;
+  const wait = (f) => {
+    if (f >= frames) return;
+    ctx.suspend(f / fps).then(() => {
+      for (; next < heard.length && heard[next].f <= f; next++) audio[heard[next].name](...heard[next].args);
+      wait(f + 1);
+      OfflineAudioContext.prototype.resume.call(ctx);
+    });
+  };
+  wait(0);
+  const done = await ctx.startRendering();
+  const [l, r] = [done.getChannelData(0), done.getChannelData(1)];
+  const both = new Float32Array(l.length * 2);
+  for (let i = 0; i < l.length; i++) {
+    both[i * 2] = l[i];
+    both[i * 2 + 1] = r[i];
+  }
+  const url = await new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.readAsDataURL(new Blob([both]));
+  });
+  return url.slice(url.indexOf(",") + 1);
+}
+
+await mkdir(path.dirname(mp4), { recursive: true });
+const inputs = names.flatMap((s) => ["-framerate", String(fps / every), "-i", path.join(tmp, s, "%05d.jpg")]);
+const n = names.length;
+const picture = `${names.map((_, i) => `[${i}:v]`).join("")}concat=n=${n}:v=1,fade=in:st=0:d=0.8,fade=out:st=${seconds - 1.2}:d=1.2,scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p[v]`;
+const sound = `[${n}:a]loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,afade=in:d=0.6,afade=out:st=${seconds - 1.8}:d=1.8[a]`;
+const colour = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"];
+const x264 = ["-c:v", "libx264", "-preset", "slow", "-crf", "20", "-maxrate", "4600k", "-bufsize", "9M", "-profile:v", "high", "-g", "120"];
+const ffmpeg = spawn(process.env.FFMPEG ?? "ffmpeg", ["-y", "-loglevel", "error", ...inputs, "-f", "f32le", "-ar", "48000", "-ac", "2", "-i", wav, "-filter_complex", `${picture};${sound}`, "-map", "[v]", "-map", "[a]", ...colour, ...x264, "-c:a", "aac", "-b:a", "160k", "-t", String(seconds), "-movflags", "+faststart", mp4], { stdio: "inherit" });
+const [code] = await once(ffmpeg, "close");
+if (code) throw new Error(`ffmpeg stopped with ${code}`);
+console.log(`${seconds.toFixed(1)} s, ${((await stat(mp4)).size / 1e6).toFixed(1)} MB`, mp4);

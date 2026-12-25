@@ -127,58 +127,85 @@ const SURFACES = {
     o.shade = 0.44 + sastrugi * 0.09 + frost * 0.12 + (micro - 0.5) * 0.1 - fracture * 0.14 + (sparkle - 0.5) * 0.05;
     o.rough = clamp01(0.24 + frost * 0.62 + (micro - 0.5) * 0.18 - smoothstep(0.84, 0.99, sparkle) * 0.18);
   },
-  /** Aerospace hull plating with multi-tier panel seams, chamfered edge wear, fasteners and service streaks. */
+  /** Aerospace hull plating with multi-tier panel seams, thermal-tile micro-grids, chamfered paint wear, fasteners and service streaks. */
   plate(u: number, v: number, o: Texel) {
     const a = seams(u, v, 4, 3, 7);
     const b = seams(v + 0.13, u + 0.37, 6, 4, 19);
-    const seam = smoothstep(0.0012, 0.0048, a.edge);
-    const bevel = smoothstep(0.004, 0.011, a.edge) * (1 - smoothstep(0.011, 0.022, a.edge));
-    const lip = smoothstep(0.004, 0.013, a.edge);
-    const sub = a.id > 0.48 ? smoothstep(0.0009, 0.0032, b.edge) : 1;
+    const seam = smoothstep(0.0011, 0.0045, a.edge);
+    const bevel = smoothstep(0.0038, 0.0105, a.edge) * (1 - smoothstep(0.0105, 0.022, a.edge));
+    const lip = smoothstep(0.0038, 0.013, a.edge);
+    const sub = a.id > 0.44 ? smoothstep(0.0009, 0.003, b.edge) : 1;
+    // Select hull panels carry interlocking ceramic thermal-protection micro-tiles.
+    const tileU = Math.min((u * 18) % 1, 1 - ((u * 18) % 1));
+    const tileV = Math.min((v * 24) % 1, 1 - ((v * 24) % 1));
+    const thermal = a.id < 0.32 ? smoothstep(0.02, 0.085, Math.min(tileU, tileV)) : 1;
     const grime = fbm(u, v, 6, 5, 95);
-    const streak = fbm(u, v * 0.16, 48, 3, 97);
-    const brush = tile(u, v * 0.12, 220, 101);
-    const fine = tile(u, v, 256, 99);
+    const streak = fbm(u, v * 0.14, 56, 3, 97);
+    const brush = tile(u, v * 0.09, 256, 101);
+    const fine = tile(u, v, 288, 99);
     // Countersunk fasteners march cleanly along primary panel margins.
-    const bx = (u * 72) % 1 - 0.5;
-    const by = (v * 72) % 1 - 0.5;
-    const inBolt = Math.hypot(bx, by) < 0.24;
-    const bolt = a.edge > 0.013 && a.edge < 0.021 && inBolt && hash2(Math.floor(u * 72), Math.floor(v * 72), 5) > 0.35 ? 1 : 0;
-    // Edge wear chips paint along panel borders, revealing brighter, shinier bare alloy.
-    const edgeWear = bevel * smoothstep(0.42, 0.72, grime + (brush - 0.5) * 0.22);
-    o.h = seam * 0.52 + lip * 0.14 + sub * 0.11 - bolt * 0.055 + (brush - 0.5) * 0.018 + fine * 0.012;
-    const scuff = smoothstep(0.56, 0.82, grime + (1 - lip) * 0.14);
-    const base = 0.47 + (a.id - 0.5) * 0.11 + (streak - 0.5) * 0.08 + (brush - 0.5) * 0.03 - scuff * 0.1 + edgeWear * 0.12;
-    o.shade = base * (0.42 + 0.58 * seam) * (0.72 + 0.28 * sub) * (1 - bolt * 0.16);
-    o.rough = clamp01(0.58 + (grime - 0.5) * 0.44 + scuff * 0.22 + (a.id - 0.5) * 0.14 - edgeWear * 0.32 + (1 - seam) * 0.24);
+    const bx = (u * 80) % 1 - 0.5;
+    const by = (v * 80) % 1 - 0.5;
+    const inBolt = Math.hypot(bx, by) < 0.23;
+    const bolt = a.edge > 0.012 && a.edge < 0.021 && inBolt && hash2(Math.floor(u * 80), Math.floor(v * 80), 5) > 0.32 ? 1 : 0;
+    // Chipped paint along panel borders reveals brighter, low-roughness bare titanium alloy.
+    const edgeWear = bevel * smoothstep(0.36, 0.68, grime + (brush - 0.5) * 0.25);
+    const thermalH = a.id < 0.32 ? (thermal - 1) * 0.085 : 0;
+    o.h = seam * 0.54 + lip * 0.15 + sub * 0.12 + thermalH - bolt * 0.065 + (brush - 0.5) * 0.022 + fine * 0.012;
+    const scuff = smoothstep(0.55, 0.82, grime + (1 - lip) * 0.15);
+    const base = 0.48 + (a.id - 0.5) * 0.13 + (streak - 0.5) * 0.09 + (brush - 0.5) * 0.04 - scuff * 0.11 + edgeWear * 0.16;
+    o.shade = base * (0.38 + 0.62 * seam) * (0.70 + 0.30 * sub) * (0.86 + 0.14 * thermal) * (1 - bolt * 0.20);
+    o.rough = clamp01(0.52 + (grime - 0.5) * 0.42 + scuff * 0.22 + (a.id - 0.5) * 0.15 - edgeWear * 0.38 + (1 - seam) * 0.28 + (1 - thermal) * 0.14);
   },
-  /** Brushed anodized alloy and micro-textured composite for machinery, weapons, and fixtures. */
+  /** Brushed anodized alloy, milled vents and micro-textured composite for machinery, weapons, robots and suit armor. */
   worn(u: number, v: number, o: Texel) {
-    const brush = tile(u, v * 0.07, 224, 91);
-    const cross = tile(u * 0.14, v, 180, 93);
+    const brush = tile(u, v * 0.055, 256, 91);
+    const cross = tile(u * 0.11, v, 208, 93);
+    const p = seams(u, v, 3, 2, 137);
+    const seam = smoothstep(0.001, 0.0038, p.edge);
+    const edgeWear = smoothstep(0.0035, 0.011, p.edge) * (1 - smoothstep(0.011, 0.024, p.edge));
     const grime = fbm(u, v, 5, 5, 295);
-    const micro = fbm(u, v, 32, 3, 297);
-    const pit = tile(u, v, 210, 299);
-    const wear = smoothstep(0.64, 0.86, grime * 0.7 + micro * 0.3);
-    o.h = 0.5 + (brush - 0.5) * 0.028 + (cross - 0.5) * 0.012 + (micro - 0.5) * 0.035 + (pit - 0.5) * 0.025;
-    o.shade = 0.49 + (grime - 0.5) * 0.13 + (brush - 0.5) * 0.055 + (micro - 0.5) * 0.05 - wear * 0.05;
-    o.rough = clamp01(0.56 + (grime - 0.5) * 0.36 + (micro - 0.5) * 0.16 - wear * 0.14);
+    const micro = fbm(u, v, 36, 3, 297);
+    const pit = tile(u, v, 240, 299);
+    // Subtle carbon-twill micro-weave in the matte zones.
+    const twill = 0.5 + 0.5 * Math.sin(((u + v) * 96) * Math.PI * 2) * Math.sin(((u - v) * 96) * Math.PI * 2);
+    const wear = smoothstep(0.58, 0.84, grime * 0.65 + micro * 0.35) + edgeWear * 0.65;
+    o.h = 0.48 + seam * 0.14 + (brush - 0.5) * 0.036 + (cross - 0.5) * 0.015 + (micro - 0.5) * 0.038 + (twill - 0.5) * 0.014 + (pit - 0.5) * 0.02;
+    o.shade = (0.495 + (grime - 0.5) * 0.14 + (brush - 0.5) * 0.07 + (micro - 0.5) * 0.05 + edgeWear * 0.11 - smoothstep(0.68, 0.9, grime) * 0.06) * (0.68 + 0.32 * seam);
+    o.rough = clamp01(0.50 + (grime - 0.5) * 0.38 + (micro - 0.5) * 0.16 + (twill - 0.5) * 0.08 - wear * 0.22 + (1 - seam) * 0.22);
   },
-  /** Clean spacecraft interior composite: fine woven/milled micro-grain and tight architectural panel joints. */
+  /** Clean spacecraft interior composite: carbon-twill panels, brushed alloy trim seams and recessed fasteners. */
   bulkhead(u: number, v: number, o: Texel) {
     const p = seams(u, v, 3, 3, 37);
     const seam = smoothstep(0.001, 0.004, p.edge);
-    const brush = tile(u, v * 0.08, 220, 41);
-    const weave = tile(u, v, 192, 43) * 0.5 + tile(u * 0.5, v * 2, 160, 47) * 0.5;
+    const bevel = smoothstep(0.004, 0.010, p.edge) * (1 - smoothstep(0.010, 0.018, p.edge));
+    const brush = tile(u, v * 0.07, 256, 41);
+    const twill = 0.5 + 0.5 * Math.sin(((u * 2 + v * 2) * 56) * Math.PI * 2) * Math.cos(((u * 2 - v * 2) * 56) * Math.PI * 2);
+    const weave = tile(u, v, 208, 43) * 0.5 + twill * 0.5;
     const tone = fbm(u, v, 4, 4, 49);
-    o.h = 0.5 + seam * 0.18 + (brush - 0.5) * 0.016 + (weave - 0.5) * 0.014;
-    o.shade = (0.495 + (p.id - 0.5) * 0.045 + (tone - 0.5) * 0.06 + (brush - 0.5) * 0.025) * (0.76 + 0.24 * seam);
-    o.rough = clamp01(0.62 + (tone - 0.5) * 0.22 + (weave - 0.5) * 0.12 + (1 - seam) * 0.18);
+    const bx = (u * 54) % 1 - 0.5;
+    const by = (v * 54) % 1 - 0.5;
+    const fastener = p.edge > 0.012 && p.edge < 0.020 && Math.hypot(bx, by) < 0.22 ? 1 : 0;
+    o.h = 0.48 + seam * 0.21 + bevel * 0.04 - fastener * 0.045 + (brush - 0.5) * 0.02 + (weave - 0.5) * 0.018;
+    o.shade = (0.495 + (p.id - 0.5) * 0.055 + (tone - 0.5) * 0.065 + (brush - 0.5) * 0.032 + bevel * 0.055) * (0.70 + 0.30 * seam) * (1 - fastener * 0.16);
+    o.rough = clamp01(0.54 + (tone - 0.5) * 0.24 + (weave - 0.5) * 0.14 - bevel * 0.18 + (1 - seam) * 0.22);
+  },
+  /** Iridescent biological chitin, crystalline scales and organic carapace ridges for planetary fauna. */
+  chitin(u: number, v: number, o: Texel) {
+    const w = fbm(u, v, 4, 4, 341);
+    const c = cells(u + w * 0.05, v + w * 0.04, 14, 349);
+    const scale = smoothstep(0.0, 0.18, c.f2 - c.f1);
+    const dome = smoothstep(0.75, 0.05, c.f1);
+    const rib = 0.5 + 0.5 * Math.sin((v * 28 + w * 3.5 + c.id * 4.0) * Math.PI * 2);
+    const micro = tile(u, v, 192, 353);
+    o.h = scale * 0.38 + dome * 0.34 + rib * 0.14 + (micro - 0.5) * 0.04;
+    o.shade = (0.42 + dome * 0.18 + (c.id - 0.5) * 0.12 + rib * 0.06) * (0.62 + 0.38 * scale);
+    o.rough = clamp01(0.26 + (1 - scale) * 0.42 + (1 - dome) * 0.18 + (micro - 0.5) * 0.08);
   },
 } satisfies Record<string, SurfaceFn>;
 
 export type SurfaceName = keyof typeof SURFACES;
-const BUMP: Record<SurfaceName, number> = { rock: 9.5, grit: 7.2, ice: 5.8, plate: 6.2, worn: 4.4, bulkhead: 3.6 };
+const BUMP: Record<SurfaceName, number> = { rock: 9.5, grit: 7.2, ice: 5.8, plate: 6.8, worn: 5.0, bulkhead: 4.0, chitin: 5.8 };
 
 export function finish<T extends THREE.Texture>(t: T, aniso = 8): T {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;

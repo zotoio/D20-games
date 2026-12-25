@@ -300,7 +300,7 @@ export class Sky {
   }
 }
 
-/** A tiny scene of light and dark that everything shiny reflects. Rebuilt when the light changes. */
+/** A crisp HDR environment scene that canopies, visors, hulls, lenses and cabins reflect. Rebuilt when the light changes. */
 export class Surroundings {
   private readonly pmrem: THREE.PMREMGenerator;
   private readonly scene = new THREE.Scene();
@@ -311,20 +311,76 @@ export class Surroundings {
   constructor(renderer: THREE.WebGLRenderer) {
     this.pmrem = new THREE.PMREMGenerator(renderer);
     this.dome = new THREE.Mesh(
-      new THREE.SphereGeometry(10, 32, 20),
+      new THREE.SphereGeometry(10, 48, 32),
       new THREE.ShaderMaterial({
         side: THREE.BackSide,
         depthWrite: false,
-        uniforms: { uUp: { value: new THREE.Vector3(0, 1, 0) }, uSunD: { value: new THREE.Vector3(1, 0, 0) }, uSunC: { value: new THREE.Color() }, uTop: { value: new THREE.Color() }, uEdge: { value: new THREE.Color() }, uGround: { value: new THREE.Color() } },
+        uniforms: {
+          uUp: { value: new THREE.Vector3(0, 1, 0) },
+          uSunD: { value: new THREE.Vector3(1, 0, 0) },
+          uSunC: { value: new THREE.Color() },
+          uTop: { value: new THREE.Color() },
+          uEdge: { value: new THREE.Color() },
+          uGround: { value: new THREE.Color() },
+          uSpace: { value: 1 },
+          uDay: { value: 1 },
+          uCloud: { value: 0 },
+        },
         vertexShader: `varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
         fragmentShader: /* glsl */ `
-          uniform vec3 uUp; uniform vec3 uSunD; uniform vec3 uSunC; uniform vec3 uTop; uniform vec3 uEdge; uniform vec3 uGround; varying vec3 vD;
+          uniform vec3 uUp; uniform vec3 uSunD; uniform vec3 uSunC; uniform vec3 uTop; uniform vec3 uEdge; uniform vec3 uGround;
+          uniform float uSpace; uniform float uDay; uniform float uCloud;
+          varying vec3 vD;
+          float hash31(vec3 p) {
+            p = fract(p * 0.3183099 + 0.1);
+            p *= 17.0;
+            return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+          }
           void main() {
             vec3 d = normalize(vD);
             float h = dot(d, uUp);
-            vec3 c = h > 0.0 ? mix(uEdge, uTop, pow(h, 0.55)) : mix(uEdge * 0.7, uGround, smoothstep(0.0, 0.16, -h));
-            c += uSunC * (smoothstep(0.986, 0.996, dot(d, uSunD)) * 14.0 + pow(max(dot(d, uSunD), 0.0), 24.0) * 0.5);
-            gl_FragColor = vec4(c, 1.0);
+            float sunDot = dot(d, uSunD);
+            // Planetary sky + bright horizon scatter + sunlit terrain albedo below.
+            vec3 sky = h > 0.0
+              ? mix(uEdge, uTop, pow(h, 0.52))
+              : mix(uEdge * 0.85, uGround, smoothstep(0.0, 0.18, -h));
+            // Subtle sunlit horizon band and procedural high-altitude cloud reflections on planet surfaces.
+            float horizonBand = exp(-abs(h) * 9.0) * (1.0 - uSpace);
+            sky += (uEdge * 0.55 + uSunC * 0.22 * smoothstep(-0.2, 0.9, sunDot)) * horizonBand * uDay;
+            if (uCloud > 0.02 && h > 0.04) {
+              vec3 q = d * 6.0;
+              float cWave = sin(q.x * 2.1 + q.z * 1.4) * cos(q.z * 2.6 - q.x * 1.2) * 0.5 + 0.5;
+              float cPatch = smoothstep(0.42, 0.86, cWave) * smoothstep(0.04, 0.32, h) * uCloud * (1.0 - uSpace);
+              sky = mix(sky, mix(uEdge * 1.4, uSunC * 0.95, 0.45) * max(uDay, 0.15), cPatch * 0.55);
+            }
+            // Ground directional shading so visors and hulls reflect crisp bright horizon vs darker underfoot shadows.
+            if (h < 0.0) {
+              float gLit = 0.65 + 0.55 * smoothstep(-0.3, 0.7, sunDot);
+              sky *= gLit;
+            }
+            // Space reflections: Milky Way galactic belt, cool/warm nebula wash, pinpoint stars & planet limb bounce below.
+            if (uSpace > 0.05) {
+              vec3 gAxis = normalize(vec3(0.42, 0.82, -0.38));
+              float lat = dot(d, gAxis);
+              float band = exp(-pow(lat * 3.1, 2.0) * 1.9);
+              float rift = 0.55 + 0.45 * sin(d.x * 9.0 + d.z * 7.0) * cos(d.y * 8.0 - d.x * 5.0);
+              vec3 neb = mix(vec3(0.07, 0.13, 0.21), vec3(0.24, 0.17, 0.11), smoothstep(-0.3, 0.6, d.x)) * band * rift * 0.95;
+              // Crisp star specular glints for metallic hulls & canopies in orbit.
+              float st = hash31(floor(d * 46.0));
+              float glint = smoothstep(0.986, 0.999, st) * 3.2;
+              // Sunlit planetary hemisphere reflection from the world below in orbit.
+              float below = smoothstep(0.08, -0.45, h);
+              float limb = exp(-pow((h + 0.08) * 7.5, 2.0));
+              vec3 planetFill = (uGround * 1.45 + uEdge * 0.65) * below * (0.35 + 0.65 * max(0.0, dot(uUp, uSunD) + 0.35));
+              vec3 limbGlow = (uEdge * 1.8 + uSunC * 0.25) * limb * 0.85;
+              vec3 spaceCol = vec3(0.015, 0.022, 0.036) + neb + vec3(0.85, 0.92, 1.0) * glint + planetFill + limbGlow;
+              sky = mix(sky, spaceCol, uSpace);
+            }
+            // Crisp HDR sun disc, specular corona, and wide atmospheric aureole.
+            float disc = smoothstep(0.992, 0.9985, sunDot) * 26.0;
+            float corona = pow(max(sunDot, 0.0), 48.0) * 2.4 + pow(max(sunDot, 0.0), 8.0) * 0.24;
+            sky += uSunC * (disc + corona);
+            gl_FragColor = vec4(sky, 1.0);
           }`,
       }),
     );
@@ -332,7 +388,7 @@ export class Surroundings {
     this.room = this.makeRoom();
   }
 
-  /** A dim cabin with strip lights, for what shines indoors. */
+  /** A detailed cabin lighting dome with overhead LED strips, forward viewport glow, warm MFD bounce and bulkhead contrast. */
   private makeRoom(): THREE.WebGLRenderTarget {
     const s = new THREE.Scene();
     const box = new THREE.BoxGeometry(1, 1, 1);
@@ -342,13 +398,26 @@ export class Surroundings {
       m.scale.set(w, h, d);
       s.add(m);
     };
-    add(0x464440, 0.32, 0, 0, 0, 8, 5, 12, THREE.BackSide);
-    for (const x of [-1.6, 1.6]) add(0xffdfba, 3.2, x, 2.35, 0, 0.32, 0.06, 8.5);
-    add(0xffb468, 1.4, -3.9, -0.6, 2, 0.05, 0.10, 4.5);
-    add(0xffb468, 1.4, 3.9, -0.6, -2, 0.05, 0.10, 4.5);
-    add(0x8eb4cc, 1.35, 0, 0.6, -5.9, 5, 1.6, 0.05);
-    add(0x262524, 0.35, 0, -2.4, 0, 8, 0.1, 12);
-    const t = this.pmrem.fromScene(s, 0.02);
+    // Dark brushed-steel cabin shell for crisp metallic reflection contrast
+    add(0x2d3238, 0.42, 0, 0, 0, 8, 5, 12, THREE.BackSide);
+    // Overhead cool-warm aerospace LED strip light banks
+    for (const x of [-1.75, 0, 1.75]) {
+      add(0xffe7c8, x === 0 ? 4.8 : 3.6, x, 2.38, -0.5, x === 0 ? 0.22 : 0.34, 0.06, 9.2);
+    }
+    // Cross ceiling structural ribs so overhead reflections break cleanly across glossy canopies & screens
+    for (const z of [-4.0, -1.5, 1.0, 3.5]) add(0x16191e, 0.8, 0, 2.32, z, 7.8, 0.16, 0.28);
+    // Forward canopy viewport starlight & cool sky wash
+    add(0x9ec8e2, 2.2, 0, 0.75, -5.85, 5.6, 2.1, 0.06);
+    add(0x6da4c8, 1.1, -3.9, 0.55, -2.5, 0.06, 1.5, 4.2);
+    add(0x6da4c8, 1.1, 3.9, 0.55, -2.5, 0.06, 1.5, 4.2);
+    // Warm amber MFD & console instrument glow below forward viewport
+    add(0xffaa44, 2.3, 0, -0.45, -5.5, 3.4, 0.45, 0.08);
+    // Side wall warm utility accent strips
+    add(0xffb468, 1.9, -3.88, -0.55, 2.2, 0.05, 0.12, 4.8);
+    add(0xffb468, 1.9, 3.88, -0.55, -1.8, 0.05, 0.12, 4.8);
+    // Dark deck floor reflection
+    add(0x1e2126, 0.38, 0, -2.4, 0, 8, 0.1, 12);
+    const t = this.pmrem.fromScene(s, 0.015);
     for (const o of s.children) ((o as THREE.Mesh).material as THREE.Material).dispose();
     box.dispose();
     return t;
@@ -358,7 +427,17 @@ export class Surroundings {
     return this.room.texture;
   }
 
-  render(o: { up: THREE.Vector3; sun: THREE.Vector3; sunColor: THREE.Color; top: THREE.Color; edge: THREE.Color; ground: THREE.Color }): THREE.Texture {
+  render(o: {
+    up: THREE.Vector3;
+    sun: THREE.Vector3;
+    sunColor: THREE.Color;
+    top: THREE.Color;
+    edge: THREE.Color;
+    ground: THREE.Color;
+    space: number;
+    day: number;
+    cloud: number;
+  }): THREE.Texture {
     const u = this.dome.material.uniforms;
     u.uUp!.value.copy(o.up);
     u.uSunD!.value.copy(o.sun);
@@ -366,8 +445,11 @@ export class Surroundings {
     u.uTop!.value.copy(o.top);
     u.uEdge!.value.copy(o.edge);
     u.uGround!.value.copy(o.ground);
+    u.uSpace!.value = o.space;
+    u.uDay!.value = o.day;
+    u.uCloud!.value = o.cloud;
     const old = this.target;
-    this.target = this.pmrem.fromScene(this.scene, 0.01, 0.1, 100);
+    this.target = this.pmrem.fromScene(this.scene, 0.008, 0.1, 100);
     old?.dispose();
     return this.target.texture;
   }

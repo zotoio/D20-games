@@ -50,9 +50,8 @@ export class Stage {
     this.quality = settings.quality;
     this.lib = new Library(settings.quality === "low" ? 256 : 512);
     this.surroundings = new Surroundings(this.renderer);
-    for (const m of [this.lib.wall, this.lib.fitting]) {
+    for (const m of [this.lib.wall, this.lib.fitting, this.lib.suit, this.lib.glass, this.lib.mfdGlass]) {
       m.envMap = this.surroundings.cabin;
-      m.envMapIntensity = 0.58;
     }
     this.sun.shadow.bias = -0.00025;
     this.sun.shadow.normalBias = 0.04;
@@ -209,10 +208,21 @@ export class Stage {
       w.day = this.day;
       w.space = this.space;
       const air = low * thick * this.day;
-      const topColor = scatter.clone().multiplyScalar((0.55 * air) / m).addScalar(0.02);
-      const edge = new THREE.Color(biome?.air.glow ?? 0x14161a).multiplyScalar(0.75 * air).addScalar(0.03);
-      const ground = new THREE.Color(planet ? biome!.ground.mid : 0x050607).multiplyScalar(planet ? 0.45 * this.day + 0.02 : 1);
-      this.scene.environment = this.surroundings.render({ up, sun, sunColor: this.sun.color.clone(), top: topColor, edge, ground });
+      const topColor = scatter.clone().multiplyScalar((0.68 * air) / m).addScalar(0.025);
+      const edge = new THREE.Color(biome?.air.glow ?? 0x1c2838).multiplyScalar(Math.max(0.88 * air, planet ? 0.24 * this.day : 0.06)).addScalar(0.03);
+      const ground = new THREE.Color(planet ? biome!.ground.mid : 0x0b0e14).multiplyScalar(planet ? 0.56 * this.day + 0.04 : 1);
+      const cloud = planet && biome?.clouds ? clamp01(biome.clouds.cover) : 0;
+      this.scene.environment = this.surroundings.render({
+        up,
+        sun,
+        sunColor: this.sun.color.clone(),
+        top: topColor,
+        edge,
+        ground,
+        space: this.space,
+        day: this.day,
+        cloud,
+      });
     }
   }
 

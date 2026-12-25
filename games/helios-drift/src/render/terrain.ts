@@ -47,7 +47,7 @@ float cover(vec3 d, float detail) {
 }`;
 
 function groundMaterial(lib: Library, biome: BiomeDef): THREE.MeshStandardMaterial {
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 0.62 });
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 0.96 });
   const lava = biome.sea?.kind === "lava";
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared, scanUniforms, cloudUniforms, {
@@ -219,12 +219,13 @@ function groundMaterial(lib: Library, biome: BiomeDef): THREE.MeshStandardMateri
         reflectedLight.directSpecular *= 1.0 - clouded * 0.95;
         reflectedLight.indirectSpecular *= mix(0.68, 1.0, smoothstep(0.7, 1.15, gShade));
         if (gGlint > 0.001) {
-          reflectedLight.directSpecular += uSunColor * gGlint * 1.15 * (1.0 - clouded);
+          reflectedLight.directSpecular += uSunColor * gGlint * 1.45 * (1.0 - clouded);
         }
-        if (vAux.y > 0.5 && uLava < 0.5) {
-          float wFres = pow(1.0 - max(dot(geometryNormal, geometryViewDir), 0.0), 4.0);
-          vec3 skyRefl = mix(vec3(0.04, 0.09, 0.12), uSunColor * 0.35, smoothstep(-0.1, 0.5, dot(normalize(vWPos), uSun)));
-          reflectedLight.indirectSpecular += skyRefl * wFres * 0.85;
+        if ((vAux.y > 0.5 || gWet > 0.08 || uIce > 0.5) && uLava < 0.5) {
+          float wFres = pow(1.0 - max(dot(geometryNormal, geometryViewDir), 0.0), 3.6);
+          float sheen = vAux.y > 0.5 ? 1.0 : max(gWet * 0.65, uIce * (1.0 - roughnessFactor) * 0.55);
+          vec3 skyRefl = mix(vec3(0.06, 0.12, 0.18), uSunColor * 0.42, smoothstep(-0.1, 0.55, dot(normalize(vWPos), uSun)));
+          reflectedLight.indirectSpecular += skyRefl * wFres * sheen;
         }`,
       )
       .replace("#include <fog_fragment>", "")

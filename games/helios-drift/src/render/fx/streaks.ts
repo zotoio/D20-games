@@ -35,15 +35,18 @@ export class Streaks {
         vertexShader: /* glsl */ `
           #include <common>
           #include <logdepthbuf_pars_vertex>
-          attribute vec3 aA; attribute vec4 aB; attribute vec4 aC; varying vec2 vP; varying vec4 vC;
+          attribute vec3 aA; attribute vec4 aB; attribute vec4 aC; varying vec2 vP; varying vec4 vC; varying float vNear;
           void main() {
             vec3 a = (modelViewMatrix * vec4(aA, 1.0)).xyz, b = (modelViewMatrix * vec4(aB.xyz, 1.0)).xyz;
             vec3 p = mix(a, b, position.x);
-            vec3 side = normalize(cross(b - a, p));
+            vec3 side = cross(b - a, p);
+            side /= max(length(side), 1e-6);
             // Never thinner than about a pixel, or a far bolt would flicker.
             float w = max(aB.w, -p.z * 0.0011);
             p += side * position.y * w;
             vP = position.xy; vC = aC;
+            // Close to the eye a line would fill the view, the sooner the thicker it is.
+            vNear = -p.z / (0.6 + aB.w * 12.0);
             vec4 mvPosition = vec4(p, 1.0);
             gl_Position = projectionMatrix * mvPosition;
             #include <logdepthbuf_vertex>
@@ -51,14 +54,15 @@ export class Streaks {
         fragmentShader: /* glsl */ `
           #include <common>
           #include <logdepthbuf_pars_fragment>
-          varying vec2 vP; varying vec4 vC;
+          varying vec2 vP; varying vec4 vC; varying float vNear;
           void main() {
             #include <logdepthbuf_fragment>
+            // With multisampling vP.y can pass 1 at the edge, and pow() of a negative number is not a number on many cards.
             float r = abs(vP.y);
             float core = smoothstep(0.42, 0.1, r);
-            float halo = pow(1.0 - r, 2.6);
+            float halo = pow(max(1.0 - r, 0.0), 2.6);
             float ends = vC.a > 0.5 ? smoothstep(0.0, 0.3, vP.x) * smoothstep(1.0, 0.94, vP.x) : 1.0;
-            gl_FragColor = vec4((vC.rgb * halo + vec3(1.0) * dot(vC.rgb, vec3(0.34)) * core) * ends, 1.0);
+            gl_FragColor = vec4((vC.rgb * halo + vec3(1.0) * dot(vC.rgb, vec3(0.34)) * core) * ends * smoothstep(0.15, 1.0, vNear), 1.0);
           }`,
       }),
     );

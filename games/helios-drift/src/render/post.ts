@@ -58,6 +58,23 @@ const Grade = {
     }`,
 };
 
+/** The most one pixel may lend to the glow. The sun's disc is 60, so nothing drawn on purpose is dimmed. */
+const BRIGHTEST = 64;
+/** Past this a pixel is broken, or was averaged with one that is. */
+const BROKEN = 1000;
+/**
+ * Picks out what glows. On some cards the stock filter turns a pixel that is not a number into the brightest one a
+ * half float holds, and one of those whites out the picture. Here it lends nothing.
+ */
+const GLOWS = /* glsl */ `
+  uniform sampler2D tDiffuse; uniform float luminosityThreshold; uniform float smoothWidth; varying vec2 vUv;
+  void main() {
+    vec3 c = texture2D(tDiffuse, vUv).rgb;
+    c = all(lessThan(abs(c), vec3(${BROKEN.toFixed(1)}))) ? clamp(c, 0.0, ${BRIGHTEST.toFixed(1)}) : vec3(0.0);
+    float a = smoothstep(luminosityThreshold, luminosityThreshold + smoothWidth, luminance(c));
+    gl_FragColor = vec4(c * a, a);
+  }`;
+
 export interface PostState {
   time: number;
   hurt: number;
@@ -84,6 +101,7 @@ export class Post {
     this.composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples }));
     this.world = new RenderPass(scene, camera);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.4, 0.62, 1);
+    this.bloom.materialHighPassFilter.fragmentShader = GLOWS;
     this.grade = new ShaderPass(Grade);
     for (const p of [this.world, this.bloom, this.output, this.grade]) this.composer.addPass(p);
   }

@@ -55,8 +55,9 @@ export class Sky {
             vec3 axis = normalize(vec3(0.42, 0.82, -0.38));
             float lat = dot(d, axis);
             vec4 a = around(d, 0.7), b = around(d, 2.3);
-            float band = exp(-pow(lat * 3.4 + (a.r - 0.5) * 0.7, 2.0) * 2.2);
-            float dust = smoothstep(0.42, 0.7, b.g * 0.6 + a.g * 0.5) * exp(-pow(lat * 7.0 + (a.g - 0.5) * 1.4, 2.0));
+            float across = lat * 3.4 + (a.r - 0.5) * 0.7, lane = lat * 7.0 + (a.g - 0.5) * 1.4;
+            float band = exp(-across * across * 2.2);
+            float dust = smoothstep(0.42, 0.7, b.g * 0.6 + a.g * 0.5) * exp(-lane * lane);
             float core = pow(max(dot(d, normalize(vec3(-0.78, 0.55, 0.32))), 0.0), 5.0);
             vec3 col = mix(vec3(0.020, 0.024, 0.034), vec3(0.062, 0.050, 0.038), core) * band * (0.4 + b.r) * (1.0 - dust * 0.8);
             col += vec3(0.022, 0.012, 0.018) * smoothstep(0.5, 0.85, a.b * 0.35 + a.r * 0.75) * 0.5;
@@ -187,7 +188,7 @@ export class Sky {
               float rr = length(n + uLight * k);
               if (k > 0.0) shade = 1.0 - 0.6 * smoothstep(1.35, 1.45, rr) * smoothstep(uShape.y, uShape.y - 0.1, rr);
             }
-            float rim = pow(1.0 - max(0.0, -dot(n, uDir)), 3.0);
+            float rim = pow(max(1.0 - max(0.0, -dot(n, uDir)), 0.0), 3.0);
             col = col * smoothstep(-0.06, 0.95, l) * 1.5 * shade + (uA + 0.3) * rim * uShape.z * smoothstep(-0.2, 0.5, l) * 0.8 + uA * 0.004;
             o = vec4(col * uSunColor, smoothstep(1.0 + aa, 1.0 - aa, r2));
           }

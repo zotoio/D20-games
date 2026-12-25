@@ -54,7 +54,7 @@ vec3 airlight(vec3 ro, vec3 rd, float tmax, int steps, out vec3 through) {
   float mu = dot(rd, uSun);
   float ray = 0.75 * (1.0 + mu * mu);
   float g = 0.76;
-  float mie = 0.32 * (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * mu, 1.5) + 0.35;
+  float mie = 0.32 * (1.0 - g * g) / pow(max(1.0 + g * g - 2.0 * g * mu, 0.0), 1.5) + 0.35;
   vec3 sum = vec3(0.0);
   float prev = t0;
   for (int i = 1; i <= 16; i++) {

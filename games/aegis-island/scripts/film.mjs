@@ -315,7 +315,7 @@ const SHOTS = {
   skiff: [6.5, (h, film) => {
     const path = film.coast(-0.62, -0.1, 32, 90);
     film.seat("skiff-lookout", path);
-    h.setState({ time: 0.7 });
+    h.setState({ time: 0.44 });
     film.drive(path, { boost: () => true, metres: 24, side: (t) => -0.9 + t * 0.2, lift: -0.08 });
     for (let i = 0; i < 100; i++) h.step(1 / 60, false);
     film.settle(0.3);
@@ -332,12 +332,15 @@ const SHOTS = {
   }],
   ambush: [6, (h, film) => {
     const { sys } = h.app.game;
-    h.setState({ x: -606, y: 7.5, z: 9, yaw: -Math.PI / 2 });
-    film.settle(0.6);
-    sys.lamp.on = true;
+    h.setState({ x: -634, y: 6, z: -61, yaw: 0 });
+    film.settle(3);
     sys.arsenal.weapons.equip("scatter");
-    film.send(["stalker", -588, 4], ["stalker", -586, 12], ["drone", -582, 8, 3]);
-    film.each = (t) => film.fight(t, { quick: 11, reach: 40, near: 1.2, strafe: 0.9 });
+    film.send(["stalker", -630, -71], ["stalker", -641, -70], ["drone", -632, -75, 3]);
+    film.each = (t) => {
+      if (Math.abs(t - 2) < 0.01) film.send(["stalker", -628, -73], ["stalker", -639, -74], ["drone", -636, -70, 3]);
+      if (Math.abs(t - 3.4) < 0.01) sys.arsenal.weapons.equip("rifle");
+      film.fight(t, { quick: 11, reach: 40, near: 1.2, strafe: 0.9 });
+    };
   }],
   city: [4.5, (h, film) => {
     const { city } = h.app.stage.world;

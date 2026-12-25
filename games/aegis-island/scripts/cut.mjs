@@ -102,11 +102,11 @@ const sound = `[${n}:a]loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,afade=in:d=
 const colour = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"];
 // Two passes spend a fixed size where it is needed: foliage and fire take several times what the sky does.
 const rate = Math.round((LIMIT * 8) / seconds / 1000 - 160);
-const x264 = ["-c:v", "libx264", "-preset", "slow", "-b:v", `${rate}k`, "-maxrate", `${rate * 2}k`, "-bufsize", `${rate * 4}k`, "-profile:v", "high", "-g", "120", "-passlogfile", path.join(tmp, "x264")];
+const x264 = ["-c:v", "libx264", "-preset", "slow", "-b:v", `${rate}k`, "-maxrate", `${rate * 2}k`, "-bufsize", `${rate * 4}k`, "-profile:v", "high", "-g", "120", "-passlogfile:v", path.join(tmp, "x264")];
 const run = async (...args) => {
   const [code] = await once(spawn(process.env.FFMPEG ?? "ffmpeg", ["-y", "-loglevel", "error", ...inputs, ...args], { stdio: "inherit" }), "close");
   if (code) throw new Error(`ffmpeg stopped with ${code}`);
 };
-await run("-filter_complex", picture, "-map", "[v]", ...x264, "-pass", "1", "-f", "null", "-");
-await run("-f", "f32le", "-ar", "48000", "-ac", "2", "-i", wav, "-filter_complex", `${picture};${sound}`, "-map", "[v]", "-map", "[a]", ...colour, ...x264, "-pass", "2", "-c:a", "aac", "-b:a", "160k", "-t", String(seconds), "-movflags", "+faststart", mp4);
+await run("-filter_complex", picture, "-map", "[v]", ...x264, "-pass:v", "1", "-f", "null", "-");
+await run("-f", "f32le", "-ar", "48000", "-ac", "2", "-i", wav, "-filter_complex", `${picture};${sound}`, "-map", "[v]", "-map", "[a]", ...colour, ...x264, "-pass:v", "2", "-c:a", "aac", "-b:a", "160k", "-t", String(seconds), "-movflags", "+faststart", mp4);
 console.log(`${seconds.toFixed(1)} s, ${((await stat(mp4)).size / 1e6).toFixed(1)} MB`, mp4);

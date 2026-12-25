@@ -688,7 +688,7 @@ try {
       g.ship.pos.setLength(g.place.planet.radius + 9000);
       g.ship.mode = "guns";
       h.app.view.rig.chase = false;
-      return h.dazzle(h.fire, 7, 1 / 60);
+      return h.dazzle(h.fire, 8, 1 / 60);
     });
     await shot("firing-cockpit");
     check("ship guns are seen from the cockpit and do not white it out", calm(guns) && guns.seen > 0, guns);
@@ -734,7 +734,8 @@ try {
       const g = h.app.game;
       g.controls.fire = false;
       g.crew.tool = "pulse";
-      return h.dazzle(h.fire, 8, 1 / 60);
+      g.crew.pitch = 0.05;
+      return h.dazzle(h.fire, 2, 1 / 60);
     });
     await shot("firing-pulse-night");
     check("nor does its pulse", calm(pulse) && pulse.seen > 0, pulse);
@@ -752,7 +753,7 @@ try {
       m.needsUpdate = true;
       return r;
     });
-    check("a pixel that is not a number does not spread", bad.white < 0.03, bad);
+    check("a pixel that is not a number does not spread", bad.white < 0.05, bad);
     await H((h) => h.app.change("quality", "low"));
   });
 

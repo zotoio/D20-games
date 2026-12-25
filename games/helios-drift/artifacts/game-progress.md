@@ -43,6 +43,7 @@ Scored by the author from the frames in `qa/` and `media/`, on D20's 0 to 3 scal
 - The music and the cuts come from one table, at 128.6 beats a minute, quickening to 180 for the run aboard. All 37 cuts in the finished file were measured to be on their frame.
 - Browsers refuse sound before a press, so the film asks for one rather than play silent.
 - The menu looks out on Cinder because its lava still shows on the night side.
+- Firing gives a short local accent and never lights the view. A playtester was blinded by it: on cards where `pow()` of a negative number is NaN, one edge pixel of a bolt became a white screen through bloom. The shaders are guarded, bloom ignores broken pixels, glows dim as they fill the view, and QA fires every kind of gun with shaders made that strict.
 - A world with moons is drawn in front of their sky and behind their clouds. Everything else in space is hidden by daylight.
 
 ## Known limits

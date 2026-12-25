@@ -2,7 +2,7 @@
   "game": "helios-drift",
   "seed": 1977,
   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
-  "passed": 79,
+  "passed": 86,
   "failed": 0,
   "heaviest": {
     "calls": 215,
@@ -22,7 +22,7 @@
     {
       "name": "the menu is a live view from the pilot's seat",
       "pass": true,
-      "detail": "{\"a\":[-67583,126017,1158],\"b\":[-67583,126016,1210]}"
+      "detail": "{\"a\":[-67583,126017,1158],\"b\":[-67582,126015,1323]}"
     },
     {
       "name": "automated runs go straight to the menu",
@@ -92,7 +92,7 @@
     {
       "name": "V shows the pilot from behind on foot, and V again goes back",
       "pass": true,
-      "detail": "{\"chase\":true,\"visible\":true,\"gap\":4.037221942697494,\"helmet\":true,\"back\":false}"
+      "detail": "{\"chase\":true,\"visible\":true,\"gap\":4.062460927728256,\"helmet\":true,\"back\":false}"
     },
     {
       "name": "walking up the ramp stows the ore",
@@ -137,7 +137,7 @@
     {
       "name": "the torch lights and the crossing takes time",
       "pass": true,
-      "detail": "{\"to\":\"meridian\",\"along\":0.0020229741669211035,\"asleep\":false,\"halted\":false}"
+      "detail": "{\"to\":\"meridian\",\"along\":0.0020229739471643374,\"asleep\":false,\"halted\":false}"
     },
     {
       "name": "the pilot can walk about while the autopilot flies",
@@ -197,37 +197,37 @@
     {
       "name": "volcanic: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Volcanic forge\",\"gravity\":11.2,\"hazards\":[\"heat\",\"geysers\"],\"growth\":true,\"colours\":469,\"mean\":[142,105,87]}"
+      "detail": "{\"ok\":true,\"biome\":\"Volcanic forge\",\"gravity\":11.2,\"hazards\":[\"heat\",\"geysers\"],\"growth\":true,\"colours\":422,\"mean\":[140,103,87]}"
     },
     {
       "name": "crystal ice moon: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Crystalline ice moon\",\"gravity\":2.6,\"hazards\":[\"cold\"],\"growth\":true,\"colours\":351,\"mean\":[46,45,53]}"
+      "detail": "{\"ok\":true,\"biome\":\"Crystalline ice moon\",\"gravity\":2.6,\"hazards\":[\"cold\"],\"growth\":true,\"colours\":386,\"mean\":[33,40,54]}"
     },
     {
       "name": "jungle: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Bioluminescent jungle\",\"gravity\":8.4,\"hazards\":[\"lightning\"],\"growth\":true,\"colours\":1002,\"mean\":[109,127,113]}"
+      "detail": "{\"ok\":true,\"biome\":\"Bioluminescent jungle\",\"gravity\":8.4,\"hazards\":[\"lightning\"],\"growth\":true,\"colours\":1054,\"mean\":[103,124,111]}"
     },
     {
       "name": "frozen ocean: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Frozen subsurface ocean\",\"gravity\":7.1,\"hazards\":[\"cold\",\"wind\",\"iceLimit\",\"geysers\"],\"growth\":true,\"colours\":416,\"mean\":[132,143,148]}"
+      "detail": "{\"ok\":true,\"biome\":\"Frozen subsurface ocean\",\"gravity\":7.1,\"hazards\":[\"cold\",\"wind\",\"iceLimit\",\"geysers\"],\"growth\":true,\"colours\":456,\"mean\":[124,140,147]}"
     },
     {
       "name": "storm moon: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Gas-giant storm moon\",\"gravity\":5.6,\"hazards\":[\"lightning\",\"wind\"],\"growth\":true,\"colours\":228,\"mean\":[42,29,18]}"
+      "detail": "{\"ok\":true,\"biome\":\"Gas-giant storm moon\",\"gravity\":5.6,\"hazards\":[\"lightning\",\"wind\"],\"growth\":true,\"colours\":212,\"mean\":[24,19,15]}"
     },
     {
       "name": "twilight: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Tidally locked twilight world\",\"gravity\":9.3,\"hazards\":[\"heat\",\"cold\",\"wind\"],\"growth\":true,\"colours\":623,\"mean\":[146,111,114]}"
+      "detail": "{\"ok\":true,\"biome\":\"Tidally locked twilight world\",\"gravity\":9.3,\"hazards\":[\"heat\",\"cold\",\"wind\"],\"growth\":true,\"colours\":649,\"mean\":[141,108,113]}"
     },
     {
       "name": "wasteland: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Radioactive wasteland\",\"gravity\":9.6,\"hazards\":[\"radiation\",\"scramble\"],\"growth\":true,\"colours\":377,\"mean\":[64,57,38]}"
+      "detail": "{\"ok\":true,\"biome\":\"Radioactive wasteland\",\"gravity\":9.6,\"hazards\":[\"radiation\",\"scramble\"],\"growth\":true,\"colours\":342,\"mean\":[47,47,34]}"
     },
     {
       "name": "the ringed giant fills the storm moon's sky",
@@ -242,7 +242,7 @@
     {
       "name": "no two worlds share a palette",
       "pass": true,
-      "detail": "{\"closest\":26}"
+      "detail": "{\"closest\":25}"
     },
     {
       "name": "the Horizon scans from high orbit",
@@ -290,9 +290,44 @@
       "detail": "{\"hull\":16,\"name\":\"Raider interceptor\",\"ok\":true,\"shield\":220}"
     },
     {
+      "name": "ship guns are seen from the cockpit and do not white it out",
+      "pass": true,
+      "detail": "{\"white\":0.0003,\"lit\":0.00215,\"seen\":0.0064}"
+    },
+    {
+      "name": "nor from behind the ship",
+      "pass": true,
+      "detail": "{\"white\":0.00054,\"lit\":0.00004,\"seen\":0.00031}"
+    },
+    {
+      "name": "the mining laser does not white out the cockpit",
+      "pass": true,
+      "detail": "{\"white\":0.00045,\"lit\":0.0007,\"seen\":0.00123}"
+    },
+    {
+      "name": "a ship blown up close ahead can be looked at",
+      "pass": true,
+      "detail": "{\"white\":0.00285,\"lit\":0.01181,\"seen\":0.01559}"
+    },
+    {
+      "name": "the cutter does not white out the night",
+      "pass": true,
+      "detail": "{\"white\":0.00384,\"lit\":0.01911,\"seen\":0.0606}"
+    },
+    {
+      "name": "nor does its pulse",
+      "pass": true,
+      "detail": "{\"white\":0.0007,\"lit\":0.00354,\"seen\":0.00922}"
+    },
+    {
+      "name": "a pixel that is not a number does not spread",
+      "pass": true,
+      "detail": "{\"white\":0.01581,\"lit\":0.06911,\"seen\":0.24049}"
+    },
+    {
       "name": "a reload carries on from the same place",
       "pass": true,
-      "detail": "{\"ship\":\"Late Tide\",\"credits\":5153,\"time\":570624.4500004472,\"pos\":[43699,6811,15905]}"
+      "detail": "{\"ship\":\"Borrowed Ledger\",\"credits\":5153,\"time\":11255443.216667395,\"pos\":[30946,15231,15991]}"
     },
     {
       "name": "a damaged save is refused and says where",
@@ -317,12 +352,12 @@
     {
       "name": "the pilot wakes at the last station with a ship that flies",
       "pass": true,
-      "detail": "{\"seed\":1977,\"day\":6.6,\"credits\":4535,\"ship\":\"vanguard\",\"body\":\"vitrea\",\"docked\":true,\"landed\":false,\"mode\":\"seat\",\"altitude\":9004.1,\"speed\":0,\"hull\":228,\"fuel\":78,\"supplies\":48,\"cargo\":{},\"carried\":{},\"voyage\":null,\"encounter\":null,\"foes\":0,\"faults\":[]}"
+      "detail": "{\"seed\":1977,\"day\":130.3,\"credits\":4535,\"ship\":\"dart\",\"body\":\"vitrea\",\"docked\":true,\"landed\":false,\"mode\":\"seat\",\"altitude\":0,\"speed\":0,\"hull\":66,\"fuel\":14,\"supplies\":24,\"cargo\":{},\"carried\":{},\"voyage\":null,\"encounter\":null,\"foes\":0,\"faults\":[]}"
     },
     {
       "name": "careers can be left and resumed without leaking graphics memory",
       "pass": true,
-      "detail": "{\"a\":{\"geometries\":58,\"textures\":29},\"b\":{\"geometries\":58,\"textures\":29}}"
+      "detail": "{\"a\":{\"geometries\":162,\"textures\":26},\"b\":{\"geometries\":162,\"textures\":26}}"
     },
     {
       "name": "every page fits 390 by 844",
@@ -352,7 +387,7 @@
     {
       "name": "the title gives way to opening eyes",
       "pass": true,
-      "detail": "{\"open\":0.2947199999999953,\"blur\":0.7097506925207785}"
+      "detail": "{\"open\":0.11997746749163836,\"blur\":1}"
     },
     {
       "name": "ends wide awake at the menu",
@@ -372,7 +407,7 @@
     {
       "name": "no errors in the page while it plays",
       "pass": true,
-      "detail": "http://127.0.0.1:5203/assets/intro-CgrDQGbz.webm net::ERR_ABORTED | http://127.0.0.1:5203/assets/intro-CgrDQGbz.webm net::ERR_ABORTED | http://127.0.0.1:5203/assets/intro-CgrDQGbz.webm net::ERR_ABORTED"
+      "detail": "http://127.0.0.1:5302/assets/intro-CgrDQGbz.webm net::ERR_ABORTED | http://127.0.0.1:5302/assets/intro-CgrDQGbz.webm net::ERR_ABORTED"
     },
     {
       "name": "asks for a press where sound needs one",

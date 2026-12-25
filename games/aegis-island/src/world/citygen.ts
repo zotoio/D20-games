@@ -145,6 +145,10 @@ export function buildCity(world: World, rng: SeededRng): void {
   b.add("dark", 0, 104, 0, 30, 5, 26, 0x33363c, false);
   b.add("concrete", 0, 96, 0, 24, 2, 23.5, 0x8f8f8b, false);
 
+  // Passive footprint tracker so elevated skybridges plug strictly into two real tall towers.
+  const towers = new Map<string, { u: number; v: number; hw: number; hd: number; minY: number; maxY: number }>();
+  towers.set("0,0", { u: 0, v: 0, hw: 14, hd: 11, minY: 14, maxY: 96 });
+
   for (let i = -3; i <= 3; i++) {
     for (let j = -3; j <= 3; j++) {
       const u = i * BLOCK;
@@ -160,12 +164,18 @@ export function buildCity(world: World, rng: SeededRng): void {
       const closeness = 1 - Math.hypot(u, v) / reach;
       const height = 14 + closeness * 46 + rng.range(0, 22);
       const style = rng.next();
-      if (style < 0.3) setbackTower(b, u, v, rng.range(22, 28), height + 8, rng);
-      else if (style < 0.55) {
+      if (style < 0.3) {
+        const size = rng.range(22, 28);
+        setbackTower(b, u, v, size, height + 8, rng);
+        towers.set(`${i},${j}`, { u, v, hw: size * 0.34, hd: size * 0.3, minY: 15, maxY: height - 2 });
+      } else if (style < 0.55) {
         slab(b, u, v - 9, 28, height, rng);
         if (rng.chance(0.6)) plant(b, u, v + 9.5, 15, rng);
-      } else if (style < 0.78) cantilever(b, u, v, rng.range(20, 25), height, rng);
-      else {
+      } else if (style < 0.78) {
+        const size = rng.range(20, 25);
+        cantilever(b, u, v, size, height, rng);
+        towers.set(`${i},${j}`, { u, v, hw: size * 0.48, hd: size * 0.48, minY: Math.max(15, height * 0.45 + 3), maxY: height - 5 });
+      } else {
         for (const [su, sv] of [[-8.5, -8.5], [8.5, -8.5], [-8.5, 8.5], [8.5, 8.5]] as const) {
           if (rng.chance(0.3)) plant(b, u + su, v + sv, 14, rng);
           else setbackTower(b, u + su, v + sv, 13, height * rng.range(0.35, 0.8), rng);
@@ -218,6 +228,63 @@ export function buildCity(world: World, rng: SeededRng): void {
     const gv = Math.round((Math.sin(a) * 118) / BLOCK - 0.5) * BLOCK + 24;
     const p = b.at(gu + 9.5, gv - 9.5);
     world.pylons.push({ x: p.x, y: city.y, z: p.z, h: 19 });
+  }
+
+  // AAA architectural accents on an isolated RNG fork so core layout & spawns stay invariant:
+  // elevated skybridges, Citadel structural ribs, rooftop comms arrays & holographic skyline signage.
+  const ex = rng.fork("city-aaa");
+  // Citadel structural exterior ribs & crowning antenna array.
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 5; k++) {
+      b.add("dark", s * 14.8, 12 + k * 19, -9 + k * 4.5, 3.2, 1.4, 2.2, 0x33363c, false);
+    }
+    b.add("glow", s * 14.8, 10, -12.6, 0.28, 62, 0.28, 0xffffff, false);
+    b.add("glow", s * 14.8, 10, 12.6, 0.28, 62, 0.28, 0xffffff, false);
+    b.add("metal", s * 8.5, 109, 0, 2.6, 18, 2.6, 0x8b9396, false);
+    b.add("glow", s * 8.5, 127, 0, 0.65, 1.2, 0.65, 0xffffff, false);
+  }
+  b.add("metal", 0, 109, 0, 16, 1.2, 16, 0x5c646a, false);
+
+  // Elevated skybridges strictly anchored facade-to-facade between adjacent full-height towers.
+  for (let i = -2; i <= 2; i++) {
+    for (let j = -2; j <= 2; j++) {
+      const a = towers.get(`${i},${j}`);
+      if (!a) continue;
+      const right = towers.get(`${i + 1},${j}`);
+      if (right && ex.chance(0.68)) {
+        const lo = Math.max(a.minY, right.minY);
+        const hi = Math.min(a.maxY, right.maxY) - 6;
+        if (hi > lo + 2) {
+          const y = ex.range(lo, hi);
+          const x0 = a.u + a.hw - 1.5;
+          const x1 = right.u - right.hw + 1.5;
+          const span = x1 - x0;
+          const bu = (x0 + x1) * 0.5;
+          const bv = a.v + ex.range(-2.5, 2.5);
+          b.add("dark", bu, y, bv, span, 1.0, 4.2, 0x363a40, false);
+          b.add("facade", bu, y + 1.0, bv, span - 0.8, 3.0, 3.6, 0x9aa3a8, false);
+          b.add("dark", bu, y + 4.0, bv, span, 0.65, 4.4, 0x2f3338, false);
+          b.add(ex.chance(0.6) ? "glow" : "glowCool", bu, y - 0.12, bv, span - 2.4, 0.16, 0.35, 0xffffff, false);
+        }
+      }
+      const next = towers.get(`${i},${j + 1}`);
+      if (next && ex.chance(0.68)) {
+        const lo = Math.max(a.minY, next.minY);
+        const hi = Math.min(a.maxY, next.maxY) - 6;
+        if (hi > lo + 2) {
+          const y = ex.range(lo, hi);
+          const z0 = a.v + a.hd - 1.5;
+          const z1 = next.v - next.hd + 1.5;
+          const span = z1 - z0;
+          const bu = a.u + ex.range(-2.5, 2.5);
+          const bv = (z0 + z1) * 0.5;
+          b.add("dark", bu, y, bv, 4.2, 1.0, span, 0x363a40, false);
+          b.add("facade", bu, y + 1.0, bv, 3.6, 3.0, span - 0.8, 0x9aa3a8, false);
+          b.add("dark", bu, y + 4.0, bv, 4.4, 0.65, span, 0x2f3338, false);
+          b.add(ex.chance(0.55) ? "glow" : "glowCool", bu, y - 0.12, bv, 0.35, 0.16, span - 2.4, 0xffffff, false);
+        }
+      }
+    }
   }
 }
 

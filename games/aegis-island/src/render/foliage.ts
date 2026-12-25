@@ -32,6 +32,13 @@ export interface FoliageQuality {
   shadows: boolean;
 }
 
+/**
+ * Multi-layer canopy wind sway:
+ * 1) Travelling island-scale gust wave
+ * 2) Trunk bend proportional to height^2 along live wind vector
+ * 3) Radial outer-branch independent bob & twist
+ * 4) High-frequency leaf/frond edge flutter boosted by wind speed
+ */
 const WIND = /* glsl */ `
 #include <begin_vertex>
 {
@@ -41,25 +48,35 @@ const WIND = /* glsl */ `
     vec3 ip = vec3(0.0);
   #endif
   float hgt = max(0.0, position.y);
-  float gust = sin(uTime * 0.7 + ip.x * 0.021 + ip.z * 0.017) * 0.5 + 0.5;
-  float sway = (sin(uTime * 1.3 + ip.x * 0.4) + 0.5 * sin(uTime * 2.9 + ip.z)) * (0.35 + gust);
+  float rad = length(position.xz);
+  float windAmp = 0.55 + length(uWind) * 0.85;
+  float gust = sin(uTime * 0.62 + ip.x * 0.018 + ip.z * 0.015) * 0.5 + 0.5;
+  float sway = (sin(uTime * 1.25 + ip.x * 0.37 + ip.z * 0.19) + 0.48 * sin(uTime * 2.75 + ip.z * 0.53)) * (0.35 + gust);
   float k = hgt * hgt * SWAY;
   transformed.xz += uWind * sway * k;
-  transformed += FLUTTER * vec3(sin(uTime * 4.1 + position.x * 3.0 + ip.x), sin(uTime * 3.3 + position.z * 2.7), cos(uTime * 3.7 + position.y * 2.3)) * (0.4 + gust);
+  // Secondary branch bobbing on outer crown tips.
+  float branchWave = sin(uTime * 2.3 + ip.x * 0.7 + position.x * 1.4 + position.z * 1.2);
+  transformed.y += branchWave * rad * hgt * SWAY * 0.85 * windAmp;
+  // High-frequency foliage flutter.
+  transformed += FLUTTER * windAmp * vec3(
+    sin(uTime * 4.3 + position.x * 3.1 + ip.x),
+    sin(uTime * 3.5 + position.z * 2.9 + ip.z) * 0.7,
+    cos(uTime * 3.9 + position.y * 2.4 + ip.x * 0.5)
+  ) * (0.4 + gust * 0.8);
 }`;
 
 function windMaterial(mat: THREE.MeshStandardMaterial, key: string, sway: number, flutter: number, leaf: boolean): THREE.MeshStandardMaterial {
   return patch(mat, `wind-${key}`, (s) => {
-    s.vertexShader = s.vertexShader.replace("#include <begin_vertex>", WIND.replace("SWAY", sway.toExponential(3)).replace("FLUTTER", flutter.toFixed(4)));
+    s.vertexShader = s.vertexShader.replace("#include <begin_vertex>", WIND.replaceAll("SWAY", sway.toExponential(3)).replace("FLUTTER", flutter.toFixed(4)));
     if (leaf) {
-      // Leaves glow when the sun is behind them; normals stay up-biased so canopies shade softly.
+      // Leaves glow softly with subsurface sun translucency when backlit; up-biased normals keep crowns lush.
       s.fragmentShader = s.fragmentShader
-        .replace("#include <normal_fragment_maps>", "normal = normalize(normal * 0.55 + (viewMatrix * vec4(0.0, 0.85, 0.0, 0.0)).xyz);")
+        .replace("#include <normal_fragment_maps>", "normal = normalize(normal * 0.52 + (viewMatrix * vec4(0.0, 0.88, 0.0, 0.0)).xyz);")
         .replace(
           "#include <emissivemap_fragment>",
           `vec3 lv = normalize(cameraPosition - vWPos);
-           float back = pow(max(dot(-lv, uSunDir), 0.0), 3.0);
-           totalEmissiveRadiance += diffuseColor.rgb * uSunColor * vec3(0.9, 1.1, 0.35) * (0.1 + back * 0.85) * (1.0 - uUnder);`,
+           float back = pow(max(dot(-lv, uSunDir), 0.0), 2.8);
+           totalEmissiveRadiance += diffuseColor.rgb * uSunColor * vec3(0.95, 1.15, 0.36) * (0.11 + back * 0.92) * (1.0 - uUnder);`,
         );
     }
   });
@@ -74,16 +91,16 @@ function ezTree(preset: string, seed: number, height: number, detail: "near" | "
   o.bark.textured = false;
   const near = detail === "near";
   for (const l of [0, 1, 2, 3]) {
-    if (o.branch.sections[l]) o.branch.sections[l] = Math.max(2, Math.round(o.branch.sections[l]! * (near ? 0.6 : 0.3)));
-    if (o.branch.segments[l]) o.branch.segments[l] = Math.max(3, Math.round(o.branch.segments[l]! * (near ? 0.85 : 0.5)));
+    if (o.branch.sections[l]) o.branch.sections[l] = Math.max(2, Math.round(o.branch.sections[l]! * (near ? 0.5 : 0.28)));
+    if (o.branch.segments[l]) o.branch.segments[l] = Math.max(3, Math.round(o.branch.segments[l]! * (near ? 0.7 : 0.45)));
   }
   if (!near) {
     o.leaves.billboard = "single";
-    o.leaves.count = Math.max(2, Math.round(o.leaves.count * 0.34));
-    o.leaves.size *= 1.75;
+    o.leaves.count = Math.max(2, Math.round(o.leaves.count * 0.3));
+    o.leaves.size *= 1.9;
   } else {
-    o.leaves.count = Math.max(3, Math.round(o.leaves.count * 0.7));
-    o.leaves.size *= 1.18;
+    o.leaves.count = Math.max(3, Math.round(o.leaves.count * 0.56));
+    o.leaves.size *= 1.38;
   }
   o.leaves.size *= leafScale;
   tree.generate();
@@ -99,12 +116,12 @@ function ezTree(preset: string, seed: number, height: number, detail: "near" | "
 
 function palmGeometry(near: boolean): { branches: THREE.BufferGeometry; leaves: THREE.BufferGeometry } {
   const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.25, 2.6, 0.05), new THREE.Vector3(0.85, 5.4, 0.1), new THREE.Vector3(1.75, 8.2, 0.12)]);
-  const trunk = new THREE.TubeGeometry(curve, near ? 9 : 4, 0.17, near ? 7 : 4, false);
+  const trunk = new THREE.TubeGeometry(curve, near ? 10 : 4, 0.17, near ? 8 : 4, false);
   const pos = trunk.attributes.position!;
   for (let i = 0; i < pos.count; i++) {
     const y = pos.getY(i);
     const c = curve.getPoint(Math.min(1, Math.max(0, y / 8.2)));
-    const flare = 1 + 1.1 * Math.exp(-y * 1.4) - y * 0.035;
+    const flare = 1 + 1.15 * Math.exp(-y * 1.4) - y * 0.035;
     pos.setX(i, c.x + (pos.getX(i) - c.x) * flare);
     pos.setZ(i, c.z + (pos.getZ(i) - c.z) * flare);
   }
@@ -112,15 +129,15 @@ function palmGeometry(near: boolean): { branches: THREE.BufferGeometry; leaves: 
   const uv = trunk.attributes.uv!;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i) * 0.6, uv.getX(i) * 4);
   const fronds: THREE.BufferGeometry[] = [];
-  const count = near ? 15 : 8;
+  const count = near ? 17 : 8;
   for (let i = 0; i < count; i++) {
-    const f = new THREE.PlaneGeometry(near ? 1.25 : 1.9, 3.9, 2, near ? 6 : 3).translate(0, 1.95, 0);
+    const f = new THREE.PlaneGeometry(near ? 1.3 : 1.9, 4.0, 2, near ? 6 : 3).translate(0, 2.0, 0);
     const p = f.attributes.position!;
     for (let k = 0; k < p.count; k++) {
-      const t = p.getY(k) / 3.9;
+      const t = p.getY(k) / 4.0;
       const x = p.getX(k);
-      const lift = 0.95 - (i % 3) * 0.42;
-      p.setXYZ(k, x, Math.sin(t * 1.5) * lift * 1.3 - t * t * 2.3 - Math.abs(x) * 0.42, t * 3.4 * (1 - t * 0.12));
+      const lift = 0.96 - (i % 3) * 0.4;
+      p.setXYZ(k, x, Math.sin(t * 1.5) * lift * 1.35 - t * t * 2.35 - Math.abs(x) * 0.44, t * 3.5 * (1 - t * 0.12));
     }
     f.rotateY((i / count) * Math.PI * 2 + (i % 3) * 0.35);
     f.translate(1.75, 8.15, 0.12);
@@ -132,14 +149,14 @@ function palmGeometry(near: boolean): { branches: THREE.BufferGeometry; leaves: 
 
 function fernGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 7; i++) {
-    const f = new THREE.PlaneGeometry(0.42, 1.15, 1, 4).translate(0, 0.575, 0);
+  for (let i = 0; i < 9; i++) {
+    const f = new THREE.PlaneGeometry(0.46, 1.24, 1, 4).translate(0, 0.62, 0);
     const p = f.attributes.position!;
     for (let k = 0; k < p.count; k++) {
-      const t = p.getY(k) / 1.15;
-      p.setXYZ(k, p.getX(k), Math.sin(t * 2.0) * (0.42 + (i % 2) * 0.16) - t * t * 0.16, t * 0.95);
+      const t = p.getY(k) / 1.24;
+      p.setXYZ(k, p.getX(k), Math.sin(t * 2.0) * (0.45 + (i % 2) * 0.18) - t * t * 0.18, t * 1.02);
     }
-    f.rotateY((i / 7) * Math.PI * 2 + (i % 2) * 0.3);
+    f.rotateY((i / 9) * Math.PI * 2 + (i % 2) * 0.28);
     parts.push(f);
   }
   return mergeGeometries(parts);
@@ -154,12 +171,12 @@ function grassGeometry(): THREE.BufferGeometry {
     const r = 0.06 + 0.055 * i;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    const h = 0.42 + ((i * 37) % 11) * 0.036;
-    const w = 0.022;
+    const h = 0.44 + ((i * 37) % 11) * 0.04;
+    const w = 0.024;
     const dx = Math.cos(a * 1.7);
     const dz = Math.sin(a * 1.7);
     const b = pos.length / 3;
-    const bend = 0.16 + 0.03 * (i % 4);
+    const bend = 0.17 + 0.03 * (i % 4);
     pos.push(x - dx * w, 0, z - dz * w, x + dx * w, 0, z + dz * w);
     pos.push(x - dx * w * 0.75 - dz * bend * 0.35, h * 0.55, z - dz * w * 0.75 + dx * bend * 0.35, x + dx * w * 0.75 - dz * bend * 0.35, h * 0.55, z + dz * w * 0.75 + dx * bend * 0.35);
     pos.push(x - dz * bend, h, z + dx * bend);
@@ -191,7 +208,7 @@ function groundCover(geo: THREE.BufferGeometry, count: number, radius: number, t
   const total = side * side;
   const stride = side % 7919 ? 7919 : 7907;
   for (let i = 0; i < total; i++) {
-    const s = 0.65 + rnd() * 0.75;
+    const s = 0.65 + rnd() * 0.78;
     q.setFromAxisAngle(up, rnd() * Math.PI * 2);
     m.compose(new THREE.Vector3((((i % side) + rnd()) / side) * span, rnd(), ((Math.floor(i / side) + rnd()) / side) * span), q, new THREE.Vector3(s, s, s));
     mesh.setMatrixAt((i * stride) % total, m);
@@ -227,7 +244,7 @@ function groundCover(geo: THREE.BufferGeometry, count: number, radius: number, t
         vCover = position.y; vTone = off.y;
         vec3 lp = mat3(instanceMatrix) * position * size * ${scale.toFixed(2)};
         float bendK = lp.y * lp.y;
-        lp.xz += uWind * (sin(uTime * 1.7 + wpos.x * 0.35 + wpos.y * 0.21) + 0.6 * sin(uTime * 3.9 + wpos.x)) * bendK * 0.32;
+        lp.xz += uWind * (sin(uTime * 1.7 + wpos.x * 0.35 + wpos.y * 0.21) + 0.6 * sin(uTime * 3.9 + wpos.x)) * bendK * 0.36;
         vec2 away = wpos - cameraPosition.xz;
         lp.xz += normalize(away + 0.001) * bendK * 0.5 * smoothstep(1.1, 0.2, dist);
         // The instance matrix is applied later, so cancel its translation and rotation here.
@@ -237,12 +254,12 @@ function groundCover(geo: THREE.BufferGeometry, count: number, radius: number, t
       .replace("#include <beginnormal_vertex>", "vec3 objectNormal = inverse(mat3(instanceMatrix)) * vec3(0.0, 1.0, 0.0);");
     s.fragmentShader = s.fragmentShader
       .replace("#include <common>", "#include <common>\nvarying float vCover; varying float vTone;")
-      .replace("#include <color_fragment>", `diffuseColor.rgb *= mix(0.42, 1.12, clamp(vCover * 2.2, 0.0, 1.0)) * mix(vec3(0.82, 0.9, 0.7), vec3(1.2, 1.12, 0.8), vTone);`)
+      .replace("#include <color_fragment>", `diffuseColor.rgb *= mix(0.4, 1.15, clamp(vCover * 2.2, 0.0, 1.0)) * mix(vec3(0.8, 0.92, 0.68), vec3(1.18, 1.14, 0.78), vTone);`)
       .replace("#include <normal_fragment_maps>", "normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);")
       .replace(
         "#include <emissivemap_fragment>",
         `vec3 lv = normalize(cameraPosition - vWPos);
-         totalEmissiveRadiance += diffuseColor.rgb * uSunColor * pow(max(dot(-lv, uSunDir), 0.0), 4.0) * 0.7 * clamp(vCover * 2.0, 0.0, 1.0);`,
+         totalEmissiveRadiance += diffuseColor.rgb * uSunColor * pow(max(dot(-lv, uSunDir), 0.0), 3.6) * 0.78 * clamp(vCover * 2.0, 0.0, 1.0);`,
       );
   });
   return mesh;
@@ -250,6 +267,7 @@ function groundCover(geo: THREE.BufferGeometry, count: number, radius: number, t
 
 export class Foliage {
   readonly group = new THREE.Group();
+  readonly counts = { trees: 0, covers: 0 };
   private readonly archetypes: Archetype[] = [];
   private readonly byKind: Placement[][] = [[], [], [], [], []];
   private readonly covers: THREE.InstancedMesh[] = [];
@@ -266,6 +284,7 @@ export class Foliage {
 
   static async create(world: World, tex: WorldTextures, renderer: THREE.WebGLRenderer, quality: FoliageQuality, maxAniso: number): Promise<Foliage> {
     const f = new Foliage(quality);
+    f.counts.trees = world.trees.length;
     const loader = new THREE.TextureLoader();
     const load = async (url: string, srgb: boolean) => {
       const t = await loader.loadAsync(url);
@@ -281,24 +300,25 @@ export class Foliage {
     f.textures.push(palmTex, fernTex);
 
     const barkMat = (key: string, tint: number) =>
-      windMaterial(new THREE.MeshStandardMaterial({ map: bark, normalMap: barkN, normalScale: new THREE.Vector2(1.4, 1.4), color: tint, roughness: 0.86 }), `bark-${key}`, 0.00012, 0, false);
+      windMaterial(new THREE.MeshStandardMaterial({ map: bark, normalMap: barkN, normalScale: new THREE.Vector2(1.45, 1.45), color: tint, roughness: 0.86 }), `bark-${key}`, 0.00014, 0, false);
     const leafMat = (key: string, map: THREE.Texture, tint: number, cut: number) =>
-      windMaterial(new THREE.MeshStandardMaterial({ map, color: tint, alphaTest: cut, side: THREE.DoubleSide, roughness: 0.62 }), `leaf-${key}`, 0.00012, 0.022, true);
+      windMaterial(new THREE.MeshStandardMaterial({ map, color: tint, alphaTest: cut, side: THREE.DoubleSide, roughness: 0.6 }), `leaf-${key}`, 0.00014, 0.028, true);
 
     const kinds = [
       { near: ezTree("Ash Large", 29919, 23, "near", 1.15), mid: ezTree("Ash Large", 29919, 23, "mid", 1.15), bark: barkMat("a", 0x9a8d7c), leaf: leafMat("a", ash, 0xc9b878, 0.42) },
-      { near: ezTree("Oak Medium", 4211, 13, "near", 1.1), mid: ezTree("Oak Medium", 4211, 13, "mid", 1.1), bark: barkMat("b", 0x87796a), leaf: leafMat("b", oak, 0xbfae6a, 0.42) },
+      { near: ezTree("Oak Medium", 4211, 13, "near", 1.12), mid: ezTree("Oak Medium", 4211, 13, "mid", 1.12), bark: barkMat("b", 0x87796a), leaf: leafMat("b", oak, 0xbfae6a, 0.42) },
       { near: palmGeometry(true), mid: palmGeometry(false), bark: barkMat("c", 0xb3a48c), leaf: leafMat("c", palmTex, 0xffffff, 0.4) },
-      { near: ezTree("Bush 1", 77, 2.5, "near", 1.3), mid: ezTree("Bush 1", 77, 2.5, "mid", 1.4), bark: barkMat("d", 0x77695a), leaf: leafMat("d", ash, 0xc0b26a, 0.42) },
+      { near: ezTree("Bush 1", 77, 2.6, "near", 1.32), mid: ezTree("Bush 1", 77, 2.6, "mid", 1.42), bark: barkMat("d", 0x77695a), leaf: leafMat("d", ash, 0xc0b46a, 0.42) },
       { near: ezTree("Ash Medium", 9, 8.5, "near", 1), mid: ezTree("Ash Medium", 9, 8.5, "mid", 1), bark: barkMat("e", 0x2a2624), leaf: null },
     ];
     for (const t of world.trees) f.byKind[t.kind]!.push(t);
+    // Expanded LOD instance budgets for ultra-dense multi-tier rainforest views.
     const caps = [
-      [170, 620],
-      [260, 900],
+      [340, 1200],
+      [520, 1800],
+      [200, 620],
+      [420, 1200],
       [90, 260],
-      [160, 420],
-      [40, 120],
     ] as const;
     kinds.forEach((k, i) => {
       const box = new THREE.Box3().setFromBufferAttribute((k.leaf ? k.near.leaves : k.near.branches).attributes.position as THREE.BufferAttribute);
@@ -328,9 +348,10 @@ export class Foliage {
     });
 
     if (quality.grass > 0) {
-      const grass = groundCover(grassGeometry(), quality.grass, 34, tex, new THREE.MeshStandardMaterial({ color: 0x55702c, roughness: 0.8, side: THREE.DoubleSide }), "grass", 1, "sa.r * (1.0 - sa.b) * 0.92 + sa.g * 0.12");
-      const fern = groundCover(fernGeometry(), Math.round(quality.grass * 0.16), 46, tex, new THREE.MeshStandardMaterial({ map: fernTex, alphaTest: 0.4, color: 0xd8e6c0, roughness: 0.7, side: THREE.DoubleSide }), "fern", 1.05, "smoothstep(0.7, 1.0, sa.r) * (1.0 - sa.b) * 0.7");
+      const grass = groundCover(grassGeometry(), quality.grass, 42, tex, new THREE.MeshStandardMaterial({ color: 0x56732d, roughness: 0.78, side: THREE.DoubleSide }), "grass", 1, "sa.r * (1.0 - sa.b) * 0.94 + sa.g * 0.14");
+      const fern = groundCover(fernGeometry(), Math.round(quality.grass * 0.22), 54, tex, new THREE.MeshStandardMaterial({ map: fernTex, alphaTest: 0.38, color: 0xd8e8be, roughness: 0.68, side: THREE.DoubleSide }), "fern", 1.12, "smoothstep(0.62, 1.0, sa.r) * (1.0 - sa.b) * 0.78");
       f.covers.push(grass, fern);
+      f.counts.covers = (grass.userData.total as number) + (fern.userData.total as number);
       f.group.add(grass, fern);
     }
     return f;
@@ -365,7 +386,7 @@ export class Foliage {
     for (const m of temp) m.dispose();
 
     const geo = new THREE.PlaneGeometry(width, height).translate(0, height / 2, 0);
-    const mat = patch(new THREE.MeshStandardMaterial({ map: target.texture, alphaTest: 0.32, roughness: 0.85, side: THREE.DoubleSide }), key, (s) => {
+    const mat = patch(new THREE.MeshStandardMaterial({ map: target.texture, alphaTest: 0.3, roughness: 0.84, side: THREE.DoubleSide }), key, (s) => {
       s.vertexShader = s.vertexShader.replace(
         "#include <begin_vertex>",
         /* glsl */ `
@@ -377,7 +398,7 @@ export class Foliage {
       s.fragmentShader = s.fragmentShader
         .replace("#include <map_fragment>", "#include <map_fragment>\n diffuseColor.rgb /= max(diffuseColor.a, 0.35);")
         .replace("#include <normal_fragment_maps>", `normal = normalize(vec3((vMapUv.x - 0.5) * 1.5, 0.25, 0.75) + (viewMatrix * vec4(0.0, 0.8, 0.0, 0.0)).xyz);`)
-        .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += diffuseColor.rgb * uSunColor * 0.12;");
+        .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += diffuseColor.rgb * uSunColor * 0.14;");
     });
     const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, count));
     mesh.count = 0;
@@ -390,10 +411,13 @@ export class Foliage {
   tune(range: number, cover: number): void {
     this.range = range;
     this.lastPos.set(1e9, 0, 0);
+    let total = 0;
     for (const c of this.covers) {
       c.count = Math.round((c.userData.total as number) * cover);
       c.visible = c.count > 0;
+      total += c.count;
     }
+    this.counts.covers = total;
   }
 
   /** Re-sorts instances into near, mid and billboard sets when the view has moved enough. */
@@ -417,8 +441,8 @@ export class Foliage {
       let n = 0;
       let c = 0;
       let f = 0;
-      const nearR = this.quality.near * this.range * (kind === 3 ? 0.7 : 1);
-      const midR = this.quality.mid * this.range * (kind === 3 ? 0.6 : 1);
+      const nearR = this.quality.near * this.range * (kind === 3 ? 0.72 : 1);
+      const midR = this.quality.mid * this.range * (kind === 3 ? 0.62 : 1);
       for (const t of this.byKind[kind]!) {
         const dx = t.x - cam.position.x;
         const dz = t.z - cam.position.z;

@@ -1,4 +1,4 @@
-import { clamp01, damp } from "@demos/core";
+import { clamp, clamp01, damp, wrapAngle } from "@demos/core";
 import { poseLeg } from "../../../render/models/index.ts";
 import type { Enemy } from "../enemy.ts";
 import type { Chassis } from "./types.ts";
@@ -9,6 +9,7 @@ export class Biped implements Chassis {
   readonly probe = 0.9;
   readonly flies = false;
   private stride = 0;
+  private barrelSpeed = 0;
   private readonly e: Enemy;
 
   constructor(e: Enemy) {
@@ -26,8 +27,9 @@ export class Biped implements Chassis {
     const moving = clamp01(Math.hypot(fwd, side) / 1.2);
     const dir = fwd < -0.2 ? -1 : 1;
     const slump = e.state === "stunned" ? 0.35 : 0;
-    j.hips!.position.y = 1.75 - 0.1 - slump - Math.abs(Math.sin(this.stride * Math.PI)) * 0.07 * moving;
-    j.hips!.rotation.z = Math.sin(this.stride * Math.PI) * 0.045 * moving;
+    const stepSin = Math.sin(this.stride * Math.PI);
+    j.hips!.position.y = 1.75 - 0.1 - slump - Math.abs(stepSin) * 0.08 * moving - e.flinch * 0.06;
+    j.hips!.rotation.z = stepSin * 0.052 * moving + clamp(-side * 0.015, -0.06, 0.06);
     for (const [n, ph] of [["L", 0], ["R", 1]] as const) {
       const c = (this.stride + ph) * Math.PI;
       const z = -Math.sin(c) * 0.62 * moving * dir;
@@ -38,10 +40,26 @@ export class Biped implements Chassis {
       if (e.rig.root.userData[key] !== step && step % 2 === 0 && moving > 0.5) e.ev.sound("stomp", e, 0.8);
       e.rig.root.userData[key] = step;
     }
-    j.torso!.rotation.x = damp(j.torso!.rotation.x, slump * 0.8 - aimPitch * 0.4, 6, dt);
-    j.head!.rotation.y = e.state === "patrol" ? Math.sin(e.stateTime * 0.7 + e.seed) * 0.6 : damp(j.head!.rotation.y, 0, 6, dt);
-    const raise = e.state === "stunned" ? 0.5 : 0;
-    j.armR!.rotation.x = damp(j.armR!.rotation.x, aimPitch * 0.7 - raise + (e.state === "strike" ? Math.random() * 0.03 : 0), 9, dt);
-    j.armL!.rotation.x = damp(j.armL!.rotation.x, Math.sin(this.stride * Math.PI) * 0.25 * moving, 6, dt);
+    // Torso leans into movement, counter-twists with heavy stride, and recoils on hit flinch.
+    const wantTorsoX = slump * 0.8 - aimPitch * 0.42 + moving * 0.08 * dir - e.flinch * 0.24;
+    const wantTorsoY = -stepSin * 0.08 * moving + e.flinch * e.flinchDir * 0.22;
+    j.torso!.rotation.x = damp(j.torso!.rotation.x, wantTorsoX, 8, dt);
+    j.torso!.rotation.y = damp(j.torso!.rotation.y, wantTorsoY, 9, dt);
+    // Head & rangefinder sweep on patrol or track active target yaw.
+    let headWant = 0;
+    if (e.state === "patrol") headWant = Math.sin(e.stateTime * 0.7 + e.seed) * 0.62;
+    else if (e.target) headWant = clamp(wrapAngle(Math.atan2(-(e.target.x - e.x), -(e.target.z - e.z)) - e.yaw), -0.55, 0.55);
+    j.head!.rotation.y = damp(j.head!.rotation.y, headWant, 7, dt);
+    j.head!.rotation.x = damp(j.head!.rotation.x, clamp(aimPitch * 0.45, -0.35, 0.35), 7, dt);
+    // Rotary cannon right arm + spinning 4-barrel cluster during windup/strike.
+    const raise = e.state === "stunned" ? 0.52 : 0;
+    const fireKick = e.state === "strike" ? (Math.sin(e.stateTime * 65) * 0.035 + 0.03) : 0;
+    j.armR!.rotation.x = damp(j.armR!.rotation.x, aimPitch * 0.72 - raise + fireKick - e.flinch * 0.12, 10, dt);
+    const spinWant = e.state === "strike" ? 30 : e.state === "windup" ? 20 : e.state === "combat" ? 3.5 : 0;
+    this.barrelSpeed = damp(this.barrelSpeed, spinWant, 5, dt);
+    if (j.barrel) j.barrel.rotation.z += this.barrelSpeed * dt;
+    // Articulated siege claw left arm & elbow.
+    j.armL!.rotation.x = damp(j.armL!.rotation.x, stepSin * 0.28 * moving - (e.state === "combat" || e.state === "chase" ? 0.22 : 0) + e.flinch * 0.18, 7, dt);
+    if (j.foreL) j.foreL.rotation.x = damp(j.foreL.rotation.x, e.state === "stunned" ? 0.15 : e.state === "windup" || e.state === "strike" ? -0.55 : -0.28 - moving * 0.14, 7, dt);
   }
 }

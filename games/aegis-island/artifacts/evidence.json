@@ -44,32 +44,32 @@
     {
       "name": "coast renders",
       "pass": true,
-      "detail": "{\"biome\":\"coast\",\"calls\":259,\"triangles\":557428,\"colours\":488}"
+      "detail": "{\"biome\":\"coast\",\"calls\":298,\"triangles\":1596714,\"colours\":560}"
     },
     {
       "name": "city renders",
       "pass": true,
-      "detail": "{\"biome\":\"city\",\"calls\":471,\"triangles\":671696,\"colours\":469}"
+      "detail": "{\"biome\":\"city\",\"calls\":575,\"triangles\":1834000,\"colours\":459}"
     },
     {
       "name": "rainforest renders",
       "pass": true,
-      "detail": "{\"biome\":\"rainforest\",\"calls\":147,\"triangles\":664048,\"colours\":403}"
+      "detail": "{\"biome\":\"rainforest\",\"calls\":166,\"triangles\":1888048,\"colours\":414}"
     },
     {
       "name": "caves renders",
       "pass": true,
-      "detail": "{\"biome\":\"caves\",\"calls\":496,\"triangles\":734962,\"colours\":850}"
+      "detail": "{\"biome\":\"caves\",\"calls\":585,\"triangles\":1945474,\"colours\":861}"
     },
     {
       "name": "volcano renders",
       "pass": true,
-      "detail": "{\"biome\":\"volcano\",\"calls\":270,\"triangles\":573504,\"colours\":373}"
+      "detail": "{\"biome\":\"volcano\",\"calls\":333,\"triangles\":1628308,\"colours\":462}"
     },
     {
       "name": "night is darker than noon, with dawn and dusk between",
       "pass": true,
-      "detail": "{\"dawn\":107.2,\"noon\":143.8,\"dusk\":113.9,\"night\":28.1}"
+      "detail": "{\"dawn\":108.9,\"noon\":148.9,\"dusk\":115.3,\"night\":32}"
     },
     {
       "name": "time passes through a night into the next day, and the moon moves on",
@@ -99,27 +99,27 @@
     {
       "name": "coast has at least five species, some by day and some by night",
       "pass": true,
-      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"sailwing\",\"strand-crab\",\"tide-stalker\",\"reef-darter\"],\"night\":[\"strand-crab\",\"reef-darter\",\"brine-lantern\",\"tide-stalker\"]}"
+      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"strand-crab\",\"sailwing\",\"reef-darter\"],\"night\":[\"strand-crab\",\"tide-stalker\",\"brine-lantern\"]}"
     },
     {
       "name": "city has at least five species, some by day and some by night",
       "pass": true,
-      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"slate-dove\",\"alley-hound\",\"stilt-fox\"],\"night\":[\"alley-hound\",\"lamp-moth\",\"duct-roach\",\"wire-rat\"]}"
+      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"slate-dove\",\"alley-hound\",\"stilt-fox\"],\"night\":[\"lamp-moth\",\"alley-hound\",\"wire-rat\",\"duct-roach\"]}"
     },
     {
       "name": "rainforest has at least five species, some by day and some by night",
       "pass": true,
-      "detail": "{\"species\":7,\"placed\":7,\"day\":[\"fernstrider\",\"pond-leaper\",\"plume-glider\",\"moss-tapir\",\"thornback\",\"jade-mantis\"],\"night\":[\"vine-serpent\",\"thornback\",\"pond-leaper\"]}"
+      "detail": "{\"species\":7,\"placed\":7,\"day\":[\"pond-leaper\",\"plume-glider\",\"moss-tapir\",\"thornback\",\"fernstrider\",\"jade-mantis\"],\"night\":[\"pond-leaper\",\"vine-serpent\",\"thornback\"]}"
     },
     {
       "name": "caves has at least five species, some by day and some by night",
       "pass": true,
-      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"pale-weaver\",\"hollow-bat\",\"ridge-ram\",\"blind-newt\"],\"night\":[\"shard-crawler\",\"hollow-bat\",\"blind-newt\",\"pale-weaver\"]}"
+      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"hollow-bat\",\"ridge-ram\",\"drift-lantern\"],\"night\":[\"hollow-bat\",\"pale-weaver\",\"shard-crawler\",\"drift-lantern\",\"blind-newt\"]}"
     },
     {
       "name": "volcano has at least five species, some by day and some by night",
       "pass": true,
-      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"magma-beetle\",\"ember-skink\",\"soot-hopper\",\"ash-vulture\"],\"night\":[\"basalt-ox\",\"soot-hopper\",\"cinder-wyrm\",\"magma-beetle\"]}"
+      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"ash-vulture\",\"soot-hopper\",\"magma-beetle\",\"basalt-ox\",\"ember-skink\"],\"night\":[\"magma-beetle\",\"soot-hopper\",\"basalt-ox\",\"cinder-wyrm\"]}"
     },
     {
       "name": "every species draws visibly different variants",
@@ -129,7 +129,7 @@
     {
       "name": "a hunter attacks, can be shot, and is written into the field guide",
       "pass": true,
-      "detail": "{\"low\":95,\"dead\":true,\"guide\":[\"sailwing-5\",\"sailwing-0\",\"basalt-ox-2\",\"pond-leaper-3\",\"shard-crawler-0\",\"basalt-ox-5\",\"cinder-wyrm-4\"]}"
+      "detail": "{\"low\":99,\"dead\":true,\"guide\":[\"stilt-fox-4\",\"alley-hound-2\",\"pond-leaper-2\",\"shard-crawler-0\",\"basalt-ox-5\",\"cinder-wyrm-1\"]}"
     },
     {
       "name": "B opens the field guide with a portrait per species",
@@ -204,7 +204,7 @@
     {
       "name": "a reload resumes the saved run",
       "pass": true,
-      "detail": "{\"seed\":1977,\"relays\":[\"city\"],\"bytes\":1980}"
+      "detail": "{\"seed\":1977,\"relays\":[\"city\"],\"bytes\":2007}"
     },
     {
       "name": "a tampered save is refused",
@@ -214,7 +214,7 @@
     {
       "name": "restarting frees GPU memory",
       "pass": true,
-      "detail": "[[283,35],[283,35],[284,35]]"
+      "detail": "[[320,37],[320,37],[319,37]]"
     },
     {
       "name": "two clients share an island over WebSocket",
@@ -224,7 +224,7 @@
     {
       "name": "a room shares one clock and sky, and ignores private difficulty settings",
       "pass": true,
-      "detail": "{\"room\":{\"godMode\":false,\"weather\":\"dynamic\"},\"times\":[0.723,0.723]}"
+      "detail": "{\"room\":{\"godMode\":false,\"weather\":\"dynamic\"},\"times\":[0.657,0.657]}"
     },
     {
       "name": "gunfire hurts the other player",

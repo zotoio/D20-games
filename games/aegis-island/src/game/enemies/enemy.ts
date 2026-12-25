@@ -70,6 +70,9 @@ export class Enemy implements Target {
   private recoverFor = 1;
   /** Seconds left of a jump. */
   leap = 0;
+  /** Decaying impact-flinch recoil [0..1] and side sign [-1|+1]. */
+  flinch = 0;
+  flinchDir = 1;
   private flash = 0;
   private stuck = 0;
   private aimPitch = 0;
@@ -123,6 +126,9 @@ export class Enemy implements Target {
 
   hit(dmg: number, by: Target | null, kind: DamageKind, at: P3): void {
     if (!this.alive) return;
+    const hitSide = (at.x - this.x) * Math.cos(this.yaw) - (at.z - this.z) * Math.sin(this.yaw);
+    this.flinchDir = hitSide >= 0 ? 1 : -1;
+    this.flinch = Math.min(1, this.flinch + clamp(dmg / Math.max(1, this.maxHp * 0.22), 0.35, 1));
     if (this.puppet) {
       this.flash = 0.07;
       this.puppet(dmg);
@@ -484,6 +490,7 @@ export class Enemy implements Target {
   }
 
   private animate(dt: number): void {
+    this.flinch = damp(this.flinch, 0, 10.5, dt);
     const { root, eyes, skin } = this.rig;
     root.position.set(this.x, this.y, this.z);
     root.rotation.y = this.yaw;

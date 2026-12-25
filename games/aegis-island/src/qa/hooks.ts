@@ -85,6 +85,7 @@ export function installHooks(app: App): void {
         textures: i.memory.textures,
         calls: i.render.calls,
         triangles: i.render.triangles,
+        objects: app.stage?.objectCounts ?? null,
         pointerLocked: app.input.locked,
         audio: app.audio.running,
         sky: app.stage && { time: app.stage.sky.time, day: app.stage.sky.day, night: app.stage.sky.night, phase: app.stage.sky.phase, kind: app.stage.climate.kind, wet: app.stage.climate.wet, ...app.stage.climate.now },

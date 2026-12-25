@@ -47,14 +47,31 @@ export const wheels: Drive = {
     const j = v.rig.joints;
     const fwd = v.forwardSpeed;
     v.spin -= (fwd / WHEEL_RADIUS) * dt;
-    for (let w = 0; w < 4; w++) {
-      j[`spin${w}`]!.rotation.x = v.spin;
-      if (w < 2) j[`wheel${w}`]!.rotation.y = -v.steer * 0.5;
-    }
-    j.steer!.rotation.y = -v.steer * 1.4;
     const k = 1 - Math.exp(-dt * 8);
-    j.body!.rotation.z += (clamp(v.yawRate * fwd * 0.0045, -0.09, 0.09) - j.body!.rotation.z) * k;
-    j.body!.rotation.x += (clamp(v.throttle * 0.03, -0.05, 0.05) - j.body!.rotation.x) * k;
-    j.body!.position.y = -v.squat * 0.14;
+    const wantRoll = clamp(v.yawRate * fwd * 0.0052, -0.11, 0.11);
+    const wantPitch = clamp(v.throttle * 0.036 + (v.boosting ? 0.03 : 0) - (v.braking ? 0.045 : 0), -0.075, 0.075);
+    j.body!.rotation.z += (wantRoll - j.body!.rotation.z) * k;
+    j.body!.rotation.x += (wantPitch - j.body!.rotation.x) * k;
+    j.body!.position.y = -v.squat * 0.15;
+    const bumpAmp = clamp01(Math.abs(fwd) / 14) * (v.grounded ? 0.032 : 0);
+    for (let w = 0; w < 4; w++) {
+      const side = w % 2 === 0 ? -1 : 1;
+      const front = w < 2 ? 1 : -1;
+      const compress = clamp(v.squat * 0.14 - side * j.body!.rotation.z * 0.55 - front * j.body!.rotation.x * 0.55 + Math.sin(v.spin * 0.65 + w * 1.7) * bumpAmp, -0.08, 0.16);
+      j[`spin${w}`]!.rotation.x = v.spin;
+      const hub = j[`wheel${w}`]!;
+      hub.position.y = 0.48 + compress;
+      if (w < 2) hub.rotation.y = -v.steer * 0.52;
+      const arm = j[`susp${w}`];
+      if (arm) arm.rotation.z = side * (compress * 1.35);
+    }
+    j.steer!.rotation.y = -v.steer * 1.45;
+    if (j.boostFx) {
+      j.boostFx.visible = v.boosting;
+      if (v.boosting) {
+        const flick = 0.85 + Math.sin(performance.now() * 0.055) * 0.25;
+        j.boostFx.scale.set(1, 1, flick);
+      }
+    }
   },
 };

@@ -37,8 +37,19 @@ export function caves({ world, rng, ground, crate, canister, garrison, terminal,
       return Math.hypot(p.x - n.x - (o.x - n.x) * t, p.z - n.z - (o.z - n.z) * t) > e.r + 1.6;
     });
     if (!clear) continue;
-    v.add("dark", Math.cos(a) * r, -0.3, Math.sin(a) * r, 1.1, 3.4, 2.6, 0x3d4147, true, -a);
-    v.add(i % 3 === 0 ? "glow" : "glowCool", Math.cos(a) * (r - 0.57), 0.5, Math.sin(a) * (r - 0.57), 0.05, 2, 0.12, 0xffffff, false, -a);
+    // Tall AI server monoliths with dual status light strips and top conduit bridges.
+    v.add("dark", Math.cos(a) * r, -0.3, Math.sin(a) * r, 1.25, 4.8, 2.7, 0x343940, true, -a);
+    v.add("metal", Math.cos(a) * (r + 0.1), 4.5, Math.sin(a) * (r + 0.1), 1.4, 0.5, 2.9, 0x6f777c, false, -a);
+    v.add(i % 3 === 0 ? "glow" : "glowCool", Math.cos(a) * (r - 0.65), 0.5, Math.sin(a) * (r - 0.65), 0.06, 3.5, 0.14, 0xffffff, false, -a);
+    v.add(i % 2 === 0 ? "glowCool" : "glow", Math.cos(a) * (r - 0.65), 1.1, Math.sin(a) * (r - 0.65) + 0.55, 0.05, 2.2, 0.08, 0xffffff, false, -a);
+  }
+  // Overhead industrial catwalk ring & ceiling power conduits high above Vault Kestrel (y = 5.4m, non-blocking).
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const r = vault!.r - 6.8;
+    v.add("metal", Math.cos(a) * r, 5.4, Math.sin(a) * r, 2.2, 0.28, 7.2, 0x636b70, false, -a);
+    v.add("dark", Math.cos(a) * (r - 0.95), 5.68, Math.sin(a) * (r - 0.95), 0.1, 0.95, 7.2, 0x2c3035, false, -a);
+    v.add("glowCool", Math.cos(a) * (r - 1.05), 5.36, Math.sin(a) * (r - 1.05), 0.08, 0.1, 6.8, 0xffffff, false, -a);
   }
   v.add("dark", 0, -0.2, 0, 7, 0.6, 7, 0x4a4e54);
   world.relays.push({ id: "caves", x: vault!.x, y: vault!.floor + 0.4, z: vault!.z, yaw: 0 });
@@ -103,4 +114,20 @@ export function caves({ world, rng, ground, crate, canister, garrison, terminal,
   const rx = m.x - m.dx * 34 + m.dz * 7;
   const rz = m.z - m.dz * 34 - m.dx * 7;
   world.vehicles.push({ id: "rover-cave", kind: "rover", x: rx, z: rz, yaw: yawToward(m.dx, m.dz) });
+
+  // Extra bioluminescent crystal clusters on a forked RNG so core spawns & paths stay invariant.
+  const cx = rng.fork("cave-crystals");
+  for (const node of [hall!, vault!, crystal!, cache!]) {
+    const extraN = Math.round(node.r * 1.4);
+    for (let i = 0; i < extraN; i++) {
+      const a = cx.range(0, Math.PI * 2);
+      const r = node.r * cx.range(0.84, 0.99);
+      const x = node.x + Math.cos(a) * r;
+      const z = node.z + Math.sin(a) * r;
+      caveSample(world, x, z, cs);
+      if (cs.sd > -0.25 || cs.sd < -3.2) continue;
+      const s = cx.range(0.42, 1.55) * (node === crystal ? 1.45 : 0.95);
+      world.crystals.push({ x, y: cs.floor, z, s, rot: cx.range(0, 6.28), kind: cx.chance(0.62) ? 0 : 1 });
+    }
+  }
 }

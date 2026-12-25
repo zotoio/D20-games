@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { Kit } from "../kit.ts";
-import type { MaterialLibrary } from "../materials.ts";
+import { shared, type MaterialLibrary } from "../materials.ts";
 import { PAL } from "../palette.ts";
 
 /** A rig is a group plus named joints the game animates. Forward is -z, matching yaw 0. */
@@ -18,31 +18,135 @@ const hdr = (hex: number, k: number) => {
   return m;
 };
 
+/** Soft volumetric cone shader (headlight beams, drone scan cones, thruster plumes, relay sky-beams). */
+function coneMaterial(color: number, intensity: number, pulse = 0, speed = 0, rimPow = 1.65): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: shared.uTime,
+      uColor: { value: new THREE.Color(color).multiplyScalar(intensity) },
+      uPulse: { value: pulse },
+      uSpeed: { value: speed },
+      uRim: { value: rimPow },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWPos;
+      varying vec3 vWNorm;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWPos = wp.xyz;
+        vWNorm = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uColor;
+      uniform float uPulse;
+      uniform float uSpeed;
+      uniform float uRim;
+      varying vec2 vUv;
+      varying vec3 vWPos;
+      varying vec3 vWNorm;
+      void main() {
+        vec3 viewDir = normalize(cameraPosition - vWPos);
+        float edge = pow(abs(dot(normalize(vWNorm), viewDir)), uRim);
+        // Cylinder UV.y runs 0 at bottom (far/open end) to 1 at top (emitter apex).
+        float axial = smoothstep(0.0, 0.35, vUv.y) * (1.0 - smoothstep(0.84, 1.0, vUv.y));
+        float wave = 1.0;
+        if (uPulse > 0.001) {
+          float ring = 0.5 + 0.5 * sin(vUv.y * 18.0 - uTime * uSpeed);
+          wave = mix(1.0, 0.55 + 0.9 * pow(ring, 3.0), uPulse);
+        }
+        float a = edge * axial * wave;
+        if (a < 0.002) discard;
+        gl_FragColor = vec4(uColor * a, a);
+      }`,
+  });
+}
+
+/** Animated holographic terminal screen shader with scrolling scanlines and telemetry bars. */
+function holoScreenMaterial(color: number, intensity: number): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: shared.uTime,
+      uColor: { value: new THREE.Color(color).multiplyScalar(intensity) },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uColor;
+      varying vec2 vUv;
+      void main() {
+        float scan = 0.72 + 0.28 * sin(vUv.y * 95.0 - uTime * 8.0);
+        float sweep = smoothstep(0.18, 0.0, abs(fract(vUv.y - uTime * 0.22) - 0.5));
+        float row = floor(vUv.y * 8.0);
+        float barLen = 0.32 + 0.58 * fract(sin(row * 17.3 + floor(uTime * 1.4) * 0.7) * 437.5);
+        float text = step(0.08, vUv.x) * step(vUv.x, barLen) * step(0.32, fract(vUv.y * 8.0)) * step(fract(vUv.y * 8.0), 0.74);
+        float border = max(step(vUv.x, 0.04) + step(0.96, vUv.x), step(vUv.y, 0.05) + step(0.95, vUv.y));
+        float lum = clamp(0.18 + text * 0.75 + border * 0.85 + sweep * 0.35, 0.0, 1.5) * scan;
+        gl_FragColor = vec4(uColor * lum, clamp(lum * 0.85, 0.12, 0.95));
+      }`,
+  });
+}
+
 /** The materials and the parts cache every model is built from. Each part is built once and shared by all copies. */
 export class Workshop {
   readonly hard: THREE.MeshStandardMaterial;
   readonly gun: THREE.MeshStandardMaterial;
   readonly cloth: THREE.MeshStandardMaterial;
-  readonly pane = new THREE.MeshStandardMaterial({ color: 0x9fb8b4, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.2, depthWrite: false });
-  readonly glass = new THREE.MeshStandardMaterial({ color: 0x0c1518, roughness: 0.06, metalness: 0.6 });
+  readonly pane = new THREE.MeshStandardMaterial({ color: 0x9fb8b4, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.22, depthWrite: false });
+  readonly holoLens = new THREE.MeshStandardMaterial({ color: 0x4adcc8, roughness: 0.04, metalness: 0.35, transparent: true, opacity: 0.08, depthWrite: false, side: THREE.DoubleSide });
+  readonly glass = new THREE.MeshStandardMaterial({ color: 0x0c1518, roughness: 0.06, metalness: 0.65 });
   readonly flash = hdr(0xffd9c0, 1.6);
+  readonly beamHead = coneMaterial(0xfff0d4, 0.24, 0, 0, 1.85);
+  readonly beamBoost = coneMaterial(0x6bf0ff, 1.35, 0.5, 16, 1.3);
+  readonly beamBoostWarm = coneMaterial(0xff9234, 1.45, 0.55, 18, 1.3);
+  readonly scanCalm = coneMaterial(0xff9c3a, 0.22, 0.35, 5, 1.75);
+  readonly scanAlert = coneMaterial(0xff2e1c, 0.38, 0.55, 9, 1.65);
+  readonly beamRelay = coneMaterial(PAL.aegis, 0.62, 0.65, 6.5, 1.45);
+  readonly holoLoot = holoScreenMaterial(PAL.loot, 1.45);
+  readonly holoHuman = holoScreenMaterial(PAL.human, 1.35);
   readonly glow = {
-    aegis: hdr(PAL.aegis, 5),
-    core: hdr(PAL.aegis, 1.35),
-    calm: hdr(0xffa24a, 2.6),
-    hot: hdr(0xfff0dc, 9),
-    human: hdr(PAL.human, 3),
-    loot: hdr(PAL.loot, 3),
-    warm: hdr(0xffe2b8, 6),
+    aegis: hdr(PAL.aegis, 5.2),
+    core: hdr(PAL.aegis, 1.55),
+    calm: hdr(0xffa24a, 2.8),
+    hot: hdr(0xfff0dc, 9.5),
+    human: hdr(PAL.human, 3.2),
+    loot: hdr(PAL.loot, 3.2),
+    warm: hdr(0xffe2b8, 6.5),
     tail: hdr(0xff2a16, 2.2),
+    brake: hdr(0xff2210, 6.2),
+    boost: hdr(0x88f6ff, 7.2),
+    amber: hdr(0xffaa38, 4.4),
     off: new THREE.MeshStandardMaterial({ color: 0x181b1d, roughness: 0.3 }),
   };
   private readonly geos = new Map<string, THREE.BufferGeometry>();
+  private readonly extras: { dispose(): void }[] = [];
 
   constructor(lib: MaterialLibrary) {
     this.hard = lib.hardSurface("body", 0.9);
-    this.gun = lib.hardSurface("gun", 3.2);
-    this.cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0 });
+    this.gun = lib.hardSurface("gun", 3.4);
+    this.cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.04 });
+  }
+
+  /** Tracks per-rig disposables (like diegetic weapon readout textures) so Stage.dispose() frees them cleanly. */
+  track<T extends { dispose(): void }>(item: T): T {
+    this.extras.push(item);
+    return item;
   }
 
   geo(key: string, make: (k: Kit) => void): THREE.BufferGeometry {
@@ -72,6 +176,26 @@ export class Workshop {
 
   dispose(): void {
     for (const g of this.geos.values()) g.dispose();
-    for (const m of [this.hard, this.gun, this.cloth, this.glass, this.pane, this.flash, ...Object.values(this.glow)]) m.dispose();
+    for (const e of this.extras) e.dispose();
+    for (const m of [
+      this.hard,
+      this.gun,
+      this.cloth,
+      this.glass,
+      this.pane,
+      this.holoLens,
+      this.flash,
+      this.beamHead,
+      this.beamBoost,
+      this.beamBoostWarm,
+      this.scanCalm,
+      this.scanAlert,
+      this.beamRelay,
+      this.holoLoot,
+      this.holoHuman,
+      ...Object.values(this.glow),
+    ]) {
+      m.dispose();
+    }
   }
 }

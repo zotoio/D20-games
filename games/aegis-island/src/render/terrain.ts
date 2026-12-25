@@ -64,7 +64,7 @@ export class WorldTextures {
 }
 
 const TERRAIN_PARS = /* glsl */ `
-uniform sampler2D tNormal; uniform sampler2D tSplatA; uniform sampler2D tSplatB; uniform sampler2D tNoise;
+uniform sampler2D tNormal; uniform sampler2D tSplatA; uniform sampler2D tSplatB; uniform sampler2D tNoise; uniform sampler2D tMicro;
 uniform highp sampler2DArray tAlb; uniform highp sampler2DArray tDet;
 uniform vec4 uMouth[2]; uniform vec4 uMouthDir[2];
 vec4 terDet; vec3 terN; float terLava; float terGlow;
@@ -137,13 +137,18 @@ const TERRAIN_MAP = /* glsl */ `
     alb += a * bw2; det += d * bw2; tot += bw2;
   }
   alb /= max(tot, 1e-4); det /= max(tot, 1e-4);
-  diffuseColor.rgb = alb.rgb * mix(0.72, 1.28, big.r) * mix(0.88, 1.12, mid.b) * nm.b * 1.12;
-  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.72, 0.98, 0.6), sa.r * big.b * 0.6);
+
+  // Close-range micro-detail normal, roughness breakup and micro-AO.
+  float mFade = 1.0 - smoothstep(3.0, 48.0, dist);
+  vec4 mic = texture2D(tMicro, p * 1.45);
+  diffuseColor.rgb = alb.rgb * mix(0.72, 1.28, big.r) * mix(0.88, 1.12, mid.b) * nm.b * 1.12 * mix(1.0, 0.86 + 0.2 * mic.a, mFade);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.7, 0.99, 0.58), sa.r * big.b * 0.62);
+  det.b = clamp(det.b + (mic.b - 0.5) * 0.14 * mFade, 0.05, 1.0);
 
   // Wet sand and seabed.
   float wet = smoothstep(1.5, 0.1, vWPos.y + (mid.r - 0.5) * 0.7);
-  diffuseColor.rgb *= mix(1.0, 0.5, wet);
-  det.b = mix(det.b, 0.22, wet * 0.75);
+  diffuseColor.rgb *= mix(1.0, 0.48, wet);
+  det.b = mix(det.b, 0.18, wet * 0.78);
 
   // Road paint and the AEGIS guide strips set into the shoulders.
   float edge = smoothstep(0.09, 0.03, abs(sd + 0.55)) * paved;
@@ -151,35 +156,37 @@ const TERRAIN_MAP = /* glsl */ `
   terGlow = edge * seg;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.03), edge);
   diffuseColor.rgb *= 1.0 - 0.3 * paved * smoothstep(0.55, 0.75, mid.g);
-  det.b = mix(det.b, 0.32, paved * smoothstep(0.62, 0.72, big.g + mid.r * 0.2) * 0.8);
+  det.b = mix(det.b, 0.3, paved * smoothstep(0.62, 0.72, big.g + mid.r * 0.2) * 0.82);
 
   // Rain darkens the ground, then pools in the flat hollows.
   float flat1 = smoothstep(0.972, 0.996, gn.y);
   float dip = big.g * 0.55 + mid.r * 0.35 + (0.5 - alb.a) * 0.3;
   float pool = uWet * flat1 * smoothstep(0.66 - uWet * 0.2, 0.74 - uWet * 0.2, dip + paved * 0.06) * (1.0 - wet);
   float soak = uWet * (1.0 - wet) * (1.0 - sb.r);
-  diffuseColor.rgb *= mix(1.0, 0.66, soak);
-  det.b = mix(det.b, det.b * 0.62, soak);
+  diffuseColor.rgb *= mix(1.0, 0.65, soak);
+  det.b = mix(det.b, det.b * 0.58, soak);
   pool *= 1.0 - smoothstep(0.1, 0.4, sb.r);
-  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.45 + vec3(0.004, 0.006, 0.006), pool);
-  det.b = mix(det.b, 0.045, pool);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.44 + vec3(0.004, 0.006, 0.006), pool);
+  det.b = mix(det.b, 0.04, pool);
   det.xy = mix(det.xy, vec2(0.5), pool);
-  if (pool > 0.05 && uRain > 0.02 && dist < 30.0) {
+  if (pool > 0.05 && uRain > 0.02 && dist < 32.0) {
     vec2 rp = p * 2.6; vec2 rc = floor(rp);
     float phase = h21(rc); float beat = uTime * 1.6 + phase * 7.0;
     vec2 off = rp - rc - 0.5 - (vec2(h21(rc + floor(beat)), h21(rc.yx + floor(beat) + 3.0)) - 0.5) * 0.5;
     float rd = length(off); float rt = fract(beat);
     float ring = sin((rd - rt * 0.5) * 46.0) * smoothstep(0.09, 0.0, abs(rd - rt * 0.45)) * (1.0 - rt);
-    det.xy += off / max(rd, 0.02) * ring * 0.22 * min(1.0, uRain) * pool * (1.0 - dist / 30.0);
+    det.xy += off / max(rd, 0.02) * ring * 0.24 * min(1.0, uRain) * pool * (1.0 - dist / 32.0);
   }
 
+  // Flowing volcanic lava veins with cooling basalt crust margins.
   terLava = sb.r * (1.0 - road);
-  float crust = texture2D(tNoise, p * 0.052 + vec2(uTime * 0.004, uTime * 0.0026)).g * 0.62 + texture2D(tNoise, p * 0.19 - uTime * 0.003).b * 0.38;
-  terLava *= smoothstep(0.66, 0.34, crust + (0.5 - terLava) * 0.5);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.02), min(1.0, sb.r * 1.6) * (1.0 - road));
+  float crust = texture2D(tNoise, p * 0.048 + vec2(uTime * 0.005, uTime * 0.003)).g * 0.58 + texture2D(tNoise, p * 0.18 - uTime * 0.004).b * 0.42;
+  terLava *= smoothstep(0.68, 0.3, crust + (0.5 - terLava) * 0.5);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.018, 0.015, 0.014), min(1.0, sb.r * 1.8) * (1.0 - road));
 
-  float nf = 1.0 / (1.0 + dist * 0.012);
-  terN = normalize(mix(gn, vec3(0.0, 1.0, 0.0), pool * 0.8) + vec3(det.x - 0.5, 0.0, det.y - 0.5) * 2.0 * nf);
+  float nf = 1.0 / (1.0 + dist * 0.011);
+  vec2 nPerturb = (det.xy - 0.5) * 2.0 * nf + (mic.xy - 0.5) * 0.72 * mFade * (1.0 - pool);
+  terN = normalize(mix(gn, vec3(0.0, 1.0, 0.0), pool * 0.82) + vec3(nPerturb.x, 0.0, nPerturb.y));
   terDet = det;
 }`;
 
@@ -199,6 +206,7 @@ export class Terrain {
       s.uniforms.tSplatA = { value: tex.splatA };
       s.uniforms.tSplatB = { value: tex.splatB };
       s.uniforms.tNoise = { value: lib.noise };
+      s.uniforms.tMicro = { value: lib.micro };
       s.uniforms.tAlb = { value: this.arrays.albedo };
       s.uniforms.tDet = { value: this.arrays.detail };
       s.uniforms.uMouth = { value: world.mouths.map((m) => new THREE.Vector4(m.x, m.floor, m.z, 0)) };
@@ -210,8 +218,10 @@ export class Terrain {
         .replace("#include <normal_fragment_maps>", "normal = normalize(mat3(viewMatrix) * terN);")
         .replace(
           "#include <emissivemap_fragment>",
-          `totalEmissiveRadiance += mix(vec3(1.0, 0.1, 0.012), vec3(1.0, 0.42, 0.08), terLava) * terLava * 5.2;
-           totalEmissiveRadiance += vec3(1.0, 0.3, 0.16) * terGlow * mix(0.5, 2.2, uNight) * mains();`,
+          `float lavaPulse = 0.9 + 0.1 * sin(uTime * 1.4 + vWPos.x * 0.25 + vWPos.z * 0.19);
+           vec3 lavaCol = mix(vec3(0.95, 0.08, 0.008), vec3(1.0, 0.56, 0.14), smoothstep(0.15, 0.92, terLava));
+           totalEmissiveRadiance += lavaCol * terLava * 6.4 * lavaPulse;
+           totalEmissiveRadiance += vec3(1.0, 0.3, 0.16) * terGlow * mix(0.55, 2.4, uNight) * mains();`,
         );
     });
 
@@ -311,14 +321,18 @@ function chunkIndex(n: number): THREE.BufferAttribute {
   return new THREE.BufferAttribute(new Uint16Array(idx), 1);
 }
 
-/** Ocean with depth-tinted colour, shoreline foam and two scrolling normal layers. */
+/**
+ * AAA Ocean: three animated normal wave bands (swell, chop, capillary ripples), Schlick Fresnel
+ * sky reflections, crisp dancing sun/moon glints, Beer-Lambert depth tint, shallow caustics,
+ * and lacy surging shoreline foam.
+ */
 export function createOcean(tex: WorldTextures): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> {
-  const normals = waterNormals();
-  const mat = patch(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.09, metalness: 0, transparent: true }), "ocean", (s) => {
+  const normals = waterNormals(512);
+  const mat = patch(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.06, metalness: 0.04, transparent: true }), "ocean", (s) => {
     s.uniforms.tWater = { value: normals };
     s.uniforms.tHeight = { value: tex.height };
     s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", `#include <common>\nuniform sampler2D tWater; uniform highp sampler2D tHeight; vec3 seaN; float seaFoam;`)
+      .replace("#include <common>", `#include <common>\nuniform sampler2D tWater; uniform highp sampler2D tHeight; vec3 seaN; float seaFoam; vec3 seaRefl; float seaGlint;`)
       .replace(
         "#include <map_fragment>",
         /* glsl */ `
@@ -329,21 +343,51 @@ export function createOcean(tex: WorldTextures): THREE.Mesh<THREE.BufferGeometry
           bed = mix(mix(texelFetch(tHeight, i, 0).r, texelFetch(tHeight, i + ivec2(1, 0), 0).r, f.x), mix(texelFetch(tHeight, i + ivec2(0, 1), 0).r, texelFetch(tHeight, i + ivec2(1, 1), 0).r, f.x), f.y);
         }
         float depth = max(0.0, vWPos.y - bed);
-        vec4 n1 = texture2D(tWater, vWPos.xz * 0.043 + uTime * vec2(0.012, 0.008));
-        vec4 n2 = texture2D(tWater, vWPos.zx * 0.0117 - uTime * vec2(0.006, 0.0043));
         float wd = length(vWPos - cameraPosition);
-        float chop = clamp(length(uWind) * 0.9, 0.4, 2.2);
-        vec2 nn = ((n1.xy - 0.5) * 0.55 + (n2.xy - 0.5) * 0.75) * mix(0.6, 1.0, chop);
-        seaN = normalize(vec3(nn.x, 1.0 + wd * 0.0012, nn.y));
-        float surge = sin(depth * 2.6 - uTime * 0.9 + n2.b * 5.0) * 0.5 + 0.5;
-        seaFoam = smoothstep(1.35, 0.0, depth + n1.b * 0.7 - surge * 0.45) + smoothstep(0.93 - max(0.0, chop - 1.0) * 0.26, 1.0, n1.b * n2.b * 1.75) * 0.35;
-        seaFoam = clamp(seaFoam * (0.35 + n1.b * 1.2), 0.0, 1.0);
-        diffuseColor.rgb = mix(vec3(0.045, 0.24, 0.235), vec3(0.004, 0.035, 0.062), 1.0 - exp(-depth * 0.17));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.86, 0.86), seaFoam);
-        diffuseColor.a = clamp(0.42 + depth * 0.2 + seaFoam, 0.0, 0.985) * smoothstep(0.0, 0.12, depth);`,
+        vec3 viewW = normalize(cameraPosition - vWPos);
+        float chop = clamp(length(uWind) * 0.95, 0.45, 2.3);
+        vec2 wDrift = uWind * uTime * 0.014;
+        // Three wave scales: broad ocean swell, medium wind chop, fine capillary ripples.
+        vec4 n1 = texture2D(tWater, vWPos.xz * 0.042 + wDrift * 0.95 + uTime * vec2(0.011, 0.007));
+        vec4 n2 = texture2D(tWater, vWPos.zx * 0.013 - wDrift * 0.45 - uTime * vec2(0.0055, 0.004));
+        vec4 n3 = texture2D(tWater, vWPos.xz * 0.145 + vec2(-uTime * 0.024, uTime * 0.019));
+        float capFade = 1.0 - smoothstep(14.0, 140.0, wd);
+        vec2 nn = ((n1.xy - 0.5) * 0.52 + (n2.xy - 0.5) * 0.78 + (n3.xy - 0.5) * 0.36 * capFade) * mix(0.58, 1.08, chop);
+        seaN = normalize(vec3(nn.x, 1.0 + wd * 0.0011, nn.y));
+
+        // Schlick Fresnel sky reflection + sun specular sparkle.
+        float ndv = clamp(dot(seaN, viewW), 0.0, 1.0);
+        float fresnel = 0.025 + 0.975 * pow(1.0 - ndv, 4.6);
+        vec3 reflDir = reflect(-viewW, seaN);
+        vec3 skyRefl = mix(uSkyHorizon, uSkyZenith, pow(clamp(reflDir.y, 0.0, 1.0), 0.65));
+        seaRefl = skyRefl * fresnel * (1.0 - uUnder);
+        vec3 halfV = normalize(uSunDir + viewW);
+        float ndh = max(dot(seaN, halfV), 0.0);
+        seaGlint = (pow(ndh, 320.0) * 2.2 + pow(ndh, 48.0) * 0.22) * (1.0 - uUnder);
+
+        // Surging shoreline foam + shallow seabed sunlight caustics + deep whitecaps.
+        float surge = sin(depth * 2.9 - uTime * 1.15 + n2.b * 5.2) * 0.5 + 0.5;
+        float shoreBand = smoothstep(1.65, 0.0, depth + n1.b * 0.65 - surge * 0.55);
+        float lipFoam = smoothstep(0.32, 0.0, depth) * 0.85;
+        float whitecap = smoothstep(0.92 - max(0.0, chop - 1.0) * 0.28, 1.0, n1.b * n2.b * 1.78) * 0.38;
+        seaFoam = clamp((shoreBand * (0.42 + n3.b * 1.1) + lipFoam + whitecap) * (0.4 + n1.b * 1.1), 0.0, 1.0);
+
+        // Beer-Lambert depth absorption + animated shallow caustics.
+        vec3 shallow = vec3(0.048, 0.275, 0.265);
+        vec3 deepCol = vec3(0.004, 0.032, 0.062);
+        vec3 waterCol = mix(shallow, deepCol, 1.0 - exp(-depth * 0.165));
+        float caust = pow(clamp(n1.b * n3.b * 2.3, 0.0, 1.0), 2.4) * exp(-depth * 0.42) * (1.0 - uNight * 0.85);
+        waterCol += vec3(0.14, 0.38, 0.36) * caust * 0.55;
+        waterCol = mix(waterCol, skyRefl * 0.88, fresnel * 0.72);
+        diffuseColor.rgb = mix(waterCol, vec3(0.84, 0.9, 0.91), seaFoam);
+        diffuseColor.a = clamp(0.46 + depth * 0.22 + fresnel * 0.42 + seaFoam, 0.0, 0.992) * smoothstep(0.0, 0.1, depth);`,
       )
-      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(roughness + min(1.0, uRain) * 0.16, 0.8, seaFoam);")
-      .replace("#include <normal_fragment_maps>", "normal = normalize(mat3(viewMatrix) * seaN);");
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(roughness + min(1.0, uRain) * 0.16, 0.78, seaFoam);")
+      .replace("#include <normal_fragment_maps>", "normal = normalize(mat3(viewMatrix) * seaN);")
+      .replace(
+        "#include <emissivemap_fragment>",
+        "totalEmissiveRadiance += uSunColor * seaGlint * (1.0 - seaFoam * 0.85) + seaRefl * 0.18 * (1.0 - seaFoam);",
+      );
   });
   const geo = new THREE.PlaneGeometry(WORLD_SIZE * 5, WORLD_SIZE * 5, 1, 1).rotateX(-Math.PI / 2);
   const mesh = new THREE.Mesh(geo, mat);
@@ -353,24 +397,54 @@ export function createOcean(tex: WorldTextures): THREE.Mesh<THREE.BufferGeometry
   return mesh;
 }
 
-/** Caldera lake: slow convection plates with incandescent seams. */
+/**
+ * Caldera magma lake: dark cooling fractured basalt crust plates with normal-perturbed edges,
+ * flowing thermal convection glow, bubbling incandescent fissures, and rim cooling.
+ */
 export function createLavaLake(world: World, lib: MaterialLibrary): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> {
-  const mat = patch(new THREE.MeshStandardMaterial({ color: 0x050403, roughness: 0.7 }), "lava-lake", (s) => {
+  const mat = patch(new THREE.MeshStandardMaterial({ color: 0x0b0908, roughness: 0.76, metalness: 0.08 }), "lava-lake", (s) => {
     s.uniforms.tNoise = { value: lib.noise };
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D tNoise;").replace(
-      "#include <emissivemap_fragment>",
-      /* glsl */ `
-      vec2 lp = vWPos.xz * 0.017;
-      vec2 warp = texture2D(tNoise, lp * 0.6 + uTime * 0.0035).rg - 0.5;
-      float a = texture2D(tNoise, lp + warp * 0.55 + uTime * vec2(0.0045, -0.003)).g;
-      float b = texture2D(tNoise, lp * 2.7 - warp * 0.8 - uTime * 0.006).b;
-      float seam = 1.0 - abs(a * 2.0 - 1.0) * 2.6;
-      float heat = clamp(seam, 0.0, 1.0) * 0.85 + smoothstep(0.55, 0.8, b) * 0.4 + 0.1;
-      heat *= 0.9 + 0.1 * sin(uTime * 0.7 + a * 9.0);
-      totalEmissiveRadiance += mix(vec3(0.55, 0.03, 0.002), vec3(1.0, 0.46, 0.09), heat) * heat * 6.5;`,
-    );
+    s.uniforms.uCaldera = { value: new THREE.Vector3(world.volcano.x, world.volcano.z, world.volcano.rim - 4) };
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform sampler2D tNoise;\nuniform vec3 uCaldera;\nfloat lavaHeat; vec3 lavaN;")
+      .replace(
+        "#include <map_fragment>",
+        /* glsl */ `
+        vec2 lp = vWPos.xz * 0.0155;
+        vec2 warp = texture2D(tNoise, lp * 0.58 + uTime * vec2(0.0038, -0.0026)).rg - 0.5;
+        float a = texture2D(tNoise, lp + warp * 0.62 + uTime * vec2(0.0048, -0.0032)).g;
+        float aX = texture2D(tNoise, lp + vec2(0.012, 0.0) + warp * 0.62 + uTime * vec2(0.0048, -0.0032)).g;
+        float aZ = texture2D(tNoise, lp + vec2(0.0, 0.012) + warp * 0.62 + uTime * vec2(0.0048, -0.0032)).g;
+        float b = texture2D(tNoise, lp * 2.85 - warp * 0.85 - uTime * vec2(0.0065, 0.0042)).b;
+        float fine = texture2D(tNoise, lp * 7.2 + uTime * 0.004).r;
+        // Cooling crust plates float over molten convection seams.
+        float seam = 1.0 - abs(a * 2.0 - 1.0) * 3.1;
+        float crack2 = 1.0 - abs(b * 2.0 - 1.0) * 3.8;
+        float rimDist = distance(vWPos.xz, uCaldera.xy) / max(uCaldera.z, 1.0);
+        float rimCool = 1.0 - smoothstep(0.74, 1.0, rimDist) * 0.72;
+        float bubble = pow(smoothstep(0.68, 0.94, fine * b * 1.4), 2.2) * 0.55;
+        float heat = clamp(max(seam, crack2 * 0.68), 0.0, 1.0) * 0.86 + smoothstep(0.64, 0.9, b) * 0.28 + bubble + 0.04;
+        heat *= rimCool * (0.9 + 0.1 * sin(uTime * 0.85 + a * 11.0));
+        lavaHeat = clamp(heat, 0.0, 1.25);
+        // Dark basalt crust gets crisp normal relief so cooling plates catch rim light.
+        float crust = 1.0 - smoothstep(0.28, 0.62, lavaHeat);
+        diffuseColor.rgb = mix(vec3(0.024, 0.015, 0.012), vec3(0.075, 0.068, 0.066) * (0.68 + 0.52 * fine), crust);
+        lavaN = normalize(vec3((a - aX) * 7.2 * crust, 1.0, (a - aZ) * 7.2 * crust));`,
+      )
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(0.3, 0.88, 1.0 - smoothstep(0.26, 0.62, lavaHeat));")
+      .replace("#include <normal_fragment_maps>", "normal = normalize(mat3(viewMatrix) * lavaN);")
+      .replace(
+        "#include <emissivemap_fragment>",
+        /* glsl */ `
+        vec3 deepRed = vec3(0.55, 0.022, 0.002);
+        vec3 brightOrange = vec3(1.0, 0.34, 0.035);
+        vec3 whiteHot = vec3(1.0, 0.76, 0.28);
+        vec3 magmaCol = mix(deepRed, brightOrange, smoothstep(0.12, 0.62, lavaHeat));
+        magmaCol = mix(magmaCol, whiteHot, smoothstep(0.76, 1.18, lavaHeat));
+        totalEmissiveRadiance += magmaCol * pow(max(0.0, lavaHeat - 0.12), 1.45) * 2.45;`,
+      );
   });
-  const mesh = new THREE.Mesh(new THREE.CircleGeometry(world.volcano.rim - 4, 64).rotateX(-Math.PI / 2), mat);
+  const mesh = new THREE.Mesh(new THREE.CircleGeometry(world.volcano.rim - 4, 72).rotateX(-Math.PI / 2), mat);
   mesh.position.set(world.volcano.x, LAVA_LEVEL, world.volcano.z);
   return mesh;
 }

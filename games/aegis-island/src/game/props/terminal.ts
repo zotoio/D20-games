@@ -1,3 +1,4 @@
+import type * as THREE from "three";
 import type { Rig } from "../../render/models/index.ts";
 import type { Stage } from "../../render/stage.ts";
 import type { TerminalSite } from "../../world/types.ts";
@@ -21,5 +22,6 @@ export class TerminalProp {
   markRead(): void {
     this.read = true;
     for (const e of this.rig.eyes) e.material = this.stage.models.glow.human;
+    if (this.rig.joints.screen) (this.rig.joints.screen as THREE.Mesh).material = this.stage.models.holoHuman;
   }
 }

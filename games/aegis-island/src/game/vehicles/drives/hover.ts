@@ -1,3 +1,4 @@
+import type * as THREE from "three";
 import { clamp, clamp01, damp, lerp } from "@demos/core";
 import { SEA_LEVEL } from "../../../world/types.ts";
 import { GRAVITY, type Drive } from "./types.ts";
@@ -30,10 +31,29 @@ export const hover: Drive = {
 
   pose(v, dt) {
     const j = v.rig.joints;
+    const t = performance.now() / 1000;
     const k = 1 - Math.exp(-dt * 6);
-    j.body!.rotation.z += (clamp(v.yawRate * v.forwardSpeed * 0.012, -0.5, 0.5) - j.body!.rotation.z) * k;
-    j.body!.rotation.x += (clamp(-v.throttle * 0.07, -0.1, 0.1) - j.body!.rotation.x) * k;
-    j.body!.position.y = v.driver ? Math.sin((performance.now() / 1000) * 2.2 + v.x) * 0.035 : -0.18;
+    j.body!.rotation.z += (clamp(v.yawRate * v.forwardSpeed * 0.013, -0.52, 0.52) - j.body!.rotation.z) * k;
+    j.body!.rotation.x += (clamp(-v.throttle * 0.075 - (v.boosting ? 0.045 : 0), -0.14, 0.12) - j.body!.rotation.x) * k;
+    j.body!.position.y = v.driver ? Math.sin(t * 2.4 + v.x) * 0.038 : -0.18;
     j.pads!.visible = !!v.driver;
+    const glow = v.stage.models.glow;
+    const active = !!v.driver;
+    const plumeScale = v.boosting ? 1.45 + Math.sin(t * 48) * 0.22 : active ? 0.55 + clamp01(Math.abs(v.throttle)) * 0.5 + Math.sin(t * 32) * 0.08 : 0;
+    for (let i = 0; i < 2; i++) {
+      const side = i === 0 ? -1 : 1;
+      const nac = j[`thruster${i}`];
+      if (nac) {
+        nac.rotation.x = damp(nac.rotation.x, clamp(v.throttle * 0.26 + (v.boosting ? 0.16 : 0), -0.35, 0.42), 10, dt);
+        nac.rotation.y = damp(nac.rotation.y, clamp(-v.steer * 0.28 + side * (v.braking ? 0.22 : 0), -0.35, 0.35), 10, dt);
+      }
+      const pl = j[`plume${i}`];
+      if (pl) {
+        pl.visible = active && plumeScale > 0.05;
+        if (pl.visible) pl.scale.set(v.boosting ? 1.25 : 0.9, v.boosting ? 1.25 : 0.9, plumeScale);
+      }
+      const rg = j[`ring${i}`];
+      if (rg) (rg as THREE.Mesh).material = v.boosting ? glow.boost : active ? glow.human : glow.off;
+    }
   },
 };

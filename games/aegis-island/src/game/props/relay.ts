@@ -39,6 +39,7 @@ export class RelayProp {
   sever(): void {
     this.severed = true;
     for (const e of this.rig.eyes) e.material = this.stage.models.glow.off;
+    if (this.rig.joints.beam) this.rig.joints.beam.visible = false;
   }
 
   update(dt: number, time: number): void {
@@ -47,6 +48,11 @@ export class RelayProp {
       const r = this.rig.joints[`ring${i}`]!;
       r.rotation.y += dt * this.spin * (i % 2 ? -0.8 : 1) * (0.6 + i * 0.3);
       r.rotation.x = this.severed ? damp(r.rotation.x, 0.16 * (i - 1), 1.4, dt) : Math.sin(time * 0.7 + i) * 0.05 * this.spin;
+    }
+    const beam = this.rig.joints.beam;
+    if (beam && !this.severed) {
+      const pulse = 1 + Math.sin(time * 2.6 + this.site.x * 0.05) * 0.12 + this.overload * (1.2 + Math.sin(time * 22) * 0.35);
+      beam.scale.set(pulse, 1 + this.overload * 0.4, pulse);
     }
   }
 }

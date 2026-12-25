@@ -1,11 +1,20 @@
 import * as THREE from "three";
 import { SunLight } from "three/addons/lights/SunLight.js";
 import { clamp01, lerp, smoothstep } from "@demos/core";
+import type { BiomeId } from "../content/biomes.ts";
 import type { Weather } from "../content/weather.ts";
 import { moonLit } from "../world/weather.ts";
 import { shared } from "./materials.ts";
 
 const TMP = new THREE.Color();
+
+const BIOME_GROUND: Record<BiomeId, THREE.Color> = {
+  city: new THREE.Color(0x282d33),
+  volcano: new THREE.Color(0x3a2016),
+  rainforest: new THREE.Color(0x1f301b),
+  caves: new THREE.Color(0x14262b),
+  coast: new THREE.Color(0x353226),
+};
 
 const SKY_VERT = /* glsl */ `
 varying vec3 vDir;
@@ -25,36 +34,49 @@ void main() {
   vec3 d = normalize(vDir);
   float up = max(d.y, 0.0);
   float mu = dot(d, uSun);
-  float horizon = exp(-up * 5.2);
+  // Two-band Rayleigh optical depth: deep zenith -> mid-sky -> warm atmospheric horizon scattering.
+  float horizon = exp(-up * 4.6);
+  float band = exp(-up * 14.0);
   vec3 col = mix(uZenith, uHorizon, horizon);
-  float g = pow(max(mu, 0.0), 5.0) * 0.5 + pow(max(mu, 0.0), 40.0) * 0.6;
-  col += uGlow * g * (0.35 + horizon);
+  col += uGlow * band * 0.22 * (1.0 - uGrey * 0.85);
+  // Mie forward scattering solar aureole + soft atmospheric halo.
+  float mie = pow(max(mu, 0.0), 4.5) * 0.48 + pow(max(mu, 0.0), 32.0) * 0.65 + pow(max(mu, 0.0), 180.0) * 0.9;
+  col += uGlow * mie * (0.38 + horizon * 0.95);
+  // Subtle night horizon airglow.
+  col += vec3(0.014, 0.032, 0.044) * band * uNight * (1.0 - uGrey * 0.7);
   col = mix(col, uHorizon * 0.42, smoothstep(0.0, -0.25, d.y));
 
-  // Two cloud decks projected on planes: broken cumulus and high streaks, lit from the sun side.
+  // Two cloud decks projected on planes: sculpted cumulus with silver-lining and high wispy cirrus.
   if (d.y > 0.01) {
     vec2 uv = d.xz / (d.y + 0.16);
     vec2 w = uDrift.xy;
     float base = texture2D(tNoise, uv * 0.085 + w).r;
     float det = texture2D(tNoise, uv * 0.31 + w * 2.1).g;
-    float dens = base * 0.72 + det * 0.34;
+    float fine = texture2D(tNoise, uv * 0.72 + w * 3.4).b;
+    float dens = base * 0.66 + det * 0.28 + fine * 0.12;
     float gap = mix(0.34, -0.5, smoothstep(0.0, 1.0, uCloud));
-    float cover = smoothstep(0.55 + gap, 0.78 + gap * 0.9, dens);
-    float toward = texture2D(tNoise, (uv + normalize(uSun.xz + 0.001) * 0.28) * 0.085 + w).r * 0.72 + det * 0.34;
-    float lit = clamp(0.62 + (dens - toward) * 3.4, 0.0, 1.0);
-    vec3 shade = mix(uHorizon * 0.55 + uZenith * 0.25, uSunCol * 0.62 + uHorizon * 0.45, lit);
+    float cover = smoothstep(0.54 + gap, 0.77 + gap * 0.9, dens);
+    float toward = texture2D(tNoise, (uv + normalize(uSun.xz + 0.001) * 0.26) * 0.085 + w).r * 0.68 + det * 0.32;
+    float lit = clamp(0.6 + (dens - toward) * 3.8, 0.0, 1.0);
+    vec3 shade = mix(uHorizon * 0.52 + uZenith * 0.28, uSunCol * 0.68 + uHorizon * 0.46, lit);
+    // Silver lining along sunlit cloud rims.
+    float rim = smoothstep(0.05, 0.55, cover) * (1.0 - smoothstep(0.45, 0.92, cover));
+    shade += uSunCol * pow(max(mu, 0.0), 16.0) * rim * 1.45 * (1.0 - uGrey * 0.8);
     // A closed deck has a dark, lumpy underside instead of bright edges.
-    shade = mix(shade, uHorizon * mix(0.5, 1.02, smoothstep(0.25, 0.85, base * 0.7 + det * 0.4)), uGrey);
-    shade += vec3(0.62, 0.7, 0.95) * uFlash * (0.3 + 0.9 * smoothstep(0.35, 0.75, base));
+    shade = mix(shade, uHorizon * mix(0.48, 1.02, smoothstep(0.24, 0.85, base * 0.7 + det * 0.4)), uGrey);
+    shade += vec3(0.64, 0.74, 0.98) * uFlash * (0.3 + 0.95 * smoothstep(0.35, 0.75, base));
     shade += uSunCol * pow(max(mu, 0.0), 12.0) * (1.0 - cover) * 0.9;
     float fadeIn = smoothstep(0.02, mix(0.22, 0.07, uGrey), d.y);
     col = mix(col, shade, cover * fadeIn * mix(0.88, 0.985, uGrey));
-    float hi = texture2D(tNoise, uv * vec2(0.03, 0.12) + w * 0.6 + 0.4).r;
-    col = mix(col, shade * 1.05, smoothstep(0.56, 0.86, hi) * 0.35 * fadeIn * (1.0 - cover));
+    float hi = texture2D(tNoise, uv * vec2(0.028, 0.13) + w * 0.55 + 0.4).r * 0.7 + fine * 0.3;
+    col = mix(col, shade * 1.08, smoothstep(0.56, 0.85, hi) * 0.38 * fadeIn * (1.0 - cover));
     if (uNight > 0.02) {
-      vec3 cell = floor(d * 190.0);
-      float s = step(0.9972, h31(cell)) * (0.4 + 0.6 * h31(cell + 7.0));
-      col += vec3(0.8, 0.9, 1.0) * s * uStars * uNight * (1.0 - cover) * smoothstep(0.03, 0.3, d.y);
+      vec3 cell = floor(d * 200.0);
+      float s0 = h31(cell);
+      float twinkle = 0.75 + 0.25 * sin(uTime * (2.0 + s0 * 4.0) + s0 * 40.0);
+      float s = step(0.9968, s0) * (0.45 + 0.55 * h31(cell + 7.0)) * twinkle;
+      vec3 starCol = mix(vec3(0.76, 0.86, 1.0), vec3(1.0, 0.9, 0.74), h31(cell + 19.0));
+      col += starCol * s * uStars * uNight * (1.0 - cover) * smoothstep(0.03, 0.3, d.y);
       float m = dot(d, uMoon);
       float full = 0.5 - 0.5 * cos(uPhase * 6.2832);
       if (m > 0.999) {
@@ -67,12 +89,12 @@ void main() {
           float face = dot(vec3(q, sqrt(1.0 - rr)), vec3(sin(turn), 0.0, -cos(turn)));
           float seas = texture2D(tNoise, q * 0.11 + 0.3).g;
           float disc = smoothstep(1.0, 0.92, rr);
-          col = mix(col, vec3(0.75, 0.84, 1.0) * (0.02 + smoothstep(-0.04, 0.22, face) * mix(1.1, 2.1, smoothstep(0.35, 0.6, seas))), disc * uNight * (1.0 - cover * 0.93));
+          col = mix(col, vec3(0.78, 0.87, 1.0) * (0.025 + smoothstep(-0.04, 0.22, face) * mix(1.1, 2.15, smoothstep(0.35, 0.6, seas))), disc * uNight * (1.0 - cover * 0.93));
         }
       }
-      col += vec3(0.6, 0.74, 1.0) * (pow(max(m, 0.0), 500.0) * 0.22 + pow(max(m, 0.0), 24.0) * 0.022) * full * uNight * (1.0 - cover * 0.45);
+      col += vec3(0.62, 0.76, 1.0) * (pow(max(m, 0.0), 480.0) * 0.24 + pow(max(m, 0.0), 22.0) * 0.026) * full * uNight * (1.0 - cover * 0.45);
     }
-    col += uSunCol * smoothstep(0.99962, 0.99982, mu) * 26.0 * uDisc * (1.0 - min(1.0, cover * mix(0.93, 1.0, uGrey)));
+    col += uSunCol * smoothstep(0.99962, 0.99982, mu) * 28.0 * uDisc * (1.0 - min(1.0, cover * mix(0.93, 1.0, uGrey)));
   }
   gl_FragColor = vec4(max(col, 0.0), 1.0);
   #include <tonemapping_fragment>
@@ -101,7 +123,7 @@ export type Tint = { fog: THREE.Color; density: number; ambient: number };
 /** Sun, moon, sky dome, image-based light and fog, all driven by one time-of-day value. */
 export class Sky {
   readonly light: SunLight;
-  readonly hemi = new THREE.HemisphereLight(0xffffff, 0x3b342c, 0.4);
+  readonly hemi = new THREE.HemisphereLight(0xffffff, 0x3b342c, 0.44);
   readonly sunDir = new THREE.Vector3(0, 1, 0);
   readonly moonDir = new THREE.Vector3(-0.4, 0.62, 0.5);
   readonly lightDir = new THREE.Vector3(0, 1, 0);
@@ -121,9 +143,10 @@ export class Sky {
   brightFlash = 1;
   /** Far clip distance. Haze thickens to hide it when it is set close. */
   farthest = 3000;
-  envIntensity = 0.6;
+  envIntensity = 0.68;
   private readonly dome: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   private readonly envScene = new THREE.Scene();
+  private readonly envGround: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
   private readonly pmrem: THREE.PMREMGenerator;
   private envTarget: THREE.WebGLRenderTarget | null = null;
   private envStamp = "";
@@ -160,21 +183,24 @@ export class Sky {
         tNoise: { value: noise },
       },
     });
-    this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), mat);
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 36, 24), mat);
     this.dome.frustumCulled = false;
     this.dome.renderOrder = -10;
 
-    // The environment capture reuses the dome plus a ground disc so undersides pick up bounce light.
+    // The environment capture reuses the dome plus a biome-tinted ground bounce disc for authentic PBR IBL.
     const envDome = new THREE.Mesh(this.dome.geometry, mat);
     envDome.frustumCulled = false;
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(40, 24).rotateX(-Math.PI / 2).translate(0, -3, 0), new THREE.MeshBasicMaterial({ color: 0x2b2a22 }));
-    this.envScene.add(envDome, ground);
+    this.envGround = new THREE.Mesh(
+      new THREE.CircleGeometry(40, 24).rotateX(-Math.PI / 2).translate(0, -3, 0),
+      new THREE.MeshBasicMaterial({ color: 0x2b2a22 }),
+    );
+    this.envScene.add(envDome, this.envGround);
 
     this.light = new SunLight(0xffffff, 3);
     this.light.castShadow = true;
-    this.light.shadow.bias = -0.00025;
-    this.light.shadow.normalBias = 0.06;
-    this.light.shadow.radius = 2.2;
+    this.light.shadow.bias = -0.00018;
+    this.light.shadow.normalBias = 0.038;
+    this.light.shadow.radius = 1.8;
   }
 
   addTo(scene: THREE.Scene): void {
@@ -198,7 +224,7 @@ export class Sky {
   }
 
   /** `under` is 0 outdoors and 1 deep inside a cave. */
-  update(dt: number, tint: Tint, under: number, scene: THREE.Scene, w: Weather, flash: number): void {
+  update(dt: number, tint: Tint, under: number, scene: THREE.Scene, w: Weather, flash: number, biome: BiomeId = "coast"): void {
     const daylight = this.time > 0.25 && this.time < 0.75;
     if (this.flows) this.time += (dt * 0.5) / (daylight ? this.daySeconds : this.nightSeconds);
     if (this.time >= 1) {
@@ -213,10 +239,10 @@ export class Sky {
     const low = 1 - smoothstep(0.02, 0.42, el);
     const u = this.dome.material.uniforms as Record<string, { value: never }>;
     const c = (key: string) => u[key]!.value as THREE.Color;
-    c("uZenith").setRGB(lerp(0.004, 0.085, day), lerp(0.009, 0.2, day), lerp(0.024, 0.46, day)).lerp(new THREE.Color(0.1, 0.13, 0.3), low * day * 0.45);
-    this.horizon.setRGB(lerp(0.012, 0.5, day), lerp(0.02, 0.62, day), lerp(0.04, 0.72, day)).lerp(new THREE.Color(0.86, 0.45, 0.24), low * day * 0.72);
-    c("uGlow").setRGB(1, lerp(0.74, 0.4, low), lerp(0.5, 0.14, low)).multiplyScalar(day * lerp(0.6, 1.25, low));
-    this.sunColor.setRGB(1, lerp(0.93, 0.52, low), lerp(0.82, 0.26, low)).multiplyScalar(day);
+    c("uZenith").setRGB(lerp(0.004, 0.075, day), lerp(0.009, 0.195, day), lerp(0.025, 0.48, day)).lerp(new THREE.Color(0.09, 0.12, 0.3), low * day * 0.48);
+    this.horizon.setRGB(lerp(0.012, 0.49, day), lerp(0.02, 0.63, day), lerp(0.04, 0.74, day)).lerp(new THREE.Color(0.9, 0.46, 0.22), low * day * 0.74);
+    c("uGlow").setRGB(1, lerp(0.75, 0.38, low), lerp(0.5, 0.12, low)).multiplyScalar(day * lerp(0.65, 1.32, low));
+    this.sunColor.setRGB(1, lerp(0.94, 0.5, low), lerp(0.83, 0.24, low)).multiplyScalar(day);
     const set = (key: string, v: number) => {
       (u[key] as { value: number }).value = v;
     };
@@ -235,7 +261,7 @@ export class Sky {
     wash(c("uZenith"), grey * 0.85, lerp(1, 0.9, grey));
     c("uZenith").lerp(TMP.copy(this.horizon).multiplyScalar(0.6), grey * 0.5);
     wash(this.horizon, grey * lerp(0.85, 0.45, low), lerp(1, lerp(0.74, 0.5, clamp01(w.rain * 0.4 + w.bolt * 0.5)), grey));
-    this.horizon.lerp(TMP.setRGB(0.36, 0.25, 0.19).multiplyScalar(lerp(0.05, 1, day)), murk * 0.75);
+    this.horizon.lerp(TMP.setRGB(0.36, 0.24, 0.18).multiplyScalar(lerp(0.05, 1, day)), murk * 0.75);
     c("uZenith").lerp(TMP.setRGB(0.2, 0.13, 0.1).multiplyScalar(lerp(0.05, 1, day)), murk * 0.7);
     c("uGlow").multiplyScalar(1 - grey * 0.92);
     wash(this.sunColor, grey * 0.6, 1);
@@ -252,22 +278,27 @@ export class Sky {
     if (this.lightDir.y < 0.06) this.lightDir.setY(0.06).normalize();
     this.lightColor.copy(moonlit ? new THREE.Color(0.42, 0.56, 0.85) : this.sunColor);
     const lit = this.nightLight * lerp(0.42, 1.12, moonLit(this.phase));
-    const strength = (1 - grey * 0.9) * (moonlit ? 1.7 * lit * smoothstep(0.5, 0.9, this.night) : 4.1 * (1 - this.night * 2) * lerp(1, 0.82, low)) * (1 - under);
+    const strength = (1 - grey * 0.9) * (moonlit ? 1.7 * lit * smoothstep(0.5, 0.9, this.night) : 4.25 * (1 - this.night * 2) * lerp(1, 0.84, low)) * (1 - under);
     this.light.position.copy(this.lightDir);
     this.light.color.copy(this.lightColor);
     this.light.intensity = Math.max(0, strength);
-    const outside = lerp(0.5 * lerp(0.55, 1, clamp01(lit)) * Math.max(1, this.nightLight), 0.42, day) * (1 + grey * 0.75) * tint.ambient;
+    const outside = lerp(0.5 * lerp(0.55, 1, clamp01(lit)) * Math.max(1, this.nightLight), 0.46, day) * (1 + grey * 0.75) * tint.ambient;
     const boom = flash * this.brightFlash * (1 - under);
     this.hemi.intensity = lerp(outside, 1.15, under) + boom * 3.4;
     this.hemi.color.copy(this.horizon).lerp(new THREE.Color(1, 1, 1), 0.3).lerp(new THREE.Color(0.32, 0.56, 0.6), under).lerp(TMP.setRGB(0.8, 0.88, 1), Math.min(1, boom));
+    const bounce = BIOME_GROUND[under > 0.45 ? "caves" : biome];
+    this.hemi.groundColor.lerp(bounce, 1 - Math.exp(-dt * 2));
+    this.envGround.material.color.copy(this.hemi.groundColor).multiplyScalar(lerp(0.25, 1.0, day));
 
     this.fog.color.copy(this.horizon).multiplyScalar(0.86).lerp(tint.fog, clamp01(under * 0.97 + (1 - under) * tint.density * 0.12));
     if (under < 0.5) this.fog.color.lerp(tint.fog, 0.28 * day);
     this.fog.color.addScalar(boom * 0.12);
-    const thick = 0.00088 * tint.density + w.fog * 0.0125 + w.rain * 0.0016 + w.ash * 0.0035;
+    const thick = 0.00086 * tint.density + w.fog * 0.0125 + w.rain * 0.0016 + w.ash * 0.0035;
     this.fog.density = lerp(Math.max(thick, 2.1 / this.farthest), 0.0095, under);
-    this.envIntensity = lerp(0.62 * lerp(0.55 * clamp01(0.55 + 0.45 * this.nightLight), 1, day), 0.13, under);
+    this.envIntensity = lerp(0.7 * lerp(0.52 * clamp01(0.55 + 0.45 * this.nightLight), 1, day), 0.16, under);
     scene.environmentIntensity = this.envIntensity;
+    shared.uSkyZenith.value.copy(c("uZenith"));
+    shared.uSkyHorizon.value.copy(this.horizon);
     shared.uFogSun.value.copy(this.sunColor).multiplyScalar(0.95).lerp(this.horizon, lerp(0.35, 1, Math.max(grey, clamp01(w.fog))));
     shared.uSunDir.value.copy(this.lightDir);
     shared.uSunColor.value.copy(this.lightColor).multiplyScalar((moonlit ? 0.25 : 1) * (1 - grey * 0.9));
@@ -275,7 +306,7 @@ export class Sky {
     shared.uUnder.value = under;
 
     this.envWait -= dt;
-    const stamp = `${Math.round(this.time * 160)}:${Math.round(w.cloud * 12)}:${Math.round(w.ash * 4)}`;
+    const stamp = `${Math.round(this.time * 160)}:${Math.round(w.cloud * 12)}:${Math.round(w.ash * 4)}:${under > 0.45 ? "c" : biome}`;
     if (stamp !== this.envStamp && this.envWait <= 0) {
       this.envStamp = stamp;
       this.envWait = 0.4;
@@ -297,6 +328,8 @@ export class Sky {
   dispose(): void {
     this.dome.geometry.dispose();
     this.dome.material.dispose();
+    this.envGround.geometry.dispose();
+    this.envGround.material.dispose();
     this.envTarget?.dispose();
     this.pmrem.dispose();
     this.light.dispose();

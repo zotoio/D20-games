@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { z } from "zod";
 import { launch, open, serve, waitScreen } from "./lib.mjs";
 
 /**
@@ -12,16 +13,39 @@ import { launch, open, serve, waitScreen } from "./lib.mjs";
 const root = path.resolve(import.meta.dirname, "..");
 const tmp = path.join(root, "artifacts/tmp/film");
 const mp4 = path.join(root, "videos/gameplay-trailer.mp4");
-const { fps, every, shots } = JSON.parse(await readFile(path.join(tmp, "film.json"), "utf8"));
 /** The most the file may weigh, in bytes. GitHub warns about anything over 50 MB. */
 const LIMIT = 47e6;
+
+const num = z.number();
+const place = z.strictObject({ x: num, y: num, z: num });
+const engine = z.strictObject({ ...place.shape, kind: z.string(), rpm: num, load: num, boost: z.boolean(), slip: num, mine: z.boolean() });
+const scene = z.strictObject({ biome: z.string(), under: num, submerged: num, night: num, heat: num, alert: num, sea: num, lava: num, won: z.boolean(), low: z.boolean(), rain: num, wind: num, engine: engine.nullable() });
+const f = num.int().nonnegative();
+/** What scripts/film.mjs leaves beside a shot's pictures: how it was taken, and the calls the game made to its audio. */
+const Shot = z.strictObject({
+  fps: num.int().positive(),
+  every: num.int().positive(),
+  frames: num.int().positive(),
+  heard: z.array(z.discriminatedUnion("name", [
+    z.strictObject({ f, name: z.literal("play"), args: z.tuple([z.string(), place.nullable()], num) }),
+    z.strictObject({ f, name: z.literal("listener"), args: z.tuple([place, num]) }),
+    z.strictObject({ f, name: z.literal("update"), args: z.tuple([num, scene]) })
+  ]))
+});
+const read = async (schema, ...file) => schema.parse(JSON.parse(await readFile(path.join(tmp, ...file), "utf8")));
+
+const { shots } = await read(z.strictObject({ shots: z.array(z.string().regex(/^[a-z]+$/)).min(1) }), "film.json");
 const only = process.argv[2]?.split(",");
 const names = shots.filter((s) => !only || only.includes(s));
+if (!names.length) throw new Error(`no such shot; there are ${shots.join(", ")}`);
+const takes = await Promise.all(names.map((s) => read(Shot, s, "sounds.json")));
+const [{ fps, every }] = takes;
+const odd = names.filter((_, i) => takes[i].fps !== fps || takes[i].every !== every);
+if (odd.length) throw new Error(`draft and full takes do not join: film ${odd.join(", ")} again the way ${names[0]} was`);
 
 const heard = [];
 let frames = 0;
-for (const s of names) {
-  const shot = JSON.parse(await readFile(path.join(tmp, s, "sounds.json"), "utf8"));
+for (const shot of takes) {
   for (const e of shot.heard) heard.push({ ...e, f: e.f + frames });
   frames += shot.frames;
 }

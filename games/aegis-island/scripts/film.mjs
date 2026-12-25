@@ -442,7 +442,7 @@ for (const [name, [seconds, scene]] of Object.entries(SHOTS)) {
       const { data } = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 95 });
       await writeFile(path.join(dir, `${String(i / EVERY).padStart(5, "0")}.jpg`), Buffer.from(data, "base64"));
     }
-    await writeFile(path.join(dir, "sounds.json"), JSON.stringify({ frames: n, heard: await page.evaluate("film.heard") }));
+    await writeFile(path.join(dir, "sounds.json"), JSON.stringify({ fps: FPS, every: EVERY, frames: n, heard: await page.evaluate("film.heard") }));
     const { game } = await H((h) => h.getDiagnostics());
     console.log(name, `${n} frames, ${Math.round((Date.now() - started) / 1000)} s`, JSON.stringify({ at: [game.x, game.y, game.z].map(Math.round), hp: Math.round(game.hp), biome: game.biome, enemies: game.enemies.length, riding: game.riding, kills: await page.evaluate("film.kills") }));
   } catch (e) {
@@ -450,7 +450,7 @@ for (const [name, [seconds, scene]] of Object.entries(SHOTS)) {
     console.log("FAILED", name, String(e.stack ?? e).slice(0, 800));
   }
 }
-await writeFile(path.join(out, "film.json"), JSON.stringify({ fps: FPS, every: EVERY, shots: Object.keys(SHOTS) }));
+await writeFile(path.join(out, "film.json"), JSON.stringify({ shots: Object.keys(SHOTS) }));
 await browser.close();
 server.stop();
 console.log("console errors:", errors);

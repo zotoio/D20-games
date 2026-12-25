@@ -77,8 +77,10 @@ export const horizon: ShipShell = (k, legs, def) => {
     k.of("paint").box(3.3, 0.5, 1.4, PAINT.ochre, [s * 6.4, 3.4, 7.6], undefined, 0.2).box(1.4, 0.36, 7, dark, [s * 6.4, 4.95, 10.4], undefined, 0.12);
     clutter(k, [s * 7.98, 2.2, 11], [0, 0, (-s * Math.PI) / 2], 2, 6, 12, 61 + s, body);
     clutter(k, [s * 6.4, 5.1, 11], [0, 0, 0], 1, 6, 8, 63 + s, dark);
-    // Sensor vanes.
+    // Sensor vanes and thermal radiator blades on the aft engine pods.
     k.of("paint").slab([[-1.6, 0], [1.2, 0], [2.6, 3.6], [1.4, 3.6]], 0.16, body, [s * 4.2, 6.1, 1.6], [0, -Math.PI / 2, -s * 0.5], 0.05);
+    k.of("dark").slab([[-2.4, 0], [2.2, 0], [2.8, 1.35], [-1.2, 1.35]], 0.1, 0x26323c, [s * 8.05, 3.3, 12.6], [Math.PI / 2, 0, s > 0 ? -Math.PI / 2 : Math.PI / 2], 0.03);
+    k.of("metal").rod([s * 8.0, 3.3, 10.4], [s * 9.3, 3.3, 11.4], 0.06, PAINT.brass, 6);
     k.of("metal").cyl(0.13, 0.16, 3.4, 0x4a4e52, [s * 3.4, 2.62, -11.8], [Math.PI / 2, 0, 0], 12).of("dark").box(0.6, 0.5, 1.6, PAINT.graphite, [s * 3.4, 2.5, -10.4], undefined, 0.12);
     k.of("metal").cyl(0.2, 0.3, 1, 0x5a5652, [s * 2, 0.2, -9.9], [-Math.PI / 2, 0, 0], 14).torus(0.28, 0.04, PAINT.brass, [s * 2, 0.2, -10], undefined, 18).of("dark").rod([s * 2, 0.2, -9.6], [s * 1.8, 1, -7], 0.16, dark, 10);
     leg(legs, [s * 6.6, -0.4, 7.4], [s * 8.4, -def.gear, 7], 0.2);

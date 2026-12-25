@@ -72,6 +72,12 @@ export const mule: ShipShell = (k, legs, def) => {
   clutter(k, [0, 7.25, 18], [0, 0, 0], 8, 7, 18, 33, PAINT.ash);
   k.of("metal");
   for (let i = 0; i < 5; i++) k.rod([-3 + i * 1.5, 7.2, 14], [-3 + i * 1.5, 7.5, 24], 0.14, i % 2 ? PAINT.brass : PAINT.steel, 10);
+  // Dorsal cargo gantry rails and caution beacons along the hold roof.
+  k.both((s) => {
+    k.of("metal").rod([s * 5.2, 9.25, -4], [s * 5.2, 9.25, 13.8], 0.14, PAINT.ochre, 8);
+    for (const z of [-3.5, 5, 13.5]) k.of("dark").box(0.32, 0.48, 0.32, dark, [s * 5.2, 9.0, z], undefined, 0.06);
+  });
+  k.of("lit", 5).ball(0.16, AMBER, [-5.2, 9.55, 13.5], undefined, 8).ball(0.16, AMBER, [5.2, 9.55, 13.5], undefined, 8);
   for (const [x, y, z, r] of def.nozzles) bell(k, x, y, z, r, dark);
   k.of("dark").box(6, 1.4, 1.4, PAINT.graphite, [0, 3.4, 24.9], undefined, 0.2);
   runningLights(k, [-7.7, 8.4, -3.4], [0, 7.9, 23.6]);

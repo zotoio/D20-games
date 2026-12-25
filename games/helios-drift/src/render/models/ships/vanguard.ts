@@ -56,6 +56,11 @@ export const vanguard: ShipShell = (k, legs, def) => {
   clutter(k, [0, 4.25, 6], [0, 0, 0], 1.5, 9, 14, 47, plate);
   k.of("metal").rod([0, 4.2, -0.4], [0, 6.4, 0.2], 0.08, PAINT.steel, 8).rod([-0.7, 6, 0.1], [0.7, 6, 0.1], 0.04, PAINT.steel, 6).rod([-0.45, 5.4, 0], [0.45, 5.4, 0], 0.035, PAINT.steel, 6);
   k.of("dark").cyl(0.42, 0.5, 0.36, PAINT.graphite, [0, 4.35, 3.6], undefined, 18).box(0.5, 0.4, 0.8, PAINT.slate, [0, 4.6, 3.5]);
+  // Dorsal cooling radiators and point-defence barrel on the spine turret.
+  k.of("metal").cyl(0.055, 0.065, 1.35, PAINT.steel, [0, 4.62, 2.55], [Math.PI / 2, 0, 0], 10);
+  k.both((s) => {
+    k.of("dark").slab([[-1.6, 0], [1.6, 0], [2.1, 0.9], [-0.8, 0.9]], 0.1, PAINT.graphite, [s * 1.2, 4.2, 8.2], [0, -Math.PI / 2, -s * 0.28], 0.03);
+  });
   k.of("metal").cyl(0.16, 0.2, 1, 0x5a5652, [0, -0.72, -12.9], [Math.PI / 2, 0, 0], 14);
   for (const [x, y, z, r] of def.nozzles) bell(k, x, y, z, r, PAINT.graphite);
   runningLights(k, [-7.75, 1.9, -1], [0, 5.2, 12.4]);

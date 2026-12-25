@@ -47,6 +47,16 @@ export function truss(k: Kit, a: P3, b: P3, w: number, color: number = PAINT.sla
 export function dockArm(k: Kit, lights: Kit, z0: number, color: number): void {
   truss(k, [0, -8, z0], [0, -8, 184], 7);
   k.of("paint").box(4.4, 4, 184 - z0, color, [0, -8, (184 + z0) / 2], undefined, 0.6);
+  k.of("metal");
+  for (const s of [-1, 1]) k.rod([s * 2.5, -5.6, z0 + 4], [s * 2.5, -5.6, 182], 0.34, s > 0 ? PAINT.brass : PAINT.steel, 8);
+  // Illuminated approach portal frames guide incoming hulls along the arm.
+  for (let i = 0; i < 3; i++) {
+    const pz = z0 + 34 + ((132 - z0) * i) / 2;
+    k.of("dark");
+    for (const s of [-1, 1]) k.box(1.4, 12, 1.8, PAINT.slate, [s * 10.5, -1.5, pz], [0, 0, s * 0.18], 0.2);
+    k.of("paint").box(20, 1.6, 2.2, PAINT.ochre, [0, 4.8, pz], undefined, 0.25);
+    lights.of("lit", 5).box(1.2, 0.5, 0.5, SIGNAL.instrument, [-10.2, 4.8, pz + 1.2], undefined, 0).box(1.2, 0.5, 0.5, SIGNAL.instrument, [10.2, 4.8, pz + 1.2], undefined, 0);
+  }
   k.of("dark").box(17, 2.4, 10, PAINT.slate, [0, -8.6, 186], undefined, 0.6);
   for (const s of [-1, 1]) {
     k.of("paint").box(2.4, 5, 8, PAINT.ochre, [s * 9, -6.6, 186], undefined, 0.5);

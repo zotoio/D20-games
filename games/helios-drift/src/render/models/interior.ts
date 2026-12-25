@@ -117,6 +117,9 @@ function floor(k: Kit, r: RoomDef): void {
   if (r.look === "hold" || r.look === "industrial") {
     k.of("paint");
     for (const s of [-1, 1]) if (w > 4) k.box(0.07, 0.004, d - 0.3, PAINT.warn, [cx + s * (w * 0.13 + 0.55), r.y + 0.001, cz], undefined, 0);
+  } else if (d > 2.2) {
+    k.of("metal");
+    for (const s of [-1, 1]) k.box(0.028, 0.004, d - 0.45, PAINT.slate, [cx + s * Math.min(w * 0.32, 0.88), r.y + 0.002, cz], undefined, 0);
   }
 }
 
@@ -162,19 +165,25 @@ function lamps(k: Kit, r: RoomDef, hole: { z0: number; z1: number } | undefined)
     for (let i = 0; i < n; i++) {
       const l = (z1 - z0) / n - 0.25;
       const z = z0 + ((i + 0.5) * (z1 - z0)) / n;
-      k.of("dark").box(0.24, 0.06, l + 0.1, PAINT.graphite, [cx + o * w, y + 0.03, z], undefined, 0.015);
-      k.of("lit", r.look === "cockpit" ? 1.2 : 2.4).box(0.13, 0.02, l, r.light, [cx + o * w, y - 0.005, z], undefined, 0.004);
+      const lx = cx + o * w;
+      // Recessed diffuser troffer with side reflector rails and cross-louvers prevents glare blowout.
+      k.of("dark").box(0.26, 0.065, l + 0.12, PAINT.graphite, [lx, y + 0.032, z], undefined, 0.015);
+      k.of("metal");
+      for (const s of [-1, 1]) k.box(0.02, 0.042, l + 0.06, PAINT.slate, [lx + s * 0.095, y + 0.002, z], undefined, 0.006);
+      const ribs = Math.max(2, Math.round(l / 0.42));
+      for (let j = 1; j < ribs; j++) k.box(0.17, 0.022, 0.016, PAINT.slate, [lx, y - 0.006, z - l / 2 + (l * j) / ribs], undefined, 0.003);
+      k.of("lit", r.look === "cockpit" ? 0.82 : 1.28).box(0.125, 0.016, l, r.light, [lx, y + 0.002, z], undefined, 0.004);
     }
   }
-  const c = new THREE.Color(r.light).multiplyScalar(r.look === "cockpit" ? 0.5 : r.look === "combat" ? 0.72 : 0.95);
-  const fall = 0.55 + (r.h * 0.55) ** 2 + (w * 0.18) ** 2;
+  const c = new THREE.Color(r.light).multiplyScalar(r.look === "cockpit" ? 0.54 : r.look === "combat" ? 0.74 : 0.94);
+  const fall = 0.72 + (r.h * 0.56) ** 2 + (w * 0.18) ** 2;
   return rows.map((o) => ({
     a: new THREE.Vector3(cx + o * w, y - 0.12, z0),
     b: new THREE.Vector3(cx + o * w, y - 0.12, z1),
     lo: new THREE.Vector3(r.x[0], r.y, r.z[0]),
     hi: new THREE.Vector3(r.x[1], r.y + r.h, r.z[1]),
-    color: c.clone().multiplyScalar(rows.length > 1 ? 0.6 : 1),
-    power: 2.5 * fall,
+    color: c.clone().multiplyScalar(rows.length > 1 ? 0.62 : 1),
+    power: 2.25 * fall,
   }));
 }
 
@@ -187,10 +196,15 @@ function windows(k: Kit, h: Hull, glass: THREE.BufferGeometry[]): void {
     }
     onWall(k, p, (w, hh) => {
       k.of("dark");
-      for (const y of [0, hh]) k.box(w + 0.1, 0.07, 0.16, PAINT.graphite, [0, y, -0.02], undefined, 0.015);
-      for (const x of [-w / 2, w / 2]) k.box(0.07, hh, 0.16, PAINT.graphite, [x, hh / 2, -0.02], undefined, 0.015);
+      for (const y of [0, hh]) k.box(w + 0.1, 0.075, 0.17, PAINT.slate, [0, y, -0.02], undefined, 0.018);
+      for (const x of [-w / 2, w / 2]) k.box(0.075, hh, 0.17, PAINT.slate, [x, hh / 2, -0.02], undefined, 0.018);
       const n = Math.max(1, Math.round(w / 1.55));
-      for (let i = 1; i < n; i++) k.box(0.055, hh, 0.13, PAINT.graphite, [-w / 2 + (w * i) / n, hh / 2, -0.02], undefined, 0.015);
+      for (let i = 1; i < n; i++) k.box(0.058, hh, 0.14, PAINT.slate, [-w / 2 + (w * i) / n, hh / 2, -0.02], undefined, 0.016);
+      // Thin brushed-alloy inner reveal catches rim highlights so canopy bars read cleanly against space.
+      k.of("metal");
+      for (const y of [0.038, hh - 0.038]) k.box(w - 0.02, 0.012, 0.022, PAINT.steel, [0, y, 0.055], undefined, 0.003);
+      for (const x of [-w / 2 + 0.038, w / 2 - 0.038]) k.box(0.012, hh - 0.06, 0.022, PAINT.steel, [x, hh / 2, 0.055], undefined, 0.003);
+      for (let i = 1; i < n; i++) k.box(0.014, hh - 0.06, 0.022, PAINT.steel, [-w / 2 + (w * i) / n, hh / 2, 0.048], undefined, 0.003);
     });
     const g = new THREE.PlaneGeometry(p.u1 - p.u0, p.v1 - p.v0).rotateY(TURN[p.side]);
     const mid = (p.u0 + p.u1) / 2;
@@ -205,10 +219,13 @@ function doorways(k: Kit, h: Hull): void {
     k.at([d.x, d.y, d.z], [0, across ? 0 : Math.PI / 2, 0], () => {
       const t = d.gap + 0.16;
       k.of("dark");
-      for (const s of [-1, 1]) k.box(0.1, d.h + 0.06, t, PAINT.slate, [s * (d.w / 2 + 0.03), d.h / 2, 0], undefined, 0.025);
-      k.box(d.w + 0.16, 0.1, t, PAINT.slate, [0, d.h + 0.03, 0], undefined, 0.025);
+      for (const s of [-1, 1]) {
+        k.box(0.11, d.h + 0.08, t, PAINT.slate, [s * (d.w / 2 + 0.035), d.h / 2, 0], undefined, 0.025);
+        k.of("metal").box(0.02, d.h - 0.12, t + 0.02, PAINT.steel, [s * (d.w / 2 - 0.015), d.h / 2, 0], undefined, 0.004).of("dark");
+      }
+      k.box(d.w + 0.18, 0.11, t, PAINT.slate, [0, d.h + 0.035, 0], undefined, 0.025);
       k.of("metal").box(d.w, 0.03, t, PAINT.steel, [0, -0.012, 0], undefined, 0.006);
-      k.of("lit", 2).box(d.w * 0.5, 0.018, t + 0.012, SIGNAL.instrument, [0, d.h + 0.05, 0], undefined, 0);
+      k.of("lit", 1.35).box(d.w * 0.44, 0.016, t + 0.012, SIGNAL.instrument, [0, d.h + 0.052, 0], undefined, 0);
     });
   }
 }

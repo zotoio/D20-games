@@ -18,10 +18,11 @@ const freeport: StationModel = (k, rim, lights) => {
     const a = (i / 6) * TAU;
     windowRow(lights, [Math.cos(a) * 17.2, Math.sin(a) * 17.2, 28], [0, Math.PI / 2, a], 14, 8, 7, 4, i);
   }
-  // The wheel: habitats strung round a rim, none of them quite alike.
+  // The wheel: habitats strung round a reinforced truss rim, varied with domes, pipes, and docking pods.
   const R = 92;
-  rim.of("dark").torus(R, 2.4, PAINT.slate, [0, 0, -14], undefined, 96, 8);
-  rim.torus(R - 9, 1.1, PAINT.slate, [0, 0, -14], undefined, 96, 6);
+  rim.of("dark").torus(R, 2.5, PAINT.slate, [0, 0, -14], undefined, 96, 8);
+  rim.torus(R - 9.5, 1.2, PAINT.slate, [0, 0, -14], undefined, 96, 6);
+  rim.of("metal").torus(R + 3.6, 0.85, PAINT.steel, [0, 0, -14], undefined, 96, 6);
   const rng = new SeededRng(8);
   for (let i = 0; i < 26; i++) {
     const a = (i / 26) * TAU;
@@ -30,7 +31,11 @@ const freeport: StationModel = (k, rim, lights) => {
       const w = rng.range(15, 21);
       const d = rng.range(15, 26);
       rim.of("paint").box(w, h, d, rng.pick(bodies), [0, -h * 0.32, 0], undefined, 1.2);
-      rim.of("dark").box(w * 0.8, 1, d * 0.8, PAINT.graphite, [0, h * 0.18, 0], undefined, 0.2);
+      rim.of("dark").box(w * 0.84, 1.1, d * 0.84, PAINT.graphite, [0, h * 0.18, 0], undefined, 0.25);
+      // Connecting pressurized spine tube & varied rooftop domes/tanks break up the silhouette.
+      rim.of("metal").cyl(1.4, 1.4, w + 4, PAINT.steel, [0, -h * 0.12, -d * 0.32], [0, 0, Math.PI / 2], 10);
+      if (i % 5 === 1) rim.of("gloss").ball(d * 0.24, PAINT.bone, [0, h * 0.22, 0], [1, 0.65, 1], 14);
+      else if (i % 5 === 3) rim.of("paint").cyl(2.6, 2.6, d * 0.62, PAINT.ochre, [-w * 0.22, h * 0.28, 0], [Math.PI / 2, 0, 0], 12);
       windowRow(rim, [0, -h * 0.32, d / 2 + 0.02], [0, 0, 0], w * 0.8, h * 0.6, 6, 3, i);
       if (i % 4 === 0) rim.of("metal").rod([3, h * 0.2, 2], [4, h * 0.2 + 12, 3], 0.25, PAINT.steel, 5).of("lit", 9).ball(0.6, 0xff5a3c, [4, h * 0.2 + 12, 3], undefined, 6);
       if (i % 3 === 0) rim.of("lit", 2.4).box(w * 0.6, 1.5, 0.3, rng.pick([SIGNAL.instrument, 0x5fc0d8, 0xe0569c, SIGNAL.resource]), [0, h * 0.1, d / 2 + 0.6], undefined, 0);
@@ -40,6 +45,17 @@ const freeport: StationModel = (k, rim, lights) => {
     const a = (i / 5) * TAU + 0.2;
     truss(rim, [Math.cos(a) * 16, Math.sin(a) * 16, -14], [Math.cos(a) * (R - 8), Math.sin(a) * (R - 8), -14], 5);
     rim.of("paint").rod([Math.cos(a) * 16, Math.sin(a) * 16, -14], [Math.cos(a) * (R - 8), Math.sin(a) * (R - 8), -14], 1.7, 0x6d7479, 10);
+  }
+  // Paired thermal/solar radiator wing arrays aft of the wheel give unmistakable orbital scale.
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * TAU + Math.PI / 4;
+    k.at([0, 0, -64], [0, 0, a], () => {
+      truss(k, [10, 0, 0], [66, 0, 0], 2.4, PAINT.slate);
+      for (const s of [-1, 1]) {
+        k.of("crystal", 0.22).box(46, 0.35, 11, 0x1a2c3d, [39, 0, s * 7.5], undefined, 0.1);
+        k.of("metal").box(46, 0.45, 0.5, PAINT.brass, [39, 0, s * 13.1], undefined, 0.06);
+      }
+    });
   }
   // A market lit from inside, hanging under the hub.
   k.of("paint").box(30, 9, 34, 0x6d5a48, [0, -23, 20], undefined, 1.4);

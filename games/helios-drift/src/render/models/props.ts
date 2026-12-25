@@ -101,16 +101,37 @@ export function chunk(): THREE.BufferGeometry {
   return k.build();
 }
 
-/** Held in the right hand, muzzle towards -z. */
+/** Held in the right hand, muzzle towards -z. Industrial plasma mining lance with focus coils and capacitor cell. */
 export function cutter(): THREE.BufferGeometry {
   const k = new Kit();
-  k.of("paint").box(0.085, 0.12, 0.36, PAINT.bone, [0, 0, 0], undefined, 0.02).box(0.09, 0.05, 0.14, PAINT.ochre, [0, 0.03, -0.08], undefined, 0.012);
-  k.of("dark").box(0.06, 0.16, 0.07, PAINT.graphite, [0, -0.12, 0.1], [0.3, 0, 0], 0.016).box(0.07, 0.07, 0.16, PAINT.slate, [0, -0.02, -0.24], undefined, 0.02);
-  k.of("metal").cyl(0.02, 0.028, 0.22, 0x5a5652, [0, 0, -0.36], [Math.PI / 2, 0, 0], 12).torus(0.034, 0.007, PAINT.brass, [0, 0, -0.32], undefined, 16).torus(0.03, 0.006, PAINT.brass, [0, 0, -0.38], undefined, 16);
-  k.of("lit", 3).cyl(0.012, 0.012, 0.01, 0xffb04a, [0, 0, -0.472], [Math.PI / 2, 0, 0], 10).box(0.004, 0.02, 0.12, AMBER, [-0.044, 0.0, 0.06], undefined, 0);
-  k.of("rubber").pipe([[0.02, -0.04, 0.17], [0.05, -0.16, 0.26], [0.1, -0.34, 0.3]], 0.016, PAINT.ink, 6);
-  // The hand and sleeve that hold it.
-  k.of("cloth").box(0.1, 0.1, 0.12, 0xb9ab92, [0.005, -0.12, 0.115], [0.3, 0, 0], 0.035).rod([0.02, -0.15, 0.17], [0.13, -0.32, 0.5], 0.06, 0xc8bda6, 10, 0.08);
-  k.of("dark").torus(0.066, 0.014, PAINT.slate, [0.035, -0.175, 0.22], [0.5, 0.35, 0], 14);
+  // Machined lower chassis and chamfered two-tone upper shroud.
+  k.of("dark").box(0.076, 0.078, 0.36, PAINT.slate, [0, -0.016, -0.02], undefined, 0.016);
+  k.of("paint").box(0.084, 0.066, 0.32, PAINT.bone, [0, 0.026, 0.005], undefined, 0.018);
+  k.of("paint").box(0.088, 0.036, 0.11, PAINT.ochre, [0, 0.034, -0.075], undefined, 0.01);
+  // Top optical rail & compact rangefinder sight.
+  k.of("dark").box(0.034, 0.018, 0.19, PAINT.graphite, [0, 0.068, -0.02], undefined, 0.005);
+  k.of("metal").box(0.026, 0.024, 0.042, PAINT.steel, [0, 0.082, -0.06], undefined, 0.004);
+  k.of("lit", 1.3).box(0.014, 0.008, 0.006, SIGNAL.friendly, [0, 0.082, -0.038], undefined, 0);
+  // Side cooling louvers and replaceable capacitor drum with charge strip.
+  k.of("dark");
+  for (let i = 0; i < 4; i++) k.box(0.09, 0.008, 0.024, PAINT.ink, [0, 0.018 - i * 0.014, -0.01 - i * 0.028], undefined, 0.002);
+  k.of("dark").cyl(0.026, 0.026, 0.125, PAINT.graphite, [-0.048, -0.012, 0.045], [Math.PI / 2, 0, 0], 14);
+  k.of("metal").torus(0.028, 0.0045, PAINT.brass, [-0.048, -0.012, 0.01], undefined, 14).torus(0.028, 0.0045, PAINT.brass, [-0.048, -0.012, 0.08], undefined, 14);
+  k.of("lit", 1.9).box(0.006, 0.014, 0.085, AMBER, [-0.072, -0.012, 0.045], undefined, 0);
+  // Ergonomic grip, trigger guard, and under-barrel stabilizer block.
+  k.of("dark").box(0.056, 0.16, 0.068, PAINT.graphite, [0, -0.115, 0.095], [0.28, 0, 0], 0.015).box(0.066, 0.062, 0.16, PAINT.slate, [0, -0.026, -0.23], undefined, 0.016);
+  // Twin magnetic containment rails flanking the central tungsten focusing barrel & brass induction rings.
+  k.of("metal").cyl(0.017, 0.024, 0.25, 0x4c4a48, [0, 0.002, -0.35], [Math.PI / 2, 0, 0], 14);
+  k.both((s) => {
+    k.of("dark").box(0.012, 0.018, 0.21, PAINT.graphite, [s * 0.032, 0.002, -0.34], undefined, 0.004);
+    k.of("metal").rod([s * 0.032, 0.002, -0.22], [s * 0.032, 0.002, -0.455], 0.0055, PAINT.steel, 6);
+  });
+  k.of("metal").torus(0.034, 0.0065, PAINT.brass, [0, 0.002, -0.28], undefined, 18).torus(0.031, 0.006, PAINT.brass, [0, 0.002, -0.35], undefined, 18).torus(0.027, 0.0055, PAINT.brass, [0, 0.002, -0.415], undefined, 18);
+  k.of("lit", 2.2).cyl(0.012, 0.012, 0.01, 0xffb04a, [0, 0.002, -0.476], [Math.PI / 2, 0, 0], 12);
+  // Braided umbilical power conduit.
+  k.of("rubber").pipe([[0.022, -0.045, 0.165], [0.052, -0.155, 0.255], [0.1, -0.335, 0.3]], 0.015, PAINT.ink, 7);
+  // The pressurized glove, locking wrist ring, and sleeve that hold it.
+  k.of("cloth").box(0.098, 0.098, 0.118, 0xb9ab92, [0.005, -0.118, 0.115], [0.28, 0, 0], 0.034).rod([0.02, -0.15, 0.17], [0.13, -0.32, 0.5], 0.06, 0xc8bda6, 12, 0.08);
+  k.of("metal").torus(0.065, 0.013, PAINT.slate, [0.035, -0.175, 0.22], [0.5, 0.35, 0], 16).torus(0.068, 0.006, PAINT.steel, [0.042, -0.184, 0.236], [0.5, 0.35, 0], 16);
   return k.build();
 }

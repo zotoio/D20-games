@@ -40,21 +40,43 @@ export const helm: FixtureModel = (k, _size, c) => {
   const half = Math.min((c.room.x[1] - c.room.x[0]) / 2 - 0.05, 1.7);
   const depth = Math.max(0.2, -wall - 0.92);
   k.of("dark");
-  // The box under the windows, then a shield over the displays that keeps their glow off the glass.
+  // The box under the windows, then a sculpted glare shield with metallic trim and annunciator brow.
+  const shieldW = Math.min(half * 2, 2.15);
   k.box(half * 2, 0.5, depth, PAINT.graphite, [0, 0.32, wall + depth / 2], undefined, 0.04);
   k.box(half * 2, 0.12, depth + 0.16, PAINT.slate, [0, 0.64, wall + depth / 2 + 0.06], [0.06, 0, 0], 0.03);
-  k.of("rubber").box(Math.min(half * 2, 2.1), 0.035, 0.3, PAINT.ink, [0, 0.9, -0.93], [0.1, 0, 0], 0.012);
+  k.of("rubber").box(shieldW, 0.038, 0.32, PAINT.graphite, [0, 0.905, -0.93], [0.1, 0, 0], 0.014);
+  k.of("metal").box(shieldW - 0.04, 0.012, 0.018, PAINT.steel, [0, 0.892, -0.772], [0.1, 0, 0], 0.004);
+  // Master caution / standby annunciator strip tucked beneath the glare shield brow.
+  k.of("dark").box(0.56, 0.036, 0.036, PAINT.ink, [0, 0.868, -0.79], [-0.15, 0, 0], 0.008);
+  k.of("lit", 1.35);
+  for (let i = 0; i < 6; i++) {
+    const col = i === 0 || i === 5 ? SIGNAL.resource : i === 2 || i === 3 ? SIGNAL.friendly : AMBER;
+    k.box(0.036, 0.01, 0.008, col, [-0.2 + i * 0.08, 0.868, -0.771], [-0.15, 0, 0], 0);
+  }
+  // Milled display housings with alloy corner bevel trim.
   k.of("dark");
   k.box(0.62, 0.42, 0.07, PAINT.slate, [0, 0.69, -0.83], [-0.42, 0, 0], 0.02);
-  k.both((s) => k.box(0.54, 0.4, 0.07, PAINT.slate, [s * 0.56, 0.69, -0.72], [-0.42, -s * 0.42, 0], 0.02));
+  k.of("metal").box(0.58, 0.37, 0.014, PAINT.steel, [0, 0.698, -0.798], [-0.42, 0, 0], 0.006);
+  k.both((s) => {
+    k.of("dark").box(0.54, 0.4, 0.07, PAINT.slate, [s * 0.56, 0.69, -0.72], [-0.42, -s * 0.42, 0], 0.02);
+    k.of("metal").box(0.5, 0.35, 0.014, PAINT.steel, [s * 0.552, 0.698, -0.69], [-0.42, -s * 0.42, 0], 0.006);
+    // Side rotary avionics knobs on the outer dash wings.
+    for (let j = 0; j < 2; j++) {
+      k.of("metal").cyl(0.018, 0.021, 0.024, PAINT.steel, [s * (0.86 + j * 0.06), 0.67, -0.61 + j * 0.04], [0.4, 0, 0], 10);
+    }
+  });
   c.screen("nav", 0.54, 0.33, [0, 0.705, -0.787], [-0.42, 0, 0]);
   c.screen("flight", 0.46, 0.31, [-0.545, 0.705, -0.68], [-0.42, 0.42, 0]);
   c.screen("systems", 0.46, 0.31, [0.545, 0.705, -0.68], [-0.42, -0.42, 0]);
-  // A row of guarded switches under the middle display.
-  k.box(0.6, 0.03, 0.16, PAINT.graphite, [0, 0.505, -0.68], [0.12, 0, 0], 0.01);
+  // A row of guarded switches with machined protective rails under the middle display.
+  k.of("dark").box(0.62, 0.032, 0.17, PAINT.graphite, [0, 0.505, -0.68], [0.12, 0, 0], 0.01);
   k.of("metal");
-  for (let i = 0; i < 9; i++) k.box(0.012, 0.03, 0.012, PAINT.steel, [-0.24 + i * 0.06, 0.53, -0.68], [i % 3 === 0 ? 0.5 : -0.5, 0, 0], 0.003);
-  k.of("lit", 1.8);
+  for (let i = 0; i < 9; i++) {
+    const sx = -0.24 + i * 0.06;
+    k.box(0.012, 0.032, 0.012, PAINT.steel, [sx, 0.53, -0.68], [i % 3 === 0 ? 0.5 : -0.5, 0, 0], 0.003);
+    if (i % 4 === 0) k.box(0.005, 0.026, 0.042, PAINT.ochre, [sx - 0.022, 0.526, -0.68], [0.12, 0, 0], 0.002);
+  }
+  k.of("lit", 1.35);
   for (let i = 0; i < 9; i++) k.box(0.016, 0.004, 0.01, i % 4 === 0 ? SIGNAL.resource : AMBER, [-0.24 + i * 0.06, 0.523, -0.635], [0.12, 0, 0], 0);
   // Pedals.
   k.of("metal");

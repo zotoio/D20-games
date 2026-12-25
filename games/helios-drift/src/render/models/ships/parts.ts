@@ -10,19 +10,23 @@ export const pane = (k: Kit): Kit => k.of("crystal", 0.55);
 /** Builds a ship's outside into `hull`, and what folds away when flying into `legs`. */
 export type ShipShell = (hull: Kit, legs: Kit, def: ShipDef) => void;
 
-/** A drive bell with its throat, coils and a shroud, opening aft. */
+/** A drive bell with its throat, glowing injector ring, coils, actuators and a shroud, opening aft. */
 export function bell(k: Kit, x: number, y: number, z: number, r: number, shroud: number): void {
   const turn: P3 = [Math.PI / 2, 0, 0];
   k.of("metal").lathe([[r * 0.52, -r * 0.9], [r * 0.62, -r * 0.5], [r * 0.86, 0], [r, r * 0.42], [r * 0.95, r * 0.42], [r * 0.8, 0], [r * 0.55, -r * 0.5]], 0x5a5652, [x, y, z - r * 0.4], turn, 28);
   k.of("dark").cyl(r * 0.55, r * 0.55, 0.05, 0x17120e, [x, y, z - r * 0.85], turn, 24);
+  k.of("lit", 1.8).torus(r * 0.42, r * 0.045, 0x8cc8ff, [x, y, z - r * 0.78], undefined, 20);
   k.of("metal");
   for (let i = 0; i < 3; i++) k.torus(r * (0.7 + i * 0.1), r * 0.045, PAINT.brass, [x, y, z - r * (0.75 - i * 0.24)], undefined, 28);
   k.of("paint").lathe([[r * 1.16, -r * 1.3], [r * 1.2, -r * 0.4], [r * 1.12, -r * 0.1], [r * 1.04, -r * 0.1], [r * 1.04, -r * 1.3]], shroud, [x, y, z - r * 0.4], turn, 28);
-  // Petals round the rim.
+  // Petals & hydraulic gimbal actuators round the rim.
   k.of("dark");
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
-    k.at([x, y, z - r * 0.35], [0, 0, a], () => k.box(r * 0.3, r * 0.07, r * 0.66, PAINT.graphite, [0, r * 1.06, 0], [0.1, 0, 0]));
+    k.at([x, y, z - r * 0.35], [0, 0, a], () => {
+      k.of("dark").box(r * 0.3, r * 0.07, r * 0.66, PAINT.graphite, [0, r * 1.06, 0], [0.1, 0, 0]);
+      if (i % 3 === 0) k.of("metal").rod([0, r * 1.16, -r * 0.55], [0, r * 1.02, r * 0.18], r * 0.032, PAINT.steel, 6);
+    });
   }
 }
 

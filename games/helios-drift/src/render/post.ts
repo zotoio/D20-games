@@ -16,8 +16,8 @@ const Grade = {
       vec2 c = vUv - 0.5;
       float r2 = dot(c, c);
       vec2 uv = vUv;
-      uv.x += uStatic * (h(vec2(floor(vUv.y * 120.0), floor(uTime * 20.0))) - 0.5) * 0.02;
-      vec2 ca = c * r2 * (0.004 + uHurt * 0.03 + uStatic * 0.03 + uFrost * 0.03);
+      uv.x += uStatic * (h(vec2(floor(vUv.y * 120.0), floor(uTime * 20.0))) - 0.5) * 0.011;
+      vec2 ca = c * r2 * (0.0028 + uHurt * 0.026 + uStatic * 0.018 + uFrost * 0.026);
       vec3 col = vec3(texture2D(tDiffuse, uv + ca).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - ca).b);
       if (uBlur > 0.001) {
         // Eyes that have not found their focus: a wide soft disc, and the two of them not quite together.
@@ -30,19 +30,21 @@ const Grade = {
         col = mix(col, sum / 28.0, smoothstep(0.0, 0.12, uBlur));
       }
       float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      // Cool shadows, warm highlights, a gentle contrast curve.
-      col += mix(vec3(-0.006, 0.001, 0.010), vec3(0.012, 0.004, -0.012), smoothstep(0.08, 0.8, l));
-      col = mix(col, col * col * (3.0 - 2.0 * col), 0.14);
+      // Cool deep shadows, warm sunlit highlights, and a restrained S-curve for rich tonal separation.
+      col += mix(vec3(-0.005, 0.001, 0.009), vec3(0.010, 0.003, -0.009), smoothstep(0.06, 0.78, l));
+      col = mix(col, col * col * (3.0 - 2.0 * col), 0.12);
       float edge = length(c * vec2(uAspect * 0.62, 1.0));
-      col *= mix(1.0 - 0.2, 1.0, smoothstep(0.88, 0.24, edge));
-      // The rim of a helmet.
+      col *= mix(0.84, 1.0, smoothstep(0.92, 0.28, edge));
+      // Refined helmet visor perimeter with crisp optical edge reflection.
       vec2 q = abs(c) * vec2(2.0, 2.0);
-      float rim = pow(pow(q.x, 5.0) + pow(q.y, 5.0), 0.2);
-      col *= 1.0 - uVisor * smoothstep(0.93, 1.06, rim) * 0.92;
-      col += uVisor * vec3(0.03, 0.035, 0.04) * smoothstep(0.9, 0.95, rim) * smoothstep(1.0, 0.95, rim);
+      float rim = pow(pow(q.x, 5.2) + pow(q.y, 5.2), 1.0 / 5.2);
+      col *= 1.0 - uVisor * smoothstep(0.955, 1.08, rim) * 0.80;
+      col += uVisor * vec3(0.045, 0.068, 0.084) * smoothstep(0.925, 0.96, rim) * smoothstep(1.01, 0.96, rim);
       col = mix(col, vec3(0.55, 0.05, 0.03) * (0.4 + l), uHurt * smoothstep(0.2, 0.75, edge) * 0.8);
       col = mix(col, vec3(0.72, 0.82, 0.88), uFrost * smoothstep(0.15, 0.7, edge + (h(floor(vUv * 90.0)) - 0.5) * 0.1) * 0.8);
-      col += (h(vUv * 917.0 + fract(uTime) * 13.0) - 0.5) * (0.018 + uStatic * 0.3);
+      // Triangular-PDF dithering removes 8-bit sky gradient banding while keeping radiation static legible.
+      float dither = h(gl_FragCoord.xy + fract(uTime) * 19.0) + h(gl_FragCoord.xy * 1.37 + fract(uTime) * 31.0) - 1.0;
+      col += dither * (0.0055 + uStatic * 0.11);
       if (uLids < 0.999) {
         vec2 e = c * 2.0;
         float open = uLids * 2.1;
@@ -83,7 +85,8 @@ export class Post {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     this.composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples }));
     this.world = new RenderPass(scene, camera);
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.4, 0.62, 1);
+    // Selective HDR bloom: high threshold preserves crisp sunlit ice/interiors while letting true emissives halo.
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.30, 0.46, 1.18);
     this.grade = new ShaderPass(Grade);
     for (const p of [this.world, this.bloom, this.output, this.grade]) this.composer.addPass(p);
   }
@@ -96,7 +99,7 @@ export class Post {
   }
 
   set glow(v: number) {
-    this.bloom.strength = 0.4 * v;
+    this.bloom.strength = 0.30 * v;
     this.bloom.enabled = v > 0;
   }
 

@@ -89,9 +89,9 @@ export class View {
     this.frost = damp(this.frost, Math.max(smoothstep(0, 0.7, sys.transit.drowsy), cold), 4, dt);
     this.hurt = damp(this.hurt, clamp01(sys.damage.sting + (crew.outside && state.pilot.health < 30 ? 0.35 : 0)), 7, dt);
     const suit = (crew.mode === "foot" || crew.mode === "eva") && !this.rig.outsideView;
-    const noise = clamp01((1 - sys.scanner.clarity()) * 0.6) * (crew.outside ? 1 : 0.4);
+    const noise = clamp01((1 - sys.scanner.clarity()) * 0.55) * (crew.outside ? 1 : 0.35);
     const asleep = smoothstep(0.55, 1, sys.transit.drowsy) * 0.62;
-    stage.render({ time: state.played, hurt: this.hurt, fade: Math.max(this.cover, fade, asleep), visor: suit ? 1 : 0, static: noise * 0.5, frost: this.frost, lids: this.eyes.open, blur: this.eyes.blur });
+    stage.render({ time: state.played, hurt: this.hurt, fade: Math.max(this.cover, fade, asleep), visor: suit ? 1 : 0, static: noise * 0.36, frost: this.frost, lids: this.eyes.open, blur: this.eyes.blur });
   }
 
   dispose(): void {

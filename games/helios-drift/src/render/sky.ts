@@ -1,6 +1,6 @@
 import { SeededRng } from "@demos/core";
 import * as THREE from "three";
-import { shared } from "./air.ts";
+import { AIR, AIR_UNIFORMS, shared } from "./air.ts";
 import type { Library } from "./materials.ts";
 
 /** How a far world is drawn before anybody gets near it. */
@@ -51,22 +51,30 @@ export class Sky {
           void main() {
             vec3 v = normalize(vD);
             vec3 d = uTurn * v;
-            // The galaxy: a tilted band with dust lanes, warmer towards its middle.
+            // The galaxy: a tilted band with dark molecular dust rifts, warm core, and subtle emission nebulae.
             vec3 axis = normalize(vec3(0.42, 0.82, -0.38));
             float lat = dot(d, axis);
-            vec4 a = around(d, 0.7), b = around(d, 2.3);
-            float band = exp(-pow(lat * 3.4 + (a.r - 0.5) * 0.7, 2.0) * 2.2);
-            float dust = smoothstep(0.42, 0.7, b.g * 0.6 + a.g * 0.5) * exp(-pow(lat * 7.0 + (a.g - 0.5) * 1.4, 2.0));
-            float core = pow(max(dot(d, normalize(vec3(-0.78, 0.55, 0.32))), 0.0), 5.0);
-            vec3 col = mix(vec3(0.020, 0.024, 0.034), vec3(0.062, 0.050, 0.038), core) * band * (0.4 + b.r) * (1.0 - dust * 0.8);
-            col += vec3(0.022, 0.012, 0.018) * smoothstep(0.5, 0.85, a.b * 0.35 + a.r * 0.75) * 0.5;
-            col += vec3(0.0016, 0.0019, 0.0026);
-            // The star: a hard disc, its corona and a wide falloff the lens would add.
+            vec4 a = around(d, 0.75), b = around(d, 2.6), cN = around(d + vec3(0.14, -0.22, 0.31), 5.8);
+            float warp = (a.r - 0.5) * 0.68 + (b.g - 0.5) * 0.22;
+            float band = exp(-pow(lat * 3.3 + warp, 2.0) * 2.1);
+            float dust = smoothstep(0.36, 0.68, b.g * 0.52 + a.g * 0.32 + cN.r * 0.28) * exp(-pow(lat * 7.6 + (a.g - 0.5) * 1.25, 2.0));
+            float core = pow(max(dot(d, normalize(vec3(-0.78, 0.55, 0.32))), 0.0), 4.5);
+            vec3 col = mix(vec3(0.018, 0.024, 0.038), vec3(0.072, 0.056, 0.040), core) * band * (0.42 + b.r * 0.72 + cN.b * 0.26) * (1.0 - dust * 0.86);
+            // Subtle rose H-alpha and deep teal reflection nebulae tucked along the galactic plane.
+            float neb1 = smoothstep(0.52, 0.86, a.b * 0.4 + b.r * 0.65) * band;
+            float neb2 = smoothstep(0.56, 0.88, cN.g * 0.5 + a.r * 0.55) * exp(-pow(lat * 2.4, 2.0));
+            col += vec3(0.026, 0.011, 0.019) * neb1 * 0.55 + vec3(0.008, 0.019, 0.028) * neb2 * 0.45;
+            col += vec3(0.0014, 0.0018, 0.0026);
+            // The star: a hard disc, luminous corona, wide optical scatter, and delicate cross-diffraction glint.
             float c = dot(v, uSun);
             float ang = acos(clamp(c, -1.0, 1.0));
-            float disc = smoothstep(0.0125, 0.0112, ang);
-            float corona = 0.0016 / (ang * ang + 0.0004) * 0.16 + exp(-ang * 26.0) * 0.9 + exp(-ang * 6.0) * 0.05;
-            col += uSunColor * (disc * 60.0 + corona);
+            float disc = smoothstep(0.0124, 0.0110, ang);
+            float corona = 0.0014 / (ang * ang + 0.00038) * 0.16 + exp(-ang * 28.0) * 0.88 + exp(-ang * 6.5) * 0.045;
+            vec3 sR = normalize(cross(abs(uSun.y) > 0.99 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0), uSun));
+            vec3 sU = cross(uSun, sR);
+            float sx = dot(v, sR), sy = dot(v, sU);
+            float spike = (exp(-abs(sy) * 165.0) * exp(-abs(sx) * 14.0) + exp(-abs(sx) * 165.0) * exp(-abs(sy) * 14.0)) * smoothstep(0.25, 0.98, c) * 0.24;
+            col += uSunColor * (disc * 56.0 + corona + spike);
             gl_FragColor = vec4(col, 1.0);
           }`,
       }),
@@ -75,25 +83,34 @@ export class Sky {
     this.back.renderOrder = DEEP;
 
     const rng = new SeededRng(seed).fork("stars");
-    const n = 7000;
+    const n = 7600;
     const pos = new Float32Array(n * 3);
     const col = new Float32Array(n * 3);
     const size = new Float32Array(n);
     const axis = new THREE.Vector3(0.42, 0.82, -0.38).normalize();
     const v = new THREE.Vector3();
     const c = new THREE.Color();
+    // O/B/A/F/G/K/M spectral classes give realistic colour variety across the starfield.
+    const spectra: [number, number, number][] = [
+      [0.68, 0.82, 1.0],
+      [0.82, 0.90, 1.0],
+      [0.98, 0.98, 1.0],
+      [1.0, 0.95, 0.86],
+      [1.0, 0.87, 0.68],
+      [1.0, 0.72, 0.50],
+    ];
     for (let i = 0; i < n; i++) {
       do v.set(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1));
       while (v.lengthSq() > 1 || v.lengthSq() < 0.01);
       v.normalize();
       // Over half of them crowd towards the galaxy's plane.
-      if (i % 9 < 5) v.addScaledVector(axis, -v.dot(axis) * rng.range(0.6, 0.96)).normalize();
+      if (i % 9 < 5) v.addScaledVector(axis, -v.dot(axis) * rng.range(0.58, 0.96)).normalize();
       v.toArray(pos, i * 3);
-      const m = rng.next() ** 7;
-      const t = rng.next();
-      c.setRGB(1, 0.86 + t * 0.12, 0.7 + t * 0.34).multiplyScalar(0.12 + m * 2.6 + rng.next() * 0.16);
+      const m = rng.next() ** 7.5;
+      const spec = spectra[Math.floor(rng.next() ** 1.15 * spectra.length)]!;
+      c.setRGB(spec[0], spec[1], spec[2]).multiplyScalar(0.11 + m * 2.9 + rng.next() * 0.16);
       c.toArray(col, i * 3);
-      size[i] = 1.1 + m * 2.3;
+      size[i] = 1.0 + m * 2.5;
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
@@ -113,7 +130,7 @@ export class Sky {
             gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * (position * uTurn) * 10.0, 1.0);
             gl_PointSize = size * uPixel;
           }`,
-        fragmentShader: `varying vec3 vC; void main() { float r = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vC * pow(max(0.0, 1.0 - r), 1.3) * 1.6, 1.0); }`,
+        fragmentShader: `varying vec3 vC; void main() { float r = length(gl_PointCoord - 0.5) * 2.0; float core = pow(max(0.0, 1.0 - r), 2.5); float halo = pow(max(0.0, 1.0 - r), 1.15) * 0.34; gl_FragColor = vec4(vC * (core * 1.85 + halo), 1.0); }`,
       }),
     );
     this.stars.frustumCulled = false;
@@ -161,9 +178,13 @@ export class Sky {
           #endif
         }`,
       fragmentShader: /* glsl */ `
-        uniform sampler2D tNoise; uniform vec3 uDir; uniform vec2 uSize; uniform vec3 uLight; uniform vec3 uA; uniform vec3 uB; uniform vec3 uShape; uniform float uPhase; uniform vec3 uSunColor; uniform float uR; uniform float uAirH; uniform vec3 uAirS;
+        ${AIR_UNIFORMS}
+        uniform sampler2D tNoise; uniform vec3 uDir; uniform vec2 uSize; uniform vec3 uLight; uniform vec3 uA; uniform vec3 uB; uniform vec3 uShape; uniform float uPhase;
         varying vec2 vQ; varying vec3 vU; varying vec3 vR; varying vec3 vP;
         const vec3 AX = vec3(0.32, 0.92, 0.22);
+        #ifdef LOOMS
+          ${AIR}
+        #endif
         void main() {
           float r2 = dot(vQ, vQ);
           vec4 o = vec4(0.0);
@@ -175,21 +196,32 @@ export class Sky {
             vec3 e = normalize(cross(axis, vec3(0.0, 0.0, 1.0)));
             float lon = atan(dot(n, cross(axis, e)), dot(n, e)) / 6.28318;
             vec4 t = texture2D(tNoise, vec2(lon * 2.0 + uPhase, lat * 0.9));
-            float bent = lat * 5.0 + (t.r - 0.5) * 0.22 * uShape.x;
-            float band = texture2D(tNoise, vec2(0.13 + t.g * 0.04, bent * 0.21)).g;
+            vec4 eddy = texture2D(tNoise, vec2(lon * 5.0 - uPhase * 1.6, lat * 3.2 + t.r * 0.14));
+            float bent = lat * 5.5 + (t.r - 0.5) * 0.26 * uShape.x + (eddy.g - 0.5) * 0.12 * uShape.x;
+            float band = texture2D(tNoise, vec2(0.13 + t.g * 0.05, bent * 0.24)).g;
+            float fineBand = texture2D(tNoise, vec2(0.41 + eddy.r * 0.04, bent * 0.62)).b;
+            float storm = smoothstep(0.66, 0.86, eddy.a) * exp(-pow((lat + 0.22) * 5.5, 2.0)) * uShape.x;
             float patches = smoothstep(0.42, 0.6, t.r * 0.7 + t.g * 0.35);
-            vec3 col = mix(uA, uB, mix(patches, smoothstep(0.32, 0.68, band), uShape.x)) * (0.75 + 0.5 * t.b);
+            vec3 col = mix(uA, uB, mix(patches, smoothstep(0.28, 0.72, band * 0.72 + fineBand * 0.28), uShape.x)) * (0.76 + 0.44 * t.b);
+            col = mix(col, mix(uA, vec3(0.92, 0.54, 0.32), 0.55), storm * 0.75);
             float l = dot(n, uLight);
             float shade = 1.0;
             if (uShape.y > 0.0) {
               // The rings' shadow on the clouds.
               float k = dot(-n, axis) / dot(uLight, axis);
               float rr = length(n + uLight * k);
-              if (k > 0.0) shade = 1.0 - 0.6 * smoothstep(1.35, 1.45, rr) * smoothstep(uShape.y, uShape.y - 0.1, rr);
+              if (k > 0.0) shade = 1.0 - 0.64 * smoothstep(1.35, 1.45, rr) * smoothstep(uShape.y, uShape.y - 0.1, rr);
             }
-            float rim = pow(1.0 - max(0.0, -dot(n, uDir)), 3.0);
-            col = col * smoothstep(-0.06, 0.95, l) * 1.5 * shade + (uA + 0.3) * rim * uShape.z * smoothstep(-0.2, 0.5, l) * 0.8 + uA * 0.004;
+            float rim = pow(1.0 - max(0.0, -dot(n, uDir)), 3.2);
+            float litDay = smoothstep(-0.08, 0.92, l);
+            vec3 limbGlow = mix(uA, vec3(0.85, 0.92, 1.0), 0.35) * rim * uShape.z * smoothstep(-0.18, 0.52, l) * 0.85;
+            col = col * litDay * 1.55 * shade + limbGlow + uA * 0.005;
             o = vec4(col * uSunColor, smoothstep(1.0 + aa, 1.0 - aa, r2));
+          } else if (uShape.z > 0.05 && r2 < 1.12) {
+            // Subtle outer atmospheric scattering halo hugging the sunlit planetary limb.
+            vec3 limbN = normalize(vR * vQ.x + vU * vQ.y);
+            float halo = exp(-(sqrt(r2) - 1.0) * 34.0) * smoothstep(-0.15, 0.65, dot(limbN, uLight)) * uShape.z * 0.55;
+            o = vec4(mix(uA, vec3(0.82, 0.9, 1.0), 0.4) * uSunColor * 1.2, clamp(halo, 0.0, 0.55));
           }
           if (uShape.y > 0.0) {
             // Where the ray through this point crosses the ring plane, for an eye very far away.
@@ -200,22 +232,26 @@ export class Sky {
             bool front = k < 0.0 || r2 > 1.0;
             if (rr > 1.35 && rr < uShape.y && front) {
               float x = (rr - 1.35) / (uShape.y - 1.35);
-              float d = texture2D(tNoise, vec2(x * 0.7, 0.31)).g * texture2D(tNoise, vec2(x * 3.1, 0.77)).b * 2.2;
-              d *= smoothstep(0.0, 0.05, x) * smoothstep(1.0, 0.92, x) * (1.0 - 0.9 * smoothstep(0.03, 0.0, abs(x - 0.62)));
+              float d = texture2D(tNoise, vec2(x * 0.75, 0.31)).g * texture2D(tNoise, vec2(x * 3.6, 0.77)).b * 2.35;
+              float fineRing = 0.78 + 0.28 * sin(x * 84.0);
+              float cassini = 1.0 - 0.92 * smoothstep(0.032, 0.0, abs(x - 0.62));
+              float encke = 1.0 - 0.75 * smoothstep(0.012, 0.0, abs(x - 0.86));
+              d *= fineRing * smoothstep(0.0, 0.05, x) * smoothstep(1.0, 0.92, x) * cassini * encke;
               float s = dot(q, uLight);
-              float shadow = s < 0.0 && length(q - uLight * s) < 1.0 ? 0.08 : 1.0;
-              vec4 ring = vec4(mix(uA, vec3(0.8, 0.74, 0.66), 0.5) * shadow * 0.9 * uSunColor, clamp(d, 0.0, 0.9));
+              float shadow = s < 0.0 && length(q - uLight * s) < 1.0 ? 0.06 : 1.0;
+              vec3 ringTint = mix(uA, vec3(0.86, 0.80, 0.70), 0.52 + 0.16 * sin(x * 19.0));
+              vec4 ring = vec4(ringTint * shadow * 0.95 * uSunColor, clamp(d, 0.0, 0.92));
               o.rgb = mix(o.rgb * o.a, ring.rgb, ring.a) / max(ring.a + o.a * (1.0 - ring.a), 0.001);
               o.a = ring.a + o.a * (1.0 - ring.a);
             }
           }
           #ifdef LOOMS
             if (uR > 0.0) {
-              float r = length(cameraPosition);
-              float thick = (1.0 - exp(-uAirS.g * uAirH * 6.0)) * exp(-max(r - uR, 0.0) / (uAirH * 1.5));
-              float high = dot(normalize(vP), cameraPosition / r);
-              o.a *= mix(1.0, 0.72 * smoothstep(-0.02, 0.45, high), thick);
-              o.rgb *= 1.0 + 0.5 * thick;
+              // Exact foreground atmospheric transmittance + inscatter keeps the solid disc opaque over stars
+              // while naturally blending the shadowed hemisphere and rings into the moon's daytime sky.
+              vec3 through;
+              vec3 air = airlight(cameraPosition, normalize(vP), 1e9, 14, through);
+              o.rgb = o.rgb * through + air;
             }
           #endif
           if (o.a < 0.003) discard;
@@ -302,12 +338,12 @@ export class Surroundings {
       m.scale.set(w, h, d);
       s.add(m);
     };
-    add(0x4a463f, 0.35, 0, 0, 0, 8, 5, 12, THREE.BackSide);
-    for (const x of [-1.6, 1.6]) add(0xffe2b8, 7, x, 2.35, 0, 0.35, 0.08, 9);
-    add(0xffb468, 2.4, -3.9, -0.6, 2, 0.05, 0.12, 5);
-    add(0xffb468, 2.4, 3.9, -0.6, -2, 0.05, 0.12, 5);
-    add(0x9fb8c8, 1.4, 0, 0.6, -5.9, 5, 1.6, 0.05);
-    add(0x2a2826, 0.4, 0, -2.4, 0, 8, 0.1, 12);
+    add(0x464440, 0.32, 0, 0, 0, 8, 5, 12, THREE.BackSide);
+    for (const x of [-1.6, 1.6]) add(0xffdfba, 3.2, x, 2.35, 0, 0.32, 0.06, 8.5);
+    add(0xffb468, 1.4, -3.9, -0.6, 2, 0.05, 0.10, 4.5);
+    add(0xffb468, 1.4, 3.9, -0.6, -2, 0.05, 0.10, 4.5);
+    add(0x8eb4cc, 1.35, 0, 0.6, -5.9, 5, 1.6, 0.05);
+    add(0x262524, 0.35, 0, -2.4, 0, 8, 0.1, 12);
     const t = this.pmrem.fromScene(s, 0.02);
     for (const o of s.children) ((o as THREE.Mesh).material as THREE.Material).dispose();
     box.dispose();

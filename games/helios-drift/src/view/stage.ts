@@ -52,10 +52,11 @@ export class Stage {
     this.surroundings = new Surroundings(this.renderer);
     for (const m of [this.lib.wall, this.lib.fitting]) {
       m.envMap = this.surroundings.cabin;
-      m.envMapIntensity = 0.5;
+      m.envMapIntensity = 0.58;
     }
-    this.sun.shadow.bias = -0.0004;
-    this.sun.shadow.normalBias = 0.05;
+    this.sun.shadow.bias = -0.00025;
+    this.sun.shadow.normalBias = 0.04;
+    this.sun.shadow.radius = 2.2;
     for (let i = 0; i < 2; i++) {
       const light = new THREE.PointLight(0xffffff, 0, 0, 2);
       this.sparks.push({ light, power: 0, fade: 1 });
@@ -195,7 +196,7 @@ export class Stage {
     }
 
     // What the eye has got used to: brighter pictures in the dark, a little darker in full sun.
-    const want = inside ? 1.12 : planet ? lerp(1.95, 1, clamp01(this.day * 1.2) * (0.6 + 0.4 * c1.g)) : 1.05;
+    const want = inside ? 1.06 : planet ? lerp(1.88, 0.98, clamp01(this.day * 1.2) * (0.6 + 0.4 * c1.g)) : 1.06;
     this.exposure = damp(this.exposure, want, 1.6, dt);
     this.renderer.toneMappingExposure = this.exposure;
 

@@ -34,11 +34,13 @@ export class Flames {
         uniform float uTime; uniform float uPower; uniform vec3 uColor; varying float vZ; varying vec3 vN; varying vec3 vV;
         void main() {
           #include <logdepthbuf_fragment>
+          // Interpolation can carry vZ just past 1 at the far rim, and pow() of a negative number is not a number.
+          float left = max(1.0 - vZ, 0.0);
           float face = pow(abs(dot(vN, vV)), 1.6);
-          float diamonds = 0.7 + 0.5 * pow(abs(sin(vZ * 26.0 - uTime * 3.0)), 5.0) * (1.0 - vZ);
+          float diamonds = 0.7 + 0.5 * pow(abs(sin(vZ * 26.0 - uTime * 3.0)), 5.0) * left;
           float flick = 0.9 + 0.1 * sin(uTime * 71.0 + vZ * 9.0);
           vec3 c = mix(vec3(0.75, 0.86, 1.0) * 2.2, uColor, smoothstep(0.0, 0.32, vZ));
-          gl_FragColor = vec4(c * face * pow(1.0 - vZ, 1.7) * diamonds * flick * uPower * 1.7, 1.0);
+          gl_FragColor = vec4(c * face * pow(left, 1.7) * diamonds * flick * uPower * 1.7, 1.0);
         }`,
     });
     for (const [x, y, z, r] of nozzles) {

@@ -190,6 +190,7 @@ export class Sky {
           vec4 o = vec4(0.0);
           vec3 axis = normalize(AX);
           float aa = fwidth(vQ.x) * 1.5;
+          float disc = smoothstep(1.0 + aa, 1.0 - aa, r2);
           if (r2 < 1.0 + aa) {
             vec3 n = normalize(vR * vQ.x + vU * vQ.y - uDir * sqrt(max(0.0, 1.0 - r2)));
             float lat = dot(n, axis);
@@ -210,13 +211,14 @@ export class Sky {
               // The rings' shadow on the clouds.
               float k = dot(-n, axis) / dot(uLight, axis);
               float rr = length(n + uLight * k);
-              if (k > 0.0) shade = 1.0 - 0.64 * smoothstep(1.35, 1.45, rr) * smoothstep(uShape.y, uShape.y - 0.1, rr);
+              if (k > 0.0) shade = 1.0 - 0.68 * smoothstep(1.35, 1.45, rr) * smoothstep(uShape.y, uShape.y - 0.1, rr);
             }
-            float rim = pow(1.0 - max(0.0, -dot(n, uDir)), 3.2);
+            float rim = pow(1.0 - max(0.0, -dot(n, uDir)), 3.0);
             float litDay = smoothstep(-0.08, 0.92, l);
-            vec3 limbGlow = mix(uA, vec3(0.85, 0.92, 1.0), 0.35) * rim * uShape.z * smoothstep(-0.18, 0.52, l) * 0.85;
-            col = col * litDay * 1.55 * shade + limbGlow + uA * 0.005;
-            o = vec4(col * uSunColor, smoothstep(1.0 + aa, 1.0 - aa, r2));
+            vec3 limbGlow = mix(uA, vec3(0.88, 0.94, 1.0), 0.38) * rim * uShape.z * smoothstep(-0.22, 0.52, l) * 1.15;
+            vec3 ringShine = col * (uShape.y > 0.0 ? 0.065 : 0.008);
+            col = col * litDay * 1.85 * shade + limbGlow + ringShine;
+            o = vec4(col * uSunColor, disc);
           } else if (uShape.z > 0.05 && r2 < 1.12) {
             // Subtle outer atmospheric scattering halo hugging the sunlit planetary limb.
             vec3 limbN = normalize(vR * vQ.x + vU * vQ.y);
@@ -239,19 +241,21 @@ export class Sky {
               d *= fineRing * smoothstep(0.0, 0.05, x) * smoothstep(1.0, 0.92, x) * cassini * encke;
               float s = dot(q, uLight);
               float shadow = s < 0.0 && length(q - uLight * s) < 1.0 ? 0.06 : 1.0;
-              vec3 ringTint = mix(uA, vec3(0.86, 0.80, 0.70), 0.52 + 0.16 * sin(x * 19.0));
-              vec4 ring = vec4(ringTint * shadow * 0.95 * uSunColor, clamp(d, 0.0, 0.92));
+              vec3 ringTint = mix(uA, vec3(0.88, 0.82, 0.72), 0.52 + 0.16 * sin(x * 19.0));
+              vec4 ring = vec4(ringTint * shadow * 1.15 * uSunColor, clamp(d, 0.0, 0.92));
               o.rgb = mix(o.rgb * o.a, ring.rgb, ring.a) / max(ring.a + o.a * (1.0 - ring.a), 0.001);
               o.a = ring.a + o.a * (1.0 - ring.a);
             }
           }
           #ifdef LOOMS
             if (uR > 0.0) {
-              // Exact foreground atmospheric transmittance + inscatter keeps the solid disc opaque over stars
-              // while naturally blending the shadowed hemisphere and rings into the moon's daytime sky.
+              // Foreground atmospheric transmittance & veil: keeps the solid disc 100% opaque over stars
+              // while giving the looming giant unmistakable dramatic presence and smooth horizon mist fade.
               vec3 through;
               vec3 air = airlight(cameraPosition, normalize(vP), 1e9, 14, through);
-              o.rgb = o.rgb * through + air;
+              float horizon = 1.0 - clamp((through.r + through.g + through.b) * 0.333, 0.0, 1.0);
+              float veil = mix(1.0, mix(0.38, 0.80, horizon * horizon), disc);
+              o.rgb = o.rgb * mix(through, vec3(1.0), 0.52) + air * veil;
             }
           #endif
           if (o.a < 0.003) discard;

@@ -101,7 +101,18 @@ function groundMaterial(lib: Library, biome: BiomeDef): THREE.MeshStandardMateri
           vec3 g = vec3(0.0);
           gShade = mix(0.84, 1.15, mac.r * 0.6 + macFar.g * 0.4);
           gRough = clamp(vAux.z + (mac.g - 0.5) * 0.16, 0.08, 1.0);
-          gLavaMask = uLava > 0.5 ? smoothstep(0.32, 0.68, vAux.y + (mac.g - 0.5) * 0.34 + (macFar.r - 0.5) * 0.24) : 0.0;
+          float orbital = smoothstep(500.0, 4500.0, d);
+          if (uLava > 0.5) {
+            // Planet-scale domain-warped fbm breaks up coarse orbital polygon edges into organic volcanic calderas.
+            vec3 sp = up * 7.5;
+            vec4 sw = texture2D(tNoise, sp.zy) * w.x + texture2D(tNoise, sp.xz + 0.31) * w.y + texture2D(tNoise, sp.xy + 0.67) * w.z;
+            vec3 sp2 = up * 19.0 + (sw.rgb - 0.5) * 0.65;
+            vec4 sw2 = texture2D(tNoise, sp2.zy) * w.x + texture2D(tNoise, sp2.xz + 0.19) * w.y + texture2D(tNoise, sp2.xy + 0.53) * w.z;
+            float shoreNoise = (sw.r - 0.5) * 0.62 + (sw2.g - 0.5) * 0.42 + (mac.g - 0.5) * 0.24 * (1.0 - orbital);
+            gLavaMask = smoothstep(mix(0.34, 0.46, orbital), mix(0.68, 0.92, orbital), vAux.y + shoreNoise * mix(0.55, 1.0, orbital));
+          } else {
+            gLavaMask = 0.0;
+          }
           float dryLand = uLava > 0.5 ? (1.0 - gLavaMask * 0.85) : step(vAux.y, 0.5);
           if (dryLand > 0.02) {
             if (near > 0.0) tri(tA, wt * 0.24, w, near * dryLand, g, gShade, gRough);
@@ -138,7 +149,9 @@ function groundMaterial(lib: Library, biome: BiomeDef): THREE.MeshStandardMateri
       .replace(
         "#include <color_fragment>",
         /* glsl */ `
-        diffuseColor.rgb *= vColor.rgb * gShade * mix(1.0, 0.48, gWet);
+        vec3 baseCol = vColor.rgb;
+        if (uLava > 0.5) baseCol = mix(baseCol, max(baseCol, vec3(0.095, 0.06, 0.048)), smoothstep(0.02, 0.6, vAux.y) * (1.0 - gLavaMask));
+        diffuseColor.rgb *= baseCol * gShade * mix(1.0, 0.48, gWet);
         float clouded = 0.0;
         if (uCloud.x > 0.0) {
           // The shadow lies where the sun's ray from here meets the deck.

@@ -176,7 +176,15 @@ try {
       controls.press("forward");
       h.step(0.8);
       controls.lift("forward");
-      return { chase: rig.chase, visible: pilot.group.visible, gap: h.app.stage.camera.position.distanceTo(crew.pos) };
+      const { ship } = h.app.game;
+      const { lamp: light, camera } = h.app.stage;
+      const lit = ship.lamp;
+      ship.lamp = true;
+      h.step(1 / 60);
+      const helmet = light.intensity > 0 && light.position.distanceTo(rig.eye.pos) < 0.5;
+      ship.lamp = lit;
+      h.step(1 / 60);
+      return { chase: rig.chase, visible: pilot.group.visible, gap: camera.position.distanceTo(crew.pos), helmet };
     });
     await shot("pilot");
     await page.keyboard.press("v");
@@ -184,6 +192,7 @@ try {
       h.step(1 / 60);
       return h.app.view.pilot.group.visible;
     });
+    check("seen from behind, the lamp shines from the helmet", seen.helmet);
     check("V shows the pilot from behind on foot, and V again goes back", seen.chase && seen.visible && seen.gap > 2 && !back, { ...seen, back });
     const stowed = await H((h) => {
       const g = h.app.game;

@@ -113,7 +113,7 @@ function walker(): EnemyModel {
   ], 0x6f7a72);
   body.box(0.5, 0.16, 0.9, 0x515b55, [0, 1.92, 0.2], undefined, 0.05).box(0.52, 0.03, 0.2, PAINT.warn, [0, 2.01, 0.2]);
   body.of("dark").box(0.34, 0.3, 0.6, PAINT.graphite, [0, 1.05, -0.3], undefined, 0.06).cyl(0.07, 0.1, 0.9, 0x44484b, [0, 1.28, -0.9], [Math.PI / 2, 0, 0], 10);
-  body.both((s) => body.of("lit", 8).ball(0.065, EYE, [s * 0.15, 1.52, -0.9], undefined, 8));
+  body.both((s) => body.of("lit", 8).ball(0.065, EYE, [s * 0.15, 1.52, -1.01], undefined, 8));
   body.of("metal").rod([0.3, 1.9, 0.6], [0.42, 2.7, 0.8], 0.018, PAINT.steel, 5);
   const upper = new Kit();
   upper.of("dark").ball(0.17, PAINT.slate, [0, 0, 0], undefined, 12);

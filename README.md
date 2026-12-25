@@ -13,13 +13,13 @@ Playable browser games in one pnpm workspace, built to the conventions of [zotoi
 
 ### Isle of Aegis
 
-<video src="games/aegis-island/videos/gameplay-trailer.mp4" controls playsinline width="100%"></video>
+<video src="games/aegis-island/videos/gameplay-trailer.mp4" controls playsinline width="100%"><a href="games/aegis-island/videos/gameplay-trailer.mp4"><img src="games/aegis-island/artifacts/media/trailer-poster.jpg" alt="Watch the Isle of Aegis gameplay trailer" width="100%"></a></video>
 
 [Watch MP4](games/aegis-island/videos/gameplay-trailer.mp4)
 
 ### Helios Drift
 
-<video src="games/helios-drift/videos/gameplay-trailer.mp4" controls playsinline width="100%"></video>
+<video src="games/helios-drift/videos/gameplay-trailer.mp4" controls playsinline width="100%"><a href="games/helios-drift/videos/gameplay-trailer.mp4"><img src="games/helios-drift/artifacts/media/trailer-poster.jpg" alt="Watch the Helios Drift gameplay trailer" width="100%"></a></video>
 
 [Watch MP4](games/helios-drift/videos/gameplay-trailer.mp4)
 

@@ -4,7 +4,7 @@ A first-person space sim with four walkable ships and eight worlds, and no faste
 
 ## Gameplay
 
-<video src="videos/gameplay-trailer.mp4" controls playsinline width="100%"></video>
+<video src="videos/gameplay-trailer.mp4" controls playsinline width="100%"><a href="videos/gameplay-trailer.mp4"><img src="artifacts/media/trailer-poster.jpg" alt="Watch the Helios Drift gameplay trailer" width="100%"></a></video>
 
 [Watch MP4](videos/gameplay-trailer.mp4)
 
@@ -12,7 +12,7 @@ A first-person space sim with four walkable ships and eight worlds, and no faste
 
 ## Intro
 
-<video src="videos/intro.mp4" controls playsinline width="100%"></video>
+<video src="videos/intro.mp4" controls playsinline width="100%"><a href="videos/intro.mp4"><img src="artifacts/media/intro-poster.jpg" alt="Watch the Helios Drift intro" width="100%"></a></video>
 
 [Watch MP4](videos/intro.mp4)
 

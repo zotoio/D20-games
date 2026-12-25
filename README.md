@@ -4,26 +4,61 @@ Playable browser games in one pnpm workspace, built to the conventions of [zotoi
 
 | Game | Folder | What it is |
 | --- | --- | --- |
-| **Isle of Aegis** (flagship) | `games/aegis-island` | Open-world sci-fi FPS on a procedural volcanic island, solo or online |
-| **Helios Drift** | `games/helios-drift` | Space sim with four walkable ships and eight worlds, and no faster-than-light travel |
+| [**Isle of Aegis**](games/aegis-island/README.md) (flagship) | `games/aegis-island` | Open-world sci-fi FPS on a procedural volcanic island, solo or online |
+| [**Helios Drift**](games/helios-drift/README.md) | `games/helios-drift` | Space sim with four walkable ships and eight worlds, and no faster-than-light travel |
 
 ![The Citadel District on High](games/aegis-island/artifacts/media/city.jpg)
 
 ## Videos
 
+### Isle of Aegis
+
+<video src="games/aegis-island/videos/gameplay-trailer.mp4" controls playsinline width="100%"></video>
+
+[Watch MP4](games/aegis-island/videos/gameplay-trailer.mp4)
+
+### Helios Drift
+
+<video src="games/helios-drift/videos/gameplay-trailer.mp4" controls playsinline width="100%"></video>
+
+[Watch MP4](games/helios-drift/videos/gameplay-trailer.mp4)
+
+### All of them
+
 | Video | Length | What it shows |
 | --- | --- | --- |
+| [Isle of Aegis gameplay trailer](games/aegis-island/videos/gameplay-trailer.mp4) | 1:34 | Every region on foot, by rover and by skiff, with fights and a relay hack |
 | [Helios Drift intro](games/helios-drift/videos/intro.mp4) | 1:22 | The opening film with its techno track, through the title to the live menu |
 | [Helios Drift gameplay trailer](games/helios-drift/videos/gameplay-trailer.mp4) | 1:12 | Flying, landing, mining and fighting, with music |
 | [Intro playing in the game](games/helios-drift/videos/intro-playback.mp4) | 1:24 | Screen recording at 60 fps, made just before the last fixes to the title card |
 | [Intro picture master](games/helios-drift/videos/intro-master-silent.mp4) | 1:10 | Silent, for re-editing |
 
-They add about 300 MB to a clone. To leave them out until you need them:
+They add about 350 MB to a clone. To leave them out until you need them:
 
 ```bash
 git clone --filter=blob:none --no-checkout https://github.com/zotoio/D20-games.git && cd D20-games
 git sparse-checkout set --no-cone "/*" "!/games/*/videos/" && git checkout main
 ```
+
+## The prompts that made them
+
+### Isle of Aegis
+
+**Initial prompt** (2026-12-24, built with `claude-opus-5-6`, `high`):
+
+> Create a game set on an island that is under AI control, with a city, cave system, volcano, rainforest. Vehicles drivable, NPCs interactive. Photorealistic openworld action fps. AI takeover storyline SciFi feel save and resume. Procedural generation may help it to be a vast feeling game without too much code/tokens required. Inventory system. Map. Minimal, settings. Multiplayer chaos
+
+**AAA visual upgrade** (2026-12-24, upgraded with `gemini-4-neon`, `xhigh`):
+
+> ok now improve all graphics fidelity, models, animation. object counts, ultra high detail at AAA studio quality use Astra6.3 high or neon ex high, or other hi media model
+
+### Helios Drift
+
+**Design and build** (2026-12-24, designed iteratively by voice and built with `claude-opus-5-6`, `high`). A summary of the approved spec brief, as there was no single typed prompt: a production-quality 3D space sim with a diegetic cockpit, realistic sublight travel between planets with real transit times, fuel budgets, cryosleep and autopilot, 8 procedural planet biomes, 4 ship classes with full-scale walkable interiors, mining from the ship and on foot with physical cargo hold limits, a dynamic station trading economy, a ship-based orbital resource scanner, and 4 enemy archetypes (Raider Interceptors, Syndicate Corvettes, Automated Orbital Drones and Planetary Guardians), built on the `zotoio/D20` Open Game Studio plugin foundation.
+
+**Cinematic intro** (2026-12-24, built with `claude-opus-5-6`, `high`):
+
+> when done, create an intro with live cinematic camera angles throughout, and with techno beat with 303 cutoff and filter sweeps, break, drop, rushwarp.  do it by record actual gameplay intro video snippets transitioning through them flying though space, moving in ship, looking out at planets and then landing on planet, exiting ship walking for a day then sense of dreat, and running back to ship.. around then back into cockpit. video ends in cockit fade to black, title, then eyes opening.. game menu, with view out to planet though window behind the menu
 
 ## Run it
 

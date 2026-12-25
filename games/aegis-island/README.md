@@ -4,7 +4,9 @@ An open-world sci-fi FPS on a procedural volcanic island that an AI has taken ov
 
 ## Gameplay
 
-<video src="videos/gameplay-trailer.mp4" controls playsinline width="100%"><a href="videos/gameplay-trailer.mp4"><img src="artifacts/media/trailer-poster.jpg" alt="Watch the Isle of Aegis gameplay trailer" width="100%"></a></video>
+<video src="videos/gameplay-trailer.mp4" controls playsinline width="100%"></video>
+
+[![Watch the Isle of Aegis gameplay trailer](artifacts/media/trailer-poster.jpg)](videos/gameplay-trailer.mp4)
 
 [Watch MP4](videos/gameplay-trailer.mp4)
 

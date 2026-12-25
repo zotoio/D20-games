@@ -1,4 +1,4 @@
-# Game demos
+# D20-games
 
 Playable browser games in one pnpm workspace, built to the conventions of [zotoio/D20](https://github.com/zotoio/D20) (Open Game Studio, Agent Plugin v1.1.0).
 
@@ -8,6 +8,22 @@ Playable browser games in one pnpm workspace, built to the conventions of [zotoi
 | **Helios Drift** | `games/helios-drift` | Space sim with four walkable ships and eight worlds, and no faster-than-light travel |
 
 ![The Citadel District on High](games/aegis-island/artifacts/media/city.jpg)
+
+## Videos
+
+| Video | Length | What it shows |
+| --- | --- | --- |
+| [Helios Drift intro](games/helios-drift/videos/intro.mp4) | 1:22 | The opening film with its techno track, through the title to the live menu |
+| [Helios Drift gameplay trailer](games/helios-drift/videos/gameplay-trailer.mp4) | 1:12 | Flying, landing, mining and fighting, with music |
+| [Intro playing in the game](games/helios-drift/videos/intro-playback.mp4) | 1:24 | Screen recording at 60 fps, made just before the last fixes to the title card |
+| [Intro picture master](games/helios-drift/videos/intro-master-silent.mp4) | 1:10 | Silent, for re-editing |
+
+They add about 300 MB to a clone. To leave them out until you need them:
+
+```bash
+git clone --filter=blob:none --no-checkout https://github.com/zotoio/D20-games.git && cd D20-games
+git sparse-checkout set --no-cone "/*" "!/games/*/videos/" && git checkout main
+```
 
 ## Run it
 

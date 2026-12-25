@@ -18,6 +18,10 @@ export const crystal: BiomeDef = {
     { kind: "rock", count: 16, scale: [0.3, 1.6], color: 0xa9bac4, lean: true },
     { kind: "spike", count: 14, scale: [0.4, 1.4], color: 0xcfe0e8, solid: 0.35 },
   ],
+  fauna: [
+    { kind: "crawler", count: 8, scale: [0.85, 1.3], color: 0x5c8ab8, accent: 0x8e6cd8, glow: 0x7ce6ff, speed: 1.9 },
+    { kind: "skyray", count: 5, scale: [0.75, 1.15], color: 0x80a8d0, accent: 0x9878dc, glow: 0xb6d8ff, altitude: [5.0, 14.0], speed: 5.4 },
+  ],
   deposits: [
     { item: "cryoisotope", weight: 7, units: [5, 9] },
     { item: "nickel", weight: 2, units: [5, 9] },

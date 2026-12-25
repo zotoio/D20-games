@@ -18,6 +18,10 @@ export const volcanic: BiomeDef = {
     { kind: "rock", count: 34, scale: [0.25, 1.8], color: 0x3d3531, lean: true },
     { kind: "slab", count: 9, scale: [0.6, 1.8], color: 0x2c2725, glow: 0xff5a14, lean: true },
   ],
+  fauna: [
+    { kind: "beetle", count: 8, scale: [0.85, 1.32], color: 0x2d2422, accent: 0x8a4826, glow: 0xff6e1a, speed: 1.5 },
+    { kind: "skyray", count: 5, scale: [0.8, 1.2], color: 0x382822, accent: 0x9e4b22, glow: 0xff842a, altitude: [5.5, 15.0], speed: 5.8 },
+  ],
   deposits: [
     { item: "titanium", weight: 6, units: [5, 9] },
     { item: "iridium", weight: 3, units: [3, 6] },

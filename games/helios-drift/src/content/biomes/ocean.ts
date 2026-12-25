@@ -18,6 +18,10 @@ export const ocean: BiomeDef = {
     { kind: "slab", count: 12, scale: [0.6, 2.6], color: 0xb9d2da, glow: 0x2fb7b0, lean: true },
     { kind: "rock", count: 8, scale: [0.3, 1.2], color: 0xa5bcc4, lean: true },
   ],
+  fauna: [
+    { kind: "skyray", count: 6, scale: [0.8, 1.25], color: 0x38889e, accent: 0x9bd2e0, glow: 0x4ae8dc, altitude: [4.5, 13.0], speed: 5.6 },
+    { kind: "crawler", count: 6, scale: [0.8, 1.15], color: 0x2b6e7c, accent: 0x7cb8c8, glow: 0x3ce0d4, speed: 1.7 },
+  ],
   deposits: [
     { item: "hydrate", weight: 6, units: [5, 9] },
     { item: "pearl", weight: 2, units: [2, 4] },

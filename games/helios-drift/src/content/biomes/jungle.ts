@@ -19,6 +19,10 @@ export const jungle: BiomeDef = {
     { kind: "spore", count: 28, scale: [0.4, 1.9], color: 0x7c345e, glow: 0xf45ea8, solid: 0.25 },
     { kind: "rock", count: 9, scale: [0.4, 1.7], color: 0x37423c, lean: true },
   ],
+  fauna: [
+    { kind: "skyray", count: 7, scale: [0.85, 1.35], color: 0x1d7c6a, accent: 0x7c2d6c, glow: 0x3cf0c8, altitude: [4.2, 13.5], speed: 6.2 },
+    { kind: "strider", count: 6, scale: [0.82, 1.18], color: 0x2a6650, accent: 0x9b3e76, glow: 0xf46cb8, speed: 2.3 },
+  ],
   deposits: [
     { item: "organics", weight: 6, units: [5, 9] },
     { item: "biosample", weight: 3, units: [3, 5] },

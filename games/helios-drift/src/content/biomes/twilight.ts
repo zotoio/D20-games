@@ -19,6 +19,10 @@ export const twilight: BiomeDef = {
     { kind: "rock", count: 28, scale: [0.3, 1.9], color: 0x6b4a3b, lean: true },
     { kind: "dune", count: 7, scale: [0.7, 1.9], color: 0x86604a, lean: true },
   ],
+  fauna: [
+    { kind: "strider", count: 6, scale: [0.82, 1.18], color: 0x68486c, accent: 0xc2784e, glow: 0xffb268, speed: 2.2 },
+    { kind: "crawler", count: 5, scale: [0.8, 1.15], color: 0x7e5446, accent: 0x6ea8bc, glow: 0xffaa58, speed: 1.8 },
+  ],
   deposits: [
     { item: "silica", weight: 5, units: [5, 9], light: [0.2, 0.62] },
     { item: "nightcrystal", weight: 4, units: [3, 6], light: [-0.62, -0.2] },

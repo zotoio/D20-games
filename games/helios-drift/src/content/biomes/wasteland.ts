@@ -19,6 +19,9 @@ export const wasteland: BiomeDef = {
     { kind: "slab", count: 24, scale: [0.4, 2.2], color: 0x6b6656, lean: true },
     { kind: "rock", count: 14, scale: [0.3, 1.3], color: 0x55503f, lean: true },
   ],
+  fauna: [
+    { kind: "beetle", count: 6, scale: [0.8, 1.2], color: 0x424432, accent: 0x687236, glow: 0xa8e838, speed: 1.6 },
+  ],
   deposits: [
     { item: "enriched", weight: 5, units: [4, 7] },
     { item: "salvage", weight: 4, units: [3, 6] },

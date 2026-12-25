@@ -5,6 +5,7 @@ import type { StationKind } from "../../../content/stations.ts";
 import { Kit, type P3 } from "../../kit.ts";
 import type { Library } from "../../materials.ts";
 import { lump } from "../forms.ts";
+import { buildStationAgents, type StationAgents } from "../agents.ts";
 import { clinging, dockArm, drum, pad, truss, WARM, windowRow, type StationModel } from "./parts.ts";
 
 const TAU = Math.PI * 2;
@@ -159,6 +160,7 @@ const KINDS: Readonly<Record<StationKind, { build: StationModel; arm: readonly [
 export interface StationRig {
   group: THREE.Group;
   rim: THREE.Object3D | null;
+  agents: StationAgents;
   dispose(): void;
 }
 
@@ -168,9 +170,12 @@ export function buildStation(kind: StationKind, surface: boolean, lib: Library):
   const rim = new Kit();
   const lights = new Kit();
   const group = new THREE.Group();
+  const ownedGeos: THREE.BufferGeometry[] = [];
   const add = (k: Kit, at: THREE.Object3D, y = 0, z = 0, s = 1) => {
     if (k.empty) return null;
-    const m = new THREE.Mesh(k.build(), lib.hull);
+    const g = k.build();
+    ownedGeos.push(g);
+    const m = new THREE.Mesh(g, lib.hull);
     m.castShadow = m.receiveShadow = true;
     m.position.set(0, y, z);
     m.scale.setScalar(s);
@@ -196,11 +201,15 @@ export function buildStation(kind: StationKind, surface: boolean, lib: Library):
   add(body, group, y, 0, s);
   const wheel = add(rim, group, y, 0, s);
   add(lights, group, y, 0, s);
+  const agents = buildStationAgents(surface, lib);
+  group.add(agents.group);
   return {
     group,
     rim: wheel,
-    dispose: () => group.traverse((o) => {
-      if (o instanceof THREE.Mesh) o.geometry.dispose();
-    }),
+    agents,
+    dispose: () => {
+      agents.dispose();
+      for (const g of ownedGeos) g.dispose();
+    },
   };
 }

@@ -18,6 +18,10 @@ export const storm: BiomeDef = {
     { kind: "rock", count: 26, scale: [0.3, 1.9], color: 0x7a674a, lean: true },
     { kind: "dune", count: 9, scale: [0.7, 1.8], color: 0x9a855c, lean: true },
   ],
+  fauna: [
+    { kind: "skyray", count: 6, scale: [0.9, 1.35], color: 0x7a623c, accent: 0x4d749c, glow: 0x94c6ff, altitude: [5.5, 16.0], speed: 7.4 },
+    { kind: "beetle", count: 5, scale: [0.8, 1.15], color: 0x6b5638, accent: 0xa68952, glow: 0x82b8ff, speed: 1.6 },
+  ],
   deposits: [
     { item: "helium3", weight: 6, units: [4, 8] },
     { item: "lightglass", weight: 3, units: [3, 5] },

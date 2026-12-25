@@ -180,7 +180,6 @@
     ship.update = (dt, rig, map) => {
       update.call(ship, dt, rig, map);
       glaze(ship.exterior);
-      trim(ship.flames.mat);
       ship.exterior.pane.visible = !rig.within;
       if (F.deep && !ship.interior.group.visible) {
         ship.interior.group.visible = true;
@@ -189,8 +188,8 @@
     };
     const { headlamp } = ship;
     // The lamp hangs on the eye of the player. When the pilot is seen from outside it belongs on the helmet.
-    ship.headlamp = () => {
-      headlamp.call(ship);
+    ship.headlamp = (rig) => {
+      headlamp.call(ship, rig);
       const { crew, up, ship: s } = G();
       const { lamp } = stage;
       // Aboard, with the room lights on, it is switched off.
@@ -322,13 +321,6 @@
       }
     };
   };
-  /** The far rim of a drive plume takes a power of a number just below nothing, which leaves a ring of dead pixels. */
-  const trim = (mat) => {
-    if (mat.trimmed) return;
-    mat.trimmed = true;
-    mat.fragmentShader = mat.fragmentShader.replaceAll("pow(1.0 - vZ,", "pow(max(1.0 - vZ, 0.0),").replaceAll("(1.0 - vZ);", "max(1.0 - vZ, 0.0);");
-    mat.needsUpdate = true;
-  };
   /**
    * The helmet is three balls, one through another, and the line where they meet is ragged from close by. This takes the two
    * inner ones out, and fits a gold visor with a round seal in their place. The lamps of the machines show in the gold.
@@ -442,13 +434,13 @@
     for (const i of g.lamps) pbr.setZ(i, 14 * k);
     pbr.needsUpdate = true;
   };
-  /** A walker's lamps are modelled inside its body, where nobody can see them. This brings them out, and makes them larger. */
+  /** Makes a walker's lamps a little larger, to read from far off. */
   const bright = (g) => {
     const d = g.clone();
     const { pbr, position } = d.attributes;
     for (let i = 0; i < pbr.count; i++) if (pbr.getZ(i) > 4) {
       const c = Math.sign(position.getX(i)) * 0.15;
-      position.setXYZ(i, c + (position.getX(i) - c) * 1.25, 1.5 + (position.getY(i) - 1.52) * 1.25, position.getZ(i) - 0.11);
+      position.setXYZ(i, c + (position.getX(i) - c) * 1.25, 1.5 + (position.getY(i) - 1.52) * 1.25, position.getZ(i));
       pbr.setZ(i, 7);
     }
     return d;

@@ -3,7 +3,7 @@ import { octagon } from "../../kit.ts";
 import { AMBER, bell, clutter, jets, leg, PANE, pane, runningLights, sternFrame, type ShipShell } from "./parts.ts";
 
 /** A glass brow over a lander's legs. */
-export const horizon: ShipShell = (k, legs, def) => {
+export const horizon: ShipShell = (k, legs, def, glass) => {
   const body = 0xd2ccbe;
   const dark = PAINT.slate;
   // Upper deck: bridge, lab, quarters. Beside the companionway the starboard side is left open.
@@ -23,23 +23,28 @@ export const horizon: ShipShell = (k, legs, def) => {
     { z: 3, pts: octagon(-4.7, 4.7, 2.6, 6.4, 1, 0.6) },
     { z: 6.4, pts: octagon(-4.4, 4.4, 2.8, 5.4, 0.9, 0.4) },
   ], body, { aft: true });
-  // The brow: glass from knee height to overhead, in ribs of brass.
-  pane(k).loft([
-    { z: -16.4, pts: [[-2.9, 3.5], [2.9, 3.5], [2.6, 5.1], [-2.6, 5.1]] },
-    { z: -14, pts: [[-4.5, 3.6], [4.5, 3.6], [3.7, 6.42], [-3.7, 6.42]] },
-    { z: -9.6, pts: [[-4.72, 3.7], [4.72, 3.7], [3.8, 6.56], [-3.8, 6.56]] },
+  // Panoramic glass greenhouse brow rendered with MeshPhysicalMaterial Fresnel glass & polished brass ribs.
+  pane(k, glass).loft([
+    { z: -16.44, pts: [[-2.92, 3.5], [2.92, 3.5], [2.62, 5.12], [-2.62, 5.12]] },
+    { z: -14, pts: [[-4.55, 3.6], [4.55, 3.6], [3.74, 6.45], [-3.74, 6.45]] },
+    { z: -9.6, pts: [[-4.76, 3.7], [4.76, 3.7], [3.84, 6.58], [-3.84, 6.58]] },
   ], PANE, { fore: true, skip: [0] });
-  k.of("metal");
+  k.of("brass");
   for (let i = 0; i < 4; i++) {
     const t = i / 3 - 0.5;
-    k.rod([t * 5.8, 3.48, -16.45], [t * 5.2, 5.12, -16.42], 0.07, PAINT.brass, 6).rod([t * 5.2, 5.12, -16.42], [t * 7.4, 6.46, -14], 0.07, PAINT.brass, 6).rod([t * 7.4, 6.46, -14], [t * 7.6, 6.6, -9.6], 0.06, PAINT.brass, 6);
+    k.rod([t * 5.8, 3.48, -16.47], [t * 5.2, 5.12, -16.44], 0.075, PAINT.brass, 10)
+      .rod([t * 5.2, 5.12, -16.44], [t * 7.4, 6.48, -14], 0.075, PAINT.brass, 10)
+      .rod([t * 7.4, 6.48, -14], [t * 7.6, 6.62, -9.6], 0.065, PAINT.brass, 10);
   }
   k.both((s) => {
-    k.rod([s * 2.9, 3.48, -16.4], [s * 4.54, 3.58, -14], 0.09, PAINT.brass, 6).rod([s * 4.54, 3.58, -14], [s * 4.76, 3.68, -9.6], 0.09, PAINT.brass, 6).rod([s * 2.6, 5.14, -16.4], [s * 3.72, 6.46, -14], 0.08, PAINT.brass, 6);
-    for (const z of [-14, -11.8, -9.6]) k.rod([s * (4.52 + (z + 14) * 0.05), 3.6, z], [s * (3.72 + (z + 14) * 0.02), 6.5, z], 0.08, PAINT.brass, 6);
+    k.rod([s * 2.9, 3.48, -16.42], [s * 4.54, 3.58, -14], 0.095, PAINT.brass, 10)
+      .rod([s * 4.54, 3.58, -14], [s * 4.76, 3.68, -9.6], 0.095, PAINT.brass, 10)
+      .rod([s * 2.6, 5.14, -16.42], [s * 3.72, 6.48, -14], 0.085, PAINT.brass, 10);
+    for (const z of [-14, -11.8, -9.6]) k.rod([s * (4.54 + (z + 14) * 0.05), 3.6, z], [s * (3.74 + (z + 14) * 0.02), 6.52, z], 0.085, PAINT.brass, 10);
   });
-  k.rod([-2.6, 5.14, -16.42], [2.6, 5.14, -16.42], 0.08, PAINT.brass, 6).rod([-2.9, 3.48, -16.45], [2.9, 3.48, -16.45], 0.09, PAINT.brass, 6);
-  k.of("paint").box(6.8, 0.5, 2.6, dark, [0, 3.15, -15.2], [0.05, 0, 0], 0.2).box(5.6, 0.16, 3.4, PAINT.ochre, [0, 2.86, -14.4], [0.05, 0, 0], 0.06);
+  k.rod([-2.6, 5.14, -16.44], [2.6, 5.14, -16.44], 0.085, PAINT.brass, 10).rod([-2.9, 3.48, -16.47], [2.9, 3.48, -16.47], 0.095, PAINT.brass, 10);
+  k.of("paint").box(6.8, 0.52, 2.64, dark, [0, 3.15, -15.2], [0.05, 0, 0], 0.2);
+  k.of("gloss").box(5.65, 0.18, 3.45, PAINT.ochre, [0, 2.86, -14.4], [0.05, 0, 0], 0.06);
   // Lower deck: suits, refinery, cargo and garage.
   k.of("paint").loft([
     { z: -7.4, pts: octagon(-2.8, 2.8, 0.2, 2.6, 0.2, 0.7) },
@@ -64,39 +69,49 @@ export const horizon: ShipShell = (k, legs, def) => {
     { z: well.to + 0.5, pts: octagon(3.74, 5.2, 0, 5.6, 0.3) },
   ], body, { fore: true, aft: true, skip: [4, 5, 6] });
   k.both((s) => {
-    k.of("paint").box(0.2, 1.7, 5.6, body, [s * 4.98, 1.4, 9], undefined, 0.07).box(0.2, 1.9, 5, body, [s * 4.98, 1.6, 15.6], undefined, 0.07).box(0.22, 0.24, 12, PAINT.ochre, [s * 4.99, 2.5, 12], undefined, 0.05);
-    // Engine pods on short pylons.
-    k.loft([
+    k.of("paint").box(0.22, 1.72, 5.6, body, [s * 4.98, 1.4, 9], undefined, 0.07).box(0.22, 1.92, 5, body, [s * 4.98, 1.6, 15.6], undefined, 0.07);
+    k.of("gloss").box(0.24, 0.26, 12.1, PAINT.ochre, [s * 4.99, 2.5, 12], undefined, 0.05);
+    k.of("chrome").rod([s * 5.05, 2.9, 6.2], [s * 5.05, 2.9, 18.4], 0.045, PAINT.steel, 8);
+    // Engine pods on short pylons with chrome intake vanes.
+    k.of("paint").loft([
       { z: 3.6, pts: octagon(s * 6.4 - 0.7, s * 6.4 + 0.7, 0.9, 3.4, 0.4) },
       { z: 5.4, pts: octagon(s * 6.4 - 1.5, s * 6.4 + 1.5, -0.4, 4.7, 0.9) },
       { z: 15, pts: octagon(s * 6.4 - 1.6, s * 6.4 + 1.6, -0.5, 4.9, 0.9) },
       { z: 16.8, pts: octagon(s * 6.4 - 1.5, s * 6.4 + 1.5, -0.4, 4.8, 0.9) },
     ], body);
-    k.of("dark").box(1.6, 2.2, 0.8, PAINT.ink, [s * 6.4, 2.15, 4], undefined, 0.3);
-    for (let i = 0; i < 5; i++) k.of("metal").box(1.5, 0.05, 0.4, PAINT.steel, [s * 6.4, 1.35 + i * 0.4, 3.6], [0.35, 0, 0], 0.01);
-    k.of("paint").box(3.3, 0.5, 1.4, PAINT.ochre, [s * 6.4, 3.4, 7.6], undefined, 0.2).box(1.4, 0.36, 7, dark, [s * 6.4, 4.95, 10.4], undefined, 0.12);
-    clutter(k, [s * 7.98, 2.2, 11], [0, 0, (-s * Math.PI) / 2], 2, 6, 12, 61 + s, body);
-    clutter(k, [s * 6.4, 5.1, 11], [0, 0, 0], 1, 6, 8, 63 + s, dark);
+    k.of("dark").box(1.64, 2.24, 0.84, PAINT.ink, [s * 6.4, 2.15, 4], undefined, 0.3);
+    for (let i = 0; i < 6; i++) k.of("chrome").box(1.52, 0.045, 0.42, PAINT.steel, [s * 6.4, 1.25 + i * 0.36, 3.58], [0.35, 0, 0], 0.01);
+    k.of("gloss").box(3.34, 0.52, 1.44, PAINT.ochre, [s * 6.4, 3.4, 7.6], undefined, 0.2);
+    k.of("paint").box(1.44, 0.38, 7.1, dark, [s * 6.4, 4.95, 10.4], undefined, 0.12);
+    clutter(k, [s * 7.98, 2.2, 11], [0, 0, (-s * Math.PI) / 2], 2, 6.2, 14, 61 + s, body);
+    clutter(k, [s * 6.4, 5.1, 11], [0, 0, 0], 1.1, 6.2, 10, 63 + s, dark);
     // Sensor vanes and thermal radiator blades on the aft engine pods.
-    k.of("paint").slab([[-1.6, 0], [1.2, 0], [2.6, 3.6], [1.4, 3.6]], 0.16, body, [s * 4.2, 6.1, 1.6], [0, -Math.PI / 2, -s * 0.5], 0.05);
-    k.of("dark").slab([[-2.4, 0], [2.2, 0], [2.8, 1.35], [-1.2, 1.35]], 0.1, 0x26323c, [s * 8.05, 3.3, 12.6], [Math.PI / 2, 0, s > 0 ? -Math.PI / 2 : Math.PI / 2], 0.03);
-    k.of("metal").rod([s * 8.0, 3.3, 10.4], [s * 9.3, 3.3, 11.4], 0.06, PAINT.brass, 6);
-    k.of("metal").cyl(0.13, 0.16, 3.4, 0x4a4e52, [s * 3.4, 2.62, -11.8], [Math.PI / 2, 0, 0], 12).of("dark").box(0.6, 0.5, 1.6, PAINT.graphite, [s * 3.4, 2.5, -10.4], undefined, 0.12);
-    k.of("metal").cyl(0.2, 0.3, 1, 0x5a5652, [s * 2, 0.2, -9.9], [-Math.PI / 2, 0, 0], 14).torus(0.28, 0.04, PAINT.brass, [s * 2, 0.2, -10], undefined, 18).of("dark").rod([s * 2, 0.2, -9.6], [s * 1.8, 1, -7], 0.16, dark, 10);
+    k.of("paint").slab([[-1.6, 0], [1.2, 0], [2.6, 3.65], [1.4, 3.65]], 0.17, body, [s * 4.2, 6.1, 1.6], [0, -Math.PI / 2, -s * 0.5], 0.05);
+    k.of("dark").slab([[-2.4, 0], [2.2, 0], [2.8, 1.4], [-1.2, 1.4]], 0.1, 0x26323c, [s * 8.05, 3.3, 12.6], [Math.PI / 2, 0, s > 0 ? -Math.PI / 2 : Math.PI / 2], 0.03);
+    k.of("brass").rod([s * 8.0, 3.3, 10.4], [s * 9.3, 3.3, 11.4], 0.065, PAINT.brass, 8);
+    k.of("chrome").cyl(0.13, 0.16, 3.45, PAINT.steel, [s * 3.4, 2.62, -11.8], [Math.PI / 2, 0, 0], 14).of("dark").box(0.62, 0.52, 1.64, PAINT.graphite, [s * 3.4, 2.5, -10.4], undefined, 0.12);
+    k.of("chrome").cyl(0.2, 0.3, 1.04, PAINT.steel, [s * 2, 0.2, -9.9], [-Math.PI / 2, 0, 0], 16);
+    k.of("brass").torus(0.28, 0.044, PAINT.brass, [s * 2, 0.2, -10.02], undefined, 20, 6).torus(0.24, 0.032, PAINT.brass, [s * 2, 0.2, -10.3], undefined, 20, 6);
+    k.of("dark").rod([s * 2, 0.2, -9.6], [s * 1.8, 1, -7], 0.16, dark, 10);
     leg(legs, [s * 6.6, -0.4, 7.4], [s * 8.4, -def.gear, 7], 0.2);
     leg(legs, [s * 6.6, -0.4, 14.6], [s * 8.4, -def.gear, 15], 0.2);
     leg(legs, [s * 3, 0, -5.4], [s * 4.4, -def.gear, -6.4], 0.18);
-    jets(k, [s * 4.4, 5.8, -8.6], [0, 0, -s * 0.8], 1.3);
-    jets(k, [s * 7.4, 4.5, 15.6], [0, 0, -s * 0.7], 1.3);
-    k.of("lit", 1.8).box(0.05, 0.07, 8, AMBER, [s * 8.02, 1.2, 10.5], undefined, 0);
+    jets(k, [s * 4.4, 5.8, -8.6], [0, 0, -s * 0.8], 1.32);
+    jets(k, [s * 7.4, 4.5, 15.6], [0, 0, -s * 0.7], 1.32);
+    k.of("lit", 2.0).box(0.055, 0.075, 8.1, AMBER, [s * 8.03, 1.2, 10.5], undefined, 0);
   });
-  // The dish and the refinery stack.
-  k.of("dark").cyl(0.3, 0.4, 0.8, dark, [0, 6.8, -4], undefined, 16);
-  k.of("gloss").lathe([[0, 0], [0.7, 0.1], [1.3, 0.38], [1.75, 0.84], [1.7, 0.86], [1.2, 0.44], [0.6, 0.18], [0, 0.1]], PAINT.bone, [0, 7.2, -4], [-0.7, 0.4, 0], 32);
-  k.of("metal").rod([0, 7.3, -4], [0.35, 8.3, -4.95], 0.04, PAINT.steel, 6);
-  for (const [x, z] of [[-2.4, 2], [-1.6, 2.6]] as const) k.cyl(0.24, 0.28, 1.5, PAINT.rust, [x, 6.9, z], undefined, 14).torus(0.26, 0.05, PAINT.steel, [x, 7.6, z], [Math.PI / 2, 0, 0], 16);
-  clutter(k, [0.6, 6.5, -1], [0, 0, 0], 5, 6, 12, 67, body);
-  clutter(k, [0, 3.85, 13.5], [0, 0, 0], 6, 11, 20, 69, PAINT.ash);
+  // High-gain parabolic deep-space comms dish with chrome tripod feed horn, brass collector & refinery stacks.
+  k.of("dark").cyl(0.32, 0.44, 0.84, dark, [0, 6.8, -4], undefined, 18);
+  k.of("gloss").lathe([[0, 0], [0.7, 0.1], [1.32, 0.38], [1.78, 0.86], [1.72, 0.88], [1.2, 0.44], [0.6, 0.18], [0, 0.1]], PAINT.bone, [0, 7.2, -4], [-0.7, 0.4, 0], 36);
+  k.of("chrome").rod([0, 7.3, -4], [0.35, 8.32, -4.96], 0.042, PAINT.steel, 8).rod([-0.7, 7.62, -4.2], [0.35, 8.32, -4.96], 0.024, PAINT.steel, 6).rod([0.85, 7.55, -4.35], [0.35, 8.32, -4.96], 0.024, PAINT.steel, 6);
+  k.of("brass").ball(0.11, PAINT.brass, [0.35, 8.32, -4.96], undefined, 14);
+  for (const [x, z] of [[-2.4, 2], [-1.6, 2.6]] as const) {
+    k.of("metal").cyl(0.24, 0.28, 1.54, PAINT.rust, [x, 6.9, z], undefined, 16);
+    k.of("chrome").torus(0.26, 0.052, PAINT.steel, [x, 7.6, z], [Math.PI / 2, 0, 0], 18, 6);
+    k.of("brass").torus(0.27, 0.036, PAINT.brass, [x, 6.85, z], [Math.PI / 2, 0, 0], 18, 6);
+  }
+  clutter(k, [0.6, 6.5, -1], [0, 0, 0], 5, 6.2, 15, 67, body);
+  clutter(k, [0, 3.85, 13.5], [0, 0, 0], 6, 11.2, 24, 69, PAINT.ash);
   for (const [x, y, z, r] of def.nozzles) bell(k, x, y, z, r, dark);
   runningLights(k, [-8.05, 3.4, 5.4], [0, 4.3, 19.6]);
 };

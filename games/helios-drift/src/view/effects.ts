@@ -20,6 +20,22 @@ const e2 = new THREE.Vector3();
 const p = new THREE.Vector3();
 const from = new THREE.Vector3();
 
+/** How hard each kind of light hits. Glow is a multiple of the colour, and 1 is where bloom starts. */
+const BOLT_GLOW = 2.6;
+const BEAM = {
+  hand: { width: 0.014, glow: 2, spot: 0.22 },
+  rover: { width: 0.026, glow: 2, spot: 0.4 },
+  ship: { width: 0.13, glow: 1.8, spot: 2.6 },
+  tractor: { width: 0.4, glow: 0.5, spot: 0 },
+} as const;
+const SPOT_GLOW = 1.1;
+/** Candela, metres and fade per second, for a burst one metre across. */
+const LIT = {
+  spark: { power: 0.9, reach: 5, fade: 12 },
+  explosion: { power: 40, reach: 16, fade: 7 },
+} as const;
+const LIGHTNING = 9000;
+
 const r = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
 
 interface Strike {
@@ -73,10 +89,10 @@ export class Effects {
 
   private readonly kinds: Readonly<Record<BurstKind, (b: Burst) => void>> = {
     spark: (b) => {
-      c.set(b.color ?? 0xffb060).lerp(new THREE.Color(1, 0.75, 0.4), 0.5).multiplyScalar(2.4);
+      c.set(b.color ?? 0xffb060).lerp(new THREE.Color(1, 0.75, 0.4), 0.5).multiplyScalar(1.7);
       for (let i = 0; i < 4; i++) this.particles.add({ pos: b.pos, vel: this.spray(0.9, r(2, 9) * Math.sqrt(b.size)), size: b.size * 0.14, grow: 0, life: r(0.2, 0.55), color: c, drag: 1.2, fall: this.weight() });
       if (Math.random() < 0.4) this.particles.add({ pos: b.pos, vel: this.spray(0.6, b.size), size: b.size * 0.5, grow: b.size * 2, life: r(0.5, 1), color: this.dirt(), solid: 1, alpha: 0.35, sprite: SPRITE.smoke, drag: 1 });
-      this.stage.flash(b.pos, 0xffa850, 4 * b.size, 10 * b.size, 9);
+      this.light(b, 0xffa850, LIT.spark);
     },
     ore: (b) => {
       c.set(b.color ?? 0x999999);
@@ -97,17 +113,17 @@ export class Effects {
     },
     explosion: (b) => {
       const s = b.size;
-      c.setRGB(9, 5.2, 2.4);
-      this.particles.add({ pos: b.pos, size: s * 1.2, grow: s * 5, life: 0.35, color: c });
-      for (let i = 0; i < 14; i++) this.particles.add({ pos: this.near(b, 0.3), vel: this.spray(1, r(0.4, 2.2) * s), size: s * 0.5, grow: s * r(1.2, 2.2), life: r(0.4, 1), color: c.setRGB(4.4, 1.7 + Math.random(), 0.5), sprite: SPRITE.smoke, drag: 2 });
+      c.setRGB(2.4, 1.4, 0.65);
+      this.particles.add({ pos: b.pos, size: s * 0.8, grow: s * 3, life: 0.28, color: c });
+      for (let i = 0; i < 14; i++) this.particles.add({ pos: this.near(b, 0.3), vel: this.spray(1, r(0.4, 2.2) * s), size: s * 0.5, grow: s * r(1.2, 2.2), life: r(0.4, 1), color: c.setRGB(1.1, 0.42 + Math.random() * 0.25, 0.12), sprite: SPRITE.smoke, drag: 2 });
       for (let i = 0; i < 12; i++) this.particles.add({ pos: this.near(b, 0.4), vel: this.spray(1, r(0.3, 1.6) * s), size: s * 0.6, grow: s * r(2, 3.4), life: r(1.6, 3.6), color: smoke.setScalar(0.07), solid: 1, alpha: 0.6, sprite: SPRITE.smoke, drag: 1.6 });
-      for (let i = 0; i < 26; i++) this.particles.add({ pos: b.pos, vel: this.spray(1, r(2, 9) * s), size: s * 0.09, grow: 0, life: r(0.5, 1.8), color: c.setRGB(6, 3, 1), drag: 0.5, fall: this.weight() });
+      for (let i = 0; i < 26; i++) this.particles.add({ pos: b.pos, vel: this.spray(1, r(2, 9) * s), size: s * 0.09, grow: 0, life: r(0.5, 1.8), color: c.setRGB(3.6, 1.8, 0.6), drag: 0.5, fall: this.weight() });
       for (let i = 0; i < 12; i++) this.particles.add({ pos: b.pos, vel: this.spray(1, r(1, 5) * s), size: s * r(0.1, 0.25), life: r(1.2, 3), color: smoke.setScalar(0.12), solid: 1, sprite: SPRITE.shard, drag: 0.2, fall: this.weight() });
-      this.stage.flash(b.pos, 0xffa050, 900 * s, 60 * s, 4);
+      this.light(b, 0xffa050, LIT.explosion);
     },
     shield: (b) => {
-      c.set(SIGNAL.friendly).multiplyScalar(2.6);
-      this.particles.add({ pos: b.pos, size: b.size * 0.6, grow: b.size * 2.6, life: 0.3, color: c });
+      c.set(SIGNAL.friendly).multiplyScalar(1.3);
+      this.particles.add({ pos: b.pos, size: b.size * 0.4, grow: b.size * 1.5, life: 0.22, color: c });
       for (let i = 0; i < 6; i++) this.particles.add({ pos: b.pos, vel: this.spray(1, b.size * 4), size: b.size * 0.1, grow: 0, life: r(0.2, 0.5), color: c });
     },
     splash: (b) => {
@@ -137,7 +153,7 @@ export class Effects {
       const points = path(base, 0, b.size, 17);
       const forks = [0.35, 0.55, 0.7].map((k) => path(points[Math.floor(points.length * k)]!, 0, -b.size * 0.24, 26));
       this.strikes.push({ points, forks, age: 0 });
-      this.stage.flash(b.pos, 0xc4d2ff, 60_000, 420, 7);
+      this.stage.flash(b.pos, 0xc4d2ff, this.game.settings.flashes ? LIGHTNING : LIGHTNING * 0.15, 420, 7);
       for (let i = 0; i < 12; i++) this.particles.add({ pos: b.pos, vel: this.spray(0.9, r(5, 18)), size: 0.3, grow: 0, life: r(0.3, 0.9), color: c.setRGB(3, 3.4, 5), fall: this.weight() });
     },
     crack: (b) => {
@@ -150,6 +166,11 @@ export class Effects {
       }
     },
   };
+
+  /** Lights what is round a burst. The light stands off the surface, which it would otherwise burn white. */
+  private light(b: Burst, color: number, { power, reach, fade }: { power: number; reach: number; fade: number }): void {
+    this.stage.flash(from.copy(b.pos as THREE.Vector3).addScaledVector(up, b.size * 0.5), color, power * b.size, reach * b.size, fade);
+  }
 
   private weight(): number {
     return this.game.place.biome && this.game.place.planet ? this.game.place.biome.gravity : 0;
@@ -185,15 +206,15 @@ export class Effects {
       const [length, width] = b.weapon.size;
       c.set(b.weapon.color);
       p.copy(b.vel).normalize().multiplyScalar(-length).add(b.pos);
-      streaks.add(p, b.pos, width, c, 5, true);
+      streaks.add(p, b.pos, width, c, BOLT_GLOW, true);
     }
     const flick = 0.85 + Math.random() * 0.3;
     for (const b of game.sys.mining.beams) {
       c.set(b.color);
-      const hand = b.tool === "hand";
-      const tractor = b.tool === "tractor";
-      streaks.add(hand && this.muzzle ? this.muzzle : b.from, b.to, (hand ? 0.018 : b.tool === "rover" ? 0.03 : tractor ? 0.4 : 0.2) * flick, c, tractor ? 0.5 : 3.4 * flick);
-      if (!tractor) this.particles.add({ pos: b.to, size: hand ? 0.35 : b.tool === "rover" ? 0.6 : 5, grow: 0, life: 0.09, color: c.multiplyScalar(2.5) });
+      const { width, glow, spot } = BEAM[b.tool];
+      streaks.add(b.tool === "hand" && this.muzzle ? this.muzzle : b.from, b.to, width * flick, c, glow);
+      // One is added every frame and they overlap, so on a fast screen each is fainter.
+      if (spot) this.particles.add({ pos: b.to, size: spot, grow: 0, life: 0.09, alpha: Math.min(1, dt * 60), color: c.multiplyScalar(SPOT_GLOW) });
     }
     for (let i = this.strikes.length - 1; i >= 0; i--) {
       const s = this.strikes[i]!;

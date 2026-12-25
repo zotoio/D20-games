@@ -71,6 +71,8 @@ export class Particles {
             gl_PointSize = look.x > 0.0 ? clamp(look.x * uScale / max(-mv.z, 0.05), 1.0, 600.0) : 0.0;
             // Close to the eye a puff would fill the view.
             vTint *= smoothstep(0.1, 0.7 + look.x * 0.4, -mv.z);
+            // Light dims as it grows across the view. At 1.45 it would be as tall as the picture.
+            if (tint.a <= 0.0) vTint *= mix(1.0, 0.12, smoothstep(0.25, 1.1, look.x / max(-mv.z, 0.05)));
             #include <logdepthbuf_vertex>
           }`,
         fragmentShader: /* glsl */ `

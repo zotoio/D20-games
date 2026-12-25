@@ -107,7 +107,7 @@ export function cutter(): THREE.BufferGeometry {
   k.of("paint").box(0.085, 0.12, 0.36, PAINT.bone, [0, 0, 0], undefined, 0.02).box(0.09, 0.05, 0.14, PAINT.ochre, [0, 0.03, -0.08], undefined, 0.012);
   k.of("dark").box(0.06, 0.16, 0.07, PAINT.graphite, [0, -0.12, 0.1], [0.3, 0, 0], 0.016).box(0.07, 0.07, 0.16, PAINT.slate, [0, -0.02, -0.24], undefined, 0.02);
   k.of("metal").cyl(0.02, 0.028, 0.22, 0x5a5652, [0, 0, -0.36], [Math.PI / 2, 0, 0], 12).torus(0.034, 0.007, PAINT.brass, [0, 0, -0.32], undefined, 16).torus(0.03, 0.006, PAINT.brass, [0, 0, -0.38], undefined, 16);
-  k.of("lit", 3).cyl(0.012, 0.012, 0.01, 0xffb04a, [0, 0, -0.472], [Math.PI / 2, 0, 0], 10).box(0.004, 0.02, 0.12, AMBER, [-0.044, 0.0, 0.06], undefined, 0);
+  k.of("lit", 1.6).cyl(0.012, 0.012, 0.01, 0xffb04a, [0, 0, -0.472], [Math.PI / 2, 0, 0], 10).box(0.004, 0.02, 0.12, AMBER, [-0.044, 0.0, 0.06], undefined, 0);
   k.of("rubber").pipe([[0.02, -0.04, 0.17], [0.05, -0.16, 0.26], [0.1, -0.34, 0.3]], 0.016, PAINT.ink, 6);
   // The hand and sleeve that hold it.
   k.of("cloth").box(0.1, 0.1, 0.12, 0xb9ab92, [0.005, -0.12, 0.115], [0.3, 0, 0], 0.035).rod([0.02, -0.15, 0.17], [0.13, -0.32, 0.5], 0.06, 0xc8bda6, 10, 0.08);

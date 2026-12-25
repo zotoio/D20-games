@@ -105,7 +105,7 @@ export class ShipView {
         globe.pin(sys.scanner.known.filter((s) => s.kind === "deposit" || s.kind === "wreck").map((s) => ({ dir: s.dir, color: new THREE.Color(s.item ? COMMODITIES[s.item].color : SIGNAL.friendly), tall: 0.06 + s.richness * 0.24 })));
       }
     }
-    this.headlamp();
+    this.headlamp(rig);
   }
 
   /** The six rooms nearest the eye get their lights. */
@@ -147,7 +147,7 @@ export class ShipView {
     if (m.crates.instanceColor) m.crates.instanceColor.needsUpdate = true;
   }
 
-  private headlamp(): void {
+  private headlamp(rig: Rig): void {
     const { game, stage } = this;
     const { lamp } = stage;
     const { crew, ship } = game;
@@ -159,6 +159,11 @@ export class ShipView {
     if (seated) {
       lamp.position.copy(nose.set(0, -0.6, -ship.def.radius * 0.9)).applyMatrix4(this.group.matrixWorld);
       lamp.target.position.copy(nose.set(0, -8, -ship.def.radius * 0.9 - 60)).applyMatrix4(this.group.matrixWorld);
+    } else if (rig.outsideView && (crew.mode === "foot" || crew.mode === "eva")) {
+      // Seen from behind, the light still comes from the helmet, just ahead of it so the pilot is not lit from within.
+      const { pos, quat } = rig.eye;
+      lamp.position.copy(nose.set(0.14, 0.14, -0.24)).applyQuaternion(quat).add(pos);
+      lamp.target.position.copy(nose.set(0, -0.6, -20)).applyQuaternion(quat).add(pos);
     } else {
       lamp.position.copy(nose.set(0.12, 0.12, 0)).applyMatrix4(stage.camera.matrixWorld);
       lamp.target.position.copy(nose.set(0, -0.6, -20)).applyMatrix4(stage.camera.matrixWorld);

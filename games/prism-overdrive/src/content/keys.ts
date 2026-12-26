@@ -1,10 +1,10 @@
 /** What each key does. The help page and the input both read this. */
 export const KEYS = {
-  throttle: { name: "Accelerate, nose down in the air", codes: ["KeyW", "ArrowUp"], held: true },
+  throttle: { name: "Accelerate", codes: ["KeyW", "ArrowUp"], held: true },
   brake: { name: "Brake, nose up in the air", codes: ["KeyS", "ArrowDown"], held: true },
   left: { name: "Steer left, roll left in the air", codes: ["KeyA", "ArrowLeft"], held: true },
   right: { name: "Steer right, roll right in the air", codes: ["KeyD", "ArrowRight"], held: true },
-  drift: { name: "Drift. Let go to spend the charge", codes: ["Space"], held: true },
+  drift: { name: "Drift, let go to boost. Nose down in the air", codes: ["Space"], held: true },
   overdrive: { name: "Prism Overdrive", codes: ["ShiftLeft", "ShiftRight"], held: false },
   camera: { name: "Change camera", codes: ["KeyC"], held: false },
   reset: { name: "Back to the road", codes: ["KeyR"], held: false },

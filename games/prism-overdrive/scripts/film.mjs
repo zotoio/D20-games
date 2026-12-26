@@ -193,6 +193,8 @@ function installCrew(fps) {
 
   const origSound = app.audio.sound.bind(app.audio);
   app.audio.sound = (id, gain = 1, pan = 0, pitch = 1) => {
+    // "drop" is made again from the rest when the soundtrack is rendered.
+    if (id === "drop") return origSound(id, gain, pan, pitch);
     if (film.recording && !film.muteSfx) film.sfx.push({ f: film.frame, id, gain: +gain.toFixed(3), pan: +pan.toFixed(3), pitch: +pitch.toFixed(3) });
     return origSound(id, gain, pan, pitch);
   };
@@ -233,6 +235,8 @@ function installCrew(fps) {
         hum: {
           speed: +clamp(hState.speed, 0, 1.5).toFixed(3),
           throttle: +clamp(hState.throttle, 0, 1).toFixed(3),
+          brake: +clamp(app.race.player.controls.brake, 0, 1).toFixed(3),
+          gauge: +clamp(app.race.player.gauge, 0, 1).toFixed(3),
           drifting: !!hState.drifting,
           tier: hState.tier | 0,
           boost: +clamp(hState.boost, 0, 1).toFixed(3),
@@ -348,6 +352,8 @@ function installCrew(fps) {
       film.track = [];
       film.sfx = [];
       app.audio.clock = stemSeconds;
+      // The loop on screen keeps time with the soundtrack that will be laid under it.
+      app.race.sys.looping.hear(app.audio.beats);
       film.recording = true;
     },
     tick(drawn) {

@@ -9,9 +9,8 @@ import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { createServer } from "vite";
 import { z } from "zod";
-import { launch } from "./lib.mjs";
+import { launch, serveKit } from "./lib.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const tmp = path.join(root, "artifacts/tmp/film");
@@ -40,6 +39,9 @@ const Mood = z.strictObject({
 const Hum = z.strictObject({
   speed: num,
   throttle: num,
+  // Takes filmed before the live looper have neither of these.
+  brake: num.default(0),
+  gauge: num.optional(),
   drifting: z.boolean(),
   tier: num.int().nonnegative(),
   boost: num,
@@ -122,8 +124,11 @@ const seconds = totalFrames / fps;
  * using Tone.Offline at 48 kHz stereo. Runs inside headless Chromium via Vite's loopback dev server.
  */
 async function renderStemInPage({ stem, seed, frames, fps: rateFps, track, sfx, sampleRate, tail }) {
-  const { Tone, Desk, Foley, Music, CIRCUITS } = await import("/@offline-kit");
+  const { Tone, Desk, Foley, Music, CIRCUITS, ACTS, TIERS, GROOVE, tuneOf, LiveSession, smoothstep, acidCutoff } = await import("/@offline-kit");
   const def = CIRCUITS[stem];
+  const tune = tuneOf(def, seed);
+  // The same player's loop, build and drop as in the race, worked out again from what was filmed.
+  const session = new LiveSession(tune);
   const stemSec = frames / rateFps;
   const dur = stemSec + tail;
   const sfxByFrame = new Map();
@@ -141,42 +146,80 @@ async function renderStemInPage({ stem, seed, frames, fps: rateFps, track, sfx, 
       const desk = new Desk();
       desk.knob.gain.setValueAtTime(0.96, 0);
       const foley = new Foley(desk.input);
-      foley.tune(def.root);
-      const music = new Music(def, seed, desk.input);
+      foley.tune(tune);
+      const music = new Music(tune, desk.input);
+      music.session = session;
 
       // In Tone.Offline, Tone.immediate() reflects the global context clock; schedule each 16th-note at exact `due`.
       let drumsMuted = false;
       const origSound = music.sound.bind(music);
       music.play = (step, due) => {
         if (due >= stemSec - 0.01) return;
-        const s = drumsMuted ? { ...step, kick: 0, snare: 0, hat: 0, bass: null } : step;
+        const s = drumsMuted ? { ...step, kick: 0, snare: 0, hat: 0, bass: null, engine: null, groove: null } : step;
         origSound(s, due);
       };
 
       // Reset transport cleanly to t = 0 so bar 1 downbeat aligns with frame 0.
       transport.stop();
       transport.position = 0;
-      transport.bpm.value = def.bpm;
+      transport.bpm.value = tune.bpm;
       transport.start(0);
 
       // Drive adaptive music parameters and live gameplay foley at exact offline sample times.
-      const acidCutoffHz = (m) => {
-        if (m.scene === "title" || m.scene === "over") return 420;
-        const spd = Math.max(0, Math.min(1, m.speed));
-        const open = Math.max(0, Math.min(1, 0.62 * spd ** 1.4 + 0.11 * Math.min(4, Math.max(0, m.drift)) + (m.overdrive ? 0.4 : 0)));
-        return 160 * 2 ** (open * 5);
+      let [last, gauge, over, drops] = [0, 0.2, false, 0];
+      /** What `game/systems/looping.ts` does in a race. */
+      const jam = (time, row, events) => {
+        const { hum, mood } = row;
+        const dt = Math.max(0, time - last);
+        last = time;
+        if (mood.scene !== "run") return;
+        gauge = hum.gauge ?? Math.min(1, gauge + GROOVE.rate * smoothstep(GROOVE.from, GROOVE.full, session.looper.grooveQuality) * dt);
+        const began = session.update(dt, (time * tune.bpm) / 60, {
+          throttle: hum.throttle,
+          brake: hum.brake,
+          drifting: hum.drifting,
+          engine: Math.min(1, hum.speed),
+          chain: Math.min(1, mood.drift / 4),
+          gauge: mood.overdrive ? 0 : gauge,
+        });
+        for (const id of began) music.press(id);
+        for (const ev of events ?? []) {
+          // Only the player's own sounds come from dead ahead.
+          if (ev.pan !== 0) continue;
+          session.act(ACTS[ev.id], ev.gain);
+          if (ev.id !== "boost") continue;
+          gauge = Math.min(1, gauge + TIERS[Math.max(0, Math.min(3, Math.round((ev.pitch - 1) / 0.12) - 1))].gauge);
+          session.spark();
+        }
+        if (mood.overdrive && !over) {
+          session.unleash();
+          gauge = 0;
+        }
+        over = mood.overdrive;
+        if (session.drop.drops === drops) return;
+        drops = session.drop.drops;
+        music.drop(time, session.drop.strength);
+        play("drop", session.drop.strength, 0, 1, time);
+      };
+      const play = (id, gain, pan, pitch, time) => {
+        // OfflineAudioContext never fires node.onended mid-render; reset the realtime voice counter before each hit.
+        foley.live = 0;
+        foley.play(id, gain, pan, pitch, (time * tune.bpm) / 60);
       };
       const applyAt = (time, row) => {
         drumsMuted = !!row.muteDrums;
+        const { adaptive, drop } = session;
         music.mood = row.mood;
         const targetShade = row.shadeHz ?? (row.dim ? 480 : 18000);
         music.shade.frequency.setTargetAtTime(targetShade, time, row.shadeHz ? 0.03 : row.dim ? 0.08 : 0.15);
-        music.acid.filterEnvelope.baseFrequency = acidCutoffHz(row.mood);
-        const targetQ = 5 + Math.min(4, Math.max(0, row.mood.drift)) * 1.4 + (row.mood.overdrive ? 3 : 0);
-        music.acid.filter.Q.setTargetAtTime(targetQ, time, 0.04);
+        music.acid.filterEnvelope.baseFrequency = acidCutoff(row.mood, adaptive.now.cutoff * 0.5 + drop.build * 1.4);
+        const targetQ = 5 + Math.min(4, Math.max(0, row.mood.drift)) * 1.4 + (row.mood.overdrive ? 3 : 0) + adaptive.now.q * 0.5 + drop.build * 3;
+        music.acid.filter.Q.setTargetAtTime(Math.min(14, targetQ), time, 0.04);
         const targetCrunch = row.mood.overdrive ? 0.95 : 0.35 + Math.max(0, Math.min(1, row.mood.speed)) * 0.3;
         music.crunch.wet.setTargetAtTime(targetCrunch, time, 0.06);
-        foley.update(row.hum);
+        music.thin.frequency.setTargetAtTime(10 + 170 * Math.max(0, drop.build - 0.6) * 2.5, time, drop.build > 0 ? 0.1 : 0.004);
+        music.rig.wind(drop.build, tune.root + 12);
+        music.hum = row.hum;
       };
 
       // Apply initial mood immediately at t = 0 before the first 16th-note triggers.
@@ -186,26 +229,22 @@ async function renderStemInPage({ stem, seed, frames, fps: rateFps, track, sfx, 
         applyAt(0, track[0]);
       }
 
-      // Schedule every filmed frame's adaptive mood, engine hum, and one-off foley hits.
+      // Schedule every filmed frame's adaptive mood, engine state, and one-off foley hits.
       for (const row of track) {
         const t = row.f / rateFps;
         const events = sfxByFrame.get(row.f);
         transport.schedule((time) => {
+          jam(time, row, events);
           applyAt(time, row);
-          if (events) {
-            for (const ev of events) {
-              // OfflineAudioContext never fires node.onended mid-render; reset the realtime voice counter before each hit.
-              foley.live = 0;
-              foley.play(ev.id, ev.gain, ev.pan, ev.pitch);
-            }
-          }
+          for (const ev of events ?? []) play(ev.id, ev.gain, ev.pan, ev.pitch, time);
         }, t);
       }
 
-      // Stop continuous engine hum & transport right at stem end so Reverb + FeedbackDelay tails carry seamlessly across the cut.
+      // Rest the engine's part right at stem end so Reverb + FeedbackDelay tails carry seamlessly across the cut.
       transport.schedule((time) => {
         drumsMuted = true;
-        foley.update({ speed: 0, throttle: 0, drifting: false, tier: 0, boost: 0, airborne: false, draft: 0, still: true });
+        music.hum = null;
+        music.rig.wind(0, tune.root + 12);
         music.bus.gain.setValueAtTime(0.9, time);
         music.bus.gain.linearRampToValueAtTime(0.0001, time + tail - 0.15);
       }, stemSec);
@@ -266,24 +305,7 @@ async function buildPoster(page, heroJpg) {
 }
 
 // ---- Step 1: Offline render the adaptive Tone.js soundtrack ----
-const vite = await createServer({
-  root,
-  server: { host: "127.0.0.1", port: 0 },
-  logLevel: "error",
-  plugins: [
-    {
-      name: "prism-offline-kit",
-      resolveId: (id) => (id === "/@offline-kit" ? "\0prism-offline-kit" : null),
-      load: (id) =>
-        id === "\0prism-offline-kit"
-          ? `export * as Tone from "tone";\nexport { Desk, Foley, Music } from "/src/audio/kit.ts";\nexport { CIRCUITS } from "/src/content/circuits.ts";\n`
-          : null,
-    },
-  ],
-});
-await vite.listen();
-const addr = vite.httpServer.address();
-const viteBase = `http://127.0.0.1:${addr.port}`;
+const { base: viteBase, stop: stopVite } = await serveKit();
 
 const browser = await launch();
 const totalSamples = Math.ceil(seconds * RATE);
@@ -321,7 +343,7 @@ try {
   await ctx.close();
 } finally {
   await browser.close();
-  await vite.close();
+  await stopVite();
 }
 
 // Soft-clip safety guard on summed overlap tails before writing 48 kHz stereo float32 PCM.

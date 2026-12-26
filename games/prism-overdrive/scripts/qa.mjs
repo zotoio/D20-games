@@ -114,6 +114,20 @@ try {
 
   // ---- Sound ----
   await press("Go on");
+  await see((h) => {
+    const { music } = h.app.audio;
+    const { engine } = music;
+    const { tune } = music;
+    window.heard = { notes: [], sixteenth: 15 / tune.bpm };
+    const play = engine.play.bind(engine);
+    engine.play = (n, time, sixteenth) => {
+      const root = tune.chords[Math.floor((music.step - 1) / 16) % tune.chords.length];
+      const chord = [0, 2, 4].map((k) => (tune.root + tune.scale[(root + k) % tune.scale.length]) % 12);
+      window.heard.notes.push({ time, fits: [n.midi, n.sub, ...(n.top?.midi ?? [])].every((m) => m === null || chord.includes(m % 12)) });
+      play(n, time, sixteenth);
+    };
+  });
+  await page.keyboard.down("KeyW");
   const sound = { on: false, bands: new Array(16).fill(0) };
   for (let i = 0; i < 20; i++) {
     await page.waitForTimeout(80);
@@ -122,6 +136,52 @@ try {
     sound.bands = sound.bands.map((v, b) => Math.max(v, Math.round(now.bands[b] * 100) / 100));
   }
   check("music plays and its spectrum reaches the world", sound.on && Math.max(...sound.bands) > 0.1 && sound.bands.every((v) => v >= 0 && v <= 1), sound.bands);
+  await page.keyboard.up("KeyW");
+  const heard = await page.evaluate(() => {
+    const { notes, sixteenth } = window.heard;
+    // Where each note falls between two lines of the grid, against the first of them, in milliseconds.
+    const off = notes.map((n) => { const k = (n.time - notes[0].time) / sixteenth; return Math.abs(k - Math.round(k)) * sixteenth * 1000; });
+    return { notes: notes.length, fits: notes.every((n) => n.fits), off: Math.round(Math.max(0, ...off) * 10) / 10 };
+  });
+  check("the engine plays on the track's grid, in its chords, while the game runs", heard.notes > 3 && heard.fits && heard.off <= 24, heard);
+
+  // ---- The live looper: a loop played on real keys, the gauge it fills, the build and the drop ----
+  await see((h) => { h.app.leave(); h.app.go(); h.until((a) => a.race.phase === "run", 12); });
+  const meter = page.locator(".looper");
+  check("an empty loop says how to start one", /Drive on the beat/.test(await meter.innerText()), await meter.innerText());
+  const at = (beat) => see((h, b) => h.until((a) => a.race.sys.looping.beats >= b, 12), beat);
+  const loop = () => see((h) => { const { session, gain } = h.app.race.sys.looping; const { drop, looper } = session; return { worth: Math.round(looper.grooveQuality * 100) / 100, steps: looper.shape.occupiedSteps.length, gain, gauge: h.app.race.player.gauge, phase: drop.phase, build: Math.round(drop.build * 100) / 100, drops: drop.drops }; });
+  await see((h) => { h.app.race.player.gauge = 0; });
+  const bar1 = Math.ceil((await see((h) => h.app.race.sys.looping.beats)) / 8) * 8;
+  const GAS = [[0, 0.5], [1.5, 2.25], [3, 3.5], [4, 4.75], [5.5, 6.25], [7, 7.5]];
+  const BRAKE = [[0.75, 1.25], [2.5, 2.9], [4.75, 5.25], [6.5, 6.9]];
+  const moves = [...GAS.flatMap(([a, b]) => [[a, "down", "KeyW"], [b, "up", "KeyW"]]), ...BRAKE.flatMap(([a, b]) => [[a, "down", "KeyS"], [b, "up", "KeyS"]])].sort((a, b) => a[0] - b[0]);
+  for (let bar = 0; bar < 3; bar++)
+    for (const [beat, way, key] of moves) {
+      await at(bar1 + bar * 8 + beat);
+      await page.keyboard[way](key);
+    }
+  const jam = await loop();
+  await see((h) => h.step(1 / 60));
+  await shot("loop");
+  check("surges and brakes on the beat become a loop that fills the gauge", jam.steps >= 5 && jam.worth > 0.4 && jam.gain > 0 && jam.gauge > 0.02 && /filling the gauge/.test(await meter.innerText()), jam);
+  await see((h) => { h.until((a) => { a.race.player.gauge = 0.97; return a.race.sys.looping.session.drop.build > 0.6; }, 6); h.step(1 / 60); });
+  const wound = await loop();
+  await shot("build");
+  await page.keyboard.press("ShiftLeft");
+  await see((h) => h.step(0.3));
+  const fell = await loop();
+  await shot("drop");
+  check("a good loop and a full gauge wind up a build, and Overdrive drops it", wound.build >= 0.6 && fell.phase === "drop" && fell.drops === wound.drops + 1 && /^Drop/.test(await meter.innerText()), { wound, fell });
+
+  await see((h) => h.app.leave());
+  const quick = await see(async (h) => {
+    for (const c of ["astral", "mirage", "astral", "mirage"]) h.app.pickCircuit(c);
+    await h.app.ready;
+    h.step(0.1);
+    return [h.app.settings.circuit, h.app.world.id, h.app.race.world.id];
+  });
+  check("choosing circuits quickly ends on the last one", quick.every((c) => c === "mirage"), quick);
 
   // ---- Every circuit, every comfort preset, in a drift and in Overdrive ----
   const pictures = {};
@@ -276,6 +336,7 @@ try {
   check("the first page fits a phone", await small.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await small.page.getByRole("button", { name: "Race", exact: true }).click();
   await hooks(small.page, (h) => h.step(5));
+  check("the loop fits a phone", await small.page.evaluate(() => { const r = document.querySelector(".looper").getBoundingClientRect(); return r.width > 40 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }));
   await small.page.screenshot({ path: path.join(out, "qa", "phone.jpg"), type: "jpeg", quality: 82 });
   errors.push(...real(small.errors));
   abroad.push(...small.abroad);

@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
+import { createServer } from "vite";
 
 const root = path.resolve(import.meta.dirname, "..");
 /** Draws in software, the same on every machine. QA_GPU=1 uses the graphics card, and QA_ANGLE names a backend for it. */
@@ -64,3 +65,27 @@ export async function ready(page) {
 }
 
 export const hooks = (page, fn, arg) => page.evaluate(`(${fn})(window.__GAME_TEST_HOOKS__, ${JSON.stringify(arg ?? null)})`);
+
+const KIT = `
+export * as Tone from "tone";
+export { Desk, Foley, Music } from "/src/audio/kit.ts";
+export { acidCutoff } from "/src/audio/score.ts";
+export { ACTS } from "/src/content/acts.ts";
+export { CIRCUITS } from "/src/content/circuits.ts";
+export { GROOVE, TIERS } from "/src/content/tuning.ts";
+export { tuneOf } from "/src/content/tune.ts";
+export { LiveSession } from "@demos/audio";
+export { smoothstep } from "@demos/core";
+`;
+/** Serves the game's own band at /@offline-kit, on loopback, for a page that renders sound without playing it. */
+export async function serveKit() {
+  const id = "\0prism-offline-kit";
+  const vite = await createServer({
+    root,
+    server: { host: "127.0.0.1", port: 0 },
+    logLevel: "error",
+    plugins: [{ name: "prism-offline-kit", resolveId: (want) => (want === "/@offline-kit" ? id : null), load: (want) => (want === id ? KIT : null) }],
+  });
+  await vite.listen();
+  return { base: `http://127.0.0.1:${vite.httpServer.address().port}`, stop: () => vite.close() };
+}

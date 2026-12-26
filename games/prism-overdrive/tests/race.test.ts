@@ -140,6 +140,18 @@ describe("drift", () => {
     r.dispose();
   });
 
+  it("keeps the stronger of two boosts while one runs, and forgets it afterwards", () => {
+    const r = make();
+    const { boost } = r.player;
+    r.player.kick(1, 30);
+    r.player.kick(0.5, 10);
+    expect(boost).toEqual({ time: 1, power: 30 });
+    boost.time = 0;
+    r.player.kick(0.5, 10);
+    expect(boost).toEqual({ time: 0.5, power: 10 });
+    r.dispose();
+  });
+
   it("orders the four tiers by charge, power and gauge", () => {
     expect(TIERS.map((t) => t.name)).toEqual(["Cyan", "Magenta", "Solar Gold", "Prismatic"]);
     for (const key of ["charge", "boost", "power", "gauge"] as const) for (let i = 1; i < TIERS.length; i++) expect(TIERS[i]![key]).toBeGreaterThan(TIERS[i - 1]![key]);

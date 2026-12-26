@@ -90,8 +90,9 @@ export class Craft {
 
   /** Never takes away a stronger push that is still running. */
   kick(time: number, power: number): void {
+    const running = this.boost.time > 0;
     this.boost.time = Math.max(this.boost.time, time);
-    this.boost.power = Math.max(this.boost.time > 0 ? this.boost.power : 0, power);
+    this.boost.power = running ? Math.max(this.boost.power, power) : power;
   }
 
   fill(amount: number): void {

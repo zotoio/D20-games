@@ -68,6 +68,8 @@ export class App implements Host {
   private inks = "";
   private last = 0;
   private raf = 0;
+  /** Counts requests for a world, so that one overtaken by a later choice can tell and stop. */
+  private asked = 0;
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
     this.ui = ui;
@@ -189,20 +191,24 @@ export class App implements Host {
   private async enter(): Promise<void> {
     const { circuit, seeds } = this.settings;
     const seed = readSeed(seeds[circuit]) ?? CIRCUITS[circuit].seed;
+    const asked = ++this.asked;
     if (this.world && this.world.id === circuit && this.world.seed === seed) {
       this.start(true);
-      return this.refresh();
+      this.refresh();
+    } else {
+      this.veil.classList.add("on");
+      this.refresh();
+      await new Promise((r) => setTimeout(r, this.world ? 240 : 0));
+      if (asked !== this.asked) return;
+      this.world = buildWorld(circuit, seed);
+      this.scenery = new Scenery(this.world, RIVALS + 1);
+      this.stage.enter(this.scenery);
+      this.start(this.page !== "race");
     }
-    this.veil.classList.add("on");
-    this.refresh();
-    await new Promise((r) => setTimeout(r, this.world ? 240 : 0));
-    this.world = buildWorld(circuit, seed);
-    this.scenery = new Scenery(this.world, RIVALS + 1);
-    this.stage.enter(this.scenery);
-    const { ready } = this.scenery;
-    this.start(this.page !== "race");
-    await ready;
+    if (!this.veil.classList.contains("on")) return;
+    await this.scenery.ready;
     if (!this.manual) await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    if (asked !== this.asked) return;
     this.veil.classList.remove("on");
     this.pacer.reset();
     this.refresh();

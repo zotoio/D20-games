@@ -11,13 +11,18 @@
   },
   "scripts": {
     "dev": "node scripts/flagship.mjs dev",
-    "build": "node scripts/flagship.mjs build",
+    "dev:landing": "pnpm --filter @demos/landing dev",
+    "build": "node scripts/build-all.mjs",
+    "build:flagship": "node scripts/flagship.mjs build",
     "start": "node scripts/flagship.mjs start",
+    "host": "node scripts/host.mjs",
+    "stage": "node scripts/stage-runtime.mjs",
+    "scan:public": "node scripts/scan-public.mjs",
     "qa": "node scripts/flagship.mjs qa",
     "typecheck": "pnpm -r typecheck",
     "lint": "biome lint --error-on-warnings",
     "test": "pnpm -r test",
-    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm scan:public",
     "new-game": "node scripts/new-game.mjs"
   },
   "devDependencies": {

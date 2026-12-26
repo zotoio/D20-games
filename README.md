@@ -92,14 +92,20 @@ pnpm dev        # http://127.0.0.1:5188, with the multiplayer hub on the same po
 | Script | What it does |
 | --- | --- |
 | `pnpm dev` | Flagship dev server and multiplayer hub, loopback only |
-| `pnpm build` | Type-checks and builds the flagship, then copies it to `dist/` for hosting |
-| `pnpm start` | Serves the production build and the hub on http://127.0.0.1:5190 |
-| `pnpm check` | Lint, types, tests and build, the same as CI |
+| `pnpm dev:landing` | Landing page dev server (`apps/landing`) with live `/catalog.json` and `/media/*` |
+| `pnpm build` | Builds `@demos/landing` and every game under `games/*`, writes `catalog.json`, updates `dist/` |
+| `pnpm host` | Multi-host server: `d20.zoto.io` landing + `<slug>.d20.zoto.io` games + WebSocket hubs + HTTP Range media on `127.0.0.1:5190` |
+| `pnpm stage` | Stages a minimal public runtime tree (`dist-runtime/`) and scans it for leaks |
+| `pnpm scan:public` | Scans all public build outputs (`apps/landing/dist` and `games/*/dist`) for secrets or private paths |
+| `pnpm start` | Serves the flagship production build and its hub on http://127.0.0.1:5190 |
+| `pnpm check` | Lint, types, tests, full multi-game build, and public scan |
 | `pnpm lint` | Biome's lint rules |
 | `pnpm typecheck` | Every workspace |
-| `pnpm test` | Unit tests: world generation, weather, wildlife, settings, collision, saves, loot, the multiplayer hub, links between content, and the layers of the source tree |
-| `pnpm qa` | Plays the production build in a real browser and writes `games/aegis-island/artifacts/evidence.json` (run `pnpm build` first) |
-| `pnpm new-game <slug> "Title"` | Starts another game from the template |
+| `pnpm test` | Unit tests across all shared packages, landing page, and games |
+| `pnpm qa` | Plays the flagship production build in a real browser and writes `games/aegis-island/artifacts/evidence.json` (run `pnpm build` first) |
+| `pnpm new-game <slug> "Title"` | Starts another game from the template (automatically routed at `<slug>.d20.zoto.io`) |
+
+See [docs/HOSTING.md](docs/HOSTING.md) for subdomain hosting, Cloudflare DNS, nested-subdomain TLS (`*.d20.zoto.io`), and `zoto-sites` container deployment.
 
 `pnpm qa` uses Playwright's Chromium. Install it with `pnpm --filter aegis-island exec playwright install chromium`, or point `CHROME_PATH` at an installed Chrome.
 

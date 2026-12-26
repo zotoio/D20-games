@@ -1,0 +1,11 @@
+.git
+node_modules
+**/node_modules
+dist
+dist-runtime
+**/dist
+games/*/artifacts/qa
+games/*/videos/intro-master-silent.mp4
+games/*/videos/intro-playback.mp4
+.env*
+*.log

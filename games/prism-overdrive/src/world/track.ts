@@ -2,7 +2,7 @@ import { SeededRng, clamp, clamp01, hashString, smoothstep } from "@demos/core";
 import type { CircuitDef } from "../content/circuits.ts";
 import { RAMP } from "../content/tuning.ts";
 import { layFeatures, type Features } from "./features.ts";
-import { centreLine, type Shape } from "./shape.ts";
+import { centreLine } from "./shape.ts";
 import { add, cross, dot, scale, sub, unit, type V3 } from "./vec.ts";
 
 /** A second lane that leaves the road, cuts the inside of a bend and comes back. */
@@ -30,75 +30,76 @@ export interface Place {
 /** Share of a split, at each end, where the road is one wide sheet. */
 export const MOUTH = 0.14;
 
+/** What a stretch of road is made of, one entry per sample. */
+export interface Rows {
+  points: V3[];
+  rights: V3[];
+  ups: V3[];
+  aheads: V3[];
+  /** Right with the bank left out. */
+  flats: V3[];
+  /** Bank and corkscrews, in radians. */
+  roll: Float32Array;
+  /** How sharply the road bends to the right and upwards, 1/m. */
+  bend: Float32Array;
+  rise: Float32Array;
+  flatBend: Float32Array;
+  /** Metres of road for each metre along the chart. */
+  stretch: Float32Array;
+  /** The quick way round, metres right of the middle. */
+  line: Float32Array;
+}
+
 /**
  * The road as a chart. A point is (s, x, y): metres along the middle, metres to the right of it and
  * metres above its surface. The rules live in the chart, where the road is flat, and `place` bends it
  * back into the world. `pace` says how much shorter the inside of a bend is.
  */
-export class Track {
-  readonly seed: number;
+export class Surface {
   readonly def: CircuitDef;
   readonly length: number;
   readonly step: number;
   readonly count: number;
   readonly half: number;
-  /** One row per sample: position, right, up, ahead. */
-  readonly points: readonly V3[];
-  readonly rights: readonly V3[];
-  readonly ups: readonly V3[];
-  readonly aheads: readonly V3[];
-  /** Right with the bank left out. */
-  readonly flats: readonly V3[];
-  /** How sharply the road bends to the right and upwards, 1/m. */
-  readonly bend: Float32Array;
-  readonly rise: Float32Array;
-  readonly flatBend: Float32Array;
-  readonly corkscrews: readonly { a: number; b: number }[];
-  readonly split: Split | null;
-  /** The quick way round, metres right of the middle. */
-  readonly line: Float32Array;
-  readonly features: Features;
+  readonly rows: Rows;
+  split: Split | null = null;
+  features: Features = { ramps: [], pads: [], rings: [], crystals: [], barriers: [] };
 
-  constructor(def: CircuitDef, seed: number) {
+  constructor(def: CircuitDef, step: number, rows: Rows) {
     this.def = def;
-    this.seed = seed;
-    const rng = new SeededRng(hashString(`${def.name}/${seed}`));
-    const shape: Shape = centreLine(def, rng.fork("shape"));
-    this.points = shape.points;
-    this.count = shape.points.length;
-    this.step = shape.step;
-    this.length = this.count * this.step;
+    this.step = step;
+    this.count = rows.points.length;
+    this.length = this.count * step;
     this.half = def.shape.halfWidth;
-    const n = this.count;
-    const at = (i: number) => ((i % n) + n) % n;
+    this.rows = rows;
+  }
 
-    this.aheads = this.points.map((_, i) => unit(sub(this.points[at(i + 1)]!, this.points[at(i - 1)]!)));
-    this.flats = this.aheads.map((t) => unit(cross(t, [0, 1, 0])));
-    const bends = this.aheads.map((_, i) => scale(sub(this.aheads[at(i + 1)]!, this.aheads[at(i - 1)]!), 1 / (2 * this.step)));
-    this.flatBend = blur(Float32Array.from(bends, (k, i) => dot(k, this.flats[i]!)), 5);
-
-    const calm = blur(this.flatBend.map(Math.abs), 40);
-    this.corkscrews = pickQuiet(calm, def.shape.corkscrews, Math.round(300 / this.step), n).map((i) => ({ a: i * this.step, b: i * this.step + 300 }));
-    const bank = blur(this.flatBend.map((k) => clamp(k * 100 * def.shape.bank, -0.95, 0.95)), 14);
-    const ups: V3[] = [];
-    const rights: V3[] = [];
-    for (let i = 0; i < n; i++) {
-      const s = i * this.step;
-      let roll = bank[i]!;
-      for (const c of this.corkscrews) roll += Math.PI * 2 * smoothstep(c.a, c.b, s);
-      const flat = this.flats[i]!;
-      const up0 = cross(flat, this.aheads[i]!);
-      const [cos, sin] = [Math.cos(roll), Math.sin(roll)];
-      ups.push(add(scale(up0, cos), scale(flat, sin)));
-      rights.push(add(scale(flat, cos), scale(up0, -sin)));
-    }
-    this.ups = ups;
-    this.rights = rights;
-    this.bend = Float32Array.from(bends, (k, i) => dot(k, rights[i]!));
-    this.rise = Float32Array.from(bends, (k, i) => dot(k, ups[i]!));
-    this.split = this.findSplit();
-    this.line = this.findLine();
-    this.features = layFeatures(this, rng.fork("features"));
+  get points(): readonly V3[] {
+    return this.rows.points;
+  }
+  get rights(): readonly V3[] {
+    return this.rows.rights;
+  }
+  get ups(): readonly V3[] {
+    return this.rows.ups;
+  }
+  get aheads(): readonly V3[] {
+    return this.rows.aheads;
+  }
+  get flats(): readonly V3[] {
+    return this.rows.flats;
+  }
+  get bend(): Float32Array {
+    return this.rows.bend;
+  }
+  get rise(): Float32Array {
+    return this.rows.rise;
+  }
+  get flatBend(): Float32Array {
+    return this.rows.flatBend;
+  }
+  get line(): Float32Array {
+    return this.rows.line;
   }
 
   wrap(s: number): number {
@@ -147,7 +148,7 @@ export class Track {
   }
 
   /** How far the second lane is out and up at this point, for something at `x`. */
-  private swing(s: number, x: number): { out: number; up: number } {
+  protected swing(s: number, x: number): { out: number; up: number } {
     const u = this.along(s);
     const { split } = this;
     if (u < 0 || !split || x * split.side <= this.half) return { out: 0, up: 0 };
@@ -190,6 +191,14 @@ export class Track {
   pace(s: number, x: number): number {
     const sw = this.swing(s, x);
     return clamp(1 - this.sample(this.bend, s) * x - this.sample(this.flatBend, s) * sw.out, 0.45, 1.6);
+  }
+
+  /** How sharply the surface bends to the right, and away from itself, for something at `x`. */
+  bendAt(s: number, _x: number): number {
+    return this.sample(this.bend, s);
+  }
+  riseAt(s: number, _x: number): number {
+    return this.sample(this.rise, s);
   }
 
   /** Height of the surface above the road, for ramps. */
@@ -241,6 +250,48 @@ export class Track {
     }
     return out;
   }
+}
+
+/** A circuit's own road, made from a seed. */
+export class Track extends Surface {
+  readonly seed: number;
+  readonly corkscrews: readonly { a: number; b: number }[];
+
+  constructor(def: CircuitDef, seed: number) {
+    const rng = new SeededRng(hashString(`${def.name}/${seed}`));
+    const { points, step } = centreLine(def, rng.fork("shape"));
+    const n = points.length;
+    const at = (i: number) => ((i % n) + n) % n;
+
+    const aheads = points.map((_, i) => unit(sub(points[at(i + 1)]!, points[at(i - 1)]!)));
+    const flats = aheads.map((t) => unit(cross(t, [0, 1, 0])));
+    const bends = aheads.map((_, i) => scale(sub(aheads[at(i + 1)]!, aheads[at(i - 1)]!), 1 / (2 * step)));
+    const flatBend = blur(Float32Array.from(bends, (k, i) => dot(k, flats[i]!)), 5);
+
+    const calm = blur(flatBend.map(Math.abs), 40);
+    const corkscrews = pickQuiet(calm, def.shape.corkscrews, Math.round(300 / step), n).map((i) => ({ a: i * step, b: i * step + 300 }));
+    const roll = blur(flatBend.map((k) => clamp(k * 100 * def.shape.bank, -0.95, 0.95)), 14);
+    for (let i = 0; i < n; i++) for (const c of corkscrews) roll[i]! += Math.PI * 2 * smoothstep(c.a, c.b, i * step);
+    const ups: V3[] = [];
+    const rights: V3[] = [];
+    for (let i = 0; i < n; i++) {
+      const [right, up] = rolled(flats[i]!, aheads[i]!, roll[i]!);
+      rights.push(right);
+      ups.push(up);
+    }
+    super(def, step, {
+      points, rights, ups, aheads, flats, roll, flatBend,
+      bend: Float32Array.from(bends, (k, i) => dot(k, rights[i]!)),
+      rise: Float32Array.from(bends, (k, i) => dot(k, ups[i]!)),
+      stretch: new Float32Array(n).fill(1),
+      line: new Float32Array(n),
+    });
+    this.seed = seed;
+    this.corkscrews = corkscrews;
+    this.split = this.findSplit();
+    this.rows.line = this.findLine();
+    this.features = layFeatures(this, rng.fork("features"));
+  }
 
   private findSplit(): Split | null {
     const n = this.count;
@@ -268,6 +319,13 @@ export class Track {
     const far = blur(this.flatBend, 70);
     return blur(Float32Array.from(near, (k, i) => clamp((k * 1.6 - far[i]! * 0.6) * 900, -1, 1) * (this.half - 4)), 16);
   }
+}
+
+/** Right and up for a road that runs `ahead`, leaning by `roll`. */
+export function rolled(flat: V3, ahead: V3, roll: number): [right: V3, up: V3] {
+  const up0 = cross(flat, ahead);
+  const [cos, sin] = [Math.cos(roll), Math.sin(roll)];
+  return [add(scale(flat, cos), scale(up0, -sin)), add(scale(up0, cos), scale(flat, sin))];
 }
 
 /** Running mean on a ring, `r` samples each way, twice over. */

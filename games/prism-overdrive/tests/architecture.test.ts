@@ -5,6 +5,7 @@ import { importCycles, importGraph, packageUses, upwardImports } from "@demos/te
 import { describe, expect, it } from "vitest";
 import { CIRCUIT_IDS } from "../src/content/circuits.ts";
 import { CRAFT_IDS } from "../src/content/crafts.ts";
+import { DIMENSION_IDS, LAW_IDS, PORTAL_IDS } from "../src/content/dimensions.ts";
 
 /** From the bottom up. A file may import from its own folder and from lines above it here. See ARCHITECTURE.md. */
 const LAYERS = [["content"], ["world"], ["render", "audio", "game"], ["view"], ["ui"], ["app"], ["qa"], ["main.ts"]];
@@ -20,12 +21,12 @@ describe("architecture", () => {
   });
 
   it("keeps rendering out of content and world generation, and out of the rules", () => {
-    for (const layer of ["content", "world"]) expect(packageUses(src, layer, /^(?!@demos\/(core|audio)$)/)).toEqual([]);
-    expect(packageUses(src, "game", /^(?!(@demos\/(core|audio)|@dimforge\/rapier3d-compat|yuka|zod)$)/)).toEqual([]);
+    for (const layer of ["content", "world"]) expect(packageUses(src, layer, /^(?!@demos\/(core|audio|fractal|campaign)$)/)).toEqual([]);
+    expect(packageUses(src, "game", /^(?!(@demos\/(core|audio|campaign)|@dimforge\/rapier3d-compat|yuka|zod)$)/)).toEqual([]);
   });
 
-  it("never names a particular circuit or craft outside the tables", () => {
-    const ids = [...CIRCUIT_IDS, ...CRAFT_IDS].map((i) => `"${i}"`);
+  it("never names a particular circuit, craft, dimension, law or portal outside the tables", () => {
+    const ids = [...CIRCUIT_IDS, ...CRAFT_IDS, ...DIMENSION_IDS, ...LAW_IDS, ...PORTAL_IDS].map((i) => `"${i}"`);
     expect([...src.keys()].filter((f) => !/^(content|qa)\//.test(f)).flatMap((f) => ids.filter((i) => read(`src/${f}`).includes(i)).map((i) => `${f}: ${i}`))).toEqual([]);
   });
 

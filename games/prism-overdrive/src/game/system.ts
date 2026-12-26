@@ -11,4 +11,7 @@ export abstract class System {
 
   /** Fixed step, 60 times a second. */
   abstract tick(dt: number): void;
+
+  /** A new stage has begun without a stop. Everything measured in metres driven is `by` less from now on. */
+  shift(_by: number): void {}
 }

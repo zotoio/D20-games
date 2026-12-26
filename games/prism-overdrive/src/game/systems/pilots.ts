@@ -1,7 +1,7 @@
 import { clamp, lerp, smoothstep, type SeededRng } from "@demos/core";
 import * as YUKA from "yuka";
 import { RIVALS, type RivalDef } from "../../content/rivals.ts";
-import { DRIFT, DRIVE, PACK } from "../../content/tuning.ts";
+import { DRIFT, DRIVE, PACK, WRATH } from "../../content/tuning.ts";
 import type { Craft } from "../craft.ts";
 import type { Race } from "../race.ts";
 import { System } from "../system.ts";
@@ -17,8 +17,10 @@ interface Pilot {
   craft: Craft;
   way: Pick<RivalDef, "skill" | "nerve" | "lane" | "style">;
   vehicle: YUKA.Vehicle;
-  path: YUKA.Path;
-  points: readonly YUKA.Vector3[];
+  follow: YUKA.FollowPathBehavior;
+  points: YUKA.Vector3[];
+  /** How far into its own weave it is, in radians. */
+  phase: number;
   avoid: YUKA.ObstacleAvoidanceBehavior;
   rng: SeededRng;
   /** Laps on which it takes the short way. */
@@ -74,15 +76,14 @@ export class Pilots extends System {
   private hire(craft: Craft, way: Pilot["way"]): Pilot {
     const rng = this.race.rng.fork(`pilot ${craft.index}`);
     const short = Array.from({ length: this.race.laps + 2 }, () => rng.chance(way.nerve * 0.9));
-    const points = this.plan(way, short, rng.range(0, 6.28));
-    const path = new YUKA.Path();
-    for (const w of points) path.add(w);
+    const phase = rng.range(0, 6.28);
+    const points = this.plan(way, short, phase);
     const vehicle = new YUKA.Vehicle();
     vehicle.boundingRadius = 1.9;
     vehicle.maxForce = 420;
     vehicle.updateNeighborhood = true;
     vehicle.neighborhoodRadius = 9;
-    const follow = new YUKA.FollowPathBehavior(path, 36);
+    const follow = new YUKA.FollowPathBehavior(pathOf(points), 36);
     follow.weight = FOLLOW;
     const apart = new YUKA.SeparationBehavior();
     apart.weight = 20 * (1.25 - way.nerve);
@@ -91,7 +92,7 @@ export class Pilots extends System {
     avoid.brakingWeight = 0;
     avoid.weight = 6;
     vehicle.steering.add(avoid).add(apart).add(follow);
-    return { craft, way, vehicle, path, points, avoid, rng, short, want: 2, rest: rng.range(0, 1) };
+    return { craft, way, vehicle, follow, points, phase, avoid, rng, short, want: 2, rest: rng.range(0, 1) };
   }
 
   /** Waypoints for the whole race: the quick line, leaning to the side this pilot likes. */
@@ -114,9 +115,28 @@ export class Pilots extends System {
     return points;
   }
 
+  /** The road ahead is another one now. Everyone takes the safe line through it, each a little to their own side. */
+  reroute(from: number, to: number): void {
+    const { course } = this.race;
+    for (const p of this.list)
+      for (const w of p.points) {
+        if (w.z < from || w.z > to) continue;
+        w.x = course.sample(course.line, course.wrap(w.z)) + p.way.lane * 1.2;
+      }
+  }
+
+  override shift(): void {
+    for (const p of this.list) {
+      p.short = Array.from({ length: this.race.laps + 2 }, () => p.rng.chance(p.way.nerve * 0.9));
+      p.points = this.plan(p.way, p.short, p.phase);
+      p.follow.path = pathOf(p.points);
+    }
+  }
+
   private prepare(p: Pilot): void {
     const { race } = this;
-    const { craft, path, avoid, way } = p;
+    const { craft, avoid, way } = p;
+    const { path } = p.follow;
     // A waypoint that went by to the side is behind us now, and must not pull backwards.
     while (!path.finished() && path.current().z < craft.pose.run + 12) path.advance();
     const { track } = race.world;
@@ -133,7 +153,7 @@ export class Pilots extends System {
       const near = this.posts.filter((o) => Math.abs(track.gap(craft.s, o.position.z % track.length)) < 90);
       for (const o of near) o.position.z = craft.pose.run + track.gap(craft.s, track.wrap(o.position.z));
       // Slow craft ahead count as something to go round.
-      const slow = this.everyone.filter((o) => o.craft !== craft && o.craft.pose.run > craft.pose.run && o.craft.pose.run < craft.pose.run + 40 && o.craft.ahead < craft.ahead - 6).map((o) => o.entity);
+      const slow = this.everyone.filter((o) => o.craft !== craft && o.craft.there && o.craft.pose.run > craft.pose.run && o.craft.pose.run < craft.pose.run + 40 && o.craft.ahead < craft.ahead - 6).map((o) => o.entity);
       avoid.obstacles = [...near, ...slow];
     }
     if (craft.player) {
@@ -143,12 +163,25 @@ export class Pilots extends System {
     // Rubber band: help from behind, and a held breath in front.
     const gap = race.player.pose.run - craft.pose.run;
     const pull = clamp(gap / PACK.gap, -1, 1);
-    craft.pace = way.skill * (1 + (pull > 0 ? pull * PACK.help : pull * PACK.hold));
+    // Whoever came back angry is stronger each time, and will not be left behind.
+    const anger = craft.wrath ? WRATH.pace * Math.min(WRATH.most, craft.wronged) + (gap > WRATH.near ? WRATH.catch : 0) : 0;
+    craft.pace = (way.skill + race.stage.edge + anger) * (1 + (pull > 0 ? pull * PACK.help : pull * PACK.hold));
+  }
+
+  /** What the house driver does with the arms and the mind. */
+  private wield(craft: Craft): void {
+    const { psyche, gunning } = this.race.sys;
+    const { controls } = craft;
+    controls.fire = gunning.threat() !== null;
+    controls.missile = psyche.locks.missile !== null && psyche.psi > 0.85;
+    controls.push = !controls.missile && psyche.locks.push !== null && psyche.psi > 0.7;
   }
 
   private act(p: Pilot, dt: number): void {
-    const { track } = this.race.world;
+    const { race } = this;
+    const { course: track } = race;
     const { craft, vehicle, way } = p;
+    if (!craft.there) return;
     const { controls, def, drift } = craft;
     const v = craft.body.linvel();
     this.was.set(v.x, 0, Math.max(1, -v.z));
@@ -156,13 +189,18 @@ export class Pilots extends System {
     const speed = Math.max(12, craft.ahead);
     const across = v.x + (vehicle.velocity.x - this.was.x) / (dt * FOLLOW);
     // To travel that way the nose has to point a little further into the bend, by as much as the craft slides.
-    const road = track.sample(track.bend, craft.s) * speed;
+    const road = track.bendAt(craft.s, craft.pose.x) * speed;
     const nose = clamp(across / speed, -0.5, 0.5) + road / (drift.on ? DRIFT.grip : def.grip);
     const turn = (nose - craft.pose.yaw) * REACT + road * (1 - (drift.on ? DRIFT.assist : DRIVE.assist));
 
     controls.overdrive = false;
+    if (craft.player) this.wield(craft);
     if (craft.airborne) {
       Object.assign(controls, { throttle: 1, brake: craft.climb < 0 && way.style > 0.6 ? 0.5 : 0, steer: way.style > 0.8 && craft.airTime < 0.7 ? -Math.sign(craft.pose.x) || 1 : 0, drift: false });
+      return;
+    }
+    if (track.lawAt(craft.s).fly > 0) {
+      Object.assign(controls, { throttle: 1, brake: 0, drift: false, steer: clamp(turn / def.turn, -1, 1) });
       return;
     }
     const soon = track.sample(track.flatBend, craft.s + 18 + speed * 0.45);
@@ -182,9 +220,16 @@ export class Pilots extends System {
     }
     controls.throttle = craft.finished === null ? 1 : 0.35;
     controls.brake = Math.abs(turn) > def.turn * 1.5 && speed > 55 ? 0.35 : 0;
+    if (track.covers(craft.s) && controls.drift && !drift.on) controls.drift = false;
     controls.overdrive = craft.gauge > 0.55 + 0.4 * (1 - way.nerve) && Math.abs(soon) < 0.006;
   }
 }
+
+const pathOf = (points: readonly YUKA.Vector3[]): YUKA.Path => {
+  const path = new YUKA.Path();
+  for (const w of points) path.add(w);
+  return path;
+};
 
 function post(x: number, z: number, radius: number): YUKA.GameEntity {
   const e = new YUKA.GameEntity();

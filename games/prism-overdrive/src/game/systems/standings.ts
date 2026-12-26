@@ -10,6 +10,14 @@ export class Standings extends System {
   private readonly recorder = new Recorder();
   private home = 0;
 
+  /** Everyone starts counting again. Whoever has not reached the line yet is on the grid as far as this goes. */
+  override shift(): void {
+    this.seen.clear();
+    for (const c of this.race.crafts) this.seen.set(c, Math.max(-1, c.lap));
+    this.home = 0;
+    this.recorder.start();
+  }
+
   tick(): void {
     const { race } = this;
     const { crafts, bus, player, time } = race;
@@ -27,7 +35,13 @@ export class Standings extends System {
           c.finished = time;
           c.place = ++this.home;
           bus.emit("finish", { craft: c, place: c.place, time });
-          if (c === player) race.phase = "over";
+          if (c === player) {
+            if (c.place > race.stage.goal || race.index + 1 >= race.stages.length) race.phase = "over";
+            else {
+              race.advance(c.place);
+              return;
+            }
+          }
         }
       }
       c.lapStart = c.lap === 0 ? 0 : time;

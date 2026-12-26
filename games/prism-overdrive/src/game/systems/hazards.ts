@@ -17,11 +17,13 @@ export class Hazards extends System {
   }
 
   tick(): void {
-    const { crafts, world, bus } = this.race;
-    const { pads, rings } = world.track.features;
+    const { crafts, course, bus } = this.race;
+    const { pads, rings } = course.features;
     for (const c of crafts) {
+      // A rift takes the place of whatever lies on the circuit there.
+      if (!c.there || course.covers(c.s)) continue;
       pads.forEach((p, i) => {
-        const on = Math.abs(world.track.gap(c.s, p.s)) < PAD.halfLength && Math.abs(c.pose.x - p.x) < PAD.halfWidth + 0.7 && !c.airborne;
+        const on = Math.abs(course.gap(c.s, p.s)) < PAD.halfLength && Math.abs(c.pose.x - p.x) < PAD.halfWidth + 0.7 && !c.airborne;
         if (this.enter(`p${c.index}/${i}`, on)) {
           c.kick(PAD.boost, PAD.power);
           c.fill(GAINS.pad);
@@ -29,7 +31,7 @@ export class Hazards extends System {
         }
       });
       rings.forEach((r, i) => {
-        const on = Math.abs(world.track.gap(c.s, r.s)) < 2.5 && Math.hypot(c.pose.x - r.x, c.pose.y - r.y) < RING.radius;
+        const on = Math.abs(course.gap(c.s, r.s)) < 2.5 && Math.hypot(c.pose.x - r.x, c.pose.y - r.y) < RING.radius;
         if (this.enter(`r${c.index}/${i}`, on)) {
           c.kick(RING.boost, RING.power);
           c.warp = RING.warp;

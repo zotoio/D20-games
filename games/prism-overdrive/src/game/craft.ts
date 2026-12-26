@@ -9,8 +9,33 @@ export interface Controls {
   drift: boolean;
   /** True for the step in which it was pressed. */
   overdrive: boolean;
+  /** Held to keep firing. */
+  fire: boolean;
+  /** Powers of the mind, true for the step in which they were pressed. */
+  push: boolean;
+  missile: boolean;
 }
-export const idle = (): Controls => ({ throttle: 0, brake: 0, steer: 0, drift: false, overdrive: false });
+export const idle = (): Controls => ({ throttle: 0, brake: 0, steer: 0, drift: false, overdrive: false, fire: false, push: false, missile: false });
+
+/** What has become of a craft that is not driving. `hurled` still flies, and the others are nowhere to be seen. */
+export interface Fate {
+  kind: "hurled" | "wrecked" | "swallowed";
+  /** Seconds until the next thing happens. */
+  left: number;
+  /** Which way it was thrown. */
+  dir: number;
+}
+
+/** What drives someone who came back angry. */
+export interface Wrath {
+  /** Seconds until they give up. */
+  left: number;
+  /** Hits it still takes to calm them. */
+  hits: number;
+  volleys: number;
+  mood: "brood" | "warn";
+  wait: number;
+}
 
 /** Where a craft is in the chart. `run` is metres since the start of the first lap and never wraps. */
 export interface Pose {
@@ -74,6 +99,18 @@ export class Craft {
   finished: number | null = null;
   /** Seconds until a wall can hurt again. */
   sore = 0;
+  fate: Fate | null = null;
+  wrath: Wrath | null = null;
+  /** Times it was hurled or swallowed. Each makes it come back a little stronger. */
+  wronged = 0;
+  /** Seconds in which it is left alone. */
+  grace = 0;
+  /** What was bought for it, as shares of its own figures. */
+  readonly gain = { top: 1, grip: 1, overdrive: 1 };
+  /** Metres its `x` has jumped by going all the way round a tube. Lets a picture follow without a jump. */
+  wound = 0;
+  /** What its collider meets: everything, only other craft, or nothing. */
+  meets: "all" | "craft" | "none" = "all";
 
   constructor(index: number, id: CraftId, def: CraftDef, name: string, paint: Paint, player: boolean) {
     this.index = index;
@@ -82,6 +119,11 @@ export class Craft {
     this.name = name;
     this.paint = paint;
     this.player = player;
+  }
+
+  /** On the road and in the race, as far as others are concerned. */
+  get there(): boolean {
+    return this.fate === null;
   }
 
   get speed(): number {

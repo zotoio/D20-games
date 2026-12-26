@@ -3,12 +3,16 @@ import { HOVER, WALL } from "../../content/tuning.ts";
 import type { Craft } from "../craft.ts";
 import { System } from "../system.ts";
 
+/** How far inside the edge of a rift the middle of a craft is held, m, and how fast one is brought in from outside, m/s. */
+const EDGE = 1.5;
+const BRING = 45;
+
 /** Steps the physics, and reads back where everything went and what it hit. */
 export class Motion extends System {
   tick(dt: number): void {
     const { race } = this;
-    const { chart, crafts, bus, world } = race;
-    const { track } = world;
+    const { chart, crafts, bus, course } = race;
+    for (const c of crafts) chart.meet(c, c.there ? (course.covers(c.s) ? "craft" : "all") : "none");
     const before = crafts.map((c) => c.body.linvel());
     const walls = new Set<Craft>();
     chart.step(dt, (craft, what) => {
@@ -26,17 +30,17 @@ export class Motion extends System {
       const v = c.body.linvel();
       const was = before[c.index]!;
       let s = -p.z;
-      if (!Number.isFinite(p.x + p.y + s + v.x + v.y + v.z) || Math.abs(p.x) > 60 || p.y > 40 || p.y < -6) {
+      if (!Number.isFinite(p.x + p.y + s + v.x + v.y + v.z) || (c.there && (Math.abs(p.x) > 60 || p.y > 40 || p.y < -6))) {
         this.recover(c);
         continue;
       }
       const moved = s - c.s;
-      if (s >= track.length) {
-        s -= track.length;
+      if (s >= course.length) {
+        s -= course.length;
         c.lap++;
         c.body.setTranslation({ x: p.x, y: p.y, z: -s }, true);
       } else if (s < 0) {
-        s += track.length;
+        s += course.length;
         c.lap--;
         c.body.setTranslation({ x: p.x, y: p.y, z: -s }, true);
       }
@@ -44,6 +48,11 @@ export class Motion extends System {
       c.pose.run += moved;
       c.pose.x = p.x;
       c.pose.y = p.y;
+      if (!c.there) continue;
+      if (course.covers(s)) {
+        this.keep(c, dt);
+        continue;
+      }
 
       const push = v.x - was.x;
       const pressed = Math.abs(push) > 0.6 && Math.abs(push + was.x) < Math.abs(was.x) * 0.6 && this.byWall(c);
@@ -68,9 +77,41 @@ export class Motion extends System {
     }
   }
 
+  /** The edge of a rift. It has no walls: it turns a craft back softly, or in a closed tube lets it go all the way round. */
+  private keep(c: Craft, dt: number): void {
+    const { course, bus } = this.race;
+    const [, wide] = course.edges(c.s);
+    const { x } = c.pose;
+    const p = c.body.translation();
+    const v = c.body.linvel();
+    if (course.lawAt(c.s).curl >= 1) {
+      if (Math.abs(x) <= wide) return;
+      const round = -Math.sign(x) * wide * 2;
+      c.pose.x += round;
+      c.last.x += round;
+      c.wound += round;
+      c.body.setTranslation({ x: x + round, y: p.y, z: p.z }, true);
+      return;
+    }
+    const most = wide - EDGE;
+    if (Math.abs(x) <= most) return;
+    const side = Math.sign(x);
+    // Someone who was in the other lane when the road changed is brought in, and not all at once.
+    c.pose.x = side * Math.max(most, Math.abs(x) - BRING * dt);
+    c.body.setTranslation({ x: c.pose.x, y: p.y, z: p.z }, true);
+    const hard = v.x * side;
+    if (hard <= 0) return;
+    c.pose.yaw *= clamp(1 - hard * 0.03, 0.6, 0.95);
+    c.body.setLinvel({ x: 0, y: v.y, z: v.z * (1 - WALL.scrape * dt) }, true);
+    if (hard > 3 && c.sore <= 0) {
+      c.sore = 0.4;
+      bus.emit("wall", { craft: c, side, hard: Math.min(hard, WALL.hit * 0.9) });
+    }
+  }
+
   /** Puts a craft back on the road, pointing along it, slowly. */
   recover(c: Craft): void {
-    const { track } = this.race.world;
+    const { course: track } = this.race;
     const s = Number.isFinite(c.s) ? c.s : 0;
     const x = track.parted(s) && Math.abs(c.pose.x) > track.half ? track.branchX : 0;
     c.body.setTranslation({ x, y: HOVER.height + 1.2, z: -s }, true);
@@ -83,7 +124,7 @@ export class Motion extends System {
   }
 
   private byWall(c: Craft): boolean {
-    const { track } = this.race.world;
+    const { course: track } = this.race;
     const [l, r] = track.edges(c.s);
     const x = c.pose.x;
     const inner = track.parted(c.s) ? Math.abs(Math.abs(x - Math.sign(track.branchX) * (track.half + 1.5)) - 1.5) < 2.6 : false;

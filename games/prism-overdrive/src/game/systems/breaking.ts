@@ -5,7 +5,7 @@ import type { Race } from "../race.ts";
 import { System } from "../system.ts";
 
 interface Target {
-  kind: "crystal" | "barrier";
+  kind: "crystal" | "barrier" | "pillar";
   s: number;
   x: number;
   /** Radius of a crystal, or half width of a barrier. */
@@ -44,16 +44,16 @@ export class Breaking extends System {
   }
 
   tick(dt: number): void {
-    const { crafts, world, chart, bus } = this.race;
+    const { crafts, course, chart, bus } = this.race;
     this.targets.forEach((t, i) => {
       if (!t.collider) {
-        if ((t.back -= dt) <= 0 && !crafts.some((c) => Math.abs(world.track.gap(c.s, t.s)) < 30)) this.mend(t, i);
+        if ((t.back -= dt) <= 0 && !crafts.some((c) => Math.abs(course.gap(c.s, t.s)) < 30)) this.mend(t, i);
         return;
       }
-      if (t.kind !== "barrier") return;
+      if (t.kind !== "barrier" || course.covers(t.s)) return;
       // Decided before the physics step, so that something fast enough never feels the pane.
       for (const c of crafts) {
-        const d = world.track.gap(c.s, t.s);
+        const d = course.gap(c.s, t.s);
         if (d < -1 || d > c.ahead * dt + 3.2 || Math.abs(c.pose.x - t.x) > t.size + 1) continue;
         if (c.ahead > SMASH.barrierSpeed || c.boost.time > 0 || c.overdrive > 0 || (t.cracked && c.sore <= 0)) this.hit(c, i);
         else if (!t.cracked) {
@@ -92,14 +92,15 @@ export class Breaking extends System {
     t.collider = t.kind === "crystal" ? chart.addCrystal(i, t.s, t.x, t.size) : chart.addBarrier(t.s, t.x, t.size);
   }
 
-  private burst(craft: Craft, t: Target, y: number): void {
+  /** Pieces, thrown on in the way the craft was going. */
+  burst(craft: Craft, t: Pick<Target, "kind" | "s" | "x" | "size">, y: number): void {
     const { rng } = this;
     const { chart } = this.race;
     const v = craft.body.linvel();
-    const n = t.kind === "crystal" ? SMASH.perCrystal : SMASH.perBarrier;
+    const n = t.kind === "barrier" ? SMASH.perBarrier : SMASH.perCrystal;
     for (let i = 0; i < n; i++) {
       if (this.shards.length >= SMASH.maxShards) chart.world.removeRigidBody(this.shards.shift()!.body);
-      const wide = t.kind === "crystal" ? t.size * 0.5 : t.size * 0.9;
+      const wide = t.kind === "barrier" ? t.size * 0.9 : t.size * 0.5;
       const size = { x: rng.range(0.08, 0.3), y: rng.range(0.16, 0.62), z: rng.range(0.05, 0.2) };
       const body = chart.addShard(size, { x: t.x + rng.range(-wide, wide), y: y + rng.range(-0.8, 1.4), z: -t.s + rng.range(-0.3, 0.3) });
       const out = rng.range(4, 15);

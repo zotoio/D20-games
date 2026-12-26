@@ -58,6 +58,13 @@ export class Chart {
     this.crafts.set(c.collider.handle, c);
   }
 
+  /** Says what a craft may run into. */
+  meet(c: Craft, what: Craft["meets"]): void {
+    if (c.meets === what) return;
+    c.meets = what;
+    c.collider.setCollisionGroups(group(CRAFT, what === "all" ? WALL | CRAFT | GLASS : what === "craft" ? CRAFT : 0));
+  }
+
   /** An intact crystal only notices what goes through it. */
   addCrystal(index: number, s: number, x: number, size: number): RAPIER.Collider {
     const c = this.world.createCollider(RAPIER.ColliderDesc.ball(size * 0.95).setTranslation(x, 1.2, -s).setSensor(true).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS).setCollisionGroups(group(GLASS, CRAFT)));

@@ -5,12 +5,12 @@ import { System } from "../system.ts";
 /** The hole a craft leaves in the air. Sit in it and it pulls you along. */
 export class Drafting extends System {
   tick(dt: number): void {
-    const { crafts, world, bus } = this.race;
+    const { crafts, course, bus } = this.race;
     for (const c of crafts) {
       let best = 0;
       for (const o of crafts) {
-        if (o === c || o.ahead < 35) continue;
-        const d = world.track.gap(c.s, o.s);
+        if (o === c || o.ahead < 35 || !o.there) continue;
+        const d = course.gap(c.s, o.s);
         if (d < DRAFT.near || d > DRAFT.far || Math.abs(o.pose.y - c.pose.y) > 3) continue;
         const side = Math.abs(o.pose.x - c.pose.x);
         if (side < DRAFT.side) best = Math.max(best, 1 - (d - DRAFT.near) / (DRAFT.far - DRAFT.near) * 0.5);

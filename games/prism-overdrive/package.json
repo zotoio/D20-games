@@ -11,7 +11,8 @@
     "test": "vitest run",
     "bots": "node scripts/bots.mjs",
     "qa": "node scripts/qa.mjs",
-    "film": "node scripts/film.mjs"
+    "stills": "node scripts/film.mjs stills",
+    "film": "node scripts/film.mjs && node scripts/cut.mjs"
   },
   "dependencies": {
     "@demos/core": "workspace:*",

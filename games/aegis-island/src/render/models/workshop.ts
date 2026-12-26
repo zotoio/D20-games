@@ -106,11 +106,105 @@ function holoScreenMaterial(color: number, intensity: number): THREE.ShaderMater
 /** The materials and the parts cache every model is built from. Each part is built once and shared by all copies. */
 export class Workshop {
   readonly hard: THREE.MeshStandardMaterial;
-  readonly gun: THREE.MeshStandardMaterial;
-  readonly cloth: THREE.MeshStandardMaterial;
-  readonly pane = new THREE.MeshStandardMaterial({ color: 0x9fb8b4, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.22, depthWrite: false });
-  readonly holoLens = new THREE.MeshStandardMaterial({ color: 0x4adcc8, roughness: 0.04, metalness: 0.35, transparent: true, opacity: 0.08, depthWrite: false, side: THREE.DoubleSide });
-  readonly glass = new THREE.MeshStandardMaterial({ color: 0x0c1518, roughness: 0.06, metalness: 0.65 });
+  readonly gun: THREE.MeshPhysicalMaterial;
+  readonly chrome: THREE.MeshPhysicalMaterial;
+  readonly paint: THREE.MeshPhysicalMaterial;
+  readonly armor: THREE.MeshPhysicalMaterial;
+  readonly carbon: THREE.MeshPhysicalMaterial;
+  readonly cloth: THREE.MeshPhysicalMaterial;
+  readonly rubber: THREE.MeshStandardMaterial;
+  readonly leather: THREE.MeshPhysicalMaterial;
+  readonly skinMat = new THREE.MeshPhysicalMaterial({
+    vertexColors: true,
+    roughness: 0.62,
+    metalness: 0.0,
+    sheen: 0.24,
+    sheenRoughness: 0.68,
+    sheenColor: new THREE.Color(0xeec8b0),
+    envMapIntensity: 0.65,
+  });
+  readonly pane = new THREE.MeshPhysicalMaterial({
+    color: 0xa6cad0,
+    roughness: 0.03,
+    metalness: 0.08,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.02,
+    ior: 1.52,
+    reflectivity: 1.0,
+    envMapIntensity: 2.5,
+    transparent: true,
+    opacity: 0.24,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  readonly holoLens = new THREE.MeshPhysicalMaterial({
+    color: 0x4ae8d2,
+    roughness: 0.02,
+    metalness: 0.14,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.015,
+    ior: 1.56,
+    reflectivity: 1.0,
+    envMapIntensity: 2.8,
+    transparent: true,
+    opacity: 0.22,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  readonly sensorLens = new THREE.MeshPhysicalMaterial({
+    color: 0x162228,
+    roughness: 0.025,
+    metalness: 0.18,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.02,
+    ior: 1.54,
+    reflectivity: 1.0,
+    envMapIntensity: 2.8,
+    transparent: true,
+    opacity: 0.36,
+    depthWrite: false,
+  });
+  readonly gaugeGlass = new THREE.MeshPhysicalMaterial({
+    color: 0x1a2c34,
+    roughness: 0.025,
+    metalness: 0.1,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.02,
+    ior: 1.5,
+    reflectivity: 1.0,
+    envMapIntensity: 1.45,
+    transparent: true,
+    opacity: 0.09,
+    depthWrite: false,
+  });
+  readonly visor = new THREE.MeshPhysicalMaterial({
+    vertexColors: true,
+    roughness: 0.04,
+    metalness: 0.42,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.02,
+    ior: 1.54,
+    reflectivity: 1.0,
+    envMapIntensity: 2.6,
+  });
+  readonly mirror = new THREE.MeshPhysicalMaterial({
+    color: 0xdce6f0,
+    roughness: 0.02,
+    metalness: 1.0,
+    clearcoat: 0.5,
+    clearcoatRoughness: 0.02,
+    envMapIntensity: 2.6,
+  });
+  readonly glass = new THREE.MeshPhysicalMaterial({
+    color: 0x0c171c,
+    roughness: 0.04,
+    metalness: 0.52,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.02,
+    ior: 1.54,
+    reflectivity: 1.0,
+    envMapIntensity: 2.5,
+  });
   readonly flash = hdr(0xffd9c0, 1.6);
   readonly beamHead = coneMaterial(0xfff0d4, 0.24, 0, 0, 1.85);
   readonly beamBoost = coneMaterial(0x6bf0ff, 1.35, 0.5, 16, 1.3);
@@ -139,8 +233,14 @@ export class Workshop {
 
   constructor(lib: MaterialLibrary) {
     this.hard = lib.hardSurface("body", 0.9);
-    this.gun = lib.hardSurface("gun", 3.4);
-    this.cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.04 });
+    this.gun = lib.gunSurface("gun", 3.6);
+    this.chrome = lib.chromeSurface("chrome", 2.8);
+    this.paint = lib.paintSurface("paint", 0.72);
+    this.armor = lib.armorSurface("armor", 1.8);
+    this.carbon = lib.carbonSurface("carbon", 2.4);
+    this.cloth = lib.fabricSurface("cloth", 3.2);
+    this.rubber = lib.rubberSurface("rubber", 2.6);
+    this.leather = lib.leatherSurface("leather", 4.6);
   }
 
   /** Tracks per-rig disposables (like diegetic weapon readout textures) so Stage.dispose() frees them cleanly. */
@@ -164,6 +264,7 @@ export class Workshop {
     const m = new THREE.Mesh(this.geo(key, make), mat);
     m.castShadow = shadow;
     m.receiveShadow = shadow;
+    m.userData.baseMat = mat;
     return m;
   }
 
@@ -180,10 +281,21 @@ export class Workshop {
     for (const m of [
       this.hard,
       this.gun,
+      this.chrome,
+      this.paint,
+      this.armor,
+      this.carbon,
       this.cloth,
+      this.rubber,
+      this.leather,
+      this.skinMat,
       this.glass,
+      this.visor,
+      this.mirror,
       this.pane,
       this.holoLens,
+      this.sensorLens,
+      this.gaugeGlass,
       this.flash,
       this.beamHead,
       this.beamBoost,

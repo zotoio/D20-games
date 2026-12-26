@@ -1,7 +1,7 @@
 import { lerp, smoothstep } from "@demos/core";
 import type { Genome } from "../../../world/breeding.ts";
 import { SIDES, face, horns, spine } from "../features.ts";
-import { type V3, type Ring, MARK, HORN, GLOW, SHELL, LEG, type Rigging, add, ring, type Flesh } from "../flesh.ts";
+import { type V3, type Ring, MARK, HORN, EYE, GLOW, SHELL, LEG, type Rigging, add, ring, type Flesh } from "../flesh.ts";
 import type { Shape } from "./plan.ts";
 
 /** Four-legged animals, and hoppers with oversized hind legs. */
@@ -37,9 +37,13 @@ export function beast(f: Flesh, g: Genome): Shape {
     ring(hp(h * 1.2 + b.snout), h * 0.12, h * 0.1),
   ];
   const headAt = (t: number) => smoothstep(0.4, 0.58, t);
-  f.tube(rings, low ? 12 : 14, { head: headAt }, 38);
+  f.tube(rings, low ? 16 : 18, { head: headAt }, 48);
   const headRig: Rigging = { head: 1 };
-  f.blob(hp(h * 1.16 + b.snout, h * 0.05), [h * 0.2, h * 0.14, h * 0.1], { ...headRig, role: HORN }, 6, 4);
+  // Sculpted wet snout pad & paired nostrils + cheek brow ridges.
+  f.blob(hp(h * 1.16 + b.snout, h * 0.05), [h * 0.22, h * 0.15, h * 0.12], { ...headRig, role: HORN }, 9, 5);
+  for (const s of SIDES) {
+    f.blob(add(hp(h * 1.2 + b.snout, h * 0.07), [s * h * 0.11, 0, 0]), [h * 0.055, h * 0.05, h * 0.06], { ...headRig, role: EYE }, 6, 4);
+  }
   face(f, hp(h * 0.45), h, g, headRig, 0.86, hop && low ? 0.2 : 0.42);
 
   if (b.ear > 0.01) for (const s of SIDES) {
@@ -76,13 +80,20 @@ export function beast(f: Flesh, g: Genome): Shape {
   }, role);
 
   if (form.shell) {
-    const n = 9;
+    const n = 12;
     const list: Ring[] = [];
     for (let i = 0; i <= n; i++) {
       const a = (i / n) * Math.PI;
-      list.push(ring([0, y + G * 0.12 + Math.sin(a) * G * 0.35, Math.cos(a) * L * 0.6], Math.max(0.002, Math.sin(a) ** 0.7 * G * 1.42), Math.max(0.002, Math.sin(a) ** 0.7 * G * 0.98)));
+      const dome = Math.sin(a) ** 0.65;
+      list.push(ring([0, y + G * 0.1 + Math.sin(a) * G * 0.38, Math.cos(a) * L * 0.62], Math.max(0.002, dome * G * 1.46), Math.max(0.002, dome * G * 1.02)));
     }
-    f.tube(list, 16, { role: SHELL }, 16);
+    f.tube(list, 22, { role: SHELL }, 22);
+    // Flared marginal carapace rim & dorsal ridge keel.
+    for (let i = 0; i < 5; i++) {
+      const t = (i + 0.5) / 5;
+      const z = lerp(-L * 0.42, L * 0.42, t);
+      f.blob([0, y + G * (0.48 + 0.12 * Math.sin(t * Math.PI)), z], [G * 0.36, G * 0.16, L * 0.12], { role: SHELL }, 8, 5);
+    }
   }
 
   const legs = [

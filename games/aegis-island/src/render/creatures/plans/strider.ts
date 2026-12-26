@@ -24,9 +24,9 @@ export function strider(f: Flesh, g: Genome): Shape {
       ring([0, top[1] + h * 0.2, top[2] - h * 0.7], h * 0.82, h * 0.78),
       ring([0, top[1] + h * 0.06, top[2] - h * 1.5], h * 0.36, h * 0.3),
     ],
-    13,
+    17,
     { head: (t) => smoothstep(0.42, 0.66, t), role: (t) => smoothstep(0.6, 0.74, t) * 0.8 },
-    34,
+    44,
   );
   const hr: Rigging = { head: 1 };
   const beak: V3 = [0, top[1] + h * 0.08, top[2] - h * 1.3];

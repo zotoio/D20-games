@@ -137,6 +137,25 @@ export const SiteCatalogSchema = z.strictObject({
   games: z.array(PublicGameEntrySchema),
 });
 
+/** One staged game row in `runtime-manifest.json`, produced by `scripts/stage-runtime.mjs`. */
+export const RuntimeGameSchema = z.strictObject({
+  slug: z.string().regex(SLUG_RE),
+  title: z.string().min(1).max(80),
+  wsPath: z
+    .string()
+    .regex(/^\/[a-zA-Z0-9/_-]+$/)
+    .nullable()
+    .optional(),
+});
+
+/** Staged production runtime manifest read when `D20_RUNTIME_DIR` is set. */
+export const RuntimeManifestSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  baseDomain: z.string().min(1).max(120),
+  games: z.array(RuntimeGameSchema).min(1),
+  catalog: SiteCatalogSchema,
+});
+
 export type PromptEntry = z.infer<typeof PromptEntrySchema>;
 export type ControlEntry = z.infer<typeof ControlEntrySchema>;
 export type VideoSource = z.infer<typeof VideoSourceSchema>;
@@ -146,3 +165,5 @@ export type PublicScreenshot = z.infer<typeof PublicScreenshotSchema>;
 export type GameManifest = z.infer<typeof GameManifestSchema>;
 export type PublicGameEntry = z.infer<typeof PublicGameEntrySchema>;
 export type SiteCatalog = z.infer<typeof SiteCatalogSchema>;
+export type RuntimeGame = z.infer<typeof RuntimeGameSchema>;
+export type RuntimeManifest = z.infer<typeof RuntimeManifestSchema>;

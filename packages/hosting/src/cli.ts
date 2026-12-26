@@ -1,7 +1,7 @@
 import { access, readFile } from "node:fs/promises";
 import path from "node:path";
 import { buildPublicCatalog, discoverGames } from "./discover.ts";
-import { SiteCatalogSchema } from "./manifest.ts";
+import { RuntimeManifestSchema, SiteCatalogSchema } from "./manifest.ts";
 import { normalizeBaseDomain } from "./routing.ts";
 import { type MultiHostServerOptions, createMultiHostServer } from "./server.ts";
 
@@ -23,13 +23,10 @@ export async function runHostCli(config: CliRuntimeConfig = {}): Promise<void> {
 
   if (runtimeDir) {
     const manifestPath = path.join(runtimeDir, "runtime-manifest.json");
-    const raw = JSON.parse(await readFile(manifestPath, "utf8")) as {
-      catalog: Record<string, unknown>;
-      games: Array<{ slug: string; title: string; wsPath?: string | null }>;
-    };
-    const catalog = SiteCatalogSchema.parse({ ...raw.catalog, baseDomain });
+    const manifest = RuntimeManifestSchema.parse(JSON.parse(await readFile(manifestPath, "utf8")));
+    const catalog = SiteCatalogSchema.parse({ ...manifest.catalog, baseDomain });
     const games = await Promise.all(
-      raw.games.map(async (g) => {
+      manifest.games.map(async (g) => {
         const hubCandidate = path.join(runtimeDir, "games", g.slug, "server", "hub.mjs");
         return {
           slug: g.slug,

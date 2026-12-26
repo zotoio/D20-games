@@ -6,6 +6,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import {
+  RuntimeManifestSchema,
   buildPublicCatalog,
   createMultiHostServer,
   discoverGames,
@@ -271,6 +272,87 @@ describe("live multi-host HTTP + Range + WebSocket server", () => {
       });
     });
     expect(rejected).toBe(true);
+  });
+});
+
+describe("multiplayer shutdown", () => {
+  it("closes cleanly while a multiplayer client is still connected", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "d20-host-shutdown-"));
+    const landingDir = path.join(dir, "landing");
+    const aegisDir = path.join(dir, "aegis");
+    await mkdir(landingDir, { recursive: true });
+    await mkdir(aegisDir, { recursive: true });
+    await writeFile(path.join(landingDir, "index.html"), "<!doctype html><title>D20 Studio</title>");
+    await writeFile(path.join(aegisDir, "index.html"), "<!doctype html><title>Isle of Aegis</title>");
+
+    const { server, close } = await createMultiHostServer({
+      baseDomain: "d20.zoto.io",
+      landingDistDir: landingDir,
+      catalog: {
+        schemaVersion: 1,
+        baseDomain: "d20.zoto.io",
+        studioName: "Open Game Studio (D20)",
+        pluginVersion: "1.1.0",
+        games: [],
+      },
+      games: [
+        {
+          slug: "aegis-island",
+          title: "Isle of Aegis",
+          distDir: aegisDir,
+          hubModulePath: path.join(REPO_ROOT, "games/aegis-island/server/hub.mjs"),
+          wsPath: "/api/ws",
+        },
+      ],
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const shutdownPort = (server.address() as AddressInfo).port;
+
+    const ws = new WebSocket(`ws://127.0.0.1:${shutdownPort}/api/ws`, {
+      headers: { Host: "aegis-island.d20.zoto.io" },
+    });
+    await new Promise<void>((resolve, reject) => {
+      ws.on("open", () => {
+        ws.send(JSON.stringify({ t: "join", v: 1, room: "TEST2", name: "Scout", seed: 1977, pvp: false }));
+      });
+      ws.on("message", () => resolve());
+      ws.on("error", reject);
+    });
+
+    const started = Date.now();
+    await close();
+    expect(Date.now() - started).toBeLessThan(2000);
+    ws.terminate();
+    await rm(dir, { recursive: true, force: true });
+  });
+});
+
+describe("runtime manifest validation", () => {
+  it("accepts a staged runtime manifest and rejects traversal slugs", () => {
+    const catalog = {
+      schemaVersion: 1 as const,
+      baseDomain: "d20.zoto.io",
+      studioName: "Open Game Studio (D20)",
+      pluginVersion: "1.1.0",
+      games: [],
+    };
+    expect(
+      RuntimeManifestSchema.parse({
+        schemaVersion: 1,
+        baseDomain: "d20.zoto.io",
+        games: [{ slug: "aegis-island", title: "Isle of Aegis", wsPath: "/api/ws" }],
+        catalog,
+      }).games[0]?.slug,
+    ).toBe("aegis-island");
+
+    expect(() =>
+      RuntimeManifestSchema.parse({
+        schemaVersion: 1,
+        baseDomain: "d20.zoto.io",
+        games: [{ slug: "../etc", title: "Nope" }],
+        catalog,
+      }),
+    ).toThrow();
   });
 });
 

@@ -128,6 +128,7 @@ export async function createMultiHostServer(options: MultiHostServerOptions): Pr
   const catalogJson = JSON.stringify(options.catalog);
   const mediaFiles = options.mediaFiles ?? new Map<string, string>();
   const mediaRootDir = options.mediaRootDir ? path.resolve(options.mediaRootDir) : null;
+  const upgradedSockets = new Set<Duplex>();
 
   const handleRequest = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const method = req.method ?? "GET";
@@ -242,6 +243,8 @@ export async function createMultiHostServer(options: MultiHostServerOptions): Pr
   });
 
   server.on("upgrade", (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+    upgradedSockets.add(socket);
+    socket.on("close", () => upgradedSockets.delete(socket));
     const target = resolveHostTarget(readEffectiveHost(req, trustProxy), {
       baseDomain,
       slugs,
@@ -267,7 +270,18 @@ export async function createMultiHostServer(options: MultiHostServerOptions): Pr
 
   const close = (): Promise<void> =>
     new Promise((resolve, reject) => {
+      // Hub timers and WebSocketServers listen for "close" on their EventEmitter shims.
+      // Tear those down and drop upgraded sockets first: server.close() otherwise waits
+      // until every live multiplayer client disconnects.
+      for (const hub of hubsBySlug.values()) {
+        hub.target.emit("close");
+      }
+      for (const socket of upgradedSockets) {
+        socket.destroy();
+      }
+      upgradedSockets.clear();
       server.close((err) => (err ? reject(err) : resolve()));
+      server.closeAllConnections();
     });
 
   return { server, slugs: [...slugs], close };

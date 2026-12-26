@@ -62,7 +62,7 @@ Scored by the author from the frames in `qa/` and `media/`, on D20's 0 to 3 scal
 ## Known limits
 
 - No real graphics card has been measured. Resolution and smoothing drop by themselves when frames run long.
-- Astral and Canyon draw up to about 300 calls and a million triangles, near D20's desktop limits. Phones are out of scope.
+- The frames QA samples on each circuit peak at 253 draw calls and 680,000 triangles. Busier stretches of Astral and Canyon came to about 300 and a million in earlier measurements, near D20's desktop limits. Phones are out of scope.
 - The first download is about 2 MB compressed, mostly physics and Three.js. Trees add a 4 MB file on first use, and hand steering about 20 MB if turned on.
 - Nobody has listened to the music. It was checked by its score, its spectrum and its levels.
 - Handling, rivals and music levels were set by arithmetic and bots, and need human play.

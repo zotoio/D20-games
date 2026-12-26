@@ -119,22 +119,22 @@
       "name": "music plays and its spectrum reaches the world",
       "pass": true,
       "detail": [
-        0.55,
-        0.74,
-        0.82,
-        0.82,
+        0.64,
+        0.76,
+        0.67,
+        0.75,
         0.88,
-        0.86,
-        0.63,
-        0.59,
-        0.78,
-        0.43,
-        0.52,
-        0.55,
+        0.77,
         0.57,
-        0.51,
-        0.47,
-        0.57
+        0.54,
+        0.76,
+        0.63,
+        0.54,
+        0.7,
+        0.61,
+        0.44,
+        0.44,
+        0.44
       ]
     },
     {
@@ -143,9 +143,9 @@
       "detail": {
         "black": 0,
         "white": 0,
-        "mean": 0.396,
-        "spread": 0.205,
-        "colour": 0.187,
+        "mean": 0.395,
+        "spread": 0.203,
+        "colour": 0.189,
         "tier": 1
       }
     },
@@ -155,8 +155,8 @@
       "detail": {
         "black": 0,
         "white": 0.008,
-        "mean": 0.413,
-        "spread": 0.233,
+        "mean": 0.414,
+        "spread": 0.232,
         "colour": 0.168,
         "overdrive": 3.97
       }
@@ -179,9 +179,9 @@
       "detail": {
         "black": 0,
         "white": 0.008,
-        "mean": 0.409,
+        "mean": 0.403,
         "spread": 0.251,
-        "colour": 0.174,
+        "colour": 0.175,
         "overdrive": 3.97
       }
     },
@@ -192,7 +192,7 @@
         "black": 0,
         "white": 0,
         "mean": 0.39,
-        "spread": 0.19,
+        "spread": 0.189,
         "colour": 0.215,
         "tier": 1
       }
@@ -215,9 +215,9 @@
       "detail": {
         "black": 0,
         "white": 0.003,
-        "mean": 0.503,
-        "spread": 0.163,
-        "colour": 0.221,
+        "mean": 0.505,
+        "spread": 0.162,
+        "colour": 0.22,
         "tier": 1
       }
     },
@@ -227,9 +227,9 @@
       "detail": {
         "black": 0,
         "white": 0.002,
-        "mean": 0.483,
+        "mean": 0.486,
         "spread": 0.183,
-        "colour": 0.223,
+        "colour": 0.221,
         "overdrive": 3
       }
     },
@@ -241,7 +241,7 @@
         "white": 0.001,
         "mean": 0.439,
         "spread": 0.216,
-        "colour": 0.207,
+        "colour": 0.206,
         "tier": 1
       }
     },
@@ -253,7 +253,7 @@
         "white": 0.001,
         "mean": 0.444,
         "spread": 0.217,
-        "colour": 0.208,
+        "colour": 0.207,
         "overdrive": 3
       }
     },
@@ -285,11 +285,11 @@
       "name": "astral, full: a drift is neither black nor white",
       "pass": true,
       "detail": {
-        "black": 0.004,
+        "black": 0.003,
         "white": 0.003,
-        "mean": 0.344,
-        "spread": 0.229,
-        "colour": 0.199,
+        "mean": 0.35,
+        "spread": 0.23,
+        "colour": 0.2,
         "tier": 1
       }
     },
@@ -297,11 +297,11 @@
       "name": "astral, full: Overdrive is neither black nor white",
       "pass": true,
       "detail": {
-        "black": 0.007,
+        "black": 0.006,
         "white": 0.024,
-        "mean": 0.416,
+        "mean": 0.415,
         "spread": 0.281,
-        "colour": 0.179,
+        "colour": 0.178,
         "overdrive": 2.26
       }
     },
@@ -309,9 +309,9 @@
       "name": "astral, balanced: a drift is neither black nor white",
       "pass": true,
       "detail": {
-        "black": 0.056,
+        "black": 0.055,
         "white": 0.003,
-        "mean": 0.354,
+        "mean": 0.349,
         "spread": 0.244,
         "colour": 0.187,
         "tier": 1
@@ -321,8 +321,8 @@
       "name": "astral, balanced: Overdrive is neither black nor white",
       "pass": true,
       "detail": {
-        "black": 0.018,
-        "white": 0.013,
+        "black": 0.017,
+        "white": 0.014,
         "mean": 0.415,
         "spread": 0.283,
         "colour": 0.182,
@@ -345,9 +345,9 @@
       "name": "astral, low: Overdrive is neither black nor white",
       "pass": true,
       "detail": {
-        "black": 0.061,
+        "black": 0.06,
         "white": 0.006,
-        "mean": 0.371,
+        "mean": 0.37,
         "spread": 0.282,
         "colour": 0.188,
         "overdrive": 2.26
@@ -358,15 +358,15 @@
       "pass": true,
       "detail": {
         "middle": 0,
-        "edge": 58.4
+        "edge": 58.2
       }
     },
     {
       "name": "a beat hardly changes the brightness, and in Low Flash not at all",
       "pass": true,
       "detail": {
-        "full": 0.0579,
-        "balanced": 0.0364,
+        "full": 0.0582,
+        "balanced": 0.0365,
         "low": 0.0006
       }
     },
@@ -408,9 +408,9 @@
       "name": "a frame stays within its budget",
       "pass": true,
       "detail": {
-        "calls": 229,
-        "triangles": 551742,
-        "script ms a frame": 1.33
+        "script ms a frame": 1.27,
+        "calls": 253,
+        "triangles": 680032
       }
     },
     {
@@ -486,16 +486,16 @@
       "drift": {
         "black": 0,
         "white": 0,
-        "mean": 0.396,
-        "spread": 0.205,
-        "colour": 0.187,
+        "mean": 0.395,
+        "spread": 0.203,
+        "colour": 0.189,
         "tier": 1
       },
       "over": {
         "black": 0,
         "white": 0.008,
-        "mean": 0.413,
-        "spread": 0.233,
+        "mean": 0.414,
+        "spread": 0.232,
         "colour": 0.168,
         "overdrive": 3.97
       }
@@ -512,9 +512,9 @@
       "over": {
         "black": 0,
         "white": 0.008,
-        "mean": 0.409,
+        "mean": 0.403,
         "spread": 0.251,
-        "colour": 0.174,
+        "colour": 0.175,
         "overdrive": 3.97
       }
     },
@@ -523,7 +523,7 @@
         "black": 0,
         "white": 0,
         "mean": 0.39,
-        "spread": 0.19,
+        "spread": 0.189,
         "colour": 0.215,
         "tier": 1
       },
@@ -540,17 +540,17 @@
       "drift": {
         "black": 0,
         "white": 0.003,
-        "mean": 0.503,
-        "spread": 0.163,
-        "colour": 0.221,
+        "mean": 0.505,
+        "spread": 0.162,
+        "colour": 0.22,
         "tier": 1
       },
       "over": {
         "black": 0,
         "white": 0.002,
-        "mean": 0.483,
+        "mean": 0.486,
         "spread": 0.183,
-        "colour": 0.223,
+        "colour": 0.221,
         "overdrive": 3
       }
     },
@@ -560,7 +560,7 @@
         "white": 0.001,
         "mean": 0.439,
         "spread": 0.216,
-        "colour": 0.207,
+        "colour": 0.206,
         "tier": 1
       },
       "over": {
@@ -568,7 +568,7 @@
         "white": 0.001,
         "mean": 0.444,
         "spread": 0.217,
-        "colour": 0.208,
+        "colour": 0.207,
         "overdrive": 3
       }
     },
@@ -592,34 +592,34 @@
     },
     "astral/full": {
       "drift": {
-        "black": 0.004,
+        "black": 0.003,
         "white": 0.003,
-        "mean": 0.344,
-        "spread": 0.229,
-        "colour": 0.199,
+        "mean": 0.35,
+        "spread": 0.23,
+        "colour": 0.2,
         "tier": 1
       },
       "over": {
-        "black": 0.007,
+        "black": 0.006,
         "white": 0.024,
-        "mean": 0.416,
+        "mean": 0.415,
         "spread": 0.281,
-        "colour": 0.179,
+        "colour": 0.178,
         "overdrive": 2.26
       }
     },
     "astral/balanced": {
       "drift": {
-        "black": 0.056,
+        "black": 0.055,
         "white": 0.003,
-        "mean": 0.354,
+        "mean": 0.349,
         "spread": 0.244,
         "colour": 0.187,
         "tier": 1
       },
       "over": {
-        "black": 0.018,
-        "white": 0.013,
+        "black": 0.017,
+        "white": 0.014,
         "mean": 0.415,
         "spread": 0.283,
         "colour": 0.182,
@@ -636,9 +636,9 @@
         "tier": 1
       },
       "over": {
-        "black": 0.061,
+        "black": 0.06,
         "white": 0.006,
-        "mean": 0.371,
+        "mean": 0.37,
         "spread": 0.282,
         "colour": 0.188,
         "overdrive": 2.26
@@ -646,17 +646,17 @@
     }
   },
   "flash": {
-    "full": 0.0579,
-    "balanced": 0.0364,
+    "full": 0.0582,
+    "balanced": 0.0365,
     "low": 0.0006
   },
   "lens": {
     "middle": 0,
-    "edge": 58.4
+    "edge": 58.2
   },
   "cost": {
-    "calls": 229,
-    "triangles": 551742,
-    "script ms a frame": 1.33
+    "script ms a frame": 1.27,
+    "calls": 253,
+    "triangles": 680032
   }
 }

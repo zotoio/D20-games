@@ -150,6 +150,8 @@ async function film() {
   await roll(1.4);
   await page.keyboard.press("c");
   await roll(1.4);
+  await page.keyboard.press("c");
+  await roll(0.5);
   await cut("mirage", "full", 8.5);
   await roll(7);
   await cut("astral", "full", 11);

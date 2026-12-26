@@ -1,48 +1,293 @@
-// Plays the production build in a real browser. Run `pnpm build` first.
+// Plays the production build in a real browser and writes what it saw to artifacts/. Run `pnpm build` first.
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { chromium } from "playwright";
-import { preview } from "vite";
+import { hooks, launch, open, ready, serve } from "./lib.mjs";
 
-const root = path.resolve(import.meta.dirname, "..");
-const server = await preview({ root, preview: { host: "127.0.0.1", port: 0 } });
-const { CHROME_PATH } = process.env;
-const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"], ...(CHROME_PATH ? { executablePath: CHROME_PATH } : {}) });
-const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
-const errors = [];
-page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-page.on("pageerror", (e) => errors.push(String(e)));
+const out = path.resolve(import.meta.dirname, "../artifacts");
+mkdirSync(path.join(out, "qa"), { recursive: true });
+const CIRCUITS = ["canyon", "mirage", "astral"];
+const COMFORT = ["full", "balanced", "low"];
 
-let failed = 0;
-const check = (name, pass, detail) => {
-  console.log(`${pass ? "ok  " : "FAIL"} ${name}  ${JSON.stringify(detail)}`);
-  if (!pass) failed++;
+const checks = [];
+const check = (name, pass, detail = "") => {
+  checks.push({ name, pass: !!pass, detail });
+  console.log(`${pass ? "ok  " : "FAIL"} ${name}  ${typeof detail === "string" ? detail : JSON.stringify(detail)}`);
 };
+/** The hand model's runtime reports its start through console.error, and a reload drops what is still loading. */
+const real = (errors) => errors.filter((e) => !/^INFO: Created TensorFlow Lite XNNPACK delegate|ERR_ABORTED$/.test(e));
+const lit = (l) => l.black < 0.55 && l.white < 0.2 && l.mean > 0.06 && l.mean < 0.8 && l.spread > 0.06 && l.colour > 0.08;
 
-await page.goto(`${server.resolvedUrls.local[0]}?qa=1&seed=7`);
-await page.waitForFunction(() => window.__GAME_TEST_HOOKS__);
-const step = (seconds) =>
-  page.evaluate((s) => {
-    const h = window.__GAME_TEST_HOOKS__;
-    h.manual(true);
-    h.step(s);
-    return h.getDiagnostics();
-  }, seconds);
-const first = await step(0.1);
-check("draws", first.calls > 2, first);
-await page.keyboard.down("KeyD");
-await step(2);
-const moved = await page.evaluate(() => window.__GAME_TEST_HOOKS__.app.game.player.x);
-await page.keyboard.up("KeyD");
-check("steers", moved > 5, moved);
-const end = await step(62);
-check("ends", end.over && (await page.locator(".card").isVisible()), end);
-for (let i = 0; i < 3; i++) await page.keyboard.press("KeyR");
-const again = await step(0.1);
-const drawn = await page.evaluate(() => window.__GAME_TEST_HOOKS__.app.game.stage.beacons.length + 2);
-check("restarts without leaking", !again.over && again.geometries <= drawn, again);
-if (process.env.QA_SHOT) await page.screenshot({ path: process.env.QA_SHOT });
-check("console is clean", errors.length === 0, errors);
+const server = await serve();
+const browser = await launch(["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]);
+const errors = [];
+const abroad = [];
 
-await browser.close();
-await server.close();
+try {
+  const { page, errors: e1, abroad: a1, ctx } = await open(browser, `${server.base}/?qa=1`);
+  const see = (fn, arg) => hooks(page, fn, arg);
+  const state = () => see((h) => h.getDiagnostics());
+  const shot = (name) => page.screenshot({ path: path.join(out, "qa", `${name}.jpg`), type: "jpeg", quality: 82 });
+  const press = (name) => page.getByRole("button", { name, exact: true }).click();
+
+  // ---- First page ----
+  await see((h) => h.step(3));
+  await shot("title");
+  check("first page shows a race behind the menu", lit(await see((h) => h.look())) && (await page.locator("[data-page=title]").isVisible()));
+  check("camera is off until asked for", !(await state()).hand.on);
+  await press("Morpho");
+  check("a craft can be chosen", (await see((h) => h.app.ready.then(() => h.app.race.player.id))) === "morpho");
+  const seeded = await see((h) => h.app.world.track.points[40]);
+  await page.locator("#seed").fill("Lucy in the sky");
+  await page.locator("#seed").press("Enter");
+  await see((h) => h.app.ready);
+  const reseeded = await see((h) => [h.app.world.seed, h.app.world.track.points[40]]);
+  check("a word makes a road of its own", reseeded[0] !== 1968 && JSON.stringify(reseeded[1]) !== JSON.stringify(seeded), reseeded[0]);
+  await page.locator("#seed").fill("");
+  await page.locator("#seed").press("Enter");
+  await see((h) => h.app.ready);
+  await press("Halcyon");
+  await see((h) => h.app.ready);
+
+  // ---- Real keys ----
+  await press("Race");
+  await see((h) => h.step(1.5, false));
+  check("the lights hold everyone on the grid", (await state()).phase === "grid" && (await state()).speed < 3);
+  await page.keyboard.down("KeyW");
+  await see((h) => h.step(4.2, false));
+  const moving = await state();
+  check("W drives", moving.speed > 45, moving.speed);
+  const x0 = await see((h) => h.app.race.player.pose.x);
+  await page.keyboard.down("ArrowRight");
+  await page.keyboard.down("Space");
+  await see((h) => h.step(0.4));
+  const sideways = await state();
+  check("Space and a direction drift", sideways.drift.on, sideways.drift);
+  await page.keyboard.up("Space");
+  await page.keyboard.up("ArrowRight");
+  check("the arrow steers right", (await see((h) => h.app.race.player.pose.x)) > x0);
+  await see((h) => { h.app.race.player.gauge = 1; });
+  await page.keyboard.press("ShiftLeft");
+  await see((h) => h.step(0.5));
+  check("Shift spends the gauge on Overdrive", (await state()).overdrive > 0 && (await state()).gauge < 0.2);
+  const hud = await page.locator(".hud").innerText();
+  check("HUD shows place, lap, time, speed and tempo", /\d(st|nd|rd|th)/.test(hud.replace(/\s/g, "")) && /Lap 1\/3/.test(hud) && /\d:\d\d\.\d\d/.test(hud) && /km\/h/.test(hud) && /132 BPM/.test(hud), hud.replace(/\s+/g, " "));
+  const cameras = [];
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press("KeyC");
+    await see((h) => h.step(0.4));
+    cameras.push((await state()).camera);
+    if (cameras[i] !== "chase") await shot(`camera-${cameras[i]}`);
+  }
+  check("C goes round three cameras", new Set(cameras).size === 3 && cameras[2] === "chase", cameras);
+  await see((h) => h.app.race.player.body.setTranslation({ x: 8, y: 1, z: -h.app.race.player.s }, true));
+  await page.keyboard.press("KeyR");
+  await see((h) => h.step(0.05, false));
+  check("R puts the craft back on the road", Math.abs(await see((h) => h.app.race.player.pose.x)) < 1);
+  await page.keyboard.up("KeyW");
+
+  // ---- Pause and the Effects Lab ----
+  await page.keyboard.press("Escape");
+  const t0 = (await state()).time;
+  await see((h) => h.step(1, false));
+  check("Esc stops the race", (await state()).page === "pause" && (await state()).time === t0);
+  await press("Effects Lab");
+  const sliders = page.locator(".lab input[type=range]");
+  check("the Lab has a slider for every effect", (await sliders.count()) === Object.keys((await state()).levels).length, await sliders.count());
+  await page.getByLabel("Bloom").fill("0");
+  await page.getByLabel("Field of view").fill("90");
+  await see((h) => h.step(0.1));
+  const tuned = await state();
+  check("a slider acts at once", tuned.levels.bloom === 0 && tuned.levels.fov === 90);
+  await press("Low Flash");
+  const calm = await state();
+  check("Low Flash lowers what the sliders can reach", calm.comfort === "low" && calm.levels.kaleidoscope <= 0.15 && Number(await page.getByLabel("Kaleidoscope").getAttribute("max")) <= 0.15, calm.levels);
+  await press("Balanced");
+  await see((h) => h.step(0.6));
+  await shot("effects-lab");
+  await press("Close");
+  await page.keyboard.press("KeyM");
+  check("M mutes", await see((h) => h.app.settings.muted));
+  await page.keyboard.press("KeyM");
+  await press("How to drive");
+  check("help lists every key", (await page.locator(".help tbody tr").count()) === 11);
+  await press("Back");
+
+  // ---- Sound ----
+  await press("Go on");
+  const sound = { on: false, bands: new Array(16).fill(0) };
+  for (let i = 0; i < 20; i++) {
+    await page.waitForTimeout(80);
+    const now = await see((h) => { h.step(0.08, false); return { on: h.app.audio.running, bands: [...h.app.audio.listener.beat.bands] }; });
+    sound.on = now.on;
+    sound.bands = sound.bands.map((v, b) => Math.max(v, Math.round(now.bands[b] * 100) / 100));
+  }
+  check("music plays and its spectrum reaches the world", sound.on && Math.max(...sound.bands) > 0.1 && sound.bands.every((v) => v >= 0 && v <= 1), sound.bands);
+
+  // ---- Every circuit, every comfort preset, in a drift and in Overdrive ----
+  const pictures = {};
+  const most = { calls: 0, triangles: 0 };
+  for (const circuit of CIRCUITS) {
+    await see((h, c) => h.enter(c), circuit);
+    for (const comfort of COMFORT) {
+      await see((h, c) => { h.comfort(c); h.race(true); h.until((a) => a.race.player.drift.on && a.race.player.drift.tier >= 1, 40); }, comfort);
+      const drift = await see((h) => ({ ...h.look(), tier: h.getDiagnostics().drift.tier }));
+      await shot(`${circuit}-${comfort}-drift`);
+      await see((h) => { h.app.race.player.gauge = 1; h.until((a) => a.race.player.overdrive > 0 && a.race.player.overdriveFull - a.race.player.overdrive > 1, 30); });
+      const over = await see((h) => ({ ...h.look(), overdrive: h.getDiagnostics().overdrive }));
+      await shot(`${circuit}-${comfort}-overdrive`);
+      const drawn = await state();
+      for (const k of ["calls", "triangles"]) most[k] = Math.max(most[k], drawn[k]);
+      pictures[`${circuit}/${comfort}`] = { drift, over };
+      check(`${circuit}, ${comfort}: a drift is neither black nor white`, lit(drift) && drift.tier > 0, drift);
+      check(`${circuit}, ${comfort}: Overdrive is neither black nor white`, lit(over) && over.overdrive > 0, over);
+      await see((h) => h.app.leave());
+    }
+  }
+
+  // ---- What the lens may and may not do ----
+  const lens = await see((h) => {
+    const gl = h.app.stage.renderer.getContext();
+    h.comfort("full");
+    h.race(true);
+    h.step(6, false);
+    h.step(0.1);
+    const grab = () => {
+      h.app.view.frame(1, 0, { pulse: 0, bass: 0.5, mid: 0.5, high: 0.5, bands: new Float32Array(16).fill(0.5) }, h.app.settings);
+      const [w, k] = [gl.drawingBufferWidth, gl.drawingBufferHeight];
+      const px = new Uint8Array(w * k * 4);
+      gl.readPixels(0, 0, w, k, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      return { px, w, k };
+    };
+    const set = (v) => { for (const id of ["kaleidoscope", "aberration", "vignette"]) h.app.setLevel(id, v); };
+    set(0);
+    const a = grab();
+    set(1);
+    const b = grab();
+    const c = h.app.stage.centre;
+    let [mid, edge, nm, ne] = [0, 0, 0, 0];
+    for (let y = 0; y < a.k; y += 3)
+      for (let x = 0; x < a.w; x += 3) {
+        const i = (y * a.w + x) * 4;
+        const d = Math.abs(a.px[i] - b.px[i]) + Math.abs(a.px[i + 1] - b.px[i + 1]) + Math.abs(a.px[i + 2] - b.px[i + 2]);
+        const r = Math.hypot((x / a.w - c.x) * (a.w / a.k), y / a.k - c.y);
+        if (r < 0.2) { mid += d; nm++; }
+        else if (r > 0.75) { edge += d; ne++; }
+      }
+    h.comfort("balanced");
+    return { middle: Math.round((mid / nm) * 10) / 10, edge: Math.round((edge / ne) * 10) / 10 };
+  });
+  check("the lens bends the rim and leaves the sightline alone", lens.middle < 3 && lens.edge > lens.middle * 6, lens);
+
+  /** How far a beat swings the mean relative luminance, with the picture otherwise still. WCAG calls 0.1 a flash. */
+  const flicker = (comfort) =>
+    see((h, c) => {
+      h.comfort(c);
+      const { app } = h;
+      const { view, stage } = app;
+      const gl = stage.renderer.getContext();
+      const seen = [];
+      for (let i = 0; i < 8; i++) {
+        const pulse = i % 4 === 0 ? 1 : 0;
+        const beat = { pulse, bass: pulse, mid: pulse, high: pulse, bands: new Float32Array(16).fill(pulse) };
+        view.frame(1, 1 / 60, beat, app.settings);
+        const [w, k] = [gl.drawingBufferWidth, gl.drawingBufferHeight];
+        const px = new Uint8Array(w * k * 4);
+        gl.readPixels(0, 0, w, k, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        let sum = 0;
+        const lin = (v) => (v / 255) ** 2.2;
+        for (let j = 0; j < px.length; j += 4 * 13) sum += lin(px[j]) * 0.2126 + lin(px[j + 1]) * 0.7152 + lin(px[j + 2]) * 0.0722;
+        seen.push(sum / (px.length / 52));
+      }
+      return Math.round((Math.max(...seen.slice(1)) - Math.min(...seen.slice(1))) * 10000) / 10000;
+    }, comfort);
+  const flash = { full: await flicker("full"), balanced: await flicker("balanced"), low: await flicker("low") };
+  check("a beat hardly changes the brightness, and in Low Flash not at all", flash.full < 0.1 && flash.balanced < flash.full && flash.low < 0.005, flash);
+  await see((h) => { h.comfort("balanced"); h.app.leave(); });
+
+  // ---- The graphics card's memory ----
+  const count = () => see((h) => { h.step(0.5, false); h.step(0.1); const d = h.getDiagnostics(); return { circuit: d.circuit, geometries: d.geometries, textures: d.textures, programs: d.programs }; });
+  const tour = async () => {
+    const seen = [];
+    for (const c of CIRCUITS) {
+      await see((h, id) => h.enter(id), c);
+      seen.push(await count());
+    }
+    return seen;
+  };
+  await tour();
+  const [one, two] = [await tour(), await tour()];
+  check("changing circuits gives all memory back", JSON.stringify(one) === JSON.stringify(two), two);
+  const races = [];
+  for (let i = 0; i < 4; i++) {
+    await see((h) => h.race(true));
+    races.push(await count());
+  }
+  check("starting again gives all memory back", JSON.stringify(races[1]) === JSON.stringify(races[3]), races[3]);
+  const cost = await see((h) => { const t = performance.now(); h.step(3, false); return { "script ms a frame": Math.round((performance.now() - t) / 1.8) / 100 }; });
+  Object.assign(cost, most);
+  check("a frame stays within its budget", cost.calls < 420 && cost.triangles < 1_400_000 && cost["script ms a frame"] < 8, cost);
+
+  // ---- To the flag, and back tomorrow ----
+  await see((h) => h.app.leave());
+  await see((h) => h.enter("canyon"));
+  await see((h) => { h.race(false); h.app.race.autopilot = true; h.until((a) => a.race.player.lap >= 1, 90); h.app.race.autopilot = false; h.app.race.sys.standings.best.time = 25.5; });
+  const kept = await see((h) => { h.app.race.autopilot = true; const done = h.until((a) => a.page === "results", 160); h.step(0.2); return { done, laps: h.app.race.player.laps.length }; });
+  await shot("results");
+  check("three laps end on the results", kept.done && kept.laps === 3 && (await page.locator(".results li").count()) === 7, kept);
+  // A lap that the computer drove is not a record, so one is written by a player's own key presses being stood in for.
+  await see((h) => {
+    const { race } = h.app;
+    race.autopilot = false;
+    race.sys.standings.best = { time: 30.25, path: Array.from({ length: 1200 }, (_, i) => (i % 4 ? 0.5 : i * 2)) };
+    race.bus.emit("lap", { craft: race.player, lap: 3, time: 30.25, best: true });
+  });
+  await page.reload();
+  await ready(page);
+  check("the best lap is there after a reload", /Best lap 0:30\.25/.test(await page.locator(".facts").innerText()), await page.locator(".facts").innerText());
+  await press("Race");
+  await see((h) => { h.app.race.autopilot = true; h.step(9); });
+  check("its ghost joins the race", await see((h) => h.app.race.ghost !== null && h.app.view.ghost.model.object.visible));
+  await page.evaluate(() => { localStorage.setItem("prism-overdrive/settings", '{"comfort":"<img src=x onerror=alert(1)>"}'); localStorage.setItem("prism-overdrive/laps", "[{}]"); });
+  await page.reload();
+  await ready(page);
+  check("broken storage is thrown away", (await state()).comfort === "balanced" && /No lap here yet/.test(await page.locator(".facts").innerText()));
+
+  // ---- Hand steering, with a camera that shows a test card ----
+  await press("Steer with your hand");
+  await page.waitForFunction(() => !window.__GAME_TEST_HOOKS__.app.hand.busy, null, { timeout: 60_000 });
+  const camera = (await state()).hand;
+  check("hand steering starts on its own model", camera.on && !camera.trouble, camera);
+  await see((h) => { h.race(false); h.step(3.4, false); h.step(2.5, false); });
+  check("the race waits when no hand is seen", (await state()).page === "pause" && /out of sight/.test(await page.locator(".pause").innerText()));
+  await press("Leave the race");
+  await press("Stop hand steering");
+  check("the camera is let go", await see((h) => !h.app.hands.on && !h.app.hands.stream));
+  errors.push(...real(e1));
+  abroad.push(...a1);
+  await ctx.close();
+
+  // ---- Someone without a camera, who asked for less motion, on a small screen ----
+  const bare = await launch();
+  const small = await open(bare, `${server.base}/?qa=1`, { width: 390, height: 780, reducedMotion: "reduce" });
+  check("less motion starts on Low Flash", (await hooks(small.page, (h) => h.getDiagnostics())).comfort === "low");
+  await small.page.getByRole("button", { name: "Steer with your hand" }).click();
+  await small.page.waitForFunction(() => !window.__GAME_TEST_HOOKS__.app.hand.busy, null, { timeout: 60_000 });
+  check("no camera is explained and harms nothing", /No camera|not allowed|could not/.test(await small.page.locator(".camera").innerText()), await small.page.locator(".camera span").innerText());
+  check("the first page fits a phone", await small.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await small.page.getByRole("button", { name: "Race", exact: true }).click();
+  await hooks(small.page, (h) => h.step(5));
+  await small.page.screenshot({ path: path.join(out, "qa", "phone.jpg"), type: "jpeg", quality: 82 });
+  errors.push(...real(small.errors));
+  abroad.push(...small.abroad);
+  await bare.close();
+
+  check("the console is clean", errors.length === 0, errors);
+  check("nothing was asked of any other machine", abroad.length === 0, abroad);
+  writeFileSync(path.join(out, "evidence.json"), `${JSON.stringify({ checks, pictures, flash, lens, cost }, null, 2)}\n`);
+} finally {
+  await browser.close();
+  server.stop();
+}
+const failed = checks.filter((c) => !c.pass).length;
+console.log(failed ? `${failed} of ${checks.length} checks failed` : `all ${checks.length} checks passed`);
 process.exit(failed ? 1 : 0);

@@ -100,10 +100,16 @@ export class Music {
     this.crunch.wet.rampTo(mood.overdrive ? 0.95 : 0.35 + mood.speed * 0.3, 0.2);
   }
 
-  private play(s: Step, time: number): void {
-    // After a long pause the clock hands over the steps it missed all at once. One of them is enough.
+  private play(s: Step, due: number): void {
+    // After a long pause the clock hands over the steps it missed all at once. One of them is enough, and it sounds now.
+    const time = Math.max(due, Tone.immediate() + 0.005);
     if (time <= this.latest) return;
-    this.latest = time;
+    this.sound(s, time);
+    // The clock runs on while this works, and a voice that is late starts at the clock's time instead.
+    this.latest = Math.max(time, Tone.immediate());
+  }
+
+  private sound(s: Step, time: number): void {
     const { mood } = this;
     const beat = 60 / Tone.getTransport().bpm.value;
     if (s.kick) {

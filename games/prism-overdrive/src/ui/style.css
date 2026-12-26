@@ -70,6 +70,8 @@ input[type="range"]::-moz-range-thumb { border: 0; width: 12px; height: 24px; bo
 .stats dd { height: 6px; margin-top: 3px; background: #f4ecd82e; border-radius: 3px; overflow: hidden; }
 .stats i { display: block; height: 100%; background: var(--contour); }
 .go { display: flex; gap: 8px; align-items: center; }
+/* Stays in reach on a short window, where the rest of the page scrolls under it. */
+.title .go { position: sticky; bottom: 0; z-index: 1; margin: 0 -12px; padding: 7px 12px; background: #0d0a14; border-radius: 8px 8px 0 0; }
 .go .main { flex: 1; }
 .comfort { display: grid; gap: 6px; }
 .preset p { margin-top: 6px; color: var(--dim); font-size: 16px; }

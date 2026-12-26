@@ -2,6 +2,7 @@
 
 ```
 packages/core      seeded random numbers, noise, fixed timestep, content tables, typed events
+packages/audio     turns play into music: seeded tracks, engine parts, tuned actions, a live looper, build and drop
 packages/testkit   reads a source tree's imports, so tests can check its layers and find loops
 games/<slug>       one game each, complete in itself
 templates/game     what `pnpm new-game` copies

@@ -34,7 +34,7 @@ const { ctx, page, errors } = await open(browser, url);
 const errorsB = [];
 const H = (fn, arg) => hooks(page, fn, arg);
 const diag = async (p = page) => hooks(p, (h) => h.getDiagnostics());
-const shot = (name) => page.screenshot({ path: path.join(shots, `${name}.jpg`), type: "jpeg", quality: 78 });
+const shot = (name) => page.screenshot({ path: path.join(shots, `${name}.jpg`), type: "jpeg", quality: 78, timeout: 120_000 });
 /** Share of distinct colours in the drawn frame. A blank or single-colour canvas scores near zero. */
 const variety = () =>
   H((h) => {

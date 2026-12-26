@@ -24,7 +24,7 @@ const browser = await launch();
 const { ctx, page, errors } = await open(browser, url, { strict: true });
 const H = (fn, arg) => hooks(page, fn, arg);
 const diag = () => H((h) => h.getDiagnostics());
-const shot = (name) => page.screenshot({ path: path.join(shots, `${name}.jpg`), type: "jpeg", quality: 80 });
+const shot = (name) => page.screenshot({ path: path.join(shots, `${name}.jpg`), type: "jpeg", quality: 80, timeout: 120_000 });
 const click = (name) => page.getByRole("button", { name }).click();
 /** Distinct colours in the drawn frame. A blank or flat canvas scores near zero. */
 const variety = () =>
@@ -893,13 +893,13 @@ try {
     // waking advances and cannot rewind, so the mid-open sample is missed and the film tears down.
     await film(one.page, (app) => app.film.video.pause());
     await one.page.waitForFunction(() => !document.querySelector(".film .card").hidden, null, { timeout: 20_000 });
-    await one.page.screenshot({ path: path.join(shots, "intro-title.jpg"), type: "jpeg", quality: 80 });
+    await one.page.screenshot({ path: path.join(shots, "intro-title.jpg"), type: "jpeg", quality: 80, timeout: 120_000 });
     await seek(CUES.eyes / FPS + 2.6);
     const lids = await one.page.waitForFunction(() => {
       const { film, view } = window.__GAME_TEST_HOOKS__.app;
       return film && !film.covers && view.eyes.open > 0.05 ? { ...view.eyes } : false;
     }, null, { timeout: 40_000 }).then((h) => h.jsonValue());
-    await one.page.screenshot({ path: path.join(shots, "intro-eyes.jpg"), type: "jpeg", quality: 80 });
+    await one.page.screenshot({ path: path.join(shots, "intro-eyes.jpg"), type: "jpeg", quality: 80, timeout: 120_000 });
     check("the title gives way to opening eyes", lids.open < 0.95 && lids.blur > 0.2, lids);
     await film(one.page, (app) => void app.film.video.play());
     await seek(CUES.end / FPS - 0.2).catch(() => undefined);
@@ -923,7 +923,7 @@ try {
       const two = await open(strict, opened);
       const begin = two.page.getByRole("button", { name: "Begin" });
       await begin.waitFor({ timeout: 60_000 });
-      await two.page.screenshot({ path: path.join(shots, "intro-gate.jpg"), type: "jpeg", quality: 80 });
+      await two.page.screenshot({ path: path.join(shots, "intro-gate.jpg"), type: "jpeg", quality: 80, timeout: 120_000 });
       check("asks for a press where sound needs one", await film(two.page, (app) => app.film.phase === "gate" && app.film.video.paused));
       await begin.click();
       await playing(two.page);

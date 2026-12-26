@@ -202,11 +202,19 @@ try {
       for (const [part, time] of [["day", 0.5], ["night", 0.95]]) {
         h.settings({ creatures: 0 });
         g.sys.fauna.wildlife.list.length = 0;
-        h.setState({ ...s, time, god: true });
+        // Stand inside a cave room when testing caves so cave/caveAir habitats can settle.
+        const room = n === "caves" ? g.stage.world.caveNodes.find((q) => q.r > 5 && Math.hypot(q.x - s.x, q.z - s.z) < 140) : null;
+        const at = room ? { x: room.x, y: room.floor + 1.4, z: room.z, yaw: s.yaw } : s;
+        h.setState({ ...at, time, god: true });
         h.step(0.5, false);
         h.settings({ creatures: 1.5 });
-        // Caves need longer: ground and cave habitats compete, and cave room picks are sparse.
-        h.step(n === "caves" ? 40 : 20, false);
+        if (n === "caves") {
+          // Roam between rooms: a 150 m move unlocks a burst of spawn tries.
+          for (const q of g.stage.world.caveNodes.filter((c) => c.r > 4).slice(0, 6)) {
+            h.setState({ x: q.x, y: q.floor + 1.4, z: q.z, time, god: true });
+            h.step(4, false);
+          }
+        } else h.step(20, false);
         found[part] = [...new Set(h.creatures().map((c) => c.species))].filter((id) => own.has(id));
       }
       h.settings({ creatures: 0, temper: "tame", wariness: 0 });

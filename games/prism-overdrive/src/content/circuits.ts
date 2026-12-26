@@ -11,6 +11,10 @@ export interface CircuitDef {
   scale: readonly number[];
   /** Chord roots, in scale steps, one bar each. */
   chords: readonly number[];
+  /** The arpeggio: which note of the chord each sixteenth plays, or -1 for a rest. */
+  arp: readonly number[];
+  /** Drums when nothing special is happening. */
+  groove: "four" | "broken";
   shape: {
     /** `loop` bends a circle, `knot` weaves over and under itself. */
     kind: "loop" | "knot";
@@ -53,6 +57,8 @@ const ROWS = {
     root: 33,
     scale: [0, 2, 3, 5, 7, 8, 10],
     chords: [0, 5, 3, 4],
+    arp: [0, -1, 1, 2, -1, 3, 2, -1],
+    groove: "four",
     shape: { kind: "loop", points: 15, radius: 430, wander: 0.34, low: 14, high: 58, hills: 3, halfWidth: 11.5, corkscrews: 0, bank: 0.62 },
     ground: "canyon",
     water: null,
@@ -79,6 +85,8 @@ const ROWS = {
     root: 36,
     scale: [0, 2, 4, 5, 7, 9, 11],
     chords: [0, 3, 5, 4],
+    arp: [3, 2, 1, 0, 2, 1, 0, -1],
+    groove: "four",
     shape: { kind: "loop", points: 13, radius: 455, wander: 0.4, low: 5, high: 27, hills: 4, halfWidth: 12.5, corkscrews: 0, bank: 0.5 },
     ground: "atoll",
     water: 0,
@@ -105,6 +113,8 @@ const ROWS = {
     root: 31,
     scale: [0, 1, 3, 5, 7, 8, 10],
     chords: [0, 1, 5, 3],
+    arp: [0, 2, 3, 1, 3, 2],
+    groove: "broken",
     shape: { kind: "knot", points: 21, radius: 370, wander: 0.12, low: 0, high: 150, hills: 3, halfWidth: 11, corkscrews: 2, bank: 0.7 },
     ground: "void",
     water: null,

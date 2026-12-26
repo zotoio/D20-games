@@ -6,6 +6,7 @@ Playable browser games in one pnpm workspace, built to the conventions of [zotoi
 | --- | --- | --- |
 | **Isle of Aegis** (flagship) | `games/aegis-island` | Open-world sci-fi FPS on a procedural volcanic island, solo or online |
 | **Helios Drift** | `games/helios-drift` | Space sim with four walkable ships and eight worlds, and no faster-than-light travel |
+| **Prism Overdrive** | `games/prism-overdrive` | Psychedelic hover racer in which the road, the lens and the music answer to how you drive |
 
 ![The Citadel District on High](games/aegis-island/artifacts/media/city.jpg)
 
@@ -145,6 +146,27 @@ You start strapped into a small ship over an ice moon. Scan it from orbit, land 
 
 [Its own page](games/helios-drift/ARCHITECTURE.md) says where things go and how to add to them.
 
+## Prism Overdrive
+
+![Through a warp ring on Chromatic Canyon](games/prism-overdrive/artifacts/media/canyon-warp.png)
+
+```bash
+pnpm --filter prism-overdrive dev      # http://127.0.0.1:5204
+pnpm --filter prism-overdrive build && pnpm --filter prism-overdrive qa
+```
+
+Three circuits that grow from a seed, four craft and six rivals. Hold a drift to charge it, let go to boost, and spend the gauge on Prism Overdrive. It has bright moving colour: it starts on a balanced setting, and Low Flash takes out everything that pulses.
+
+| Keys | Action |
+| --- | --- |
+| W S, A D or the arrows | Accelerate and brake, steer. Pitch and roll in the air |
+| Space | Drift, let go to boost |
+| Shift | Prism Overdrive |
+| C, R, M | Camera, back to the road, mute |
+| L, Esc or P | Effects Lab, pause |
+
+It also takes a gamepad, or a hand in front of the camera if you turn that on. [Its own page](games/prism-overdrive/README.md) has the rest, with the list of techniques it uses from D20.
+
 ## Third-party work
 
-Three.js and [EZ-Tree](https://github.com/dgreenheck/ez-tree) (MIT, including its bark and leaf textures), Zod, ws, Barlow Condensed, IBM Plex Mono, Saira Semi Condensed and Martian Mono (SIL OFL). All other textures, models, music and sound are generated in code.
+Three.js and [EZ-Tree](https://github.com/dgreenheck/ez-tree) (MIT, including its bark and leaf textures), Zod, ws, Barlow Condensed, IBM Plex Mono, Saira Semi Condensed, Martian Mono and Unbounded (SIL OFL). Prism Overdrive also uses postprocessing (Zlib), three.quarks, Yuka and Tone.js (MIT), and Rapier and MediaPipe with its hand model (Apache 2.0). All other textures, models, music and sound are generated in code.

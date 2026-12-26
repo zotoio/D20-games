@@ -889,10 +889,11 @@ try {
       video.currentTime = t;
     }), t);
     await seek(CUES.title / FPS + 0.6);
+    // Freeze before any slow software-rendered shot: if the film keeps playing past the eyes cue,
+    // waking advances and cannot rewind, so the mid-open sample is missed and the film tears down.
+    await film(one.page, (app) => app.film.video.pause());
     await one.page.waitForFunction(() => !document.querySelector(".film .card").hidden, null, { timeout: 20_000 });
     await one.page.screenshot({ path: path.join(shots, "intro-title.jpg"), type: "jpeg", quality: 80 });
-    // Held there, because a software renderer can take longer over one picture than the eyes take to open.
-    await film(one.page, (app) => app.film.video.pause());
     await seek(CUES.eyes / FPS + 2.6);
     const lids = await one.page.waitForFunction(() => {
       const { film, view } = window.__GAME_TEST_HOOKS__.app;

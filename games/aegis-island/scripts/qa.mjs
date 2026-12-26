@@ -205,7 +205,8 @@ try {
         h.setState({ ...s, time, god: true });
         h.step(0.5, false);
         h.settings({ creatures: 1.5 });
-        h.step(20, false);
+        // Caves need longer: ground and cave habitats compete, and cave room picks are sparse.
+        h.step(n === "caves" ? 40 : 20, false);
         found[part] = [...new Set(h.creatures().map((c) => c.species))].filter((id) => own.has(id));
       }
       h.settings({ creatures: 0, temper: "tame", wariness: 0 });

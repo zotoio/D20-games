@@ -54,17 +54,17 @@ vec3 skyBase(vec3 d) {
   float air = 1. / (up + .13 * exp(-up * 6.) + .06);
   float thin = exp(-.17 * air);
   float rayleigh = .75 * (1. + mu * mu);
-  vec3 c = mix(HORIZON, ZENITH, pow(thin / .85, 1.35));
+  vec3 c = mix(HORIZON, ZENITH, pow(max(1e-4, thin / .85), 1.35));
   c *= mix(1., rayleigh, .35);
   // Mie: haze throws light forwards, round the sun.
   float g = .78;
-  float mie = (1. - g * g) / pow(1. + g * g - 2. * g * mu, 1.5) * .055;
+  float mie = (1. - g * g) / pow(max(1e-4, 1. + g * g - 2. * g * mu), 1.5) * .055;
   c += SUNLIGHT * mie * mix(clamp(air * .28, .3, 1.5), .55, uSpace);
   return max(c, 0.);
 }`;
 
 export const HAZE = /* glsl */ `
 vec3 hazed(vec3 c, vec3 dir, float dist) {
-  float k = 1. - exp(-pow(dist * uHaze, 1.5));
+  float k = 1. - exp(-pow(max(0., dist * uHaze), 1.5));
   return mix(c, skyBase(dir), k);
 }`;

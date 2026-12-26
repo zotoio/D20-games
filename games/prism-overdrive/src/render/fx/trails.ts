@@ -61,9 +61,10 @@ void main() {
           fragment: /* glsl */ `
 uniform float uLevel; varying vec4 vC; varying float vX, vAge;
 void main() {
+  if (vAge >= .999 || vC.a <= .001) discard;
   float x = abs(vX);
   float core = smoothstep(.3, .0, x), body = smoothstep(1., .1, x);
-  float fade = pow(1. - vAge, 1.7);
+  float fade = pow(max(1e-4, 1. - vAge), 1.7);
   vec3 c = vC.rgb * (body * .5 + core * 1.5) + film(1. - x * .7, 280. + vAge * 420.) * body * .28 * dot(vC.rgb, vec3(.33));
   gl_FragColor = vec4(c * fade * vC.a * uLevel, 1.);
 }`,

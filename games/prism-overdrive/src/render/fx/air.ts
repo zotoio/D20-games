@@ -152,18 +152,19 @@ export class Shocks implements Part {
 attribute vec2 aStart; attribute vec3 aTint; varying vec2 vAt; varying float vK; varying vec3 vC;
 void main() {
   vK = clamp((uTime - aStart.x) / .7, 0., 1.);
-  float size = aStart.y * (1. - pow(1. - vK, 3.)) * step(vK, .999);
+  float size = aStart.y * (1. - pow(max(1e-4, 1. - vK), 3.)) * step(vK, .999);
   vAt = position.xy; vC = aTint;
   gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position.xy * size, 0., 1.);
 }`,
             fragment: /* glsl */ `
 uniform float uStrength; varying vec2 vAt; varying float vK; varying vec3 vC;
 void main() {
+  if (vK >= .999) discard;
   float r = length(vAt);
   float w = .02 + .13 * (1. - vK);
   float ring = smoothstep(w, 0., abs(r - .85));
   vec3 split = vec3(smoothstep(w, 0., abs(r - .88)), ring, smoothstep(w, 0., abs(r - .82)));
-  gl_FragColor = vec4(mix(vC * ring, split * .7, .4) * pow(1. - vK, 1.5) * 1.35 * uStrength, 1.);
+  gl_FragColor = vec4(mix(vC * ring, split * .7, .4) * pow(max(1e-4, 1. - vK), 1.5) * 1.35 * uStrength, 1.);
 }`,
           }),
         ),

@@ -153,8 +153,8 @@ export class CraftModel {
         depthWrite: false,
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
-        vertex: "varying float vK; varying vec3 vN, vE; uniform float uHeat; void main() { vK = position.z; float reach = .5 + 3.6 * uHeat; vec3 p = position; p.xy *= 1. + .12 * sin(vK * 26. - uTime * 60.) * uHeat; p.z *= reach; vec4 e = modelViewMatrix * vec4(p, 1.); vE = normalize(-e.xyz); vN = normalize(normalMatrix * vec3(normal.xy, 0.)); gl_Position = projectionMatrix * e; }",
-        fragment: "varying float vK; varying vec3 vN, vE; uniform vec3 uGlow, uCharge; uniform float uHeat; void main() { float body = pow(abs(dot(vN, vE)), 1.6); float shock = .65 + .6 * pow(.5 + .5 * cos(vK * 34. - uTime * 8.), 4.); vec3 c = mix(vec3(1.), uGlow + uCharge, smoothstep(.0, .35, vK)); gl_FragColor = vec4(c * body * shock * pow(1. - vK, 1.4) * (.25 + 1.3 * uHeat), 1.); }",
+        vertex: "varying float vK; varying vec3 vN, vE; uniform float uHeat; void main() { vK = position.z; float reach = .5 + 3.6 * uHeat; vec3 p = position; p.xy *= 1. + .12 * sin(vK * 26. - uTime * 60.) * uHeat; p.z *= reach; vec4 e = modelViewMatrix * vec4(p, 1.); vE = normalize(-e.xyz + vec3(0., 0., 1e-5)); vec3 rn = normalMatrix * vec3(normal.xy, 0.); vN = rn / max(length(rn), 1e-4); gl_Position = projectionMatrix * e; }",
+        fragment: "varying float vK; varying vec3 vN, vE; uniform vec3 uGlow, uCharge; uniform float uHeat; void main() { if (vK >= .999) discard; float body = pow(max(1e-4, abs(dot(vN, vE))), 1.6); float shock = .65 + .6 * pow(.5 + .5 * cos(vK * 34. - uTime * 8.), 4.); vec3 c = mix(vec3(1.), uGlow + uCharge, smoothstep(.0, .35, vK)); gl_FragColor = vec4(c * body * shock * pow(max(1e-4, 1. - vK), 1.4) * (.25 + 1.3 * uHeat), 1.); }",
       }),
     );
 

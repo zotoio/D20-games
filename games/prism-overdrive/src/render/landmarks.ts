@@ -277,7 +277,7 @@ void main() {
   float fine = noise2(vec2(x * 210. + vAt.z * 9., uTime * .35)) * .6 + noise2(vec2(x * 60., uTime * .22 + vAt.z)) * .6;
   float band = bandAt(floor(x * 16.));
   float tall = .4 + .3 * fine + .45 * band;
-  float body = smoothstep(0., .05, y) * pow(max(0., 1. - y / tall), 1.6);
+  float body = smoothstep(0., .05, y) * pow(max(1e-4, 1. - y / tall), 1.6) * step(y, tall);
   float ends = smoothstep(0., .18, x) * smoothstep(1., .82, x);
   vec3 c = mix(FLORA, ACCENT, smoothstep(.05, .75, y / tall + .2 * sin(x * 9. + vAt.z)));
   c = mix(c, CONTOUR, smoothstep(.12, .0, y) * .7);

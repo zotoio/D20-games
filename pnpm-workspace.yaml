@@ -1,5 +1,6 @@
 packages:
   - "packages/*"
+  - "apps/*"
   - "games/*"
 
 # One version of each dependency for every workspace, which asks for it as "catalog:".

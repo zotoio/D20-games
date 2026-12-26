@@ -485,11 +485,9 @@ try {
   const join = async (p, name) => {
     await p.bringToFront();
     await hooks(p, (h) => h.manual(true));
-    await hooks(p, (h, n) => {
-      h.app.multiplayer({ name: n, room: "QA77", seed: h.app.stage.world.seed, pvp: true, chaos: false });
-    }, name);
-    await p.waitForTimeout(400);
-    await waitScreen(p, null);
+    // Await the join: HD world rebuild under SwiftShader can take several minutes.
+    await hooks(p, (h, n) => h.app.multiplayer({ name: n, room: "QA77", seed: h.app.stage.world.seed, pvp: true, chaos: false }), name);
+    await waitScreen(p, null, 600_000);
     await hooks(p, (h) => h.step(0.1));
   };
   await join(page, "Ada");

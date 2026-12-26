@@ -36,15 +36,23 @@ export function lump(r: number, o: Lump): THREE.BufferGeometry {
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i).normalize();
     const { x, y, z } = v;
-    let h = 1 + o.rough * (field(x, y, z, 1.3) * 1.1 + field(x, y, z, 3.1) * 0.5 + field(x, y, z, 8) * 0.2);
-    // Flat breaks, where a piece has come away.
+    const f1 = field(x, y, z, 1.35);
+    const f2 = field(x, y, z, 3.2);
+    const f3 = field(x, y, z, 7.6);
+    // Blend ridged crests with broad fractures so asteroids and boulders read like real broken rock.
+    const ridge = (0.5 - Math.abs(f2)) * 0.65;
+    let h = 1 + o.rough * (f1 * 1.02 + f2 * 0.42 + ridge * 0.35 + f3 * 0.24);
+    // Flat cleavage planes, where a slab has sheared away.
     for (const c of cuts) {
       const d = (x * c.x + y * c.y + z * c.z) * h;
-      if (d > c.w) h *= 1 - (1 - c.w / d) * 0.85;
+      if (d > c.w) h *= 1 - (1 - c.w / d) * 0.88;
     }
     for (const p of pits) {
       const a = Math.acos(Math.min(1, v.dot(p.d))) / p.r;
-      if (a < 1.5) h += p.r * (a < 1 ? -0.42 * (1 - a * a) + 0.09 * a * a : 0.09 * (1 - (a - 1) / 0.5));
+      if (a < 1.55) {
+        const bowl = a < 1 ? -0.46 * (1 - a * a) ** 1.15 + 0.13 * a * a * a : 0.13 * (1 - (a - 1) / 0.55) ** 1.4;
+        h += p.r * bowl;
+      }
     }
     pos.setXYZ(i, x * h * r, y * h * r, z * h * r);
   }

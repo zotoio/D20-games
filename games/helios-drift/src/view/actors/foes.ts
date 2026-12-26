@@ -58,12 +58,12 @@ export class Foes {
       const b = this.body(f);
       const { rig } = b;
       rig.group.position.copy(f.pos);
-      if (!rig.head) {
+      if (!rig.head && rig.legs.length === 0) {
         rig.group.quaternion.copy(f.quat);
         b.flames?.set(Math.min(1, f.vel.length() / f.def.speed));
         continue;
       }
-      // Feet stay flat on the ground. Only the head looks up and down.
+      // Feet stay flat on the ground. Only the head (if present) looks up and down.
       flat.copy(f.forward).addScaledVector(f.up, -f.forward.dot(f.up));
       if (flat.lengthSq() < 1e-4) flat.set(1, 0, 0).addScaledVector(f.up, -f.up.x);
       flat.normalize().negate();
@@ -74,14 +74,14 @@ export class Foes {
         rig.group.quaternion.copy(q);
         b.walk = 1;
       }
-      rig.head.quaternion.copy(inv.copy(rig.group.quaternion).invert()).multiply(f.quat);
+      if (rig.head) rig.head.quaternion.copy(inv.copy(rig.group.quaternion).invert()).multiply(f.quat);
       const going = damp(b.walk, Math.min(1, f.vel.length() / 2), 8, dt);
       if (f.def.speed > 0) b.walk = going;
       for (const l of rig.legs) {
         const s = Math.sin(f.stride * 2.6 + l.phase);
         const lift = Math.max(0, Math.cos(f.stride * 2.6 + l.phase));
-        l.hip.rotation.x = -0.9 + s * 0.26 * going - lift * 0.22 * going;
-        l.knee.rotation.x = 1.5 + lift * 0.34 * going;
+        l.hip.rotation.x = -0.82 + s * 0.28 * going - lift * 0.22 * going;
+        l.knee.rotation.x = 1.06 + lift * 0.34 * going;
       }
     }
   }

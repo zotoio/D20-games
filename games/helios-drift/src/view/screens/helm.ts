@@ -37,14 +37,20 @@ export function flight(p: Pen, game: Game): void {
   g.translate(cx, cy);
   g.rotate(roll);
   const y = pitch * 130;
-  g.fillStyle = "#1a2530";
+  g.fillStyle = "#162432";
   g.fillRect(-160, -300, 320, 300 + y);
-  g.fillStyle = "#3a2510";
+  g.fillStyle = "#362210";
   g.fillRect(-160, y, 320, 300);
   p.line([[-160, y], [160, y]], ON, 3);
-  for (let i = -6; i <= 6; i++) if (i) p.line([[-22 - (i % 2 ? 0 : 16), y - i * 34], [22 + (i % 2 ? 0 : 16), y - i * 34]], DIM, 2);
+  for (let i = -6; i <= 6; i++) if (i) p.line([[-20 - (i % 2 ? 0 : 18), y - i * 34], [20 + (i % 2 ? 0 : 18), y - i * 34]], i % 2 ? DIM : ON, i % 2 ? 1.5 : 2.2);
   g.restore();
-  p.ring(cx, cy, 104, DIM, 3);
+  p.ring(cx, cy, 104, ON, 2.5);
+  // Bank-angle scale ticks along the top of the attitude bezel.
+  for (const deg of [-60, -45, -30, -15, 0, 15, 30, 45, 60]) {
+    const a = ((deg - 90) * Math.PI) / 180;
+    const r0 = deg % 30 === 0 ? 92 : 97;
+    p.line([[cx + Math.cos(a) * r0, cy + Math.sin(a) * r0], [cx + Math.cos(a) * 104, cy + Math.sin(a) * 104]], deg === 0 ? ON : DIM, deg === 0 ? 3 : 2);
+  }
   p.line([[cx - 46, cy], [cx - 16, cy], [cx, cy + 12], [cx + 16, cy], [cx + 46, cy]], TEXT, 4);
   p.text("Throttle", 384, 322, { size: 18, color: DIM });
   p.bar(384, 334, 232, 18, ship.throttle, f.boosting ? RED : ON);

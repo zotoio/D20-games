@@ -15,8 +15,11 @@ export const shellOf = (id: ShipId): ShipShell => SHELLS[id];
 export interface ExteriorModel {
   group: THREE.Group;
   shell: THREE.Mesh;
+  canopy: THREE.Mesh | null;
   /** 0 stowed, 1 down. */
   setGear(t: number): void;
+  /** Hides exterior smoked canopy glass when the camera is inside the cockpit. */
+  setWithin(within: boolean): void;
   dispose(): void;
 }
 
@@ -25,23 +28,35 @@ export function buildExterior(id: ShipId, lib: Library): ExteriorModel {
   const def = SHIPS[id];
   const hull = new Kit();
   const legs = new Kit();
-  SHELLS[id](hull, legs, def);
+  const glass = new Kit();
+  SHELLS[id](hull, legs, def, glass);
   const shell = new THREE.Mesh(hull.build(), lib.hull);
   const gear = new THREE.Mesh(legs.build(), lib.prop);
   for (const m of [shell, gear]) m.castShadow = m.receiveShadow = true;
   const group = new THREE.Group();
   group.add(shell, gear);
+  let canopy: THREE.Mesh | null = null;
+  if (!glass.empty) {
+    canopy = new THREE.Mesh(glass.build(), lib.canopy);
+    canopy.renderOrder = 12;
+    group.add(canopy);
+  }
   return {
     group,
     shell,
+    canopy,
     setGear: (t) => {
       gear.visible = t > 0.02;
       gear.position.y = (1 - t) * def.gear;
       gear.scale.y = 0.25 + t * 0.75;
     },
+    setWithin: (within) => {
+      if (canopy) canopy.visible = !within;
+    },
     dispose: () => {
       shell.geometry.dispose();
       gear.geometry.dispose();
+      canopy?.geometry.dispose();
     },
   };
 }

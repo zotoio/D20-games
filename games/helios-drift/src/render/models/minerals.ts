@@ -10,7 +10,18 @@ export function asteroidShapes(color: number, detail: number): THREE.BufferGeome
   return Array.from({ length: ROCK_SHAPES }, (_, i) => {
     const s = [1, 0.8, 0.62, 0.9, 0.7][i]!;
     const k = new Kit();
-    k.of("stone").add(lump(1 / 1.1, { seed: 100 + i * 17, detail, rough: 0.4, scale: [1.15, s, 0.7 + ((i * 7) % 4) * 0.1], craters: 9 + i * 2, smooth: true }), dim(color, 0.85 + (i % 3) * 0.15));
+    const base = dim(color, 0.84 + (i % 3) * 0.16);
+    k.of("stone").add(lump(1 / 1.1, { seed: 100 + i * 17, detail, rough: 0.44, scale: [1.15, s, 0.7 + ((i * 7) % 4) * 0.1], craters: 10 + i * 2, smooth: true }), base);
+    if (detail >= 10) {
+      // Embedded dark regolith boulders add silhouette crags on close-LOD asteroids without extra draw calls.
+      const rng = new SeededRng(300 + i * 29);
+      for (let j = 0; j < 4; j++) {
+        const a = rng.range(0, Math.PI * 2);
+        const b = rng.range(-0.7, 0.7);
+        const rad = 0.62;
+        k.add(lump(rng.range(0.16, 0.28), { seed: rng.int(1, 9999), detail: 2, rough: 0.38, scale: [1.2, 0.7, 0.9] }), dim(base, 0.74), [Math.cos(a) * Math.cos(b) * rad, Math.sin(b) * rad * s, Math.sin(a) * Math.cos(b) * rad]);
+      }
+    }
     return k.build();
   });
 }

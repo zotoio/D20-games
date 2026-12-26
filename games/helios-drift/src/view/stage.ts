@@ -50,12 +50,12 @@ export class Stage {
     this.quality = settings.quality;
     this.lib = new Library(settings.quality === "low" ? 256 : 512);
     this.surroundings = new Surroundings(this.renderer);
-    for (const m of [this.lib.wall, this.lib.fitting]) {
+    for (const m of [this.lib.wall, this.lib.fitting, this.lib.suit, this.lib.glass, this.lib.mfdGlass]) {
       m.envMap = this.surroundings.cabin;
-      m.envMapIntensity = 0.5;
     }
-    this.sun.shadow.bias = -0.0004;
-    this.sun.shadow.normalBias = 0.05;
+    this.sun.shadow.bias = -0.00025;
+    this.sun.shadow.normalBias = 0.04;
+    this.sun.shadow.radius = 2.2;
     for (let i = 0; i < 2; i++) {
       const light = new THREE.PointLight(0xffffff, 0, 0, 2);
       this.sparks.push({ light, power: 0, fade: 1 });
@@ -195,7 +195,7 @@ export class Stage {
     }
 
     // What the eye has got used to: brighter pictures in the dark, a little darker in full sun.
-    const want = inside ? 1.12 : planet ? lerp(1.95, 1, clamp01(this.day * 1.2) * (0.6 + 0.4 * c1.g)) : 1.05;
+    const want = inside ? 1.06 : planet ? lerp(1.88, 0.98, clamp01(this.day * 1.2) * (0.6 + 0.4 * c1.g)) : 1.06;
     this.exposure = damp(this.exposure, want, 1.6, dt);
     this.renderer.toneMappingExposure = this.exposure;
 
@@ -208,10 +208,21 @@ export class Stage {
       w.day = this.day;
       w.space = this.space;
       const air = low * thick * this.day;
-      const topColor = scatter.clone().multiplyScalar((0.55 * air) / m).addScalar(0.02);
-      const edge = new THREE.Color(biome?.air.glow ?? 0x14161a).multiplyScalar(0.75 * air).addScalar(0.03);
-      const ground = new THREE.Color(planet ? biome!.ground.mid : 0x050607).multiplyScalar(planet ? 0.45 * this.day + 0.02 : 1);
-      this.scene.environment = this.surroundings.render({ up, sun, sunColor: this.sun.color.clone(), top: topColor, edge, ground });
+      const topColor = scatter.clone().multiplyScalar((0.68 * air) / m).addScalar(0.025);
+      const edge = new THREE.Color(biome?.air.glow ?? 0x1c2838).multiplyScalar(Math.max(0.88 * air, planet ? 0.24 * this.day : 0.06)).addScalar(0.03);
+      const ground = new THREE.Color(planet ? biome!.ground.mid : 0x0b0e14).multiplyScalar(planet ? 0.56 * this.day + 0.04 : 1);
+      const cloud = planet && biome?.clouds ? clamp01(biome.clouds.cover) : 0;
+      this.scene.environment = this.surroundings.render({
+        up,
+        sun,
+        sunColor: this.sun.color.clone(),
+        top: topColor,
+        edge,
+        ground,
+        space: this.space,
+        day: this.day,
+        cloud,
+      });
     }
   }
 

@@ -22,12 +22,22 @@ function* bases(text: string): Generator<string> {
   }
 }
 
+/** True when a base cannot be below zero: clamped on the spot, or a name whose own declaration clamps it. */
+function safe(base: string, text: string): boolean {
+  if (/^(max|abs|pow)\(/.test(base)) return true;
+  const name = /^(\w+)(\.\w+)?$/.exec(base)?.[1];
+  return name !== undefined && new RegExp(`(float|vec[234]) ${name} = (max|abs)\\(`).test(text);
+}
+
 describe("shaders", () => {
   // Many graphics cards answer pow() of a negative number with NaN, and bloom spreads one such pixel over the whole
   // picture as a white flash. The software renderer in the browser run hides it.
-  it("never raises a difference that could go below zero", () => {
-    const all = files.flatMap((f) => [...bases(readFileSync(path.join(root, f), "utf8"))].map((base) => ({ f, base })));
+  it("never raises anything that could go below zero", () => {
+    const all = files.flatMap((f) => {
+      const text = readFileSync(path.join(root, f), "utf8");
+      return [...bases(text)].map((base) => ({ at: `${f}: ${base}`, ok: safe(base, text) }));
+    });
     expect(all.length).toBeGreaterThan(10);
-    expect(all.filter(({ base }) => /-/.test(base) && !/^(max|abs)\(/.test(base)).map(({ f, base }) => `${f}: ${base}`)).toEqual([]);
+    expect(all.filter((b) => !b.ok).map((b) => b.at)).toEqual([]);
   });
 });

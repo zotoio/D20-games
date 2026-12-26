@@ -912,7 +912,7 @@ try {
     m = await menu(one.page);
     check("can be watched again from the menu, and Space skips it", awake(m), m);
     await one.page.getByRole("button", { name: "New career" }).click();
-    check("a career starts normally after it", await film(one.page, (app) => app.pageId === null && app.game.state.played === 0 && app.view.eyes.open === 1));
+    check("a career starts normally after it", await film(one.page, (app) => app.pageId === null && app.game.state.played < 1 && app.view.eyes.open === 1));
     check("no errors in the page while it plays", one.errors.every((e) => /intro.*ERR_ABORTED/.test(e)), one.errors.join(" | "));
     await one.ctx.close();
 

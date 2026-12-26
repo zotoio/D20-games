@@ -99,12 +99,17 @@ export class Glass {
     g.font = `${o.weight ?? 500} ${o.size ?? 14}px ${o.mono ? MONO : SANS}`;
     g.textAlign = o.align ?? "left";
     g.textBaseline = "middle";
-    // Snow and cloud are as bright as the lettering, so it carries its own dark edge.
-    g.strokeStyle = "rgba(6, 6, 5, 0.72)";
-    g.lineWidth = 3;
+    // Soft optical drop shadow keeps typography razor-sharp over snow, clouds, and dark space alike.
+    g.save();
+    g.shadowColor = "rgba(4, 5, 7, 0.88)";
+    g.shadowBlur = 4;
+    g.shadowOffsetY = 1;
+    g.strokeStyle = "rgba(5, 6, 8, 0.48)";
+    g.lineWidth = 1.6;
     g.strokeText(t, x, y);
     g.fillStyle = color;
     g.fillText(t, x, y);
+    g.restore();
     g.lineWidth = 1.5;
   }
 
@@ -112,8 +117,8 @@ export class Glass {
     const { g } = this;
     g.beginPath();
     draw(g);
-    g.strokeStyle = "rgba(6, 6, 5, 0.5)";
-    g.lineWidth = width + 2;
+    g.strokeStyle = "rgba(5, 6, 8, 0.42)";
+    g.lineWidth = width + 1.5;
     g.stroke();
     g.strokeStyle = color;
     g.lineWidth = width;

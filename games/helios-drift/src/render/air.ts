@@ -53,8 +53,13 @@ vec3 airlight(vec3 ro, vec3 rd, float tmax, int steps, out vec3 through) {
   float n = float(steps);
   float mu = dot(rd, uSun);
   float ray = 0.75 * (1.0 + mu * mu);
-  float g = 0.76;
-  float mie = 0.32 * (1.0 - g * g) / pow(max(1.0 + g * g - 2.0 * g * mu, 0.0), 1.5) + 0.35;
+  // Dual-lobe Henyey-Greenstein Mie phase: gentle sky aureole plus capped forward solar corona
+  // so dusty skies stay vivid without blowing out an entire quadrant to white.
+  float g1 = 0.66;
+  float g2 = 0.90;
+  float hg1 = (1.0 - g1 * g1) / pow(max(1.0 + g1 * g1 - 2.0 * g1 * mu, 0.002), 1.5);
+  float hg2 = (1.0 - g2 * g2) / pow(max(1.0 + g2 * g2 - 2.0 * g2 * mu, 0.004), 1.5);
+  float mie = min(0.24 * hg1 + 0.045 * hg2, 3.8) + 0.28;
   vec3 sum = vec3(0.0);
   float prev = t0;
   for (int i = 1; i <= 16; i++) {
@@ -72,12 +77,15 @@ vec3 airlight(vec3 ro, vec3 rd, float tmax, int steps, out vec3 through) {
     vec3 s = uAirS * d * ray + (uAirM * d + fog * normalize(uAirM + uAirS + 1e-7)) * mie;
     vec3 k = exp(-(uAirS * d + uAirM * d + fog) * ds);
     vec3 sun = sunThrough(h, dot(p, uSun) / r);
-    // Light that has bounced around the sky keeps shadowed air from going black.
-    vec3 li = sun + 0.09 * smoothstep(-0.32, 0.25, dot(p, uSun) / r);
+    // Multi-scatter sky bounce keeps shadowed twilight air luminous instead of flat black.
+    vec3 li = sun + 0.085 * smoothstep(-0.34, 0.24, dot(p, uSun) / r);
     sum += through * s * li * ds * 0.5 * (1.0 + k);
     through *= k;
   }
-  return sum * uSunColor * 1.45;
+  // Subtle Rayleigh Fresnel boost on grazing orbital limbs where rays skim the upper shell.
+  float orbital = smoothstep(uAirH * 2.5, uAirH * 7.0, max(0.0, length(ro) - uR));
+  float limbBoost = 1.0 + orbital * 0.22 * smoothstep(0.95, 0.2, dot(through, vec3(0.333)));
+  return sum * uSunColor * 1.32 * limbBoost;
 }`;
 
 /** The sky itself: a shell around the air, laid over the stars. */
@@ -134,9 +142,9 @@ export function setAir(world: { radius: number; density: number; scale: number; 
   shared.uAirS.value.set(s1.r / top, s1.g / top, s1.b / top).multiplyScalar(tau / scale);
   s1.set(world.glow);
   const t2 = Math.max(s1.r, s1.g, s1.b);
-  shared.uAirM.value.set(s1.r / t2, s1.g / t2, s1.b / t2).multiplyScalar((tau * (0.12 + 0.3 * world.haze)) / scale);
+  shared.uAirM.value.set(s1.r / t2, s1.g / t2, s1.b / t2).multiplyScalar((tau * (0.11 + 0.26 * world.haze)) / scale);
   shared.uAirH.value = scale;
-  shared.uHaze.value.set(world.haze / 2200, 140);
+  shared.uHaze.value.set(world.haze / 2500, 135);
 }
 
 /** The same sum as `sunThrough` in the shader, for the light that falls on the player. */

@@ -12,6 +12,7 @@ import type { Stage } from "../stage.ts";
 import { Field } from "./field.ts";
 import { Growths } from "./growth.ts";
 import { Heavens } from "./heavens.ts";
+import { Fauna } from "../actors/fauna.ts";
 
 const drift = new THREE.Vector3();
 const east = new THREE.Vector3();
@@ -26,6 +27,7 @@ export class WorldView {
   private place: Place | null = null;
   private terrain: Terrain | null = null;
   private growths: Growths | null = null;
+  private fauna: Fauna | null = null;
   private field: Field | null = null;
   private clouds: ReturnType<typeof cloudDeck> | null = null;
   private weather: Weather | null = null;
@@ -66,7 +68,8 @@ export class WorldView {
       place.grove!.density = q.scatter;
       place.grove!.clear();
       this.growths = new Growths(place, this.stage);
-      scene.add(this.terrain.group, this.growths.group);
+      this.fauna = new Fauna(place, this.stage, q.scatter);
+      scene.add(this.terrain.group, this.growths.group, this.fauna.group);
       cloudUniforms.uCloud.value.set(biome.clouds?.cover ?? 0, biome.clouds?.height ?? 3000, 0, 0);
       if (biome.clouds) {
         cloudUniforms.uCloudColor.value.set(biome.clouds.color);
@@ -85,7 +88,7 @@ export class WorldView {
   }
 
   private leave(): void {
-    for (const v of [this.terrain, this.growths, this.field]) {
+    for (const v of [this.terrain, this.growths, this.fauna, this.field]) {
       if (!v) continue;
       this.stage.scene.remove(v.group);
       v.dispose();
@@ -99,7 +102,7 @@ export class WorldView {
       this.stage.scene.remove(this.weather.points);
       this.weather.dispose();
     }
-    this.terrain = this.growths = this.field = this.clouds = this.weather = null;
+    this.terrain = this.growths = this.fauna = this.field = this.clouds = this.weather = null;
   }
 
   /** `ms` is the time that may go on new ground. */
@@ -113,6 +116,7 @@ export class WorldView {
       this.terrain.update(cam, ms);
       const altitude = cam.length() - place.planet.radius;
       const grown = this.growths!.update(cam, altitude, ms * 0.6);
+      this.fauna?.update(dt, state.played, cam, altitude);
       this.settled = this.terrain.settled && grown;
     } else this.settled = true;
     if (this.field) {

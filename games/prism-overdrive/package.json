@@ -1,0 +1,40 @@
+{
+  "name": "prism-overdrive",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5204",
+    "build": "tsc --noEmit && vite build",
+    "start": "vite preview --host 127.0.0.1 --port 5205",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "bots": "node scripts/bots.mjs",
+    "qa": "node scripts/qa.mjs",
+    "film": "node scripts/film.mjs"
+  },
+  "dependencies": {
+    "@demos/core": "workspace:*",
+    "@dgreenheck/ez-tree": "catalog:",
+    "@dimforge/rapier3d-compat": "catalog:",
+    "@fontsource/barlow-condensed": "catalog:",
+    "@fontsource/unbounded": "catalog:",
+    "@mediapipe/tasks-vision": "catalog:",
+    "postprocessing": "catalog:",
+    "three": "catalog:post",
+    "three.quarks": "catalog:",
+    "tone": "catalog:",
+    "yuka": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@demos/testkit": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/three": "catalog:post",
+    "@types/yuka": "catalog:",
+    "playwright": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

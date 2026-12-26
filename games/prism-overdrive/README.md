@@ -8,7 +8,7 @@ A hover racer in which the music, the road and the lens all answer to how you dr
 
 [Watch MP4](media/prism-overdrive-intro.mp4)
 
-77 seconds, 1080p at 60 fps, with the game's own live adaptive Tone.js soundtrack and foley: the starting grid reveal and countdown on Chromatic Canyon (132 BPM), four-tier canyon drifts and warp rings, water-skimming over Liquid Mirage (124 BPM), the inverted corkscrew, glass shortcut shatter and full Prism Overdrive kaleidoscope climax on Astral Mobius (140 BPM), and the finish-line sprint into the title drop.
+77 seconds, 1080p at 60 fps, with the game's own live adaptive Tone.js soundtrack and foley: the starting grid reveal and countdown on Chromatic Canyon (132 BPM), four-tier canyon drifts and warp rings, water-skimming over Liquid Mirage (124 BPM), the inverted corkscrew, glass shortcut shatter and full Prism Overdrive kaleidoscope climax on Astral Mobius (140 BPM), and the finish-line sprint into the title drop. *(Pre-upgrade footage; run `pnpm --filter prism-overdrive film` to re-record with the fractal rift, kaleidoscope split, combat and tour features.)*
 
 ![Through a warp ring on Chromatic Canyon](artifacts/media/canyon-warp.png)
 
@@ -49,7 +49,10 @@ pnpm --filter prism-overdrive build && pnpm --filter prism-overdrive start   # t
 | Brake, nose up in the air | S or Down | Left trigger | |
 | Steer, roll in the air | A D or Left Right | Left stick or D-pad | Tilt one hand, or hold two like a wheel |
 | Drift, let go to boost. Nose down in the air | Space | A or right bumper | Pinch |
-| Prism Overdrive | Shift | X | Make a fist |
+| Prism Overdrive (tears open Fractal Rift) | Shift | X | Make a fist |
+| Fire kinetic gun (defend against darts & angry rivals) | F | Left bumper | |
+| Psychic push (hurl rival off-track / into cliffs) | Q | D-pad down | |
+| Portal missile (cast rival into themed portal) | E | D-pad up | |
 | Change camera: chase, hood, cinematic | C | Y | |
 | Back to the road | R | B | |
 | Mute | M | | |
@@ -58,7 +61,13 @@ pnpm --filter prism-overdrive build && pnpm --filter prism-overdrive start   # t
 
 **Drifts** charge through Cyan, Magenta, Solar Gold and Prismatic. The longer you hold one, the bigger the boost and the more it adds to the gauge. **The gauge** also fills from slipstreaming, crystals, boost barriers, warp rings, boost pads and clean landings, with extra for a full roll, and from a good loop. From about a third full, it can be spent.
 
-**Your loop.** Each time you accelerate, brake, drift, boost or break something, it lands in a two-bar loop that the music plays back and works round. The meter at the bottom left shows it. Playing close to the beat with a mix of moves fills the gauge, and mashing does not. A good loop and a full gauge wind the track up, and Overdrive lets the bass drop.
+**Your loop.** Each time you accelerate, brake, drift, boost, shoot or break something, it lands in a two-bar loop that the music plays back and works round. The meter at the bottom left shows it. Playing close to the beat with a mix of moves fills the gauge, and mashing does not. A good loop and a full gauge wind the track up, and Overdrive lets the bass drop.
+
+**Fractal rifts & kaleidoscope split.** Sustained Overdrive tears open a continuous fractal zoom ahead of the craft, procedurally generating fresh twisting track geometry, hexagonal gates, boost pads, crystals, pillars and dimension veils on the fly. Threading gates and pads extends Overdrive deeper across dimensions (`Fern`, `Helix Deep`, `Ember Mandala`, `Tidal Mind`, `Coral Infinity`, `Amber Lattice`). Deep in a rift or on a drop, your craft splits into a capped kaleidoscopic wing formation that leans with steering, opens on throttle, closes on brake, fires alongside you and sweeps extra crystals while your main craft stays centered and readable.
+
+**Psychic offence, portals & kinetic defence.** Spend Mind energy with **Q** to hurl a rival off the track or into a cliff, or **E** to fire a Portal Missile that opens a Wormhole, Black Hole or Other Dimension ahead of them. Steer into the open portal to follow them through a large mechanical shift (`Inside the tube`, `Free flight`, `Gravity well`, or `Mirror`). Wronged rivals can return enraged and stronger, telegraphing their strike with a readable warning before launching darts; psychic powers cannot stop them, so hold **F** to shoot down incoming darts or calm the attacker with kinetic fire or a boosted ram.
+
+**Tour & Shop.** Start a **Tour** from the title screen to race multi-stage phases (`Opening`, `Hunt`, `Crown`). Winning a stage continues seamlessly into the next stage with no loading screen and continuous music. Points and bonus stars persist across reloads and unlock Ship upgrades (Engine, Magnets, Overdrive coil, Pulse cannon, Plating) and Psychic abilities (Mind push, Portal missile, Focus, Anchor) in the between-phase Shop.
 
 **Hand steering** is off until you press its button, and is asked for on every visit. The pictures go to a model inside the page. The page's own security policy stops it from talking to any other machine. Without a camera it says so, and the keys still work.
 

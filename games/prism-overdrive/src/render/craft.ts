@@ -276,6 +276,27 @@ export class CraftModel {
     if (this.holo) this.holo.mesh.visible = on;
   }
 
+  /** A lightweight echo that shares this craft's geometry and materials, without the hologram. */
+  makeEcho(): THREE.Group {
+    const group = new THREE.Group();
+    const copy = (from: THREE.Object3D, into: THREE.Object3D) => {
+      for (const child of from.children) {
+        if (child === this.holo?.mesh) continue;
+        if (child instanceof THREE.Mesh) {
+          const clone = new THREE.Mesh(child.geometry, child.material);
+          clone.position.copy(child.position);
+          clone.quaternion.copy(child.quaternion);
+          clone.scale.copy(child.scale);
+          clone.renderOrder = child.renderOrder;
+          copy(child, clone);
+          into.add(clone);
+        }
+      }
+    };
+    copy(this.object, group);
+    return group;
+  }
+
   dispose(): void {
     this.bin.empty();
   }

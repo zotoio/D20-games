@@ -18,11 +18,19 @@ The [repo's page](../../ARCHITECTURE.md) has the rules every game follows. This 
 
 `tests/architecture.test.ts` fails on an upward import, a loop, `Math.random` in world code, or a test for a particular id.
 
-## The chart
+## The chart and procedural rifts
 
-The rules never see a bend. A place on the road is `s` metres along, `x` metres right of the middle and `y` metres above the deck, and Rapier's world is laid out in those terms: a straight flat deck with gravity pointing at it. `Track.place` bends a point back into the world for the picture. So a corkscrew is as steady as a straight, and a craft cannot fall off the outside of a loop.
+The rules never see a bend. A place on the road is `s` metres along, `x` metres right of the middle and `y` metres above the deck, and Rapier's world is laid out in those terms: a straight flat deck with gravity pointing at it. `Surface` is the shared interface implemented by both `Track` (the base circuit) and `Course` (the circuit with an optional procedural rift overlay). `Track.place` / `Course.place` bends a point back into world space for the picture. So a corkscrew, rift twist, or closed tube is as steady as a straight.
 
 `Track.pace` says how much shorter the inside of a bend is, and `Track.bend` how fast the road turns under a craft.
+
+When a rift opens (`game/systems/rifting.ts`), `Course` (`world/course.ts`) generates pooled `Stretch` segments ahead of the player via `@demos/fractal`'s `Chunks<T>`, blending curvature-bounded quintic offsets, rolls, strewn gates/pads/crystals/pillars and active portal physics laws (`tube`, `flight`, `well`, `mirror`), then lands smoothly back on the circuit. On the GPU, `render/kit.ts` tags base circuit materials `TORN` and `RiftRoad` materials `WOVEN` so both render cleanly on opposite sides of a jagged screen-space tear (`uTear` / `tearEdge`) while `Sky` renders `@demos/fractal`'s NaN-safe `FRACTAL_GLSL` zoom inside the aperture. `RiftRoad` reuses a fixed ring buffer of vertices and capped instanced meshes; `Arms` (`render/arms.ts`) renders pooled kinetic bolts, wrath darts, psychic missiles and shader-driven themed portals.
+
+## Combat, kaleidoscope split, and Tour
+
+- **Kaleidoscope split (`game/systems/splitting.ts`).** Triggers deep in a rift or on a drop, computing up to `SPLIT.most` (6) beat-stepped mirrored echo poses. `View` renders them with `CraftModel.makeEcho()`, sharing geometry and materials (zero extra GPU allocations, no extra engine audio voices — `choir` gently lifts the existing engine part's upper harmonic layer).
+- **Psychic offence vs kinetic defence (`psyche.ts`, `fates.ts`, `wrathing.ts`, `gunning.ts`).** `Psyche` targets calm rivals for Mind push (`Q`, hurling them into cliffs or off-track via `Fates`) and Portal missiles (`E`, opening a themed portal the player can steer through to trigger a mechanical law shift). Wronged rivals may return enraged (`Wrathing`), telegraphing their attack before firing darts; psychic powers fizzle against angry rivals so defense requires kinetic fire (`F`, `Gunning`) or a boosted ram.
+- **Multi-phase Tour & Shop (`content/tour.ts`, `content/shop.ts`, `game/systems/scoring.ts`).** Built on `@demos/campaign` and persisted through a strict Zod schema in `app/storage.ts`. Winning a non-final stage calls `Race.advance()` (`Course.shift`) seamlessly mid-race without stopping music or reloading; clearing the final stage opens the between-phase Shop (`ui/panels.ts`).
 
 ## The clearance
 
@@ -49,6 +57,8 @@ Each part of the picture has a `Bin` that keeps what it allocates and empties it
 | To add | Do this |
 | --- | --- |
 | A circuit | A row in `content/circuits.ts`. A new kind of land also needs a height map in `world/ground.ts` |
+| A dimension, portal or law | A row in `content/dimensions.ts` (`DIMENSIONS`, `PORTALS`, `LAWS`) |
+| A shop upgrade | A row in `content/shop.ts` (`SHOP`), with its `perk`, `each`, `group` and `prices` |
 | A craft | A row in `content/crafts.ts`: handling, hull slices, pods, fins, thrusters. The model is built from it |
 | A rival | A row in `content/rivals.ts` |
 | An effect slider | A row in `content/effects.ts`, with a start and a ceiling for each preset. The drawer, the validation and the limits follow. Read it as `levels.<id>` |

@@ -1,6 +1,7 @@
 import { CIRCUIT_IDS, CIRCUITS } from "../content/circuits.ts";
 import { CRAFT_IDS, CRAFTS, type CraftDef } from "../content/crafts.ts";
 import { SEED_LENGTH } from "../content/settings.ts";
+import { STAGES } from "../content/tour.ts";
 import { button, choice, clock, el, slider } from "./dom.ts";
 import type { Host } from "./host.ts";
 import { comfort } from "./lab.ts";
@@ -78,7 +79,21 @@ export function title(host: Host): HTMLElement {
       el("p", {}, def.line),
       stats(def),
     ),
-    el("div", { class: "go" }, button("Race", () => host.go(), "main"), button("How to drive", () => host.openHelp()), button("Effects Lab", () => host.openLab())),
+    el(
+      "div",
+      { class: "go" },
+      button("Race", () => host.go(), "main"),
+      button(host.tour ? (host.tour.shop ? `Shop · Phase ${host.tour.phase}` : `Tour · P${host.tour.phase + 1} S${host.tour.stage + 1}`) : "Tour", () => host.startTour(false)),
+      button("How to drive", () => host.openHelp()),
+      button("Effects Lab", () => host.openLab()),
+    ),
+    host.tour &&
+      el(
+        "p",
+        { class: "tour-bar" },
+        el("span", {}, `Saved tour: Phase ${host.tour.phase + 1}${host.tour.shop ? " (Shop ready)" : `, Stage ${host.tour.stage + 1}/${STAGES.length}`} · ${host.tour.points} pts · ${host.tour.bonus} bonus`),
+        button("New tour", () => host.startTour(true), "quiet"),
+      ),
     el("section", { class: "comfort", "aria-label": "Comfort" }, comfort(host), slider("Volume", settings.muted ? 0 : settings.volume, 0, 1, 0.05, (v) => host.setVolume(v), (v) => `${Math.round(v * 100)}%`)),
     el(
       "p",

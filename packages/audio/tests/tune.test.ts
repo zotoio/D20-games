@@ -196,9 +196,9 @@ describe("the engine's part", () => {
     expect(subOf(26)).toBe(26);
     expect(subOf(25)).toBe(37);
   });
-  it("sings on top with boost, charge or a tow, higher as the charge grows, and rests when still", () => {
+  it("sings on top with boost, charge, tow or choir, higher as the charge grows, and rests when still", () => {
     expect(line(6, flat, 1)[0]!.top).toBeNull();
-    for (const k of ["boost", "charge", "slip"] as const) expect(line(6, { ...flat, [k]: 1 }, 1)[0]!.top!.strength).toBeGreaterThan(0.2);
+    for (const k of ["boost", "charge", "slip", "choir"] as const) expect(line(6, { ...flat, [k]: 1 }, 1)[0]!.top!.strength).toBeGreaterThan(0.2);
     expect(line(6, { charge: 1 }, 1)[0]!.top!.midi[0]).toBeGreaterThan(line(6, { charge: 0.3 }, 1)[0]!.top!.midi[0]);
     expect(count(line(6, { ...flat, boost: 1, still: true }))).toBe(0);
   });

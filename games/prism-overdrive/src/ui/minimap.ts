@@ -40,9 +40,10 @@ export class Minimap {
     g.fillStyle = "#f4ecd8";
     g.fillRect(x - 1.5, y - 5, 3, 10);
     for (const c of [...crafts].reverse()) {
+      if (c.fate?.kind === "swallowed" || c.fate?.kind === "wrecked") continue;
       g.beginPath();
-      g.arc(...at(track.place(c.s, c.pose.x).p), c.player ? 5 : 3, 0, 7);
-      g.fillStyle = c.player ? "#ffffff" : `#${c.paint.glow.toString(16).padStart(6, "0")}`;
+      g.arc(...at(track.place(c.s, c.pose.x).p), c.player ? 5 : c.wrath ? 4.5 : 3, 0, 7);
+      g.fillStyle = c.player ? "#ffffff" : c.wrath ? "#ff331f" : `#${c.paint.glow.toString(16).padStart(6, "0")}`;
       g.strokeStyle = "#0d0a14";
       g.lineWidth = 2;
       g.stroke();

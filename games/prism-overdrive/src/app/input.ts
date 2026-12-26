@@ -28,7 +28,7 @@ export class Input {
   private readonly hand: Hand;
   private readonly abort = new AbortController();
   private stick = 0;
-  private fire = false;
+  private readonly taps = new Set<"overdrive" | "push" | "missile">();
 
   constructor(hand: Hand) {
     this.hand = hand;
@@ -44,7 +44,7 @@ export class Input {
   /** Lets go of everything. */
   release(): void {
     this.held.clear();
-    this.fire = false;
+    this.taps.clear();
     this.stick = 0;
   }
 
@@ -60,17 +60,17 @@ export class Input {
 
   private press(a: Action): void {
     if (this.driving && KEYS[a].held) this.held.add(a);
-    else if (this.driving && a === "overdrive") this.fire = true;
+    else if (this.driving && (a === "overdrive" || a === "push" || a === "missile")) this.taps.add(a);
     else this.onAction(a);
   }
 
   /** Once a frame. Fills in the controls and passes on what the gamepad's other buttons say. */
   read(out: Controls, dt: number): void {
-    const { held, hand } = this;
+    const { held, hand, taps } = this;
     const pad = navigator.getGamepads?.().find((p) => p?.connected && p.mapping === "standard") ?? null;
     if (pad) this.buttons(pad);
     else this.down.clear();
-    if (hand.overdrive && this.driving) this.fire = true;
+    if (hand.overdrive && this.driving) taps.add("overdrive");
     hand.overdrive = false;
     if (!this.driving) return;
 
@@ -84,29 +84,36 @@ export class Input {
     // With a hand on the wheel there is no thumb for the throttle, so it is held for the player.
     out.throttle = held.has("throttle") || (hand.on && !out.brake) ? 1 : analog("throttle");
     out.drift = held.has("drift") || hand.drift || analog("drift") > 0.5;
-    if (this.fire) out.overdrive = true;
-    this.fire = false;
+    out.fire = held.has("fire") || analog("fire") > 0.5;
+    if (taps.has("overdrive")) out.overdrive = true;
+    if (taps.has("push")) out.push = true;
+    if (taps.has("missile")) out.missile = true;
+    taps.clear();
   }
 
   private buttons(pad: Gamepad): void {
-    const fresh = (i: number) => {
+    const just = new Set<number>();
+    const watch = new Set<number>([...PAD_MOVE, ...PAD_BUTTONS.map(([i]) => i)]);
+    for (const i of watch) {
       const on = pad.buttons[i]?.pressed ?? false;
       const was = this.down.has(i);
       if (on) this.down.add(i);
       else this.down.delete(i);
-      return on && !was;
-    };
-    const [up, dn, lt, rt] = PAD_MOVE.map(fresh);
-    const pressed = PAD_BUTTONS.filter(([i]) => fresh(i));
+      if (on && !was) just.add(i);
+    }
     if (!this.driving) {
-      if (up || lt) this.onMenu(-1);
-      if (dn || rt) this.onMenu(1);
-      if (pressed.some(([i]) => i === 0)) {
+      if (just.has(PAD_MOVE[0]) || just.has(PAD_MOVE[2])) this.onMenu(-1);
+      if (just.has(PAD_MOVE[1]) || just.has(PAD_MOVE[3])) this.onMenu(1);
+      if (just.has(0)) {
         this.onMenu(0);
         return;
       }
     }
-    for (const [, a] of pressed) if (!KEYS[a].held) this.press(a);
+    for (const [i, a] of PAD_BUTTONS) {
+      if (!just.has(i) || KEYS[a].held) continue;
+      if (!this.driving && (i === PAD_MOVE[0] || i === PAD_MOVE[1])) continue;
+      this.press(a);
+    }
   }
 
   dispose(): void {

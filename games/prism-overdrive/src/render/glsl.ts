@@ -18,6 +18,8 @@ float fbm2(vec2 p) { float a = .5, s = 0.; for (int i = 0; i < 4; i++) { s += a 
 /** The uniforms in kit.ts, and what each palette colour is called. */
 export const SHARED = /* glsl */ `
 uniform float uTime, uPulse, uBass, uMid, uHigh, uReact, uHaze, uSpace;
+uniform vec2 uView;
+uniform vec4 uTear;
 uniform float uBands[16];
 uniform vec3 uPal[10];
 uniform vec3 uSun;
@@ -32,6 +34,13 @@ uniform vec3 uSun;
 #define FLORA uPal[8]
 #define WATER uPal[9]
 float bandAt(float i) { return uBands[int(clamp(i, 0., 15.))]; }
+/** Signed distance from the rift aperture edge on screen: negative inside the rift, positive on the circuit. */
+float tearEdge(vec2 uv) {
+  vec2 p = (uv - uTear.xy) * vec2(uView.x / max(uView.y, 1.), 1.);
+  float a = atan(p.y, abs(p.x) + abs(p.y) > 1e-6 ? p.x : 1.);
+  float wob = (sin(a * 6. + uTime * 2.4) * .022 + cos(a * 11. - uTime * 1.9) * .014) * smoothstep(0., .18, uTear.z) * (1. - smoothstep(1.35, 1.85, uTear.z));
+  return length(p) + wob - uTear.z;
+}
 /** Light through a thin film, about 0 to 1 a channel. cosine is the angle to the surface, thick is in nanometres. */
 vec3 film(float cosine, float thick) {
   float inside = sqrt(1. - (1. - cosine * cosine) / 1.77);

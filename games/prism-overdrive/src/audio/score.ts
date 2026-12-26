@@ -25,6 +25,8 @@ export interface Hum {
   airborne: boolean;
   /** 0 to 1, how well it sits in a wake. */
   draft: number;
+  /** 0 to 1, how far the kaleidoscope echoes are spread out. */
+  choir?: number;
   /** Nothing should sound: paused, or before a race. */
   still: boolean;
 }
@@ -38,6 +40,7 @@ export const engineOf = (h: Hum): EngineState => {
     boost: h.boost,
     charge: h.drifting ? h.tier / 4 : 0,
     slip: h.draft,
+    choir: h.choir ?? 0,
     airborne: h.airborne,
     still: h.still,
   };

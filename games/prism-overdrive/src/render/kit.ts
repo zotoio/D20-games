@@ -36,6 +36,9 @@ export class Shared {
     uReact: { value: 1 },
     uHaze: { value: 0.001 },
     uSpace: { value: 0 },
+    uView: { value: new THREE.Vector2(1, 1) },
+    /** Screen-space aperture: centre xy (0..1), radius z (0 shut, >=1.85 open), feather w. */
+    uTear: { value: new THREE.Vector4(0.5, 0.52, 0, 0.04) },
     uBands: { value: new Float32Array(16) },
     uPal: { value: ROLES.map(() => new THREE.Color()) },
     uSun: { value: new THREE.Vector3(0.4, 0.35, -0.8).normalize() },
@@ -84,10 +87,37 @@ export class Bin {
 
 export const LIB = NOISE + SHARED + SKY + HAZE;
 
+const TEAR = /* glsl */ `
+#ifdef TORN
+  if (uTear.z > 0.001 && tearEdge(gl_FragCoord.xy / max(uView, vec2(1.))) < 0.) discard;
+#endif
+#ifdef WOVEN
+  if (uTear.z < 1.8 && tearEdge(gl_FragCoord.xy / max(uView, vec2(1.))) >= 0.) discard;
+#endif
+`;
+
+/** Marks every material under `object` to belong to either the circuit (`TORN`) or a rift (`WOVEN`). */
+export function markTear(object: THREE.Object3D, side: "TORN" | "WOVEN"): void {
+  object.traverse((o) => {
+    if (!(o instanceof THREE.Mesh || o instanceof THREE.Points)) return;
+    const list = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of list) {
+      if (!(m instanceof THREE.Material)) continue;
+      m.defines = { ...(m.defines ?? {}), [side]: 1 };
+      m.needsUpdate = true;
+    }
+  });
+}
+
 /** A material written from scratch. It gets the shared uniforms and shader library. */
 export function shader(shared: Shared, o: { vertex: string; fragment: string; uniforms?: Uniforms } & Partial<THREE.ShaderMaterialParameters>): THREE.ShaderMaterial {
   const { vertex, fragment, uniforms, ...rest } = o;
-  return new THREE.ShaderMaterial({ ...rest, uniforms: { ...shared.uniforms, ...uniforms }, vertexShader: LIB + vertex, fragmentShader: LIB + fragment });
+  return new THREE.ShaderMaterial({
+    ...rest,
+    uniforms: { ...shared.uniforms, ...uniforms },
+    vertexShader: LIB + vertex,
+    fragmentShader: LIB + fragment.replace("void main() {", `void main() {\n${TEAR}`),
+  });
 }
 
 export interface Patch {
@@ -108,7 +138,7 @@ let patches = 0;
 /** Adds to one of Three's physical materials: the shared library, our haze, and whatever the patch says. */
 export function patch<M extends THREE.MeshStandardMaterial>(material: M, shared: Shared, p: Patch = {}): M {
   const id = `patch${patches++}`;
-  material.customProgramCacheKey = () => id;
+  material.customProgramCacheKey = () => `${id}:${material.defines?.TORN ? "T" : material.defines?.WOVEN ? "W" : ""}`;
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared.uniforms, p.uniforms);
     s.vertexShader = s.vertexShader
@@ -117,6 +147,7 @@ export function patch<M extends THREE.MeshStandardMaterial>(material: M, shared:
       .replace("#include <project_vertex>", "#include <project_vertex>\n{ vec4 w = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\nw = instanceMatrix * w;\n#endif\nvWorld = (modelMatrix * w).xyz; }");
     s.fragmentShader = s.fragmentShader
       .replace("#include <common>", `#include <common>\n${LIB}\nvarying vec3 vWorld;\n${p.fragmentHead ?? ""}`)
+      .replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>\n${TEAR}`)
       .replace("#include <color_fragment>", `#include <color_fragment>\n${p.colour ?? ""}`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\n${p.rough ?? ""}`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n{ float facing = clamp(dot(normal, normalize(vViewPosition)), 0., 1.);\n${p.glow ?? ""} }`)

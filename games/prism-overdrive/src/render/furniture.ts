@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { PAD, RAMP, RING } from "../content/tuning.ts";
-import type { Track } from "../world/track.ts";
+import type { Surface, Track } from "../world/track.ts";
 import { add, scale } from "../world/vec.ts";
 import { Bin, type Part, patch, type Shared, Sheet, shader, stand } from "./kit.ts";
 
@@ -250,7 +250,7 @@ void main() {
 }
 
 /** Where a crystal or pane stands in the world, for things that burst out of it. */
-export const spot = (track: Track, s: number, x: number, y: number): THREE.Vector3 => {
+export const spot = (track: Surface, s: number, x: number, y: number): THREE.Vector3 => {
   const at = track.place(s, x);
   return new THREE.Vector3(...add(at.p, scale(at.u, y)));
 };

@@ -1,9 +1,12 @@
+import { begin, buy, win } from "@demos/campaign";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { deadZone, type Dot, readHands } from "../src/app/gesture.ts";
-import { bestLap, keepLap, parseLaps, parseSettings, writeSettings } from "../src/app/storage.ts";
+import { bestLap, clearTour, keepLap, parseLaps, parseSettings, parseTour, readTour, writeSettings, writeTour } from "../src/app/storage.ts";
 import { clampLevels, COMFORT, COMFORT_IDS, EFFECT_IDS, EFFECTS, startLevels } from "../src/content/effects.ts";
 import { KEYS, PAD_BUTTONS } from "../src/content/keys.ts";
 import { firstSettings } from "../src/content/settings.ts";
+import { SHOP, UPGRADE_IDS } from "../src/content/shop.ts";
+import { STAGES } from "../src/content/tour.ts";
 import { clock, ordinal } from "../src/ui/dom.ts";
 
 describe("comfort", () => {
@@ -32,7 +35,7 @@ describe("comfort", () => {
 
 describe("storage", () => {
   const box = new Map<string, string>();
-  const fake = { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => void box.set(k, v) };
+  const fake = { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => void box.set(k, v), removeItem: (k: string) => void box.delete(k) };
   const lap = (time: number, seed = 1) => ({ version: 1 as const, circuit: "canyon", craft: "halcyon", seed, time, path: [0, 0, 0, 0, 5, 0, 0, 0] });
   afterEach(() => {
     box.clear();
@@ -67,9 +70,29 @@ describe("storage", () => {
     expect(parseLaps([...box.values()][0]!)).toHaveLength(12);
     expect(keepLap({ ...lap(1), path: [1, 2, 3] })).toBe(false);
   });
+  it("keeps and checks tour progress, and refuses anything out of bounds", () => {
+    vi.stubGlobal("localStorage", fake);
+    let t = begin(42, UPGRADE_IDS);
+    for (let i = 0; i < STAGES.length; i++) t = win(t, STAGES.length, { points: 500, bonus: 1 });
+    t = buy(t, SHOP, "engine");
+    expect(writeTour(t)).toBe(true);
+    expect(readTour()).toEqual(t);
+    for (const bad of [
+      { ...t, version: 2 },
+      { ...t, extra: 1 },
+      { ...t, stage: STAGES.length },
+      { ...t, points: -1 },
+      { ...t, levels: { ...t.levels, engine: SHOP.engine.prices.length + 1 } },
+      { ...t, levels: {} },
+    ]) expect(parseTour(JSON.stringify(bad))).toBeNull();
+    clearTour();
+    expect(readTour()).toBeNull();
+  });
   it("plays on without storage", () => {
-    vi.stubGlobal("localStorage", { getItem: () => { throw new Error("off"); }, setItem: () => { throw new Error("full"); } });
+    vi.stubGlobal("localStorage", { getItem: () => { throw new Error("off"); }, setItem: () => { throw new Error("full"); }, removeItem: () => { throw new Error("off"); } });
     expect(writeSettings(firstSettings("full"))).toBe(false);
+    expect(writeTour(begin(1, UPGRADE_IDS))).toBe(false);
+    expect(readTour()).toBeNull();
     expect(bestLap("canyon", 1)).toBeNull();
   });
 });

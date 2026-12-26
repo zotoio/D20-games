@@ -50,6 +50,18 @@ export class Hearing {
       bus.on("draft", ({ craft, on }) => on && own(craft, "draft")),
       bus.on("overtake", ({ up }) => from(player, up ? "up" : "down")),
       bus.on("lap", ({ craft, best }) => own(craft, best ? "best" : "lap")),
+      bus.on("gate", ({ craft }) => own(craft, "gate")),
+      bus.on("shot", ({ craft }) => own(craft, "shot", 0.55)),
+      bus.on("hit", ({ craft }) => from(craft, "hit", 0.7)),
+      bus.on("parry", () => from(player, "parry", 0.9)),
+      bus.on("calm", ({ craft }) => from(craft, "calm", 0.95)),
+      bus.on("push", ({ target }) => from(target, "push", 0.95)),
+      bus.on("missile", ({ target }) => from(target, "missile", 0.9)),
+      bus.on("portal", ({ target }) => from(target, "portal", 0.9)),
+      bus.on("crash", ({ craft }) => from(craft, "crash", 0.85)),
+      bus.on("warn", () => from(player, "warn", 0.9)),
+      bus.on("hurt", () => from(player, "hurt", 0.95)),
+      bus.on("stage", () => from(player, "stage", 1)),
       bus.on("finish", ({ craft }) => own(craft, "finish")),
     ];
   }
@@ -78,6 +90,7 @@ export class Hearing {
       boost: player.overdrive > 0 ? 1 : player.boost.time > 0 ? 0.7 : 0,
       airborne: player.airborne,
       draft: player.draft,
+      choir: race.sys.splitting.spread,
       still: title || paused,
     });
   }

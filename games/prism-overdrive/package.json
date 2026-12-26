@@ -17,7 +17,9 @@
   },
   "dependencies": {
     "@demos/audio": "workspace:*",
+    "@demos/campaign": "workspace:*",
     "@demos/core": "workspace:*",
+    "@demos/fractal": "workspace:*",
     "@dgreenheck/ez-tree": "catalog:",
     "@dimforge/rapier3d-compat": "catalog:",
     "@fontsource/barlow-condensed": "catalog:",

@@ -1,3 +1,4 @@
+import { buy, earn, leaveShop, type Purse, win } from "@demos/campaign";
 import { damp, FixedLoop } from "@demos/core";
 import { Audio } from "../audio/index.ts";
 import { type CircuitId, CIRCUITS } from "../content/circuits.ts";
@@ -7,13 +8,15 @@ import type { Action } from "../content/keys.ts";
 import { toHex } from "../content/munsell.ts";
 import { ROLES } from "../content/palette.ts";
 import type { Settings } from "../content/settings.ts";
+import { SHOP, type UpgradeId } from "../content/shop.ts";
+import { freshTour, phaseOf, stageOf, STAGES, type Tour } from "../content/tour.ts";
 import { Race } from "../game/race.ts";
 import { Scenery } from "../render/scenery.ts";
 import { Stage } from "../render/stage.ts";
 import type { Host } from "../ui/host.ts";
 import { Hud } from "../ui/hud.ts";
 import { lab } from "../ui/lab.ts";
-import { help, pause, results } from "../ui/panels.ts";
+import { help, pause, results, shop } from "../ui/panels.ts";
 import { title } from "../ui/title.ts";
 import { type CameraId, CAMERA_NAMES } from "../view/cameras.ts";
 import { Hearing } from "../view/hearing.ts";
@@ -22,9 +25,9 @@ import { buildWorld, readSeed, type World } from "../world/world.ts";
 import { Hand } from "./hand.ts";
 import { Input } from "./input.ts";
 import { Pacer } from "./pacer.ts";
-import { bestLap, keepLap, readSettings, writeSettings } from "./storage.ts";
+import { bestLap, keepLap, readSettings, readTour, writeSettings, writeTour } from "./storage.ts";
 
-export type Page = "title" | "race" | "pause" | "results" | "help" | "lab";
+export type Page = "title" | "race" | "pause" | "results" | "shop" | "help" | "lab";
 
 const RIVALS = 6;
 /** Seconds after the finish before the results come up. */
@@ -39,6 +42,8 @@ export class App implements Host {
   readonly hands = new Hand();
   readonly input: Input;
   settings: Settings;
+  tour: Tour | null;
+  inTour = false;
   world!: World;
   race!: Race;
   view!: View;
@@ -63,6 +68,7 @@ export class App implements Host {
   private readonly abort = new AbortController();
   private camera: CameraId = "chase";
   private record = false;
+  private earned: Purse = { points: 0, bonus: 0 };
   private home = 0;
   private k = 0;
   private inks = "";
@@ -74,6 +80,7 @@ export class App implements Host {
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
     this.ui = ui;
     this.settings = readSettings();
+    this.tour = readTour();
     this.stage = new Stage(canvas);
     this.input = new Input(this.hands);
     this.input.onAction = (a) => this.act(a);
@@ -153,17 +160,54 @@ export class App implements Host {
   }
 
   go(): void {
+    if (this.page === "title") this.inTour = false;
     this.audio.sound("choose");
     this.start(false);
     this.show("race");
+  }
+  startTour(fresh = false): void {
+    if (fresh || !this.tour) {
+      const seed = readSeed(this.settings.seeds[this.settings.circuit]) ?? CIRCUITS[this.settings.circuit].seed;
+      this.tour = freshTour(seed);
+      writeTour(this.tour);
+    }
+    this.inTour = true;
+    this.audio.sound("choose");
+    const { circuit, seed } = phaseOf(this.tour.seed, this.tour.phase);
+    this.ready = this.enter({ circuit, seed, target: this.tour.shop ? "shop" : "race" });
+  }
+  buyUpgrade(id: UpgradeId): void {
+    if (!this.tour?.shop) return;
+    const next = buy(this.tour, SHOP, id);
+    if (next === this.tour) return;
+    this.tour = next;
+    writeTour(this.tour);
+    this.audio.sound("buy");
+    this.refresh();
+  }
+  openShop(): void {
+    if (!this.tour?.shop) return;
+    this.audio.sound("choose");
+    const { circuit, seed } = phaseOf(this.tour.seed, this.tour.phase);
+    this.ready = this.enter({ circuit, seed, target: "shop" });
+  }
+  nextPhase(): void {
+    if (!this.tour) return;
+    this.tour = leaveShop(this.tour);
+    writeTour(this.tour);
+    this.inTour = true;
+    this.audio.sound("choose");
+    const { circuit, seed } = phaseOf(this.tour.seed, this.tour.phase);
+    this.ready = this.enter({ circuit, seed, target: "race" });
   }
   resume(): void {
     this.hands.away = 0;
     this.show("race");
   }
   leave(): void {
-    this.start(true);
+    this.inTour = false;
     this.show("title");
+    this.ready = this.enter();
   }
   openLab(): void {
     this.open("lab");
@@ -188,13 +232,20 @@ export class App implements Host {
   // ---- Worlds and races ----
 
   /** Builds the world that is asked for, behind a curtain if it is not the one already there. */
-  private async enter(): Promise<void> {
-    const { circuit, seeds } = this.settings;
-    const seed = readSeed(seeds[circuit]) ?? CIRCUITS[circuit].seed;
+  private async enter(over?: { circuit: CircuitId; seed: number; target?: "race" | "shop" }): Promise<void> {
+    const circuit = over?.circuit ?? this.settings.circuit;
+    const seed = over?.seed ?? readSeed(this.settings.seeds[circuit]) ?? CIRCUITS[circuit].seed;
+    const target = over?.target;
     const asked = ++this.asked;
     if (this.world && this.world.id === circuit && this.world.seed === seed) {
-      this.start(true);
-      this.refresh();
+      if (target === "race") {
+        this.start(false);
+        this.show("race");
+      } else {
+        this.start(true);
+        if (target) this.show(target);
+        else this.refresh();
+      }
     } else {
       this.veil.classList.add("on");
       this.refresh();
@@ -203,7 +254,9 @@ export class App implements Host {
       this.world = buildWorld(circuit, seed);
       this.scenery = new Scenery(this.world, RIVALS + 1);
       this.stage.enter(this.scenery);
-      this.start(this.page !== "race");
+      const wantRace = target ? target === "race" : this.page === "race";
+      this.start(!wantRace);
+      if (target) this.show(target);
     }
     if (!this.veil.classList.contains("on")) return;
     await this.scenery.ready;
@@ -226,12 +279,22 @@ export class App implements Host {
     this.stale = this.view ?? null;
     this.stale?.retire();
     const lap = show ? null : bestLap(world.id, world.seed);
-    const race = new Race(world, { craft: settings.craft, rivals: RIVALS, autopilot: show, ghost: lap, ...(show ? { laps: 999 } : {}) });
+    const tour = !show && this.inTour ? this.tour : null;
+    const stages = tour ? STAGES.slice(tour.stage).map((_, i) => stageOf(tour.phase, tour.stage + i)) : undefined;
+    const race = new Race(world, {
+      craft: settings.craft,
+      rivals: RIVALS,
+      autopilot: show,
+      ghost: lap,
+      ...(show ? { laps: 999 } : {}),
+      ...(tour ? { loadout: tour.levels, stages } : {}),
+    });
     this.race = race;
     this.view = new View(this.stage, race, this.scenery);
     this.hearing = new Hearing(race, this.audio, show);
     this.home = 0;
     this.record = false;
+    this.earned = { points: 0, bonus: 0 };
     this.k = 0;
     this.loop.reset();
     if (show) {
@@ -244,7 +307,26 @@ export class App implements Host {
       if (craft !== race.player || !best || race.autopilot) return;
       if (keepLap({ version: 1, circuit: world.id, craft: craft.id, seed: world.seed, time: best.time, path: best.path })) this.record = true;
     });
-    this.hud = new Hud(race, lap?.time ?? null, this.known, this.hands.on ? this.hands.canvas : null);
+    race.bus.on("stage", () => {
+      if (!this.inTour || !this.tour) return;
+      const got = race.sys.scoring.take();
+      this.earned = { points: this.earned.points + got.points, bonus: this.earned.bonus + got.bonus };
+      this.tour = win(this.tour, STAGES.length, got);
+      writeTour(this.tour);
+    });
+    race.bus.on("finish", ({ craft, place }) => {
+      if (craft !== race.player) return;
+      if (this.inTour && this.tour) {
+        if (place <= race.stage.goal && race.index + 1 < race.stages.length) return;
+        const got = race.sys.scoring.take();
+        this.earned = { points: this.earned.points + got.points, bonus: this.earned.bonus + got.bonus };
+        this.tour = place <= race.stage.goal ? win(this.tour, STAGES.length, got) : earn(this.tour, got);
+        writeTour(this.tour);
+      } else {
+        this.earned = race.sys.scoring.take();
+      }
+    });
+    this.hud = new Hud(race, lap?.time ?? null, this.known, this.hands.on ? this.hands.canvas : null, () => (this.inTour ? this.tour : null));
     this.ui.prepend(this.hud.root);
   }
 
@@ -272,7 +354,8 @@ export class App implements Host {
       title: () => title(this),
       race: () => null,
       pause: () => pause(this, this.why),
-      results: () => results(this, this.race, this.record),
+      results: () => results(this, this.race, this.record, this.earned),
+      shop: () => shop(this),
       help: () => help(this),
       lab: () => lab(this),
     };
@@ -314,7 +397,7 @@ export class App implements Host {
   }
 
   private menu(move: -1 | 0 | 1): void {
-    const all = [...(this.sheet?.querySelectorAll<HTMLElement>("button, input") ?? [])];
+    const all = [...(this.sheet?.querySelectorAll<HTMLElement>("button:not(:disabled), input") ?? [])];
     const at = all.indexOf(document.activeElement as HTMLElement);
     if (move === 0) {
       (at < 0 ? this.sheet?.querySelector<HTMLElement>(".main") : all[at])?.click();
@@ -352,7 +435,11 @@ export class App implements Host {
     if (!held)
       this.k = this.loop.advance(dt, (step) => {
         race.tick(step);
-        if (!race.autopilot) player.controls.overdrive = false;
+        if (!race.autopilot) {
+          player.controls.overdrive = false;
+          player.controls.push = false;
+          player.controls.missile = false;
+        }
       });
     const aside = this.page === "title" ? ASIDE.title : this.page === "lab" ? ASIDE.lab : 0;
     const roomy = window.innerWidth > 900 ? aside : 0;

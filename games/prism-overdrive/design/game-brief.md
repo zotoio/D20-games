@@ -11,13 +11,14 @@ The player **holds a drift** to **charge a boost and fill the Overdrive gauge**,
 1. **Drift.** Hold it longer for a better colour: Cyan, Magenta, Solar Gold, Prismatic.
 2. **Let go.** The colour becomes a boost and part of the gauge.
 3. **Take risks for more.** Sit in a rival's slipstream, roll over a jump, aim for crystals, break the pane to the shortcut.
-4. **Spend it.** Overdrive is a few seconds of top speed in which the lens opens up and the beat breaks.
-5. **Play the track.** Surges, brakes and boosts become a loop. The better the loop, the faster it fills the gauge. The music winds up as both climb, and spending the gauge is the drop.
+4. **Spend it.** Overdrive tears open a continuous fractal rift with procedurally seeded twists, gates, pads and dimensions; threading gates keeps the zoom alive, and deep rifts or drops split your craft into a responsive kaleidoscopic formation.
+5. **Play the track.** Surges, brakes, boosts and shots become a loop. The better the loop, the faster it fills the gauge. The music winds up as both climb, and spending the gauge is the drop.
+6. **Attack and defend.** Spend Mind energy to hurl rivals off-track (`Q`) or cast them into themed portals (`E`) that you can follow into shifted physics laws. Wronged rivals can return stronger and retaliate after a clear warning; answer with kinetic fire (`F`) or a boosted ram.
 
 ## Rules
 
-- Three laps against six rivals. Places are by distance.
-- Doing well means finishing first, and beating the ghost of your own best lap on that road.
+- Single races run three laps against six rivals; **Tour** runs multi-phase campaigns of three stages per phase (`Opening`, `Hunt`, `Crown`), advancing seamlessly between stages with continuous music and opening a between-phase upgrade shop after each phase.
+- Doing well means meeting the stage goal or finishing first, earning points and bonus stars for ship and psychic upgrades, and beating the ghost of your own best lap on that road.
 - Rivals that fall behind get up to 7.5% more pace, and ones far ahead lose up to 7%. The player gets neither.
 - Standing still must lose. Driving tidily without drifting must finish. Drifting must be faster. `pnpm bots` checks this.
 
@@ -41,8 +42,8 @@ Posters from 1968 to 1973, seen at 400 km/h. Echo lines, oil-slide colour and cu
 
 ## Non-goals
 
-- No multiplayer, career, unlocks or shop.
-- No damage model. Walls cost speed.
+- No multiplayer.
+- No permanent hull destruction for the player. Walls and wrath darts cost speed and momentum; nothing ends a run unfairly early.
 - No touch controls. The pages fit a phone, but driving needs keys, a gamepad or a hand.
 
 ## Stack choices that differ from the D20 defaults

@@ -1,7 +1,7 @@
 import { lerp } from "@demos/core";
 import { Matrix4, Quaternion, Vector3 } from "three";
 import type { Craft } from "../game/craft.ts";
-import type { Place, Track } from "../world/track.ts";
+import type { Place, Surface } from "../world/track.ts";
 
 const [yaw, rest, basis] = [new Quaternion(), new Quaternion(), new Matrix4()];
 const [X, Y, Z] = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
@@ -19,12 +19,12 @@ export class Standing {
   x = 0;
   y = 0;
 
-  update(track: Track, craft: Craft, k: number): void {
+  update(track: Surface, craft: Craft, k: number): void {
     const { pose: b, last: a } = craft;
     this.set(track, lerp(a.run, b.run, k), lerp(a.x, b.x, k), lerp(a.y, b.y, k), lerp(a.yaw + a.slew, b.yaw + b.slew, k), lerp(a.pitch, b.pitch, k), lerp(a.roll, b.roll, k));
   }
 
-  set(track: Track, run: number, x: number, y: number, turn: number, pitch: number, roll: number): void {
+  set(track: Surface, run: number, x: number, y: number, turn: number, pitch: number, roll: number): void {
     this.s = track.wrap(run);
     this.x = x;
     this.y = y;

@@ -170,7 +170,7 @@ describe("Prism Overdrive", () => {
     r.player.gauge = 1;
     run(r, DT, (c) => (c.overdrive = true));
     expect(r.player.gauge).toBe(0);
-    expect(r.player.overdrive).toBeCloseTo(r.player.def.overdrive, 1);
+    expect(r.player.overdrive).toBeCloseTo(r.player.def.overdrive * OVERDRIVE.stretch, 1);
     let top = 0;
     run(r, 1.6, (c) => {
       c.overdrive = false;
@@ -179,7 +179,7 @@ describe("Prism Overdrive", () => {
     expect(top).toBeGreaterThan(r.player.def.top * 1.08);
     const ends: boolean[] = [];
     r.bus.on("overdrive", (e) => ends.push(e.on));
-    run(r, r.player.def.overdrive);
+    run(r, OVERDRIVE.most);
     expect(ends).toEqual([false]);
     r.dispose();
   });

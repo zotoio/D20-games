@@ -88,6 +88,7 @@ export class Stage {
     this.fill.color.copy(scenery.shared.colour("horizon"));
     this.fill.groundColor.copy(scenery.shared.colour("ground"));
     scenery.dust.height = this.renderer.domElement.height;
+    scenery.shared.uniforms.uView.value.set(this.renderer.domElement.width || 1, this.renderer.domElement.height || 1);
     this.reflections?.update(f);
     this.post.update(f.dt, f.levels, rush, this.centre);
     this.post.draw(f.dt);

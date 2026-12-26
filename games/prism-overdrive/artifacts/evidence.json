@@ -52,7 +52,7 @@
     {
       "name": "HUD shows place, lap, time, speed and tempo",
       "pass": true,
-      "detail": "7th/7 Lap 1/3 0:03.40 132 BPM Drop 293 km/h Go Prism Overdrive"
+      "detail": "7th/7 Lap 1/3 0:03.40 80 pts 132 BPM Drop Q Push · E Portal -> Tarn 288 km/h Go Fractal Rift"
     },
     {
       "name": "C goes round three cameras",
@@ -119,22 +119,22 @@
       "name": "music plays and its spectrum reaches the world",
       "pass": true,
       "detail": [
-        0.9,
-        0.98,
-        0.82,
-        0.83,
-        0.92,
-        0.86,
-        0.84,
-        0.77,
+        0.89,
+        0.93,
+        0.88,
+        0.79,
+        0.85,
+        0.73,
         0.74,
         0.68,
-        0.77,
-        0.75,
+        0.57,
         0.71,
+        0.67,
+        0.6,
         0.58,
-        0.54,
-        0.47
+        0.38,
+        0.33,
+        0.39
       ]
     },
     {
@@ -189,6 +189,110 @@
       }
     },
     {
+      "name": "sustained Overdrive tears open a fractal rift across dimensions",
+      "pass": true,
+      "detail": {
+        "open": true,
+        "dims": [
+          "fern",
+          "helix"
+        ],
+        "look": {
+          "black": 0,
+          "white": 0.002,
+          "mean": 0.484,
+          "spread": 0.191,
+          "colour": 0.115
+        }
+      }
+    },
+    {
+      "name": "kaleidoscope split opens echoes around the main craft",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "count": 6,
+        "spread": 1,
+        "look": {
+          "black": 0,
+          "white": 0.006,
+          "mean": 0.467,
+          "spread": 0.186,
+          "colour": 0.137
+        }
+      }
+    },
+    {
+      "name": "psychic push hurls a rival, retaliation warns clearly, and kinetic fire calms them",
+      "pass": true,
+      "detail": {
+        "hurled": true,
+        "hadFate": true,
+        "calmed": true,
+        "alertText": "Vesper returning stronger from ahead — Press F to defend"
+      }
+    },
+    {
+      "name": "portal missile opens a themed portal and following changes the road's physics law",
+      "pass": true,
+      "detail": {
+        "fired": true,
+        "followedLaw": "tube",
+        "open": true,
+        "look": {
+          "black": 0,
+          "white": 0.005,
+          "mean": 0.364,
+          "spread": 0.167,
+          "colour": 0.217
+        }
+      }
+    },
+    {
+      "name": "winning a tour stage advances seamlessly with no loading screen",
+      "pass": true,
+      "detail": {
+        "stage0": 0,
+        "stage1": 1,
+        "page": "race",
+        "savedStage": 1,
+        "points": 500
+      }
+    },
+    {
+      "name": "between-phase shop spends points and bonus on ship and psychic upgrades",
+      "pass": true,
+      "detail": {
+        "page": "shop",
+        "before": 2500,
+        "after": 1400,
+        "missile": 1,
+        "engine": 1
+      }
+    },
+    {
+      "name": "tour phase, purse and purchased upgrades persist across reload",
+      "pass": true,
+      "detail": {
+        "phase": 1,
+        "stage": 0,
+        "points": 1400,
+        "bonus": 2,
+        "shop": true,
+        "levels": {
+          "engine": 1,
+          "grip": 0,
+          "coil": 0,
+          "cannon": 0,
+          "plating": 0,
+          "push": 0,
+          "missile": 1,
+          "focus": 0,
+          "anchor": 0
+        }
+      }
+    },
+    {
       "name": "choosing circuits quickly ends on the last one",
       "pass": true,
       "detail": [
@@ -203,9 +307,9 @@
       "detail": {
         "black": 0,
         "white": 0.001,
-        "mean": 0.44,
-        "spread": 0.205,
-        "colour": 0.184,
+        "mean": 0.429,
+        "spread": 0.202,
+        "colour": 0.187,
         "tier": 1
       }
     },
@@ -214,11 +318,11 @@
       "pass": true,
       "detail": {
         "black": 0,
-        "white": 0.008,
-        "mean": 0.422,
-        "spread": 0.234,
-        "colour": 0.165,
-        "overdrive": 3.97
+        "white": 0.009,
+        "mean": 0.535,
+        "spread": 0.18,
+        "colour": 0.098,
+        "overdrive": 9.48
       }
     },
     {
@@ -227,9 +331,9 @@
       "detail": {
         "black": 0,
         "white": 0,
-        "mean": 0.402,
-        "spread": 0.2,
-        "colour": 0.2,
+        "mean": 0.396,
+        "spread": 0.198,
+        "colour": 0.202,
         "tier": 1
       }
     },
@@ -239,10 +343,10 @@
       "detail": {
         "black": 0,
         "white": 0.009,
-        "mean": 0.408,
-        "spread": 0.253,
-        "colour": 0.173,
-        "overdrive": 3.97
+        "mean": 0.521,
+        "spread": 0.213,
+        "colour": 0.094,
+        "overdrive": 9.48
       }
     },
     {
@@ -251,8 +355,8 @@
       "detail": {
         "black": 0,
         "white": 0,
-        "mean": 0.389,
-        "spread": 0.19,
+        "mean": 0.388,
+        "spread": 0.189,
         "colour": 0.215,
         "tier": 1
       }
@@ -261,12 +365,12 @@
       "name": "canyon, low: Overdrive is neither black nor white",
       "pass": true,
       "detail": {
-        "black": 0.01,
-        "white": 0.01,
-        "mean": 0.393,
-        "spread": 0.273,
-        "colour": 0.185,
-        "overdrive": 3.97
+        "black": 0,
+        "white": 0.011,
+        "mean": 0.51,
+        "spread": 0.235,
+        "colour": 0.1,
+        "overdrive": 9.48
       }
     },
     {
@@ -274,10 +378,10 @@
       "pass": true,
       "detail": {
         "black": 0,
-        "white": 0.002,
-        "mean": 0.501,
-        "spread": 0.17,
-        "colour": 0.214,
+        "white": 0,
+        "mean": 0.575,
+        "spread": 0.204,
+        "colour": 0.145,
         "tier": 1
       }
     },
@@ -286,22 +390,22 @@
       "pass": true,
       "detail": {
         "black": 0,
-        "white": 0.002,
-        "mean": 0.485,
-        "spread": 0.186,
-        "colour": 0.217,
-        "overdrive": 2.71
+        "white": 0.001,
+        "mean": 0.554,
+        "spread": 0.178,
+        "colour": 0.514,
+        "overdrive": 9.49
       }
     },
     {
       "name": "mirage, balanced: a drift is neither black nor white",
       "pass": true,
       "detail": {
-        "black": 0,
-        "white": 0.002,
-        "mean": 0.453,
-        "spread": 0.211,
-        "colour": 0.203,
+        "black": 0.003,
+        "white": 0,
+        "mean": 0.512,
+        "spread": 0.254,
+        "colour": 0.154,
         "tier": 1
       }
     },
@@ -310,22 +414,22 @@
       "pass": true,
       "detail": {
         "black": 0,
-        "white": 0.002,
-        "mean": 0.455,
-        "spread": 0.213,
-        "colour": 0.205,
-        "overdrive": 2.71
+        "white": 0.001,
+        "mean": 0.525,
+        "spread": 0.178,
+        "colour": 0.509,
+        "overdrive": 9.49
       }
     },
     {
       "name": "mirage, low: a drift is neither black nor white",
       "pass": true,
       "detail": {
-        "black": 0,
-        "white": 0.002,
-        "mean": 0.415,
-        "spread": 0.241,
-        "colour": 0.2,
+        "black": 0.018,
+        "white": 0,
+        "mean": 0.477,
+        "spread": 0.257,
+        "colour": 0.162,
         "tier": 1
       }
     },
@@ -335,21 +439,21 @@
       "detail": {
         "black": 0,
         "white": 0.002,
-        "mean": 0.413,
-        "spread": 0.243,
-        "colour": 0.2,
-        "overdrive": 2.71
+        "mean": 0.478,
+        "spread": 0.177,
+        "colour": 0.347,
+        "overdrive": 9.49
       }
     },
     {
       "name": "astral, full: a drift is neither black nor white",
       "pass": true,
       "detail": {
-        "black": 0.004,
-        "white": 0.003,
-        "mean": 0.352,
-        "spread": 0.228,
-        "colour": 0.2,
+        "black": 0,
+        "white": 0.004,
+        "mean": 0.513,
+        "spread": 0.172,
+        "colour": 0.14,
         "tier": 1
       }
     },
@@ -357,23 +461,23 @@
       "name": "astral, full: Overdrive is neither black nor white",
       "pass": true,
       "detail": {
-        "black": 0.008,
-        "white": 0.022,
-        "mean": 0.422,
-        "spread": 0.28,
-        "colour": 0.168,
-        "overdrive": 2.26
+        "black": 0,
+        "white": 0.01,
+        "mean": 0.534,
+        "spread": 0.149,
+        "colour": 0.155,
+        "overdrive": 5.88
       }
     },
     {
       "name": "astral, balanced: a drift is neither black nor white",
       "pass": true,
       "detail": {
-        "black": 0.057,
-        "white": 0.003,
-        "mean": 0.355,
-        "spread": 0.243,
-        "colour": 0.187,
+        "black": 0,
+        "white": 0.005,
+        "mean": 0.481,
+        "spread": 0.204,
+        "colour": 0.133,
         "tier": 1
       }
     },
@@ -381,23 +485,23 @@
       "name": "astral, balanced: Overdrive is neither black nor white",
       "pass": true,
       "detail": {
-        "black": 0.017,
-        "white": 0.012,
-        "mean": 0.424,
-        "spread": 0.281,
-        "colour": 0.169,
-        "overdrive": 2.26
+        "black": 0,
+        "white": 0.011,
+        "mean": 0.511,
+        "spread": 0.163,
+        "colour": 0.166,
+        "overdrive": 5.88
       }
     },
     {
       "name": "astral, low: a drift is neither black nor white",
       "pass": true,
       "detail": {
-        "black": 0.112,
-        "white": 0.003,
-        "mean": 0.329,
-        "spread": 0.254,
-        "colour": 0.182,
+        "black": 0.001,
+        "white": 0.005,
+        "mean": 0.452,
+        "spread": 0.221,
+        "colour": 0.133,
         "tier": 1
       }
     },
@@ -405,12 +509,12 @@
       "name": "astral, low: Overdrive is neither black nor white",
       "pass": true,
       "detail": {
-        "black": 0.066,
-        "white": 0.007,
-        "mean": 0.36,
-        "spread": 0.278,
-        "colour": 0.173,
-        "overdrive": 2.26
+        "black": 0.001,
+        "white": 0.009,
+        "mean": 0.475,
+        "spread": 0.173,
+        "colour": 0.183,
+        "overdrive": 5.88
       }
     },
     {
@@ -418,15 +522,15 @@
       "pass": true,
       "detail": {
         "middle": 0,
-        "edge": 56.8
+        "edge": 55.7
       }
     },
     {
       "name": "a beat hardly changes the brightness, and in Low Flash not at all",
       "pass": true,
       "detail": {
-        "full": 0.0577,
-        "balanced": 0.0364,
+        "full": 0.0576,
+        "balanced": 0.0363,
         "low": 0.0006
       }
     },
@@ -436,21 +540,21 @@
       "detail": [
         {
           "circuit": "canyon",
-          "geometries": 247,
+          "geometries": 250,
           "textures": 31,
-          "programs": 50
+          "programs": 53
         },
         {
           "circuit": "mirage",
-          "geometries": 79,
+          "geometries": 82,
           "textures": 32,
-          "programs": 42
+          "programs": 45
         },
         {
           "circuit": "astral",
-          "geometries": 122,
+          "geometries": 125,
           "textures": 30,
-          "programs": 43
+          "programs": 46
         }
       ]
     },
@@ -459,18 +563,18 @@
       "pass": true,
       "detail": {
         "circuit": "astral",
-        "geometries": 233,
+        "geometries": 236,
         "textures": 32,
-        "programs": 61
+        "programs": 64
       }
     },
     {
       "name": "a frame stays within its budget",
       "pass": true,
       "detail": {
-        "script ms a frame": 1.07,
-        "calls": 253,
-        "triangles": 680022
+        "script ms a frame": 0.55,
+        "calls": 325,
+        "triangles": 770803
       }
     },
     {
@@ -551,177 +655,177 @@
       "drift": {
         "black": 0,
         "white": 0.001,
-        "mean": 0.44,
-        "spread": 0.205,
-        "colour": 0.184,
+        "mean": 0.429,
+        "spread": 0.202,
+        "colour": 0.187,
         "tier": 1
       },
       "over": {
         "black": 0,
-        "white": 0.008,
-        "mean": 0.422,
-        "spread": 0.234,
-        "colour": 0.165,
-        "overdrive": 3.97
+        "white": 0.009,
+        "mean": 0.535,
+        "spread": 0.18,
+        "colour": 0.098,
+        "overdrive": 9.48
       }
     },
     "canyon/balanced": {
       "drift": {
         "black": 0,
         "white": 0,
-        "mean": 0.402,
-        "spread": 0.2,
-        "colour": 0.2,
+        "mean": 0.396,
+        "spread": 0.198,
+        "colour": 0.202,
         "tier": 1
       },
       "over": {
         "black": 0,
         "white": 0.009,
-        "mean": 0.408,
-        "spread": 0.253,
-        "colour": 0.173,
-        "overdrive": 3.97
+        "mean": 0.521,
+        "spread": 0.213,
+        "colour": 0.094,
+        "overdrive": 9.48
       }
     },
     "canyon/low": {
       "drift": {
         "black": 0,
         "white": 0,
-        "mean": 0.389,
-        "spread": 0.19,
+        "mean": 0.388,
+        "spread": 0.189,
         "colour": 0.215,
         "tier": 1
       },
       "over": {
-        "black": 0.01,
-        "white": 0.01,
-        "mean": 0.393,
-        "spread": 0.273,
-        "colour": 0.185,
-        "overdrive": 3.97
+        "black": 0,
+        "white": 0.011,
+        "mean": 0.51,
+        "spread": 0.235,
+        "colour": 0.1,
+        "overdrive": 9.48
       }
     },
     "mirage/full": {
       "drift": {
         "black": 0,
-        "white": 0.002,
-        "mean": 0.501,
-        "spread": 0.17,
-        "colour": 0.214,
+        "white": 0,
+        "mean": 0.575,
+        "spread": 0.204,
+        "colour": 0.145,
         "tier": 1
       },
       "over": {
         "black": 0,
-        "white": 0.002,
-        "mean": 0.485,
-        "spread": 0.186,
-        "colour": 0.217,
-        "overdrive": 2.71
+        "white": 0.001,
+        "mean": 0.554,
+        "spread": 0.178,
+        "colour": 0.514,
+        "overdrive": 9.49
       }
     },
     "mirage/balanced": {
       "drift": {
-        "black": 0,
-        "white": 0.002,
-        "mean": 0.453,
-        "spread": 0.211,
-        "colour": 0.203,
+        "black": 0.003,
+        "white": 0,
+        "mean": 0.512,
+        "spread": 0.254,
+        "colour": 0.154,
         "tier": 1
       },
       "over": {
         "black": 0,
-        "white": 0.002,
-        "mean": 0.455,
-        "spread": 0.213,
-        "colour": 0.205,
-        "overdrive": 2.71
+        "white": 0.001,
+        "mean": 0.525,
+        "spread": 0.178,
+        "colour": 0.509,
+        "overdrive": 9.49
       }
     },
     "mirage/low": {
       "drift": {
-        "black": 0,
-        "white": 0.002,
-        "mean": 0.415,
-        "spread": 0.241,
-        "colour": 0.2,
+        "black": 0.018,
+        "white": 0,
+        "mean": 0.477,
+        "spread": 0.257,
+        "colour": 0.162,
         "tier": 1
       },
       "over": {
         "black": 0,
         "white": 0.002,
-        "mean": 0.413,
-        "spread": 0.243,
-        "colour": 0.2,
-        "overdrive": 2.71
+        "mean": 0.478,
+        "spread": 0.177,
+        "colour": 0.347,
+        "overdrive": 9.49
       }
     },
     "astral/full": {
       "drift": {
-        "black": 0.004,
-        "white": 0.003,
-        "mean": 0.352,
-        "spread": 0.228,
-        "colour": 0.2,
+        "black": 0,
+        "white": 0.004,
+        "mean": 0.513,
+        "spread": 0.172,
+        "colour": 0.14,
         "tier": 1
       },
       "over": {
-        "black": 0.008,
-        "white": 0.022,
-        "mean": 0.422,
-        "spread": 0.28,
-        "colour": 0.168,
-        "overdrive": 2.26
+        "black": 0,
+        "white": 0.01,
+        "mean": 0.534,
+        "spread": 0.149,
+        "colour": 0.155,
+        "overdrive": 5.88
       }
     },
     "astral/balanced": {
       "drift": {
-        "black": 0.057,
-        "white": 0.003,
-        "mean": 0.355,
-        "spread": 0.243,
-        "colour": 0.187,
+        "black": 0,
+        "white": 0.005,
+        "mean": 0.481,
+        "spread": 0.204,
+        "colour": 0.133,
         "tier": 1
       },
       "over": {
-        "black": 0.017,
-        "white": 0.012,
-        "mean": 0.424,
-        "spread": 0.281,
-        "colour": 0.169,
-        "overdrive": 2.26
+        "black": 0,
+        "white": 0.011,
+        "mean": 0.511,
+        "spread": 0.163,
+        "colour": 0.166,
+        "overdrive": 5.88
       }
     },
     "astral/low": {
       "drift": {
-        "black": 0.112,
-        "white": 0.003,
-        "mean": 0.329,
-        "spread": 0.254,
-        "colour": 0.182,
+        "black": 0.001,
+        "white": 0.005,
+        "mean": 0.452,
+        "spread": 0.221,
+        "colour": 0.133,
         "tier": 1
       },
       "over": {
-        "black": 0.066,
-        "white": 0.007,
-        "mean": 0.36,
-        "spread": 0.278,
-        "colour": 0.173,
-        "overdrive": 2.26
+        "black": 0.001,
+        "white": 0.009,
+        "mean": 0.475,
+        "spread": 0.173,
+        "colour": 0.183,
+        "overdrive": 5.88
       }
     }
   },
   "flash": {
-    "full": 0.0577,
-    "balanced": 0.0364,
+    "full": 0.0576,
+    "balanced": 0.0363,
     "low": 0.0006
   },
   "lens": {
     "middle": 0,
-    "edge": 56.8
+    "edge": 55.7
   },
   "cost": {
-    "script ms a frame": 1.07,
-    "calls": 253,
-    "triangles": 680022
+    "script ms a frame": 0.55,
+    "calls": 325,
+    "triangles": 770803
   }
 }

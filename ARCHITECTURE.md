@@ -4,6 +4,8 @@
 packages/core      seeded random numbers, noise, fixed timestep, Munsell colour system, content tables, typed events
 packages/audio     turns play into music: seeded tracks, engine parts, tuned actions, a live looper, build and drop
 packages/hosting   multi-host subdomain router, d20-game.json catalog schemas, HTTP Range streaming, WS hub dispatch, public build scanner
+packages/fractal   continuous layered fractal zooms (TS + NaN-safe GLSL) and pooled deterministic procedural chunks
+packages/campaign  pure multi-phase, multi-stage campaign and between-phase upgrade shop state
 packages/testkit   reads a source tree's imports, so tests can check its layers and find loops
 apps/landing       Munsell-styled d20.zoto.io studio showcase (catalog, video theater, screenshot lightbox, copyable prompts)
 games/<slug>       one game each, complete in itself (with d20-game.json for landing showcase metadata)

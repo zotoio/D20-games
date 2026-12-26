@@ -2,7 +2,7 @@
   "slug": "prism-overdrive",
   "title": "Prism Overdrive",
   "tagline": "A psychedelic hover racer where the road, the lens, and the music all answer to how you drive.",
-  "summary": "Race across three seeded anti-gravity circuits in four distinct craft against six Yuka AI rivals. Powered by the shared @demos/audio stack: your engine plays a chord-locked bass part, driving actions populate a live two-bar phrase looper, and a full groove meter unleashes an Ultra-Bass Drop and prismatic kaleidoscope Overdrive. Includes an interactive 16-slider Effects Lab and optional on-device MediaPipe hand steering.",
+  "summary": "Race across three seeded anti-gravity circuits in four distinct craft against six Yuka AI rivals. Powered by the shared @demos/audio stack: your engine plays a chord-locked bass part, driving actions populate a live two-bar phrase looper, and a full groove meter unleashes an Ultra-Bass Drop. Overdrive tears open a continuous fractal rift, deep rifts split the craft into a kaleidoscope formation, and Tour mode runs multi-stage campaigns with a between-phase shop. Includes psychic push, portal missiles, kinetic defence, an interactive Effects Lab, and optional on-device MediaPipe hand steering.",
   "genre": "Psychedelic Anti-Gravity Racer",
   "status": "playable",
   "released": "2026-12-26",
@@ -14,18 +14,19 @@
   "highlights": [
     "3 Seeded Procedural Circuits",
     "Live Adaptive Tone.js Band & Looper",
-    "4 Craft & 6 Yuka AI Rivals",
-    "Rapier 3D Physics & Glass Shortcuts",
-    "16-Slider Real-Time Effects Lab",
+    "Fractal Rifts & Kaleidoscope Split",
+    "Tour Campaigns & Upgrade Shop",
+    "Psychic Push, Portals & Kinetic Guns",
     "On-Device MediaPipe Hand Steering"
   ],
   "controls": [
     { "keys": "W S / Up Down", "action": "Accelerate and brake (pitch in mid-air)" },
     { "keys": "A D / Left Right", "action": "Steer (barrel roll in mid-air)" },
     { "keys": "Space", "action": "Hold to drift-charge, release to boost" },
-    { "keys": "Shift", "action": "Trigger Prism Overdrive & Ultra-Bass Drop" },
+    { "keys": "Shift", "action": "Trigger Prism Overdrive, Ultra-Bass Drop, and fractal rift" },
+    { "keys": "F / Q / E", "action": "Kinetic gun, psychic push, portal missile" },
     { "keys": "C / R / M", "action": "Cycle camera, reset to road, mute audio" },
-    { "keys": "L / Esc", "action": "Open 16-slider Effects Lab / pause menu" }
+    { "keys": "L / Esc", "action": "Open Effects Lab / pause menu" }
   ],
   "prompts": [
     {

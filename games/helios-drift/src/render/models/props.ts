@@ -102,7 +102,7 @@ export function chunk(): THREE.BufferGeometry {
   return k.build();
 }
 
-/** Glow of the lit parts of a held tool. They sit half a metre from the eye, where more would dazzle. */
+/** Glow of the muzzle and charge cells of a held tool. They sit half a metre from the eye, where more would dazzle. */
 const HELD_GLOW = 1.6;
 
 export interface ToolRig {

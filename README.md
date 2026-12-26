@@ -6,6 +6,7 @@ Playable browser games in one pnpm workspace, built to the conventions of [zotoi
 | --- | --- | --- |
 | [**Isle of Aegis**](games/aegis-island/README.md) (flagship) | `games/aegis-island` | Open-world sci-fi FPS on a procedural volcanic island, solo or online |
 | [**Helios Drift**](games/helios-drift/README.md) | `games/helios-drift` | Space sim with four walkable ships and eight worlds, and no faster-than-light travel |
+| [**Prism Overdrive**](games/prism-overdrive/README.md) | `games/prism-overdrive` | Psychedelic hover racer in which the road, the lens and the music answer to how you drive |
 
 ![The Citadel District on High](games/aegis-island/artifacts/media/city.jpg)
 
@@ -27,6 +28,14 @@ Playable browser games in one pnpm workspace, built to the conventions of [zotoi
 
 [Watch MP4](games/helios-drift/videos/gameplay-trailer.mp4)
 
+### Prism Overdrive
+
+<video src="games/prism-overdrive/media/prism-overdrive-intro.mp4" poster="games/prism-overdrive/media/prism-overdrive-poster.png" controls playsinline width="100%"></video>
+
+[![Watch the Prism Overdrive intro video](games/prism-overdrive/media/prism-overdrive-poster.png)](games/prism-overdrive/media/prism-overdrive-intro.mp4)
+
+[Watch MP4](games/prism-overdrive/media/prism-overdrive-intro.mp4)
+
 ### All of them
 
 | Video | Length | What it shows |
@@ -36,12 +45,13 @@ Playable browser games in one pnpm workspace, built to the conventions of [zotoi
 | [Helios Drift gameplay trailer](games/helios-drift/videos/gameplay-trailer.mp4) | 1:12 | Flying, landing, mining and fighting, with music |
 | [Intro playing in the game](games/helios-drift/videos/intro-playback.mp4) | 1:24 | Screen recording at 60 fps, made just before the last fixes to the title card |
 | [Intro picture master](games/helios-drift/videos/intro-master-silent.mp4) | 1:10 | Silent, for re-editing |
+| [Prism Overdrive intro](games/prism-overdrive/media/prism-overdrive-intro.mp4) | 1:17 | Three circuits, four-tier drifts, water-skimming, inverted corkscrew and Overdrive drop |
 
-They add about 350 MB to a clone. To leave them out until you need them:
+They add about 400 MB to a clone. To leave them out until you need them:
 
 ```bash
 git clone --filter=blob:none --no-checkout https://github.com/zotoio/D20-games.git && cd D20-games
-git sparse-checkout set --no-cone "/*" "!/games/*/videos/" && git checkout main
+git sparse-checkout set --no-cone "/*" "!/games/*/videos/" "!/games/*/media/" && git checkout main
 ```
 
 ## The prompts that made them
@@ -64,6 +74,12 @@ git sparse-checkout set --no-cone "/*" "!/games/*/videos/" && git checkout main
 
 > when done, create an intro with live cinematic camera angles throughout, and with techno beat with 303 cutoff and filter sweeps, break, drop, rushwarp.  do it by record actual gameplay intro video snippets transitioning through them flying though space, moving in ship, looking out at planets and then landing on planet, exiting ship walking for a day then sense of dreat, and running back to ship.. around then back into cockpit. video ends in cockit fade to black, title, then eyes opening.. game menu, with view out to planet though window behind the menu
 
+### Prism Overdrive
+
+**Initial prompt** (2026-12-26, built with Open Game Studio `zotoio/D20` v1.1.0):
+
+> Generate a game using the updated plugin that is a psychedelic racing game that takes advantage of all effects and techniques.
+
 ## Run it
 
 Needs Node 22.18 or later and pnpm 10.
@@ -76,14 +92,20 @@ pnpm dev        # http://127.0.0.1:5188, with the multiplayer hub on the same po
 | Script | What it does |
 | --- | --- |
 | `pnpm dev` | Flagship dev server and multiplayer hub, loopback only |
-| `pnpm build` | Type-checks and builds the flagship, then copies it to `dist/` for hosting |
-| `pnpm start` | Serves the production build and the hub on http://127.0.0.1:5190 |
-| `pnpm check` | Lint, types, tests and build, the same as CI |
+| `pnpm dev:landing` | Landing page dev server (`apps/landing`) with live `/catalog.json` and `/media/*` |
+| `pnpm build` | Builds `@demos/landing` and every game under `games/*`, writes `catalog.json`, updates `dist/` |
+| `pnpm host` | Multi-host server: `d20.zoto.io` landing + `<slug>.d20.zoto.io` games + WebSocket hubs + HTTP Range media on `127.0.0.1:5190` |
+| `pnpm stage` | Stages a minimal public runtime tree (`dist-runtime/`) and scans it for leaks |
+| `pnpm scan:public` | Scans all public build outputs (`apps/landing/dist` and `games/*/dist`) for secrets or private paths |
+| `pnpm start` | Serves the flagship production build and its hub on http://127.0.0.1:5190 |
+| `pnpm check` | Lint, types, tests, full multi-game build, and public scan |
 | `pnpm lint` | Biome's lint rules |
 | `pnpm typecheck` | Every workspace |
-| `pnpm test` | Unit tests: world generation, weather, wildlife, settings, collision, saves, loot, the multiplayer hub, links between content, and the layers of the source tree |
-| `pnpm qa` | Plays the production build in a real browser and writes `games/aegis-island/artifacts/evidence.json` (run `pnpm build` first) |
-| `pnpm new-game <slug> "Title"` | Starts another game from the template |
+| `pnpm test` | Unit tests across all shared packages, landing page, and games |
+| `pnpm qa` | Plays the flagship production build in a real browser and writes `games/aegis-island/artifacts/evidence.json` (run `pnpm build` first) |
+| `pnpm new-game <slug> "Title"` | Starts another game from the template (automatically routed at `<slug>.d20.zoto.io`) |
+
+See [docs/HOSTING.md](docs/HOSTING.md) for subdomain hosting, Cloudflare DNS, nested-subdomain TLS (`*.d20.zoto.io`), and `zoto-sites` container deployment.
 
 `pnpm qa` uses Playwright's Chromium. Install it with `pnpm --filter aegis-island exec playwright install chromium`, or point `CHROME_PATH` at an installed Chrome.
 
@@ -184,6 +206,27 @@ You start strapped into a small ship over an ice moon. Scan it from orbit, land 
 
 [Its own page](games/helios-drift/ARCHITECTURE.md) says where things go and how to add to them.
 
+## Prism Overdrive
+
+![Through a warp ring on Chromatic Canyon](games/prism-overdrive/artifacts/media/canyon-warp.png)
+
+```bash
+pnpm --filter prism-overdrive dev      # http://127.0.0.1:5204
+pnpm --filter prism-overdrive build && pnpm --filter prism-overdrive qa
+```
+
+Three circuits that grow from a seed, four craft and six rivals. Hold a drift to charge it, let go to boost, and spend the gauge on Prism Overdrive. It has bright moving colour: it starts on a balanced setting, and Low Flash takes out everything that pulses.
+
+| Keys | Action |
+| --- | --- |
+| W S, A D or the arrows | Accelerate and brake, steer. Pitch and roll in the air |
+| Space | Drift, let go to boost |
+| Shift | Prism Overdrive |
+| C, R, M | Camera, back to the road, mute |
+| L, Esc or P | Effects Lab, pause |
+
+It also takes a gamepad, or a hand in front of the camera if you turn that on. [Its own page](games/prism-overdrive/README.md) has the rest, with the list of techniques it uses from D20.
+
 ## Third-party work
 
-Three.js and [EZ-Tree](https://github.com/dgreenheck/ez-tree) (MIT, including its bark and leaf textures), Zod, ws, Barlow Condensed, IBM Plex Mono, Saira Semi Condensed and Martian Mono (SIL OFL). All other textures, models, music and sound are generated in code.
+Three.js and [EZ-Tree](https://github.com/dgreenheck/ez-tree) (MIT, including its bark and leaf textures), Zod, ws, Barlow Condensed, IBM Plex Mono, Saira Semi Condensed, Martian Mono and Unbounded (SIL OFL). Prism Overdrive also uses postprocessing (Zlib), three.quarks, Yuka and Tone.js (MIT), and Rapier and MediaPipe with its hand model (Apache 2.0). All other textures, models, music and sound are generated in code.

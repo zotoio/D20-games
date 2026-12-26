@@ -29,7 +29,9 @@ for (const entry of await readdir(to, { recursive: true, withFileTypes: true }))
 
 const install = spawnSync("pnpm", ["install", "--no-frozen-lockfile"], { cwd: root, stdio: "inherit", shell: process.platform === "win32" });
 if (install.status !== 0) fail("The game was created, but pnpm install failed.");
-console.log(`\ngames/${slug} is ready.\n\n  pnpm --filter ${slug} dev     http://127.0.0.1:${port}\n  pnpm --filter ${slug} test\n\nTo make it the one that ships, set "flagship" in package.json to "${slug}".`);
+console.log(
+  `\ngames/${slug} is ready.\n\n  pnpm --filter ${slug} dev     http://127.0.0.1:${port}\n  pnpm --filter ${slug} test\n  Edit games/${slug}/d20-game.json to publish its landing card, media, and prompt.\n  On the next \`pnpm build && pnpm host\`, it serves at https://${slug}.d20.zoto.io (local: http://${slug}.localhost:5190).\n\nTo make it the default flagship, set "flagship" in package.json to "${slug}".`,
+);
 
 function fail(message) {
   console.error(message);

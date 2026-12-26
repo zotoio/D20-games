@@ -1,0 +1,831 @@
+{
+  "checks": [
+    {
+      "name": "first page shows a race behind the menu",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "camera is off until asked for",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a craft can be chosen",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a word makes a road of its own",
+      "pass": true,
+      "detail": 359484207
+    },
+    {
+      "name": "the lights hold everyone on the grid",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "W drives",
+      "pass": true,
+      "detail": 72.6
+    },
+    {
+      "name": "Space and a direction drift",
+      "pass": true,
+      "detail": {
+        "on": true,
+        "tier": 0,
+        "charge": 0.41
+      }
+    },
+    {
+      "name": "the arrow steers right",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Shift spends the gauge on Overdrive",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "HUD shows place, lap, time, speed and tempo",
+      "pass": true,
+      "detail": "7th/7 Lap 1/3 0:03.40 80 pts 132 BPM Drop Q Push · E Portal -> Tarn 288 km/h Go Fractal Rift"
+    },
+    {
+      "name": "C goes round three cameras",
+      "pass": true,
+      "detail": [
+        "hood",
+        "orbit",
+        "chase"
+      ]
+    },
+    {
+      "name": "R puts the craft back on the road",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Esc stops the race",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "the Lab has a slider for every effect",
+      "pass": true,
+      "detail": 16
+    },
+    {
+      "name": "a slider acts at once",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Low Flash lowers what the sliders can reach",
+      "pass": true,
+      "detail": {
+        "bloom": 0.45,
+        "aberration": 0.15,
+        "kaleidoscope": 0.1,
+        "hueSpeed": 0.15,
+        "vignette": 0.35,
+        "exposure": 0.95,
+        "audio": 0.3,
+        "waves": 0.7,
+        "foliage": 0.8,
+        "aurora": 0.5,
+        "reflections": 0.9,
+        "particles": 0.35,
+        "trails": 0.7,
+        "speedLines": 0.1,
+        "fov": 68,
+        "fovKick": 0.15
+      }
+    },
+    {
+      "name": "M mutes",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "help lists every key",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "music plays and its spectrum reaches the world",
+      "pass": true,
+      "detail": [
+        0.89,
+        0.93,
+        0.88,
+        0.79,
+        0.85,
+        0.73,
+        0.74,
+        0.68,
+        0.57,
+        0.71,
+        0.67,
+        0.6,
+        0.58,
+        0.38,
+        0.33,
+        0.39
+      ]
+    },
+    {
+      "name": "the engine plays on the track's grid, in its chords, while the game runs",
+      "pass": true,
+      "detail": {
+        "notes": 12,
+        "fits": true,
+        "off": 0
+      }
+    },
+    {
+      "name": "an empty loop says how to start one",
+      "pass": true,
+      "detail": "Drive on the beat to start a loop"
+    },
+    {
+      "name": "surges and brakes on the beat become a loop that fills the gauge",
+      "pass": true,
+      "detail": {
+        "worth": 0.44,
+        "steps": 10,
+        "gain": 0.016231871161244124,
+        "gauge": 0.09840029552595936,
+        "phase": "rest",
+        "build": 0.05,
+        "drops": 0
+      }
+    },
+    {
+      "name": "a good loop and a full gauge wind up a build, and Overdrive drops it",
+      "pass": true,
+      "detail": {
+        "wound": {
+          "worth": 0.45,
+          "steps": 11,
+          "gain": 0.02017764550659994,
+          "gauge": 0.9703362940917767,
+          "phase": "build",
+          "build": 0.6,
+          "drops": 0
+        },
+        "fell": {
+          "worth": 0.44,
+          "steps": 11,
+          "gain": 0,
+          "gauge": 0.055,
+          "phase": "drop",
+          "build": 0,
+          "drops": 1
+        }
+      }
+    },
+    {
+      "name": "sustained Overdrive tears open a fractal rift across dimensions",
+      "pass": true,
+      "detail": {
+        "open": true,
+        "dims": [
+          "fern",
+          "helix"
+        ],
+        "look": {
+          "black": 0,
+          "white": 0.002,
+          "mean": 0.484,
+          "spread": 0.191,
+          "colour": 0.115
+        }
+      }
+    },
+    {
+      "name": "kaleidoscope split opens echoes around the main craft",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "count": 6,
+        "spread": 1,
+        "look": {
+          "black": 0,
+          "white": 0.006,
+          "mean": 0.467,
+          "spread": 0.186,
+          "colour": 0.137
+        }
+      }
+    },
+    {
+      "name": "psychic push hurls a rival, retaliation warns clearly, and kinetic fire calms them",
+      "pass": true,
+      "detail": {
+        "hurled": true,
+        "hadFate": true,
+        "calmed": true,
+        "alertText": "Vesper returning stronger from ahead — Press F to defend"
+      }
+    },
+    {
+      "name": "portal missile opens a themed portal and following changes the road's physics law",
+      "pass": true,
+      "detail": {
+        "fired": true,
+        "followedLaw": "tube",
+        "open": true,
+        "look": {
+          "black": 0,
+          "white": 0.005,
+          "mean": 0.364,
+          "spread": 0.167,
+          "colour": 0.217
+        }
+      }
+    },
+    {
+      "name": "winning a tour stage advances seamlessly with no loading screen",
+      "pass": true,
+      "detail": {
+        "stage0": 0,
+        "stage1": 1,
+        "page": "race",
+        "savedStage": 1,
+        "points": 500
+      }
+    },
+    {
+      "name": "between-phase shop spends points and bonus on ship and psychic upgrades",
+      "pass": true,
+      "detail": {
+        "page": "shop",
+        "before": 2500,
+        "after": 1400,
+        "missile": 1,
+        "engine": 1
+      }
+    },
+    {
+      "name": "tour phase, purse and purchased upgrades persist across reload",
+      "pass": true,
+      "detail": {
+        "phase": 1,
+        "stage": 0,
+        "points": 1400,
+        "bonus": 2,
+        "shop": true,
+        "levels": {
+          "engine": 1,
+          "grip": 0,
+          "coil": 0,
+          "cannon": 0,
+          "plating": 0,
+          "push": 0,
+          "missile": 1,
+          "focus": 0,
+          "anchor": 0
+        }
+      }
+    },
+    {
+      "name": "choosing circuits quickly ends on the last one",
+      "pass": true,
+      "detail": [
+        "mirage",
+        "mirage",
+        "mirage"
+      ]
+    },
+    {
+      "name": "canyon, full: a drift is neither black nor white",
+      "pass": true,
+      "detail": {
+        "black": 0,
+        "white": 0.001,
+        "mean": 0.429,
+        "spread": 0.202,
+        "colour": 0.187,
+        "tier": 1
+      }
+    },
+    {
+      "name": "canyon, full: Overdrive is neither black nor white",
+      "pass": true,
+      "detail": {
+        "black": 0,
+        "white": 0.009,
+        "mean": 0.535,
+        "spread": 0.18,
+        "colour": 0.098,
+        "overdrive": 9.48
+      }
+    },
+    {
+      "name": "canyon, balanced: a drift is neither black nor white",
+      "pass": true,
+      "detail": {
+        "black": 0,
+        "white": 0,
+        "mean": 0.396,
+        "spread": 0.198,
+        "colour": 0.202,
+        "tier": 1
+      }
+    },
+    {
+      "name": "canyon, balanced: Overdrive is neither black nor white",
+      "pass": true,
+      "detail": {
+        "black": 0,
+        "white": 0.009,
+        "mean": 0.521,
+        "spread": 0.213,
+        "colour": 0.094,
+        "overdrive": 9.48
+      }
+    },
+    {
+      "name": "canyon, low: a drift is neither black nor white",
+      "pass": true,
+      "detail": {
+        "black": 0,
+        "white": 0,
+        "mean": 0.388,
+        "spread": 0.189,
+        "colour": 0.215,
+        "tier": 1
+      }
+    },
+    {
+      "name": "canyon, low: Overdrive is neither black nor white",
+      "pass": true,
+      "detail": {
+        "black": 0,
+        "white": 0.011,
+        "mean": 0.51,
+        "spread": 0.235,
+        "colour": 0.1,
+        "overdrive": 9.48
+      }
+    },
+    {
+      "name": "mirage, full: a drift is neither black nor white",
+      "pass": true,
+      "detail": {
+        "black": 0,
+        "white": 0,
+        "mean": 0.575,
+        "spread": 0.204,
+        "colour": 0.145,
+        "tier": 1
+      }
+    },
+    {
+      "name": "mirage, full: Overdrive is neither black nor white",
+      "pass": true,
+      "detail": {
+        "black": 0,
+        "white": 0.001,
+        "mean": 0.554,
+        "spread": 0.178,
+        "colour": 0.514,
+        "overdrive": 9.49
+      }
+    },
+    {
+      "name": "mirage, balanced: a drift is neither black nor white",
+      "pass": true,
+      "detail": {
+        "black": 0.003,
+        "white": 0,
+        "mean": 0.512,
+        "spread": 0.254,
+        "colour": 0.154,
+        "tier": 1
+      }
+    },
+    {
+      "name": "mirage, balanced: Overdrive is neither black nor white",
+      "pass": true,
+      "detail": {
+        "black": 0,
+        "white": 0.001,
+        "mean": 0.525,
+        "spread": 0.178,
+        "colour": 0.509,
+        "overdrive": 9.49
+      }
+    },
+    {
+      "name": "mirage, low: a drift is neither black nor white",
+      "pass": true,
+      "detail": {
+        "black": 0.018,
+        "white": 0,
+        "mean": 0.477,
+        "spread": 0.257,
+        "colour": 0.162,
+        "tier": 1
+      }
+    },
+    {
+      "name": "mirage, low: Overdrive is neither black nor white",
+      "pass": true,
+      "detail": {
+        "black": 0,
+        "white": 0.002,
+        "mean": 0.478,
+        "spread": 0.177,
+        "colour": 0.347,
+        "overdrive": 9.49
+      }
+    },
+    {
+      "name": "astral, full: a drift is neither black nor white",
+      "pass": true,
+      "detail": {
+        "black": 0,
+        "white": 0.004,
+        "mean": 0.513,
+        "spread": 0.172,
+        "colour": 0.14,
+        "tier": 1
+      }
+    },
+    {
+      "name": "astral, full: Overdrive is neither black nor white",
+      "pass": true,
+      "detail": {
+        "black": 0,
+        "white": 0.01,
+        "mean": 0.534,
+        "spread": 0.149,
+        "colour": 0.155,
+        "overdrive": 5.88
+      }
+    },
+    {
+      "name": "astral, balanced: a drift is neither black nor white",
+      "pass": true,
+      "detail": {
+        "black": 0,
+        "white": 0.005,
+        "mean": 0.481,
+        "spread": 0.204,
+        "colour": 0.133,
+        "tier": 1
+      }
+    },
+    {
+      "name": "astral, balanced: Overdrive is neither black nor white",
+      "pass": true,
+      "detail": {
+        "black": 0,
+        "white": 0.011,
+        "mean": 0.511,
+        "spread": 0.163,
+        "colour": 0.166,
+        "overdrive": 5.88
+      }
+    },
+    {
+      "name": "astral, low: a drift is neither black nor white",
+      "pass": true,
+      "detail": {
+        "black": 0.001,
+        "white": 0.005,
+        "mean": 0.452,
+        "spread": 0.221,
+        "colour": 0.133,
+        "tier": 1
+      }
+    },
+    {
+      "name": "astral, low: Overdrive is neither black nor white",
+      "pass": true,
+      "detail": {
+        "black": 0.001,
+        "white": 0.009,
+        "mean": 0.475,
+        "spread": 0.173,
+        "colour": 0.183,
+        "overdrive": 5.88
+      }
+    },
+    {
+      "name": "the lens bends the rim and leaves the sightline alone",
+      "pass": true,
+      "detail": {
+        "middle": 0,
+        "edge": 55.7
+      }
+    },
+    {
+      "name": "a beat hardly changes the brightness, and in Low Flash not at all",
+      "pass": true,
+      "detail": {
+        "full": 0.0576,
+        "balanced": 0.0363,
+        "low": 0.0006
+      }
+    },
+    {
+      "name": "changing circuits gives all memory back",
+      "pass": true,
+      "detail": [
+        {
+          "circuit": "canyon",
+          "geometries": 250,
+          "textures": 31,
+          "programs": 53
+        },
+        {
+          "circuit": "mirage",
+          "geometries": 82,
+          "textures": 32,
+          "programs": 45
+        },
+        {
+          "circuit": "astral",
+          "geometries": 125,
+          "textures": 30,
+          "programs": 46
+        }
+      ]
+    },
+    {
+      "name": "starting again gives all memory back",
+      "pass": true,
+      "detail": {
+        "circuit": "astral",
+        "geometries": 236,
+        "textures": 32,
+        "programs": 64
+      }
+    },
+    {
+      "name": "a frame stays within its budget",
+      "pass": true,
+      "detail": {
+        "script ms a frame": 0.55,
+        "calls": 325,
+        "triangles": 770803
+      }
+    },
+    {
+      "name": "three laps end on the results",
+      "pass": true,
+      "detail": {
+        "done": true,
+        "laps": 3
+      }
+    },
+    {
+      "name": "the best lap is there after a reload",
+      "pass": true,
+      "detail": "2.79 km a lap\nBest lap 0:30.25"
+    },
+    {
+      "name": "its ghost joins the race",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "broken storage is thrown away",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "hand steering starts on its own model",
+      "pass": true,
+      "detail": {
+        "on": true,
+        "busy": false,
+        "trouble": null
+      }
+    },
+    {
+      "name": "the race waits when no hand is seen",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "the camera is let go",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "less motion starts on Low Flash",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "no camera is explained and harms nothing",
+      "pass": true,
+      "detail": "No camera was found. The keyboard and gamepad still work."
+    },
+    {
+      "name": "the first page fits a phone",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "the loop fits a phone",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "the console is clean",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "nothing was asked of any other machine",
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "pictures": {
+    "canyon/full": {
+      "drift": {
+        "black": 0,
+        "white": 0.001,
+        "mean": 0.429,
+        "spread": 0.202,
+        "colour": 0.187,
+        "tier": 1
+      },
+      "over": {
+        "black": 0,
+        "white": 0.009,
+        "mean": 0.535,
+        "spread": 0.18,
+        "colour": 0.098,
+        "overdrive": 9.48
+      }
+    },
+    "canyon/balanced": {
+      "drift": {
+        "black": 0,
+        "white": 0,
+        "mean": 0.396,
+        "spread": 0.198,
+        "colour": 0.202,
+        "tier": 1
+      },
+      "over": {
+        "black": 0,
+        "white": 0.009,
+        "mean": 0.521,
+        "spread": 0.213,
+        "colour": 0.094,
+        "overdrive": 9.48
+      }
+    },
+    "canyon/low": {
+      "drift": {
+        "black": 0,
+        "white": 0,
+        "mean": 0.388,
+        "spread": 0.189,
+        "colour": 0.215,
+        "tier": 1
+      },
+      "over": {
+        "black": 0,
+        "white": 0.011,
+        "mean": 0.51,
+        "spread": 0.235,
+        "colour": 0.1,
+        "overdrive": 9.48
+      }
+    },
+    "mirage/full": {
+      "drift": {
+        "black": 0,
+        "white": 0,
+        "mean": 0.575,
+        "spread": 0.204,
+        "colour": 0.145,
+        "tier": 1
+      },
+      "over": {
+        "black": 0,
+        "white": 0.001,
+        "mean": 0.554,
+        "spread": 0.178,
+        "colour": 0.514,
+        "overdrive": 9.49
+      }
+    },
+    "mirage/balanced": {
+      "drift": {
+        "black": 0.003,
+        "white": 0,
+        "mean": 0.512,
+        "spread": 0.254,
+        "colour": 0.154,
+        "tier": 1
+      },
+      "over": {
+        "black": 0,
+        "white": 0.001,
+        "mean": 0.525,
+        "spread": 0.178,
+        "colour": 0.509,
+        "overdrive": 9.49
+      }
+    },
+    "mirage/low": {
+      "drift": {
+        "black": 0.018,
+        "white": 0,
+        "mean": 0.477,
+        "spread": 0.257,
+        "colour": 0.162,
+        "tier": 1
+      },
+      "over": {
+        "black": 0,
+        "white": 0.002,
+        "mean": 0.478,
+        "spread": 0.177,
+        "colour": 0.347,
+        "overdrive": 9.49
+      }
+    },
+    "astral/full": {
+      "drift": {
+        "black": 0,
+        "white": 0.004,
+        "mean": 0.513,
+        "spread": 0.172,
+        "colour": 0.14,
+        "tier": 1
+      },
+      "over": {
+        "black": 0,
+        "white": 0.01,
+        "mean": 0.534,
+        "spread": 0.149,
+        "colour": 0.155,
+        "overdrive": 5.88
+      }
+    },
+    "astral/balanced": {
+      "drift": {
+        "black": 0,
+        "white": 0.005,
+        "mean": 0.481,
+        "spread": 0.204,
+        "colour": 0.133,
+        "tier": 1
+      },
+      "over": {
+        "black": 0,
+        "white": 0.011,
+        "mean": 0.511,
+        "spread": 0.163,
+        "colour": 0.166,
+        "overdrive": 5.88
+      }
+    },
+    "astral/low": {
+      "drift": {
+        "black": 0.001,
+        "white": 0.005,
+        "mean": 0.452,
+        "spread": 0.221,
+        "colour": 0.133,
+        "tier": 1
+      },
+      "over": {
+        "black": 0.001,
+        "white": 0.009,
+        "mean": 0.475,
+        "spread": 0.173,
+        "colour": 0.183,
+        "overdrive": 5.88
+      }
+    }
+  },
+  "flash": {
+    "full": 0.0576,
+    "balanced": 0.0363,
+    "low": 0.0006
+  },
+  "lens": {
+    "middle": 0,
+    "edge": 55.7
+  },
+  "cost": {
+    "script ms a frame": 0.55,
+    "calls": 325,
+    "triangles": 770803
+  }
+}

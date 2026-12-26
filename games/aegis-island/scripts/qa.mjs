@@ -193,7 +193,15 @@ try {
   check("left alone, the weather changes by itself", spells.length >= 3, spells);
 
   // Wildlife: what turns up by day and by night, then every species up close.
-  const spots = { ...biomes, coast: { x: -420, z: 700, yaw: 2.4 }, volcano: { x: -170, z: 300, yaw: -0.6 } };
+  // The caves biome shot stands in the mouth, where caveDepth is 0 and cave species
+  // only spawn on a 30% roll. Sample wildlife deeper in the tunnel so both day and
+  // night reliably see cave habitats.
+  const spots = {
+    ...biomes,
+    coast: { x: -420, z: 700, yaw: 2.4 },
+    caves: { x: -722, y: 7.8, z: 3, yaw: -1.6 },
+    volcano: { x: -170, z: 300, yaw: -0.6 },
+  };
   for (const [name, at] of Object.entries(spots)) {
     const wild = await H((h, [n, s]) => {
       const g = h.app.game;

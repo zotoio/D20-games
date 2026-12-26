@@ -1,0 +1,98 @@
+{
+  "slug": "helios-drift",
+  "title": "Helios Drift",
+  "tagline": "One star, eight worlds, four walkable ships, and no faster-than-light travel.",
+  "summary": "A first-person sublight space simulation with diegetic ship cockpits and full-scale walkable interiors across four ship classes. Scan eight procedural planetary biomes from orbit, touch down and mine ore on foot or by rover, manage fuel and cryosleep during multi-day crossings, trade between stations, and survive four enemy archetypes.",
+  "genre": "First-Person Space Sim",
+  "status": "playable",
+  "released": "2026-12-24",
+  "order": 2,
+  "accent": "2.5Y 7.8/9",
+  "accentSecondary": "5PB 6.5/9",
+  "multiplayer": false,
+  "studioVersion": "D20 v1.1.0",
+  "highlights": [
+    "4 Walkable Ship Interiors",
+    "8 Procedural Planetary Biomes",
+    "Realistic Sublight Transits & Cryosleep",
+    "Orbital Scanner & Surface Mining",
+    "Dynamic Station Economy",
+    "82s Live-Rendered Intro Film"
+  ],
+  "controls": [
+    { "keys": "W S, Mouse", "action": "Throttle & steer (flight) / walk & look (on foot)" },
+    { "keys": "A D, Space / C", "action": "Strafe, rise & sink / jump, jet & crouch" },
+    { "keys": "Q R, Shift, X", "action": "Roll, boost, hold throttle / sprint on foot" },
+    { "keys": "Left Click, B", "action": "Fire guns or mining beam / toggle pulse" },
+    { "keys": "E / F", "action": "Dock or interact / unstrap, sit, or exit rover" },
+    { "keys": "T / N / I", "action": "Scan & ping ore, route planner, cargo manifest" },
+    { "keys": "1–4", "action": "Route reactor power: drives, shields, weapons, balanced" },
+    { "keys": "L / J / Enter", "action": "Landing assist, resume crossing, wake from cryosleep" }
+  ],
+  "prompts": [
+    {
+      "label": "Design and build brief",
+      "date": "2026-12-24",
+      "model": "claude-opus-5-6 (high)",
+      "kind": "brief-summary",
+      "text": "Designed iteratively by voice (approved spec brief): A production-quality 3D space sim built on the zotoio/D20 Open Game Studio plugin foundation, featuring a diegetic cockpit, realistic sublight travel between planets with real transit times, fuel budgets, cryosleep and autopilot, 8 procedural planet biomes, 4 ship classes with full-scale walkable interiors, mining from the ship and on foot with physical cargo hold limits, a dynamic station trading economy, a ship-based orbital resource scanner, and 4 enemy archetypes (Raider Interceptors, Syndicate Corvettes, Automated Orbital Drones and Planetary Guardians)."
+    },
+    {
+      "label": "Cinematic intro prompt",
+      "date": "2026-12-24",
+      "model": "claude-opus-5-6 (high)",
+      "kind": "verbatim",
+      "text": "when done, create an intro with live cinematic camera angles throughout, and with techno beat with 303 cutoff and filter sweeps, break, drop, rushwarp.  do it by record actual gameplay intro video snippets transitioning through them flying though space, moving in ship, looking out at planets and then landing on planet, exiting ship walking for a day then sense of dreat, and running back to ship.. around then back into cockpit. video ends in cockit fade to black, title, then eyes opening.. game menu, with view out to planet though window behind the menu"
+    }
+  ],
+  "videos": [
+    {
+      "id": "intro",
+      "title": "Opening Intro Film",
+      "duration": "1:22",
+      "caption": "Shot live in the engine and cut to an acid-303 techno track, ending as the pilot wakes in the seat behind the live menu.",
+      "src": "videos/intro.mp4",
+      "poster": "artifacts/media/intro-poster.jpg"
+    },
+    {
+      "id": "gameplay-trailer",
+      "title": "Gameplay Trailer",
+      "duration": "1:12",
+      "caption": "1080p60 showcase of orbital approach, planetary landing, surface mining, station trading, and space combat.",
+      "src": "videos/gameplay-trailer.mp4",
+      "poster": "artifacts/media/trailer-poster.jpg"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "artifacts/media/giant.jpg",
+      "alt": "A Dart ship landed beneath the ringed gas giant Tempest",
+      "caption": "A Dart class hull landed beneath the ringed gas giant Tempest."
+    },
+    {
+      "src": "artifacts/media/bridge.jpg",
+      "alt": "Diegetic ship bridge and cockpit instruments",
+      "caption": "Live diegetic bridge gauges framed against orbital twilight."
+    },
+    {
+      "src": "artifacts/media/crossing.jpg",
+      "alt": "Sublight interplanetary crossing",
+      "caption": "Sublight crossing between outer worlds with live fuel budgets."
+    },
+    {
+      "src": "artifacts/media/hold.jpg",
+      "alt": "Walkable ship cargo hold",
+      "caption": "Full-scale walkable ship interior and physical ore hold."
+    },
+    {
+      "src": "artifacts/media/jungle.jpg",
+      "alt": "Verdance jungle biome on foot",
+      "caption": "On-foot EVA survey across the alien flora of Verdance."
+    },
+    {
+      "src": "artifacts/media/orbit.jpg",
+      "alt": "Orbital approach above a procedural planet",
+      "caption": "High-orbit scanner sweep before atmospheric descent."
+    }
+  ]
+}

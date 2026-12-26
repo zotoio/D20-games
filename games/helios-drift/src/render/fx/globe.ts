@@ -38,7 +38,7 @@ export class HoloGlobe {
             vec2 ll = vec2(atan(d.z, d.x), asin(clamp(d.y, -1.0, 1.0))) * 57.29578;
             vec2 g = abs(fract(ll / 15.0 - 0.5) - 0.5) / max(fwidth(ll / 15.0), vec2(1e-4));
             float line = 1.0 - smoothstep(0.4, 1.5, min(g.x, g.y));
-            float rim = pow(1.0 - abs(dot(vN, vV)), 2.0);
+            float rim = pow(max(1.0 - abs(dot(vN, vV)), 0.0), 2.0);
             vec3 c = uColor * (line * 0.5 + rim * 1.1 + 0.06);
             if (uHas > 0.0) {
               vec4 h = texture2D(tMap, vec2(ll.x / 360.0 + 0.5, ll.y / 180.0 + 0.5));

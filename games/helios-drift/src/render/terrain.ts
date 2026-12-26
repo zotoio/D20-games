@@ -30,17 +30,24 @@ vec4 around(vec3 d, float k) {
   return texture2D(tNoise, p.zy) * w.x + texture2D(tNoise, p.xz + 0.37) * w.y + texture2D(tNoise, p.xy + 0.71) * w.z;
 }
 float cover(vec3 d, float detail) {
-  float a = uTime * 0.0004;
-  vec3 q = vec3(d.x * cos(a) - d.z * sin(a), d.y, d.x * sin(a) + d.z * cos(a));
-  float broad = around(q, 1.6).r;
-  float mid = around(q, 5.3).g;
-  float fine = detail > 0.0 ? around(q, 23.0).g : 0.5;
-  float n = broad * 0.5 + mid * 0.34 + mix(0.5, fine, detail) * 0.22;
-  return smoothstep(1.03 - uCloud.x * 0.72, 1.24 - uCloud.x * 0.72, n + 0.12);
+  float a = uTime * 0.00038;
+  float shear = d.y * 0.38;
+  float ang = a + shear * 0.25;
+  vec3 q = vec3(d.x * cos(ang) - d.z * sin(ang), d.y, d.x * sin(ang) + d.z * cos(ang));
+  // Synoptic curl warp breaks uniform mottling into natural weather fronts and cyclone wisps.
+  vec4 curl = around(q + vec3(0.19, -0.13, 0.27), 1.45);
+  vec3 qw = normalize(q + (curl.rgb - 0.5) * vec3(0.32, 0.16, 0.32));
+  float broad = around(qw, 1.55).r;
+  float mid = around(qw * 1.04 + vec3(0.0, 0.12, 0.0), 4.6).g;
+  float fine = detail > 0.0 ? around(qw, 19.0).g : 0.5;
+  float wisps = detail > 0.0 ? around(q, 11.5).b : 0.5;
+  float n = broad * 0.48 + mid * 0.31 + mix(0.5, fine * 0.65 + wisps * 0.35, detail) * 0.26;
+  float edge = 1.04 - uCloud.x * 0.66;
+  return smoothstep(edge, edge + 0.24, n + 0.08);
 }`;
 
 function groundMaterial(lib: Library, biome: BiomeDef): THREE.MeshStandardMaterial {
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 0.55 });
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 0.96 });
   const lava = biome.sea?.kind === "lava";
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared, scanUniforms, cloudUniforms, {
@@ -65,44 +72,86 @@ function groundMaterial(lib: Library, biome: BiomeDef): THREE.MeshStandardMateri
         uniform sampler2D uScanMap; uniform float uScanOn; uniform vec3 uScanAt; uniform float uScanReach;
         ${AIR}
         ${CLOUD_NOISE}
-        vec3 gN; float gShade; float gRough; float gWet;
+        vec3 gN; float gShade; float gRough; float gWet; float gGlint; float gLavaMask;
         vec3 weights(vec3 n) { vec3 w = pow(abs(n), vec3(5.0)); return w / (w.x + w.y + w.z); }
-        void tri(sampler2D t, float k, vec3 w, float amount, inout vec3 g, inout float shade, inout float rough) {
-          vec3 p = vTex * k;
+        void tri(sampler2D t, vec3 p, vec3 w, float amount, inout vec3 g, inout float shade, inout float rough) {
           vec4 a = texture2D(t, p.zy), b = texture2D(t, p.xz), c = texture2D(t, p.xy);
           g += amount * (vec3(0.0, a.y - 0.5, a.x - 0.5) * w.x + vec3(b.x - 0.5, 0.0, b.y - 0.5) * w.y + vec3(c.x - 0.5, c.y - 0.5, 0.0) * w.z);
           vec4 m = a * w.x + b * w.y + c * w.z;
           shade *= mix(1.0, m.b * 2.0, amount);
-          rough += (m.a - 0.7) * amount * 0.6;
+          rough += (m.a - 0.68) * amount * 0.62;
         }
         void ground() {
           vec3 n = normalize(vWN);
           vec3 up = normalize(vWPos);
           vec3 w = weights(n);
           float d = distance(vWPos, cameraPosition);
-          float near = 1.0 - smoothstep(24.0, 150.0, d);
-          float mid = 1.0 - smoothstep(500.0, 3200.0, d);
-          float far = 1.0 - smoothstep(6000.0, 26000.0, d);
-          float steep = smoothstep(0.06, 0.24, 1.0 - dot(n, up));
+          float near = 1.0 - smoothstep(26.0, 175.0, d);
+          float mid = 1.0 - smoothstep(450.0, 3400.0, d);
+          float far = 1.0 - smoothstep(6500.0, 28000.0, d);
+          float steep = smoothstep(0.05, 0.23, 1.0 - dot(n, up));
+          float elev = length(vWPos) - uR;
+          // Domain warp & macro variation eliminate visible texture tiling across broad plains.
+          vec3 mp = vWPos * 0.0055;
+          vec4 mac = texture2D(tNoise, mp.zy) * w.x + texture2D(tNoise, mp.xz + 0.29) * w.y + texture2D(tNoise, mp.xy + 0.61) * w.z;
+          vec3 mp2 = vWPos * 0.00085;
+          vec4 macFar = texture2D(tNoise, mp2.zy) * w.x + texture2D(tNoise, mp2.xz + 0.17) * w.y + texture2D(tNoise, mp2.xy + 0.43) * w.z;
+          vec3 warp = (mac.rgb - 0.5) * 2.8 + (macFar.gbr - 0.5) * 9.0;
+          vec3 wt = vTex + warp;
           vec3 g = vec3(0.0);
-          gShade = 1.0; gRough = vAux.z;
-          if (vAux.y < 0.5) {
-            if (near > 0.0) tri(tA, 0.25, w, near, g, gShade, gRough);
-            if (mid > 0.0) {
-              if (steep < 1.0) tri(tA, 0.03125, w, mid * (1.0 - steep) * 0.8, g, gShade, gRough);
-              if (steep > 0.0) tri(tB, 0.0625, w, mid * steep, g, gShade, gRough);
-            }
-            if (far > 0.0) tri(tB, 0.00390625, w, far * 0.6, g, gShade, gRough);
+          gShade = mix(0.84, 1.15, mac.r * 0.6 + macFar.g * 0.4);
+          gRough = clamp(vAux.z + (mac.g - 0.5) * 0.16, 0.08, 1.0);
+          float orbital = smoothstep(500.0, 4500.0, d);
+          if (uLava > 0.5) {
+            // Planet-scale domain-warped fbm breaks up coarse orbital polygon edges into organic volcanic calderas.
+            vec3 sp = up * 7.5;
+            vec4 sw = texture2D(tNoise, sp.zy) * w.x + texture2D(tNoise, sp.xz + 0.31) * w.y + texture2D(tNoise, sp.xy + 0.67) * w.z;
+            vec3 sp2 = up * 19.0 + (sw.rgb - 0.5) * 0.65;
+            vec4 sw2 = texture2D(tNoise, sp2.zy) * w.x + texture2D(tNoise, sp2.xz + 0.19) * w.y + texture2D(tNoise, sp2.xy + 0.53) * w.z;
+            float shoreNoise = (sw.r - 0.5) * 0.62 + (sw2.g - 0.5) * 0.42 + (mac.g - 0.5) * 0.24 * (1.0 - orbital);
+            gLavaMask = smoothstep(mix(0.34, 0.46, orbital), mix(0.68, 0.92, orbital), vAux.y + shoreNoise * mix(0.55, 1.0, orbital));
+          } else {
+            gLavaMask = 0.0;
           }
-          gN = normalize(n + g * 1.9);
-          gWet = smoothstep(5.0, 0.5, length(vWPos) - uR - uSea) * (1.0 - uLava);
+          float dryLand = uLava > 0.5 ? (1.0 - gLavaMask * 0.85) : step(vAux.y, 0.5);
+          if (dryLand > 0.02) {
+            if (near > 0.0) tri(tA, wt * 0.24, w, near * dryLand, g, gShade, gRough);
+            if (mid > 0.0) {
+              if (steep < 1.0) tri(tA, (vTex + warp * 1.4) * 0.032, w, mid * (1.0 - steep) * 0.78 * dryLand, g, gShade, gRough);
+              if (steep > 0.0) tri(tB, (vTex + warp * 0.8) * 0.058, w, mid * steep * dryLand, g, gShade, gRough);
+            }
+            if (far > 0.0) tri(tB, vTex * 0.0042, w, far * 0.58 * dryLand, g, gShade, gRough);
+            // Geological elevation strata add realistic banding along cliffs and canyon walls.
+            if (steep > 0.03 && mid > 0.01) {
+              float stH = elev * 0.16 + mac.r * 2.2 + macFar.b * 4.0;
+              float band = sin(stH * 6.28318) * 0.5 + 0.5;
+              float shelf = smoothstep(0.18, 0.82, band);
+              gShade *= mix(1.0, 0.84 + 0.28 * shelf, steep * mid * 0.85 * dryLand);
+              gRough = clamp(gRough + (0.5 - shelf) * 0.14 * steep * mid, 0.08, 1.0);
+              g += up * (cos(stH * 6.28318) * 0.18 * steep * mid * dryLand);
+            }
+          }
+          gN = normalize(n + g * 2.05);
+          gWet = smoothstep(6.0, 0.4, elev - uSea) * (1.0 - uLava);
+          // Micro-facet ice glitter on sunlit glacial slopes.
+          gGlint = 0.0;
+          if (uIce > 0.5 && near > 0.02 && vAux.y < 0.5) {
+            vec2 sp = (vTex.xz * w.y + vTex.zy * w.x + vTex.xy * w.z) * 1.35;
+            float spark = texture2D(tNoise, sp).a * texture2D(tNoise, sp * 2.7 + 0.41).g;
+            vec3 viewD = normalize(cameraPosition - vWPos);
+            vec3 halfV = normalize(viewD + uSun);
+            float ndh = max(dot(gN, halfV), 0.0);
+            gGlint = smoothstep(0.46, 0.68, spark) * pow(ndh, 14.0) * near;
+          }
         }`,
       )
       .replace("#include <map_fragment>", "ground();")
       .replace(
         "#include <color_fragment>",
         /* glsl */ `
-        diffuseColor.rgb *= vColor.rgb * gShade * mix(1.0, 0.5, gWet);
+        vec3 baseCol = vColor.rgb;
+        if (uLava > 0.5) baseCol = mix(baseCol, max(baseCol, vec3(0.095, 0.06, 0.048)), smoothstep(0.02, 0.6, vAux.y) * (1.0 - gLavaMask));
+        diffuseColor.rgb *= baseCol * gShade * mix(1.0, 0.48, gWet);
         float clouded = 0.0;
         if (uCloud.x > 0.0) {
           // The shadow lies where the sun's ray from here meets the deck.
@@ -110,17 +159,19 @@ function groundMaterial(lib: Library, biome: BiomeDef): THREE.MeshStandardMateri
           clouded = cover(hit, 0.0) * smoothstep(-0.02, 0.2, dot(normalize(vWPos), uSun));
         }`,
       )
-      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(mix(gRough, 0.25, gWet * 0.7), 0.06, 1.0);")
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(mix(gRough, 0.22, gWet * 0.78), 0.05, 1.0);")
       .replace(
         "#include <normal_fragment_maps>",
         /* glsl */ `
         if (vAux.y > 0.5 && uLava < 0.5) {
           vec3 w = weights(normalize(vWN));
-          float t = uTime * 0.02;
+          float t = uTime * 0.022;
           vec2 q = vTex.xz * w.y + vTex.zy * w.x + vTex.xy * w.z;
-          vec4 a = texture2D(tNoise, q * 0.03125 + t), b = texture2D(tNoise, q.yx * 0.09375 - t * 1.4);
-          gN = normalize(normalize(vWN) + (vec3(a.g, b.g, a.b) - 0.5) * 0.24);
-          roughnessFactor = 0.07;
+          vec4 a = texture2D(tNoise, q * 0.028 + vec2(t, t * 0.6));
+          vec4 b = texture2D(tNoise, q.yx * 0.088 - vec2(t * 1.3, t * 0.9));
+          vec4 c = texture2D(tNoise, q * 0.21 + vec2(-t * 0.7, t * 1.5));
+          gN = normalize(normalize(vWN) + (vec3(a.g, b.g, a.b) - 0.5) * 0.20 + (vec3(c.r, c.g, c.b) - 0.5) * 0.08);
+          roughnessFactor = 0.055;
         }
         normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);`,
       )
@@ -130,32 +181,53 @@ function groundMaterial(lib: Library, biome: BiomeDef): THREE.MeshStandardMateri
         {
           vec3 w = weights(normalize(vWN));
           vec2 q = vTex.xz * w.y + vTex.zy * w.x + vTex.xy * w.z;
-          float pulse = 0.8 + 0.2 * sin(uTime * 0.9 + q.x * 0.05);
+          float pulse = 0.84 + 0.16 * sin(uTime * 0.9 + q.x * 0.05);
           vec4 n1 = texture2D(tNoise, q * 0.015625 + vec2(uTime * 0.0012, 0.0));
           vec4 n2 = texture2D(tNoise, q * 0.0625 - vec2(0.0, uTime * 0.0025));
-          if (vAux.y > 0.5 && uLava > 0.5) {
+          if (gLavaMask > 0.01 && uLava > 0.5) {
             // From further off the small pattern would show its repeats, so a coarser one takes over.
-            vec3 b = vWPos * 0.0013;
-            float away = smoothstep(120.0, 900.0, distance(vWPos, cameraPosition));
-            vec4 wide = texture2D(tNoise, b.zy) * w.x + texture2D(tNoise, b.xz) * w.y + texture2D(tNoise, b.xy) * w.z;
-            vec4 wider = texture2D(tNoise, b.zy * 0.19) * w.x + texture2D(tNoise, b.xz * 0.19) * w.y + texture2D(tNoise, b.xy * 0.19) * w.z;
-            n1 = mix(n1, wide, away * 0.9);
-            n2 = mix(n2, vec4(wider.rg, wide.ba) * 1.12, away * 0.9);
+            vec3 b = vWPos * 0.0011;
+            float away = smoothstep(140.0, 1100.0, distance(vWPos, cameraPosition));
+            vec4 wide = texture2D(tNoise, b.zy) * w.x + texture2D(tNoise, b.xz + 0.23) * w.y + texture2D(tNoise, b.xy + 0.51) * w.z;
+            vec4 wider = texture2D(tNoise, b.zy * 0.21) * w.x + texture2D(tNoise, b.xz * 0.21 + 0.37) * w.y + texture2D(tNoise, b.xy * 0.21 + 0.71) * w.z;
+            n1 = mix(n1, wide, away * 0.92);
+            n2 = mix(n2, vec4(wider.rg, wide.ba) * 1.12, away * 0.92);
             n2.g = mix(n2.g, wider.g + 0.12, 0.45);
-            // Crust drifts on the melt and shows it along its edges.
-            float crust = smoothstep(0.05, 0.34, n1.a) * smoothstep(0.3, 0.58, n2.g * 0.6 + n1.r * 0.45);
-            vec3 hot = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.16), smoothstep(0.35, 0.0, n1.a) * n2.r);
-            totalEmissiveRadiance += hot * mix(3.4, 0.03, crust) * pulse;
-            diffuseColor.rgb = mix(vec3(0.02), vec3(0.035, 0.03, 0.028), crust);
-            roughnessFactor = 0.9;
+            // Crust drifts on the melt and fractures into bright molten fissures near the core.
+            float crust = smoothstep(0.06, 0.36, n1.a) * smoothstep(0.28, 0.56, n2.g * 0.58 + n1.r * 0.45);
+            crust = mix(1.0, crust, smoothstep(0.05, 0.78, gLavaMask));
+            vec3 hot = mix(vec3(1.0, 0.14, 0.015), vec3(1.0, 0.68, 0.20), smoothstep(0.34, 0.0, n1.a) * n2.r);
+            totalEmissiveRadiance += hot * mix(3.1, 0.02, crust) * pulse * gLavaMask;
+            diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.018), vec3(0.036, 0.03, 0.027), crust), gLavaMask);
+            roughnessFactor = mix(roughnessFactor, 0.92, gLavaMask);
           } else if (vAux.x > 0.01) {
-            float veins = smoothstep(0.3, 0.02, n2.a) + 0.35 * smoothstep(0.5, 0.75, n1.g);
-            totalEmissiveRadiance += uGlowColor * vAux.x * vAux.x * mix(veins, 0.6, smoothstep(300.0, 2500.0, distance(vWPos, cameraPosition))) * pulse;
+            float veins = smoothstep(0.32, 0.02, n2.a) + 0.35 * smoothstep(0.48, 0.76, n1.g);
+            totalEmissiveRadiance += uGlowColor * vAux.x * vAux.x * mix(veins, 0.62, smoothstep(300.0, 2500.0, distance(vWPos, cameraPosition))) * pulse;
           }
-          if (uIce > 0.5) totalEmissiveRadiance += vColor.rgb * uSunColor * 0.05 * smoothstep(0.0, 0.3, dot(normalize(vWPos), uSun));
+          if (uIce > 0.5 && vAux.y < 0.5) {
+            vec3 up = normalize(vWPos);
+            float sunH = smoothstep(-0.04, 0.32, dot(up, uSun));
+            vec3 sssTint = mix(vColor.rgb, vec3(0.46, 0.76, 0.94), 0.45);
+            totalEmissiveRadiance += sssTint * uSunColor * 0.042 * sunH;
+          }
         }`,
       )
-      .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.0 - clouded * 0.72;\nreflectedLight.directSpecular *= 1.0 - clouded;")
+      .replace(
+        "#include <lights_fragment_end>",
+        /* glsl */ `#include <lights_fragment_end>
+        reflectedLight.directDiffuse *= 1.0 - clouded * 0.75;
+        reflectedLight.directSpecular *= 1.0 - clouded * 0.95;
+        reflectedLight.indirectSpecular *= mix(0.68, 1.0, smoothstep(0.7, 1.15, gShade));
+        if (gGlint > 0.001) {
+          reflectedLight.directSpecular += uSunColor * gGlint * 1.45 * (1.0 - clouded);
+        }
+        if ((vAux.y > 0.5 || gWet > 0.08 || uIce > 0.5) && uLava < 0.5) {
+          float wFres = pow(max(1.0 - max(dot(geometryNormal, geometryViewDir), 0.0), 0.0), 3.6);
+          float sheen = vAux.y > 0.5 ? 1.0 : max(gWet * 0.65, uIce * (1.0 - roughnessFactor) * 0.55);
+          vec3 skyRefl = mix(vec3(0.06, 0.12, 0.18), uSunColor * 0.42, smoothstep(-0.1, 0.55, dot(normalize(vWPos), uSun)));
+          reflectedLight.indirectSpecular += skyRefl * wFres * sheen;
+        }`,
+      )
       .replace("#include <fog_fragment>", "")
       .replace(
         "#include <opaque_fragment>",
@@ -360,18 +432,22 @@ export function cloudDeck(lib: Library, radius: number, biome: BiomeDef): THREE.
         ray /= far;
         float a = cover(d, 1.0);
         if (a < 0.004) discard;
-        // How much thinner the deck gets a little way towards the sun says how lit this bit is.
-        float toward = cover(normalize(d + uSun * 0.012), 0.0);
+        // Two directional samples towards the sun give volumetric cumulus relief and crisp shadowed bellies.
+        float toward1 = cover(normalize(d + uSun * 0.0085), 0.0);
+        float toward2 = cover(normalize(d + uSun * 0.024), 0.0);
+        float toward = toward1 * 0.62 + toward2 * 0.38;
         float c = dot(d, uSun);
         vec3 sun = sunThrough(uCloud.y, c) * uSunColor;
         bool under = length(cameraPosition) < length(vW);
-        float body = mix(1.0, under ? 0.38 : 0.62, smoothstep(0.1, 0.9, toward));
-        float rim = pow(max(dot(ray, uSun), 0.0), 12.0) * (1.0 - a) * 2.4;
-        vec3 col = uCloudColor * (sun * (body * 0.95 * smoothstep(-0.1, 0.35, c + 0.12) + rim) + 0.05 * smoothstep(-0.3, 0.2, c));
+        float body = mix(1.04, under ? 0.34 : 0.54, smoothstep(0.08, 0.92, toward));
+        float rim = pow(max(dot(ray, uSun), 0.0), 10.0) * smoothstep(0.95, 0.14, a) * 1.9;
+        float dusk = smoothstep(-0.14, 0.08, c) * smoothstep(0.36, 0.05, c);
+        vec3 tint = mix(uCloudColor, uCloudColor * vec3(1.16, 0.86, 0.68), dusk * 0.55);
+        vec3 col = tint * (sun * (body * 0.96 * smoothstep(-0.12, 0.34, c + 0.10) + rim) + 0.055 * smoothstep(-0.28, 0.22, c));
         vec3 through;
         vec3 l = airlight(cameraPosition, ray, far, 6, through);
         float near = smoothstep(60.0, 900.0, far);
-        gl_FragColor = vec4(col * through + l, a * 0.94 * near);
+        gl_FragColor = vec4(col * through + l, a * 0.92 * near);
       }`,
   });
   const m = new THREE.Mesh(new THREE.SphereGeometry(radius + c.height, 160, 100), mat);

@@ -20,8 +20,8 @@ describe("architecture", () => {
   });
 
   it("keeps rendering out of content and world generation, and out of the rules", () => {
-    for (const layer of ["content", "world"]) expect(packageUses(src, layer, /^(?!@demos\/core$)/)).toEqual([]);
-    expect(packageUses(src, "game", /^(?!(@demos\/core|@dimforge\/rapier3d-compat|yuka|zod)$)/)).toEqual([]);
+    for (const layer of ["content", "world"]) expect(packageUses(src, layer, /^(?!@demos\/(core|audio)$)/)).toEqual([]);
+    expect(packageUses(src, "game", /^(?!(@demos\/(core|audio)|@dimforge\/rapier3d-compat|yuka|zod)$)/)).toEqual([]);
   });
 
   it("never names a particular circuit or craft outside the tables", () => {

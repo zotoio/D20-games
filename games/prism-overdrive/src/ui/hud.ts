@@ -2,19 +2,25 @@ import type { Beat } from "../content/beat.ts";
 import { OVERDRIVE, TIERS } from "../content/tuning.ts";
 import type { Race } from "../game/race.ts";
 import { clock, el, fit, ordinal, put } from "./dom.ts";
+import { LoopMeter } from "./looper.ts";
 import { Minimap } from "./minimap.ts";
 
 /** Hints for a first drive, each shown until it has been done once. */
 const HINTS = [
   { id: "drift", text: "Hold Space in a bend to drift. Let go to boost.", when: (r: Race) => r.time > 5 && Math.abs(r.world.track.sample(r.world.track.bend, r.player.s + 40)) > 0.004 && r.player.ahead > 40 },
   { id: "overdrive", text: "The gauge is ready. Press Shift for Prism Overdrive.", when: (r: Race) => r.player.gauge >= OVERDRIVE.need && r.time > 14 && r.player.overdrive <= 0 },
+  { id: "loop", text: "Accelerate, brake and boost on the beat. A good loop fills the gauge.", when: (r: Race) => r.time > 24 && r.player.overdrive <= 0 },
 ] as const;
+
+/** A drop this strong gets a word of its own. */
+const BIG = 0.65;
 
 /** Everything drawn over the race. The middle of the picture stays empty, apart from short words above the road. */
 export class Hud {
   readonly root: HTMLElement;
   private readonly race: Race;
   private readonly map: Minimap;
+  private readonly loop: LoopMeter;
   private readonly place = el("strong", {});
   private readonly nth = el("sup", {});
   private readonly field = el("span", {});
@@ -40,6 +46,7 @@ export class Hud {
     this.race = race;
     this.done = known;
     this.map = new Minimap(race.world.track);
+    this.loop = new LoopMeter(race.sys.looping);
     put(this.field, `/${race.crafts.length}`);
     if (record !== null) put(this.best, `Best ${clock(record)}`);
     this.root = el(
@@ -48,6 +55,7 @@ export class Hud {
       el("div", { class: "rank" }, el("p", {}, this.place, this.nth, this.field), this.lap, this.time, this.best),
       this.map.canvas,
       el("div", { class: "beat" }, this.bars, this.bpm),
+      this.loop.root,
       el("div", { class: "drive" }, this.dial, el("p", {}, this.speed, el("span", {}, "km/h"))),
       this.count,
       this.word,
@@ -68,6 +76,7 @@ export class Hud {
         this.done.add("overdrive");
         this.say("Prism Overdrive", 1.6);
       }),
+      bus.on("drop", ({ strength }) => strength >= BIG && this.say("Ultra-bass drop", 1.8)),
       bus.on("ring", ({ craft }) => craft === player && this.say("Warp")),
       bus.on("draft", ({ craft, on }) => craft === player && on && this.say("Slipstream", 0.9)),
       bus.on("land", ({ craft, clean, rolls }) => craft === player && (rolls > 0 || clean) && craft.airTime > 0.5 && this.say(rolls > 0 ? (rolls > 1 ? `${rolls} rolls` : "Barrel roll") : "Clean landing")),
@@ -114,6 +123,8 @@ export class Hud {
     this.hint.classList.toggle("on", !!hint);
     if (hint) put(this.hint, hint.text);
     this.map.draw(race.crafts, colours.line);
+    this.loop.update(colours.line, colours.gauge);
+    if (race.sys.looping.gain > 0.01 && race.time > 24) this.done.add("loop");
     this.spectrum(beat, colours.line);
     this.gauge(colours);
   }
@@ -152,6 +163,8 @@ export class Hud {
     const full = over ? player.overdrive / player.overdriveFull : player.gauge;
     arc(r, 0, 1, "#f4ecd82e", 10);
     arc(r, 0, full, over || player.gauge >= OVERDRIVE.need ? gauge : "#f4ecd8a0", 10);
+    // The next few seconds of what the loop is pouring in.
+    if (!over) arc(r, full, Math.min(1, full + this.race.sys.looping.gain * 3), tier, 4);
     arc(r, OVERDRIVE.need - 0.004, OVERDRIVE.need + 0.004, "#0d0a14", 12);
     TIERS.forEach((t, i) => {
       const start = i ? TIERS[i - 1]!.charge : 0;

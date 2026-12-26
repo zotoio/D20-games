@@ -1,6 +1,6 @@
 import { clamp, clamp01 } from "@demos/core";
 import type { Audio } from "../audio/index.ts";
-import type { SoundId } from "../audio/foley.ts";
+import type { SoundId } from "../content/acts.ts";
 import type { Beat } from "../content/beat.ts";
 import { TIERS } from "../content/tuning.ts";
 import type { Craft } from "../game/craft.ts";
@@ -22,7 +22,8 @@ export class Hearing {
     this.audio = audio;
     this.title = title;
     const { bus, player } = race;
-    audio.play(race.world.track.def, race.world.seed);
+    const { session } = race.sys.looping;
+    audio.play(session.tune, title ? null : session);
     const from = (c: Craft, id: SoundId, gain = 1, pitch = 1) => {
       if (title) return;
       if (c === player) return audio.sound(id, gain, 0, pitch);
@@ -33,6 +34,8 @@ export class Hearing {
     this.off = [
       bus.on("count", () => from(player, "count")),
       bus.on("go", () => from(player, "go")),
+      bus.on("surge", ({ kind }) => title || audio.press(kind)),
+      bus.on("drop", ({ strength }) => title || audio.drop(strength)),
       bus.on("tier", ({ craft, tier }) => own(craft, "tier", 0.8, 1 + tier * 0.25)),
       bus.on("release", ({ craft, tier }) => from(craft, "boost", 0.6 + tier * 0.12, 1 + tier * 0.12)),
       bus.on("overdrive", ({ craft, on }) => on && from(craft, "overdrive")),
@@ -69,6 +72,7 @@ export class Hearing {
     return audio.update(dt, {
       speed: player.ahead / 105,
       throttle: player.controls.throttle,
+      brake: player.controls.brake,
       drifting: drift.on,
       tier: drift.tier,
       boost: player.overdrive > 0 ? 1 : player.boost.time > 0 ? 0.7 : 0,

@@ -35,6 +35,8 @@ export function imagine(step: Step, since: number, out: Float32Array): void {
     let v = 0.08;
     if (step.kick) v += 0.85 * fall(7) * clamp01(1 - k * 4);
     if (step.bass) v += 0.5 * fall(5) * clamp01(1 - Math.abs(k - 0.2) * 5);
+    if (step.groove?.sub) v += 0.7 * fall(4) * clamp01(1 - k * 5);
+    if (step.groove?.loop) v += 0.3 * fall(7) * clamp01(1 - Math.abs(k - 0.45) * 5);
     if (step.arp !== null) v += 0.5 * fall(6) * clamp01(1 - Math.abs(k - 0.35 - (step.arp % 12) / 40) * 6);
     if (step.snare) v += 0.55 * fall(9) * clamp01(1 - Math.abs(k - 0.65) * 3);
     if (step.hat) v += 0.45 * fall(14) * clamp01(k * 3 - 1.9);

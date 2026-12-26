@@ -58,6 +58,15 @@ export const OVERDRIVE = {
 
 export const GAINS = { crystal: 0.055, barrier: 0.14, ring: 0.12, draft: 0.075, roll: 0.09, landing: 0.03, pad: 0.02 } as const;
 
+/** What the player's own loop earns. */
+export const GROOVE = {
+  /** `grooveQuality` at which the gauge starts to fill, and at which it fills fastest. Pressing at random stays near the first. */
+  from: 0.32,
+  full: 0.7,
+  /** Share of the gauge a second. */
+  rate: 0.07,
+} as const;
+
 export const PAD = { boost: 0.8, power: 15, halfWidth: 2.4, halfLength: 5 } as const;
 export const RING = { boost: 1.5, power: 19, radius: 4.6, warp: 1.6 } as const;
 export const RAMP = { length: 15, height: 2.4, halfWidth: 4.6, minLift: 9, maxLift: 15 } as const;

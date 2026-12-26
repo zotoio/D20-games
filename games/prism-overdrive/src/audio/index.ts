@@ -1,10 +1,11 @@
+import { type EnginePress, type LiveSession, type MusicSeed, pocket } from "@demos/audio";
 import { clamp01 } from "@demos/core";
+import { ACTS, type SoundId } from "../content/acts.ts";
 import { BANDS, type Beat } from "../content/beat.ts";
-import type { CircuitDef } from "../content/circuits.ts";
-import type { Foley, Hum, SoundId } from "./foley.ts";
+import type { Foley } from "./foley.ts";
 import { foldBands, imagine, Listener } from "./listener.ts";
 import type { Music } from "./music.ts";
-import { calm, type Mood, Score } from "./score.ts";
+import { calm, type Hum, type Mood, Score } from "./score.ts";
 
 type Kit = typeof import("./kit.ts");
 
@@ -18,7 +19,8 @@ export class Audio {
   private kit: Promise<Kit> | null = null;
   private live: { kit: Kit; desk: InstanceType<Kit["Desk"]>; foley: Foley } | null = null;
   private music: Music | null = null;
-  private tune: { def: CircuitDef; seed: number } | null = null;
+  private tune: MusicSeed | null = null;
+  private session: LiveSession | null = null;
   private score: Score | null = null;
   private readonly listener = new Listener();
   private readonly raw = new Float32Array(BANDS);
@@ -44,7 +46,7 @@ export class Audio {
         const desk = new kit.Desk();
         this.live = { kit, desk, foley: new kit.Foley(desk.input) };
         desk.level(this.volume, this.muted);
-        if (this.tune) this.play(this.tune.def, this.tune.seed);
+        if (this.tune) this.play(this.tune, this.session);
       }
       await this.live.desk.resume();
     } catch (e) {
@@ -53,16 +55,19 @@ export class Audio {
     }
   }
 
-  /** Changes the tune. */
-  play(def: CircuitDef, seed: number): void {
-    this.tune = { def, seed };
-    this.score = new Score(def, seed);
+  /** Changes the tune. With a session, the band plays along with whoever is in it. */
+  play(tune: MusicSeed, session: LiveSession | null = null): void {
+    this.tune = tune;
+    this.session = session;
+    this.score = new Score(tune);
     this.clock = 0;
     this.music?.dispose();
     this.music = null;
     if (!this.live) return;
-    this.live.foley.tune(def.root);
-    this.music = new this.live.kit.Music(def, seed, this.live.desk.input);
+    const { foley, desk, kit } = this.live;
+    foley.tune(tune);
+    this.music = new kit.Music(tune, desk.input);
+    this.music.session = session;
   }
 
   level(volume: number, muted: boolean): void {
@@ -72,26 +77,44 @@ export class Audio {
   }
 
   sound(id: SoundId, gain = 1, pan = 0, pitch = 1): void {
-    if (this.running) this.live!.foley.play(id, gain, pan, pitch);
+    if (this.running) this.live!.foley.play(id, gain, pan, pitch, this.beats);
+  }
+
+  /** The player's foot has moved: the engine's next note says so. */
+  press(kind: EnginePress): void {
+    this.music?.press(kind);
+  }
+
+  /** The build breaks, on the beat if that is near enough. */
+  drop(strength: number): void {
+    if (!this.running || !this.music) return;
+    const { grid, late } = ACTS.drop;
+    this.music.drop(this.live!.desk.now + pocket(this.beats, this.bpm, grid, late), strength);
+    this.sound("drop", strength);
+  }
+
+  /** Beats since the tune began, as the player hears them. */
+  get beats(): number {
+    return this.running && this.music ? this.music.beats : (this.clock * this.bpm) / 60;
   }
 
   /** Beats a minute of the tune that is playing. */
   get bpm(): number {
-    return this.tune?.def.bpm ?? 120;
+    return this.tune?.bpm ?? 120;
   }
 
   update(dt: number, hum: Hum): Beat {
     const { live, music, raw } = this;
     this.clock += dt;
     if (live && this.running && music) {
+      music.hum = hum;
       music.steer(this.mood, this.dim);
-      live.foley.update(hum);
       foldBands(live.desk.spectrum(), live.desk.rate, raw);
       return this.listener.hear(raw, music.beats, dt);
     }
-    const beats = (this.clock * this.bpm) / 60;
+    const { beats } = this;
     const step = Math.floor(beats * 4);
-    if (this.score) imagine(this.score.at(step, this.mood), ((beats * 4 - step) * 15) / this.bpm, raw);
+    if (this.score) imagine(this.score.at(step, this.mood, this.session?.at(step)), ((beats * 4 - step) * 15) / this.bpm, raw);
     return this.listener.hear(raw, beats, dt);
   }
 

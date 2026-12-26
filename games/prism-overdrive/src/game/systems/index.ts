@@ -3,6 +3,7 @@ import { Breaking } from "./breaking.ts";
 import { Drafting } from "./drafting.ts";
 import { Driving } from "./driving.ts";
 import { Hazards } from "./hazards.ts";
+import { Looping } from "./looping.ts";
 import { Motion } from "./motion.ts";
 import { Pilots } from "./pilots.ts";
 import { Standings } from "./standings.ts";
@@ -15,6 +16,7 @@ const REGISTRY = {
   motion: (r: Race) => new Motion(r),
   hazards: (r: Race) => new Hazards(r),
   drafting: (r: Race) => new Drafting(r),
+  looping: (r: Race) => new Looping(r),
   standings: (r: Race) => new Standings(r),
 };
 

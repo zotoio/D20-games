@@ -347,6 +347,8 @@ export class App implements Host {
     this.input.read(player.controls, dt);
     // A page over the race stops it. The world goes on breathing, so the Lab has something to show.
     const held = race.autopilot ? false : this.page !== "race" && this.page !== "results";
+    // By hand, the clock on the wall has nothing to do with the race, which then keeps its own beat.
+    if (!this.manual) race.sys.looping.hear(this.audio.beats);
     if (!held)
       this.k = this.loop.advance(dt, (step) => {
         race.tick(step);

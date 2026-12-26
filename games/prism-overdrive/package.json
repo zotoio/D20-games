@@ -11,10 +11,12 @@
     "test": "vitest run",
     "bots": "node scripts/bots.mjs",
     "qa": "node scripts/qa.mjs",
+    "listen": "node scripts/listen.mjs",
     "stills": "node scripts/film.mjs stills",
     "film": "node scripts/film.mjs && node scripts/cut.mjs"
   },
   "dependencies": {
+    "@demos/audio": "workspace:*",
     "@demos/core": "workspace:*",
     "@dgreenheck/ez-tree": "catalog:",
     "@dimforge/rapier3d-compat": "catalog:",

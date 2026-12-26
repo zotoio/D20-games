@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { CIRCUITS } from "../src/content/circuits.ts";
-import { DRIFT, OVERDRIVE, RACE, SMASH, TIERS, tierOf } from "../src/content/tuning.ts";
+import { ACTS } from "../src/content/acts.ts";
+import { DRIFT, GROOVE, OVERDRIVE, RACE, SMASH, TIERS, tierOf } from "../src/content/tuning.ts";
 import { loadPhysics } from "../src/game/chart.ts";
 import type { Controls } from "../src/game/craft.ts";
 import { ghostAt, GHOST_STEP, LapSchema, Recorder } from "../src/game/ghost.ts";
@@ -318,5 +319,87 @@ describe("the ghost", () => {
     expect(ghostAt(lap, 1 + GHOST_STEP / 2)!.s).toBeCloseTo(52.5, 0);
     expect(ghostAt(lap, -1)).toBeNull();
     expect(ghostAt(lap, 9)).toBeNull();
+  });
+});
+
+describe("the player's loop", () => {
+  /** Plays a pattern of surges, brakes and boosts on the race's own beat. `late` pushes each off the grid, in sixteenths. */
+  const jam = (seconds: number, late: (n: number) => number) => {
+    const r = make();
+    const { looping } = r.sys;
+    r.phase = "run";
+    r.time = 0;
+    r.player.gauge = 0;
+    const pattern = ["accel", null, null, "boost", null, null, "brake", null, null, null, "boost", null, "accel", null, null, null] as const;
+    let [n, due] = [0, 0];
+    for (let t = 0; t < seconds; t += DT) {
+      while (looping.beats * 4 >= due + late(n)) {
+        const id = pattern[due % 16];
+        if (id === "boost") looping.session.act(ACTS.boost, 0.9);
+        else if (id) looping.session.looper.capture(id, looping.beats, 0.9);
+        due++;
+        n++;
+      }
+      looping.tick(DT);
+    }
+    return r;
+  };
+  const wild = (n: number) => (n * 0.618034) % 1;
+
+  it("fills the gauge when it grooves, slowly when it does not, and not at all when nobody plays", () => {
+    const fill = (r: Race) => {
+      const { gauge } = r.player;
+      r.dispose();
+      return gauge;
+    };
+    const [good, loose] = [fill(jam(12, () => 0)), fill(jam(12, wild))];
+    expect(good).toBeGreaterThan(0.35);
+    expect(good).toBeLessThan(0.8);
+    expect(loose).toBeLessThan(good * 0.4);
+    const r = make();
+    const { gauge } = r.player;
+    for (let i = 0; i < 600; i++) r.sys.looping.tick(DT);
+    expect(fill(r)).toBe(gauge);
+  });
+  it("never fills faster than it may", () => {
+    const r = jam(8, () => 0);
+    expect(r.sys.looping.gain).toBeGreaterThan(GROOVE.rate * 0.5);
+    expect(r.sys.looping.gain).toBeLessThanOrEqual(GROOVE.rate);
+    r.dispose();
+  });
+  it("turns Overdrive into a drop, harder after a build", () => {
+    const strength = (seconds: number, gauge: number) => {
+      const r = jam(seconds, () => 0);
+      const drops: number[] = [];
+      r.bus.on("drop", (e) => drops.push(e.strength));
+      for (let i = 0; i < 120; i++) {
+        r.player.gauge = gauge;
+        r.sys.looping.tick(DT);
+      }
+      r.bus.emit("overdrive", { craft: r.player, on: true });
+      r.sys.looping.tick(DT);
+      r.dispose();
+      return drops.at(-1)!;
+    };
+    expect(strength(0.1, 0.4)).toBeCloseTo(0.45);
+    expect(strength(9, 0.8)).toBeGreaterThan(0.6);
+  });
+  it("leaves rivals out of it", () => {
+    const r = make({ rivals: 1 });
+    const rival = r.crafts[1]!;
+    for (let i = 0; i < 6; i++) r.bus.emit("ring", { craft: rival, index: 0 });
+    expect(r.sys.looping.session.looper.shape.occupiedSteps).toEqual([]);
+    r.dispose();
+  });
+  it("follows the music it is told about, and is not worn down by a pause", () => {
+    const r = jam(8, () => 0);
+    const { looping } = r.sys;
+    const [was, held] = [looping.beats, looping.session.looper.shape.occupiedSteps.length];
+    // Whole loops on, and a quarter of a beat late.
+    looping.hear(was + 8 * 40 + 0.25);
+    expect(looping.beats).toBeCloseTo(was + 0.25, 6);
+    looping.tick(DT);
+    expect(looping.session.looper.shape.occupiedSteps).toHaveLength(held);
+    r.dispose();
   });
 });

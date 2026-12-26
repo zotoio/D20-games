@@ -18,5 +18,9 @@ export interface RaceEvents {
   draft: { craft: Craft; on: boolean };
   overtake: { place: number; up: boolean };
   lap: { craft: Craft; lap: number; time: number; best: boolean };
+  /** The player has just put their foot down, or dug in. */
+  surge: { kind: "accel" | "brake" };
+  /** The build has broken. `strength` runs from 0.45 to 1. */
+  drop: { strength: number };
   finish: { craft: Craft; place: number; time: number };
 }

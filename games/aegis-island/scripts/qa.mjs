@@ -34,7 +34,7 @@ const { ctx, page, errors } = await open(browser, url);
 const errorsB = [];
 const H = (fn, arg) => hooks(page, fn, arg);
 const diag = async (p = page) => hooks(p, (h) => h.getDiagnostics());
-const shot = (name) => page.screenshot({ path: path.join(shots, `${name}.jpg`), type: "jpeg", quality: 78 });
+const shot = (name) => page.screenshot({ path: path.join(shots, `${name}.jpg`), type: "jpeg", quality: 78, timeout: 120_000 });
 /** Share of distinct colours in the drawn frame. A blank or single-colour canvas scores near zero. */
 const variety = () =>
   H((h) => {
@@ -210,10 +210,19 @@ try {
       for (const [part, time] of [["day", 0.5], ["night", 0.95]]) {
         h.settings({ creatures: 0 });
         g.sys.fauna.wildlife.list.length = 0;
-        h.setState({ ...s, time, god: true });
+        // Stand inside a cave room when testing caves so cave/caveAir habitats can settle.
+        const room = n === "caves" ? g.stage.world.caveNodes.find((q) => q.r > 5 && Math.hypot(q.x - s.x, q.z - s.z) < 140) : null;
+        const at = room ? { x: room.x, y: room.floor + 1.4, z: room.z, yaw: s.yaw } : s;
+        h.setState({ ...at, time, god: true });
         h.step(0.5, false);
         h.settings({ creatures: 1.5 });
-        h.step(20, false);
+        if (n === "caves") {
+          // Roam between rooms: a 150 m move unlocks a burst of spawn tries.
+          for (const q of g.stage.world.caveNodes.filter((c) => c.r > 4).slice(0, 6)) {
+            h.setState({ x: q.x, y: q.floor + 1.4, z: q.z, time, god: true });
+            h.step(4, false);
+          }
+        } else h.step(20, false);
         found[part] = [...new Set(h.creatures().map((c) => c.species))].filter((id) => own.has(id));
       }
       h.settings({ creatures: 0, temper: "tame", wariness: 0 });
@@ -492,11 +501,9 @@ try {
   const join = async (p, name) => {
     await p.bringToFront();
     await hooks(p, (h) => h.manual(true));
-    await hooks(p, (h, n) => {
-      h.app.multiplayer({ name: n, room: "QA77", seed: h.app.stage.world.seed, pvp: true, chaos: false });
-    }, name);
-    await p.waitForTimeout(400);
-    await waitScreen(p, null);
+    // Await the join: HD world rebuild under SwiftShader can take several minutes.
+    await hooks(p, (h, n) => h.app.multiplayer({ name: n, room: "QA77", seed: h.app.stage.world.seed, pvp: true, chaos: false }), name);
+    await waitScreen(p, null, 600_000);
     await hooks(p, (h) => h.step(0.1));
   };
   await join(page, "Ada");

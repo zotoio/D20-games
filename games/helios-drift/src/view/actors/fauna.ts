@@ -103,10 +103,11 @@ export class Fauna {
     c.seeded = true;
   }
 
-  update(dt: number, t: number, focus: THREE.Vector3, altitude: number): void {
+  update(dt: number, t: number, focus: THREE.Vector3): void {
     const planet = this.place.planet;
     if (!planet || this.list.length === 0) return;
-    const show = altitude < 240;
+    // Height above local terrain — volcanic/crystal/jungle pads sit well above base radius.
+    const show = this.place.altitude(focus) < 240;
     this.group.visible = show;
     if (!show) return;
 
@@ -116,8 +117,13 @@ export class Fauna {
       const flyer = c.def.altitude !== undefined;
       if (!c.seeded) this.placeNear(c, focus, i);
       else {
-        const dSq = c.rig.group.position.distanceToSquared(focus);
-        if (dSq > 64 * 64) this.placeNear(c, focus, i);
+        // Tangential surface distance — ignore camera height so climbing above wildlife
+        // does not exceed 64 m every frame and reseed the patrol.
+        up.copy(focus).normalize();
+        dir.copy(c.rig.group.position).normalize();
+        pos.copy(up).multiplyScalar(planet.radius);
+        fwd.copy(dir).multiplyScalar(planet.radius);
+        if (pos.distanceToSquared(fwd) > 64 * 64) this.placeNear(c, focus, i);
       }
 
       const ang = c.phase + t * c.omega;

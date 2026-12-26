@@ -116,7 +116,7 @@ export class WorldView {
       this.terrain.update(cam, ms);
       const altitude = cam.length() - place.planet.radius;
       const grown = this.growths!.update(cam, altitude, ms * 0.6);
-      this.fauna?.update(dt, state.played, cam, altitude);
+      this.fauna?.update(dt, state.played, cam);
       this.settled = this.terrain.settled && grown;
     } else this.settled = true;
     if (this.field) {

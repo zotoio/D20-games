@@ -1,7 +1,7 @@
 import { clamp, damp } from "@demos/core";
 import * as THREE from "three";
-import type { Beat } from "../content/beat.ts";
-import type { ComfortId, EffectLevels } from "../content/effects.ts";
+import { type Beat, stillBeat } from "../content/beat.ts";
+import { COMFORT, type ComfortId, type EffectLevels } from "../content/effects.ts";
 import { toHex } from "../content/munsell.ts";
 import { type Palette, paletteAt } from "../content/palette.ts";
 import { CRAFTS } from "../content/crafts.ts";
@@ -11,7 +11,7 @@ import type { Race } from "../game/race.ts";
 import { CraftModel } from "../render/craft.ts";
 import type { Frame } from "../render/kit.ts";
 import type { Rush } from "../render/post.ts";
-import { Scenery } from "../render/scenery.ts";
+import type { Scenery } from "../render/scenery.ts";
 import type { Stage } from "../render/stage.ts";
 import { Rig } from "./cameras.ts";
 import { Showing } from "./showing.ts";
@@ -42,13 +42,16 @@ export class View {
   private readonly ghost: { model: CraftModel; at: Standing } | null = null;
   private readonly crews = new THREE.Group();
   private readonly ghostly = new THREE.MeshBasicMaterial({ color: 0x8fd8ff, transparent: true, opacity: 0.13, depthWrite: false, blending: THREE.AdditiveBlending });
+  /** The beat as the comfort preset lets it through. */
+  private readonly felt = stillBeat();
   private time = 0;
 
-  constructor(stage: Stage, race: Race) {
+  /** `scenery` belongs to the caller, so that a race can be run again without building the world again. */
+  constructor(stage: Stage, race: Race, scenery: Scenery) {
     this.stage = stage;
     this.race = race;
     const { crafts, world } = race;
-    this.scenery = new Scenery(world, crafts.length);
+    this.scenery = scenery;
     const { shared } = this.scenery;
     this.palette = paletteAt(world.track.def.zones, 0, 0, world.track.def.lapTurn);
     shared.paint(this.palette);
@@ -70,11 +73,12 @@ export class View {
   }
 
   /** `k` is how far we are between the last step of the rules and the next. */
-  frame(k: number, dt: number, beat: Beat, { levels, comfort }: Look): void {
+  frame(k: number, dt: number, heard: Beat, { levels, comfort }: Look): void {
     const { race, scenery, stage, rush } = this;
     const { track } = race.world;
     const { player, crafts } = race;
     this.time += dt;
+    const beat = this.soften(heard, comfort, dt);
     crafts.forEach((c, i) => {
       const at = this.standings[i]!;
       const model = this.models[i]!;
@@ -129,6 +133,20 @@ export class View {
     stage.draw(f, rush);
   }
 
+  /** A calmer preset loses the pulse first, and then follows the loudness only slowly. */
+  private soften(heard: Beat, comfort: ComfortId, dt: number): Beat {
+    const { flash } = COMFORT[comfort];
+    const { felt } = this;
+    const rate = flash > 0.3 ? 60 : 1.2;
+    this.scenery.shocks.strength.value = Math.max(0.2, flash);
+    felt.pulse = heard.pulse * flash;
+    for (const key of ["bass", "mid", "high"] as const) felt[key] = damp(felt[key], heard[key], rate, dt);
+    heard.bands.forEach((v, i) => {
+      felt.bands[i] = damp(felt.bands[i]!, v, rate, dt);
+    });
+    return felt;
+  }
+
   /** The hologram over the tail. */
   private dash(): void {
     const { player } = this.race;
@@ -176,12 +194,17 @@ export class View {
     model.object.quaternion.copy(at.quat);
   }
 
-  dispose(): void {
+  /** Takes it off the stage and stops it listening. What it holds on the graphics card stays until `dispose`. */
+  retire(): void {
     this.showing.dispose();
+    this.crews.removeFromParent();
+  }
+
+  dispose(): void {
+    this.retire();
     for (const x of this.models) x.dispose();
     this.ghost?.model.dispose();
     this.ghostly.dispose();
-    this.stage.leave();
   }
 }
 

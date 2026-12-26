@@ -18,6 +18,8 @@ export class Stage {
   private readonly fill = new THREE.HemisphereLight(0xffffff, 0xffffff, 0.5);
   private scenery: Scenery | null = null;
   private reflections: Reflections | null = null;
+  private old: { scenery: Scenery; reflections: Reflections | null } | null = null;
+  private slide = 0;
   private scale = 1;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -29,18 +31,26 @@ export class Stage {
     this.resize();
   }
 
+  /**
+   * Shows another world. The one before is thrown away only once the new one has been drawn, so that every shader
+   * they share is still there to be used again.
+   */
   enter(scenery: Scenery): void {
-    this.leave();
+    if (scenery === this.scenery) return;
+    this.sweep();
+    if (this.scenery) {
+      this.scenery.object.removeFromParent();
+      this.old = { scenery: this.scenery, reflections: this.reflections };
+    }
     this.scenery = scenery;
     this.scene.add(scenery.object);
     this.reflections = new Reflections(this.renderer, scenery.shared, this.scene);
   }
 
-  leave(): void {
-    this.reflections?.dispose();
-    this.reflections = null;
-    this.scenery?.dispose();
-    this.scenery = null;
+  private sweep(): void {
+    this.old?.scenery.dispose();
+    this.old?.reflections?.dispose();
+    this.old = null;
   }
 
   /** Share of the window's own pixels to draw. */
@@ -54,7 +64,18 @@ export class Stage {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2) * this.scale);
     this.post.size(w, h);
     this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    this.shift = this.slide;
+  }
+
+  /** Moves the picture to the right by a share of its width, to leave room for a panel. */
+  set shift(share: number) {
+    this.slide = share;
+    const [w, h] = [window.innerWidth || 1, window.innerHeight || 1];
+    if (Math.abs(share) < 0.001) this.camera.clearViewOffset();
+    else this.camera.setViewOffset(w, h, -share * w, 0, w, h);
+  }
+  get shift(): number {
+    return this.slide;
   }
 
   draw(f: Frame, rush: Rush): void {
@@ -70,10 +91,14 @@ export class Stage {
     this.reflections?.update(f);
     this.post.update(f.dt, f.levels, rush, this.centre);
     this.post.draw(f.dt);
+    this.sweep();
   }
 
   dispose(): void {
-    this.leave();
+    this.sweep();
+    this.reflections?.dispose();
+    this.scenery?.dispose();
+    this.scenery = null;
     this.post.dispose();
     this.renderer.dispose();
   }

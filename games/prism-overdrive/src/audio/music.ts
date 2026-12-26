@@ -24,6 +24,7 @@ export class Music {
   private readonly hat: Tone.NoiseSynth;
   private readonly all: Tone.ToneAudioNode[] = [];
   private readonly id: number;
+  private latest = 0;
 
   constructor(def: CircuitDef, seed: number, out: Tone.InputNode) {
     this.score = new Score(def, seed);
@@ -100,6 +101,9 @@ export class Music {
   }
 
   private play(s: Step, time: number): void {
+    // After a long pause the clock hands over the steps it missed all at once. One of them is enough.
+    if (time <= this.latest) return;
+    this.latest = time;
     const { mood } = this;
     const beat = 60 / Tone.getTransport().bpm.value;
     if (s.kick) {

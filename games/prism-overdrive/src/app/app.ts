@@ -1,0 +1,393 @@
+import { damp, FixedLoop } from "@demos/core";
+import { Audio } from "../audio/index.ts";
+import { type CircuitId, CIRCUITS } from "../content/circuits.ts";
+import type { CraftId } from "../content/crafts.ts";
+import { clampLevels, type ComfortId, type EffectId, startLevels } from "../content/effects.ts";
+import type { Action } from "../content/keys.ts";
+import { toHex } from "../content/munsell.ts";
+import { ROLES } from "../content/palette.ts";
+import type { Settings } from "../content/settings.ts";
+import { Race } from "../game/race.ts";
+import { Scenery } from "../render/scenery.ts";
+import { Stage } from "../render/stage.ts";
+import type { Host } from "../ui/host.ts";
+import { Hud } from "../ui/hud.ts";
+import { lab } from "../ui/lab.ts";
+import { help, pause, results } from "../ui/panels.ts";
+import { title } from "../ui/title.ts";
+import { type CameraId, CAMERA_NAMES } from "../view/cameras.ts";
+import { Hearing } from "../view/hearing.ts";
+import { View } from "../view/index.ts";
+import { buildWorld, readSeed, type World } from "../world/world.ts";
+import { Hand } from "./hand.ts";
+import { Input } from "./input.ts";
+import { Pacer } from "./pacer.ts";
+import { bestLap, keepLap, readSettings, writeSettings } from "./storage.ts";
+
+export type Page = "title" | "race" | "pause" | "results" | "help" | "lab";
+
+const RIVALS = 6;
+/** Seconds after the finish before the results come up. */
+const COAST = 2.6;
+/** Share of the picture's width it moves over for a side panel. */
+const ASIDE = { title: 0.17, lab: -0.13 } as const;
+
+/** Joins the parts: one stage, one race at a time, and the pages over it. */
+export class App implements Host {
+  readonly stage: Stage;
+  readonly audio = new Audio();
+  readonly hands = new Hand();
+  readonly input: Input;
+  settings: Settings;
+  world!: World;
+  race!: Race;
+  view!: View;
+  page: Page = "title";
+  /** A script has the clock. */
+  manual = false;
+  hand: Host["hand"] = { on: false, busy: false, trouble: null };
+  /** Settles when the world last asked for is on the screen. */
+  ready: Promise<void>;
+  private hearing!: Hearing;
+  private scenery!: Scenery;
+  private hud: Hud | null = null;
+  private stale: View | null = null;
+  private readonly ui: HTMLElement;
+  private readonly veil = document.createElement("div");
+  private sheet: HTMLElement | null = null;
+  private from: Page = "title";
+  private why: string | null = null;
+  private readonly loop = new FixedLoop();
+  private readonly pacer = new Pacer();
+  private readonly known = new Set<string>();
+  private readonly abort = new AbortController();
+  private camera: CameraId = "chase";
+  private record = false;
+  private home = 0;
+  private k = 0;
+  private inks = "";
+  private last = 0;
+  private raf = 0;
+
+  constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
+    this.ui = ui;
+    this.settings = readSettings();
+    this.stage = new Stage(canvas);
+    this.input = new Input(this.hands);
+    this.input.onAction = (a) => this.act(a);
+    this.input.onMenu = (move) => this.menu(move);
+    this.audio.level(this.settings.volume, this.settings.muted);
+    void this.audio.preload().catch(() => undefined);
+    this.veil.id = "veil";
+    this.veil.classList.add("on");
+    ui.after(this.veil);
+
+    const o = { signal: this.abort.signal };
+    window.addEventListener("resize", () => this.stage.resize(), o);
+    // Browsers allow sound only from inside a press.
+    for (const e of ["pointerdown", "keydown"]) window.addEventListener(e, () => void this.audio.start(), o);
+    const away = () => this.page === "race" && !this.manual && this.show("pause", "The race waited while you were away.");
+    document.addEventListener("visibilitychange", () => document.hidden && away(), o);
+    window.addEventListener("blur", away, o);
+    canvas.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+      if (this.page === "race") this.show("pause", "The graphics card dropped the picture. Reload the page if it does not come back.");
+    }, o);
+
+    this.ready = this.enter();
+    this.raf = requestAnimationFrame((t) => this.tick(t));
+  }
+
+  // ---- What the pages can ask for ----
+
+  get best(): number | null {
+    return bestLap(this.world.id, this.world.seed)?.time ?? null;
+  }
+
+  pickCircuit(circuit: CircuitId): void {
+    if (circuit === this.settings.circuit) return;
+    this.change({ circuit });
+    this.ready = this.enter();
+  }
+  pickCraft(craft: CraftId): void {
+    this.change({ craft });
+    this.ready = this.enter();
+  }
+  setSeed(text: string): void {
+    this.change({ seeds: { ...this.settings.seeds, [this.settings.circuit]: text.trim() } });
+    this.ready = this.enter();
+  }
+  setComfort(comfort: ComfortId): void {
+    this.change({ comfort, levels: startLevels(comfort) });
+    this.refresh();
+  }
+  setLevel(id: EffectId, value: number): void {
+    this.change({ levels: clampLevels({ ...this.settings.levels, [id]: value }, this.settings.comfort) });
+  }
+  resetLevels(): void {
+    this.setComfort(this.settings.comfort);
+  }
+  setVolume(volume: number): void {
+    this.change({ volume, muted: false });
+    this.audio.level(volume, false);
+  }
+  toggleMute(): void {
+    this.change({ muted: !this.settings.muted });
+    this.audio.level(this.settings.volume, this.settings.muted);
+    this.hud?.say(this.settings.muted ? "Sound off" : "Sound on", 0.9);
+    this.refresh();
+  }
+  async toggleHand(): Promise<void> {
+    if (this.hands.on || this.hand.busy) {
+      this.hands.stop();
+      this.hand = { on: false, busy: false, trouble: null };
+      return this.refresh();
+    }
+    this.hand = { on: false, busy: true, trouble: null };
+    this.refresh();
+    const trouble = await this.hands.start();
+    this.hand = { on: this.hands.on, busy: false, trouble };
+    this.refresh();
+  }
+
+  go(): void {
+    this.audio.sound("choose");
+    this.start(false);
+    this.show("race");
+  }
+  resume(): void {
+    this.hands.away = 0;
+    this.show("race");
+  }
+  leave(): void {
+    this.start(true);
+    this.show("title");
+  }
+  openLab(): void {
+    this.open("lab");
+  }
+  openHelp(): void {
+    this.open("help");
+  }
+  back(): void {
+    this.show(this.from, this.why);
+  }
+
+  private open(page: "lab" | "help"): void {
+    if (this.page !== "lab" && this.page !== "help") this.from = this.page === "race" ? "pause" : this.page;
+    this.show(page);
+  }
+
+  private change(part: Partial<Settings>): void {
+    this.settings = { ...this.settings, ...part };
+    writeSettings(this.settings);
+  }
+
+  // ---- Worlds and races ----
+
+  /** Builds the world that is asked for, behind a curtain if it is not the one already there. */
+  private async enter(): Promise<void> {
+    const { circuit, seeds } = this.settings;
+    const seed = readSeed(seeds[circuit]) ?? CIRCUITS[circuit].seed;
+    if (this.world && this.world.id === circuit && this.world.seed === seed) {
+      this.start(true);
+      return this.refresh();
+    }
+    this.veil.classList.add("on");
+    this.refresh();
+    await new Promise((r) => setTimeout(r, this.world ? 240 : 0));
+    this.world = buildWorld(circuit, seed);
+    this.scenery = new Scenery(this.world, RIVALS + 1);
+    this.stage.enter(this.scenery);
+    const { ready } = this.scenery;
+    this.start(this.page !== "race");
+    await ready;
+    if (!this.manual) await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    this.veil.classList.remove("on");
+    this.pacer.reset();
+    this.refresh();
+  }
+
+  /** Puts everyone on the grid. With `show`, the computer drives and the race never ends. */
+  private start(show: boolean): void {
+    const { world, settings } = this;
+    this.hearing?.dispose();
+    this.hud?.dispose();
+    this.hud = null;
+    this.race?.dispose();
+    this.stale?.dispose();
+    // Kept until the next one has been drawn, so that their shaders need not be built again.
+    this.stale = this.view ?? null;
+    this.stale?.retire();
+    const lap = show ? null : bestLap(world.id, world.seed);
+    const race = new Race(world, { craft: settings.craft, rivals: RIVALS, autopilot: show, ghost: lap, ...(show ? { laps: 999 } : {}) });
+    this.race = race;
+    this.view = new View(this.stage, race, this.scenery);
+    this.hearing = new Hearing(race, this.audio, show);
+    this.home = 0;
+    this.record = false;
+    this.k = 0;
+    this.loop.reset();
+    if (show) {
+      this.view.rig.id = "orbit";
+      return;
+    }
+    this.view.rig.id = this.camera;
+    race.bus.on("lap", ({ craft }) => {
+      const { best } = race.sys.standings;
+      if (craft !== race.player || !best || race.autopilot) return;
+      if (keepLap({ version: 1, circuit: world.id, craft: craft.id, seed: world.seed, time: best.time, path: best.path })) this.record = true;
+    });
+    this.hud = new Hud(race, lap?.time ?? null, this.known, this.hands.on ? this.hands.canvas : null);
+    this.ui.prepend(this.hud.root);
+  }
+
+  // ---- Pages ----
+
+  show(page: Page, why: string | null = null): void {
+    this.page = page;
+    this.why = why;
+    this.input.driving = page === "race";
+    this.input.release();
+    this.refresh();
+    if (page !== "race") this.sheet?.querySelector<HTMLElement>(page === "title" ? ".main" : "button")?.focus({ preventScroll: true });
+    else (document.activeElement as HTMLElement | null)?.blur();
+  }
+
+  /** Draws the open page again and keeps the focus and the scroll where they were. */
+  private refresh(): void {
+    const key = (document.activeElement as HTMLElement | null)?.dataset.key;
+    const scroll = this.sheet?.querySelector(".scroll")?.scrollTop ?? 0;
+    this.sheet?.remove();
+    this.sheet = null;
+    if (!this.world) return;
+    this.ui.classList.toggle("racing", this.page === "race");
+    const pages: Record<Page, () => HTMLElement | null> = {
+      title: () => title(this),
+      race: () => null,
+      pause: () => pause(this, this.why),
+      results: () => results(this, this.race, this.record),
+      help: () => help(this),
+      lab: () => lab(this),
+    };
+    this.sheet = pages[this.page]();
+    if (!this.sheet) return;
+    this.ui.append(this.sheet);
+    const list = this.sheet.querySelector(".scroll");
+    if (list) list.scrollTop = scroll;
+    if (key) [...this.sheet.querySelectorAll<HTMLElement>("[data-key]")].find((e) => e.dataset.key === key)?.focus({ preventScroll: true });
+  }
+
+  private act(a: Action): boolean {
+    switch (a) {
+      case "mute":
+        this.toggleMute();
+        return true;
+      case "pause":
+        if (this.page === "race") this.show("pause");
+        else if (this.page === "pause") this.resume();
+        else if (this.page === "lab" || this.page === "help") this.back();
+        return true;
+      case "lab":
+        if (this.page === "lab") this.back();
+        else this.openLab();
+        return true;
+      case "camera":
+        if (this.page !== "race") return false;
+        this.camera = this.view.rig.next();
+        this.hud?.say(CAMERA_NAMES[this.camera], 0.8);
+        return true;
+      case "reset":
+        if (this.page !== "race" || this.race.phase !== "run") return false;
+        this.race.sys.motion.recover(this.race.player);
+        this.view.rig.cut();
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  private menu(move: -1 | 0 | 1): void {
+    const all = [...(this.sheet?.querySelectorAll<HTMLElement>("button, input") ?? [])];
+    const at = all.indexOf(document.activeElement as HTMLElement);
+    if (move === 0) {
+      (at < 0 ? this.sheet?.querySelector<HTMLElement>(".main") : all[at])?.click();
+      return;
+    }
+    this.audio.sound("tick");
+    all[(at + move + all.length) % all.length]?.focus();
+  }
+
+  // ---- Time ----
+
+  private tick(now: number): void {
+    this.raf = requestAnimationFrame((t) => this.tick(t));
+    const dt = Math.min(0.1, (now - this.last) / 1000);
+    this.last = now;
+    if (this.manual || !this.view || document.hidden) return;
+    if (this.pacer.step(dt)) {
+      this.stage.resolution = this.pacer.scale;
+      this.stage.post.sharp = this.pacer.scale > 0.75;
+    }
+    this.frame(dt);
+  }
+
+  /** One picture, and as much of the race as fits in it. */
+  frame(dt: number): void {
+    const { race, view, stage, settings } = this;
+    const { player } = race;
+    this.hands.update(dt);
+    if (this.hands.lost && this.page === "race" && race.phase === "run") this.show("pause", "Your hand went out of sight.");
+    this.input.read(player.controls, dt);
+    // A page over the race stops it. The world goes on breathing, so the Lab has something to show.
+    const held = race.autopilot ? false : this.page !== "race" && this.page !== "results";
+    if (!held)
+      this.k = this.loop.advance(dt, (step) => {
+        race.tick(step);
+        if (!race.autopilot) player.controls.overdrive = false;
+      });
+    const aside = this.page === "title" ? ASIDE.title : this.page === "lab" ? ASIDE.lab : 0;
+    const roomy = window.innerWidth > 900 ? aside : 0;
+    if (Math.abs(stage.shift - roomy) > 0.0005) stage.shift = damp(stage.shift, roomy, 7, dt);
+
+    const beat = this.hearing.update(dt, held);
+    view.frame(this.k, dt, beat, settings);
+    if (!stage.idle) {
+      this.stale?.dispose();
+      this.stale = null;
+    }
+    const { palette } = view;
+    this.ink();
+    this.hud?.update(dt, beat, this.audio.bpm, { line: toHex(palette.contour), tier: toHex(palette.accent), gauge: toHex(palette.sun) });
+
+    if (race.phase === "over" && this.page === "race") {
+      this.home += dt;
+      if (this.home > COAST) this.show("results");
+    }
+  }
+
+  /** Gives the pages the colours the road has now. */
+  private ink(): void {
+    const { palette } = this.view;
+    const css = ROLES.map((r) => `--${r}:${toHex(palette[r])}`).join(";");
+    if (css === this.inks) return;
+    this.inks = css;
+    this.ui.style.cssText = css;
+  }
+
+  dispose(): void {
+    cancelAnimationFrame(this.raf);
+    this.abort.abort();
+    this.input.dispose();
+    this.hands.dispose();
+    this.hearing?.dispose();
+    this.hud?.dispose();
+    this.race?.dispose();
+    this.stale?.dispose();
+    this.view?.dispose();
+    this.stage.dispose();
+    this.audio.dispose();
+    this.sheet?.remove();
+    this.veil.remove();
+  }
+}

@@ -122,6 +122,8 @@ const WAVES = 12;
 /** Shockwaves: rings that open out from a boost, a landing or something breaking. */
 export class Shocks implements Part {
   readonly object: THREE.InstancedMesh;
+  /** How bright the rings are, 0 to 1. */
+  readonly strength = { value: 1 };
   private readonly bin = new Bin();
   private readonly start: THREE.InstancedBufferAttribute;
   private readonly tint: THREE.InstancedBufferAttribute;
@@ -145,6 +147,7 @@ export class Shocks implements Part {
             depthWrite: false,
             side: THREE.DoubleSide,
             blending: THREE.AdditiveBlending,
+            uniforms: { uStrength: this.strength },
             vertex: /* glsl */ `
 attribute vec2 aStart; attribute vec3 aTint; varying vec2 vAt; varying float vK; varying vec3 vC;
 void main() {
@@ -154,13 +157,13 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position.xy * size, 0., 1.);
 }`,
             fragment: /* glsl */ `
-varying vec2 vAt; varying float vK; varying vec3 vC;
+uniform float uStrength; varying vec2 vAt; varying float vK; varying vec3 vC;
 void main() {
   float r = length(vAt);
   float w = .02 + .13 * (1. - vK);
   float ring = smoothstep(w, 0., abs(r - .85));
   vec3 split = vec3(smoothstep(w, 0., abs(r - .88)), ring, smoothstep(w, 0., abs(r - .82)));
-  gl_FragColor = vec4(mix(vC * ring, split * .7, .4) * pow(1. - vK, 1.5) * 1.8, 1.);
+  gl_FragColor = vec4(mix(vC * ring, split * .7, .4) * pow(1. - vK, 1.5) * 1.35 * uStrength, 1.);
 }`,
           }),
         ),

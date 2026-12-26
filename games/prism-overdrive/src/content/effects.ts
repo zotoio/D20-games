@@ -18,9 +18,9 @@ export interface EffectDef {
 
 export const COMFORT_IDS = ["full", "balanced", "low"] as const;
 export type ComfortId = (typeof COMFORT_IDS)[number];
-export const COMFORT: Readonly<Record<ComfortId, { name: string; line: string; /** Most a beat may change the whole picture's brightness. */ flash: number; shake: number }>> = {
-  full: { name: "Full Kaleidoscope", line: "Everything on", flash: 0.12, shake: 1 },
-  balanced: { name: "Balanced", line: "Strong colour, steady centre", flash: 0.06, shake: 0.55 },
+export const COMFORT: Readonly<Record<ComfortId, { name: string; line: string; /** Share of the light that comes in beats and bursts that gets through. */ flash: number; shake: number }>> = {
+  full: { name: "Full Kaleidoscope", line: "Everything on", flash: 1, shake: 1 },
+  balanced: { name: "Balanced", line: "Strong colour, steady centre", flash: 0.6, shake: 0.55 },
   low: { name: "Low Flash", line: "No pulsing light, no shake, slow colour", flash: 0, shake: 0 },
 };
 

@@ -2,6 +2,14 @@
 
 A hover racer in which the music, the road and the lens all answer to how you drive. Drift to charge, let go to boost, and spend what you have saved on Prism Overdrive.
 
+<video src="media/prism-overdrive-intro.mp4" poster="media/prism-overdrive-poster.png" controls playsinline width="100%"></video>
+
+[![Watch the Prism Overdrive intro video](media/prism-overdrive-poster.png)](media/prism-overdrive-intro.mp4)
+
+[Watch MP4](media/prism-overdrive-intro.mp4)
+
+77 seconds, 1080p at 60 fps, with the game's own live adaptive Tone.js soundtrack and foley: the starting grid reveal and countdown on Chromatic Canyon (132 BPM), four-tier canyon drifts and warp rings, water-skimming over Liquid Mirage (124 BPM), the inverted corkscrew, glass shortcut shatter and full Prism Overdrive kaleidoscope climax on Astral Mobius (140 BPM), and the finish-line sprint into the title drop.
+
 ![Through a warp ring on Chromatic Canyon](artifacts/media/canyon-warp.png)
 
 It was made from this request, word for word:
@@ -27,7 +35,8 @@ pnpm --filter prism-overdrive build && pnpm --filter prism-overdrive start   # t
 | `test` | Unit tests: road and clearance, wave function collapse, physics, drift and Overdrive, rivals, score and spectrum, comfort limits, storage, layers |
 | `bots [seeds]` | Races three kinds of driver without a picture and checks that standing still loses and that drifting pays |
 | `qa` | Plays the build in a real browser and writes `artifacts/evidence.json` and `artifacts/qa/`. Run `build` first |
-| `film [stills\|film]` | Takes the pictures on this page and a short film |
+| `film` | Films the 1080p60 intro video and renders its adaptive Tone.js soundtrack and poster into `media/`. Run `build` first (`QA_GPU=1` for hardware WebGL, `FILM_DRAFT=1` for a fast preview) |
+| `stills` | Takes the still pictures on this page into `artifacts/media/`. Run `build` first |
 
 `qa` and `film` use Playwright's Chromium (`pnpm --filter prism-overdrive exec playwright install chromium`), or the Chrome that `CHROME_PATH` points at.
 

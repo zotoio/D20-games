@@ -3,22 +3,23 @@ import { PAL } from "../../palette.ts";
 import type { Rig, Workshop } from "../workshop.ts";
 
 const D = PAL.graphite;
-const S = PAL.steel;
-const G = PAL.slate;
+const S = 0xd6dfe6;
+const G = 0x525c65;
 const B = PAL.bone;
 const A = PAL.aegisDeep;
+const C = 0x262b30;
 
 /**
- * AEGIS Drone: armored quad-rotor hunter-killer with ducted shrouds, counter-rotating dual-blade
- * rotors (`rotor0..3`), gimballed optic turret (`eyeGimbal`), volumetric ground-sweeping scan cone
- * (`scanCone`), and twin under-slung pulse blasters.
+ * AEGIS Hunter-Killer Drone: clearcoat aerodynamic ceramic carapace, woven carbon-fiber swept arms
+ * & dual-blade rotors, brushed-chrome ducted shrouds & muzzle jackets, precision optical gimbal
+ * turret with curved reflective glass camera dome, and volumetric scan cone.
  */
 export function drone(w: Workshop): Rig {
   const root = new THREE.Group();
   const body = w.joint(root, 0, 0, 0);
 
-  const hull = w.mesh("drone-hull", w.hard, (k) => {
-    // Sculpted aerodynamic armored carapace.
+  // ---- Clearcoat aerodynamic carapace & crimson sensor fin ----
+  const hullArmor = w.mesh("drone-hull-a", w.paint, (k) => {
     k.profile(
       [
         [-0.66, 0.02], [-0.52, 0.22], [-0.1, 0.32], [0.44, 0.26],
@@ -29,31 +30,37 @@ export function drone(w: Workshop): Rig {
       [0, 0, 0],
       [0, Math.PI / 2, 0],
       0.05,
-    );
-    k.box(0.62, 0.14, 0.54, D, [0, 0.02, 0.1], undefined, 0.03)
-      .box(0.26, 0.11, 0.74, A, [0, 0.28, 0.04], undefined, 0.03);
-    // Dorsal heat-sink fins.
-    for (let i = 0; i < 4; i++) k.box(0.32, 0.04, 0.04, G, [0, 0.26, -0.18 + i * 0.16], undefined, 0.008);
-    // 4 swept rotor arms, ducted shrouds with crossbar guards, and twin under-slung pulse blasters.
-    for (const s of [-1, 1]) {
-      k.box(0.66, 0.08, 0.15, G, [s * 0.52, 0.06, -0.29], [0, s * 0.35, 0], 0.02)
-        .box(0.66, 0.08, 0.15, G, [s * 0.52, 0.06, 0.37], [0, -s * 0.35, 0], 0.02)
-        .torus(0.33, 0.048, S, [s * 0.88, 0.08, -0.43], [Math.PI / 2, 0, 0], 20)
-        .torus(0.33, 0.048, S, [s * 0.88, 0.08, 0.51], [Math.PI / 2, 0, 0], 20)
-        .cyl(0.075, 0.095, 0.16, D, [s * 0.88, 0.06, -0.43], undefined, 12)
-        .cyl(0.075, 0.095, 0.16, D, [s * 0.88, 0.06, 0.51], undefined, 12)
-        // Twin under-slung pulse cannons with muzzle shrouds.
-        .cyl(0.038, 0.038, 0.66, D, [s * 0.14, -0.27, -0.35], [Math.PI / 2, 0, 0], 10)
-        .cyl(0.048, 0.048, 0.12, S, [s * 0.14, -0.27, -0.64], [Math.PI / 2, 0, 0], 10)
-        .box(0.13, 0.13, 0.34, G, [s * 0.14, -0.25, -0.04], undefined, 0.025);
-    }
-    // Twin comms antennas.
-    k.cyl(0.012, 0.014, 0.48, D, [0.14, 0.48, 0.36], [0.25, 0, 0], 6)
-      .cyl(0.01, 0.012, 0.34, D, [-0.14, 0.42, 0.32], [0.2, 0, 0], 6);
+    ).box(0.27, 0.115, 0.76, A, [0, 0.28, 0.04], undefined, 0.032);
   });
-  body.add(hull);
 
-  // Side chassis accent lights.
+  // ---- Woven carbon-fiber chassis arms, dorsal fins & pulse blaster bodies ----
+  const hullCarbon = w.mesh("drone-hull-k", w.carbon, (k) => {
+    k.box(0.62, 0.145, 0.55, C, [0, 0.02, 0.1], undefined, 0.03);
+    for (let i = 0; i < 4; i++) {
+      k.box(0.33, 0.042, 0.042, G, [0, 0.265, -0.18 + i * 0.16], undefined, 0.008);
+    }
+    for (const s of [-1, 1]) {
+      k.box(0.66, 0.08, 0.155, C, [s * 0.52, 0.06, -0.29], [0, s * 0.35, 0], 0.02)
+        .box(0.66, 0.08, 0.155, C, [s * 0.52, 0.06, 0.37], [0, -s * 0.35, 0], 0.02)
+        .cyl(0.078, 0.098, 0.165, D, [s * 0.88, 0.06, -0.43], undefined, 14)
+        .cyl(0.078, 0.098, 0.165, D, [s * 0.88, 0.06, 0.51], undefined, 14)
+        .cyl(0.038, 0.038, 0.66, D, [s * 0.14, -0.27, -0.35], [Math.PI / 2, 0, 0], 14)
+        .box(0.135, 0.135, 0.35, G, [s * 0.14, -0.25, -0.04], undefined, 0.025);
+    }
+  });
+
+  // ---- Gleaming brushed-chrome ducted shrouds, muzzle cooling collars & twin antennas ----
+  const hullChrome = w.mesh("drone-hull-c", w.chrome, (k) => {
+    for (const s of [-1, 1]) {
+      k.torus(0.335, 0.049, S, [s * 0.88, 0.08, -0.43], [Math.PI / 2, 0, 0], 24)
+        .torus(0.335, 0.049, S, [s * 0.88, 0.08, 0.51], [Math.PI / 2, 0, 0], 24)
+        .cyl(0.05, 0.05, 0.13, S, [s * 0.14, -0.27, -0.64], [Math.PI / 2, 0, 0], 14)
+        .torus(0.048, 0.01, S, [s * 0.14, -0.27, -0.52], undefined, 14);
+    }
+    k.cyl(0.012, 0.015, 0.5, S, [0.14, 0.48, 0.36], [0.25, 0, 0], 10)
+      .cyl(0.01, 0.013, 0.36, S, [-0.14, 0.42, 0.32], [0.2, 0, 0], 10);
+  });
+
   const sideGlow = w.mesh(
     "drone-side",
     w.glow.calm,
@@ -62,19 +69,23 @@ export function drone(w: Workshop): Rig {
         .box(0.032, 0.032, 0.4, 0xffffff, [-0.3, 0.14, 0.04]),
     false,
   );
-  body.add(sideGlow);
+  body.add(hullArmor, hullCarbon, hullChrome, sideGlow);
 
-  // Gimballed front optic turret + volumetric scan cone sweeping below/ahead!
+  // ---- Precision optical gimbal turret with convex curved reflective glass camera dome ----
   const eyeGimbal = w.joint(body, 0, -0.05, -0.56);
-  const gimbalShell = w.mesh("drone-gimbal", w.hard, (k) => k.ball(0.175, D, [0, 0, 0]).torus(0.125, 0.022, S, [0, 0, -0.11], undefined, 16));
-  const eye = w.mesh("drone-eye", w.glow.calm, (k) => k.ball(0.108, 0xffffff, [0, 0, -0.11]), false);
+  const gimbalShell = w.mesh("drone-gimbal-k", w.carbon, (k) => k.ball(0.178, D, [0, 0, 0], undefined, 20));
+  const gimbalRing = w.mesh("drone-gimbal-c", w.chrome, (k) =>
+    k.torus(0.13, 0.024, S, [0, 0, -0.108], undefined, 20).torus(0.105, 0.012, S, [0, 0, -0.132], undefined, 20),
+  );
+  const eye = w.mesh("drone-eye", w.glow.calm, (k) => k.ball(0.098, 0xffffff, [0, 0, -0.1], undefined, 16), false);
+  const eyeLens = w.mesh("drone-lens", w.sensorLens, (k) => k.ball(0.122, 0xffffff, [0, 0, -0.118], [1, 1, 0.55], 20), false);
   const scanCone = w.mesh(
     "drone-scan",
     w.scanCalm,
     (k) => k.add(new THREE.CylinderGeometry(0.1, 1.55, 6.2, 16, 1, true), 0xffffff, [0, 0, -3.22], [Math.PI / 2, 0, 0]),
     false,
   );
-  eyeGimbal.add(gimbalShell, eye, scanCone);
+  eyeGimbal.add(gimbalShell, gimbalRing, eye, eyeLens, scanCone);
 
   const joints: Rig["joints"] = { body, eyeGimbal, scanCone };
   [
@@ -86,17 +97,17 @@ export function drone(w: Workshop): Rig {
     const r = w.joint(body, x!, 0.1, z!);
     r.add(
       w.mesh(
-        "drone-rotor",
-        w.hard,
+        "drone-rotor-k",
+        w.carbon,
         (k) =>
-          k.box(0.56, 0.014, 0.055, D, [0, 0, 0], [0.22, 0, 0], 0.004)
-            .box(0.055, 0.014, 0.56, D, [0, 0, 0], [0, 0, 0.22], 0.004)
-            .cyl(0.04, 0.04, 0.04, S, [0, 0.01, 0], undefined, 8),
+          k.box(0.56, 0.014, 0.056, C, [0, 0, 0], [0.22, 0, 0], 0.004)
+            .box(0.056, 0.014, 0.56, C, [0, 0, 0], [0, 0, 0.22], 0.004),
         false,
       ),
+      w.mesh("drone-rotor-c", w.chrome, (k) => k.cyl(0.042, 0.044, 0.044, S, [0, 0.012, 0], undefined, 12), false),
     );
     joints[`rotor${i}`] = r;
   });
 
-  return { root, joints, skin: [hull, gimbalShell], eyes: [eye, sideGlow] };
+  return { root, joints, skin: [hullArmor, hullCarbon, gimbalShell], eyes: [eye, sideGlow] };
 }

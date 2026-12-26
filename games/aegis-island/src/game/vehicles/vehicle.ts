@@ -4,6 +4,7 @@ import type { Team } from "../../content/units.ts";
 import { VEHICLES, type VehicleDef, type VehicleKind } from "../../content/vehicles.ts";
 import type { DamageKind } from "../../content/weapons.ts";
 import type { Rig } from "../../render/models/index.ts";
+import type { DashUpdateFn } from "../../render/models/vehicles/dashboard.ts";
 import type { Stage } from "../../render/stage.ts";
 import type { VehicleSite } from "../../world/types.ts";
 import type { Combat, P3, Target } from "../combat.ts";
@@ -369,6 +370,29 @@ export class Vehicle implements Target {
     (j.lamps as THREE.Mesh).material = this.lights ? glow.warm : glow.off;
     if (j.beam) j.beam.visible = this.lights;
     if (j.tail) (j.tail as THREE.Mesh).material = this.braking ? glow.brake : this.lights || this.driver ? glow.aegis : glow.off;
+    const dashUpdate = j.dash?.userData.update as DashUpdateFn | undefined;
+    if (dashUpdate && this.driver?.kind === "player") {
+      dashUpdate({
+        speed: this.forwardSpeed,
+        top: this.def.boostTop,
+        throttle: this.throttle,
+        boost: this.boost,
+        hp: clamp01(this.hp / this.def.hp),
+        yaw: this.yaw,
+        pitch: this.pitch,
+        roll: this.roll,
+        alt: Math.max(0, this.def.ride + this.bodyHoverOffset()),
+        lights: this.lights,
+        braking: this.braking,
+        boosting: this.boosting,
+        overWater: this.overWater,
+        active: true,
+      });
+    }
+  }
+
+  private bodyHoverOffset(): number {
+    return this.rig.joints.body ? this.rig.joints.body.position.y : 0;
   }
 
   dispose(): void {

@@ -25,8 +25,8 @@ export function crawler(f: Flesh, g: Genome): Shape {
     f.blob([0, y + G * 0.55, L * 0.32], [G * 1.15, G * 1.02, L * 0.38], {}, 13, 8);
     f.blob([0, y, -L * 0.18], [G * 0.8, G * 0.52, L * 0.26], {}, 11, 6);
   } else {
-    f.blob([0, y, 0], [G * wide, G * 0.72, L * 0.5], {}, 14, 9);
-    f.blob([0, y - G * 0.04, top[2]], [head * (wide > 1 ? 1.1 : 0.9), head * 0.62, head * 0.75], { head: 0.35 }, 10, 6);
+    f.blob([0, y, 0], [G * wide, G * 0.72, L * 0.5], {}, 18, 12);
+    f.blob([0, y - G * 0.04, top[2]], [head * (wide > 1 ? 1.1 : 0.9), head * 0.62, head * 0.75], { head: 0.35 }, 14, 8);
   }
   if (form.shell && !form.crystals) {
     for (const s of SIDES) f.blob([s * G * 0.36, y + G * 0.26, L * 0.12], [G * 0.76, G * 0.74, L * 0.5], { role: SHELL }, 12, 8);

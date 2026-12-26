@@ -95,6 +95,8 @@ export class Stage {
   private readonly pylonMats: THREE.Material[] = [];
   private readonly pylonMeshes: THREE.InstancedMesh[] = [];
   private readonly viewSun = new THREE.DirectionalLight(0xffffff, 2);
+  private readonly viewHemi = new THREE.HemisphereLight(0xd8e8ff, 0x3b342c, 0.55);
+  private readonly viewRim = new THREE.DirectionalLight(0xaad6ff, 0.55);
   private readonly viewFlash = new THREE.PointLight(0xffb060, 0, 2.4);
   private post: Post | null = null;
   private options: GraphicsOptions;
@@ -145,7 +147,8 @@ export class Stage {
       this.fx.group,
     );
     this.buildPylons();
-    this.viewScene.add(this.viewCamera, this.viewSun, this.viewSun.target, this.viewFlash);
+    this.viewRim.position.set(-2.2, 1.4, 1.6);
+    this.viewScene.add(this.viewCamera, this.viewSun, this.viewSun.target, this.viewHemi, this.viewRim, this.viewRim.target, this.viewFlash);
     this.viewFlash.position.set(0.1, -0.05, -0.9);
     if (this.preset.post) this.post = new Post(renderer, this.scene, this.camera, this.viewScene, this.viewCamera, this.preset.samples);
     shared.uCity.value.set(world.city.x, world.city.z, world.city.radius);
@@ -301,8 +304,13 @@ export class Stage {
     this.viewSun.color.copy(this.sky.lightColor);
     this.viewSun.intensity = this.sky.light.intensity * this.sunlit + this.precipitation.flash * this.options.flashes * open * 2;
     this.viewSun.position.copy(this.sky.lightDir).transformDirection(this.camera.matrixWorldInverse).multiplyScalar(4);
+    this.viewHemi.color.copy(this.sky.hemi.color);
+    this.viewHemi.groundColor.copy(this.sky.hemi.groundColor);
+    this.viewHemi.intensity = this.sky.hemi.intensity * 0.92;
+    this.viewRim.color.copy(this.sky.hemi.color).lerp(this.sky.lightColor, 0.35);
+    this.viewRim.intensity = (0.48 + 0.36 * (1 - this.sky.night)) * (1 - this.under * 0.5);
     this.viewScene.environment = this.scene.environment;
-    this.viewScene.environmentIntensity = Math.max(0.11, this.sky.envIntensity);
+    this.viewScene.environmentIntensity = Math.max(0.18, this.sky.envIntensity * 1.25);
     this.viewScene.environmentRotation.setFromQuaternion(this.camera.quaternion.clone().invert());
     this.viewFlash.intensity *= Math.exp(-dt * 26);
     this.ambience.update(dt, () => ({

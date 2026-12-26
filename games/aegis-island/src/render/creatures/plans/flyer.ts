@@ -12,12 +12,12 @@ export function flyer(f: Flesh, g: Genome): Shape {
   const y = b.leg + G * 0.8;
   const sh: V3 = [0, y + G * 0.3, -L * 0.34];
   const hd: V3 = [0, sh[1] + b.neck * 0.62 + h * 0.2, sh[2] - b.neck * 0.7 - h * 0.35];
-  f.tube([ring([0, y + G * 0.1, L * 0.5], G * 0.14), ring([0, y, L * 0.24], G * 0.66, G * 0.6), ring([0, y - G * 0.04, -L * 0.08], G, G), ring(sh, G * 0.72, G * 0.76), ring([0, lerp(sh[1], hd[1], 0.6), lerp(sh[2], hd[2], 0.6)], lerp(G * 0.5, h * 0.8, 0.6)), ring(hd, h * 0.95, h * 0.95), ring([0, hd[1] - h * 0.05, hd[2] - h * 0.75], h * 0.66, h * 0.6), ring([0, hd[1] - h * 0.12, hd[2] - h * 1.12], h * 0.16)], 11, { head: (t) => smoothstep(0.42, 0.66, t), role: (t) => (g.species.id === "ash-vulture" ? smoothstep(0.52, 0.62, t) : 0) }, 26);
+  f.tube([ring([0, y + G * 0.1, L * 0.5], G * 0.14), ring([0, y, L * 0.24], G * 0.66, G * 0.6), ring([0, y - G * 0.04, -L * 0.08], G, G), ring(sh, G * 0.72, G * 0.76), ring([0, lerp(sh[1], hd[1], 0.6), lerp(sh[2], hd[2], 0.6)], lerp(G * 0.5, h * 0.8, 0.6)), ring(hd, h * 0.95, h * 0.95), ring([0, hd[1] - h * 0.05, hd[2] - h * 0.75], h * 0.66, h * 0.6), ring([0, hd[1] - h * 0.12, hd[2] - h * 1.12], h * 0.16)], 15, { head: (t) => smoothstep(0.42, 0.66, t), role: (t) => (g.species.id === "ash-vulture" ? smoothstep(0.52, 0.62, t) : 0) }, 34);
   const hr: Rigging = { head: 1 };
   if (form.beak) {
     const r: V3 = [0, hd[1] - h * 0.12, hd[2] - h * 0.8];
-    f.tube([ring(r, h * 0.42, h * 0.38), ring(add(r, [0, h * 0.04, -b.snout * 0.55]), h * 0.24, h * 0.26), ring(add(r, [0, -h * 0.34, -b.snout]), 0.003)], 7, { ...hr, role: HORN }, 7);
-  } else f.blob([0, hd[1] - h * 0.18, hd[2] - h * 0.98], [h * 0.34, h * 0.28, b.snout * 0.7], { ...hr, role: 0.6 }, 7, 4);
+    f.tube([ring(r, h * 0.44, h * 0.4), ring(add(r, [0, h * 0.05, -b.snout * 0.55]), h * 0.25, h * 0.28), ring(add(r, [0, -h * 0.36, -b.snout]), 0.003)], 10, { ...hr, role: HORN }, 10);
+  } else f.blob([0, hd[1] - h * 0.18, hd[2] - h * 0.98], [h * 0.34, h * 0.28, b.snout * 0.7], { ...hr, role: 0.6 }, 9, 5);
   face(f, [0, hd[1] - h * 0.1, hd[2] - h * 0.05], h, g, hr, form.moth ? 0.9 : 0.78, 0.5);
   if (b.ear > 0.01) for (const s of SIDES) {
     if (form.bat) f.tube([ring([s * h * 0.42, hd[1] + h * 0.6, hd[2] - h * 0.1], h * 0.2, h * 0.12), ring([s * (h * 0.6 + b.ear * 0.2), hd[1] + h * 0.6 + b.ear * 0.5, hd[2]], b.ear * 0.26, 0.012), ring([s * (h * 0.7 + b.ear * 0.3), hd[1] + h * 0.6 + b.ear, hd[2] + b.ear * 0.1], 0.003)], 7, { ...hr, role: 0.5 }, 6);

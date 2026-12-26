@@ -3,9 +3,12 @@ import { PAL } from "../palette.ts";
 import type { Rig, Workshop } from "./workshop.ts";
 
 const D = PAL.graphite;
-const S = PAL.steel;
-const G = PAL.slate;
+const S = 0xd2dae2;
+const G = 0x5c6670;
 const B = PAL.bone;
+const C = 0x262b30;
+const DARK = 0x202327;
+const BOOT = 0x1a1c1e;
 
 /** What sets one person apart from another. */
 export interface Look {
@@ -17,149 +20,238 @@ export interface Look {
 }
 
 /**
- * Articulated armored resistance fighter / NPC with distinct silhouette gear:
- * MOLLE ballistic plate carrier, shoulder pauldrons, armored collar, comms radio & belt pouches,
- * optional field pack with whip antenna, weathered coat tails, draped hood & respirator,
- * visor-lit tactical helmet or expressive goggled head, and holographic-sighted pulse rifle.
+ * Multi-material articulated humanoid (resistance NPCs, Chaos Bots, remote players):
+ * ballistic ripstop fabric undersuit & pouches, satin clearcoat ceramic armor plates,
+ * 2x2 twill carbon-fiber holsters/straps, brushed chrome buckles/hardware, organic skin
+ * & dual-lens reflective goggles for bare-headed characters, panoramic curved reflective
+ * physical visor helmet for armored troopers, and multi-material carried pulse rifle.
  */
 export function human(w: Workshop, id: string, suit: number, armor: number, accent: THREE.Material, look: Look = {}): Rig {
   const root = new THREE.Group();
   const hips = w.joint(root, 0, 0.94, 0);
-  const dark = 0x222528;
+  const skin: THREE.Mesh[] = [];
 
-  const pelvis = w.mesh(`h-pelvis-${id}`, w.cloth, (k) =>
-    k.box(0.32, 0.2, 0.22, suit, [0, 0, 0], undefined, 0.06)
-      .box(0.36, 0.065, 0.25, dark, [0, 0.09, 0], undefined, 0.02)
-      .box(0.08, 0.07, 0.04, S, [0, 0.09, -0.125], undefined, 0.01)
-      // Tactical holster, canteen & utility pouches on belt.
-      .box(0.095, 0.14, 0.09, dark, [0.195, -0.02, 0.02], undefined, 0.02)
-      .box(0.085, 0.13, 0.1, dark, [-0.195, 0.01, -0.03], undefined, 0.02)
-      .box(0.14, 0.11, 0.07, PAL.olive, [0, 0.04, 0.14], undefined, 0.02),
-  );
-  hips.add(pelvis);
+  // ---- Pelvis: ballistic cloth trousers + carbon tactical belt/pouches + chrome buckle ----
+  const pelvisCloth = w.mesh(`h-pelvis-c-${id}`, w.cloth, (k) => {
+    k.box(0.32, 0.21, 0.225, suit, [0, 0, 0], undefined, 0.065)
+      .box(0.145, 0.115, 0.075, PAL.olive, [0, 0.04, 0.142], undefined, 0.022);
+  });
+  const pelvisGear = w.mesh(`h-pelvis-g-${id}`, w.carbon, (k) => {
+    k.box(0.365, 0.068, 0.255, C, [0, 0.09, 0], undefined, 0.02)
+      .box(0.095, 0.145, 0.095, DARK, [0.195, -0.02, 0.02], undefined, 0.02)
+      .box(0.088, 0.135, 0.105, DARK, [-0.195, 0.01, -0.03], undefined, 0.02)
+      .box(0.06, 0.09, 0.045, DARK, [0.11, 0.04, -0.14], undefined, 0.012);
+  });
+  const pelvisHardware = w.mesh(`h-pelvis-m-${id}`, w.chrome, (k) => {
+    k.box(0.082, 0.066, 0.042, S, [0, 0.09, -0.128], undefined, 0.008)
+      .box(0.04, 0.036, 0.048, D, [0, 0.09, -0.132], undefined, 0.004)
+      .torus(0.022, 0.005, S, [-0.15, 0.06, -0.12], [0, 0.4, 0], 12);
+  });
+  hips.add(pelvisCloth, pelvisGear, pelvisHardware);
+  skin.push(pelvisCloth, pelvisGear);
 
+  // ---- Torso: ballistic undersuit + clearcoat ceramic plate carrier + MOLLE gear + hardware ----
   const torso = w.joint(hips, 0, 0.1, 0);
-  const chest = w.mesh(`h-chest-${id}`, w.cloth, (k) => {
-    k.capsule(0.155, 0.21, suit, [0, 0.24, 0.01]).box(0.39, 0.35, 0.23, suit, [0, 0.3, 0.01], undefined, 0.09);
-    // Layered ballistic plate carrier, armored gorget collar & side cummerbund plates.
-    k.box(0.35, 0.31, 0.095, armor, [0, 0.32, -0.122], [-0.06, 0, 0], 0.035)
-      .box(0.29, 0.11, 0.075, armor, [0, 0.13, -0.12], undefined, 0.025)
-      .box(0.35, 0.35, 0.085, armor, [0, 0.31, 0.132], undefined, 0.03)
-      .torus(0.135, 0.032, armor, [0, 0.49, 0.0], [Math.PI / 2 + 0.12, 0, 0], 14)
-      // Chest comms radio + stub antenna on left strap.
-      .box(0.065, 0.12, 0.045, dark, [-0.125, 0.36, -0.17], undefined, 0.012)
-      .cyl(0.008, 0.008, 0.2, dark, [-0.14, 0.51, -0.165], [0, 0, 0.1], 6);
-    // Triple MOLLE mag pouches across chest.
-    for (let i = -1; i <= 1; i++) k.box(0.078, 0.115, 0.055, dark, [i * 0.098, 0.2, -0.185], undefined, 0.015);
+  const chestCloth = w.mesh(`h-chest-c-${id}`, w.cloth, (k) => {
+    k.capsule(0.155, 0.21, suit, [0, 0.24, 0.01])
+      .box(0.39, 0.35, 0.23, suit, [0, 0.3, 0.01], undefined, 0.09)
+      .cyl(0.064, 0.074, 0.11, suit, [0, 0.52, 0], undefined, 16);
     if (look.pack) {
-      // Field expedition rucksack with bedroll, side canisters & whip comms mast.
-      k.box(0.32, 0.42, 0.19, PAL.olive, [0, 0.32, 0.26], undefined, 0.05)
-        .box(0.26, 0.16, 0.07, dark, [0, 0.24, 0.36], undefined, 0.025)
-        .cyl(0.065, 0.065, 0.36, PAL.rust, [0, 0.57, 0.26], [0, 0, Math.PI / 2], 12)
-        .cyl(0.01, 0.012, 0.58, D, [0.13, 0.72, 0.26], [0.12, 0, -0.06], 6);
+      k.box(0.32, 0.43, 0.19, PAL.olive, [0, 0.32, 0.26], undefined, 0.05)
+        .box(0.26, 0.16, 0.075, DARK, [0, 0.24, 0.365], undefined, 0.025)
+        .cyl(0.066, 0.066, 0.36, PAL.rust, [0, 0.575, 0.26], [0, 0, Math.PI / 2], 14);
     }
     if (look.coat) {
-      // Weathered split field coat tails & collar lapel.
-      k.cyl(0.205, 0.31, 0.66, suit, [0, -0.15, 0.025], undefined, 14)
-        .box(0.34, 0.08, 0.26, dark, [0, 0.48, 0.02], undefined, 0.025);
+      k.cyl(0.205, 0.315, 0.66, suit, [0, -0.15, 0.025], undefined, 16)
+        .box(0.345, 0.085, 0.265, DARK, [0, 0.48, 0.02], undefined, 0.025);
     }
-    k.cyl(0.065, 0.075, 0.11, suit, [0, 0.52, 0]);
   });
-  torso.add(chest);
+  const chestArmor = w.mesh(`h-chest-a-${id}`, w.armor, (k) => {
+    // Sculpted front/back SAPI ballistic carrier plates, beveled sternum rib, abdominal plate & armored gorget.
+    k.box(0.345, 0.31, 0.092, armor, [0, 0.325, -0.122], [-0.06, 0, 0], 0.032)
+      .box(0.25, 0.12, 0.04, armor, [0, 0.39, -0.162], [-0.12, 0, 0], 0.014)
+      .box(0.285, 0.115, 0.076, armor, [0, 0.13, -0.12], undefined, 0.024)
+      .box(0.35, 0.35, 0.086, armor, [0, 0.31, 0.132], undefined, 0.03)
+      // Clavicle armor shoulder straps & sculpted gorget collar.
+      .box(0.095, 0.045, 0.26, armor, [-0.125, 0.495, 0.0], [0.06, 0, 0.12], 0.015)
+      .box(0.095, 0.045, 0.26, armor, [0.125, 0.495, 0.0], [0.06, 0, -0.12], 0.015)
+      .torus(0.135, 0.031, armor, [0, 0.488, 0.0], [Math.PI / 2 + 0.12, 0, 0], 18);
+  });
+  const chestGear = w.mesh(`h-chest-g-${id}`, w.carbon, (k) => {
+    // Triple MOLLE mag pouches with retention cords, chest tactical radio & admin pouch.
+    for (let i = -1; i <= 1; i++) {
+      k.box(0.076, 0.118, 0.056, C, [i * 0.098, 0.2, -0.185], undefined, 0.014)
+        .box(0.068, 0.018, 0.062, DARK, [i * 0.098, 0.245, -0.185], undefined, 0.005);
+    }
+    k.box(0.068, 0.125, 0.048, DARK, [-0.125, 0.365, -0.172], undefined, 0.012)
+      .box(0.13, 0.065, 0.034, C, [0.045, 0.355, -0.172], undefined, 0.01);
+  });
+  const chestMetal = w.mesh(`h-chest-m-${id}`, w.chrome, (k) => {
+    k.cyl(0.008, 0.009, 0.21, D, [-0.14, 0.515, -0.165], [0, 0, 0.1], 10)
+      .cyl(0.014, 0.014, 0.02, S, [-0.14, 0.43, -0.165], undefined, 10)
+      // Chest strap quick-release latches & sternum carabiner.
+      .box(0.04, 0.028, 0.022, S, [-0.125, 0.445, -0.145], undefined, 0.004)
+      .box(0.04, 0.028, 0.022, S, [0.125, 0.445, -0.145], undefined, 0.004)
+      .torus(0.018, 0.004, S, [0.11, 0.34, -0.18], [0, 0, 0], 12);
+    if (look.pack) {
+      k.cyl(0.01, 0.012, 0.58, S, [0.13, 0.72, 0.26], [0.12, 0, -0.06], 10)
+        .cyl(0.038, 0.038, 0.16, S, [-0.18, 0.32, 0.28], undefined, 12);
+    }
+  });
+  torso.add(chestCloth, chestArmor, chestGear, chestMetal);
+  skin.push(chestCloth, chestArmor);
 
   const mark = w.mesh(
     "h-mark",
     accent,
     (k) =>
-      k.box(0.11, 0.024, 0.012, 0xffffff, [0.085, 0.42, -0.172])
-        .box(0.17, 0.032, 0.012, 0xffffff, [0, 0.43, 0.18]),
+      k.box(0.11, 0.022, 0.012, 0xffffff, [0.075, 0.425, -0.178])
+        .box(0.17, 0.03, 0.012, 0xffffff, [0, 0.43, 0.182])
+        .box(0.022, 0.012, 0.012, 0xffffff, [-0.118, 0.405, -0.198]),
     false,
   );
   torso.add(mark);
 
+  // ---- Head: either expressive bare head with reflective tactical goggles OR sculpted armored visor helmet ----
   const head = w.joint(torso, 0, 0.6, -0.01);
   const bare = look.bare;
-  const skull = w.mesh(`h-head-${id}`, w.cloth, (k) => {
-    if (bare !== undefined) {
-      k.ball(0.105, bare, [0, 0.1, 0], [0.92, 1.18, 1.05])
-        .box(0.03, 0.05, 0.04, bare, [0, 0.085, -0.11], undefined, 0.012)
-        .ball(0.114, dark, [0, 0.138, 0.024], [0.96, 1.02, 1.02])
-        // Tactical goggles pushed on brow/eyes, comms headset & woven scarf.
-        .box(0.2, 0.044, 0.056, dark, [0, 0.122, -0.094], undefined, 0.015)
-        .box(0.045, 0.07, 0.07, D, [0.105, 0.1, 0.01], undefined, 0.014)
-        .box(0.018, 0.016, 0.1, D, [0.085, 0.06, -0.065], [0.2, -0.45, 0], 0.005)
-        .torus(0.095, 0.034, suit, [0, -0.03, 0], [Math.PI / 2, 0, 0], 14);
-    } else {
-      // Sculpted armored resistance helmet with brow crest, chin respirator & comms ear cups.
-      k.ball(0.138, armor, [0, 0.115, 0.01], [0.95, 1.08, 1.08])
-        .box(0.16, 0.045, 0.18, armor, [0, 0.23, -0.01], [0.14, 0, 0], 0.02)
-        .box(0.22, 0.085, 0.17, armor, [0, 0.01, -0.055], undefined, 0.03)
-        .cyl(0.036, 0.036, 0.06, dark, [0.06, 0.01, -0.13], [Math.PI / 2, 0.25, 0], 10)
-        .cyl(0.036, 0.036, 0.06, dark, [-0.06, 0.01, -0.13], [Math.PI / 2, -0.25, 0], 10)
-        .box(0.062, 0.095, 0.105, dark, [0.132, 0.095, 0.01], undefined, 0.02)
-        .box(0.062, 0.095, 0.105, dark, [-0.132, 0.095, 0.01], undefined, 0.02);
-    }
-    if (look.hood) {
-      k.torus(0.135, 0.048, suit, [0, 0.1, 0.015], [0.18, 0, 0], 16)
-        .ball(0.165, suit, [0, 0.125, 0.052], [0.95, 1.05, 0.9]);
-    }
-  });
-  head.add(skull);
-  if (bare === undefined) {
-    head.add(
-      w.mesh("h-visor", w.glass, (k) => k.ball(0.128, 0xffffff, [0, 0.118, -0.038], [0.88, 0.56, 1])),
-      w.mesh("h-visor-trim", accent, (k) => k.box(0.15, 0.012, 0.012, 0xffffff, [0, 0.148, -0.132]), false),
+  if (bare !== undefined) {
+    const face = w.mesh(`h-face-${id}`, w.skinMat, (k) => {
+      // Anatomically contoured cranium, jawline, brow ridge, nose bridge, cheekbones & ears.
+      k.ball(0.104, bare, [0, 0.105, 0], [0.92, 1.16, 1.04], 20)
+        .box(0.088, 0.065, 0.085, bare, [0, 0.025, -0.035], [0.12, 0, 0], 0.032)
+        .box(0.028, 0.048, 0.042, bare, [0, 0.086, -0.108], undefined, 0.012)
+        .box(0.12, 0.024, 0.04, bare, [0, 0.138, -0.088], undefined, 0.01)
+        .ball(0.024, bare, [0.098, 0.095, 0.008], [0.55, 1.35, 0.9], 10)
+        .ball(0.024, bare, [-0.098, 0.095, 0.008], [0.55, 1.35, 0.9], 10);
+    });
+    const hairAndScarf = w.mesh(`h-hair-${id}`, w.cloth, (k) => {
+      k.ball(0.112, DARK, [0, 0.144, 0.022], [0.96, 0.98, 1.02], 18)
+        .torus(0.096, 0.035, suit, [0, -0.028, 0], [Math.PI / 2, 0, 0], 18);
+      if (look.hood) {
+        k.torus(0.138, 0.048, suit, [0, 0.105, 0.015], [0.18, 0, 0], 18)
+          .ball(0.168, suit, [0, 0.128, 0.054], [0.95, 1.05, 0.9], 18);
+      }
+    });
+    const headset = w.mesh(`h-goggles-f-${id}`, w.carbon, (k) => {
+      // Tactical dual-lens goggle frame, brow strap & boom comms headset.
+      k.box(0.195, 0.054, 0.046, C, [0, 0.118, -0.092], undefined, 0.014)
+        .torus(0.108, 0.012, DARK, [0, 0.122, 0.0], [Math.PI / 2, 0, 0], 18)
+        .box(0.044, 0.072, 0.072, D, [0.106, 0.1, 0.01], undefined, 0.014)
+        .box(0.016, 0.014, 0.105, D, [0.086, 0.056, -0.068], [0.18, -0.45, 0], 0.005);
+    });
+    const goggleLenses = w.mesh(`h-goggles-l-${id}`, w.visor, (k) => {
+      // Curved mirrored amber/tinted tactical goggle lenses catching real sky & sun reflections!
+      k.ball(0.044, 0xc89648, [-0.046, 0.118, -0.106], [1.05, 0.68, 0.55], 16)
+        .ball(0.044, 0xc89648, [0.046, 0.118, -0.106], [1.05, 0.68, 0.55], 16);
+    });
+    const headsetPip = w.mesh(`h-headset-led-${id}`, accent, (k) => k.ball(0.009, 0xffffff, [0.128, 0.112, -0.012]), false);
+    head.add(face, hairAndScarf, headset, goggleLenses, headsetPip);
+    skin.push(face, hairAndScarf);
+  } else {
+    const helmetShell = w.mesh(`h-helm-a-${id}`, w.armor, (k) => {
+      // Sculpted ballistic combat helmet with faceted brow ridge, NVG shroud, chin guard & nape shell.
+      k.ball(0.138, armor, [0, 0.118, 0.01], [0.95, 1.07, 1.08], 22)
+        .box(0.165, 0.046, 0.188, armor, [0, 0.232, -0.01], [0.14, 0, 0], 0.02)
+        .box(0.215, 0.082, 0.168, armor, [0, 0.012, -0.056], undefined, 0.028)
+        .box(0.14, 0.032, 0.055, armor, [0, 0.195, -0.118], [0.22, 0, 0], 0.01);
+    });
+    const helmetGear = w.mesh(`h-helm-g-${id}`, w.carbon, (k) => {
+      // Dual respirator filter canisters, tactical ARC side rails & Peltor comms ear-cups.
+      k.cyl(0.036, 0.038, 0.062, C, [0.062, 0.01, -0.132], [Math.PI / 2, 0.25, 0], 14)
+        .cyl(0.036, 0.038, 0.062, C, [-0.062, 0.01, -0.132], [Math.PI / 2, -0.25, 0], 14)
+        .box(0.064, 0.098, 0.108, C, [0.132, 0.096, 0.01], undefined, 0.02)
+        .box(0.064, 0.098, 0.108, C, [-0.132, 0.096, 0.01], undefined, 0.02)
+        .box(0.054, 0.044, 0.032, DARK, [0, 0.205, -0.138], [0.18, 0, 0], 0.008);
+    });
+    const helmetChrome = w.mesh(`h-helm-m-${id}`, w.chrome, (k) => {
+      k.torus(0.036, 0.005, S, [0.065, 0.01, -0.158], [0, 0.25, 0], 14)
+        .torus(0.036, 0.005, S, [-0.065, 0.01, -0.158], [0, -0.25, 0], 14)
+        .box(0.012, 0.022, 0.125, S, [0.135, 0.152, -0.02], undefined, 0.003)
+        .box(0.012, 0.022, 0.125, S, [-0.135, 0.152, -0.02], undefined, 0.003);
+    });
+    // Panoramic curved metallic-iridescent gold/amber reflective helmet visor!
+    const visorMesh = w.mesh("h-visor", w.visor, (k) => k.ball(0.132, 0xdba958, [0, 0.118, -0.04], [0.89, 0.56, 1.02], 24));
+    const visorTrim = w.mesh(
+      "h-visor-trim",
+      accent,
+      (k) =>
+        k.box(0.148, 0.011, 0.012, 0xffffff, [0, 0.156, -0.134])
+          .box(0.018, 0.01, 0.012, 0xffffff, [0.142, 0.112, -0.04])
+          .box(0.018, 0.01, 0.012, 0xffffff, [-0.142, 0.112, -0.04]),
+      false,
     );
+    head.add(helmetShell, helmetGear, helmetChrome, visorMesh, visorTrim);
+    if (look.hood) {
+      const hoodMesh = w.mesh(`h-hood-${id}`, w.cloth, (k) =>
+        k.torus(0.142, 0.048, suit, [0, 0.105, 0.018], [0.18, 0, 0], 18).ball(0.17, suit, [0, 0.128, 0.056], [0.95, 1.05, 0.9], 18),
+      );
+      head.add(hoodMesh);
+      skin.push(hoodMesh);
+    }
+    skin.push(helmetShell);
   }
 
-  const skin = [pelvis, chest, skull];
+  // ---- Articulated Limbs: ballistic fabric sleeves/pants + satin armor pauldrons/greaves + carbon/leather boots & gloves ----
   const joints: Rig["joints"] = { hips, torso, head };
   for (const [n, s] of [["L", -1], ["R", 1]] as const) {
     const sh = w.joint(torso, s * 0.24, 0.44, 0);
-    const upper = w.mesh(`h-arm-${id}`, w.cloth, (k) =>
-      k.capsule(0.058, 0.2, suit, [0, -0.13, 0])
-        .box(0.145, 0.16, 0.165, armor, [s * 0.01, -0.03, 0], [0, 0, s * -0.12], 0.045),
+    const upperC = w.mesh(`h-arm-c-${id}-${n}`, w.cloth, (k) => k.capsule(0.058, 0.2, suit, [0, -0.13, 0], undefined, 16));
+    const upperA = w.mesh(`h-arm-a-${id}-${n}`, w.armor, (k) =>
+      k.box(0.15, 0.165, 0.17, armor, [s * 0.012, -0.028, 0], [0, 0, s * -0.12], 0.045)
+        .box(0.156, 0.032, 0.155, D, [s * 0.016, -0.095, 0], [0, 0, s * -0.12], 0.01),
     );
     const elbow = w.joint(sh, 0, -0.28, 0);
-    const fore = w.mesh(`h-fore-${id}`, w.cloth, (k) =>
-      k.capsule(0.048, 0.18, suit, [0, -0.12, 0])
-        .box(0.1, 0.16, 0.11, armor, [0, -0.12, 0], undefined, 0.03)
-        .box(0.09, 0.08, 0.08, dark, [0, -0.01, 0.02], undefined, 0.025)
-        .ball(0.054, dark, [0, -0.28, 0], [0.9, 1.2, 1]),
+    const foreC = w.mesh(`h-fore-c-${id}-${n}`, w.cloth, (k) => k.capsule(0.048, 0.18, suit, [0, -0.12, 0], undefined, 14));
+    const foreA = w.mesh(`h-fore-a-${id}-${n}`, w.armor, (k) => k.box(0.104, 0.165, 0.114, armor, [0, -0.12, 0], undefined, 0.03));
+    const foreG = w.mesh(`h-fore-g-${id}-${n}`, w.leather, (k) =>
+      k.box(0.092, 0.082, 0.084, DARK, [0, -0.01, 0.022], undefined, 0.025).ball(0.055, DARK, [0, -0.28, 0], [0.9, 1.2, 1], 14),
     );
-    sh.add(upper);
-    elbow.add(fore);
+    sh.add(upperC, upperA);
+    elbow.add(foreC, foreA, foreG);
 
     const hip = w.joint(hips, s * 0.095, -0.05, 0);
-    const thigh = w.mesh(`h-thigh-${id}`, w.cloth, (k) =>
-      k.capsule(0.083, 0.28, suit, [0, -0.2, 0])
-        .box(0.135, 0.21, 0.085, armor, [0, -0.16, -0.056], undefined, 0.03),
+    const thighC = w.mesh(`h-thigh-c-${id}-${n}`, w.cloth, (k) => k.capsule(0.083, 0.28, suit, [0, -0.2, 0], undefined, 16));
+    const thighA = w.mesh(`h-thigh-a-${id}-${n}`, w.armor, (k) =>
+      k.box(0.138, 0.215, 0.088, armor, [0, -0.16, -0.058], undefined, 0.03)
+        .box(0.145, 0.035, 0.175, DARK, [0, -0.16, 0], undefined, 0.012),
     );
     const knee = w.joint(hip, 0, -0.43, 0);
-    const shin = w.mesh(`h-shin-${id}`, w.cloth, (k) =>
-      k.capsule(0.06, 0.26, suit, [0, -0.2, 0.01])
-        .box(0.115, 0.13, 0.075, armor, [0, -0.02, -0.062], undefined, 0.025)
-        .box(0.115, 0.18, 0.135, dark, [0, -0.33, 0], undefined, 0.03)
-        .box(0.12, 0.095, 0.28, dark, [0, -0.415, -0.055], undefined, 0.03),
+    const shinC = w.mesh(`h-shin-c-${id}-${n}`, w.cloth, (k) => k.capsule(0.06, 0.26, suit, [0, -0.2, 0.01], undefined, 14));
+    const shinA = w.mesh(`h-shin-a-${id}-${n}`, w.armor, (k) =>
+      k.box(0.118, 0.132, 0.078, armor, [0, -0.02, -0.064], undefined, 0.025)
+        .box(0.095, 0.14, 0.05, armor, [0, -0.16, -0.056], undefined, 0.018),
     );
-    hip.add(thigh);
-    knee.add(shin);
+    const boot = w.mesh(`h-boot-${id}-${n}`, w.rubber, (k) =>
+      k.box(0.118, 0.18, 0.138, BOOT, [0, -0.33, 0], undefined, 0.03)
+        .box(0.124, 0.096, 0.285, BOOT, [0, -0.415, -0.055], undefined, 0.03)
+        .box(0.13, 0.034, 0.295, 0x101214, [0, -0.452, -0.055], undefined, 0.01),
+    );
+    hip.add(thighC, thighA);
+    knee.add(shinC, shinA, boot);
     Object.assign(joints, { [`arm${n}`]: sh, [`elbow${n}`]: elbow, [`hip${n}`]: hip, [`knee${n}`]: knee });
-    skin.push(upper, fore, thigh, shin);
+    skin.push(upperC, upperA, foreC, foreA, thighC, thighA, shinC, shinA);
   }
 
+  // ---- Multi-material carried pulse rifle with chrome barrel, ceramic shroud & reflective holo optic ----
   if (look.armed) {
     const g = w.joint(torso, 0.1, 0.3, -0.3);
     g.add(
-      w.mesh("h-rifle", w.hard, (k) =>
-        k.box(0.052, 0.1, 0.52, D, [0, 0, 0], undefined, 0.015)
-          .box(0.058, 0.044, 0.3, B, [0, 0.058, -0.07], undefined, 0.01)
-          .box(0.036, 0.045, 0.075, D, [0, 0.105, -0.02], undefined, 0.008)
-          .cyl(0.015, 0.015, 0.38, S, [0, 0.015, -0.42], [Math.PI / 2, 0, 0], 10)
-          .box(0.034, 0.036, 0.09, D, [0, 0.015, -0.58], undefined, 0.006)
-          .box(0.042, 0.17, 0.072, G, [0, -0.115, -0.05], [0.2, 0, 0], 0.01)
-          .box(0.048, 0.105, 0.22, G, [0, -0.02, 0.31], undefined, 0.015),
+      w.mesh("h-rifle-body", w.gun, (k) =>
+        k.box(0.052, 0.1, 0.52, D, [0, 0, 0], undefined, 0.014)
+          .box(0.038, 0.048, 0.08, D, [0, 0.106, -0.02], undefined, 0.008)
+          .box(0.034, 0.036, 0.092, D, [0, 0.015, -0.58], undefined, 0.006)
+          .box(0.042, 0.17, 0.072, G, [0, -0.115, -0.05], [0.2, 0, 0], 0.01),
       ),
+      w.mesh("h-rifle-shroud", w.paint, (k) =>
+        k.box(0.06, 0.046, 0.31, B, [0, 0.058, -0.07], undefined, 0.01).box(0.05, 0.106, 0.22, G, [0, -0.02, 0.31], undefined, 0.015),
+      ),
+      w.mesh("h-rifle-steel", w.chrome, (k) =>
+        k.cyl(0.0155, 0.0155, 0.39, S, [0, 0.015, -0.42], [Math.PI / 2, 0, 0], 14)
+          .box(0.026, 0.014, 0.34, S, [0, 0.084, -0.09], undefined, 0.003),
+      ),
+      w.mesh("h-rifle-lens", w.holoLens, (k) => k.box(0.032, 0.036, 0.003, 0xffffff, [0, 0.106, -0.02]), false),
+      w.mesh("h-rifle-led", accent, (k) => k.box(0.005, 0.008, 0.16, 0xffffff, [0.031, 0.022, -0.12]).box(0.005, 0.008, 0.16, 0xffffff, [-0.031, 0.022, -0.12]), false),
     );
     joints.gun = g;
   }

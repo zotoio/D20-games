@@ -109,7 +109,7 @@ try {
   check("M mutes", await see((h) => h.app.settings.muted));
   await page.keyboard.press("KeyM");
   await press("How to drive");
-  check("help lists every key", (await page.locator(".help tbody tr").count()) === 11);
+  check("help lists every key", (await page.locator(".help tbody tr").count()) === 14);
   await press("Back");
 
   // ---- Sound ----
@@ -173,6 +173,183 @@ try {
   const fell = await loop();
   await shot("drop");
   check("a good loop and a full gauge wind up a build, and Overdrive drops it", wound.build >= 0.6 && fell.phase === "drop" && fell.drops === wound.drops + 1 && /^Drop/.test(await meter.innerText()), { wound, fell });
+
+  // ---- Fractal rift, kaleidoscope split, psychic offence, portal law and kinetic defence ----
+  const riftRun = await see((h) => {
+    h.app.leave();
+    h.app.go();
+    h.app.race.autopilot = true;
+    h.until((a) => a.race.phase === "run", 10);
+    h.app.race.player.gauge = 1;
+    h.app.race.player.controls.overdrive = true;
+    const seen = new Set();
+    h.app.race.bus.on("dimension", ({ id }) => seen.add(id));
+    h.until((a) => {
+      if (a.race.course.open) a.race.sys.rifting.prolong(0.25);
+      return a.race.course.open && seen.size >= 2;
+    }, 28);
+    h.step(0.4);
+    return { open: h.app.race.course.open, dims: [...seen], look: h.look() };
+  });
+  await shot("rift");
+  check("sustained Overdrive tears open a fractal rift across dimensions", riftRun.open && riftRun.dims.length >= 2 && lit(riftRun.look), riftRun);
+
+  const splitRun = await see((h) => {
+    const ok = h.app.race.sys.splitting.begin() || h.app.race.sys.splitting.count > 0;
+    h.until((a) => a.race.sys.splitting.spread >= 0.85, 5);
+    h.step(0.2);
+    return { ok, ...h.getDiagnostics().split, look: h.look() };
+  });
+  await shot("split");
+  check("kaleidoscope split opens echoes around the main craft", splitRun.count >= 4 && splitRun.spread >= 0.8 && lit(splitRun.look), splitRun);
+
+  // Place one rival directly ahead (others far behind), press real KeyQ to hurl it off-track, then trigger retaliation warning & real KeyF kinetic defence.
+  await see((h) => {
+    const { race } = h.app;
+    race.autopilot = false;
+    race.player.overdrive = 0;
+    race.crafts.slice(2).forEach((c) => {
+      c.pose.run = race.player.pose.run - 160;
+      c.s = race.course.wrap(c.pose.run);
+      c.body.setTranslation({ x: 0, y: 0.4, z: -c.pose.run }, true);
+    });
+    const rival = race.crafts[1];
+    rival.fate = null;
+    rival.wrath = null;
+    rival.grace = 0;
+    rival.meets = "all";
+    rival.pose.run = race.player.pose.run + 24;
+    rival.s = race.course.wrap(rival.pose.run);
+    rival.pose.x = race.player.pose.x;
+    rival.body.setTranslation({ x: rival.pose.x, y: 0.4, z: -rival.pose.run }, true);
+    race.sys.psyche.psi = 1;
+    h.step(0.05, false);
+    window.__qaCombat = { hurled: false, hadFate: false, calmed: false };
+    race.bus.on("push", () => { window.__qaCombat.hurled = true; });
+    race.bus.on("hurled", ({ craft }) => { if (craft === rival) window.__qaCombat.hadFate = true; });
+    race.bus.on("calm", ({ craft }) => { if (craft === rival) window.__qaCombat.calmed = true; });
+  });
+  await page.keyboard.down("KeyW");
+  await page.keyboard.press("KeyQ");
+  await see((h) => { h.until(() => window.__qaCombat.hadFate, 3); });
+  const alertText = await see((h) => {
+    const { race } = h.app;
+    const rival = race.crafts[1];
+    rival.fate = null;
+    rival.meets = "all";
+    rival.pose.run = race.player.pose.run + 26;
+    rival.s = race.course.wrap(rival.pose.run);
+    rival.pose.x = race.player.pose.x;
+    rival.body.setTranslation({ x: rival.pose.x, y: 0.4, z: -rival.pose.run }, true);
+    race.sys.wrathing.enrage(rival);
+    h.until(() => race.sys.wrathing.warning === rival, 8);
+    h.step(0.05);
+    return document.querySelector(".alert")?.textContent ?? "";
+  });
+  await shot("combat");
+  await page.keyboard.down("KeyF");
+  const combat = await see((h) => {
+    const { race } = h.app;
+    const rival = race.crafts[1];
+    h.until(() => {
+      rival.pose.run = race.player.pose.run + 22;
+      rival.pose.x = race.player.pose.x;
+      rival.body.setTranslation({ x: rival.pose.x, y: 0.4, z: -rival.pose.run }, true);
+      return window.__qaCombat.calmed;
+    }, 6);
+    return { ...window.__qaCombat };
+  });
+  await page.keyboard.up("KeyF");
+  await page.keyboard.up("KeyW");
+  check("psychic push hurls a rival, retaliation warns clearly, and kinetic fire calms them", combat.hurled && combat.hadFate && /returning stronger/.test(alertText) && combat.calmed, { ...combat, alertText });
+
+  await see((h) => {
+    const { race } = h.app;
+    race.perks.missile = Math.max(race.perks.missile, 60);
+    race.crafts.slice(1).forEach((c, i) => {
+      c.fate = null;
+      c.wrath = null;
+      c.grace = 0;
+      c.meets = "all";
+      const ahead = i === 1 ? 30 : -180;
+      c.pose.run = race.player.pose.run + ahead;
+      c.s = race.course.wrap(c.pose.run);
+      c.pose.x = 0;
+      c.body.setTranslation({ x: 0, y: 0.4, z: -c.pose.run }, true);
+    });
+    race.player.pose.x = 0;
+    race.player.body.setTranslation({ x: 0, y: 0.4, z: -race.player.pose.run }, true);
+    race.sys.psyche.psi = 1;
+    h.step(0.05, false);
+    window.__qaPortal = { fired: false, followedLaw: null };
+    race.bus.on("missile", () => { window.__qaPortal.fired = true; });
+    race.bus.on("follow", ({ law }) => { window.__qaPortal.followedLaw = law; });
+  });
+  await page.keyboard.press("KeyE");
+  const portalRun = await see((h) => {
+    const { race } = h.app;
+    h.step(0.05, false);
+    race.autopilot = true;
+    h.until(() => {
+      const p = race.sys.psyche.portals.find((x) => x.live);
+      if (p) {
+        race.player.pose.x = p.x;
+        race.player.body.setTranslation({ x: p.x, y: 0.4, z: -race.player.pose.run }, true);
+      }
+      return window.__qaPortal.followedLaw !== null && race.course.open;
+    }, 10);
+    h.step(0.6);
+    return { ...window.__qaPortal, open: race.course.open, look: h.look() };
+  });
+  await shot("portal-law");
+  check("portal missile opens a themed portal and following changes the road's physics law", portalRun.fired && portalRun.followedLaw !== null && portalRun.open && lit(portalRun.look), portalRun);
+
+  // ---- Tour: seamless stage continuation, between-phase shop, and reload persistence ----
+  await see((h) => h.app.leave());
+  await see((h) => { h.app.startTour(true); return h.app.ready; });
+  const stageCheck = await see((h) => {
+    const { race } = h.app;
+    race.autopilot = true;
+    h.until((a) => a.race.phase === "run", 10);
+    // Win stage 0 seamlessly by moving the player across the finish of its final lap.
+    const stage0 = race.index;
+    let advanced = false;
+    race.bus.on("stage", () => { advanced = true; });
+    race.player.lap = race.laps - 1;
+    race.player.pose.run = race.world.track.length * race.laps - 5;
+    race.player.body.setTranslation({ x: 0, y: 0.4, z: -race.player.pose.run }, true);
+    for (const r of race.crafts.slice(1)) {
+      r.pose.run = race.player.pose.run - 120;
+      r.body.setTranslation({ x: 0, y: 0.4, z: -r.pose.run }, true);
+    }
+    h.until(() => advanced, 6);
+    return { stage0, stage1: race.index, page: h.app.page, savedStage: h.app.tour?.stage ?? -1, points: h.app.tour?.points ?? 0 };
+  });
+  check("winning a tour stage advances seamlessly with no loading screen", stageCheck.stage0 === 0 && stageCheck.stage1 === 1 && stageCheck.page === "race" && stageCheck.savedStage === 1 && stageCheck.points > 0, stageCheck);
+
+  // Clear the rest of Phase 1 into the Shop, buy Portal Missile / Hull upgrade, and verify reload persistence.
+  await see((h) => {
+    h.app.tour = { ...h.app.tour, phase: 1, stage: 0, points: 2500, bonus: 4, shop: true };
+    localStorage.setItem("prism-overdrive/tour", JSON.stringify(h.app.tour));
+    h.app.openShop();
+    return h.app.ready;
+  });
+  await see((h) => h.step(0.2));
+  await shot("shop");
+  const bought = await see((h) => {
+    const before = h.app.tour.points;
+    h.app.buyUpgrade("missile");
+    h.app.buyUpgrade("engine");
+    return { page: h.app.page, before, after: h.app.tour.points, missile: h.app.tour.levels.missile, engine: h.app.tour.levels.engine };
+  });
+  check("between-phase shop spends points and bonus on ship and psychic upgrades", bought.page === "shop" && bought.after < bought.before && bought.missile === 1 && bought.engine === 1, bought);
+  await page.reload();
+  await ready(page);
+  const resumed = await see((h) => h.getDiagnostics().tour);
+  check("tour phase, purse and purchased upgrades persist across reload", resumed && resumed.phase === 1 && resumed.shop === true && resumed.levels.missile === 1 && resumed.levels.engine === 1, resumed);
+  await page.evaluate(() => localStorage.removeItem("prism-overdrive/tour"));
+  await page.reload();
+  await ready(page);
 
   await see((h) => h.app.leave());
   const quick = await see(async (h) => {

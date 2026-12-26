@@ -2,7 +2,7 @@ import { clamp, damp, lerp } from "@demos/core";
 import { Matrix4, type PerspectiveCamera, Quaternion, type Vector2, Vector3 } from "three";
 import { COMFORT, type ComfortId, type EffectLevels } from "../content/effects.ts";
 import type { Craft } from "../game/craft.ts";
-import type { Track } from "../world/track.ts";
+import type { Surface } from "../world/track.ts";
 import type { Standing } from "./stand.ts";
 
 export const CAMERAS = ["chase", "hood", "orbit"] as const;
@@ -16,6 +16,7 @@ export class Rig {
   id: CameraId = "chase";
   private x = 0;
   private y = 0;
+  private wound = 0;
   private back = 9;
   private swing = 0;
   private fov = 72;
@@ -40,9 +41,13 @@ export class Rig {
     this.fresh = true;
   }
 
-  update(camera: PerspectiveCamera, centre: Vector2, track: Track, craft: Craft, at: Standing, levels: EffectLevels, comfort: ComfortId, dt: number): void {
+  update(camera: PerspectiveCamera, centre: Vector2, track: Surface, craft: Craft, at: Standing, levels: EffectLevels, comfort: ComfortId, dt: number): void {
     const { fresh } = this;
     this.fresh = false;
+    if (craft.wound !== this.wound) {
+      this.x += craft.wound - this.wound;
+      this.wound = craft.wound;
+    }
     const ease = (from: number, to: number, rate: number) => (fresh ? to : damp(from, to, rate, dt));
     const fast = clamp(craft.ahead / 120, 0, 1.2);
     const push = craft.boost.time > 0 || craft.overdrive > 0 ? 1 : 0;
@@ -89,7 +94,7 @@ export class Rig {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
 
-    const far = track.place(at.s + 55, at.x * 0.6, 2);
+    const far = track.place(at.s + 55, at.x * 0.6, at.y + 2);
     look.set(...far.p).project(camera);
     const seen = look.z < 1 && this.id !== "orbit";
     centre.set(ease(centre.x, seen ? clamp(look.x * 0.5 + 0.5, 0.36, 0.64) : 0.5, 6), ease(centre.y, seen ? clamp(look.y * 0.5 + 0.5, 0.4, 0.64) : 0.5, 6));

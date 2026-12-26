@@ -1,6 +1,11 @@
+import { begin, type Campaign } from "@demos/campaign";
 import { hashString, SeededRng } from "@demos/core";
 import { CIRCUIT_IDS, CIRCUITS, type CircuitId } from "./circuits.ts";
 import { DIMENSION_IDS, DIMENSIONS } from "./dimensions.ts";
+import { UPGRADE_IDS, type UpgradeId } from "./shop.ts";
+
+export type Tour = Campaign<UpgradeId>;
+export const freshTour = (seed: number): Tour => begin(seed, UPGRADE_IDS);
 
 /** One race of a phase. The next one starts at the line, without stopping, for whoever wins it. */
 export interface StageDef {

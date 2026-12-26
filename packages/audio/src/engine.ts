@@ -15,6 +15,8 @@ export interface EngineState {
   charge: number;
   /** Riding in a wake. */
   slip: number;
+  /** Echoes flying beside the craft, 0 to 1. Lifts the top layer without adding voices. */
+  choir?: number;
   airborne: boolean;
   still: boolean;
 }
@@ -118,7 +120,7 @@ export class EnginePart {
     const chord = chordAt(tune, step);
     const root = noteOf(tune, chord);
     const { bright, grit } = tune.voice;
-    const lift = clamp01(s.boost * 0.6 + s.charge * 0.55 + s.slip * 0.35);
+    const lift = clamp01(s.boost * 0.6 + s.charge * 0.55 + s.slip * 0.35 + (s.choir ?? 0) * 0.55);
     const open = clamp01(0.1 + rpm * 0.4 + pull * 0.16 + s.load * 0.12 + s.boost * 0.26 + (s.airborne ? 0.08 : 0) - s.brake * 0.2);
     const wound = Math.round(clamp01(s.charge) * (GEARS - 1));
     const strength = clamp01((0.5 + 0.24 * pull + 0.1 * s.boost + (accent ? 0.16 : 0)) * loud);

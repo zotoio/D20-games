@@ -47,6 +47,7 @@ const Hum = z.strictObject({
   boost: num,
   airborne: z.boolean(),
   draft: num,
+  choir: num.optional(),
   still: z.boolean(),
 });
 const TrackFrame = z.strictObject({

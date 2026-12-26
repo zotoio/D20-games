@@ -1,5 +1,7 @@
 import type { Beat } from "../content/beat.ts";
-import { OVERDRIVE, TIERS } from "../content/tuning.ts";
+import { DIMENSIONS, HOME, LAWS, PORTALS } from "../content/dimensions.ts";
+import { STAGES, type Tour } from "../content/tour.ts";
+import { MIND, OVERDRIVE, TIERS } from "../content/tuning.ts";
 import type { Race } from "../game/race.ts";
 import { clock, el, fit, ordinal, put } from "./dom.ts";
 import { LoopMeter } from "./looper.ts";
@@ -9,7 +11,8 @@ import { Minimap } from "./minimap.ts";
 const HINTS = [
   { id: "drift", text: "Hold Space in a bend to drift. Let go to boost.", when: (r: Race) => r.time > 5 && Math.abs(r.world.track.sample(r.world.track.bend, r.player.s + 40)) > 0.004 && r.player.ahead > 40 },
   { id: "overdrive", text: "The gauge is ready. Press Shift for Prism Overdrive.", when: (r: Race) => r.player.gauge >= OVERDRIVE.need && r.time > 14 && r.player.overdrive <= 0 },
-  { id: "loop", text: "Accelerate, brake and boost on the beat. A good loop fills the gauge.", when: (r: Race) => r.time > 24 && r.player.overdrive <= 0 },
+  { id: "mind", text: "Press Q to hurl a rival off-track, E to open a portal, F to shoot.", when: (r: Race) => r.time > 20 && r.sys.psyche.psi >= MIND.push.cost && (r.sys.psyche.locks.push !== null || r.sys.psyche.locks.missile !== null) },
+  { id: "loop", text: "Accelerate, brake and boost on the beat. A good loop fills the gauge.", when: (r: Race) => r.time > 28 && r.player.overdrive <= 0 },
 ] as const;
 
 /** A drop this strong gets a word of its own. */
@@ -19,6 +22,7 @@ const BIG = 0.65;
 export class Hud {
   readonly root: HTMLElement;
   private readonly race: Race;
+  private readonly tour: () => Tour | null;
   private readonly map: Minimap;
   private readonly loop: LoopMeter;
   private readonly place = el("strong", {});
@@ -27,6 +31,11 @@ export class Hud {
   private readonly lap = el("span", { class: "lap" });
   private readonly time = el("span", { class: "time" });
   private readonly best = el("span", { class: "best" });
+  private readonly stage = el("span", { class: "stage" });
+  private readonly law = el("p", { class: "law" });
+  private readonly alert = el("p", { class: "alert", role: "alert" });
+  private readonly psiFill = el("i", {});
+  private readonly psiText = el("span", {});
   private readonly speed = el("strong", {});
   private readonly dial = el("canvas", { class: "dial", role: "img", "aria-label": "Drift charge and Overdrive gauge" });
   private readonly bars = el("canvas", { class: "bars", role: "img", "aria-label": "Music spectrum" });
@@ -42,8 +51,9 @@ export class Hud {
   private big = 0;
 
   /** `known` holds the hints that have been learned. `record` is the lap to beat. */
-  constructor(race: Race, record: number | null, known: Set<string>, sketch: HTMLElement | null) {
+  constructor(race: Race, record: number | null, known: Set<string>, sketch: HTMLElement | null, tour: () => Tour | null = () => null) {
     this.race = race;
+    this.tour = tour;
     this.done = known;
     this.map = new Minimap(race.world.track);
     this.loop = new LoopMeter(race.sys.looping);
@@ -52,10 +62,13 @@ export class Hud {
     this.root = el(
       "div",
       { class: "hud", "data-page": "race" },
-      el("div", { class: "rank" }, el("p", {}, this.place, this.nth, this.field), this.lap, this.time, this.best),
+      el("div", { class: "rank" }, el("p", {}, this.place, this.nth, this.field), this.lap, this.time, this.best, this.stage),
       this.map.canvas,
+      this.law,
+      this.alert,
       el("div", { class: "beat" }, this.bars, this.bpm),
       this.loop.root,
+      el("div", { class: "mind" }, el("span", { class: "bar" }, this.psiFill), this.psiText),
       el("div", { class: "drive" }, this.dial, el("p", {}, this.speed, el("span", {}, "km/h"))),
       this.count,
       this.word,
@@ -77,6 +90,30 @@ export class Hud {
         this.say("Prism Overdrive", 1.6);
       }),
       bus.on("drop", ({ strength }) => strength >= BIG && this.say("Ultra-bass drop", 1.8)),
+      bus.on("rift", ({ on }) => on && this.say("Fractal Rift", 1.6)),
+      bus.on("dimension", ({ id }) => this.say(DIMENSIONS[id].name, 1.4)),
+      bus.on("follow", ({ law }) => this.say(`${LAWS[law].name} — ${LAWS[law].line}`, 2.4)),
+      bus.on("split", ({ on }) => on && this.say("Kaleidoscope split", 1.5)),
+      bus.on("push", () => this.done.add("mind")),
+      bus.on("missile", () => this.done.add("mind")),
+      bus.on("hurled", ({ craft }) => this.say(`${craft.name} hurled off-track`, 1.4)),
+      bus.on("portal", ({ kind, target }) => this.say(`${target.name} sent to ${PORTALS[kind].name}`, 1.7)),
+      bus.on("fizzle", ({ why }) =>
+        this.say(
+          why === "angry"
+            ? "Enraged — defend with Kinetic (F)"
+            : why === "tired"
+              ? "Low mind energy"
+              : why === "locked"
+                ? "Portal missile locked"
+                : "No rival in sight",
+          1.3,
+        ),
+      ),
+      bus.on("parry", () => this.say("Dart shot down", 0.9)),
+      bus.on("calm", ({ craft, how }) => this.say(`${craft.name} calmed (${how})`, 1.4)),
+      bus.on("hurt", ({ craft }) => craft === player && this.say("Hit by wrath dart", 1.2)),
+      bus.on("stage", ({ index, stage }) => this.say(`Stage ${index + 1} · ${stage.name}`, 2.2)),
       bus.on("ring", ({ craft }) => craft === player && this.say("Warp")),
       bus.on("draft", ({ craft, on }) => craft === player && on && this.say("Slipstream", 0.9)),
       bus.on("land", ({ craft, clean, rolls }) => craft === player && (rolls > 0 || clean) && craft.airTime > 0.5 && this.say(rolls > 0 ? (rolls > 1 ? `${rolls} rolls` : "Barrel roll") : "Clean landing")),
@@ -107,7 +144,7 @@ export class Hud {
 
   update(dt: number, beat: Beat, bpm: number, colours: { line: string; tier: string; gauge: string }): void {
     const { race } = this;
-    const { player } = race;
+    const { player, course } = race;
     this.left -= dt;
     this.big -= dt;
     if (this.left <= 0 && this.next) this.say(this.next, 1.8);
@@ -119,12 +156,62 @@ export class Hud {
     put(this.time, clock(race.phase === "grid" || player.lap < 0 ? 0 : race.phase === "over" ? (player.laps.at(-1) ?? 0) : race.time - player.lapStart));
     put(this.speed, String(Math.round(player.speed * 3.6)));
     put(this.bpm, `${bpm} BPM`);
+
+    // Stage & score readout
+    const t = this.tour();
+    const earned = race.sys.scoring.purse;
+    const pts = (t?.points ?? 0) + earned.points;
+    const bonus = (t?.bonus ?? 0) + earned.bonus;
+    if (t) {
+      const n = Math.min(STAGES.length, t.stage + 1);
+      put(this.stage, `Phase ${t.phase + 1} · Stage ${n}/${STAGES.length} · Top ${race.stage.goal} · ${pts} pts${bonus ? ` · ${bonus} bonus` : ""}`);
+    } else if (pts > 0) {
+      put(this.stage, `${pts} pts${bonus ? ` · ${bonus} bonus` : ""}`);
+    } else {
+      put(this.stage, "");
+    }
+
+    // Active rift dimension / mechanical law badge
+    const stretch = course.open ? course.stretchAt(player.pose.run) : null;
+    if (stretch) {
+      const dim = DIMENSIONS[stretch.dimension];
+      const lawId = course.lawId(player.pose.run);
+      const l = LAWS[lawId];
+      put(this.law, lawId !== HOME ? `${dim.name} · ${l.name}` : dim.name);
+      this.law.classList.add("on");
+    } else {
+      this.law.classList.remove("on");
+    }
+
+    // Readable retaliation warning banner
+    const warn = race.sys.wrathing.warning;
+    const liveDart = race.sys.wrathing.darts.some((d) => d.live);
+    if (warn) {
+      const where = warn.pose.run < player.pose.run ? "behind" : "ahead";
+      put(this.alert, `${warn.name} returning stronger from ${where} — Press F to defend`);
+      this.alert.classList.add("on");
+    } else if (liveDart) {
+      put(this.alert, "Incoming wrath dart — Shoot (F) or steer clear");
+      this.alert.classList.add("on");
+    } else {
+      this.alert.classList.remove("on");
+    }
+
+    // Mind meter & target lock cue
+    const { psi, locks } = race.sys.psyche;
+    this.psiFill.style.width = `${Math.round(psi * 100)}%`;
+    this.psiFill.style.background = psi >= MIND.push.cost ? colours.tier : "#f4ecd866";
+    const lock = locks.push ?? locks.missile;
+    if (warn || liveDart) put(this.psiText, "F Kinetic defence");
+    else if (lock) put(this.psiText, `Q Push${race.perks.missile ? " · E Portal" : ""} -> ${lock.name}`);
+    else put(this.psiText, "Mind · F Kinetic");
+
     const hint = race.phase === "run" ? HINTS.find((h) => !this.done.has(h.id) && h.when(race)) : undefined;
     this.hint.classList.toggle("on", !!hint);
     if (hint) put(this.hint, hint.text);
     this.map.draw(race.crafts, colours.line);
     this.loop.update(colours.line, colours.gauge);
-    if (race.sys.looping.gain > 0.01 && race.time > 24) this.done.add("loop");
+    if (race.sys.looping.gain > 0.01 && race.time > 28) this.done.add("loop");
     this.spectrum(beat, colours.line);
     this.gauge(colours);
   }

@@ -3,13 +3,13 @@ import type { Looping } from "../game/systems/looping.ts";
 import { el, fit, put } from "./dom.ts";
 
 /** Which of the three rows a press is drawn in, top to bottom, so that the kinds can be told apart without colour. */
-const ROWS: Record<PhraseAction, 0 | 1 | 2> = { shoot: 0, boost: 0, warp: 0, shatter: 0, accel: 1, brake: 2 };
+const ROWS: Record<PhraseAction, 0 | 1 | 2> = { shoot: 0, hit: 0, pickup: 0, boost: 0, warp: 0, shatter: 0, accel: 1, brake: 2 };
 
 /** The player's loop: two bars, three rows, a playhead, and what it is worth. */
 export class LoopMeter {
   readonly root: HTMLElement;
   private readonly looping: Looping;
-  private readonly lanes = el("canvas", { role: "img", "aria-label": "Your loop: boosts and hits on top, acceleration in the middle, brakes and drifts below" });
+  private readonly lanes = el("canvas", { role: "img", "aria-label": "Your loop: shots, hits, pickups and boosts on top, acceleration in the middle, brakes and drifts below" });
   private readonly note = el("span", {});
 
   constructor(looping: Looping) {

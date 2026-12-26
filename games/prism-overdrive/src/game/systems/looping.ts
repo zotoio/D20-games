@@ -35,9 +35,9 @@ export class Looping extends System {
       if (craft === player) this.session.spark();
     });
     bus.on("tier", ({ craft }) => own(craft, "tier"));
-    bus.on("pad", ({ craft }) => own(craft, "pad", 0.7));
+    bus.on("pad", ({ craft }) => own(craft, "pad", 0.85));
     bus.on("ring", ({ craft }) => own(craft, "ring", 0.9));
-    bus.on("shatter", ({ craft, kind }) => own(craft, kind, kind === "barrier" ? 1 : 0.65));
+    bus.on("shatter", ({ craft, kind }) => own(craft, kind, kind === "barrier" ? 1 : 0.85));
     bus.on("jump", ({ craft }) => own(craft, "jump"));
     bus.on("land", ({ craft }) => own(craft, "land"));
     bus.on("overdrive", ({ craft, on }) => {
@@ -47,11 +47,12 @@ export class Looping extends System {
       this.session.unleash();
       this.again = false;
     });
-    bus.on("gate", ({ craft }) => own(craft, "gate"));
-    bus.on("shot", ({ craft }) => own(craft, "shot", 0.6));
-    bus.on("hit", () => own(player, "hit"));
-    bus.on("parry", () => own(player, "parry"));
-    bus.on("calm", () => own(player, "calm"));
+    bus.on("gate", ({ craft }) => own(craft, "gate", 0.9));
+    bus.on("shot", ({ craft }) => own(craft, "shot", 0.8));
+    bus.on("hit", () => own(player, "hit", 0.95));
+    bus.on("parry", () => own(player, "parry", 0.95));
+    bus.on("calm", () => own(player, "calm", 1));
+    bus.on("crash", () => own(player, "crash", 0.9));
     bus.on("push", () => own(player, "push"));
     bus.on("missile", () => own(player, "missile"));
     bus.on("portal", () => own(player, "portal"));
@@ -76,10 +77,11 @@ export class Looping extends System {
     const spent = player.overdrive > 0 ? 1 - player.overdrive / player.overdriveFull : 0;
     const long = player.overdriveFull > LONG && !this.again;
     const wind = long ? clamp01(spent / SECOND) : 0;
+    const running = race.phase === "run";
     const began = session.update(dt, this.beats, {
-      throttle: controls.throttle,
-      brake: controls.brake,
-      drifting: drift.on,
+      throttle: running ? controls.throttle * (1 - controls.brake) : 0,
+      brake: running ? controls.brake : 0,
+      drifting: running && drift.on,
       engine: clamp01(player.ahead / player.def.top),
       chain: drift.on ? clamp01(drift.charge / TIERS.at(-1)!.charge) : 0,
       gauge: player.overdrive > 0 ? wind : player.gauge,

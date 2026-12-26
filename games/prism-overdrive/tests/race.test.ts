@@ -402,4 +402,70 @@ describe("the player's loop", () => {
     expect(looping.session.looper.shape.occupiedSteps).toHaveLength(held);
     r.dispose();
   });
+  it("records engine surges, shooting and hitting opponents, and item pickups from real gameplay and replays them in the next loop cycle", () => {
+    const r = make({ rivals: 1 });
+    const events: string[] = [];
+    r.bus.on("surge", ({ kind }) => events.push(`surge:${kind}`));
+    r.bus.on("shot", ({ craft }) => craft === r.player && events.push("shot"));
+    r.bus.on("hit", () => events.push("hit"));
+    r.bus.on("shatter", ({ craft, kind }) => craft === r.player && events.push(`shatter:${kind}`));
+    r.bus.on("pad", ({ craft }) => craft === r.player && events.push("pad"));
+    r.bus.on("ring", ({ craft }) => craft === r.player && events.push("ring"));
+
+    // Hold throttle from the countdown into the start of the race: must emit an accel surge into the loop.
+    run(r, RACE.countdown + 0.25, (c) => Object.assign(c, { throttle: 1, brake: 0, fire: false }));
+    expect(events).toContain("surge:accel");
+
+    // Tap brake while still holding throttle, then release brake: both brake and the fresh accel surge enter the loop.
+    run(r, 0.25, (c) => Object.assign(c, { throttle: 1, brake: 1, fire: false }));
+    run(r, 0.25, (c) => Object.assign(c, { throttle: 1, brake: 0, fire: false }));
+    expect(events).toContain("surge:brake");
+    expect(events.filter((e) => e === "surge:accel").length).toBeGreaterThanOrEqual(2);
+
+    // Put a rival ahead on the straight and fire bolts into them.
+    put(r, straight.s, 0, 70);
+    const rival = r.crafts[1]!;
+    rival.body.setTranslation({ x: 0, y: 0.85, z: -(straight.s + 45) }, true);
+    rival.body.setLinvel({ x: 0, y: 0, z: -70 }, true);
+    Object.assign(rival, { s: straight.s + 45, ahead: 70, lap: 0 });
+    Object.assign(rival.pose, { run: straight.s + 45, x: 0, y: 0.85, yaw: 0 });
+    run(r, 0.5, (c) => Object.assign(c, { throttle: 1, brake: 0, fire: true }));
+    expect(events).toContain("shot");
+    expect(events).toContain("hit");
+
+    // Advance into the second bar of the 2-bar loop and drive through real pickups (crystal, boost pad, warp ring).
+    run(r, 0.9, (c) => Object.assign(c, { throttle: 1, brake: 0, fire: false }));
+    const crystal = world.track.features.crystals[0]!;
+    put(r, crystal.s - 10, crystal.x, 70);
+    run(r, 0.3, (c) => Object.assign(c, { throttle: 1, brake: 0, fire: false }));
+    expect(events).toContain("shatter:crystal");
+
+    const pad = world.track.features.pads[0]!;
+    put(r, pad.s - 10, pad.x, 70);
+    run(r, 0.3, (c) => Object.assign(c, { throttle: 1, brake: 0, fire: false }));
+    expect(events).toContain("pad");
+
+    const ring = world.track.features.rings[0]!;
+    put(r, ring.s - 10, ring.x, 70);
+    r.player.body.setTranslation({ x: ring.x, y: ring.y, z: -(ring.s - 10) }, true);
+    r.player.pose.y = ring.y;
+    run(r, 0.25, (c) => Object.assign(c, { throttle: 1, brake: 0, fire: false }));
+    expect(events).toContain("ring");
+
+    // Now stop pressing any buttons and advance into the next 2-bar loop cycle: every action family must replay.
+    const cycleStart = Math.floor(r.sys.looping.beats * 4) + 32;
+    r.sys.looping.session.looper.advance(cycleStart / 4);
+    const replayed = Array.from({ length: 32 }, (_, i) => r.sys.looping.session.at(cycleStart + i).loop)
+      .filter((n): n is NonNullable<typeof n> => n !== null);
+    const actions = new Set(replayed.map((n) => n.action));
+    expect(actions.has("accel")).toBe(true);
+    expect(actions.has("brake")).toBe(true);
+    expect(actions.has("shoot")).toBe(true);
+    expect(actions.has("hit")).toBe(true);
+    expect(actions.has("pickup")).toBe(true);
+    expect(actions.has("boost")).toBe(true);
+    expect(actions.has("warp")).toBe(true);
+    expect(replayed.every((n) => n.strength > 0.25)).toBe(true);
+    r.dispose();
+  });
 });

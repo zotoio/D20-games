@@ -5,8 +5,8 @@
   "passed": 86,
   "failed": 0,
   "heaviest": {
-    "calls": 215,
-    "triangles": 889641
+    "calls": 323,
+    "triangles": 1023057
   },
   "checks": [
     {
@@ -22,7 +22,7 @@
     {
       "name": "the menu is a live view from the pilot's seat",
       "pass": true,
-      "detail": "{\"a\":[-67583,126017,1158],\"b\":[-67582,126015,1323]}"
+      "detail": "{\"a\":[-67583,126017,1123],\"b\":[-67582,126016,1288]}"
     },
     {
       "name": "automated runs go straight to the menu",
@@ -47,7 +47,7 @@
     {
       "name": "the mouse steers",
       "pass": true,
-      "detail": "{\"radians\":0.15}"
+      "detail": "{\"radians\":0.19}"
     },
     {
       "name": "sound is running",
@@ -92,7 +92,7 @@
     {
       "name": "V shows the pilot from behind on foot, and V again goes back",
       "pass": true,
-      "detail": "{\"chase\":true,\"visible\":true,\"gap\":4.062460927728256,\"helmet\":true,\"back\":false}"
+      "detail": "{\"chase\":true,\"visible\":true,\"gap\":4.063088464985306,\"helmet\":true,\"back\":false}"
     },
     {
       "name": "walking up the ramp stows the ore",
@@ -137,7 +137,7 @@
     {
       "name": "the torch lights and the crossing takes time",
       "pass": true,
-      "detail": "{\"to\":\"meridian\",\"along\":0.0020229739471643374,\"asleep\":false,\"halted\":false}"
+      "detail": "{\"to\":\"meridian\",\"along\":0.0020229740184367793,\"asleep\":false,\"halted\":false}"
     },
     {
       "name": "the pilot can walk about while the autopilot flies",
@@ -197,42 +197,42 @@
     {
       "name": "volcanic: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Volcanic forge\",\"gravity\":11.2,\"hazards\":[\"heat\",\"geysers\"],\"growth\":true,\"colours\":422,\"mean\":[140,103,87]}"
+      "detail": "{\"ok\":true,\"biome\":\"Volcanic forge\",\"gravity\":11.2,\"hazards\":[\"heat\",\"geysers\"],\"growth\":true,\"colours\":744,\"mean\":[139,97,80]}"
     },
     {
       "name": "crystal ice moon: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Crystalline ice moon\",\"gravity\":2.6,\"hazards\":[\"cold\"],\"growth\":true,\"colours\":386,\"mean\":[33,40,54]}"
+      "detail": "{\"ok\":true,\"biome\":\"Crystalline ice moon\",\"gravity\":2.6,\"hazards\":[\"cold\"],\"growth\":true,\"colours\":571,\"mean\":[36,48,67]}"
     },
     {
       "name": "jungle: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Bioluminescent jungle\",\"gravity\":8.4,\"hazards\":[\"lightning\"],\"growth\":true,\"colours\":1054,\"mean\":[103,124,111]}"
+      "detail": "{\"ok\":true,\"biome\":\"Bioluminescent jungle\",\"gravity\":8.4,\"hazards\":[\"lightning\"],\"growth\":true,\"colours\":1312,\"mean\":[94,124,112]}"
     },
     {
       "name": "frozen ocean: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Frozen subsurface ocean\",\"gravity\":7.1,\"hazards\":[\"cold\",\"wind\",\"iceLimit\",\"geysers\"],\"growth\":true,\"colours\":456,\"mean\":[124,140,147]}"
+      "detail": "{\"ok\":true,\"biome\":\"Frozen subsurface ocean\",\"gravity\":7.1,\"hazards\":[\"cold\",\"wind\",\"iceLimit\",\"geysers\"],\"growth\":true,\"colours\":944,\"mean\":[121,145,157]}"
     },
     {
       "name": "storm moon: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Gas-giant storm moon\",\"gravity\":5.6,\"hazards\":[\"lightning\",\"wind\"],\"growth\":true,\"colours\":212,\"mean\":[24,19,15]}"
+      "detail": "{\"ok\":true,\"biome\":\"Gas-giant storm moon\",\"gravity\":5.6,\"hazards\":[\"lightning\",\"wind\"],\"growth\":true,\"colours\":222,\"mean\":[23,18,16]}"
     },
     {
       "name": "twilight: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Tidally locked twilight world\",\"gravity\":9.3,\"hazards\":[\"heat\",\"cold\",\"wind\"],\"growth\":true,\"colours\":649,\"mean\":[141,108,113]}"
+      "detail": "{\"ok\":true,\"biome\":\"Tidally locked twilight world\",\"gravity\":9.3,\"hazards\":[\"heat\",\"cold\",\"wind\"],\"growth\":true,\"colours\":792,\"mean\":[139,100,115]}"
     },
     {
       "name": "wasteland: land and stand on it",
       "pass": true,
-      "detail": "{\"ok\":true,\"biome\":\"Radioactive wasteland\",\"gravity\":9.6,\"hazards\":[\"radiation\",\"scramble\"],\"growth\":true,\"colours\":342,\"mean\":[47,47,34]}"
+      "detail": "{\"ok\":true,\"biome\":\"Radioactive wasteland\",\"gravity\":9.6,\"hazards\":[\"radiation\",\"scramble\"],\"growth\":true,\"colours\":322,\"mean\":[47,49,36]}"
     },
     {
       "name": "the ringed giant fills the storm moon's sky",
       "pass": true,
-      "detail": "{\"share\":0.24,\"height\":0.41}"
+      "detail": "{\"share\":0.28,\"height\":0.41}"
     },
     {
       "name": "asteroid ring: mining lasers fill the hold in zero-g",
@@ -242,7 +242,7 @@
     {
       "name": "no two worlds share a palette",
       "pass": true,
-      "detail": "{\"closest\":25}"
+      "detail": "{\"closest\":33}"
     },
     {
       "name": "the Horizon scans from high orbit",
@@ -292,42 +292,42 @@
     {
       "name": "ship guns are seen from the cockpit and do not white it out",
       "pass": true,
-      "detail": "{\"white\":0.0003,\"lit\":0.00215,\"seen\":0.0064}"
+      "detail": "{\"white\":0.00065,\"lit\":0.0015,\"seen\":0.00573}"
     },
     {
       "name": "nor from behind the ship",
       "pass": true,
-      "detail": "{\"white\":0.00054,\"lit\":0.00004,\"seen\":0.00031}"
+      "detail": "{\"white\":0.0005,\"lit\":0.00004,\"seen\":0.00035}"
     },
     {
       "name": "the mining laser does not white out the cockpit",
       "pass": true,
-      "detail": "{\"white\":0.00045,\"lit\":0.0007,\"seen\":0.00123}"
+      "detail": "{\"white\":0.00018,\"lit\":0.00054,\"seen\":0.00093}"
     },
     {
       "name": "a ship blown up close ahead can be looked at",
       "pass": true,
-      "detail": "{\"white\":0.00285,\"lit\":0.01181,\"seen\":0.01559}"
+      "detail": "{\"white\":0.00051,\"lit\":0.00987,\"seen\":0.01455}"
     },
     {
       "name": "the cutter does not white out the night",
       "pass": true,
-      "detail": "{\"white\":0.00384,\"lit\":0.01911,\"seen\":0.0606}"
+      "detail": "{\"white\":0.00388,\"lit\":0.01439,\"seen\":0.05435}"
     },
     {
       "name": "nor does its pulse",
       "pass": true,
-      "detail": "{\"white\":0.0007,\"lit\":0.00354,\"seen\":0.00922}"
+      "detail": "{\"white\":0.00071,\"lit\":0.00274,\"seen\":0.00949}"
     },
     {
       "name": "a pixel that is not a number does not spread",
       "pass": true,
-      "detail": "{\"white\":0.01581,\"lit\":0.06911,\"seen\":0.24049}"
+      "detail": "{\"white\":0.00918,\"lit\":0.03097,\"seen\":0.09132}"
     },
     {
       "name": "a reload carries on from the same place",
       "pass": true,
-      "detail": "{\"ship\":\"Borrowed Ledger\",\"credits\":5153,\"time\":11255443.216667395,\"pos\":[30946,15231,15991]}"
+      "detail": "{\"ship\":\"Borrowed Ledger\",\"credits\":5153,\"time\":11320243.016667394,\"pos\":[30946,15231,15991]}"
     },
     {
       "name": "a damaged save is refused and says where",
@@ -352,12 +352,12 @@
     {
       "name": "the pilot wakes at the last station with a ship that flies",
       "pass": true,
-      "detail": "{\"seed\":1977,\"day\":130.3,\"credits\":4535,\"ship\":\"dart\",\"body\":\"vitrea\",\"docked\":true,\"landed\":false,\"mode\":\"seat\",\"altitude\":0,\"speed\":0,\"hull\":66,\"fuel\":14,\"supplies\":24,\"cargo\":{},\"carried\":{},\"voyage\":null,\"encounter\":null,\"foes\":0,\"faults\":[]}"
+      "detail": "{\"seed\":1977,\"day\":131,\"credits\":4535,\"ship\":\"dart\",\"body\":\"vitrea\",\"docked\":true,\"landed\":false,\"mode\":\"seat\",\"altitude\":0,\"speed\":0,\"hull\":66,\"fuel\":14,\"supplies\":24,\"cargo\":{},\"carried\":{},\"voyage\":null,\"encounter\":null,\"foes\":0,\"faults\":[]}"
     },
     {
       "name": "careers can be left and resumed without leaking graphics memory",
       "pass": true,
-      "detail": "{\"a\":{\"geometries\":162,\"textures\":26},\"b\":{\"geometries\":162,\"textures\":26}}"
+      "detail": "{\"a\":{\"geometries\":179,\"textures\":28},\"b\":{\"geometries\":179,\"textures\":28}}"
     },
     {
       "name": "every page fits 390 by 844",
@@ -387,7 +387,7 @@
     {
       "name": "the title gives way to opening eyes",
       "pass": true,
-      "detail": "{\"open\":0.11997746749163836,\"blur\":1}"
+      "detail": "{\"open\":0.2947199999999953,\"blur\":0.7097506925207785}"
     },
     {
       "name": "ends wide awake at the menu",

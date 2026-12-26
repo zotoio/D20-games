@@ -58,7 +58,7 @@ const GEARS = 5;
 /** How far past a change of gear the revs must go before it changes, so that it never flutters. */
 const SLACK = 0.035;
 /** Notes in a bar when idling and when flat out. */
-const FEW = 2;
+const FEW = 4;
 const MANY = 12;
 
 export function gearOf(rpm: number, now: number): number {
@@ -129,13 +129,13 @@ export class EnginePart {
       // Two low notes a third apart are mud, so the sub only fills the bass line's rests or doubles its root.
       sub: sub && (bass === null || (bass - root) % 12 === 0) ? subOf(root) : null,
       top: lift > 0.12 ? { midi: [noteOf(tune, chord + CHORD[wound]!, 2), noteOf(tune, chord + CHORD[wound + 2]!, 2)], strength: lift * loud } : null,
-      length: Math.min(gap, pull > 0.6 ? 1 : pull > 0.25 ? 2 : 8),
+      length: Math.min(gap, pull > 0.6 ? 1 : pull > 0.25 ? 2 : 3),
       strength,
       accent,
       cutoff: 170 * 2 ** (open * (3.4 + bright * 0.9)),
       q: 1.4 + 3 * s.load + 2.2 * s.charge + 1.4 * pull,
       drive: clamp01(0.15 + grit * 0.35 + s.boost * 0.3 + s.load * 0.15),
-      air: { hz: 700 + 2600 * rpm + 1400 * lift, strength: clamp01(0.1 + 0.4 * rpm * rpm + 0.5 * lift) * loud },
+      air: { hz: 600 + 2800 * rpm + 1400 * lift, strength: clamp01(0.16 + 0.44 * rpm * rpm + 0.45 * lift) * loud },
     };
   }
 }

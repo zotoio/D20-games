@@ -40,19 +40,19 @@ export class HarmonicEngine {
     this.sub = keep(new Tone.Synth({ oscillator: { type: "sine" }, envelope: { attack: 0.006, decay: 0.2, sustain: 0.8, release: 0.05 }, volume: -3 }).connect(out));
 
     // The sub has the bottom octave to itself.
-    const floor = keep(new Tone.Filter(85, "highpass", -12).connect(out));
+    const floor = keep(new Tone.Filter(72, "highpass", -12).connect(out));
     for (const send of sends) floor.connect(send);
     this.drive = keep(new Tone.Distortion({ distortion: patch.distortion * (0.7 + 0.6 * grit), wet: 0.2, oversample: "2x" }).connect(floor));
     this.filter = keep(new Tone.Filter({ frequency: 200, type: "lowpass", rolloff: -24, Q: 1.5 }).connect(this.drive));
     const body = { ...envelope, sustain: Math.max(0.4, envelope.sustain) };
-    this.saw = keep(new Tone.Synth({ oscillator: { type: "fatsawtooth", count: 3, spread: 12 + 24 * wide }, envelope: body, volume: -9.5 }).connect(this.filter));
-    this.pulse = keep(new Tone.Synth({ oscillator: { type: "pulse", width: 0.3 }, envelope: body, volume: -13.5 }).connect(this.filter));
+    this.saw = keep(new Tone.Synth({ oscillator: { type: "fatsawtooth", count: 3, spread: 12 + 24 * wide }, envelope: body, volume: -10 }).connect(this.filter));
+    this.pulse = keep(new Tone.Synth({ oscillator: { type: "pulse", width: 0.3 }, envelope: body, volume: -14 }).connect(this.filter));
 
     const high = { attack: 0.004, decay: 0.12, sustain: 0.3, release: 0.09 };
-    this.top = [keep(new Tone.Synth({ oscillator: { type: "triangle" }, envelope: high, volume: -20 }).connect(out)), keep(new Tone.Synth({ oscillator: { type: "sine" }, envelope: high, volume: -20 }).connect(out))];
+    this.top = [keep(new Tone.Synth({ oscillator: { type: "triangle" }, envelope: high, volume: -17 }).connect(out)), keep(new Tone.Synth({ oscillator: { type: "sine" }, envelope: high, volume: -17 }).connect(out))];
     for (const t of this.top) for (const send of sends) t.connect(send);
-    this.band = keep(new Tone.Filter(900, "bandpass", -12).connect(out));
-    this.air = keep(new Tone.NoiseSynth({ noise: { type: "pink" }, envelope: { attack: 0.004, decay: 0.09, sustain: 0.1, release: 0.05 }, volume: -20 }).connect(this.band));
+    this.band = keep(new Tone.Filter({ frequency: 900, type: "bandpass", rolloff: -12, Q: 2 }).connect(out));
+    this.air = keep(new Tone.NoiseSynth({ noise: { type: "pink" }, envelope: { attack: 0.004, decay: 0.09, sustain: 0.14, release: 0.05 }, volume: -15.5 }).connect(this.band));
   }
 
   /** `sixteenth` is in seconds. Every change is written on the clock for `time`, and none of them earlier. */

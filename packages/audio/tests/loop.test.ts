@@ -114,6 +114,20 @@ describe("ActionPhraseLooper: change", () => {
     l.capture("accel", 8, 0.6);
     expect(l.shape.accentMask[0]).toBe(true);
   });
+  it("deduplicates simultaneous same-step captures without adding spam pressure", () => {
+    const [single, burst] = [new ActionPhraseLooper(tune), new ActionPhraseLooper(tune)];
+    const pattern: Press[] = [[0, "accel"], [3, "shoot"], [6, "hit"], [10, "pickup"], [16, "brake"], [20, "pickup"]];
+    for (const [step, action] of pattern) {
+      single.capture(action, step / 4, 0.85);
+      burst.capture(action, step / 4, 0.85);
+      if (action === "pickup") for (let echo = 0; echo < 5; echo++) burst.capture("pickup", step / 4, 0.85);
+    }
+    single.advance(8.2);
+    burst.advance(8.2);
+    expect(burst.loopScore.spam).toBe(single.loopScore.spam);
+    expect(burst.loopScore.total).toBeCloseTo(single.loopScore.total, 6);
+    expect(burst.noteAt(32 + 10)).toEqual(single.noteAt(32 + 10));
+  });
   it("never crowds a bar, and loses the weakest first", () => {
     const l = new ActionPhraseLooper(tune, { most: 4 });
     [0.9, 0.3, 0.8, 0.7, 0.9, 0.9].forEach((v, i) => l.capture("shoot", (i * 2) / 4, v));
@@ -376,5 +390,21 @@ describe("LiveSession", () => {
     const s = jam(7, 0.9);
     expect(s.drop.build).toBeGreaterThan(0.7);
     expect(s.spark()).toBe(true);
+  });
+  it("records combat impacts and item pickups into the loop and replays them next cycle", () => {
+    const s = new LiveSession(tune);
+    s.update(DT, 0, { ...still, throttle: 0 });
+    s.update(DT, 0.25, { ...still, throttle: 1 });
+    s.update(DT, 0.75, still);
+    s.act(COMBAT_ACTIONS.shot, 0.8);
+    s.update(DT, 1.25, still);
+    s.act(COMBAT_ACTIONS.impact, 0.95);
+    s.update(DT, 2, still);
+    s.act(RACING_ACTIONS.pickup, 0.85);
+    s.update(DT, 8.5, still);
+    const replayed = bar(s, 32, 32)
+      .map((g) => g.loop?.action)
+      .filter((a): a is PhraseAction => a !== undefined);
+    expect(replayed).toEqual(expect.arrayContaining(["accel", "shoot", "hit", "pickup"]));
   });
 });

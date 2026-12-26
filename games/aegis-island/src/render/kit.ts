@@ -36,8 +36,8 @@ export class Kit {
     return this.add(new THREE.SphereGeometry(r, seg, Math.round(seg * 0.7)), color, pos, [0, 0, 0], scale);
   }
 
-  capsule(r: number, len: number, color: number, pos?: V3, rot?: V3): this {
-    return this.add(new THREE.CapsuleGeometry(r, len, 5, 12), color, pos, rot);
+  capsule(r: number, len: number, color: number, pos?: V3, rot?: V3, seg = 14): this {
+    return this.add(new THREE.CapsuleGeometry(r, len, 6, seg), color, pos, rot);
   }
 
   torus(r: number, tube: number, color: number, pos?: V3, rot?: V3, seg = 24): this {

@@ -48,8 +48,8 @@ export class HumanView {
     this.flash -= dt;
     this.flinch = damp(this.flinch, 0, 11, dt);
     const m = this.stage.models;
-    const mat = this.flash > 0 ? m.flash : m.cloth;
-    for (const s of skin) s.material = mat;
+    const flashing = this.flash > 0;
+    for (const s of skin) s.material = flashing ? m.flash : ((s.userData.baseMat as THREE.Material | undefined) ?? m.cloth);
     root.position.set(p.x, p.y, p.z);
     root.rotation.y = p.yaw;
     const sin = Math.sin(p.yaw);

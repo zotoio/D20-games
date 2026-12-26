@@ -47,6 +47,15 @@ After any of these, run `pnpm typecheck && pnpm test`. A forgotten step is repor
 
 **A region** is the one addition that is more than a list entry. Start with rows in `content/biomes.ts` and `content/species/`, and the compiler lists the rest. The terrain that belongs to it is drawn in `src/world/worldgen.ts` and coloured in `src/render/terrain.ts`.
 
+## The trailer
+
+```bash
+pnpm --filter aegis-island build
+QA_GPU=1 pnpm --filter aegis-island film     # films every shot and joins them into videos/gameplay-trailer.mp4
+```
+
+`scripts/film.mjs` holds the shots. It steps the game a sixtieth of a second at a time and plays it through its own controls. `scripts/cut.mjs` joins the shots and records the sound the game asked for. From this folder, `node scripts/film.mjs caves,city` takes only the shots named again, and `FILM_DRAFT=1` makes a small, rough version without a graphics card. Joining needs `ffmpeg` on the path or in `FFMPEG`.
+
 ## Things to keep in mind
 
 - **Saves.** Ammunition, upgrades and items missing from an older save start fresh, so adding rows is safe. Renaming or removing an id breaks saves that hold it.

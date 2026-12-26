@@ -1,11 +1,25 @@
+import { spawn } from "node:child_process";
+import path from "node:path";
 import { chromium } from "playwright";
 
-export const ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"];
+/** Draws in software unless QA_GPU=1 asks for the graphics card. QA_ANGLE picks its driver. */
+const DRAW = process.env.QA_GPU === "1" ? ["--enable-gpu", `--use-angle=${process.env.QA_ANGLE ?? "vulkan"}`] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
+export const ARGS = [...DRAW, "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"];
 
 /** Uses an installed Chrome when there is one, otherwise Playwright's own browser. */
 export async function launch(headed = false) {
   const executablePath = process.env.CHROME_PATH;
   return chromium.launch({ headless: !headed, args: ARGS, ...(executablePath ? { executablePath } : {}) });
+}
+
+/** Serves the production build. */
+export async function serve(port) {
+  const child = spawn(process.execPath, [path.resolve(import.meta.dirname, "../server/index.mjs")], { env: { ...process.env, PORT: String(port) }, stdio: ["ignore", "pipe", "inherit"] });
+  await new Promise((resolve, reject) => {
+    child.stdout.once("data", resolve);
+    child.once("exit", () => reject(new Error("the server did not start; run pnpm build first")));
+  });
+  return { base: `http://127.0.0.1:${port}`, stop: () => child.kill() };
 }
 
 /** Opens the game and collects anything that would count as a console failure. */

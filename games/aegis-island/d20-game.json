@@ -1,0 +1,91 @@
+{
+  "slug": "aegis-island",
+  "title": "Isle of Aegis",
+  "tagline": "Cut four relays, silence AEGIS, and drive off a procedurally built volcanic island.",
+  "summary": "An open-world sci-fi first-person shooter on a procedural volcanic island taken over by an AI. Traverse five distinct regions—coast, city, rainforest, caverns, and crater—on foot, by rover, or by skiff. Includes 31 seeded wildlife species with per-island variants, dynamic weather and day/night cycles, 164 settings, save/resume, and real-time online multiplayer.",
+  "genre": "Open-World Sci-Fi FPS",
+  "status": "flagship",
+  "released": "2026-12-24",
+  "order": 1,
+  "accent": "5BG 6.8/8",
+  "accentSecondary": "7.5YR 6.8/10",
+  "multiplayer": true,
+  "wsPath": "/api/ws",
+  "studioVersion": "D20 v1.1.0",
+  "highlights": [
+    "5 Procedural Biomes",
+    "Drivable Rover & Skiff",
+    "31 Seeded Wildlife Species",
+    "Dynamic Weather & Day/Night",
+    "Online Multiplayer Hub (/api/ws)",
+    "164 Configurable Settings"
+  ],
+  "controls": [
+    { "keys": "W A S D, Mouse", "action": "Move or drive, look or aim turret" },
+    { "keys": "Left / Right Click", "action": "Fire, aim down sights" },
+    { "keys": "Space", "action": "Jump, double-tap jet, handbrake in vehicle" },
+    { "keys": "Shift / C / R", "action": "Sprint or boost, crouch, reload" },
+    { "keys": "1–4, Wheel", "action": "Switch weapons" },
+    { "keys": "E / F / V", "action": "Interact or hack, enter vehicle, camera view" },
+    { "keys": "I / M / B", "action": "Inventory, tactical map, wildlife field guide" },
+    { "keys": "Esc or P", "action": "Pause, settings, save & export" }
+  ],
+  "prompts": [
+    {
+      "label": "Initial prompt",
+      "date": "2026-12-24",
+      "model": "claude-opus-5-6 (high)",
+      "kind": "verbatim",
+      "text": "Create a game set on an island that is under AI control, with a city, cave system, volcano, rainforest. Vehicles drivable, NPCs interactive. Photorealistic openworld action fps. AI takeover storyline SciFi feel save and resume. Procedural generation may help it to be a vast feeling game without too much code/tokens required. Inventory system. Map. Minimal, settings. Multiplayer chaos"
+    },
+    {
+      "label": "AAA visual upgrade",
+      "date": "2026-12-24",
+      "model": "gemini-4-neon (xhigh)",
+      "kind": "verbatim",
+      "text": "ok now improve all graphics fidelity, models, animation. object counts, ultra high detail at AAA studio quality use Astra6.3 high or neon ex high, or other hi media model"
+    }
+  ],
+  "videos": [
+    {
+      "id": "gameplay-trailer",
+      "title": "Gameplay Trailer",
+      "duration": "1:34",
+      "caption": "1080p60 with live audio and score: coast, resistance camp, rover, rainforest, skiff, caverns, street fight, relay hack, and the crater Nexus.",
+      "src": "videos/gameplay-trailer.mp4",
+      "poster": "artifacts/media/trailer-poster.jpg"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "artifacts/media/city.jpg",
+      "alt": "The Citadel District on High graphics",
+      "caption": "The Citadel District at daylight under AEGIS patrol control."
+    },
+    {
+      "src": "artifacts/media/rain.jpg",
+      "alt": "Rain in the Citadel District at dusk",
+      "caption": "Dusk rainfall dampens footsteps and makes district roads slick."
+    },
+    {
+      "src": "artifacts/media/drive.jpg",
+      "alt": "Driving across the procedural island",
+      "caption": "Rover traversal with live cockpit instrumentation."
+    },
+    {
+      "src": "artifacts/media/nexus.jpg",
+      "alt": "The Ashfall crater Nexus",
+      "caption": "Climbing Ashfall Slopes toward the AEGIS Nexus relay."
+    },
+    {
+      "src": "artifacts/media/shore.jpg",
+      "alt": "Landfall Coast shoreline",
+      "caption": "Landfall Coast overlooking procedural surf and foliage."
+    },
+    {
+      "src": "artifacts/media/wildlife.jpg",
+      "alt": "All 31 procedural wildlife species",
+      "caption": "31 island wildlife species with seed-bred regional variants."
+    }
+  ]
+}

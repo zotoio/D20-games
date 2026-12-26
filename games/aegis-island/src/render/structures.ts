@@ -75,22 +75,22 @@ export class Structures {
 
   constructor(world: World, lib: MaterialLibrary) {
     this.counts = { boxes: world.boxes.length, rocks: world.rocks.length };
-    const std = () => new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1 });
+    const std = (env = 1.0) => new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, envMapIntensity: env });
     const concrete = lib.pair("concrete");
     const metal = lib.pair("metal");
     const mats: Record<BoxMaterial, THREE.Material> = {
       concrete: triplanar(std(), "concrete", { pair: concrete, tile: 0.16, boxWear: 0.55, metal: "metalnessFactor = 0.0;" }),
-      dark: triplanar(std(), "dark", { pair: metal, tile: 0.3, boxWear: 1.15, bump: 0.78, rough: "roughnessFactor = clamp(roughnessFactor * 1.25 + 0.1, 0.0, 1.0);", metal: "metalnessFactor *= 0.62;" }),
-      facade: triplanar(std(), "facade", {
+      dark: triplanar(std(1.25), "dark", { pair: metal, tile: 0.3, boxWear: 1.15, bump: 0.78, rough: "roughnessFactor = clamp(roughnessFactor * 1.25 + 0.1, 0.0, 1.0);", metal: "metalnessFactor *= 0.62;" }),
+      facade: triplanar(std(1.75), "facade", {
         pair: concrete,
         tile: 0.16,
         boxWear: 0.34,
         color: FACADE,
-        rough: "roughnessFactor = mix(roughnessFactor, 0.045 + 0.08 * triAlb.a, facadeGlass);",
-        metal: "metalnessFactor = facadeGlass * 0.45;",
-        emissive: "totalEmissiveRadiance += facadeCol * facadeLit * mix(0.32, 1.85, uNight) * mains() + facadeRefl * 0.22;",
+        rough: "roughnessFactor = mix(roughnessFactor, 0.038 + 0.06 * triAlb.a, facadeGlass);",
+        metal: "metalnessFactor = facadeGlass * 0.52;",
+        emissive: "totalEmissiveRadiance += facadeCol * facadeLit * mix(0.32, 1.85, uNight) * mains() + facadeRefl * 0.24;",
       }),
-      metal: triplanar(std(), "metal", { pair: metal, tile: 0.34, boxWear: 0.85, rough: "roughnessFactor = clamp(roughnessFactor + 0.08, 0.0, 1.0);", metal: "metalnessFactor *= 0.68;" }),
+      metal: triplanar(std(1.38), "metal", { pair: metal, tile: 0.34, boxWear: 0.85, rough: "roughnessFactor = clamp(roughnessFactor + 0.06, 0.0, 1.0);", metal: "metalnessFactor *= 0.72;" }),
       stone: triplanar(std(), "stone", { pair: lib.pair("stone"), tile: 0.22, boxWear: 0.38, bump: 1.35, metal: "metalnessFactor = 0.0;" }),
       hazard: triplanar(std(), "hazard", { pair: metal, tile: 0.4, boxWear: 0.72, color: HAZARD, metal: "metalnessFactor = 0.12;" }),
       canvas: triplanar(std(), "canvas", { pair: lib.pair("sand"), tile: 0.9, bump: 0.35, boxWear: 0.2, color: "diffuseColor.rgb *= 1.5;", metal: "metalnessFactor = 0.0;" }),

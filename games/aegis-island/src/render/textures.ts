@@ -230,6 +230,108 @@ const SURFACES = {
     o.rough = clamp01(0.88 - moss * 0.12 + (1 - joint) * 0.1);
     o.metal = 0;
   },
+  gunmetal(u: number, v: number, o: Texel) {
+    // Precision CNC-machined anodized weapon steel: fine directional lathe brush, micro-milled flutes, hex bolts, oil-sheen wear.
+    const mill = tile(u, v * 0.04, 256, 111) * 0.65 + tile(u, v * 0.1, 128, 113) * 0.35;
+    const fine = tile(u * 2, v * 2, 128, 115);
+    const oil = fbm(u, v, 5, 4, 117);
+    const s = cells(u * 1.4, v * 0.28, 18, 119);
+    const scratch = smoothstep(0.024, 0.0, Math.abs(s.f2 - s.f1)) * (s.id > 0.68 ? 1 : 0);
+    // Subtle machined panel line + recessed pin/fastener detail.
+    const seamU = smoothstep(0.004, 0.015, Math.abs(u * 2 - Math.round(u * 2)));
+    const seamV = smoothstep(0.004, 0.015, Math.abs(v * 2 - Math.round(v * 2)));
+    const seam = Math.min(seamU, seamV);
+    const fx = Math.abs(((u * 4 + 0.5) % 1) - 0.5);
+    const fy = Math.abs(((v * 4 + 0.5) % 1) - 0.5);
+    const pin = smoothstep(0.02, 0.036, Math.hypot(fx, fy));
+    o.h = 0.64 + mill * 0.08 + fine * 0.03 - scratch * 0.14 - (1 - seam) * 0.22 - (1 - pin) * 0.16;
+    mix3(o, [0.58, 0.6, 0.63], [0.78, 0.81, 0.85], clamp01(mill * 0.55 + scratch * 0.45 + oil * 0.22));
+    shade(o, (0.86 + mill * 0.16 + fine * 0.06) * (0.78 + 0.22 * seam) * (0.84 + 0.16 * pin));
+    o.rough = clamp01(0.22 + (1 - mill) * 0.16 + oil * 0.15 - scratch * 0.14 + (1 - seam) * 0.25);
+    o.metal = clamp01(0.95 - (1 - seam) * 0.22 - oil * 0.06);
+  },
+  titanium(u: number, v: number, o: Texel) {
+    // Aerospace brushed titanium / industrial armor alloy with satin grain, beveled panel seams, rivets, and bright chipped wear.
+    const brush = tile(u * 0.06, v, 256, 121) * 0.6 + tile(u * 0.14, v, 128, 123) * 0.4;
+    const wearMap = fbm(u, v, 6, 5, 125);
+    const s = cells(u * 0.35, v * 1.2, 14, 127);
+    const scratch = smoothstep(0.026, 0.0, Math.abs(s.f2 - s.f1)) * (s.id > 0.62 ? 1 : 0);
+    const grime = fbm(u, v, 22, 3, 129);
+    const px = Math.min(Math.abs(u * 2 - Math.round(u * 2)), Math.abs(v * 2 - Math.round(v * 2)));
+    const seam = smoothstep(0.005, 0.02, px);
+    const rx = Math.min(Math.abs(((u * 2 + 0.06) % 1) - 0.12), Math.abs(((u * 2 - 0.06 + 1) % 1) - 0.88));
+    const ry = Math.min(Math.abs(((v * 2 + 0.06) % 1) - 0.12), Math.abs(((v * 2 - 0.06 + 1) % 1) - 0.88));
+    const rivet = smoothstep(0.012, 0.025, Math.hypot(rx, ry));
+    const edgeWear = smoothstep(0.02, 0.055, px) * (1 - smoothstep(0.055, 0.12, px)) * smoothstep(0.35, 0.72, wearMap);
+    o.h = 0.62 + brush * 0.08 - scratch * 0.15 - (1 - seam) * 0.28 - (1 - rivet) * 0.16 + edgeWear * 0.04;
+    mix3(o, [0.68, 0.7, 0.72], [0.88, 0.9, 0.92], clamp01(brush * 0.45 + scratch * 0.4 + edgeWear * 0.5));
+    shade(o, (0.86 + brush * 0.16 - grime * 0.12) * (0.72 + 0.28 * seam) * (0.84 + 0.16 * rivet));
+    o.rough = clamp01(0.24 + (1 - brush) * 0.14 + grime * 0.18 - scratch * 0.14 - edgeWear * 0.12 + (1 - seam) * 0.28);
+    o.metal = clamp01(0.92 - grime * 0.14 - (1 - seam) * 0.28 + edgeWear * 0.08);
+  },
+  carbon(u: number, v: number, o: Texel) {
+    // 2x2 diagonal twill woven carbon-fiber composite under clear resin coat.
+    const cellsPerTile = 28;
+    const gx = u * cellsPerTile;
+    const gy = v * cellsPerTile;
+    const ix = Math.floor(gx);
+    const iy = Math.floor(gy);
+    const fx = gx - ix;
+    const fy = gy - iy;
+    const diag = ((ix + iy) % 4 + 4) % 4;
+    const warpOver = diag < 2;
+    const fiberAxis = warpOver ? fx : fy;
+    const crossAxis = warpOver ? fy : fx;
+    const strand = Math.sin(crossAxis * Math.PI);
+    const crown = Math.sin(fiberAxis * Math.PI);
+    const microStrand = 0.5 + 0.5 * Math.sin(crossAxis * Math.PI * 10);
+    const hVal = 0.28 + strand * (0.52 + 0.14 * crown) + microStrand * 0.06;
+    const sheenShift = warpOver ? 0.24 : 0.08;
+    o.h = hVal;
+    mix3(o, [0.16, 0.17, 0.19], [0.46, 0.49, 0.53], clamp01(sheenShift + strand * 0.48 + microStrand * 0.12));
+    o.rough = clamp01(0.22 + (1 - strand) * 0.24 + (warpOver ? 0.0 : 0.08));
+    o.metal = clamp01(0.18 + strand * 0.16);
+  },
+  fabric(u: number, v: number, o: Texel) {
+    // Ballistic Cordura / ripstop kevlar weave with tactical grid reinforcement & fine yarn texture.
+    const yarnX = 0.5 + 0.5 * Math.sin(u * 96 * Math.PI * 2);
+    const yarnY = 0.5 + 0.5 * Math.sin(v * 96 * Math.PI * 2);
+    const weave = (yarnX * 0.5 + yarnY * 0.5) * 0.6 + Math.abs(yarnX - yarnY) * 0.4;
+    const ripX = smoothstep(0.08, 0.0, Math.abs(((u * 12) % 1) - 0.5));
+    const ripY = smoothstep(0.08, 0.0, Math.abs(((v * 12) % 1) - 0.5));
+    const rip = Math.max(ripX, ripY);
+    const fold = fbm(u, v, 5, 4, 131);
+    const wear = fbm(u, v, 14, 3, 133);
+    o.h = 0.42 + weave * 0.24 + rip * 0.18 + fold * 0.16;
+    mix3(o, [0.58, 0.59, 0.58], [0.84, 0.84, 0.82], clamp01(weave * 0.42 + rip * 0.35 + fold * 0.28));
+    shade(o, 0.84 + wear * 0.22);
+    o.rough = clamp01(0.8 + (1 - rip) * 0.12 - wear * 0.06);
+    o.metal = 0.02;
+  },
+  rubber(u: number, v: number, o: Texel) {
+    // Stippled vulcanized tire / weapon grip rubber polymer with micro-pebble grain & molding ribs.
+    const c = cells(u, v, 42, 141);
+    const pebble = smoothstep(0.55, 0.1, c.f1);
+    const rib = 0.5 + 0.5 * Math.sin(v * 16 * Math.PI * 2);
+    const dust = fbm(u, v, 8, 4, 143);
+    o.h = 0.34 + pebble * 0.44 + rib * 0.12 + dust * 0.1;
+    mix3(o, [0.22, 0.23, 0.24], [0.42, 0.42, 0.41], clamp01(pebble * 0.4 + dust * 0.45));
+    o.rough = clamp01(0.76 + (1 - pebble) * 0.14 + dust * 0.08);
+    o.metal = 0.02;
+  },
+  leather(u: number, v: number, o: Texel) {
+    // Pebbled cockpit & bolster leather with organic Voronoi hide cells & subtle saddle-stitch crease.
+    const w = fbm(u, v, 6, 3, 151);
+    const c = cells(u + w * 0.03, v + w * 0.03, 28, 153);
+    const crease = smoothstep(0.0, 0.14, c.f2 - c.f1);
+    const grain = 0.5 + 0.5 * Math.sin(c.id * 22);
+    const seam = smoothstep(0.008, 0.022, Math.abs(v * 2 - Math.round(v * 2)));
+    const stitch = seam < 0.7 ? (Math.sin(u * 48 * Math.PI * 2) > 0.3 ? 1 : 0) : 0;
+    o.h = 0.32 + crease * (0.48 + grain * 0.14) - (1 - seam) * 0.24 + stitch * 0.16;
+    mix3(o, [0.46, 0.44, 0.42], [0.74, 0.71, 0.68], clamp01(crease * 0.55 + w * 0.3 + stitch * 0.25));
+    o.rough = clamp01(0.4 + (1 - crease) * 0.26 + w * 0.1);
+    o.metal = 0.02;
+  },
 } satisfies Record<string, SurfaceFn>;
 
 export type SurfaceName = keyof typeof SURFACES;
@@ -243,6 +345,12 @@ const NORMAL_STRENGTH: Record<SurfaceName, number> = {
   ash: 5.5,
   metal: 1.7,
   stone: 6.8,
+  gunmetal: 1.85,
+  titanium: 2.1,
+  carbon: 3.4,
+  fabric: 3.8,
+  rubber: 4.2,
+  leather: 3.2,
 };
 
 const CAVITY_STRENGTH: Record<SurfaceName, number> = {
@@ -254,6 +362,12 @@ const CAVITY_STRENGTH: Record<SurfaceName, number> = {
   ash: 1.0,
   metal: 0.95,
   stone: 1.45,
+  gunmetal: 1.0,
+  titanium: 1.05,
+  carbon: 1.25,
+  fabric: 1.35,
+  rubber: 1.3,
+  leather: 1.15,
 };
 
 export function makeSurface(name: SurfaceName, size: number): Surface {

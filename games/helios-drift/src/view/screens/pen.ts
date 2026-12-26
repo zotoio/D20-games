@@ -33,10 +33,21 @@ export class Pen {
     const { g, w, h } = this;
     g.globalAlpha = 1;
     g.setLineDash([]);
-    g.fillStyle = "#0b0a08";
+    // Deep CRT/OLED aerospace phosphor backdrop with subtle vignette and fine scanline texture.
+    const grad = g.createRadialGradient(w * 0.5, h * 0.48, w * 0.08, w * 0.5, h * 0.5, w * 0.72);
+    grad.addColorStop(0, "#12100d");
+    grad.addColorStop(1, "#070706");
+    g.fillStyle = grad;
     g.fillRect(0, 0, w, h);
-    g.fillStyle = css(SIGNAL.instrument, 0.13);
+    g.fillStyle = "rgba(0, 0, 0, 0.16)";
+    for (let y = 42; y < h; y += 4) g.fillRect(0, y, w, 1);
+    g.fillStyle = css(SIGNAL.instrument, 0.15);
     g.fillRect(0, 0, w, 40);
+    g.fillStyle = css(SIGNAL.instrument, 0.42);
+    g.fillRect(0, 39, w, 1.5);
+    g.strokeStyle = css(SIGNAL.instrument, 0.24);
+    g.lineWidth = 2;
+    g.strokeRect(1, 1, w - 2, h - 2);
     this.text(title, 16, 28, { size: 22, color: ON, weight: 600 });
     if (note) this.text(note, w - 16, 28, { size: 20, color: noteColor, align: "right", mono: true });
   }
@@ -57,10 +68,17 @@ export class Pen {
 
   bar(x: number, y: number, w: number, h: number, share: number, color = ON): void {
     const { g } = this;
+    const fill = Math.max(0, Math.min(1, share)) * w;
     g.fillStyle = FAINT;
     g.fillRect(x, y, w, h);
     g.fillStyle = color;
-    g.fillRect(x, y, Math.max(0, Math.min(1, share)) * w, h);
+    g.fillRect(x, y, fill, h);
+    if (fill > 2) {
+      g.fillStyle = "rgba(255, 248, 232, 0.65)";
+      g.fillRect(x + fill - 2, y, 2, h);
+    }
+    g.fillStyle = "rgba(8, 7, 5, 0.55)";
+    for (let sx = 14; sx < w; sx += 14) g.fillRect(x + sx, y, 1.5, h);
   }
 
   line(points: readonly (readonly [number, number])[], color = ON, width = 2, dash: readonly number[] = []): void {

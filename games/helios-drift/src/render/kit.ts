@@ -12,15 +12,18 @@ export interface Finish {
 }
 const f = (rough: number, metal: number, glow = 0): Finish => ({ rough, metal, glow });
 export const FINISH = {
-  paint: f(0.62, 0.12),
-  gloss: f(0.36, 0.1),
-  metal: f(0.44, 0.92),
-  dark: f(0.6, 0.6),
-  rubber: f(0.95, 0),
-  cloth: f(1, 0),
-  stone: f(1, 0),
-  crystal: f(0.16, 0.05),
-  lit: f(1, 0, 1),
+  paint: f(0.48, 0.14),
+  gloss: f(0.18, 0.14),
+  metal: f(0.28, 0.94),
+  chrome: f(0.10, 0.98),
+  brass: f(0.24, 0.92),
+  dark: f(0.42, 0.72),
+  rubber: f(0.90, 0.02),
+  cloth: f(0.96, 0),
+  stone: f(0.96, 0),
+  crystal: f(0.08, 0.08),
+  chitin: f(0.22, 0.18),
+  lit: f(0.45, 0, 1),
 } as const satisfies Record<string, Finish>;
 
 const NONE: P3 = [0, 0, 0];

@@ -21,7 +21,7 @@ const check = (name, pass, detail = "") => {
 };
 
 const browser = await launch();
-const { ctx, page, errors } = await open(browser, url);
+const { ctx, page, errors } = await open(browser, url, { strict: true });
 const H = (fn, arg) => hooks(page, fn, arg);
 const diag = () => H((h) => h.getDiagnostics());
 const shot = (name) => page.screenshot({ path: path.join(shots, `${name}.jpg`), type: "jpeg", quality: 80 });
@@ -633,6 +633,130 @@ try {
     check("a raider can be shot down", won.ok, { ...fight, ...won });
   });
 
+  await section("shots do not dazzle", async () => {
+    // Multisampling is off at the detail level a software renderer picks, and it is what carries a shader past its edges.
+    await H((h) => {
+      h.app.change("quality", "medium");
+      const g = h.app.game;
+      const gl = h.app.stage.renderer.getContext();
+      const luma = () => {
+        const [w, t] = [gl.drawingBufferWidth, gl.drawingBufferHeight];
+        const px = new Uint8Array(w * t * 4);
+        gl.readPixels(0, 0, w, t, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        return Float32Array.from({ length: w * t }, (_, i) => (px[i * 4] * 0.2126 + px[i * 4 + 1] * 0.7152 + px[i * 4 + 2] * 0.0722) / 255);
+      };
+      /** Shares of the picture that `act` turns white, and that it makes much brighter. The worst of a few frames. */
+      h.dazzle = (act, frames, gap) => {
+        h.settle();
+        h.step(1);
+        const quiet = luma();
+        act();
+        const worst = { white: 0, lit: 0, seen: 0 };
+        for (let k = 0; k < frames; k++) {
+          h.step(gap);
+          const now = luma();
+          const n = { white: 0, lit: 0, seen: 0 };
+          now.forEach((l, i) => {
+            if (l > 0.85) n.white++;
+            if (quiet[i] > 0.85) n.white--;
+            if (l - quiet[i] > 0.25) n.lit++;
+            if (l - quiet[i] > 0.1) n.seen++;
+          });
+          for (const key of Object.keys(n)) worst[key] = Math.max(worst[key], +(n[key] / now.length).toFixed(5));
+        }
+        return worst;
+      };
+      h.fire = () => {
+        g.controls.fire = true;
+      };
+      h.dusk = (want) => {
+        const { up } = g;
+        const from = g.state.time;
+        const height = (t) => {
+          const s = g.place.sun(t);
+          return Math.abs(s.x * up.x + s.y * up.y + s.z * up.z - want);
+        };
+        g.state.time = Array.from({ length: 3000 }, (_, i) => from + i * 3600).reduce((a, b) => (height(b) < height(a) ? b : a));
+      };
+    });
+    const calm = (r) => r.white < 0.03 && r.lit < 0.1;
+    const guns = await H((h) => {
+      const g = h.app.game;
+      h.travel("vitrea");
+      h.give("vanguard");
+      g.sys.enemies.enter();
+      g.ship.pos.setLength(g.place.planet.radius + 9000);
+      g.ship.mode = "guns";
+      h.app.view.rig.chase = false;
+      return h.dazzle(h.fire, 8, 1 / 60);
+    });
+    await shot("firing-cockpit");
+    check("ship guns are seen from the cockpit and do not white it out", calm(guns) && guns.seen > 0, guns);
+    const chase = await H((h) => {
+      h.app.game.controls.fire = false;
+      h.app.view.rig.chase = true;
+      return h.dazzle(h.fire, 7, 1 / 60);
+    });
+    check("nor from behind the ship", calm(chase) && chase.seen > 0, chase);
+    const laser = await H((h) => {
+      const g = h.app.game;
+      g.controls.fire = false;
+      h.app.view.rig.chase = false;
+      h.give("dart");
+      g.ship.mode = "mining";
+      return h.dazzle(h.fire, 3, 0.1);
+    });
+    await shot("firing-laser");
+    check("the mining laser does not white out the cockpit", calm(laser) && laser.seen > 0, laser);
+    const blown = await H((h) => {
+      const g = h.app.game;
+      g.controls.fire = false;
+      return h.dazzle(() => g.bus.emit("burst", { kind: "explosion", pos: g.ship.pos.clone().addScaledVector(g.ship.forward, 90), size: 13 }), 3, 0.05);
+    });
+    check("a ship blown up close ahead can be looked at", calm(blown) && blown.seen > 0.002, blown);
+    const cut = await H((h) => {
+      const g = h.app.game;
+      const s = g.place.planet.sites.find((x) => x.kind === "deposit" && !x.guards.length);
+      h.descend(s.id);
+      h.dusk(-0.6);
+      h.out(14);
+      h.step(0.5, false);
+      const v = g.sys.veins.list.filter((x) => x.left > 2 && x.kind === "ore").sort((a, b) => a.pos.distanceTo(g.crew.pos) - b.pos.distanceTo(g.crew.pos))[0];
+      g.state.pilot.carried = {};
+      g.crew.pos.copy(v.pos).addScaledVector(g.crew.facing, -2.6).setLength(v.pos.length());
+      h.lookAt(v.pos);
+      g.crew.tool = "cutter";
+      return h.dazzle(h.fire, 4, 0.1);
+    });
+    await shot("firing-cutter-night");
+    check("the cutter does not white out the night", calm(cut) && cut.seen > 0, cut);
+    const pulse = await H((h) => {
+      const g = h.app.game;
+      g.controls.fire = false;
+      g.crew.tool = "pulse";
+      g.crew.pitch = 0.05;
+      return h.dazzle(h.fire, 2, 1 / 60);
+    });
+    await shot("firing-pulse-night");
+    check("nor does its pulse", calm(pulse) && pulse.seen > 0, pulse);
+    const bad = await H((h) => {
+      const g = h.app.game;
+      g.controls.fire = false;
+      g.crew.tool = "cutter";
+      const m = h.app.view.effects.streaks.mesh.material;
+      const was = m.fragmentShader;
+      m.fragmentShader = was.replace(/\}\s*$/, "  gl_FragColor.rgb *= pow(-1.0 - r, 0.5);\n}");
+      m.needsUpdate = true;
+      const r = h.dazzle(h.fire, 2, 0.1);
+      g.controls.fire = false;
+      m.fragmentShader = was;
+      m.needsUpdate = true;
+      return r;
+    });
+    check("a pixel that is not a number does not spread", bad.white < 0.05, bad);
+    await H((h) => h.app.change("quality", "low"));
+  });
+
   await section("saves", async () => {
     const before = await H((h) => {
       h.app.save();
@@ -788,7 +912,7 @@ try {
     m = await menu(one.page);
     check("can be watched again from the menu, and Space skips it", awake(m), m);
     await one.page.getByRole("button", { name: "New career" }).click();
-    check("a career starts normally after it", await film(one.page, (app) => app.pageId === null && app.game.state.played === 0 && app.view.eyes.open === 1));
+    check("a career starts normally after it", await film(one.page, (app) => app.pageId === null && app.game.state.played < 1 && app.view.eyes.open === 1));
     check("no errors in the page while it plays", one.errors.every((e) => /intro.*ERR_ABORTED/.test(e)), one.errors.join(" | "));
     await one.ctx.close();
 

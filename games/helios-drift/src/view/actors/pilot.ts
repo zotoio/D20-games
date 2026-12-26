@@ -29,7 +29,7 @@ export class Pilot {
   constructor(game: Game, stage: Stage) {
     this.game = game;
     this.stage = stage;
-    this.rig = rigPilot(stage.lib.prop);
+    this.rig = rigPilot(stage.lib);
     this.group = this.rig.group;
   }
 

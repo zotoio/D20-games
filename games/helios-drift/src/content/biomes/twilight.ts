@@ -4,8 +4,8 @@ export const twilight: BiomeDef = {
   name: "Tidally locked twilight world",
   tag: "One side glass, one side ice. Safe in the dusk ring between them.",
   gravity: 9.3,
-  air: { density: 0.7, scale: 2400, scatter: 0x86688c, glow: 0xff9a5a, haze: 0.25 },
-  ground: { low: 0x5a3a30, mid: 0x7d5442, high: 0xa88570, steep: 0x44302a, accent: 0x7fb2c0, detail: "grit" },
+  air: { density: 0.7, scale: 2400, scatter: 0x7c5a88, glow: 0xff9250, haze: 0.24 },
+  ground: { low: 0x54332a, mid: 0x7f4e3c, high: 0xb0846d, steep: 0x3e2a25, accent: 0x68acc0, detail: "grit" },
   bands: [40, 480],
   glow: { color: 0xffa860, strength: 0.4 },
   sea: null,
@@ -18,6 +18,10 @@ export const twilight: BiomeDef = {
     { kind: "shard", count: 6, scale: [0.4, 1.9], color: 0xc8b49a, glow: 0xffb070, solid: 0.8 },
     { kind: "rock", count: 28, scale: [0.3, 1.9], color: 0x6b4a3b, lean: true },
     { kind: "dune", count: 7, scale: [0.7, 1.9], color: 0x86604a, lean: true },
+  ],
+  fauna: [
+    { kind: "strider", count: 6, scale: [0.82, 1.18], color: 0x68486c, accent: 0xc2784e, glow: 0xffb268, speed: 2.2 },
+    { kind: "crawler", count: 5, scale: [0.8, 1.15], color: 0x7e5446, accent: 0x6ea8bc, glow: 0xffaa58, speed: 1.8 },
   ],
   deposits: [
     { item: "silica", weight: 5, units: [5, 9], light: [0.2, 0.62] },

@@ -55,5 +55,13 @@ export const hover: Drive = {
       const rg = j[`ring${i}`];
       if (rg) (rg as THREE.Mesh).material = v.boosting ? glow.boost : active ? glow.human : glow.off;
     }
+    if (j.stickL) {
+      j.stickL.rotation.x = clamp(-v.throttle * 0.24, -0.26, 0.26);
+      j.stickL.rotation.z = clamp(-v.steer * 0.22, -0.24, 0.24);
+    }
+    if (j.stickR) {
+      j.stickR.rotation.x = clamp(-v.throttle * 0.24, -0.26, 0.26);
+      j.stickR.rotation.z = clamp(-v.steer * 0.22, -0.24, 0.24);
+    }
   },
 };

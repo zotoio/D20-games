@@ -83,8 +83,9 @@ export class ShipView {
     interior!.group.visible = within || (near && (ship.ramp > 0.02 || rig.outsideView));
     // From inside, the rooms cast the shadows, so sunlight comes in where the windows are.
     exterior!.group.traverse((o) => {
-      if (o instanceof THREE.Mesh) o.castShadow = !within;
+      if (o instanceof THREE.Mesh) o.castShadow = !within && o !== exterior!.canopy;
     });
+    exterior!.setWithin(within);
     exterior!.setGear(smoothstep(0, 1, ship.gear));
     interior!.setRamp(ship.ramp);
     flames!.set(state.docked ? 0 : ship.burn);

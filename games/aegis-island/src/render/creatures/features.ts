@@ -4,13 +4,17 @@ import { type V3, type Ring, HORN, EYE, type Rigging, add, ring, type Flesh } fr
 
 export const SIDES = [-1, 1] as const;
 
-/** Eyes, in pairs. */
+/** Eyes with subtle brow/socket rims, in pairs. */
 export function face(f: Flesh, c: V3, h: number, g: Genome, rig: Rigging, spread = 0.72, forward = 0.55, count = 1): void {
   const e = g.body.eye;
   if (e < 0.003) return;
   for (const s of SIDES) for (let i = 0; i < count; i++) {
     const k = 1 - i * 0.22;
-    f.blob([c[0] + s * h * spread * (1 - i * 0.28), c[1] + h * (0.32 + i * 0.26), c[2] - h * (forward + i * 0.16)], [e * k, e * k, e * k], { ...rig, role: EYE }, 7, 4);
+    const ex = c[0] + s * h * spread * (1 - i * 0.28);
+    const ey = c[1] + h * (0.32 + i * 0.26);
+    const ez = c[2] - h * (forward + i * 0.16);
+    f.blob([ex - s * e * 0.15, ey + e * 0.22, ez + e * 0.12], [e * k * 1.15, e * k * 0.72, e * k * 1.12], { ...rig, role: 0.25 }, 8, 5);
+    f.blob([ex, ey, ez], [e * k, e * k, e * k], { ...rig, role: EYE }, 10, 6);
   }
 }
 

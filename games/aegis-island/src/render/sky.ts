@@ -101,6 +101,57 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+/**
+ * Linear-HDR environment cubemap shader for PMREM reflections (no tonemapping or sRGB conversion).
+ * Preserves true HDR sun specular highlights, cloud luminescence, horizon glow, and biome/ocean ground bounce
+ * so chrome barrels, optics, visors, windshields, clearcoat hulls, and water reflect crisp physical highlights.
+ */
+const ENV_SKY_FRAG = /* glsl */ `
+varying vec3 vDir;
+uniform vec3 uSun; uniform vec3 uMoon; uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uGlow; uniform vec3 uSunCol;
+uniform vec3 uGround; uniform float uNight; uniform float uDisc; uniform float uCloud; uniform float uGrey; uniform float uCoast;
+uniform sampler2D tNoise; uniform vec3 uDrift;
+void main() {
+  vec3 d = normalize(vDir);
+  float up = max(d.y, 0.0);
+  float mu = dot(d, uSun);
+  float horizon = exp(-up * 4.2);
+  float band = exp(-up * 12.0);
+  vec3 col = mix(uZenith * 1.15, uHorizon * 1.18, horizon);
+  col += uGlow * band * 0.38 * (1.0 - uGrey * 0.8);
+  // Wide Mie atmospheric glow + crisp HDR solar specular lobe for physical reflections.
+  float mie = pow(max(mu, 0.0), 5.0) * 0.65 + pow(max(mu, 0.0), 36.0) * 1.9 + pow(max(mu, 0.0), 220.0) * 5.2;
+  col += uGlow * mie * (0.45 + horizon * 0.85) * (1.0 - uGrey * 0.78);
+  if (d.y > 0.0) {
+    vec2 uv = d.xz / (d.y + 0.18);
+    vec2 w = uDrift.xy;
+    float base = texture2D(tNoise, uv * 0.085 + w).r;
+    float det = texture2D(tNoise, uv * 0.31 + w * 2.1).g;
+    float dens = base * 0.68 + det * 0.32;
+    float gap = mix(0.34, -0.5, smoothstep(0.0, 1.0, uCloud));
+    float cover = smoothstep(0.54 + gap, 0.77 + gap * 0.9, dens);
+    vec3 shade = mix(uHorizon * 0.6 + uZenith * 0.35, uSunCol * 1.25 + uHorizon * 0.65, clamp(0.55 + det * 0.6, 0.0, 1.0));
+    shade = mix(shade, uHorizon * 0.78, uGrey);
+    float fadeIn = smoothstep(0.01, 0.2, d.y);
+    col = mix(col, shade, cover * fadeIn * 0.85);
+    // Crisp linear-HDR sun disc & corona for sharp mirror highlights on smooth metals, glass & clearcoat.
+    float sunCore = smoothstep(0.9965, 0.9994, mu) * 18.0 + pow(max(mu, 0.0), 420.0) * 8.5;
+    col += uSunCol * sunCore * uDisc * (1.0 - min(0.92, cover * mix(0.85, 0.98, uGrey)));
+    if (uNight > 0.05) {
+      float m = dot(d, uMoon);
+      col += vec3(0.55, 0.72, 1.0) * (pow(max(m, 0.0), 260.0) * 3.8 + pow(max(m, 0.0), 20.0) * 0.25) * uNight * (1.0 - cover * 0.7);
+    }
+  } else {
+    // Lower hemisphere: realistic island terrain + coastal sea glint bounce so curved undersides reflect real color.
+    float down = clamp(-d.y, 0.0, 1.0);
+    vec3 seaCol = mix(vec3(0.04, 0.16, 0.22), uHorizon * 0.58, exp(-down * 5.0));
+    float seaSun = pow(max(dot(normalize(vec3(d.x, -d.y, d.z)), uSun), 0.0), 32.0) * 1.6 * uDisc * (1.0 - uGrey * 0.8);
+    vec3 gnd = mix(uGround * 1.15, seaCol + uSunCol * seaSun * 0.45, uCoast * smoothstep(0.0, 0.45, d.x * 0.5 + 0.5));
+    col = mix(uHorizon * 0.85, gnd, smoothstep(0.0, 0.22, down));
+  }
+  gl_FragColor = vec4(max(col, 0.0), 1.0);
+}`;
+
 export const DAY_MINUTES = 15;
 export const NIGHT_MINUTES = 6;
 
@@ -143,10 +194,11 @@ export class Sky {
   brightFlash = 1;
   /** Far clip distance. Haze thickens to hide it when it is set close. */
   farthest = 3000;
-  envIntensity = 0.68;
+  envIntensity = 1.05;
   private readonly dome: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   private readonly envScene = new THREE.Scene();
-  private readonly envGround: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
+  private readonly envDome: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
+  private readonly envGroundCol = new THREE.Color(0x2b2a22);
   private readonly pmrem: THREE.PMREMGenerator;
   private envTarget: THREE.WebGLRenderTarget | null = null;
   private envStamp = "";
@@ -187,14 +239,33 @@ export class Sky {
     this.dome.frustumCulled = false;
     this.dome.renderOrder = -10;
 
-    // The environment capture reuses the dome plus a biome-tinted ground bounce disc for authentic PBR IBL.
-    const envDome = new THREE.Mesh(this.dome.geometry, mat);
-    envDome.frustumCulled = false;
-    this.envGround = new THREE.Mesh(
-      new THREE.CircleGeometry(40, 24).rotateX(-Math.PI / 2).translate(0, -3, 0),
-      new THREE.MeshBasicMaterial({ color: 0x2b2a22 }),
-    );
-    this.envScene.add(envDome, this.envGround);
+    // Dedicated linear-HDR dome for PMREM reflections (no tonemap/sRGB clamp, true HDR solar & coastal bounce).
+    const envMat = new THREE.ShaderMaterial({
+      vertexShader: SKY_VERT,
+      fragmentShader: ENV_SKY_FRAG,
+      side: THREE.BackSide,
+      depthWrite: false,
+      toneMapped: false,
+      uniforms: {
+        uSun: mat.uniforms.uSun!,
+        uMoon: mat.uniforms.uMoon!,
+        uZenith: mat.uniforms.uZenith!,
+        uHorizon: mat.uniforms.uHorizon!,
+        uGlow: mat.uniforms.uGlow!,
+        uSunCol: mat.uniforms.uSunCol!,
+        uGround: { value: this.envGroundCol },
+        uNight: mat.uniforms.uNight!,
+        uDisc: mat.uniforms.uDisc!,
+        uCloud: mat.uniforms.uCloud!,
+        uGrey: mat.uniforms.uGrey!,
+        uCoast: { value: 0.8 },
+        uDrift: mat.uniforms.uDrift!,
+        tNoise: mat.uniforms.tNoise!,
+      },
+    });
+    this.envDome = new THREE.Mesh(this.dome.geometry, envMat);
+    this.envDome.frustumCulled = false;
+    this.envScene.add(this.envDome);
 
     this.light = new SunLight(0xffffff, 3);
     this.light.castShadow = true;
@@ -288,14 +359,15 @@ export class Sky {
     this.hemi.color.copy(this.horizon).lerp(new THREE.Color(1, 1, 1), 0.3).lerp(new THREE.Color(0.32, 0.56, 0.6), under).lerp(TMP.setRGB(0.8, 0.88, 1), Math.min(1, boom));
     const bounce = BIOME_GROUND[under > 0.45 ? "caves" : biome];
     this.hemi.groundColor.lerp(bounce, 1 - Math.exp(-dt * 2));
-    this.envGround.material.color.copy(this.hemi.groundColor).multiplyScalar(lerp(0.25, 1.0, day));
+    this.envGroundCol.copy(this.hemi.groundColor).multiplyScalar(lerp(0.28, 1.15, day));
+    (this.envDome.material.uniforms.uCoast as { value: number }).value = under > 0.45 ? 0 : biome === "coast" ? 0.95 : biome === "city" ? 0.55 : 0.25;
 
     this.fog.color.copy(this.horizon).multiplyScalar(0.86).lerp(tint.fog, clamp01(under * 0.97 + (1 - under) * tint.density * 0.12));
     if (under < 0.5) this.fog.color.lerp(tint.fog, 0.28 * day);
     this.fog.color.addScalar(boom * 0.12);
     const thick = 0.00086 * tint.density + w.fog * 0.0125 + w.rain * 0.0016 + w.ash * 0.0035;
     this.fog.density = lerp(Math.max(thick, 2.1 / this.farthest), 0.0095, under);
-    this.envIntensity = lerp(0.7 * lerp(0.52 * clamp01(0.55 + 0.45 * this.nightLight), 1, day), 0.16, under);
+    this.envIntensity = lerp(1.08 * lerp(0.54 * clamp01(0.55 + 0.45 * this.nightLight), 1, day), 0.22, under);
     scene.environmentIntensity = this.envIntensity;
     shared.uSkyZenith.value.copy(c("uZenith"));
     shared.uSkyHorizon.value.copy(this.horizon);
@@ -310,11 +382,7 @@ export class Sky {
     if (stamp !== this.envStamp && this.envWait <= 0) {
       this.envStamp = stamp;
       this.envWait = 0.4;
-      set("uDisc", 0);
-      set("uFlash", 0);
-      const next = this.pmrem.fromScene(this.envScene, 0.02, 0.1, 100);
-      set("uDisc", smoothstep(-0.04, 0.03, el));
-      set("uFlash", flash * this.brightFlash);
+      const next = this.pmrem.fromScene(this.envScene, 0, 0.1, 100);
       scene.environment = next.texture;
       this.envTarget?.dispose();
       this.envTarget = next;
@@ -328,8 +396,7 @@ export class Sky {
   dispose(): void {
     this.dome.geometry.dispose();
     this.dome.material.dispose();
-    this.envGround.geometry.dispose();
-    this.envGround.material.dispose();
+    this.envDome.material.dispose();
     this.envTarget?.dispose();
     this.pmrem.dispose();
     this.light.dispose();

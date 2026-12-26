@@ -8,7 +8,9 @@ const CAP = 24;
 /** Built meshes kept ready. Past this, the ones unused for longest are thrown away. */
 const KEEP = 48;
 const PATTERNS: readonly Pattern[] = ["plain", "stripes", "spots", "bands", "saddle", "marbled"];
-const GLOSS: Record<Plan, number> = { beast: 0.86, hopper: 0.6, strider: 0.8, crawler: 0.42, flyer: 0.84, fish: 0.26, serpent: 0.44, jelly: 0.18 };
+const GLOSS: Record<Plan, number> = { beast: 0.78, hopper: 0.34, strider: 0.62, crawler: 0.28, flyer: 0.62, fish: 0.16, serpent: 0.26, jelly: 0.12 };
+/** Procedural micro-surface class: 0 = combed fur/hide, 1 = overlapping plumage/feathers, 2 = scales/wet skin, 3 = chitin/glossy shell. */
+const COAT: Record<Plan, number> = { beast: 0, flyer: 1, strider: 1, fish: 2, serpent: 2, hopper: 2, crawler: 3, jelly: 3 };
 
 const POSE = /* glsl */ `
 attribute vec4 aHip; attribute vec4 aKnee; attribute vec4 aSway; attribute float aRole;
@@ -71,8 +73,8 @@ void pose(inout vec3 p, inout vec3 n, float t) {
 const SKIN_PARS = /* glsl */ `
 varying vec3 vRest; varying vec3 vRestN; varying float vRole; varying vec2 vMood;
 uniform vec3 uHide; uniform vec3 uBelly; uniform vec3 uMark; uniform vec3 uHorn; uniform vec3 uGlowCol;
-uniform vec4 uPat; uniform float uShine; uniform float uGloss; uniform sampler2D tNoise;
-float skinMark; float skinGrain; float eyeSpot; float shellSeam;
+uniform vec4 uPat; uniform float uShine; uniform float uGloss; uniform float uCoat; uniform sampler2D tNoise;
+float skinMark; float skinGrain; float eyeSpot; float shellSeam; vec3 coatBump; float coatSheen;
 float hash2d(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 vec2 cell2(vec2 p) {
   vec2 i = floor(p), f = fract(p); float d = 9.0, id = 0.0;
@@ -81,6 +83,16 @@ vec2 cell2(vec2 p) {
     float r = length(g + o - f); if (r < d) { d = r; id = hash2d(i + g + 5.1); }
   }
   return vec2(d, id);
+}
+// Overlapping fish/reptile scale or feather-barb imbricated tiling field: returns (height, edgeMask, centerId).
+vec3 imbricate(vec2 p) {
+  float row = floor(p.y);
+  p.x += mod(row, 2.0) * 0.5;
+  vec2 f = fract(p) - vec2(0.5, 0.35);
+  float r = length(vec2(f.x * 1.15, f.y * 0.92));
+  float ridge = smoothstep(0.62, 0.14, r);
+  float edge = smoothstep(0.46, 0.62, r);
+  return vec3(ridge, edge, hash2d(vec2(floor(p.x), row)));
 }`;
 
 const SKIN_MAP = /* glsl */ `
@@ -89,7 +101,8 @@ const SKIN_MAP = /* glsl */ `
   vec3 rn = normalize(vRestN);
   vec2 flank = vec2(q.z, q.y + abs(q.x) * 0.7);
   vec3 cloud = texture2D(tNoise, flank * 0.16).rgb;
-  skinGrain = texture2D(tNoise, vec2(vRest.z * 0.9, vRest.y + vRest.x) * uPat.w * 0.8).g;
+  vec2 surfUV = vec2(vRest.z, vRest.y + abs(vRest.x) * 0.85) * uPat.w;
+  skinGrain = texture2D(tNoise, surfUV * 0.8).g;
   float kind = uPat.x;
   float m = 0.0;
   if (kind > 0.5 && kind < 1.5) m = smoothstep(0.1, 0.42, sin(q.z * 7.0 + (cloud.r - 0.5) * 7.0 + q.y * 1.4));
@@ -104,23 +117,70 @@ const SKIN_MAP = /* glsl */ `
   col = mix(col, uMark, m * (1.0 - under * 0.7));
   skinMark = m * (1.0 - under * 0.7);
   if (role <= 1.0) { col = mix(col, uMark, role); skinMark = max(skinMark, role * 0.8); }
-  col *= 0.72 + skinGrain * 0.56;
-  eyeSpot = 0.0; shellSeam = 0.0;
-  if (role > 1.5 && role < 2.5) { col = uHorn * (0.62 + 0.5 * skinGrain) * (0.86 + 0.14 * sin(length(vRest) * 90.0)); skinMark = 0.0; }
-  else if (role > 2.5 && role < 3.5) {
-    // Expressive glossy eyes: dark pupil center, warm golden/amber iris ring, bright wet catchlight.
-    float iris = smoothstep(0.35, 0.82, abs(rn.z));
-    col = mix(mix(uMark, vec3(0.75, 0.58, 0.22), 0.55) * 0.35, vec3(0.01, 0.008, 0.012), iris);
-    eyeSpot = 1.0; skinMark = 0.0;
+
+  // Plan-specific high-detail procedural micro-surface (fur strands, layered plumage, iridescent scales, chitin scutes).
+  coatBump = vec3(0.0);
+  coatSheen = 0.0;
+  if (uCoat < 0.5) {
+    // Combed directional fur / hide pelage strands & soft tuft shading.
+    float strand = texture2D(tNoise, vec2(surfUV.x * 1.6, surfUV.y * 11.0)).r;
+    float tuft = texture2D(tNoise, vec2(surfUV.x * 0.55, surfUV.y * 3.2)).g;
+    float fur = strand * 0.65 + tuft * 0.35;
+    col *= 0.74 + fur * 0.52;
+    coatBump = vec3((strand - 0.5) * 0.42, (tuft - 0.5) * 0.55, (strand - tuft) * 0.25);
+    coatSheen = 0.35;
+  } else if (uCoat < 1.5) {
+    // Fine overlapping silky bird plumage vanes with delicate diagonal barbules & iridescent edge shimmer.
+    vec3 fe = imbricate(vec2(surfUV.y * 6.5, surfUV.x * 4.2));
+    float barb = texture2D(tNoise, vec2(surfUV.x * 2.5, surfUV.y * 14.0)).r;
+    col *= (0.86 + fe.x * 0.22 + (barb - 0.5) * 0.16) * (1.0 - fe.y * 0.16);
+    col += mix(uMark, vec3(0.18, 0.78, 0.62), 0.35) * fe.x * 0.1 * fe.z;
+    coatBump = vec3((barb - 0.5) * 0.28, (fe.x - 0.5) * 0.42, (fe.y - 0.3) * 0.32);
+    coatSheen = 0.58;
+  } else if (uCoat < 2.5) {
+    // Glossy overlapping fish / reptile diamond scales with wet specular relief.
+    vec3 sc = imbricate(vec2(surfUV.y * 4.4, surfUV.x * 4.0));
+    col *= (0.78 + sc.x * 0.38) * (1.0 - sc.y * 0.34);
+    col += vec3(0.14, 0.36, 0.42) * sc.x * sc.z * 0.16;
+    coatBump = vec3((sc.x - 0.5) * 0.5, (sc.y - 0.5) * 0.62, (sc.z - 0.5) * 0.3);
+    coatSheen = 0.85;
+  } else {
+    // Armored chitinous carapace with fine pore dimples & lacquered glossy sheen.
+    vec2 dimp = cell2(surfUV * 3.8);
+    float pit = smoothstep(0.14, 0.45, dimp.x);
+    col *= 0.82 + pit * 0.3 + skinGrain * 0.14;
+    coatBump = vec3((pit - 0.5) * 0.4, (skinGrain - 0.5) * 0.35, (dimp.y - 0.5) * 0.28);
+    coatSheen = 0.92;
   }
-  else if (role > 3.5 && role < 4.5) { col = uGlowCol * 0.5; skinMark = 2.0; }
-  else if (role > 4.5 && role < 5.5) { col = mix(uHide, uMark, 0.3) * (0.7 + skinGrain * 0.5); }
+
+  eyeSpot = 0.0; shellSeam = 0.0;
+  if (role > 1.5 && role < 2.5) {
+    // Keratin horns, beaks, claws & hooves with concentric growth ridges.
+    float ridge = 0.82 + 0.18 * sin(length(vRest) * 115.0);
+    col = uHorn * (0.64 + 0.46 * skinGrain) * ridge;
+    coatBump = vec3(0.0, (ridge - 0.9) * 1.4, 0.0);
+    skinMark = 0.0;
+  } else if (role > 2.5 && role < 3.5) {
+    // Expressive glossy eyes: jet pupil, glowing golden/amber iris ring, bright wet cornea reflection.
+    float pupil = smoothstep(0.54, 0.86, abs(rn.z));
+    float ringIris = smoothstep(0.24, 0.62, abs(rn.z)) * (1.0 - pupil);
+    vec3 irisCol = mix(vec3(0.86, 0.62, 0.18), uMark, 0.35);
+    col = mix(vec3(0.04, 0.03, 0.03), irisCol, ringIris);
+    col = mix(col, vec3(0.006, 0.006, 0.01), pupil);
+    eyeSpot = 1.0; skinMark = 0.0; coatBump = vec3(0.0);
+  } else if (role > 3.5 && role < 4.5) { col = uGlowCol * 0.55; skinMark = 2.0; }
+  else if (role > 4.5 && role < 5.5) { col = mix(uHide, uMark, 0.32) * (0.72 + skinGrain * 0.48); }
   else if (role > 5.5) {
-    vec2 c = cell2(vec2(vRest.z, vRest.x) * uPat.w * 0.42);
-    float e = 1.0 - c.x;
-    shellSeam = smoothstep(0.28, 0.12, e);
-    col = mix(uHide * 0.75, uMark, 0.25 + 0.6 * m) * (0.7 + 0.5 * e) * (0.8 + skinGrain * 0.4);
-    col *= 1.0 - shellSeam * 0.6; skinMark = shellSeam;
+    // Embossed tortoise shell polygonal keratin scutes with concentric growth rings & dark recessed sutures.
+    vec2 scuteUV = vec2(vRest.z, vRest.x) * uPat.w * 0.52;
+    vec2 c = cell2(scuteUV);
+    float dome = smoothstep(0.62, 0.06, c.x);
+    float rings = 0.86 + 0.14 * sin(c.x * 46.0);
+    shellSeam = smoothstep(0.46, 0.62, c.x);
+    col = mix(uHide * 0.72, uMark * 1.15, 0.22 + 0.62 * dome * (0.5 + 0.5 * c.y)) * rings * (0.86 + skinGrain * 0.24);
+    col *= 1.0 - shellSeam * 0.68;
+    coatBump = vec3((dome - 0.5) * 0.75, (rings - 0.9) * 0.6, (shellSeam - 0.3) * 0.85);
+    skinMark = shellSeam;
   }
   diffuseColor.rgb = col;
 }`;
@@ -186,29 +246,62 @@ export class CreatureMeshes {
       uPat: { value: new THREE.Vector4(PATTERNS.indexOf(g.pattern), (g.patternScale * 1.15) / Math.max(0.12, body.length * 0.5), g.patternStrength, 2.4 / Math.max(0.1, body.radius)) },
       uShine: { value: 0 },
       uGloss: { value: GLOSS[g.species.plan] },
+      uCoat: { value: COAT[g.species.plan] },
       tNoise: { value: this.lib.noise },
     };
-    const material = patch(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide, transparent: g.species.plan === "jelly", opacity: g.species.plan === "jelly" ? 0.8 : 1 }), "creature", (s) => {
-      Object.assign(s.uniforms, uniforms);
-      s.vertexShader = s.vertexShader
-        .replace("#include <common>", `#include <common>\n${POSE}\nvarying vec3 vRest; varying vec3 vRestN; varying float vRole; varying vec2 vMood;`)
-        .replace("#include <beginnormal_vertex>", "vec3 objectNormal = normal;\nvec3 posed = position;\npose(posed, objectNormal, uTime);\nvRest = position; vRestN = normal; vRole = aRole; vMood = vec2(iMood.y, iMood.w);")
-        .replace("#include <begin_vertex>", "vec3 transformed = posed;");
-      s.fragmentShader = s.fragmentShader
-        .replace("#include <common>", `#include <common>\n${SKIN_PARS}`)
-        .replace("#include <map_fragment>", SKIN_MAP)
-        .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(uGloss + (skinGrain - 0.5) * 0.4, 0.1, 1.0);\nif (eyeSpot > 0.5) roughnessFactor = 0.07;\nelse if (vRole > 5.5) roughnessFactor = 0.34 + shellSeam * 0.4;\nroughnessFactor = mix(roughnessFactor, roughnessFactor * 0.55, uWet);")
-        .replace("#include <normal_fragment_maps>", "normal = normalize(normal + (viewMatrix * vec4(texture2D(tNoise, vec2(vRest.z, vRest.y + vRest.x) * uPat.w * 1.7).rgb - 0.5, 0.0)).xyz * 0.35 * (1.0 - eyeSpot));")
-        .replace(
-          "#include <emissivemap_fragment>",
-          `totalEmissiveRadiance += uGlowCol * skinMark * uShine * vMood.y * mix(0.35, 1.65, max(uNight, uUnder)) * (0.8 + 0.2 * sin(uTime * 1.7 + vRest.z * 6.0));
-           vec3 cView = normalize(cameraPosition - vWPos);
-           float sss = pow(1.0 - clamp(abs(dot(normalize(vRestN), cView)), 0.0, 1.0), 3.0) * max(0.25, dot(uSunDir, -cView) * 0.5 + 0.5);
-           totalEmissiveRadiance += uHide * uSunColor * sss * (vRole > 4.5 && vRole < 5.5 ? 0.42 : 0.14) * (1.0 - uUnder);
-           totalEmissiveRadiance += vec3(0.85, 0.92, 1.0) * eyeSpot * pow(max(0.0, dot(normalize(vRestN), normalize(uSunDir + cView))), 48.0) * 0.9;
-           totalEmissiveRadiance += vec3(1.0, 0.72, 0.55) * vMood.x * 0.9;`,
-        );
-    });
+    const coat = COAT[g.species.plan];
+    const material = patch(
+      new THREE.MeshPhysicalMaterial({
+        roughness: 1,
+        metalness: coat >= 2 ? 0.08 : 0.02,
+        clearcoat: coat >= 2 ? 0.72 : coat === 1 ? 0.28 : 0.12,
+        clearcoatRoughness: coat >= 2 ? 0.16 : 0.42,
+        sheen: coat === 0 ? 0.55 : coat === 1 ? 0.45 : 0.0,
+        sheenRoughness: coat === 0 ? 0.72 : 0.48,
+        sheenColor: new THREE.Color(g.mark).lerp(new THREE.Color(0xffffff), 0.35),
+        envMapIntensity: coat >= 2 ? 1.45 : 1.05,
+        side: THREE.DoubleSide,
+        transparent: g.species.plan === "jelly",
+        opacity: g.species.plan === "jelly" ? 0.82 : 1,
+      }),
+      `creature-${coat}`,
+      (s) => {
+        Object.assign(s.uniforms, uniforms);
+        s.vertexShader = s.vertexShader
+          .replace("#include <common>", `#include <common>\n${POSE}\nvarying vec3 vRest; varying vec3 vRestN; varying float vRole; varying vec2 vMood;`)
+          .replace("#include <beginnormal_vertex>", "vec3 objectNormal = normal;\nvec3 posed = position;\npose(posed, objectNormal, uTime);\nvRest = position; vRestN = normal; vRole = aRole; vMood = vec2(iMood.y, iMood.w);")
+          .replace("#include <begin_vertex>", "vec3 transformed = posed;");
+        s.fragmentShader = s.fragmentShader
+          .replace("#include <common>", `#include <common>\n${SKIN_PARS}`)
+          .replace("#include <map_fragment>", SKIN_MAP)
+          .replace(
+            "#include <roughnessmap_fragment>",
+            `float roughnessFactor = clamp(uGloss + (skinGrain - 0.5) * 0.34, 0.06, 0.96);
+             if (eyeSpot > 0.5) roughnessFactor = 0.04;
+             else if (vRole > 5.5) roughnessFactor = 0.24 + shellSeam * 0.5;
+             else if (vRole > 1.5 && vRole < 2.5) roughnessFactor = 0.38 + (skinGrain - 0.5) * 0.2;
+             roughnessFactor = mix(roughnessFactor, roughnessFactor * 0.48, uWet);`,
+          )
+          .replace(
+            "#include <normal_fragment_maps>",
+            `vec3 nTex = texture2D(tNoise, vec2(vRest.z, vRest.y + vRest.x) * uPat.w * 1.9).rgb - 0.5;
+             normal = normalize(normal + (viewMatrix * vec4(nTex * 0.28 + coatBump * 0.65, 0.0)).xyz * (1.0 - eyeSpot));`,
+          )
+          .replace(
+            "#include <emissivemap_fragment>",
+            `totalEmissiveRadiance += uGlowCol * skinMark * uShine * vMood.y * mix(0.35, 1.65, max(uNight, uUnder)) * (0.8 + 0.2 * sin(uTime * 1.7 + vRest.z * 6.0));
+             vec3 cView = normalize(cameraPosition - vWPos);
+             vec3 wNorm = normalize(vRestN);
+             float fres = pow(1.0 - clamp(abs(dot(wNorm, cView)), 0.0, 1.0), 3.2);
+             float sss = fres * max(0.28, dot(uSunDir, -cView) * 0.5 + 0.5);
+             totalEmissiveRadiance += uHide * uSunColor * sss * (vRole > 4.5 && vRole < 5.5 ? 0.42 : 0.16) * (1.0 - uUnder);
+             // Iridescent plumage / wet scale / chitin rim sheen + crisp corneal eye catchlight.
+             totalEmissiveRadiance += mix(uMark, uSkyHorizon, 0.45) * fres * coatSheen * 0.18 * (1.0 - uNight * 0.85) * (1.0 - uUnder);
+             totalEmissiveRadiance += vec3(0.95, 0.97, 1.0) * eyeSpot * pow(max(0.0, dot(wNorm, normalize(uSunDir + cView))), 72.0) * 1.35;
+             totalEmissiveRadiance += vec3(1.0, 0.72, 0.55) * vMood.x * 0.9;`,
+          );
+      },
+    );
     material.userData.uShine = uniforms.uShine;
     material.userData.base = g.shine;
     const mesh = new THREE.InstancedMesh(body.geometry, material, CAP);

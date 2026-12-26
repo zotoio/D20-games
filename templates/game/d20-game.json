@@ -1,0 +1,25 @@
+{
+  "slug": "__SLUG__",
+  "title": "__TITLE__",
+  "tagline": "A browser game built with Open Game Studio (zotoio/D20).",
+  "summary": "Replace this description with the player promise and core loop from design/game-brief.md.",
+  "genre": "Browser Game",
+  "status": "prototype",
+  "released": "2026-12-26",
+  "order": 100,
+  "accent": "2.5BG 7.0/7",
+  "accentSecondary": "10YR 7.4/10",
+  "multiplayer": false,
+  "studioVersion": "D20 v1.1.0",
+  "highlights": [
+    "Three.js",
+    "60 Hz Fixed Timestep",
+    "Seeded World Generation"
+  ],
+  "controls": [
+    { "keys": "W A S D / Arrows", "action": "Move" }
+  ],
+  "prompts": [],
+  "videos": [],
+  "screenshots": []
+}

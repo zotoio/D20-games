@@ -23,8 +23,9 @@ export async function serve() {
 }
 
 /** Opens the game and collects anything that would count as a console failure. */
-export async function open(browser, url, { width = 960, height = 540, ...rest } = {}) {
+export async function open(browser, url, { width = 960, height = 540, strict = false, ...rest } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, ...rest });
+  if (strict) await ctx.addInitScript(strictPow);
   const page = await ctx.newPage();
   const errors = [];
   page.on("console", (m) => {
@@ -35,6 +36,24 @@ export async function open(browser, url, { width = 960, height = 540, ...rest } 
   await page.goto(url);
   await ready(page);
   return { ctx, page, errors };
+}
+
+/**
+ * GLSL leaves pow() of a negative number undefined. The software renderer answers with a number, and many graphics
+ * cards with NaN, which bloom then spreads over the whole picture. This makes every shader answer as those cards do.
+ */
+function strictPow() {
+  const { shaderSource } = WebGL2RenderingContext.prototype;
+  const T = ["float", "vec2", "vec3", "vec4"];
+  const each = (t) => (t === "float" ? "nanPow(x, y)" : `${t}(${["x", "y", "z", "w"].slice(0, +t[3]).map((k) => `nanPow(x.${k}, y.${k})`).join(", ")})`);
+  const strict = [
+    "float nanPow(float x, float y) { return x < 0.0 ? uintBitsToFloat(0x7fc00000u) : pow(x, y); }",
+    ...T.map((t) => `${t} strictPow(${t} x, ${t} y) { return ${each(t)}; }`),
+    "#define pow strictPow",
+  ].join("\n");
+  WebGL2RenderingContext.prototype.shaderSource = function (shader, source) {
+    shaderSource.call(this, shader, source.replace(/precision highp int;/, (m) => `${m}\n${strict}\n`));
+  };
 }
 
 /** Waits for the hooks and puts the pilot's helpers beside them. */

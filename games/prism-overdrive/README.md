@@ -35,6 +35,7 @@ pnpm --filter prism-overdrive build && pnpm --filter prism-overdrive start   # t
 | `test` | Unit tests: road and clearance, wave function collapse, physics, drift and Overdrive, rivals, score and spectrum, comfort limits, storage, layers |
 | `bots [seeds]` | Races three kinds of driver without a picture and checks that standing still loses and that drifting pays |
 | `qa` | Plays the build in a real browser and writes `artifacts/evidence.json` and `artifacts/qa/`. Run `build` first |
+| `listen` | Renders each circuit's music without a speaker and measures it: engine on the grid and in tune, no clipping, weight in the drop. Writes `artifacts/listen.json` |
 | `film` | Films the 1080p60 intro video and renders its adaptive Tone.js soundtrack and poster into `media/`. Run `build` first (`QA_GPU=1` for hardware WebGL, `FILM_DRAFT=1` for a fast preview) |
 | `stills` | Takes the still pictures on this page into `artifacts/media/`. Run `build` first |
 
@@ -55,7 +56,9 @@ pnpm --filter prism-overdrive build && pnpm --filter prism-overdrive start   # t
 | Effects Lab | L | Select | |
 | Pause | Esc or P | Start | |
 
-**Drifts** charge through Cyan, Magenta, Solar Gold and Prismatic. The longer you hold one, the bigger the boost and the more it adds to the gauge. **The gauge** also fills from slipstreaming, crystals, boost barriers, warp rings, boost pads and clean landings, with extra for a full roll. From about a third full, it can be spent.
+**Drifts** charge through Cyan, Magenta, Solar Gold and Prismatic. The longer you hold one, the bigger the boost and the more it adds to the gauge. **The gauge** also fills from slipstreaming, crystals, boost barriers, warp rings, boost pads and clean landings, with extra for a full roll, and from a good loop. From about a third full, it can be spent.
+
+**Your loop.** Each time you accelerate, brake, drift, boost or break something, it lands in a two-bar loop that the music plays back and works round. The meter at the bottom left shows it. Playing close to the beat with a mix of moves fills the gauge, and mashing does not. A good loop and a full gauge wind the track up, and Overdrive lets the bass drop.
 
 **Hand steering** is off until you press its button, and is asked for on every visit. The pictures go to a model inside the page. The page's own security policy stops it from talking to any other machine. Without a camera it says so, and the keys still work.
 
@@ -134,6 +137,8 @@ Every skill in the plugin reference that this game was built from, and what came
 | Craft | Physical materials with iridescence and clearcoat, hot thruster cores, a hologram gauge |
 | Trails and bursts | Two ribbons a craft in the colour of the drift, plumes, embers, shockwaves and refracting shards |
 | Music | An acid line whose filter opens with speed and drift, an arpeggio, pads, drums, and a broken beat for Overdrive. Chords, scale and rhythm belong to the circuit, and the acid line changes with the seed and each lap |
+| Engine | A bass part in the track: sub, detuned saw and pulse, and a top layer, playing notes of the chord on the sixteenths. The throttle sets how many, how loud and how bright |
+| Live looper | Driving is caught on a grid of sixteenths and scored. The bass, hats and arpeggio leave room for it and answer it, then a riser and a snare roll lead to the drop |
 | Hearing | An FFT folded into 16 levelled bands drives rails, towers, contours, grass, moons and aurora. With no sound available, the score and the clock stand in |
 
 ### The 32 libraries in the catalog
@@ -148,7 +153,7 @@ Every skill in the plugin reference that this game was built from, and what came
 | `rapier` | Yes | Collisions, jumps, shards |
 | `three-quarks` | Yes | Bursts and embers |
 | `yuka` | Yes | Rivals |
-| `tone` | Yes | Music and effects |
+| `tone` | Yes | Music, engine and effects, through `@demos/audio` |
 | `mediapipe` | Yes | Hand steering |
 | `wave-function-collapse` | Technique | The original is a .NET command-line tool. This is a small 3D solver of our own that runs as the world loads |
 | `three-geospatial` | Technique | It models Earth's sky. This one had to follow a palette, be cheap enough to reflect, and work with no ground |

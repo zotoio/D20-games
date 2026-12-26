@@ -12,6 +12,7 @@ The player **holds a drift** to **charge a boost and fill the Overdrive gauge**,
 2. **Let go.** The colour becomes a boost and part of the gauge.
 3. **Take risks for more.** Sit in a rival's slipstream, roll over a jump, aim for crystals, break the pane to the shortcut.
 4. **Spend it.** Overdrive is a few seconds of top speed in which the lens opens up and the beat breaks.
+5. **Play the track.** Surges, brakes and boosts become a loop. The better the loop, the faster it fills the gauge. The music winds up as both climb, and spending the gauge is the drop.
 
 ## Rules
 
@@ -29,6 +30,7 @@ Posters from 1968 to 1973, seen at 400 km/h. Echo lines, oil-slide colour and cu
 - **Drift colours mean charge** and nothing else on a craft uses them: `#3df0ff`, `#ff3fc0`, `#ffc02e`, then white with every colour in it.
 - **Each zone has ten colours** in Munsell notation: neighbours for sky, ground and rock, and opposites for rail, contour and accent. Each lap turns them all by the same step.
 - **Music:** acid house in Canyon, a softer major key in Mirage, broken beats in Astral. The filter is the speedometer. Noises are tuned to the key.
+- **The engine is the bass player.** It plays notes of the chord on the track's sixteenths, more of them with more throttle. It never drones or glides.
 - **Type:** Unbounded for the name and the numbers, Barlow Condensed for the rest.
 
 ## Safety

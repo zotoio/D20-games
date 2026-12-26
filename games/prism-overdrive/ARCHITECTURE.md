@@ -12,7 +12,7 @@ The [repo's page](../../ARCHITECTURE.md) has the rules every game follows. This 
 | `world` | Everything that follows from a seed: road, clearance, ground, architecture, plants. No Three.js, no DOM |
 | `game` | The rules of a race. Runs without a picture or sound, which is how tests and bots use it |
 | `render` | Materials, meshes and the lens. Knows about worlds, and nothing about races |
-| `audio` | The score, the band, the noises, and the listener that turns sound into numbers |
+| `audio` | The score, the band with the engine in it, the noises, and the listener that turns sound into numbers |
 | `view` | Joins the three: reads a race and tells the picture and the sound. Never changes the race |
 | `ui`, `app` | Pages and HUD, and the thing that owns them all, with input, camera steering and storage |
 
@@ -27,6 +27,14 @@ The rules never see a bend. A place on the road is `s` metres along, `x` metres 
 ## The clearance
 
 `Clearance` is a tube along every lane, 15 m high and banked with the road. Anything built beside the road asks it first. Architecture is solved on a ring of cells by wave function collapse, where cells inside the tube allow only empty tiles and arches that cross above it. `tests/world.test.ts` measures every building and plant on several seeds.
+
+## The player in the band
+
+[`@demos/audio`](../../packages/audio/README.md) has the rules for music that answers to play. `content/tune.ts` turns a circuit and a seed into a track, and `content/acts.ts` says which notes each event takes.
+
+- **The loop is a rule of the race.** `game/systems/looping.ts` owns the `LiveSession`, scores the loop and fills the gauge. It counts its own beats, so bots, tests and a muted race score the same. When music is playing, `hear` keeps the two in step.
+- **The engine is a part in the score.** `Score.at` writes its note next to the bass, and `Music` plays it on the sequencer's clock, through the acid line's bus, echo and hall. There is no engine sound outside that. A note that would come late is left out, so it is never heard off the beat.
+- **Events are short sounds in tune.** `audio/foley.ts` plays them once each, and holds nothing that runs on.
 
 ## From sound to light
 
@@ -46,7 +54,7 @@ Each part of the picture has a `Bin` that keeps what it allocates and empties it
 | An effect slider | A row in `content/effects.ts`, with a start and a ceiling for each preset. The drawer, the validation and the limits follow. Read it as `levels.<id>` |
 | A tile of architecture | A tile with six sockets in `world/architecture.ts`, and a model in `render/buildings.ts` |
 | A rule | A system in `game/systems`, and a line in its `index.ts` |
-| A sound | A row in `audio/foley.ts`, and a line in `view/hearing.ts` for when it plays |
+| A sound | A row in `content/acts.ts` for its notes, one in `audio/foley.ts` for what it is made of, and a line in `view/hearing.ts` for when it plays |
 
 ## Checking it
 

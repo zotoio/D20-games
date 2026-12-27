@@ -29,6 +29,14 @@
     { "keys": "1–4", "action": "Route reactor power: drives, shields, weapons, balanced" },
     { "keys": "L / J / Enter", "action": "Landing assist, resume crossing, wake from cryosleep" }
   ],
+  "starterPrompts": [
+    {
+      "id": "helios-vein",
+      "title": "Sublight lonely crossings",
+      "target": "First-person space sim · browser",
+      "prompt": "/D20-inception\n\nI want a first-person space sim with no faster-than-light travel. Mood: lonely sublight crossings, diegetic cockpits, alien biomes underfoot. Goal: scan worlds from orbit, land and mine, manage fuel and cryosleep, trade between stations, and survive hostile ships — with walkable ship interiors that feel full-scale."
+    }
+  ],
   "prompts": [
     {
       "label": "Design and build brief",

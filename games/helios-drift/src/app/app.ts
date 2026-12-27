@@ -17,6 +17,7 @@ import { PAGES, type Host, type PageId, type Screen } from "../ui/screens/index.
 import { Hearing } from "../view/hearing.ts";
 import { View } from "../view/index.ts";
 import { Stage } from "../view/stage.ts";
+import { preloadHeliosGlbs } from "../render/models/glb.ts";
 import { Input } from "./input.ts";
 import { Pacer } from "./pacer.ts";
 import { firstSettings, readCareer, readSettings, writeCareer, writeSettings } from "./storage.ts";
@@ -62,6 +63,7 @@ export class App implements Host {
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
     this.ui = ui;
     this.settings = readSettings() ?? firstSettings();
+    void preloadHeliosGlbs();
     this.stage = new Stage(canvas, this.settings);
     this.input = new Input(canvas);
     const query = new URLSearchParams(location.search);

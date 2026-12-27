@@ -65,8 +65,19 @@ function wall(k: Kit, p: WallPiece, room: RoomDef, seed: number): void {
     k.of("dark").box(w, h, 0.05, L.wall, [0, h / 2, -0.03], undefined, 0);
     const y0 = foot ? 0.16 : 0.015;
     const y1 = h - (top && h > 1 ? 0.13 : 0.015);
-    if (foot) k.of("rubber").box(w, 0.13, 0.035, L.trim, [0, 0.065, 0.012], undefined, 0.012);
-    if (top && h > 1) k.of("dark").box(w, 0.1, 0.09, L.trim, [0, h - 0.05, 0.03], undefined, 0.02);
+    if (foot) {
+      k.of("rubber").box(w, 0.13, 0.038, L.trim, [0, 0.065, 0.014], undefined, 0.012);
+      // Recessed glowing baseboard deck guide strip for rich low-level interior light contrast.
+      const guideCol = room.look === "living" || room.look === "lab" ? 0xffb86a : 0x56c8f2;
+      if (w > 1.2) {
+        k.of("lit", room.look === "cockpit" ? 0.55 : 1.15).box(w - 0.35, 0.018, 0.012, guideCol, [0, 0.135, 0.028], undefined, 0);
+      }
+    }
+    if (top && h > 1) {
+      k.of("dark").box(w, 0.14, 0.12, L.trim, [0, h - 0.07, 0.045], undefined, 0.024);
+      // Angled 45-degree chamfered upper bulkhead structural hull cove along ceiling junction.
+      k.of("paint").box(w, 0.24, 0.18, L.wall, [0, h - 0.16, 0.08], [Math.PI / 4, 0, 0], 0.015);
+    }
     if (y1 - y0 < 0.06 || w < 0.05) return;
     const n = Math.max(1, Math.round(w / L.pitch));
     const pw = w / n;
@@ -78,26 +89,64 @@ function wall(k: Kit, p: WallPiece, room: RoomDef, seed: number): void {
       for (const [a, b, upper] of rows) {
         const r = hash2(i * 7 + Math.round(p.at * 10), Math.round(a * 10) + Math.round(p.u0 * 10), seed);
         const ph = b - a;
-        const shade = 0.93 + r * 0.14;
-        const c = new THREE.Color(upper ? L.panel : L.wall).multiplyScalar(upper ? shade : shade * 1.35).getHex();
-        if (L.style === "padded" && upper) k.of("cloth").box(pw - 0.03, ph - 0.02, 0.055, c, [x, a + ph / 2, 0.02], undefined, 0.026);
-        else if (L.style === "clean") k.of("gloss").box(pw - 0.018, ph - 0.018, 0.03, c, [x, a + ph / 2, 0.01], undefined, 0.012);
-        else k.of("paint").box(pw - 0.022, ph - 0.022, 0.035, c, [x, a + ph / 2, 0.012], undefined, 0.012);
-        if (pw < 0.5 || ph < 0.5 || L.style === "padded") continue;
-        // Something on about one panel in three: a vent, a hatch, a label or a run of conduit.
-        if (r > 0.86) {
-          k.of("dark").box(pw * 0.5, 0.2, 0.012, PAINT.ink, [x, a + ph * 0.6, 0.032], undefined, 0);
-          for (let j = 0; j < 4; j++) k.of("chrome").box(pw * 0.48, 0.016, 0.02, L.trim, [x, a + ph * 0.6 - 0.07 + j * 0.046, 0.036], [0.5, 0, 0], 0);
-        } else if (r > 0.74) k.of("paint").box(pw * 0.46, Math.min(0.42, ph * 0.5), 0.02, L.trim, [x, a + ph * 0.5, 0.034], undefined, 0.008).of("chrome").box(0.08, 0.02, 0.02, PAINT.steel, [x, a + ph * 0.38, 0.05], undefined, 0.004);
-        else if (r > 0.66) k.of("gloss").box(pw * 0.3, 0.05, 0.005, PAINT.ochre, [x - pw * 0.2, b - 0.1, 0.031], undefined, 0);
-        else if (r < 0.08 && upper) k.of("lit", 1.6).box(0.05, 0.012, 0.01, SIGNAL.instrument, [x + pw * 0.3, b - 0.12, 0.033], undefined, 0);
+        const shade = 0.9 + r * 0.18;
+        const c = new THREE.Color(upper ? L.panel : L.wall).multiplyScalar(upper ? shade : shade * 1.32).getHex();
+        if (L.style === "padded" && upper) {
+          // Quilted padded acoustic cabin wall cushions with recessed stitching rails.
+          k.of("cloth").box(pw - 0.032, ph - 0.024, 0.065, c, [x, a + ph / 2, 0.024], undefined, 0.03);
+          k.of("dark").box(pw - 0.08, 0.018, 0.018, L.trim, [x, a + ph * 0.5, 0.056], undefined, 0.004);
+        } else if (L.style === "clean") {
+          k.of("gloss").box(pw - 0.02, ph - 0.02, 0.036, c, [x, a + ph / 2, 0.014], undefined, 0.014);
+        } else {
+          k.of("paint").box(pw - 0.024, ph - 0.024, 0.04, c, [x, a + ph / 2, 0.015], undefined, 0.014);
+        }
+        if (pw < 0.48 || ph < 0.48 || L.style === "padded") continue;
+        // Dense sci-fi wall dressing: recessed glowing telemetry monitors, louvered vents, service hatches, valve manifolds & signage.
+        if (r > 0.80) {
+          k.of("dark").box(pw * 0.56, 0.24, 0.02, PAINT.ink, [x, a + ph * 0.6, 0.036], undefined, 0.004);
+          for (let j = 0; j < 5; j++) k.of("chrome").box(pw * 0.52, 0.016, 0.022, L.trim, [x, a + ph * 0.6 - 0.085 + j * 0.042, 0.042], [0.5, 0, 0], 0);
+        } else if (r > 0.62 && upper) {
+          // Recessed glowing diagnostic telemetry screen with status bars & chrome bezel!
+          const mw = Math.min(pw * 0.62, 0.56);
+          const mh = Math.min(ph * 0.42, 0.36);
+          const my = a + ph * 0.56;
+          k.of("dark").box(mw + 0.06, mh + 0.06, 0.032, PAINT.graphite, [x, my, 0.036], undefined, 0.008);
+          k.of("chrome").box(mw + 0.02, mh + 0.02, 0.012, PAINT.steel, [x, my, 0.048], undefined, 0.004);
+          k.of("dark").box(mw - 0.02, mh - 0.02, 0.01, PAINT.ink, [x, my, 0.052], undefined, 0);
+          k.of("lit", 2.2)
+            .box(mw * 0.62, 0.022, 0.008, SIGNAL.instrument, [x - mw * 0.1, my + mh * 0.22, 0.058], undefined, 0)
+            .box(mw * 0.48, 0.016, 0.008, 0x56d8ff, [x - mw * 0.14, my + mh * 0.04, 0.058], undefined, 0)
+            .box(mw * 0.72, 0.014, 0.008, SIGNAL.friendly, [x - mw * 0.04, my - mh * 0.12, 0.058], undefined, 0)
+            .box(mw * 0.28, 0.018, 0.008, SIGNAL.resource, [x + mw * 0.22, my - mh * 0.26, 0.058], undefined, 0);
+        } else if (r > 0.46) {
+          // Bolted access hatch with handle, hazard stripe & brass pressure valve wheel!
+          k.of("paint").box(pw * 0.5, Math.min(0.46, ph * 0.52), 0.026, L.trim, [x, a + ph * 0.5, 0.036], undefined, 0.009);
+          k.of("chrome").box(0.1, 0.022, 0.026, PAINT.steel, [x, a + ph * 0.36, 0.054], undefined, 0.005);
+          k.of("gloss").box(pw * 0.42, 0.036, 0.008, PAINT.ochre, [x, a + ph * 0.76, 0.044], undefined, 0);
+          if (r > 0.54) {
+            k.of("brass").torus(0.055, 0.01, PAINT.brass, [x + pw * 0.18, a + ph * 0.52, 0.068], undefined, 14, 6);
+          }
+        } else if (r > 0.34) {
+          k.of("gloss").box(pw * 0.36, 0.055, 0.008, PAINT.ochre, [x - pw * 0.18, b - 0.12, 0.034], undefined, 0);
+          k.of("lit", 1.8).box(0.07, 0.016, 0.012, SIGNAL.instrument, [x + pw * 0.26, b - 0.12, 0.036], undefined, 0);
+        }
       }
-      if (L.style === "rib" && full) k.of("dark").box(0.14, h, 0.16, L.trim, [x - pw / 2, h / 2, 0.06], undefined, 0.03);
+      // Sculpted vertical bulkhead rib pillars framing every wall bay (breaks flat boxy walls!).
+      if (full && (L.style === "rib" || i % 2 === 0)) {
+        const ribW = L.style === "rib" ? 0.16 : 0.10;
+        const ribD = L.style === "rib" ? 0.18 : 0.11;
+        k.of("dark").box(ribW, h, ribD, L.trim, [x - pw / 2, h / 2, ribD * 0.42], undefined, 0.024);
+        k.of("chrome").box(ribW * 0.32, h - 0.36, 0.018, PAINT.steel, [x - pw / 2, h / 2, ribD * 0.88], undefined, 0.004);
+      }
     }
     if (full) {
-      k.of("dark").box(w, 0.07, 0.05, L.trim, [0, y0 + 0.77, 0.022], undefined, 0.016);
-      if (L.style === "clean" || L.style === "padded") k.of("chrome").rod([-w / 2 + 0.06, y0 + 0.77, 0.075], [w / 2 - 0.06, y0 + 0.77, 0.075], 0.015, PAINT.steel, 10);
-      else if (w > 1.6) k.of("chrome").rod([-w / 2, h - 0.2, 0.07], [w / 2, h - 0.2, 0.07], 0.026, PAINT.steel, 10).of("brass").rod([-w / 2, h - 0.27, 0.06], [w / 2, h - 0.27, 0.06], 0.017, PAINT.brass, 10);
+      k.of("dark").box(w, 0.085, 0.06, L.trim, [0, y0 + 0.77, 0.028], undefined, 0.018);
+      if (L.style === "clean" || L.style === "padded") {
+        k.of("chrome").rod([-w / 2 + 0.06, y0 + 0.77, 0.085], [w / 2 - 0.06, y0 + 0.77, 0.085], 0.016, PAINT.steel, 10);
+      } else if (w > 1.4) {
+        k.of("chrome").rod([-w / 2, h - 0.22, 0.085], [w / 2, h - 0.22, 0.085], 0.028, PAINT.steel, 10)
+          .of("brass").rod([-w / 2, h - 0.30, 0.072], [w / 2, h - 0.30, 0.072], 0.019, PAINT.brass, 10);
+      }
     }
   });
 }

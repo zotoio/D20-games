@@ -3,29 +3,36 @@ import type { EnemyId } from "../../../content/enemies.ts";
 import { PAINT, SIGNAL } from "../../../content/palette.ts";
 import { Kit, octagon } from "../../kit.ts";
 import type { Library } from "../../materials.ts";
+import { getWalkerGlb } from "../glb.ts";
 import { bell, clutter } from "../ships/parts.ts";
 
 /** Machines come apart into what stands, what aims, what walks, and reflective optical/canopy surfaces. */
 export interface EnemyModel {
   body: THREE.BufferGeometry;
+  bodyMat?: THREE.Material | THREE.Material[];
   /** Reflective optical sensor domes / lenses on the main body (`lib.lens`). */
   optics?: THREE.BufferGeometry;
   /** Exterior reflective cockpit/bridge canopy glass (`lib.canopy`). */
   canopy?: THREE.BufferGeometry;
   /** Turns to aim, around a point this high. */
   head?: THREE.BufferGeometry;
+  headMat?: THREE.Material | THREE.Material[];
   /** Reflective optical sensor domes / lenses on the aiming head (`lib.lens`). */
   headOptics?: THREE.BufferGeometry;
   neck?: number;
   /** One leg, hanging from the hip at the origin, and where the hips are. */
   leg?: {
     upper: THREE.BufferGeometry;
+    upperMat?: THREE.Material | THREE.Material[];
     lower: THREE.BufferGeometry;
+    lowerMat?: THREE.Material | THREE.Material[];
     hips: readonly (readonly [number, number, number])[];
     thigh: number;
   };
   /** Drive nozzles, for flames. */
   nozzles: readonly (readonly [number, number, number, number])[];
+  /** True when geometries/materials belong to the shared GLB cache (skip disposal on career leave). */
+  sharedGlb?: boolean;
 }
 
 const EYE = SIGNAL.hostile;
@@ -339,7 +346,57 @@ function walker(): EnemyModel {
   };
 }
 
-const BUILD: Readonly<Record<EnemyId, () => EnemyModel>> = { raider, corvette, drone, sentry, walker };
+const BUILD: Readonly<Record<EnemyId, () => EnemyModel>> = {
+  raider,
+  corvette,
+  drone,
+  sentry,
+  walker: () => {
+    const glb = getWalkerGlb();
+    if (glb) {
+      let bodyMesh: THREE.Mesh | null = null;
+      let headMesh: THREE.Mesh | null = null;
+      let upperMesh: THREE.Mesh | null = null;
+      let lowerMesh: THREE.Mesh | null = null;
+      glb.scene.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        if (o.name.includes("Body")) bodyMesh = o;
+        else if (o.name.includes("Head")) headMesh = o;
+        else if (o.name.includes("LegUpper")) upperMesh = o;
+        else if (o.name.includes("LegLower")) lowerMesh = o;
+      });
+      if (bodyMesh && upperMesh && lowerMesh) {
+        const bm = bodyMesh as THREE.Mesh;
+        const hm = headMesh as THREE.Mesh | null;
+        const um = upperMesh as THREE.Mesh;
+        const lm = lowerMesh as THREE.Mesh;
+        return {
+          body: bm.geometry,
+          bodyMat: bm.material,
+          head: hm?.geometry,
+          headMat: hm?.material,
+          neck: hm ? 2.02 : undefined,
+          leg: {
+            upper: um.geometry,
+            upperMat: um.material,
+            lower: lm.geometry,
+            lowerMat: lm.material,
+            hips: [
+              [-0.64, 1.50, -0.48],
+              [0.64, 1.50, -0.48],
+              [-0.64, 1.50, 0.56],
+              [0.64, 1.50, 0.56],
+            ],
+            thigh: 0.88,
+          },
+          nozzles: [],
+          sharedGlb: true,
+        };
+      }
+    }
+    return walker();
+  },
+};
 export const enemyModel = (id: EnemyId): EnemyModel => BUILD[id]();
 
 export interface EnemyRig {
@@ -352,20 +409,20 @@ export interface EnemyRig {
 /** One of them, ready to pose. Geometry is shared between all of a kind. */
 export function rigEnemy(model: EnemyModel, lib: Library): EnemyRig {
   const group = new THREE.Group();
-  const add = (g: THREE.BufferGeometry, to: THREE.Object3D, mat: THREE.Material = lib.prop) => {
+  const add = (g: THREE.BufferGeometry, to: THREE.Object3D, mat: THREE.Material | THREE.Material[] = lib.prop) => {
     const m = new THREE.Mesh(g, mat);
-    m.castShadow = m.receiveShadow = mat === lib.prop;
+    m.castShadow = m.receiveShadow = mat !== lib.lens && mat !== lib.canopy;
     to.add(m);
     return m;
   };
-  add(model.body, group);
+  add(model.body, group, model.bodyMat ?? lib.prop);
   if (model.optics) add(model.optics, group, lib.lens);
   if (model.canopy) add(model.canopy, group, lib.canopy);
   let head: THREE.Object3D | null = null;
   if (model.head) {
     head = new THREE.Object3D();
     head.position.y = model.neck!;
-    add(model.head, head);
+    add(model.head, head, model.headMat ?? lib.prop);
     if (model.headOptics) add(model.headOptics, head, lib.lens);
     group.add(head);
   }
@@ -374,10 +431,10 @@ export function rigEnemy(model: EnemyModel, lib: Library): EnemyRig {
     hip.position.set(...h);
     hip.rotation.order = "YXZ";
     hip.rotation.y = Math.atan2(h[0], h[2] * 1.5);
-    add(model.leg!.upper, hip);
+    add(model.leg!.upper, hip, model.leg!.upperMat ?? lib.prop);
     const knee = new THREE.Object3D();
     knee.position.y = -model.leg!.thigh;
-    add(model.leg!.lower, knee);
+    add(model.leg!.lower, knee, model.leg!.lowerMat ?? lib.prop);
     hip.add(knee);
     group.add(hip);
     return { hip, knee, phase: i === 0 || i === 3 ? 0 : Math.PI };
@@ -386,5 +443,6 @@ export function rigEnemy(model: EnemyModel, lib: Library): EnemyRig {
 }
 
 export function disposeEnemy(m: EnemyModel): void {
+  if (m.sharedGlb) return;
   for (const g of [m.body, m.optics, m.canopy, m.head, m.headOptics, m.leg?.upper, m.leg?.lower]) g?.dispose();
 }

@@ -85,13 +85,33 @@ export class Pilot {
 
   private pose(dt: number): void {
     const { crew, state } = this.game;
-    const { hips, torso, head, legs, arms } = this.rig;
+    const { hips, torso, head, legs, arms, skinned } = this.rig;
     const go = clamp01(this.gait);
     const run = clamp01(this.gait - 1);
     const afloat = crew.mode === "eva" || (crew.mode === "foot" && !crew.grounded) ? 1 : 0;
     const t = state.played;
     const sit = this.seated;
     const m = this.biped;
+
+    // Drive smooth Blender AnimationMixer crossfades + additive head/torso look when SkinnedMesh is mounted!
+    if (skinned) {
+      const clip = sit > 0.5 ? "Seat" : afloat > 0.5 ? "Float" : run > 0.3 ? "Run" : go > 0.16 ? "Walk" : "Idle";
+      const rate = clip === "Run" ? lerp(0.88, 1.32, run) : clip === "Walk" ? lerp(0.72, 1.25, go) : 1;
+      skinned.play(clip, 0.22, rate);
+      skinned.update(dt);
+      const headBone = skinned.bones.get("Head");
+      if (headBone) {
+        headBone.rotation.x += clamp(lerp(crew.mode === "eva" ? 0 : crew.pitch * 0.55, 0, sit) + m.idleLookPitch, -0.55, 0.55);
+        headBone.rotation.y += clamp(m.idleLookYaw * (1 - sit) + (sit ? clamp(crew.yaw, -0.8, 0.8) : 0), -0.85, 0.85);
+      }
+      const chestBone = skinned.bones.get("Chest");
+      if (chestBone && !sit) {
+        chestBone.rotation.x -= crew.crouch * 0.38;
+        chestBone.rotation.z += m.torsoRoll * 0.45 * (1 - afloat);
+      }
+      return;
+    }
+
     let reach = 0;
     legs.forEach((l, i) => {
       const a = this.phase + i * Math.PI;
@@ -132,7 +152,7 @@ export class Pilot {
   /** Where the right hand is, for what it holds. */
   hand(out: THREE.Vector3): THREE.Vector3 {
     this.group.updateMatrixWorld();
-    return this.rig.arms[1]!.elbow.localToWorld(out.set(0, -LIMB.fore, -0.06));
+    return this.rig.handR.getWorldPosition(out);
   }
 
   dispose(): void {

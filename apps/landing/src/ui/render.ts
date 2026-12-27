@@ -25,8 +25,6 @@ import {
   PLATFORM_ALTERNATIVES_NOTE,
   SECURITY_HOOKS,
   SKILL_CATEGORIES,
-  SPEEDUP_POINTS,
-  STARTER_PROMPTS,
   STUDIO_METRICS,
   STUDIO_RULES,
   STUDIO_SKILLS,
@@ -254,7 +252,6 @@ function buildHeader(catalog: SiteCatalog): HTMLElement {
       el(
         "nav",
         { class: "header-nav", "aria-label": "Primary navigation" },
-        el("a", { href: "#guide" }, "Starter Prompts"),
         el("a", { href: "#workflow" }, "Workflow"),
         el("a", { href: "#showcase" }, "Library Showcase"),
         el("a", { href: "#tools" }, "Tool Mashup"),
@@ -491,7 +488,7 @@ function buildHero(catalog: SiteCatalog, videos: VideoController, openToolModal:
         el(
           "div",
           { class: "hero-ctas" },
-          el("a", { class: "btn btn-primary", href: "#guide" }, "See Starter Prompts"),
+          el("a", { class: "btn btn-primary", href: "#workflow" }, "See the 8-Stage Workflow"),
           el("a", { class: "btn btn-secondary", href: "#hero-examples" }, `Try ${games.length} Early Examples`),
         ),
       ),
@@ -511,78 +508,6 @@ function buildHero(catalog: SiteCatalog, videos: VideoController, openToolModal:
         intentCallout,
         featuredToolsRow,
         el("div", { class: "metrics-strip" }, ...stats),
-      ),
-    ),
-  );
-}
-
-function buildSpeedupAndPromptsSection(openToolModal: OpenToolModal): HTMLElement {
-  const speedupCards = SPEEDUP_POINTS.map((item) =>
-    el(
-      "article",
-      { class: "speedup-card" },
-      el("h3", { class: "speedup-title" }, item.title),
-      el(
-        "div",
-        { class: "speedup-row is-before" },
-        el("span", { class: "speedup-tag" }, "Without D20"),
-        el("p", {}, item.withoutD20),
-      ),
-      el(
-        "div",
-        { class: "speedup-row is-after" },
-        el("span", { class: "speedup-tag" }, "With D20"),
-        el("p", {}, item.withD20),
-      ),
-    ),
-  );
-
-  const starterCards = STARTER_PROMPTS.map((sp) =>
-    el(
-      "article",
-      { class: "starter-card" },
-      el(
-        "div",
-        { class: "starter-head" },
-        el(
-          "div",
-          {},
-          el("h4", { class: "starter-title" }, sp.title),
-          el("p", { class: "starter-target" }, sp.target),
-        ),
-        makeCopyButton(sp.prompt, "Copy prompt", "btn-copy btn-copy-sm"),
-      ),
-      el("blockquote", { class: "prompt-quote" }, sp.prompt),
-      el(
-        "div",
-        { class: "tool-pill-row" },
-        ...sp.tools.map((id) => makeToolPill(id, openToolModal, "compact")),
-      ),
-    ),
-  );
-
-  return el(
-    "section",
-    { class: "section section-alt", id: "guide" },
-    el(
-      "div",
-      { class: "container" },
-      el(
-        "div",
-        { class: "section-head" },
-        el("h2", { class: "section-title" }, "How D20 speeds up AI game creation"),
-      ),
-      el("div", { class: "speedup-grid" }, ...speedupCards),
-      el(
-        "div",
-        { class: "sub-block" },
-        el("h3", { class: "sub-heading" }, "Starter prompts to paste into your agent"),
-        el(
-          "p",
-          { class: "sub-desc" },
-          "Once D20 is installed, open your AI coding agent in an empty folder and paste one of these intent prompts. Describe the game idea, player experience, mood, and goals — D20 chooses frameworks, tools, and best practices (via /D20-inception or game-director). Tool pills below are illustrative of stacks D20 may pick; they are not instructions to paste.",
-        ),
-        el("div", { class: "starter-grid" }, ...starterCards),
       ),
     ),
   );
@@ -1238,7 +1163,6 @@ function buildFooter(catalog: SiteCatalog): HTMLElement {
   const guideLinks = el(
     "ul",
     { class: "footer-nav-links" },
-    el("li", {}, el("a", { href: "#guide" }, "Speedups & Starter Prompts")),
     el("li", {}, el("a", { href: "#workflow" }, "Example 8-Stage Workflow")),
     el("li", {}, el("a", { href: "#showcase" }, "3rd-Party Library Showcase")),
     el("li", {}, el("a", { href: "#tools" }, "18 Skills & 44 OSS Tools")),
@@ -1293,7 +1217,6 @@ export function renderLandingPage(root: HTMLElement, catalog: SiteCatalog): void
       "main",
       {},
       buildHero(catalog, videos, toolModal.open),
-      buildSpeedupAndPromptsSection(toolModal.open),
       buildWorkflowSection(toolModal.open),
       buildLibraryShowcaseSection(toolModal.open),
       buildToolMashupSection(toolModal.open),

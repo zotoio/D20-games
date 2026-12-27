@@ -769,107 +769,6 @@ a:hover {
   max-width: 74ch;
 }
 
-/* Speedup Comparison */
-.speedup-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.speedup-card {
-  padding: 20px;
-  border-radius: var(--radius-md);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.speedup-title {
-  margin: 0;
-  font-family: var(--font-sans);
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: var(--ink-primary);
-}
-
-.speedup-row {
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-elevated);
-}
-
-.speedup-row p {
-  margin: 4px 0 0;
-  font-size: 0.86rem;
-  color: var(--ink-secondary);
-}
-
-.speedup-tag {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
-.speedup-row.is-before .speedup-tag {
-  color: var(--accent-coral);
-}
-
-.speedup-row.is-after {
-  border-color: rgba(56, 189, 182, 0.36);
-  background: var(--accent-teal-soft);
-}
-
-.speedup-row.is-after .speedup-tag {
-  color: var(--accent-teal);
-}
-
-.speedup-row.is-after p {
-  color: var(--ink-primary);
-}
-
-/* Starter Prompts */
-.starter-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.starter-card {
-  min-width: 0;
-  padding: 18px;
-  border-radius: var(--radius-md);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.starter-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.starter-title {
-  margin: 0 0 2px;
-  font-family: var(--font-sans);
-  font-size: 1.2rem;
-  font-weight: 700;
-}
-
-.starter-target {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  color: var(--ink-muted);
-}
-
 /* Workflow Primers & 8 Stages */
 .workflow-primers {
   display: grid;
@@ -2470,8 +2369,6 @@ a:hover {
   }
 
   .skills-grid,
-  .speedup-grid,
-  .starter-grid,
   .hooks-grid,
   .install-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2575,8 +2472,6 @@ a:hover {
   }
 
   .workflow-primers,
-  .speedup-grid,
-  .starter-grid,
   .screenshot-strip,
   .stages-grid,
   .skills-grid,

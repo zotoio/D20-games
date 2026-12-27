@@ -1,19 +1,5 @@
 import type { ToolId } from "./tools.ts";
 
-export interface SpeedupPoint {
-  title: string;
-  withoutD20: string;
-  withD20: string;
-}
-
-export interface StarterPrompt {
-  id: string;
-  title: string;
-  target: string;
-  prompt: string;
-  tools: readonly ToolId[];
-}
-
 export interface StudioRule {
   number: string;
   title: string;
@@ -117,57 +103,6 @@ export const HERO_FEATURED_TOOLS: readonly ToolId[] = [
   "ace-step",
   "kokoro",
   "trellis-2",
-];
-
-export const SPEEDUP_POINTS: readonly SpeedupPoint[] = [
-  {
-    title: "Stop fighting library glue",
-    withoutD20: "Hours lost discovering postprocessing/Three.js version clashes, missing disposers, or 24 GB models that won't fit your GPU.",
-    withD20: "Hardware probing, commit-pinned recipes, and PostToolUse audits catch broken pairings the moment an edit lands.",
-  },
-  {
-    title: "Never polish a boring game",
-    withoutD20: "Burning tokens and art generation on detailed 3D scenes before checking whether movement, aiming, or physics feel good.",
-    withD20: "Playable grey boxes checked by bots over 40 random seeds, plus a mandatory human 3-round fun check before any art spend.",
-  },
-  {
-    title: "Keep agent context lean & local-first",
-    withoutD20: "Stuffing massive prompts with every engine rule and paying cloud API fees for basic sound effects, music, or voice lines.",
-    withD20: "Phase-by-phase skill loading plus a 100% free/local stack (jsfxr, Tone.js, Mesh2Motion CC0, ACE-Step 1.5, Kokoro-82M).",
-  },
-];
-
-/**
- * Intent-first starters for new users. Copyable `prompt` text describes the game idea,
- * player experience, mood, and goals — never named libraries or implementation steps.
- * Tool pills are illustrative of stacks D20 may choose; they are not instructions to paste.
- * Historical generation prompts for shipped games live in each game's `d20-game.json` `prompts`.
- */
-export const STARTER_PROMPTS: readonly StarterPrompt[] = [
-  {
-    id: "3d-browser",
-    title: "3D Forest Survival Arena",
-    target: "Tense chase fantasy · Shareable browser play",
-    prompt:
-      "/D20-inception\n\nI want a tense 3D survival arena set in a dense forest where I hunt and am hunted. Mood: humid dusk, low visibility, sudden chases through undergrowth. Goal: last until extraction while rival packs close in. Music should swell when I am spotted and fall nearly silent when I hide.",
-    tools: ["three", "ez-tree", "rapier", "yuka", "three-quarks", "tone", "jsfxr"],
-  },
-  {
-    id: "2d-dungeon",
-    title: "2D Pixel Dungeon & Voices",
-    target: "Story-forward crawl · Phone or browser",
-    prompt:
-      "/D20-inception\n\nI want a 2D pixel-art dungeon crawl where talking to NPCs matters as much as fighting. Mood: torchlit stone halls, dry humour, growing dread the deeper I go. Goal: clear a seeded dungeon, rescue a trapped companion, and escape with the loot. Characters should feel spoken and expressive, and friends should be able to play on a phone or in the browser.",
-    tools: ["phaser", "tiled", "rigby2d", "kokoro", "pixelorama", "capacitor"],
-  },
-  {
-    id: "coop-desktop",
-    title: "Online Co-op Party Nights",
-    target: "Friends together · Desktop install",
-    prompt:
-      "/D20-inception\n\nI want online co-op for a small party game my friends can install on PC or Mac. Mood: chaotic, readable, short rounds with big laughs. Goal: finish a local-feeling campaign together without one player soft-locking the others, then package a desktop build ready for an itch.io dry-run.",
-    tools: ["colyseus", "tauri", "playwright", "butler"],
-  },
 ];
 
 export const WORKFLOW_PRIMERS: readonly WorkflowPrimer[] = [

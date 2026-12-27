@@ -10,7 +10,7 @@ D20's job is to convert **intent** into frameworks, tools, and best practices. W
 
 | Kind | Field | Audience | Mutable? |
 | --- | --- | --- | --- |
-| **Starter** | `starterPrompts` in `games/<slug>/d20-game.json`, plus `STARTER_PROMPTS` on the main guide | New users pasting into an agent | Yes — keep intent-first |
+| **Starter** | `starterPrompts` in `games/<slug>/d20-game.json` | New users pasting into an agent | Yes — keep intent-first |
 | **Historical** | `prompts` in `games/<slug>/d20-game.json` (also mirrored in README) | Archive of what actually built each shipped example | No — preserve verbatim / approved briefs |
 
 Main guide game cards render both: starters first (“in this vein”), then historical (“that built this example”).

@@ -139,9 +139,11 @@ export async function createMultiHostServer(options: MultiHostServerOptions): Pr
     }
 
     let pathname = "/";
+    let search = "";
     try {
       const parsed = new URL(req.url ?? "/", "http://localhost");
       pathname = parsed.pathname;
+      search = parsed.search;
     } catch {
       res.writeHead(400, { "content-type": "text/plain; charset=utf-8" });
       res.end("Bad Request");
@@ -225,6 +227,17 @@ export async function createMultiHostServer(options: MultiHostServerOptions): Pr
       });
       if (method === "HEAD") res.end();
       else res.end(body);
+      return;
+    }
+
+    if (pathname === "/play") {
+      res.writeHead(301, {
+        location: `/play/${search}`,
+        "cache-control": "no-cache",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer",
+      });
+      res.end();
       return;
     }
 

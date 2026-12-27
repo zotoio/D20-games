@@ -28,6 +28,14 @@
     { "keys": "C / R / M", "action": "Cycle camera, reset to road, mute audio" },
     { "keys": "L / Esc", "action": "Open Effects Lab / pause menu" }
   ],
+  "starterPrompts": [
+    {
+      "id": "prism-vein",
+      "title": "Psychedelic hover racing",
+      "target": "Anti-gravity racer · browser",
+      "prompt": "/D20-inception\n\nI want a psychedelic anti-gravity racer where the road, the camera, and the music all answer to how I drive. Mood: saturated colour, pulsing beat, controlled sensory overload. Goal: beat AI rivals across seeded circuits, charge a groove meter into a bass drop, and tear open surreal rifts when I overdrive."
+    }
+  ],
   "prompts": [
     {
       "label": "Initial prompt",

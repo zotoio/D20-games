@@ -19,6 +19,7 @@
   "controls": [
     { "keys": "W A S D / Arrows", "action": "Move" }
   ],
+  "starterPrompts": [],
   "prompts": [],
   "videos": [],
   "screenshots": []

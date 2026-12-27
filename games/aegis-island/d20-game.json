@@ -30,6 +30,14 @@
     { "keys": "I / M / B", "action": "Inventory, tactical map, wildlife field guide" },
     { "keys": "Esc or P", "action": "Pause, settings, save & export" }
   ],
+  "starterPrompts": [
+    {
+      "id": "aegis-vein",
+      "title": "Occupied island uprising",
+      "target": "Open-world sci-fi FPS · browser",
+      "prompt": "/D20-inception\n\nI want an open-world sci-fi FPS on a volcanic island taken over by an AI. Mood: humid coasts, a neon-lit city under occupation, rainforest canopy, and a lava-lit crater. Goal: cut the island's control relays, silence the AI, and escape — with vehicles, inventory, a map, save/resume, and optional multiplayer chaos."
+    }
+  ],
   "prompts": [
     {
       "label": "Initial prompt",

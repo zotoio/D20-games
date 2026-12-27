@@ -1889,6 +1889,20 @@ a:hover {
   color: var(--accent-gold);
 }
 
+.prompt-kind.is-starter {
+  border-color: var(--accent-teal);
+  background: var(--accent-teal-soft);
+  color: var(--accent-teal);
+}
+
+.prompt-card.is-starter {
+  border-color: color-mix(in srgb, var(--accent-teal) 35%, transparent);
+}
+
+.prompt-card.is-historical .prompt-quote {
+  opacity: 0.92;
+}
+
 .prompt-model {
   font-family: var(--font-mono);
   font-size: 0.72rem;

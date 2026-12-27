@@ -137,29 +137,35 @@ export const SPEEDUP_POINTS: readonly SpeedupPoint[] = [
   },
 ];
 
+/**
+ * Intent-first starters for new users. Copyable `prompt` text describes the game idea,
+ * player experience, mood, and goals — never named libraries or implementation steps.
+ * Tool pills are illustrative of stacks D20 may choose; they are not instructions to paste.
+ * Historical generation prompts for shipped games live in each game's `d20-game.json` `prompts`.
+ */
 export const STARTER_PROMPTS: readonly StarterPrompt[] = [
   {
     id: "3d-browser",
-    title: "3D Browser World",
-    target: "Shareable web URL · No GPU required",
+    title: "3D Forest Survival Arena",
+    target: "Tense chase fantasy · Shareable browser play",
     prompt:
-      "Make a 3D forest survival arena with Three.js, EZ-Tree foliage, Rapier physics, Yuka enemies that patrol and chase me, three.quarks fireballs, Tone.js adaptive music, jsfxr SFX, and a GPU-rendered intro video.",
+      "/D20-inception\n\nI want a tense 3D survival arena set in a dense forest where I hunt and am hunted. Mood: humid dusk, low visibility, sudden chases through undergrowth. Goal: last until extraction while rival packs close in. Music should swell when I am spotted and fall nearly silent when I hide.",
     tools: ["three", "ez-tree", "rapier", "yuka", "three-quarks", "tone", "jsfxr"],
   },
   {
     id: "2d-dungeon",
-    title: "2D Pixel Dungeon & Voice",
-    target: "Web + Mobile · Local voice & lip-sync",
+    title: "2D Pixel Dungeon & Voices",
+    target: "Story-forward crawl · Phone or browser",
     prompt:
-      "Build a 2D pixel-art dungeon crawler in Phaser 4 using Tiled maps, Rigby2D lip-synced NPCs voiced with Kokoro-82M, and Pixelorama spritesheets, packaged for iOS/Android with Capacitor.",
+      "/D20-inception\n\nI want a 2D pixel-art dungeon crawl where talking to NPCs matters as much as fighting. Mood: torchlit stone halls, dry humour, growing dread the deeper I go. Goal: clear a seeded dungeon, rescue a trapped companion, and escape with the loot. Characters should feel spoken and expressive, and friends should be able to play on a phone or in the browser.",
     tools: ["phaser", "tiled", "rigby2d", "kokoro", "pixelorama", "capacitor"],
   },
   {
     id: "coop-desktop",
-    title: "Online Co-op & Desktop Release",
-    target: "Multiplayer + PC/Mac + itch.io dry-run",
+    title: "Online Co-op Party Nights",
+    target: "Friends together · Desktop install",
     prompt:
-      "Add Colyseus 0.18 online co-op with authoritative rooms, package for PC/Mac with Tauri 2, run Playwright playtest rounds, and prepare an itch.io butler dry-run.",
+      "/D20-inception\n\nI want online co-op for a small party game my friends can install on PC or Mac. Mood: chaotic, readable, short rounds with big laughs. Goal: finish a local-feeling campaign together without one player soft-locking the others, then package a desktop build ready for an itch.io dry-run.",
     tools: ["colyseus", "tauri", "playwright", "butler"],
   },
 ];

@@ -56,6 +56,8 @@ git sparse-checkout set --no-cone "/*" "!/games/*/videos/" "!/games/*/media/" &&
 
 ## The prompts that made them
 
+Historical generation records for the shipped examples (verbatim or approved briefs). **Starter prompts** offered to new users on the website are separate intent-first copy — see [docs/STARTER-PROMPTS.md](docs/STARTER-PROMPTS.md). Do not replace these archival prompts with marketing starters.
+
 ### Isle of Aegis
 
 **Initial prompt** (2026-12-24, built with `claude-opus-5-6`, `high`):

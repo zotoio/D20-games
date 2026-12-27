@@ -4,9 +4,9 @@ import { contrastRatio } from "@demos/core";
 import type { SiteCatalog } from "@demos/hosting/browser";
 import { describe, expect, it } from "vitest";
 import { PALETTE_BY_VAR, PALETTE_TOKENS, gameAccentColors } from "../src/content/palette.ts";
+import { SHOWCASE_CATEGORIES, SHOWCASE_SCREENS } from "../src/content/showcase.ts";
 import {
   EIGHT_STAGES,
-  GUIDE_STEPS,
   HARDWARE_INTENT_CALLOUT,
   HERO_FEATURED_TOOLS,
   LOCAL_GPU_TOOLS,
@@ -55,8 +55,7 @@ describe("Munsell landing palette", () => {
 });
 
 describe("D20 Open Game Studio v1.1.0 guide & tool tables", () => {
-  it("documents the guide steps, speedup points, starter prompts, 8 stages, 18 skills, 5 rules, and 3 hooks", () => {
-    expect(GUIDE_STEPS).toHaveLength(4);
+  it("documents the speedup points, starter prompts, 8 stages, 18 skills, 5 rules, and 3 hooks", () => {
     expect(SPEEDUP_POINTS).toHaveLength(3);
     expect(STARTER_PROMPTS).toHaveLength(3);
     expect(WORKFLOW_PRIMERS).toHaveLength(2);
@@ -89,16 +88,54 @@ describe("D20 Open Game Studio v1.1.0 guide & tool tables", () => {
     const referencedIds = [
       ...HERO_FEATURED_TOOLS,
       ...HARDWARE_INTENT_CALLOUT.tools,
-      ...GUIDE_STEPS.flatMap((s) => s.tools ?? []),
       ...STARTER_PROMPTS.flatMap((p) => p.tools),
       ...WORKFLOW_PRIMERS.flatMap((p) => p.tools ?? []),
       ...EIGHT_STAGES.flatMap((s) => s.tools),
+      ...SHOWCASE_SCREENS.flatMap((s) => s.annotations.map((a) => a.toolId)),
       ...STUDIO_SKILLS.flatMap((s) => s.tools),
       ...LOCAL_GPU_TOOLS,
     ];
     for (const id of referencedIds) {
       expect(TOOL_CATALOG[id], `Missing tool catalog entry for ${id}`).toBeDefined();
     }
+  });
+
+  it("verifies every 3rd-party library showcase screen has bundled webp media, valid coordinates, and honest provenance", async () => {
+    expect(SHOWCASE_SCREENS.length).toBeGreaterThanOrEqual(7);
+    const categoryIds = new Set(SHOWCASE_CATEGORIES.map((c) => c.id));
+    const publicDir = path.resolve(import.meta.dirname, "../public");
+
+    let realCount = 0;
+    let conceptCount = 0;
+    for (const screen of SHOWCASE_SCREENS) {
+      expect(categoryIds.has(screen.category), `Unknown category ${screen.category}`).toBe(true);
+      expect(screen.imageSrc).toMatch(/^\.\/showcase\/[a-z0-9-]+\.webp$/);
+      expect(screen.sourceNote.trim().length, screen.id).toBeGreaterThan(30);
+      expect(screen.annotations.length, screen.id).toBeGreaterThanOrEqual(3);
+
+      if (screen.sourceKind === "real-capture") {
+        realCount++;
+        expect(screen.sourceBadge.toLowerCase()).toContain("real");
+      } else {
+        conceptCount++;
+        expect(screen.sourceBadge.toLowerCase()).toContain("illustrative");
+        expect(screen.sourceNote.toLowerCase()).toContain("not");
+      }
+
+      const filePath = path.join(publicDir, screen.imageSrc.slice(2));
+      const buf = await readFile(filePath);
+      expect(buf.byteLength, `Empty image ${screen.imageSrc}`).toBeGreaterThan(10_000);
+
+      for (const ann of screen.annotations) {
+        expect(TOOL_CATALOG[ann.toolId], `Missing showcase tool ${ann.toolId}`).toBeDefined();
+        expect(ann.x).toBeGreaterThanOrEqual(5);
+        expect(ann.x).toBeLessThanOrEqual(95);
+        expect(ann.y).toBeGreaterThanOrEqual(5);
+        expect(ann.y).toBeLessThanOrEqual(95);
+      }
+    }
+    expect(realCount).toBeGreaterThanOrEqual(2);
+    expect(conceptCount).toBeGreaterThanOrEqual(4);
   });
 });
 
@@ -644,10 +681,20 @@ describe("clickable tool pills and accessible tool modal", () => {
       expect(findAll(root, (n) => n.classList.contains("subdomain-chip"))).toHaveLength(0);
       expect(findAll(root, (n) => n.classList.contains("hero-stage-host"))).toHaveLength(0);
 
-      // Verify guide starts with the simple hook, workflow primers include Zoto Spec System link & token-burn guidance,
+      // Verify 4-step guide section is removed while speedup points & starter prompts remain,
+      // workflow primers include Zoto Spec System link & token-burn guidance,
       // and all 8 stage cards include "why" + "context thread" blocks
-      const guideTitles = findAll(root, (n) => n.classList.contains("guide-step-title"));
-      expect(guideTitles[0]!.children.some((c) => typeof c === "string" && c.toLowerCase().includes("simple hook"))).toBe(true);
+      expect(findAll(root, (n) => n.classList.contains("guide-steps-grid"))).toHaveLength(0);
+      expect(findAll(root, (n) => n.classList.contains("guide-step-card"))).toHaveLength(0);
+      expect(findAll(root, (n) => n.classList.contains("speedup-card"))).toHaveLength(3);
+      expect(findAll(root, (n) => n.classList.contains("starter-card"))).toHaveLength(3);
+
+      const sectionIds = new Set(findAll(root, (n) => n.getAttribute("id") !== null).map((n) => n.getAttribute("id")!));
+      const hashLinks = findAll(root, (n) => n.tagName === "A" && n.href.startsWith("#"));
+      expect(hashLinks.length).toBeGreaterThan(0);
+      for (const link of hashLinks) {
+        expect(sectionIds.has(link.href.slice(1)), `Broken anchor link: ${link.href}`).toBe(true);
+      }
 
       const primerLinks = findAll(root, (n) => n.classList.contains("workflow-primer-link"));
       expect(primerLinks).toHaveLength(1);
@@ -686,6 +733,31 @@ describe("clickable tool pills and accessible tool modal", () => {
       expect(intentText).toContain("hands dirty");
       expect(intentText).toContain("LLM inference");
       expect(findAll(intentBody, (n) => n.classList.contains("intent-example-stack"))).toHaveLength(3);
+
+      const heroLead = findAll(root, (n) => n.classList.contains("hero-lead"))[0]!;
+      expect(collectText(heroLead)).toContain(
+        "and maybe contribute back to open source, but also kinda want a sugar hit to get started 🎆 This guide shows how to speed up going from a simple hook to a playable build.",
+      );
+
+      // Verify 3rd-party library showcase section renders all categories, filters cleanly, and opens tool modal from pins
+      const showcaseSection = findAll(root, (n) => n.getAttribute("id") === "showcase")[0]!;
+      expect(findAll(showcaseSection, (n) => n.classList.contains("showcase-card"))).toHaveLength(
+        SHOWCASE_SCREENS.length,
+      );
+      const showcasePins = findAll(showcaseSection, (n) => n.classList.contains("showcase-pin"));
+      expect(showcasePins.length).toBeGreaterThanOrEqual(30);
+      const ezTreePin = showcasePins.find((p) => p.dataset.toolId === "ez-tree")!;
+      ezTreePin.dispatch("click");
+      expect(modal.hidden).toBe(false);
+      expect(titleEl.textContent).toBe("EZ-Tree");
+      expect(fakeWin.dispatchKeydown("Escape", false)).toBe(true);
+      expect(modal.hidden).toBe(true);
+
+      const engines2dFilter = findAll(showcaseSection, (n) => n.classList.contains("filter-btn")).find(
+        (b) => b.dataset.category === "engines-2d",
+      )!;
+      engines2dFilter.dispatch("click");
+      expect(findAll(showcaseSection, (n) => n.classList.contains("showcase-card"))).toHaveLength(1);
     } finally {
       Object.defineProperty(globalThis, "document", { value: prevDocument, configurable: true });
       Object.defineProperty(globalThis, "window", { value: prevWindow, configurable: true });

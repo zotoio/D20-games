@@ -7,6 +7,7 @@ import { PALETTE_BY_VAR, PALETTE_TOKENS, gameAccentColors } from "../src/content
 import {
   EIGHT_STAGES,
   GUIDE_STEPS,
+  HARDWARE_INTENT_CALLOUT,
   HERO_FEATURED_TOOLS,
   LOCAL_GPU_TOOLS,
   SECURITY_HOOKS,
@@ -87,6 +88,7 @@ describe("D20 Open Game Studio v1.1.0 guide & tool tables", () => {
 
     const referencedIds = [
       ...HERO_FEATURED_TOOLS,
+      ...HARDWARE_INTENT_CALLOUT.tools,
       ...GUIDE_STEPS.flatMap((s) => s.tools ?? []),
       ...STARTER_PROMPTS.flatMap((p) => p.tools),
       ...WORKFLOW_PRIMERS.flatMap((p) => p.tools ?? []),
@@ -666,6 +668,20 @@ describe("clickable tool pills and accessible tool modal", () => {
       expect(modal.hidden).toBe(false);
       expect(titleEl.textContent).toBe("Zoto Spec System");
       expect(primaryLink.href).toBe("https://zotoio.github.io/zoto-agents/spec-system/index.html");
+
+      // Verify expandable hardware & hands-on intent callout near the top of the page
+      const intentCallouts = findAll(root, (n) => n.classList.contains("intent-callout"));
+      expect(intentCallouts).toHaveLength(1);
+      expect(intentCallouts[0]!.tagName).toBe("DETAILS");
+      const intentBody = findAll(intentCallouts[0]!, (n) => n.classList.contains("intent-callout-body"))[0]!;
+      const intentText = intentBody.children
+        .flatMap((c) => (typeof c === "string" ? [c] : c.children.filter((x): x is string => typeof x === "string")))
+        .join(" ");
+      expect(intentText).toContain("NVIDIA");
+      expect(intentText).toContain("Linux");
+      expect(intentText).toContain("ComfyUI");
+      expect(intentText).toContain("hands dirty");
+      expect(intentText).toContain("LLM inference");
     } finally {
       Object.defineProperty(globalThis, "document", { value: prevDocument, configurable: true });
       Object.defineProperty(globalThis, "window", { value: prevWindow, configurable: true });

@@ -10,6 +10,7 @@ import {
   CLIENT_ECOSYSTEM,
   EIGHT_STAGES,
   GUIDE_STEPS,
+  HARDWARE_INTENT_CALLOUT,
   HERO_FEATURED_TOOLS,
   INSTALL_SNIPPETS,
   LOCAL_GPU_TOOLS,
@@ -413,6 +414,28 @@ function buildHero(catalog: SiteCatalog, videos: VideoController, openToolModal:
     ),
   );
 
+  const intentCallout = el(
+    "details",
+    { class: "intent-callout" },
+    el(
+      "summary",
+      { class: "intent-callout-summary" },
+      el("span", { class: "intent-callout-badge" }, HARDWARE_INTENT_CALLOUT.badge),
+      el("span", { class: "intent-callout-title" }, HARDWARE_INTENT_CALLOUT.summary),
+      el("span", { class: "intent-callout-chevron", "aria-hidden": "true" }, "▾"),
+    ),
+    el(
+      "div",
+      { class: "intent-callout-body" },
+      ...HARDWARE_INTENT_CALLOUT.paragraphs.map((text) => el("p", {}, text)),
+      el(
+        "div",
+        { class: "tool-pill-row intent-callout-tools" },
+        ...HARDWARE_INTENT_CALLOUT.tools.map((id) => makeToolPill(id, openToolModal, "compact")),
+      ),
+    ),
+  );
+
   return el(
     "section",
     { class: "hero", id: "top" },
@@ -425,13 +448,13 @@ function buildHero(catalog: SiteCatalog, videos: VideoController, openToolModal:
         el(
           "p",
           { class: "eyebrow" },
-          `AI GAME CREATION GUIDE · EXPERIMENTAL OSS MASHUP · D20 v${catalog.pluginVersion}`,
+          `HANDS-ON AI GAME-DEV GUIDE · EXPERIMENTAL OSS MASHUP · D20 v${catalog.pluginVersion}`,
         ),
-        el("h1", { class: "hero-title" }, "A practical guide to creating games with AI — faster."),
+        el("h1", { class: "hero-title" }, "Get your hands dirty building games with AI & open-source tools."),
         el(
           "p",
           { class: "hero-lead" },
-          "Building a real game with an AI coding agent gets slow when you spend hours wiring engines, guessing compatible packages, or generating art for an untested loop. D20 (zotoio/D20) is an experimental mashup of 44 open-source and free tools packaged into 18 vendor-neutral skills that walk your agent from a one-sentence pitch to a playable build.",
+          "D20 (zotoio/D20) is an experimental mashup of 44 open-source and free tools packaged into 18 vendor-neutral skills — built for tinkerers who want to break things on their own hardware, experiment with LLM inference approaches and AI library combinations, and maybe contribute back to open source. This guide shows how to speed up going from a simple hook to a playable build.",
         ),
         el(
           "div",
@@ -439,6 +462,7 @@ function buildHero(catalog: SiteCatalog, videos: VideoController, openToolModal:
           el("a", { class: "btn btn-primary", href: "#guide" }, "Read the 4-Step Guide"),
           el("a", { class: "btn btn-secondary", href: "#examples" }, `Try ${games.length} Early Examples`),
         ),
+        intentCallout,
         featuredToolsRow,
         el("div", { class: "metrics-strip" }, ...stats),
       ),
@@ -1193,7 +1217,7 @@ function buildFooter(catalog: SiteCatalog): HTMLElement {
         el(
           "p",
           { class: "footer-note" },
-          `An experimental mashup of open-source and free game-dev tools powered by zotoio/D20 v${catalog.pluginVersion}. Zero external trackers, self-hosted fonts, and strict client-side schema validation.`,
+          `An experimental, hands-on mashup of open-source and free game-dev tools powered by zotoio/D20 v${catalog.pluginVersion} — built for tinkering on your own hardware, testing LLM inference and AI library combos, and contributing back to OSS.`,
         ),
         el("ul", { class: "footer-games" }, ...exampleLinks),
       ),

@@ -94,6 +94,17 @@ export const PLATFORM_ALTERNATIVES_NOTE = {
   body: "Some tools in the wider ecosystem are entire platforms offering low-code, no-code, or built-in hosting. Depending on how technical you are and how deep you want to dive in and learn, an all-in-one platform may end up faster or cheaper than wiring open-source libraries together yourself.",
 } as const;
 
+export const HARDWARE_INTENT_CALLOUT = {
+  badge: "HARDWARE & INTENT",
+  summary: "Who D20 is for: NVIDIA / Linux hardware, ComfyUI & getting your hands dirty",
+  paragraphs: [
+    "To run the full local AI asset, 3D, voice, and music pipelines, you really need access to a machine with a high-end NVIDIA card — ideally on Linux — or a hosted equivalent (for example via ComfyUI).",
+    "If you just want point-and-click game creation, you might be better off with ComfyUI or an all-in-one platform.",
+    "D20 is for people who want to get their hands dirty and break things — using your own hardware, trying different LLM inference approaches and AI library combinations, and perhaps contributing back to open-source libraries.",
+  ],
+  tools: ["comfyui", "d20-plugin"] as readonly ToolId[],
+} as const;
+
 export const HERO_FEATURED_TOOLS: readonly ToolId[] = [
   "three",
   "phaser",

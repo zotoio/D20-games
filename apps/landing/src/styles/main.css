@@ -451,6 +451,34 @@ a:hover {
   padding-top: 12px;
 }
 
+.intent-callout-examples {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.intent-callout-examples li {
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+.intent-callout-examples strong {
+  color: var(--ink-primary);
+}
+
+.intent-example-stack {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--accent-teal);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+}
+
 .intent-callout-tools {
   padding-top: 2px;
 }

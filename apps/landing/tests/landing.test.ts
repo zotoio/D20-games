@@ -674,14 +674,18 @@ describe("clickable tool pills and accessible tool modal", () => {
       expect(intentCallouts).toHaveLength(1);
       expect(intentCallouts[0]!.tagName).toBe("DETAILS");
       const intentBody = findAll(intentCallouts[0]!, (n) => n.classList.contains("intent-callout-body"))[0]!;
-      const intentText = intentBody.children
-        .flatMap((c) => (typeof c === "string" ? [c] : c.children.filter((x): x is string => typeof x === "string")))
-        .join(" ");
+      const collectText = (node: FakeElement): string =>
+        node.children.map((c) => (typeof c === "string" ? c : collectText(c))).join(" ");
+      const intentText = collectText(intentBody);
       expect(intentText).toContain("NVIDIA");
       expect(intentText).toContain("Linux");
       expect(intentText).toContain("ComfyUI");
+      expect(intentText).toContain("simpler");
+      expect(intentText).toContain("Phaser 4 + Tiled + Pixelorama + jsfxr");
+      expect(intentText).toContain("Godot 4 + Material Maker + Mesh2Motion");
       expect(intentText).toContain("hands dirty");
       expect(intentText).toContain("LLM inference");
+      expect(findAll(intentBody, (n) => n.classList.contains("intent-example-stack"))).toHaveLength(3);
     } finally {
       Object.defineProperty(globalThis, "document", { value: prevDocument, configurable: true });
       Object.defineProperty(globalThis, "window", { value: prevWindow, configurable: true });

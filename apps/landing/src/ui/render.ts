@@ -427,7 +427,22 @@ function buildHero(catalog: SiteCatalog, videos: VideoController, openToolModal:
     el(
       "div",
       { class: "intent-callout-body" },
-      ...HARDWARE_INTENT_CALLOUT.paragraphs.map((text) => el("p", {}, text)),
+      el("p", {}, HARDWARE_INTENT_CALLOUT.intro),
+      el("p", {}, HARDWARE_INTENT_CALLOUT.simplerIntro),
+      el(
+        "ul",
+        { class: "intent-callout-examples" },
+        ...HARDWARE_INTENT_CALLOUT.simplerExamples.map((ex) =>
+          el(
+            "li",
+            {},
+            el("strong", {}, `${ex.label}: `),
+            el("code", { class: "intent-example-stack" }, ex.stack),
+            ` — ${ex.detail}`,
+          ),
+        ),
+      ),
+      el("p", {}, HARDWARE_INTENT_CALLOUT.outro),
       el(
         "div",
         { class: "tool-pill-row intent-callout-tools" },

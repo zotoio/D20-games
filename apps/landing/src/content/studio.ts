@@ -86,31 +86,26 @@ export const PLATFORM_ALTERNATIVES_NOTE = {
 
 export const HARDWARE_INTENT_CALLOUT = {
   badge: "HARDWARE & INTENT",
-  summary: "Who D20 is for: NVIDIA / Linux hardware, simpler OSS combos & getting your hands dirty",
+  summary: "DIY game-making — start with the machine you have",
   intro:
-    "To run the full local AI asset, 3D, voice, and music pipelines, you really need access to a machine with a high-end NVIDIA card — ideally on Linux — or a hosted equivalent (for example via ComfyUI).",
-  simplerIntro:
-    "If you want a simpler way to create a game, you might be better off with ComfyUI or open-source toolchains in other, perhaps simpler, combinations — for example:",
-  simplerExamples: [
+    "Local NVIDIA hardware and Linux are not required. Make games your own way: start with the computer and tools you already have, then choose, adapt, and build the setup that fits your idea.",
+  diyIntro: "Heavier local AI pipelines are optional. When you opt into them, technical docs may assume a capable NVIDIA GPU (often on Linux) is available.",
+  diyPoints: [
     {
-      label: "2D browser game (no GPU)",
-      stack: "Phaser 4 + Tiled + Pixelorama + jsfxr",
-      detail: "paint tilemaps, sprites, and retro synth SFX visually and ship straight to the browser.",
+      label: "Start where you are",
+      detail: "Use the machine in front of you. Grow into heavier local pipelines only if you want them.",
     },
     {
-      label: "Visual 2D/3D engine",
-      stack: "Godot 4 + Material Maker + Mesh2Motion",
-      detail: "use Godot's built-in scene editor with procedural materials and CC0 animations instead of a multi-model AI stack.",
+      label: "Choose and adapt",
+      detail: "Pick open pieces that match your goal, mood, and constraints — then reshape them to fit.",
     },
     {
-      label: "Node-graph AI assets",
-      stack: "ComfyUI + Three.js (or Godot 4)",
-      detail: "generate sprites, textures, or 3D meshes in ComfyUI's visual workflow graph and drop them straight into one engine.",
+      label: "Build your own setup",
+      detail: "Wire a stack that serves the player experience you care about, not a fixed shopping list.",
     },
   ],
   outro:
-    "D20 is for people who want to get their hands dirty and break things — using your own hardware, trying different LLM inference approaches and AI library combinations, and perhaps contributing back to open-source libraries.",
-  tools: ["comfyui", "phaser", "godot", "tiled", "pixelorama", "d20-plugin"] as readonly ToolId[],
+    "D20 is for people who want to get their hands dirty — DIY from intent to a playable build, experimenting on whatever setup they choose, and maybe contributing back to open source.",
 } as const;
 
 export const HERO_FEATURED_TOOLS: readonly ToolId[] = [

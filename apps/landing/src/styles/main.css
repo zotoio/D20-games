@@ -469,20 +469,6 @@ a:hover {
   color: var(--ink-primary);
 }
 
-.intent-example-stack {
-  padding: 1px 6px;
-  border-radius: 5px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
-  color: var(--accent-teal);
-  font-family: var(--font-mono);
-  font-size: 0.76rem;
-}
-
-.intent-callout-tools {
-  padding-top: 2px;
-}
-
 .hero-tools {
   margin-bottom: 26px;
   padding: 14px 16px;

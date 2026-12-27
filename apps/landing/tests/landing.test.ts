@@ -7,7 +7,6 @@ import { PALETTE_BY_VAR, PALETTE_TOKENS, gameAccentColors } from "../src/content
 import { SHOWCASE_CATEGORIES, SHOWCASE_SCREENS } from "../src/content/showcase.ts";
 import {
   EIGHT_STAGES,
-  HARDWARE_INTENT_CALLOUT,
   HERO_FEATURED_TOOLS,
   LOCAL_GPU_TOOLS,
   SECURITY_HOOKS,
@@ -97,7 +96,6 @@ describe("D20 Open Game Studio v1.1.0 guide & tool tables", () => {
 
     const referencedIds = [
       ...HERO_FEATURED_TOOLS,
-      ...HARDWARE_INTENT_CALLOUT.tools,
       ...STARTER_PROMPTS.flatMap((p) => p.tools),
       ...WORKFLOW_PRIMERS.flatMap((p) => p.tools ?? []),
       ...EIGHT_STAGES.flatMap((s) => s.tools),
@@ -753,15 +751,17 @@ describe("clickable tool pills and accessible tool modal", () => {
       const collectText = (node: FakeElement): string =>
         node.children.map((c) => (typeof c === "string" ? c : collectText(c))).join(" ");
       const intentText = collectText(intentBody);
+      expect(intentText).toContain("not required");
+      expect(intentText).toContain("optional");
       expect(intentText).toContain("NVIDIA");
       expect(intentText).toContain("Linux");
-      expect(intentText).toContain("ComfyUI");
-      expect(intentText).toContain("simpler");
-      expect(intentText).toContain("Phaser 4 + Tiled + Pixelorama + jsfxr");
-      expect(intentText).toContain("Godot 4 + Material Maker + Mesh2Motion");
-      expect(intentText).toContain("hands dirty");
-      expect(intentText).toContain("LLM inference");
-      expect(findAll(intentBody, (n) => n.classList.contains("intent-example-stack"))).toHaveLength(3);
+      expect(intentText).toContain("own way");
+      expect(intentText).toContain("already have");
+      expect(intentText).toContain("DIY");
+      expect(intentText).not.toMatch(/ComfyUI/i);
+      expect(intentText).not.toMatch(/hosted equivalent/i);
+      expect(intentText).not.toMatch(/you really need access/i);
+      expect(findAll(intentBody, (n) => n.tagName === "LI")).toHaveLength(3);
 
       const heroLead = findAll(root, (n) => n.classList.contains("hero-lead"))[0]!;
       expect(collectText(heroLead)).toContain(

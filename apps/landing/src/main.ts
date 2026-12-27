@@ -23,6 +23,10 @@ async function boot(): Promise<void> {
     const raw: unknown = await response.json();
     const catalog = SiteCatalogSchema.parse(raw);
     renderLandingPage(root, catalog);
+    if (window.location.hash.length > 1) {
+      const target = document.getElementById(window.location.hash.slice(1));
+      target?.scrollIntoView();
+    }
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
     root.replaceChildren(

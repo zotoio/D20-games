@@ -4,19 +4,29 @@ import {
   type SiteCatalog,
   gamePlayUrl,
 } from "@demos/hosting/browser";
-import { COLOPHON_SWATCHES, gameAccentColors } from "../content/palette.ts";
+import { gameAccentColors } from "../content/palette.ts";
 import {
+  AAA_PROMPT_FOOTNOTE,
   CLIENT_ECOSYSTEM,
   EIGHT_STAGES,
+  GUIDE_STEPS,
+  HERO_FEATURED_TOOLS,
   INSTALL_SNIPPETS,
+  LOCAL_GPU_TOOLS,
+  PLATFORM_ALTERNATIVES_NOTE,
   SECURITY_HOOKS,
   SKILL_CATEGORIES,
+  SPEEDUP_POINTS,
+  STARTER_PROMPTS,
   STUDIO_METRICS,
   STUDIO_RULES,
   STUDIO_SKILLS,
+  WORKFLOW_PRIMERS,
   type SkillCategory,
 } from "../content/studio.ts";
+import type { ToolInfo } from "../content/tools.ts";
 import { el, makeCopyButton, svgEl } from "./dom.ts";
+import { createToolModal, makeToolPill } from "./tool-modal.ts";
 
 interface LightboxState {
   shots: readonly PublicScreenshot[];
@@ -28,6 +38,8 @@ interface VideoController {
   register: (video: HTMLVideoElement) => void;
   pauseOthers: (active: HTMLVideoElement) => void;
 }
+
+type OpenToolModal = (tool: ToolInfo, trigger?: HTMLElement | null) => void;
 
 function buildPlayIcon(): SVGSVGElement {
   return svgEl(
@@ -117,9 +129,10 @@ function playHref(slug: string, baseDomain: string): string {
 
 function createLightbox(): {
   element: HTMLElement;
-  open: (shots: readonly PublicScreenshot[], index: number, gameTitle: string) => void;
+  open: (shots: readonly PublicScreenshot[], index: number, gameTitle: string, trigger?: HTMLElement | null) => void;
 } {
   let state: LightboxState | null = null;
+  let lastTrigger: HTMLElement | null = null;
   const img = el("img", { class: "lightbox-img", alt: "" });
   const titleEl = el("span", { class: "lightbox-game" });
   const counterEl = el("span", { class: "lightbox-counter" });
@@ -155,6 +168,9 @@ function createLightbox(): {
     state = null;
     dialog.hidden = true;
     document.body.classList.remove("no-scroll");
+    const target = lastTrigger;
+    lastTrigger = null;
+    if (target && typeof target.focus === "function") target.focus();
   };
 
   const step = (delta: number): void => {
@@ -178,8 +194,9 @@ function createLightbox(): {
 
   return {
     element: dialog,
-    open(shots, index, gameTitle) {
+    open(shots, index, gameTitle, trigger) {
       state = { shots, index, gameTitle };
+      lastTrigger = trigger ?? null;
       sync();
       dialog.hidden = false;
       document.body.classList.add("no-scroll");
@@ -215,24 +232,25 @@ function buildHeader(catalog: SiteCatalog): HTMLElement {
         el(
           "span",
           { class: "brand-text" },
-          el("span", { class: "brand-title" }, "D20 STUDIO"),
-          el("span", { class: "brand-sub" }, `Open Game Studio · v${catalog.pluginVersion}`),
+          el("span", { class: "brand-title" }, "D20 GUIDE"),
+          el("span", { class: "brand-sub" }, `AI Game Creation · D20 v${catalog.pluginVersion}`),
         ),
       ),
       el(
         "nav",
         { class: "header-nav", "aria-label": "Primary navigation" },
-        el("a", { href: "#games" }, "Playable Games"),
-        el("a", { href: "#rules" }, "Studio Rules"),
-        el("a", { href: "#workflow" }, "8 Stages"),
-        el("a", { href: "#catalog" }, "44 Libraries"),
+        el("a", { href: "#guide" }, "Start Here"),
+        el("a", { href: "#workflow" }, "Example Workflow"),
+        el("a", { href: "#tools" }, "Tool Mashup"),
+        el("a", { href: "#examples" }, "Early Examples"),
+        el("a", { href: "#guardrails" }, "Guardrails"),
       ),
       el("div", { class: "header-launch" }, ...quickLinks),
     ),
   );
 }
 
-function buildHero(catalog: SiteCatalog, videos: VideoController): HTMLElement {
+function buildHero(catalog: SiteCatalog, videos: VideoController, openToolModal: OpenToolModal): HTMLElement {
   const games = catalog.games;
   let activeIndex = -1;
   let activeVideoSrc = "";
@@ -256,13 +274,12 @@ function buildHero(catalog: SiteCatalog, videos: VideoController): HTMLElement {
   const previewBadge = el("span", { class: "hero-stage-genre" });
   const previewTitle = el("h2", { class: "hero-stage-title" });
   const previewTagline = el("p", { class: "hero-stage-tagline" });
-  const previewHost = el("code", { class: "hero-stage-host" });
   const previewPlay = el(
     "a",
     { class: "btn btn-primary btn-sm", target: "_blank", rel: "noopener noreferrer" },
     "Play Now →",
   );
-  const previewJump = el("a", { class: "btn btn-ghost btn-sm" }, "Watch & Prompts");
+  const previewJump = el("a", { class: "btn btn-ghost btn-sm" }, "Prompts & Video");
   const switcherButtons: HTMLButtonElement[] = [];
 
   const stageMedia = el(
@@ -283,7 +300,6 @@ function buildHero(catalog: SiteCatalog, videos: VideoController): HTMLElement {
       "div",
       { class: "hero-stage-body" },
       previewTagline,
-      el("div", { class: "hero-stage-meta" }, previewHost),
       el("div", { class: "hero-stage-actions" }, previewPlay, previewJump),
     ),
   );
@@ -348,10 +364,9 @@ function buildHero(catalog: SiteCatalog, videos: VideoController): HTMLElement {
       previewVideo.load();
     }
 
-    previewBadge.textContent = `${game.genre} · ${game.status === "flagship" ? "Flagship" : "Live"}`;
+    previewBadge.textContent = `${game.genre} · Early Example`;
     previewTitle.textContent = game.title;
     previewTagline.textContent = game.tagline;
-    previewHost.textContent = game.subdomain;
     previewPlay.href = playHref(game.slug, catalog.baseDomain);
     previewPlay.textContent = `Play ${game.title} →`;
     previewJump.href = `#game-${game.slug}`;
@@ -372,14 +387,29 @@ function buildHero(catalog: SiteCatalog, videos: VideoController): HTMLElement {
   if (games.length > 0) selectFeatured(0);
 
   const stats = [
-    { value: String(games.length), label: "Playable Games" },
     ...STUDIO_METRICS,
+    { value: String(games.length), label: "Early Examples" },
   ].map((s) =>
     el(
       "div",
       { class: "metric-cell" },
       el("span", { class: "metric-value" }, s.value),
       el("span", { class: "metric-label" }, s.label),
+    ),
+  );
+
+  const featuredToolsRow = el(
+    "div",
+    { class: "hero-tools" },
+    el(
+      "p",
+      { class: "hero-tools-label" },
+      "Experimental OSS & free stack — click any tool pill for details & links:",
+    ),
+    el(
+      "div",
+      { class: "tool-pill-row" },
+      ...HERO_FEATURED_TOOLS.map((id) => makeToolPill(id, openToolModal)),
     ),
   );
 
@@ -392,26 +422,383 @@ function buildHero(catalog: SiteCatalog, videos: VideoController): HTMLElement {
       el(
         "div",
         { class: "hero-copy" },
-        el("p", { class: "eyebrow" }, `OPEN GAME STUDIO · AGENT PLUGIN v${catalog.pluginVersion} · ${catalog.baseDomain.toUpperCase()}`),
-        el("h1", { class: "hero-title" }, "From a single prompt to a playable world."),
+        el(
+          "p",
+          { class: "eyebrow" },
+          `AI GAME CREATION GUIDE · EXPERIMENTAL OSS MASHUP · D20 v${catalog.pluginVersion}`,
+        ),
+        el("h1", { class: "hero-title" }, "A practical guide to creating games with AI — faster."),
         el(
           "p",
           { class: "hero-lead" },
-          "D20 (zotoio/D20) is a vendor-neutral Agent Plugin that unifies 44 security-reviewed open-source engines, physics, AI, 4-pillar adaptive audio, and GPU intro capture across 16 cohesive skills. Every game below runs live in your browser on its own subdomain.",
+          "Building a real game with an AI coding agent gets slow when you spend hours wiring engines, guessing compatible packages, or generating art for an untested loop. D20 (zotoio/D20) is an experimental mashup of 44 open-source and free tools packaged into 18 vendor-neutral skills that walk your agent from a one-sentence pitch to a playable build.",
         ),
         el(
           "div",
           { class: "hero-ctas" },
-          el("a", { class: "btn btn-primary", href: "#games" }, `Explore ${games.length} Playable Games`),
-          el("a", { class: "btn btn-secondary", href: "#workflow" }, "How D20 Builds Games"),
+          el("a", { class: "btn btn-primary", href: "#guide" }, "Read the 4-Step Guide"),
+          el("a", { class: "btn btn-secondary", href: "#examples" }, `Try ${games.length} Early Examples`),
         ),
+        featuredToolsRow,
         el("div", { class: "metrics-strip" }, ...stats),
       ),
       el(
         "div",
         { class: "hero-stage" },
-        el("div", { class: "hero-tabs", role: "group", "aria-label": "Featured games" }, ...switcherButtons),
+        el("p", { class: "hero-stage-kicker" }, "EARLY EXAMPLES BUILT WITH THIS GUIDE"),
+        el("div", { class: "hero-tabs", role: "group", "aria-label": "Featured example games" }, ...switcherButtons),
         stageCard,
+      ),
+    ),
+  );
+}
+
+function buildQuickStartSection(openToolModal: OpenToolModal): HTMLElement {
+  const stepCards = GUIDE_STEPS.map((step) => {
+    const bodyChildren: Array<HTMLElement | null> = [
+      el("span", { class: "guide-step-num" }, `STEP ${step.number}`),
+      el("h3", { class: "guide-step-title" }, step.title),
+      el("p", { class: "guide-step-summary" }, step.summary),
+      el("p", { class: "guide-step-detail" }, step.detail),
+    ];
+
+    if (step.command) {
+      bodyChildren.push(
+        el(
+          "div",
+          { class: "step-cmd" },
+          el(
+            "div",
+            { class: "step-cmd-head" },
+            el("span", { class: "step-cmd-label" }, step.commandLabel ?? "Command"),
+            makeCopyButton(step.command, "Copy", "btn-copy btn-copy-sm"),
+          ),
+          el("pre", { class: "install-code" }, el("code", {}, step.command)),
+        ),
+      );
+    }
+
+    if (step.tools && step.tools.length > 0) {
+      bodyChildren.push(
+        el(
+          "div",
+          { class: "tool-pill-row step-tools" },
+          ...step.tools.map((id) => makeToolPill(id, openToolModal, "compact")),
+        ),
+      );
+    }
+
+    return el("article", { class: "guide-step-card" }, ...bodyChildren);
+  });
+
+  const speedupCards = SPEEDUP_POINTS.map((item) =>
+    el(
+      "article",
+      { class: "speedup-card" },
+      el("h4", { class: "speedup-title" }, item.title),
+      el(
+        "div",
+        { class: "speedup-row is-before" },
+        el("span", { class: "speedup-tag" }, "Without D20"),
+        el("p", {}, item.withoutD20),
+      ),
+      el(
+        "div",
+        { class: "speedup-row is-after" },
+        el("span", { class: "speedup-tag" }, "With D20"),
+        el("p", {}, item.withD20),
+      ),
+    ),
+  );
+
+  const starterCards = STARTER_PROMPTS.map((sp) =>
+    el(
+      "article",
+      { class: "starter-card" },
+      el(
+        "div",
+        { class: "starter-head" },
+        el(
+          "div",
+          {},
+          el("h4", { class: "starter-title" }, sp.title),
+          el("p", { class: "starter-target" }, sp.target),
+        ),
+        makeCopyButton(sp.prompt, "Copy prompt", "btn-copy btn-copy-sm"),
+      ),
+      el("blockquote", { class: "prompt-quote" }, sp.prompt),
+      el(
+        "div",
+        { class: "tool-pill-row" },
+        ...sp.tools.map((id) => makeToolPill(id, openToolModal, "compact")),
+      ),
+    ),
+  );
+
+  return el(
+    "section",
+    { class: "section section-alt", id: "guide" },
+    el(
+      "div",
+      { class: "container" },
+      el(
+        "div",
+        { class: "section-head" },
+        el("p", { class: "section-kicker" }, "START HERE · HOW TO BUILD GAMES WITH AI"),
+        el("h2", { class: "section-title" }, "Start with the simple hook — then build in four steps"),
+        el(
+          "p",
+          { class: "section-desc" },
+          "Every game starts with one clear hook: what is the player's goal, or what goes wrong? D20 is an experimental, open-source mashup — not a proprietary engine. You keep using your favourite AI coding agent while D20 supplies the recipes, hardware checks, free libraries, and playtest gates that carry that hook to a playable build.",
+        ),
+      ),
+      el("div", { class: "guide-steps-grid" }, ...stepCards),
+      el(
+        "div",
+        { class: "sub-block" },
+        el("h3", { class: "sub-heading" }, "How D20 speeds up AI game creation"),
+        el("div", { class: "speedup-grid" }, ...speedupCards),
+      ),
+      el(
+        "div",
+        { class: "sub-block" },
+        el("h3", { class: "sub-heading" }, "Starter prompts to paste into your agent"),
+        el(
+          "p",
+          { class: "sub-desc" },
+          "Once D20 is installed, open your AI coding agent in an empty folder and try one of these prompts. Click any tool pill below to inspect the open-source tool behind it.",
+        ),
+        el("div", { class: "starter-grid" }, ...starterCards),
+      ),
+    ),
+  );
+}
+
+function buildWorkflowSection(openToolModal: OpenToolModal): HTMLElement {
+  const primerCards = WORKFLOW_PRIMERS.map((primer) => {
+    const children: Array<HTMLElement | null> = [
+      el("span", { class: "workflow-primer-kicker" }, primer.kicker),
+      el("h3", { class: "workflow-primer-title" }, primer.title),
+      el("p", { class: "workflow-primer-body" }, primer.body),
+    ];
+
+    if (primer.linkUrl && primer.linkLabel) {
+      children.push(
+        el(
+          "div",
+          { class: "workflow-primer-link-box" },
+          el(
+            "a",
+            {
+              class: "workflow-primer-link",
+              href: primer.linkUrl,
+              target: "_blank",
+              rel: "noopener noreferrer",
+            },
+            primer.linkLabel,
+          ),
+          primer.linkDetail ? el("p", { class: "workflow-primer-link-detail" }, primer.linkDetail) : null,
+        ),
+      );
+    }
+
+    if (primer.tools && primer.tools.length > 0) {
+      children.push(
+        el(
+          "div",
+          { class: "tool-pill-row workflow-primer-tools" },
+          ...primer.tools.map((id) => makeToolPill(id, openToolModal, "compact")),
+        ),
+      );
+    }
+
+    return el("article", { class: "workflow-primer-card" }, ...children);
+  });
+
+  const nodes = EIGHT_STAGES.map((stage) =>
+    el(
+      "li",
+      { class: stage.checkpoint ? "stage-card has-gate" : "stage-card" },
+      el(
+        "div",
+        { class: "stage-top" },
+        el("span", { class: "stage-step" }, `STAGE 0${stage.step}`),
+        stage.checkpoint ? el("span", { class: "stage-gate" }, stage.checkpoint) : null,
+      ),
+      el("h3", { class: "stage-name" }, stage.name),
+      el("p", { class: "stage-outcome" }, stage.outcome),
+      el(
+        "div",
+        { class: "stage-details" },
+        el(
+          "div",
+          { class: "stage-detail-block is-why" },
+          el("span", { class: "stage-detail-label" }, "Why it matters"),
+          el("p", { class: "stage-detail-text" }, stage.why),
+        ),
+        el(
+          "div",
+          { class: "stage-detail-block is-thread" },
+          el("span", { class: "stage-detail-label" }, "Context thread"),
+          el("p", { class: "stage-detail-text" }, stage.thread),
+        ),
+      ),
+      el(
+        "div",
+        { class: "tool-pill-row stage-tools" },
+        ...stage.tools.map((id) => makeToolPill(id, openToolModal, "compact")),
+      ),
+    ),
+  );
+
+  return el(
+    "section",
+    { class: "section", id: "workflow" },
+    el(
+      "div",
+      { class: "container" },
+      el(
+        "div",
+        { class: "section-head" },
+        el("p", { class: "section-kicker" }, "EXAMPLE WORKFLOW · FUN BEFORE POLISH"),
+        el("h2", { class: "section-title" }, "An example 8-stage workflow D20 uses"),
+        el(
+          "p",
+          { class: "section-desc" },
+          "This is one example workflow D20 defaults to — threading your simple hook (the goal, or what goes wrong) from a one-sentence brief through grey boxes to a tested build. There may be better ways depending on what you want or how vibe-codey vs. structured you like to operate: stop after a one-shot prompt if it already nails your idea, or walk through the stages below when building something deeper. Click any tool pill to see how it fits.",
+        ),
+      ),
+      el("div", { class: "workflow-primers" }, ...primerCards),
+      el("ol", { class: "stages-grid" }, ...nodes),
+    ),
+  );
+}
+
+function buildToolMashupSection(openToolModal: OpenToolModal): HTMLElement {
+  let activeCategory: SkillCategory = "all";
+  const grid = el("div", { class: "skills-grid" });
+  const filterButtons: HTMLButtonElement[] = [];
+
+  const renderSkills = (category: SkillCategory): void => {
+    activeCategory = category;
+    grid.replaceChildren();
+    const list = category === "all" ? STUDIO_SKILLS : STUDIO_SKILLS.filter((s) => s.category === category);
+    for (const skill of list) {
+      grid.append(
+        el(
+          "article",
+          { class: "skill-card" },
+          el(
+            "div",
+            { class: "skill-head" },
+            el("code", { class: "skill-id" }, skill.id),
+            el("span", { class: "skill-count" }, `${skill.tools.length} ${skill.tools.length === 1 ? "tool" : "tools"}`),
+          ),
+          el("p", { class: "skill-summary" }, skill.summary),
+          el(
+            "div",
+            { class: "tool-pill-row skill-repos" },
+            ...skill.tools.map((id) => makeToolPill(id, openToolModal, "compact")),
+          ),
+        ),
+      );
+    }
+    filterButtons.forEach((btn) => {
+      const match = btn.dataset.category === activeCategory;
+      btn.classList.toggle("is-active", match);
+      btn.setAttribute("aria-pressed", String(match));
+    });
+  };
+
+  const filterBar = el("div", { class: "filter-bar", role: "group", "aria-label": "Filter D20 skills" });
+  for (const cat of SKILL_CATEGORIES) {
+    const btn = el("button", { type: "button", class: "filter-btn", "data-category": cat.id }, cat.label);
+    btn.addEventListener("click", () => renderSkills(cat.id));
+    filterButtons.push(btn);
+    filterBar.append(btn);
+  }
+  renderSkills("all");
+
+  const localGpuBox = el(
+    "div",
+    { class: "local-gpu-card" },
+    el(
+      "div",
+      { class: "local-gpu-head" },
+      el("span", { class: "local-gpu-badge" }, "Optional · NVIDIA GPU Hosts"),
+      el("h3", { class: "sub-heading" }, "Local-GPU Asset & Audio Upstreams"),
+      el(
+        "p",
+        { class: "sub-desc" },
+        "Have a local GPU (e.g. RTX 4090)? D20's optional setup script pins these free open-weights image, 3D, rigging, voice, and SFX tools on loopback so you can generate assets without cloud subscriptions. Click any pill for licence and VRAM details.",
+      ),
+    ),
+    el(
+      "div",
+      { class: "tool-pill-row" },
+      ...LOCAL_GPU_TOOLS.map((id) => makeToolPill(id, openToolModal)),
+    ),
+  );
+
+  const installGrid = el(
+    "div",
+    { class: "install-grid" },
+    ...INSTALL_SNIPPETS.map((snippet) =>
+      el(
+        "article",
+        { class: "install-card" },
+        el(
+          "div",
+          { class: "install-head" },
+          el(
+            "div",
+            {},
+            el("h4", { class: "install-title" }, snippet.label),
+            el("p", { class: "install-clients" }, snippet.clients),
+          ),
+          makeCopyButton(snippet.command, "Copy", "btn-copy btn-copy-sm"),
+        ),
+        el("pre", { class: "install-code" }, el("code", {}, snippet.command)),
+      ),
+    ),
+  );
+
+  return el(
+    "section",
+    { class: "section section-alt", id: "tools" },
+    el(
+      "div",
+      { class: "container" },
+      el(
+        "div",
+        { class: "section-head" },
+        el("p", { class: "section-kicker" }, "EXPERIMENTAL OSS & FREE TOOL MASHUP · CLICK ANY PILL"),
+        el("h2", { class: "section-title" }, "18 skills unifying 44 commit-pinned open-source tools"),
+        el(
+          "p",
+          { class: "section-desc" },
+          "D20 stitches together the best free and open-source game engines, physics solvers, audio synths, AI models, and packagers so your agent loads only the right specialist skill per phase. Click any tool pill to read what it does, how D20 uses it, and open its GitHub, Hugging Face, or official page.",
+        ),
+      ),
+      el(
+        "aside",
+        { class: "platform-note-card", "aria-label": "Platform alternatives note" },
+        el("strong", { class: "platform-note-title" }, PLATFORM_ALTERNATIVES_NOTE.heading),
+        el("p", { class: "platform-note-body" }, PLATFORM_ALTERNATIVES_NOTE.body),
+      ),
+      filterBar,
+      grid,
+      el("div", { class: "sub-block" }, localGpuBox),
+      el(
+        "div",
+        { class: "sub-block" },
+        el("h3", { class: "sub-heading" }, "Install in Any Agent Client"),
+        el(
+          "p",
+          { class: "sub-desc" },
+          `Vendor-neutral Agent Plugins v1.1.0 & Agent Skills compatible: ${CLIENT_ECOSYSTEM.join(" · ")}.`,
+        ),
+        installGrid,
       ),
     ),
   );
@@ -420,7 +807,7 @@ function buildHero(catalog: SiteCatalog, videos: VideoController): HTMLElement {
 function buildGameCard(
   game: PublicGameEntry,
   baseDomain: string,
-  openLightbox: (shots: readonly PublicScreenshot[], index: number, gameTitle: string) => void,
+  openLightbox: (shots: readonly PublicScreenshot[], index: number, gameTitle: string, trigger?: HTMLElement | null) => void,
   videos: VideoController,
 ): HTMLElement {
   const accents = gameAccentColors(game.accent, game.accentSecondary);
@@ -430,10 +817,10 @@ function buildGameCard(
     el("span", { class: "pill pill-accent" }, game.genre),
     el("span", { class: "pill" }, game.studioVersion),
   ];
-  if (game.status === "flagship") badges.unshift(el("span", { class: "pill pill-gold" }, "Flagship"));
+  if (game.status === "flagship") badges.unshift(el("span", { class: "pill pill-gold" }, "Early Example"));
   if (game.multiplayer) badges.push(el("span", { class: "pill pill-teal" }, "Online Multiplayer"));
 
-  // Video theater with optional multi-film switcher
+  // Video theater with optional multi-film switcher (preserves PR #10 sound playback)
   const theater = el("div", { class: "game-theater" });
   if (game.videos.length > 0) {
     let activeVideoIdx = 0;
@@ -538,7 +925,7 @@ function buildGameCard(
         el("img", { src: shot.src, alt: shot.alt, loading: "lazy" }),
         el("span", { class: "shot-caption" }, shot.caption),
       );
-      thumb.addEventListener("click", () => openLightbox(game.screenshots, idx, game.title));
+      thumb.addEventListener("click", () => openLightbox(game.screenshots, idx, game.title, thumb));
       gallery.append(thumb);
     });
     theater.append(gallery);
@@ -550,7 +937,7 @@ function buildGameCard(
     el(
       "div",
       { class: "prompts-header" },
-      el("h4", { class: "panel-heading" }, "Prompts That Built This Game"),
+      el("h4", { class: "panel-heading" }, "Prompts That Built This Example"),
       el("span", { class: "panel-sub" }, "Click Copy to reuse or remix with D20"),
     ),
   );
@@ -558,7 +945,12 @@ function buildGameCard(
   if (game.prompts.length === 0) {
     promptsPanel.append(el("p", { class: "empty-note" }, "No generation prompt recorded in d20-game.json yet."));
   } else {
+    let hasAaaMention = false;
     for (const p of game.prompts) {
+      const mentionsAaa = /\bAAA\b/.test(p.label) || /\bAAA\b/.test(p.text);
+      if (mentionsAaa) hasAaaMention = true;
+      const displayLabel = mentionsAaa ? p.label.replace(/\bAAA\b/g, "AAA*") : p.label;
+      const displayText = mentionsAaa ? p.text.replace(/\bAAA\b/g, "AAA*") : p.text;
       const kindBadge = el(
         "span",
         { class: p.kind === "verbatim" ? "prompt-kind is-verbatim" : "prompt-kind" },
@@ -574,19 +966,21 @@ function buildGameCard(
             el(
               "div",
               { class: "prompt-meta-left" },
-              el("strong", { class: "prompt-label" }, p.label),
+              el("strong", { class: "prompt-label" }, displayLabel),
               kindBadge,
               el("span", { class: "prompt-model" }, `${p.model} · ${p.date}`),
             ),
             makeCopyButton(p.text, "Copy prompt"),
           ),
-          el("blockquote", { class: "prompt-quote" }, p.text),
+          el("blockquote", { class: "prompt-quote" }, displayText),
         ),
       );
     }
+    if (hasAaaMention) {
+      promptsPanel.append(el("p", { class: "prompt-footnote" }, AAA_PROMPT_FOOTNOTE));
+    }
   }
 
-  // Highlights & controls drawer
   const highlightsRow = el(
     "ul",
     { class: "highlights-list" },
@@ -650,7 +1044,6 @@ function buildGameCard(
           },
           `Play ${game.title} →`,
         ),
-        el("code", { class: "subdomain-chip" }, game.subdomain),
       ),
     ),
     el("p", { class: "game-card-summary" }, game.summary),
@@ -664,9 +1057,9 @@ function buildGameCard(
   return card;
 }
 
-function buildGamesSection(
+function buildExamplesSection(
   catalog: SiteCatalog,
-  openLightbox: (shots: readonly PublicScreenshot[], index: number, gameTitle: string) => void,
+  openLightbox: (shots: readonly PublicScreenshot[], index: number, gameTitle: string, trigger?: HTMLElement | null) => void,
   videos: VideoController,
 ): HTMLElement {
   const jumpLinks = catalog.games.map((g) => {
@@ -680,19 +1073,19 @@ function buildGamesSection(
 
   return el(
     "section",
-    { class: "section", id: "games" },
+    { class: "section", id: "examples" },
     el(
       "div",
       { class: "container" },
       el(
         "div",
         { class: "section-head" },
-        el("p", { class: "section-kicker" }, "PLAYABLE MONOREPO SHOWCASE"),
-        el("h2", { class: "section-title" }, "Play every game on its own subdomain"),
+        el("p", { class: "section-kicker" }, "EARLY EXAMPLES · BUILT WITH D20"),
+        el("h2", { class: "section-title" }, "Early browser game examples made with this workflow"),
         el(
           "p",
           { class: "section-desc" },
-          `Each title in zotoio/D20-games ships as a self-contained browser build at [game].${catalog.baseDomain} — complete with its intro film, screenshots, and the exact prompts that created it.`,
+          "These are early examples showing what single prompts and iterative AI passes can produce. Watch each game's intro film, inspect screenshots, copy the exact prompts that created it, or click Play to try it live in your browser.",
         ),
         el("div", { class: "jump-bar" }, ...jumpLinks),
       ),
@@ -701,8 +1094,8 @@ function buildGamesSection(
   );
 }
 
-function buildRulesSection(): HTMLElement {
-  const cards = STUDIO_RULES.map((rule) =>
+function buildGuardrailsSection(): HTMLElement {
+  const ruleCards = STUDIO_RULES.map((rule) =>
     el(
       "article",
       { class: "rule-card" },
@@ -712,107 +1105,6 @@ function buildRulesSection(): HTMLElement {
       el("p", { class: "rule-detail" }, rule.detail),
     ),
   );
-
-  return el(
-    "section",
-    { class: "section section-alt", id: "rules" },
-    el(
-      "div",
-      { class: "container" },
-      el(
-        "div",
-        { class: "section-head" },
-        el("p", { class: "section-kicker" }, "D20 STUDIO PLUGIN · v1.1.0"),
-        el("h2", { class: "section-title" }, "Four standing studio rules"),
-        el(
-          "p",
-          { class: "section-desc" },
-          "Every game produced with Open Game Studio enforces real GPU intro films, dynamic adaptive music, gameplay-synced harmonic audio, and shared workspace packages.",
-        ),
-      ),
-      el("div", { class: "rules-grid" }, ...cards),
-    ),
-  );
-}
-
-function buildWorkflowSection(): HTMLElement {
-  const nodes = EIGHT_STAGES.map((stage) =>
-    el(
-      "li",
-      { class: stage.checkpoint ? "stage-card has-gate" : "stage-card" },
-      el(
-        "div",
-        { class: "stage-top" },
-        el("span", { class: "stage-step" }, `0${stage.step}`),
-        stage.checkpoint ? el("span", { class: "stage-gate" }, stage.checkpoint) : null,
-      ),
-      el("h3", { class: "stage-name" }, stage.name),
-      el("p", { class: "stage-outcome" }, stage.outcome),
-    ),
-  );
-
-  return el(
-    "section",
-    { class: "section", id: "workflow" },
-    el(
-      "div",
-      { class: "container" },
-      el(
-        "div",
-        { class: "section-head" },
-        el("p", { class: "section-kicker" }, "FUN BEFORE POLISH"),
-        el("h2", { class: "section-title" }, "Eight stages with human checkpoints"),
-        el(
-          "p",
-          { class: "section-desc" },
-          "New games start as flat grey boxes checked by bots over 40 random seeds. Art, shaders, and asset downloads wait until a real player plays three rounds and wants a fourth.",
-        ),
-      ),
-      el("ol", { class: "stages-grid" }, ...nodes),
-    ),
-  );
-}
-
-function buildCatalogSection(): HTMLElement {
-  let activeCategory: SkillCategory = "all";
-  const grid = el("div", { class: "skills-grid" });
-  const filterButtons: HTMLButtonElement[] = [];
-
-  const renderSkills = (category: SkillCategory): void => {
-    activeCategory = category;
-    grid.replaceChildren();
-    const list = category === "all" ? STUDIO_SKILLS : STUDIO_SKILLS.filter((s) => s.category === category);
-    for (const skill of list) {
-      grid.append(
-        el(
-          "article",
-          { class: "skill-card" },
-          el(
-            "div",
-            { class: "skill-head" },
-            el("code", { class: "skill-id" }, skill.id),
-            el("span", { class: "skill-count" }, `${skill.repos.length} ${skill.repos.length === 1 ? "tool" : "tools"}`),
-          ),
-          el("p", { class: "skill-summary" }, skill.summary),
-          el("div", { class: "skill-repos" }, ...skill.repos.map((r) => el("span", { class: "repo-chip" }, r))),
-        ),
-      );
-    }
-    filterButtons.forEach((btn) => {
-      const match = btn.dataset.category === activeCategory;
-      btn.classList.toggle("is-active", match);
-      btn.setAttribute("aria-pressed", String(match));
-    });
-  };
-
-  const filterBar = el("div", { class: "filter-bar", role: "group", "aria-label": "Filter studio skills" });
-  for (const cat of SKILL_CATEGORIES) {
-    const btn = el("button", { type: "button", class: "filter-btn", "data-category": cat.id }, cat.label);
-    btn.addEventListener("click", () => renderSkills(cat.id));
-    filterButtons.push(btn);
-    filterBar.append(btn);
-  }
-  renderSkills("all");
 
   const hooksGrid = el(
     "div",
@@ -828,87 +1120,63 @@ function buildCatalogSection(): HTMLElement {
     ),
   );
 
-  const installGrid = el(
-    "div",
-    { class: "install-grid" },
-    ...INSTALL_SNIPPETS.map((snippet) =>
-      el(
-        "article",
-        { class: "install-card" },
-        el(
-          "div",
-          { class: "install-head" },
-          el("div", {}, el("h4", { class: "install-title" }, snippet.label), el("p", { class: "install-clients" }, snippet.clients)),
-          makeCopyButton(snippet.command, "Copy", "btn-copy btn-copy-sm"),
-        ),
-        el("pre", { class: "install-code" }, el("code", {}, snippet.command)),
-      ),
-    ),
-  );
-
   return el(
     "section",
-    { class: "section section-alt", id: "catalog" },
+    { class: "section section-alt", id: "guardrails" },
     el(
       "div",
       { class: "container" },
       el(
         "div",
         { class: "section-head" },
-        el("p", { class: "section-kicker" }, "COMMIT-PINNED SECURITY AUDIT"),
-        el("h2", { class: "section-title" }, "16 cohesive skills across 44 open-source libraries"),
+        el("p", { class: "section-kicker" }, "STUDIO PRINCIPLES & SAFETY HOOKS"),
+        el("h2", { class: "section-title" }, "Five standing rules & three automatic safety hooks"),
         el(
           "p",
           { class: "section-desc" },
-          "Vendor-neutral Agent Plugins v1.1.0 architecture — load only the specialist skills needed per stage, backed by hardware probing, licence checks, and three pure-Node security hooks.",
+          "D20 pairs creative studio standards — originality, real GPU intro films, adaptive harmonic music, and shared packages — with zero-dependency Node.js hooks that guard secrets, loopback servers, and package safety while your agent works.",
         ),
       ),
-      filterBar,
-      grid,
+      el("div", { class: "rules-grid" }, ...ruleCards),
       el(
         "div",
         { class: "sub-block" },
         el("h3", { class: "sub-heading" }, "Portable Pure-Node Security Hooks"),
         hooksGrid,
       ),
-      el(
-        "div",
-        { class: "sub-block" },
-        el("h3", { class: "sub-heading" }, "Vendor-Neutral Agent Installation"),
-        el("div", { class: "clients-row" }, ...CLIENT_ECOSYSTEM.map((c) => el("span", { class: "client-pill" }, c))),
-        installGrid,
-      ),
     ),
   );
 }
 
 function buildFooter(catalog: SiteCatalog): HTMLElement {
-  const swatches = COLOPHON_SWATCHES.map((s) => {
-    const chip = el("span", { class: "swatch-chip" });
-    chip.style.backgroundColor = s.hex;
-    return el(
-      "div",
-      { class: "swatch-item" },
-      chip,
-      el(
-        "div",
-        { class: "swatch-meta" },
-        el("strong", {}, s.label),
-        el("code", {}, `${s.notation} · ${s.hex}`),
-      ),
-    );
-  });
-
-  const subdomainLinks = catalog.games.map((g) =>
+  const exampleLinks = catalog.games.map((g) =>
     el(
       "li",
       {},
       el(
         "a",
         { href: playHref(g.slug, catalog.baseDomain), target: "_blank", rel: "noopener noreferrer" },
-        g.title,
+        `Play ${g.title} →`,
       ),
-      el("code", {}, g.subdomain),
+    ),
+  );
+
+  const guideLinks = el(
+    "ul",
+    { class: "footer-nav-links" },
+    el("li", {}, el("a", { href: "#guide" }, "4-Step Quick-Start Guide")),
+    el("li", {}, el("a", { href: "#workflow" }, "Example 8-Stage Workflow")),
+    el("li", {}, el("a", { href: "#tools" }, "18 Skills & 44 OSS Tools")),
+    el("li", {}, el("a", { href: "#examples" }, "Early Game Examples")),
+    el("li", {}, el("a", { href: "#guardrails" }, "Studio Rules & Security Hooks")),
+    el(
+      "li",
+      {},
+      el(
+        "a",
+        { href: "https://agent-plugins.org/specification", target: "_blank", rel: "noopener noreferrer" },
+        "Agent Plugins v1.1.0 Spec ↗",
+      ),
     ),
   );
 
@@ -921,41 +1189,43 @@ function buildFooter(catalog: SiteCatalog): HTMLElement {
       el(
         "div",
         { class: "footer-brand" },
-        el("div", { class: "brand" }, buildD20Mark(), el("span", { class: "brand-title" }, "D20 OPEN GAME STUDIO")),
+        el("div", { class: "brand" }, buildD20Mark(), el("span", { class: "brand-title" }, "D20 · AI GAME CREATION GUIDE")),
         el(
           "p",
           { class: "footer-note" },
-          `Hosted on ${catalog.baseDomain}. Built with zotoio/D20 v${catalog.pluginVersion} and zotoio/D20-games. Zero external trackers, self-hosted typography, and strict client-side schema validation.`,
+          `An experimental mashup of open-source and free game-dev tools powered by zotoio/D20 v${catalog.pluginVersion}. Zero external trackers, self-hosted fonts, and strict client-side schema validation.`,
         ),
-        el("ul", { class: "footer-games" }, ...subdomainLinks),
+        el("ul", { class: "footer-games" }, ...exampleLinks),
       ),
       el(
         "div",
-        { class: "colophon" },
-        el("h3", { class: "colophon-title" }, "Munsell Colour Colophon"),
-        el("p", { class: "colophon-desc" }, "Split-complementary harmony computed in CIELAB from 100-step Munsell notation via @demos/core."),
-        el("div", { class: "swatch-grid" }, ...swatches),
+        { class: "footer-col" },
+        el("h3", { class: "footer-col-title" }, "Guide Sections"),
+        guideLinks,
       ),
     ),
   );
 }
 
-/** Renders the complete D20 Open Game Studio landing page into `root`. */
+/** Renders the complete D20 AI Game Creation Guide & Live Examples site into `root`. */
 export function renderLandingPage(root: HTMLElement, catalog: SiteCatalog): void {
   const lightbox = createLightbox();
+  const toolModal = createToolModal();
   const videos = createVideoController();
   root.replaceChildren(
     buildHeader(catalog),
     el(
       "main",
       {},
-      buildHero(catalog, videos),
-      buildGamesSection(catalog, lightbox.open, videos),
-      buildRulesSection(),
-      buildWorkflowSection(),
-      buildCatalogSection(),
+      buildHero(catalog, videos, toolModal.open),
+      buildQuickStartSection(toolModal.open),
+      buildWorkflowSection(toolModal.open),
+      buildToolMashupSection(toolModal.open),
+      buildExamplesSection(catalog, lightbox.open, videos),
+      buildGuardrailsSection(),
     ),
     buildFooter(catalog),
     lightbox.element,
+    toolModal.element,
   );
 }

@@ -24,6 +24,44 @@ interface LightboxState {
   index: number;
 }
 
+interface VideoController {
+  register: (video: HTMLVideoElement) => void;
+  pauseOthers: (active: HTMLVideoElement) => void;
+}
+
+function buildPlayIcon(): SVGSVGElement {
+  return svgEl(
+    "svg",
+    { viewBox: "0 0 24 24", width: "26", height: "26", class: "play-badge-icon", "aria-hidden": "true" },
+    svgEl("polygon", { points: "8,5 20,12 8,19", fill: "currentColor" }),
+  );
+}
+
+function createVideoController(): VideoController {
+  const videos = new Set<HTMLVideoElement>();
+  const pauseOthers = (active: HTMLVideoElement): void => {
+    for (const v of videos) {
+      if (v !== active && !v.paused) v.pause();
+    }
+  };
+  return {
+    register(video) {
+      videos.add(video);
+      video.addEventListener("play", () => pauseOthers(video));
+    },
+    pauseOthers,
+  };
+}
+
+function startVideoWithSound(video: HTMLVideoElement, src: string): Promise<void> {
+  if (video.getAttribute("src") !== src) {
+    video.setAttribute("src", src);
+  }
+  video.muted = false;
+  video.volume = 1;
+  return video.play() ?? Promise.resolve();
+}
+
 function buildD20Mark(): SVGSVGElement {
   return svgEl(
     "svg",
@@ -194,11 +232,27 @@ function buildHeader(catalog: SiteCatalog): HTMLElement {
   );
 }
 
-function buildHero(catalog: SiteCatalog): HTMLElement {
+function buildHero(catalog: SiteCatalog, videos: VideoController): HTMLElement {
   const games = catalog.games;
-  let activeIndex = 0;
+  let activeIndex = -1;
+  let activeVideoSrc = "";
 
   const previewPoster = el("img", { class: "hero-stage-img", alt: "" });
+  const previewVideo = el("video", {
+    class: "hero-stage-video",
+    controls: true,
+    playsinline: true,
+    preload: "metadata",
+    hidden: true,
+  });
+  previewVideo.playsInline = true;
+  videos.register(previewVideo);
+
+  const previewPlayBtn = el(
+    "button",
+    { type: "button", class: "hero-stage-play", hidden: true },
+    el("span", { class: "play-badge", "aria-hidden": "true" }, buildPlayIcon()),
+  );
   const previewBadge = el("span", { class: "hero-stage-genre" });
   const previewTitle = el("h2", { class: "hero-stage-title" });
   const previewTagline = el("p", { class: "hero-stage-tagline" });
@@ -211,16 +265,20 @@ function buildHero(catalog: SiteCatalog): HTMLElement {
   const previewJump = el("a", { class: "btn btn-ghost btn-sm" }, "Watch & Prompts");
   const switcherButtons: HTMLButtonElement[] = [];
 
+  const stageMedia = el(
+    "div",
+    { class: "hero-stage-media" },
+    previewPoster,
+    el("div", { class: "hero-stage-scrim" }),
+    el("div", { class: "hero-stage-overlay" }, previewBadge, previewTitle),
+    previewPlayBtn,
+    previewVideo,
+  );
+
   const stageCard = el(
     "div",
     { class: "hero-stage-card" },
-    el(
-      "div",
-      { class: "hero-stage-media" },
-      previewPoster,
-      el("div", { class: "hero-stage-scrim" }),
-      el("div", { class: "hero-stage-overlay" }, previewBadge, previewTitle),
-    ),
+    stageMedia,
     el(
       "div",
       { class: "hero-stage-body" },
@@ -230,7 +288,34 @@ function buildHero(catalog: SiteCatalog): HTMLElement {
     ),
   );
 
+  const stopHeroPreview = (): void => {
+    stageMedia.classList.remove("is-playing");
+    previewVideo.pause();
+    previewVideo.hidden = true;
+    previewPlayBtn.hidden = activeVideoSrc === "";
+  };
+
+  previewPlayBtn.addEventListener("click", () => {
+    if (!activeVideoSrc) return;
+    stageMedia.classList.add("is-playing");
+    previewPlayBtn.hidden = true;
+    previewVideo.hidden = false;
+    videos.pauseOthers(previewVideo);
+    void startVideoWithSound(previewVideo, activeVideoSrc).catch((err: unknown) => {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      if (previewVideo.error) stopHeroPreview();
+    });
+    previewVideo.focus({ preventScroll: true });
+  });
+
+  previewVideo.addEventListener("ended", () => {
+    if (document.fullscreenElement === previewVideo) return;
+    previewVideo.currentTime = 0;
+    stopHeroPreview();
+  });
+
   const selectFeatured = (index: number): void => {
+    if (index === activeIndex) return;
     const game = games[index];
     if (!game) return;
     activeIndex = index;
@@ -239,9 +324,30 @@ function buildHero(catalog: SiteCatalog): HTMLElement {
     stageCard.style.setProperty("--card-accent-soft", accents.primarySoft);
     stageCard.style.setProperty("--card-accent-edge", accents.primaryEdge);
 
-    const poster = game.videos[0]?.poster ?? game.screenshots[0]?.src ?? "";
+    const primaryVideo = game.videos[0] ?? null;
+    activeVideoSrc = primaryVideo?.src ?? "";
+    stopHeroPreview();
+
+    const poster = primaryVideo?.poster ?? game.screenshots[0]?.src ?? "";
     previewPoster.src = poster;
     previewPoster.alt = `${game.title} preview`;
+
+    if (primaryVideo) {
+      previewPlayBtn.hidden = false;
+      previewPlayBtn.setAttribute(
+        "aria-label",
+        `Play ${game.title} ${primaryVideo.title} (${primaryVideo.duration})`,
+      );
+      previewVideo.poster = primaryVideo.poster;
+      previewVideo.setAttribute("src", primaryVideo.src);
+      previewVideo.load();
+    } else {
+      previewPlayBtn.hidden = true;
+      previewVideo.removeAttribute("poster");
+      previewVideo.removeAttribute("src");
+      previewVideo.load();
+    }
+
     previewBadge.textContent = `${game.genre} · ${game.status === "flagship" ? "Flagship" : "Live"}`;
     previewTitle.textContent = game.title;
     previewTagline.textContent = game.tagline;
@@ -315,6 +421,7 @@ function buildGameCard(
   game: PublicGameEntry,
   baseDomain: string,
   openLightbox: (shots: readonly PublicScreenshot[], index: number, gameTitle: string) => void,
+  videos: VideoController,
 ): HTMLElement {
   const accents = gameAccentColors(game.accent, game.accentSecondary);
   const url = playHref(game.slug, baseDomain);
@@ -330,12 +437,21 @@ function buildGameCard(
   const theater = el("div", { class: "game-theater" });
   if (game.videos.length > 0) {
     let activeVideoIdx = 0;
+    let activeSrc = "";
     const videoEl = el("video", {
       class: "theater-video",
-      controls: true,
       playsinline: true,
       preload: "metadata",
     });
+    videoEl.playsInline = true;
+    videos.register(videoEl);
+
+    const playOverlay = el(
+      "button",
+      { type: "button", class: "theater-play" },
+      el("span", { class: "play-badge", "aria-hidden": "true" }, buildPlayIcon()),
+    );
+
     const captionTitle = el("strong", { class: "theater-caption-title" });
     const captionDuration = el("span", { class: "theater-duration" });
     const captionBody = el("p", { class: "theater-caption-text" });
@@ -345,10 +461,14 @@ function buildGameCard(
       const v = game.videos[idx];
       if (!v) return;
       activeVideoIdx = idx;
+      activeSrc = v.src;
       videoEl.pause();
+      videoEl.controls = false;
       videoEl.poster = v.poster;
-      videoEl.src = v.src;
+      videoEl.setAttribute("src", v.src);
       videoEl.load();
+      playOverlay.hidden = false;
+      playOverlay.setAttribute("aria-label", `Play ${game.title} ${v.title} (${v.duration})`);
       captionTitle.textContent = v.title;
       captionDuration.textContent = v.duration;
       captionBody.textContent = v.caption;
@@ -357,6 +477,33 @@ function buildGameCard(
         b.setAttribute("aria-pressed", String(i === activeVideoIdx));
       });
     };
+
+    playOverlay.addEventListener("click", () => {
+      if (!activeSrc) return;
+      playOverlay.hidden = true;
+      videoEl.controls = true;
+      videos.pauseOthers(videoEl);
+      void startVideoWithSound(videoEl, activeSrc).catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (videoEl.error) {
+          videoEl.controls = false;
+          playOverlay.hidden = false;
+        }
+      });
+      videoEl.focus({ preventScroll: true });
+    });
+
+    videoEl.addEventListener("play", () => {
+      playOverlay.hidden = true;
+      videoEl.controls = true;
+    });
+
+    videoEl.addEventListener("ended", () => {
+      if (document.fullscreenElement === videoEl) return;
+      videoEl.currentTime = 0;
+      videoEl.controls = false;
+      playOverlay.hidden = false;
+    });
 
     if (game.videos.length > 1) {
       const switcher = el("div", { class: "video-switcher", role: "group", "aria-label": `${game.title} videos` });
@@ -371,7 +518,7 @@ function buildGameCard(
 
     setVideo(0);
     theater.append(
-      el("div", { class: "video-frame" }, videoEl),
+      el("div", { class: "video-frame" }, videoEl, playOverlay),
       el("div", { class: "theater-caption" }, el("div", { class: "theater-caption-head" }, captionTitle, captionDuration), captionBody),
     );
   }
@@ -520,6 +667,7 @@ function buildGameCard(
 function buildGamesSection(
   catalog: SiteCatalog,
   openLightbox: (shots: readonly PublicScreenshot[], index: number, gameTitle: string) => void,
+  videos: VideoController,
 ): HTMLElement {
   const jumpLinks = catalog.games.map((g) => {
     const accents = gameAccentColors(g.accent, g.accentSecondary);
@@ -528,7 +676,7 @@ function buildGamesSection(
     return link;
   });
 
-  const cards = catalog.games.map((g) => buildGameCard(g, catalog.baseDomain, openLightbox));
+  const cards = catalog.games.map((g) => buildGameCard(g, catalog.baseDomain, openLightbox, videos));
 
   return el(
     "section",
@@ -795,13 +943,14 @@ function buildFooter(catalog: SiteCatalog): HTMLElement {
 /** Renders the complete D20 Open Game Studio landing page into `root`. */
 export function renderLandingPage(root: HTMLElement, catalog: SiteCatalog): void {
   const lightbox = createLightbox();
+  const videos = createVideoController();
   root.replaceChildren(
     buildHeader(catalog),
     el(
       "main",
       {},
-      buildHero(catalog),
-      buildGamesSection(catalog, lightbox.open),
+      buildHero(catalog, videos),
+      buildGamesSection(catalog, lightbox.open, videos),
       buildRulesSection(),
       buildWorkflowSection(),
       buildCatalogSection(),

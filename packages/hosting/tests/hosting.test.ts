@@ -10,12 +10,14 @@ import {
   buildPublicCatalog,
   createMultiHostServer,
   discoverGames,
+  gameLandingUrl,
   gamePlayUrl,
   parseByteRange,
   parseHostHeader,
   resolveHostTarget,
   resolveSafeFile,
   scanPublicDirectory,
+  studioGuideUrl,
 } from "../src/index.ts";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
@@ -69,14 +71,22 @@ describe("host-based routing", () => {
     expect(resolveHostTarget("deep.aegis-island.d20.zoto.io", { baseDomain: "d20.zoto.io", slugs }).kind).toBe("not-found");
   });
 
-  it("computes production and local play URLs", () => {
-    expect(gamePlayUrl("aegis-island", "d20.zoto.io")).toBe("https://aegis-island.d20.zoto.io");
+  it("computes production and local landing, play, and studio guide URLs", () => {
+    expect(gamePlayUrl("aegis-island", "d20.zoto.io")).toBe("https://aegis-island.d20.zoto.io/play/");
+    expect(gameLandingUrl("aegis-island", "d20.zoto.io")).toBe("https://aegis-island.d20.zoto.io/");
+    expect(studioGuideUrl("d20.zoto.io")).toBe("https://d20.zoto.io/");
     expect(
       gamePlayUrl("helios-drift", "d20.zoto.io", { protocol: "https:", hostname: "d20.zoto.io", port: "" }),
-    ).toBe("https://helios-drift.d20.zoto.io/");
+    ).toBe("https://helios-drift.d20.zoto.io/play/");
     expect(
       gamePlayUrl("prism-overdrive", "d20.zoto.io", { protocol: "http:", hostname: "localhost", port: "5190" }),
-    ).toBe("http://prism-overdrive.localhost:5190/");
+    ).toBe("http://prism-overdrive.localhost:5190/play/");
+    expect(
+      studioGuideUrl("d20.zoto.io", { protocol: "http:", hostname: "aegis-island.d20.localhost", port: "5190" }),
+    ).toBe("http://d20.localhost:5190/");
+    expect(
+      studioGuideUrl("d20.zoto.io", { protocol: "http:", hostname: "aegis-island.localhost", port: "5190" }),
+    ).toBe("http://localhost:5190/");
   });
 });
 
@@ -110,7 +120,8 @@ describe("game discovery and catalog generation", () => {
 
     const { catalog, mediaFiles } = await buildPublicCatalog(games, "d20.zoto.io");
     expect(catalog.games).toHaveLength(3);
-    expect(catalog.games[0]?.playUrl).toBe("https://aegis-island.d20.zoto.io/");
+    expect(catalog.games[0]?.landingUrl).toBe("https://aegis-island.d20.zoto.io/");
+    expect(catalog.games[0]?.playUrl).toBe("https://aegis-island.d20.zoto.io/play/");
     expect(catalog.games[0]?.multiplayer).toBe(true);
     expect(catalog.games[1]?.videos).toHaveLength(2);
     expect(catalog.games[2]?.prompts[0]?.text).toContain("psychedelic racing game");
@@ -136,10 +147,11 @@ describe("live multi-host HTTP + Range + WebSocket server", () => {
     const videoFile = path.join(tmpDir, "trailer.mp4");
 
     await mkdir(landingDir, { recursive: true });
-    await mkdir(aegisDir, { recursive: true });
+    await mkdir(path.join(aegisDir, "play"), { recursive: true });
     await mkdir(heliosDir, { recursive: true });
     await writeFile(path.join(landingDir, "index.html"), "<!doctype html><title>D20 Studio</title>");
     await writeFile(path.join(aegisDir, "index.html"), "<!doctype html><title>Isle of Aegis</title>");
+    await writeFile(path.join(aegisDir, "play", "index.html"), "<!doctype html><title>Isle of Aegis Play</title>");
     await writeFile(path.join(heliosDir, "index.html"), "<!doctype html><title>Helios Drift</title>");
     await writeFile(videoFile, videoPayload);
 
@@ -189,6 +201,14 @@ describe("live multi-host HTTP + Range + WebSocket server", () => {
     const aegis = await requestRaw(port, "/", { host: "aegis-island.d20.zoto.io" });
     expect(aegis.status).toBe(200);
     expect(aegis.body.toString()).toContain("Isle of Aegis");
+
+    const aegisPlay = await requestRaw(port, "/play/", { host: "aegis-island.d20.zoto.io" });
+    expect(aegisPlay.status).toBe(200);
+    expect(aegisPlay.body.toString()).toContain("Isle of Aegis Play");
+
+    const aegisPlayRedirect = await requestRaw(port, "/play?seed=1977", { host: "aegis-island.d20.zoto.io" });
+    expect(aegisPlayRedirect.status).toBe(301);
+    expect(aegisPlayRedirect.headers.location).toBe("/play/?seed=1977");
 
     const helios = await requestRaw(port, "/", { host: "helios-drift.d20.zoto.io" });
     expect(helios.status).toBe(200);

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- The page talks to nothing but the server it came from. Hand steering depends on this line to keep the camera's pictures and the hand model's usage counts here. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: mediastream:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <title>Prism Overdrive</title>
+    <meta name="description" content="A psychedelic hover racer for the browser. Three seeded circuits, four craft, six rivals, and a world that moves with the music." />
+    <meta name="theme-color" content="#0d0a14" />
+    <meta name="color-scheme" content="dark" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Prism Overdrive" />
+    <meta property="og:description" content="Drift to charge, spend it all at once, and watch the canyon come apart into colours." />
+    <link rel="icon" type="image/svg+xml" href="../icon.svg" />
+  </head>
+  <body>
+    <canvas id="view" aria-label="Game view"></canvas>
+    <div id="ui"><p id="boot">Tuning up</p></div>
+    <noscript><p id="boot">Prism Overdrive needs JavaScript.</p></noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

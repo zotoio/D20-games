@@ -5,11 +5,10 @@ import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "@fontsource/unbounded/700.css";
 import "@fontsource/unbounded/800.css";
-import "./styles/main.css";
+import "@demos/showcase-ui/styles/showcase.css";
 
 import { SiteCatalogSchema } from "@demos/hosting/browser";
-import { applyMunsellPalette } from "./content/palette.ts";
-import { el } from "./ui/dom.ts";
+import { applyMunsellPalette, el } from "@demos/showcase-ui";
 import { renderLandingPage } from "./ui/render.ts";
 
 async function boot(): Promise<void> {

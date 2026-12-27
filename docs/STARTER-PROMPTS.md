@@ -17,23 +17,13 @@ Main guide game cards render both: starters first (“in this vein”), then his
 
 ## Integrating per-game landing pages (PR #12)
 
-PR #12 (`feat(showcase): per-game D20 landing pages`) merged into intermediate branch `cursor/d20-ai-game-guide-1cd6`, **not** into `main`. Live game subdomains still serve the playable canvas at `/` (no `/play/` showcase yet).
+Per-game D20 showcase pages (`packages/showcase-ui`) and `/play/` routing are integrated onto `main`:
 
-To bring showcase pages onto `main` **without** dragging unrelated WIP:
-
-1. Rebase or merge `cursor/d20-ai-game-guide-1cd6` onto latest `main` (picks up PR #13 hero/showcase-library work and this intent-prompt PR).
-2. Resolve conflicts only in `apps/landing` if both touched the same files — starter prompt strings live in `studio.ts` / manifests; showcase routing lives under `packages/showcase-ui` and game Vite configs.
-3. In `packages/showcase-ui/src/render-game-landing.ts` `buildPromptsSection`, mirror the main guide: render `manifest.starterPrompts` as copyable intent starters (with Copy buttons), keep `manifest.prompts` labeled as historical archival text. After this PR, `GameManifestSchema` already includes `starterPrompts`.
-4. Do **not** merge unrelated open branches (`helios-*`, `prism-*`, audio, etc.) into that landing PR.
-
-Minimal `buildPromptsSection` shape after rebase onto main:
-
-```ts
-// 1) starterPrompts → "Starter prompt in this vein" (intent, copyable)
-// 2) prompts → "Prompts that built this example" (historical, archival)
-```
-
-Until that rebase lands, the **main guide** at `d20.zoto.io` already shows both kinds on each game card.
+- Each game subdomain serves its Munsell showcase landing page at `/` and its playable build at `/play/`.
+- `packages/showcase-ui/src/render-game-landing.ts` (`buildPromptsSection`) mirrors the main guide:
+  1. `manifest.starterPrompts` → `"Starter prompt in this vein"` (intent-first, copyable with Copy button)
+  2. `manifest.prompts` → `"Prompts that built this example"` (historical archival text, copyable with Copy button)
+- Both the main guide (`d20.zoto.io`) and every per-game showcase (`<slug>.d20.zoto.io/`) keep starters intent-first and historical prompts preserved verbatim.
 
 ## PR #13 overlap
 

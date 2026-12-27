@@ -8,7 +8,7 @@ import {
   type SiteCatalog,
   SiteCatalogSchema,
 } from "./manifest.ts";
-import { normalizeBaseDomain } from "./routing.ts";
+import { GAME_PLAY_PATH, normalizeBaseDomain } from "./routing.ts";
 
 export interface DiscoveredGame {
   slug: string;
@@ -189,7 +189,8 @@ export async function buildPublicCatalog(
       multiplayer: m.multiplayer || game.hubModulePath !== null,
       studioVersion: m.studioVersion,
       subdomain,
-      playUrl: `https://${subdomain}/`,
+      landingUrl: `https://${subdomain}/`,
+      playUrl: `https://${subdomain}${GAME_PLAY_PATH}`,
       highlights: [...m.highlights],
       controls: m.controls.map((c) => ({ ...c })),
       prompts: m.prompts.map((p) => ({ ...p })),
@@ -197,6 +198,8 @@ export async function buildPublicCatalog(
       videos,
       screenshots,
       ...(m.photosensitivityNote ? { photosensitivityNote: m.photosensitivityNote } : {}),
+      ...(m.showcaseToolIds?.length ? { showcaseToolIds: [...m.showcaseToolIds] } : {}),
+      ...(m.showcaseStory ? { showcaseStory: m.showcaseStory } : {}),
     });
   }
 

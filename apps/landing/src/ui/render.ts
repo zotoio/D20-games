@@ -2,9 +2,18 @@ import {
   type PublicGameEntry,
   type PublicScreenshot,
   type SiteCatalog,
+  gameLandingUrl,
   gamePlayUrl,
 } from "@demos/hosting/browser";
-import { gameAccentColors } from "../content/palette.ts";
+import {
+  type ToolInfo,
+  createToolModal,
+  el,
+  gameAccentColors,
+  makeCopyButton,
+  makeToolPill,
+  svgEl,
+} from "@demos/showcase-ui";
 import {
   AAA_PROMPT_FOOTNOTE,
   CLIENT_ECOSYSTEM,
@@ -24,10 +33,7 @@ import {
   WORKFLOW_PRIMERS,
   type SkillCategory,
 } from "../content/studio.ts";
-import type { ToolInfo } from "../content/tools.ts";
-import { el, makeCopyButton, svgEl } from "./dom.ts";
 import { buildLibraryShowcaseSection } from "./showcase.ts";
-import { createToolModal, makeToolPill } from "./tool-modal.ts";
 
 interface LightboxState {
   shots: readonly PublicScreenshot[];
@@ -120,12 +126,20 @@ function buildD20Mark(): SVGSVGElement {
   );
 }
 
-function playHref(slug: string, baseDomain: string): string {
-  return gamePlayUrl(slug, baseDomain, {
+function loc(): { protocol: string; hostname: string; port: string } {
+  return {
     protocol: window.location.protocol,
     hostname: window.location.hostname,
     port: window.location.port,
-  });
+  };
+}
+
+function playHref(slug: string, baseDomain: string): string {
+  return gamePlayUrl(slug, baseDomain, loc());
+}
+
+function landingHref(slug: string, baseDomain: string): string {
+  return gameLandingUrl(slug, baseDomain, loc());
 }
 
 function createLightbox(): {
@@ -212,7 +226,7 @@ function buildHeader(catalog: SiteCatalog): HTMLElement {
       "a",
       {
         class: "nav-game-pill",
-        href: playHref(g.slug, catalog.baseDomain),
+        href: landingHref(g.slug, catalog.baseDomain),
         target: "_blank",
         rel: "noopener noreferrer",
       },
@@ -369,6 +383,16 @@ function buildHeroExampleCard(
           `Play ${game.title} →`,
         ),
         el("a", { class: "btn btn-ghost btn-sm", href: `#game-${game.slug}` }, "Prompts & Video"),
+        el(
+          "a",
+          {
+            class: "btn btn-ghost btn-sm",
+            href: landingHref(game.slug, baseDomain),
+            target: "_blank",
+            rel: "noopener noreferrer",
+          },
+          "Showcase ↗",
+        ),
       ),
     ),
   );
@@ -1068,6 +1092,16 @@ function buildGameCard(
         el(
           "a",
           {
+            class: "btn btn-ghost btn-sm",
+            href: landingHref(game.slug, baseDomain),
+            target: "_blank",
+            rel: "noopener noreferrer",
+          },
+          "Game showcase →",
+        ),
+        el(
+          "a",
+          {
             class: "btn btn-play",
             href: url,
             target: "_blank",
@@ -1180,7 +1214,16 @@ function buildGuardrailsSection(): HTMLElement {
 }
 
 function buildFooter(catalog: SiteCatalog): HTMLElement {
-  const exampleLinks = catalog.games.map((g) =>
+  const exampleLinks = catalog.games.flatMap((g) => [
+    el(
+      "li",
+      {},
+      el(
+        "a",
+        { href: landingHref(g.slug, catalog.baseDomain), target: "_blank", rel: "noopener noreferrer" },
+        `${g.title} showcase →`,
+      ),
+    ),
     el(
       "li",
       {},
@@ -1190,7 +1233,7 @@ function buildFooter(catalog: SiteCatalog): HTMLElement {
         `Play ${g.title} →`,
       ),
     ),
-  );
+  ]);
 
   const guideLinks = el(
     "ul",

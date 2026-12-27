@@ -12,7 +12,7 @@ const shots = path.join(root, "artifacts/qa");
 await mkdir(shots, { recursive: true });
 const SEED = 1977;
 const { base, stop } = await serve();
-const url = `${base}/?qa=1&seed=${SEED}`;
+const url = `${base}/play/?qa=1&seed=${SEED}`;
 
 const checks = [];
 const check = (name, pass, detail = "") => {

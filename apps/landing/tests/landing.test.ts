@@ -2,8 +2,8 @@ import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { contrastRatio } from "@demos/core";
 import type { SiteCatalog } from "@demos/hosting/browser";
+import { ALL_TOOLS, PALETTE_BY_VAR, PALETTE_TOKENS, TOOL_CATALOG, gameAccentColors } from "@demos/showcase-ui";
 import { describe, expect, it } from "vitest";
-import { PALETTE_BY_VAR, PALETTE_TOKENS, gameAccentColors } from "../src/content/palette.ts";
 import { SHOWCASE_CATEGORIES, SHOWCASE_SCREENS } from "../src/content/showcase.ts";
 import {
   EIGHT_STAGES,
@@ -16,7 +16,6 @@ import {
   STUDIO_SKILLS,
   WORKFLOW_PRIMERS,
 } from "../src/content/studio.ts";
-import { ALL_TOOLS, TOOL_CATALOG } from "../src/content/tools.ts";
 import { renderLandingPage } from "../src/ui/render.ts";
 
 describe("Munsell landing palette", () => {
@@ -415,7 +414,8 @@ const SAMPLE_CATALOG: SiteCatalog = {
       multiplayer: true,
       studioVersion: "D20 v1.1.0",
       subdomain: "aegis-island.d20.zoto.io",
-      playUrl: "https://aegis-island.d20.zoto.io/",
+      landingUrl: "https://aegis-island.d20.zoto.io/",
+      playUrl: "https://aegis-island.d20.zoto.io/play/",
       highlights: ["Biomes"],
       controls: [],
       starterPrompts: [
@@ -462,7 +462,8 @@ const SAMPLE_CATALOG: SiteCatalog = {
       multiplayer: false,
       studioVersion: "D20 v1.1.0",
       subdomain: "helios-drift.d20.zoto.io",
-      playUrl: "https://helios-drift.d20.zoto.io/",
+      landingUrl: "https://helios-drift.d20.zoto.io/",
+      playUrl: "https://helios-drift.d20.zoto.io/play/",
       highlights: ["Ships"],
       controls: [],
       starterPrompts: [],
@@ -501,7 +502,8 @@ const SAMPLE_CATALOG: SiteCatalog = {
       multiplayer: false,
       studioVersion: "D20 v1.1.0",
       subdomain: "prism-overdrive.d20.zoto.io",
-      playUrl: "https://prism-overdrive.d20.zoto.io/",
+      landingUrl: "https://prism-overdrive.d20.zoto.io/",
+      playUrl: "https://prism-overdrive.d20.zoto.io/play/",
       highlights: ["Racer"],
       controls: [],
       starterPrompts: [],
@@ -801,6 +803,15 @@ describe("clickable tool pills and accessible tool modal", () => {
       )!;
       engines2dFilter.dispatch("click");
       expect(findAll(showcaseSection, (n) => n.classList.contains("showcase-card"))).toHaveLength(1);
+
+      // Verify per-game showcase landing links (/) and playable build links (/play/)
+      const allAnchors = findAll(root, (n) => n.tagName === "A");
+      expect(allAnchors.some((a) => a.href === "https://aegis-island.d20.zoto.io/")).toBe(true);
+      expect(allAnchors.some((a) => a.href === "https://aegis-island.d20.zoto.io/play/")).toBe(true);
+      expect(allAnchors.some((a) => a.href === "https://helios-drift.d20.zoto.io/")).toBe(true);
+      expect(allAnchors.some((a) => a.href === "https://helios-drift.d20.zoto.io/play/")).toBe(true);
+      expect(allAnchors.some((a) => a.href === "https://prism-overdrive.d20.zoto.io/")).toBe(true);
+      expect(allAnchors.some((a) => a.href === "https://prism-overdrive.d20.zoto.io/play/")).toBe(true);
     } finally {
       Object.defineProperty(globalThis, "document", { value: prevDocument, configurable: true });
       Object.defineProperty(globalThis, "window", { value: prevWindow, configurable: true });

@@ -14,9 +14,11 @@
   },
   "dependencies": {
     "@demos/core": "workspace:*",
+    "@demos/showcase-ui": "workspace:*",
     "@dgreenheck/ez-tree": "catalog:",
     "@fontsource/barlow-condensed": "catalog:",
     "@fontsource/ibm-plex-mono": "catalog:",
+    "@fontsource/unbounded": "catalog:",
     "three": "catalog:",
     "ws": "catalog:",
     "zod": "catalog:"

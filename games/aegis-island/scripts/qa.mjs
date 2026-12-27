@@ -22,7 +22,7 @@ if (!base) {
     server.once("exit", () => reject(new Error("server did not start")));
   });
 }
-const url = `${base}/?qa=1&seed=1977`;
+const url = `${base}/play/?qa=1&seed=1977`;
 const checks = [];
 const check = (name, pass, detail = "") => {
   checks.push({ name, pass: !!pass, detail: typeof detail === "string" ? detail : JSON.stringify(detail) });
@@ -496,7 +496,7 @@ try {
   const b = await ctx.newPage();
   b.on("console", (m) => m.type() === "error" && errorsB.push(m.text()));
   b.on("pageerror", (e) => errorsB.push(String(e.stack ?? e)));
-  await b.goto(`${base}/?qa=1&seed=5`);
+  await b.goto(`${base}/play/?qa=1&seed=5`);
   await waitScreen(b, "title");
   const join = async (p, name) => {
     await p.bringToFront();

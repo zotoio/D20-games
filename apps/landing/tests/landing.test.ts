@@ -522,7 +522,7 @@ const SAMPLE_CATALOG: SiteCatalog = {
 };
 
 describe("landing hero and theater video playback", () => {
-  it("plays each featured hero preview with sound, stops on tab switch, and pauses other videos", () => {
+  it("renders three inline hero previews with deferred video src, sound on play, and pauses siblings", () => {
     const prevDocument = globalThis.document;
     const prevWindow = globalThis.window;
     const { createFakeElement, fakeDoc, fakeWin } = createFakeEnv();
@@ -533,36 +533,50 @@ describe("landing hero and theater video playback", () => {
       const root = createFakeElement("div");
       renderLandingPage(root as unknown as HTMLElement, SAMPLE_CATALOG);
 
-      const heroTabs = findAll(root, (n) => n.classList.contains("hero-tab"));
-      const heroPlay = findAll(root, (n) => n.classList.contains("hero-stage-play"))[0]!;
-      const heroVideo = findAll(root, (n) => n.classList.contains("hero-stage-video"))[0]!;
-      const heroMedia = findAll(root, (n) => n.classList.contains("hero-stage-media"))[0]!;
+      expect(findAll(root, (n) => n.classList.contains("hero-tab"))).toHaveLength(0);
+      expect(findAll(root, (n) => n.classList.contains("hero-tabs"))).toHaveLength(0);
 
-      expect(heroTabs).toHaveLength(3);
-      expect(heroPlay.hidden).toBe(false);
-      expect(heroVideo.hidden).toBe(true);
-      expect(heroVideo.playsInline).toBe(true);
-      expect(heroVideo.controls).toBe(true);
+      const heroCards = findAll(root, (n) => n.classList.contains("hero-stage-card"));
+      const heroPlays = findAll(root, (n) => n.classList.contains("hero-stage-play"));
+      const heroVideos = findAll(root, (n) => n.classList.contains("hero-stage-video"));
+      const heroMedia = findAll(root, (n) => n.classList.contains("hero-stage-media"));
+      const heroExamples = findAll(root, (n) => n.getAttribute("id") === "hero-examples")[0]!;
+
+      expect(heroCards).toHaveLength(3);
+      expect(heroPlays).toHaveLength(3);
+      expect(heroVideos).toHaveLength(3);
+      expect(heroMedia).toHaveLength(3);
+      expect(heroExamples).toBeTruthy();
 
       const expectedSrcs = SAMPLE_CATALOG.games.map((g) => g.videos[0]!.src);
-      for (let i = 0; i < heroTabs.length; i++) {
-        if (i > 0) heroTabs[i]!.dispatch("click");
-        expect(heroPlay.hidden).toBe(false);
-        expect(heroVideo.hidden).toBe(true);
-        expect(heroVideo.paused).toBe(true);
-        expect(heroVideo.getAttribute("src")).toBe(expectedSrcs[i]);
-
-        heroPlay.dispatch("click");
-        expect(heroMedia.classList.contains("is-playing")).toBe(true);
-        expect(heroPlay.hidden).toBe(true);
-        expect(heroVideo.hidden).toBe(false);
-        expect(heroVideo.paused).toBe(false);
-        expect(heroVideo.muted).toBe(false);
-        expect(heroVideo.volume).toBe(1);
-
-        heroTabs[i]!.dispatch("click");
-        expect(heroVideo.paused).toBe(false);
+      for (let i = 0; i < heroVideos.length; i++) {
+        expect(heroPlays[i]!.hidden).toBe(false);
+        expect(heroVideos[i]!.hidden).toBe(true);
+        expect(heroVideos[i]!.playsInline).toBe(true);
+        expect(heroVideos[i]!.controls).toBe(true);
+        expect(heroVideos[i]!.getAttribute("preload")).toBe("none");
+        // Media stays off the network until the visitor presses play.
+        expect(heroVideos[i]!.getAttribute("src")).toBeNull();
       }
+
+      heroPlays[0]!.dispatch("click");
+      expect(heroMedia[0]!.classList.contains("is-playing")).toBe(true);
+      expect(heroPlays[0]!.hidden).toBe(true);
+      expect(heroVideos[0]!.hidden).toBe(false);
+      expect(heroVideos[0]!.paused).toBe(false);
+      expect(heroVideos[0]!.muted).toBe(false);
+      expect(heroVideos[0]!.volume).toBe(1);
+      expect(heroVideos[0]!.getAttribute("src")).toBe(expectedSrcs[0]);
+
+      heroPlays[1]!.dispatch("click");
+      expect(heroVideos[1]!.paused).toBe(false);
+      expect(heroVideos[1]!.getAttribute("src")).toBe(expectedSrcs[1]);
+      expect(heroVideos[0]!.paused).toBe(true);
+
+      heroPlays[2]!.dispatch("click");
+      expect(heroVideos[2]!.paused).toBe(false);
+      expect(heroVideos[2]!.getAttribute("src")).toBe(expectedSrcs[2]);
+      expect(heroVideos[1]!.paused).toBe(true);
 
       const theaterPlayBtns = findAll(root, (n) => n.classList.contains("theater-play"));
       const theaterVideos = findAll(root, (n) => n.classList.contains("theater-video"));
@@ -574,7 +588,7 @@ describe("landing hero and theater video playback", () => {
       expect(theaterVideos[0]!.muted).toBe(false);
       expect(theaterVideos[0]!.controls).toBe(true);
       expect(theaterPlayBtns[0]!.hidden).toBe(true);
-      expect(heroVideo.paused).toBe(true);
+      expect(heroVideos[2]!.paused).toBe(true);
 
       const heliosVideoTabs = findAll(root, (n) => n.classList.contains("video-tab"));
       expect(heliosVideoTabs).toHaveLength(2);

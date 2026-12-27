@@ -3,8 +3,21 @@ import path from "node:path";
 import { contrastRatio } from "@demos/core";
 import type { SiteCatalog } from "@demos/hosting/browser";
 import { describe, expect, it } from "vitest";
-import { COLOPHON_SWATCHES, PALETTE_BY_VAR, PALETTE_TOKENS, gameAccentColors } from "../src/content/palette.ts";
-import { EIGHT_STAGES, SECURITY_HOOKS, STUDIO_RULES, STUDIO_SKILLS } from "../src/content/studio.ts";
+import { PALETTE_BY_VAR, PALETTE_TOKENS, gameAccentColors } from "../src/content/palette.ts";
+import {
+  EIGHT_STAGES,
+  GUIDE_STEPS,
+  HARDWARE_INTENT_CALLOUT,
+  HERO_FEATURED_TOOLS,
+  LOCAL_GPU_TOOLS,
+  SECURITY_HOOKS,
+  SPEEDUP_POINTS,
+  STARTER_PROMPTS,
+  STUDIO_RULES,
+  STUDIO_SKILLS,
+  WORKFLOW_PRIMERS,
+} from "../src/content/studio.ts";
+import { ALL_TOOLS, TOOL_CATALOG } from "../src/content/tools.ts";
 import { renderLandingPage } from "../src/ui/render.ts";
 
 describe("Munsell landing palette", () => {
@@ -12,7 +25,6 @@ describe("Munsell landing palette", () => {
     for (const token of PALETTE_TOKENS) {
       expect(token.hex).toMatch(/^#[0-9a-f]{6}$/);
     }
-    expect(COLOPHON_SWATCHES).toHaveLength(6);
 
     const pairs: Array<[string, string, number]> = [
       ["--ink-primary", "--bg-void", 12],
@@ -42,12 +54,51 @@ describe("Munsell landing palette", () => {
   });
 });
 
-describe("D20 Open Game Studio v1.1.0 showcase tables", () => {
-  it("documents all 4 studio rules, 8 stages, 16 skills, and 3 portable hooks", () => {
-    expect(STUDIO_RULES).toHaveLength(4);
+describe("D20 Open Game Studio v1.1.0 guide & tool tables", () => {
+  it("documents the guide steps, speedup points, starter prompts, 8 stages, 18 skills, 5 rules, and 3 hooks", () => {
+    expect(GUIDE_STEPS).toHaveLength(4);
+    expect(SPEEDUP_POINTS).toHaveLength(3);
+    expect(STARTER_PROMPTS).toHaveLength(3);
+    expect(WORKFLOW_PRIMERS).toHaveLength(2);
     expect(EIGHT_STAGES).toHaveLength(8);
-    expect(STUDIO_SKILLS).toHaveLength(16);
+    for (const stage of EIGHT_STAGES) {
+      expect(stage.why.trim().length, `stage ${stage.step} why`).toBeGreaterThan(20);
+      expect(stage.thread.trim().length, `stage ${stage.step} thread`).toBeGreaterThan(20);
+    }
+    expect(STUDIO_SKILLS).toHaveLength(18);
+    expect(STUDIO_RULES).toHaveLength(5);
     expect(SECURITY_HOOKS).toHaveLength(3);
+  });
+
+  it("verifies every tool entry has valid metadata and HTTPS links", () => {
+    expect(ALL_TOOLS.length).toBeGreaterThanOrEqual(44);
+    for (const tool of ALL_TOOLS) {
+      expect(tool.name.trim().length, tool.id).toBeGreaterThan(0);
+      expect(tool.description.trim().length, tool.id).toBeGreaterThan(20);
+      expect(tool.howUsed.trim().length, tool.id).toBeGreaterThan(20);
+      expect(tool.license.trim().length, tool.id).toBeGreaterThan(0);
+      expect(tool.hardware.trim().length, tool.id).toBeGreaterThan(0);
+      expect(tool.url, tool.id).toMatch(/^https:\/\//);
+      expect(tool.urlLabel.trim().length, tool.id).toBeGreaterThan(0);
+      if (tool.secondaryUrl) {
+        expect(tool.secondaryUrl, tool.id).toMatch(/^https:\/\//);
+        expect(tool.secondaryUrlLabel?.trim().length, tool.id).toBeGreaterThan(0);
+      }
+    }
+
+    const referencedIds = [
+      ...HERO_FEATURED_TOOLS,
+      ...HARDWARE_INTENT_CALLOUT.tools,
+      ...GUIDE_STEPS.flatMap((s) => s.tools ?? []),
+      ...STARTER_PROMPTS.flatMap((p) => p.tools),
+      ...WORKFLOW_PRIMERS.flatMap((p) => p.tools ?? []),
+      ...EIGHT_STAGES.flatMap((s) => s.tools),
+      ...STUDIO_SKILLS.flatMap((s) => s.tools),
+      ...LOCAL_GPU_TOOLS,
+    ];
+    for (const id of referencedIds) {
+      expect(TOOL_CATALOG[id], `Missing tool catalog entry for ${id}`).toBeDefined();
+    }
   });
 });
 
@@ -63,7 +114,7 @@ describe("DOM safety", () => {
       }
     }
     await walk(srcDir);
-    expect(files.length).toBeGreaterThan(3);
+    expect(files.length).toBeGreaterThan(4);
     for (const file of files) {
       const text = await readFile(file, "utf8");
       expect(text, file).not.toMatch(/\.(?:innerHTML|outerHTML)\b/);
@@ -91,6 +142,7 @@ interface FakeElement {
   playCalls: number;
   pauseCalls: number;
   loadCalls: number;
+  focusCalls: number;
   attrs: Map<string, string>;
   dataset: Record<string, string>;
   children: Array<FakeElement | string>;
@@ -119,125 +171,172 @@ interface FakeElement {
   focus: () => void;
 }
 
-function createFakeElement(tag: string): FakeElement {
-  const classes = new Set<string>();
-  const attrs = new Map<string, string>();
-  const listeners = new Map<string, Array<(ev: unknown) => void>>();
-  const props = new Map<string, string>();
+function createFakeEnv() {
+  const winListeners = new Map<string, Array<(ev: unknown) => void>>();
+  let activeElement: FakeElement | null = null;
 
-  const node: FakeElement = {
-    tagName: tag.toUpperCase(),
-    get className() {
-      return [...classes].join(" ");
-    },
-    set className(value: string) {
-      classes.clear();
-      for (const token of value.split(/\s+/).filter(Boolean)) classes.add(token);
-    },
-    textContent: "",
-    hidden: false,
-    controls: false,
-    playsInline: false,
-    muted: false,
-    volume: 1,
-    paused: true,
-    currentTime: 0,
-    poster: "",
-    href: "",
-    src: "",
-    alt: "",
-    error: null,
-    playCalls: 0,
-    pauseCalls: 0,
-    loadCalls: 0,
-    attrs,
-    dataset: {},
-    children: [],
-    listeners,
-    classList: {
-      add(...names: string[]) {
-        for (const n of names) classes.add(n);
+  function createFakeElement(tag: string): FakeElement {
+    const classes = new Set<string>();
+    const attrs = new Map<string, string>();
+    const listeners = new Map<string, Array<(ev: unknown) => void>>();
+    const props = new Map<string, string>();
+
+    const node: FakeElement = {
+      tagName: tag.toUpperCase(),
+      get className() {
+        return [...classes].join(" ");
       },
-      remove(...names: string[]) {
-        for (const n of names) classes.delete(n);
+      set className(value: string) {
+        classes.clear();
+        for (const token of value.split(/\s+/).filter(Boolean)) classes.add(token);
       },
-      toggle(name: string, force?: boolean) {
-        if (force === undefined) {
-          if (classes.has(name)) {
-            classes.delete(name);
-            return false;
+      textContent: "",
+      hidden: false,
+      controls: false,
+      playsInline: false,
+      muted: false,
+      volume: 1,
+      paused: true,
+      currentTime: 0,
+      poster: "",
+      href: "",
+      src: "",
+      alt: "",
+      error: null,
+      playCalls: 0,
+      pauseCalls: 0,
+      loadCalls: 0,
+      focusCalls: 0,
+      attrs,
+      dataset: {},
+      children: [],
+      listeners,
+      classList: {
+        add(...names: string[]) {
+          for (const n of names) classes.add(n);
+        },
+        remove(...names: string[]) {
+          for (const n of names) classes.delete(n);
+        },
+        toggle(name: string, force?: boolean) {
+          if (force === undefined) {
+            if (classes.has(name)) {
+              classes.delete(name);
+              return false;
+            }
+            classes.add(name);
+            return true;
           }
-          classes.add(name);
-          return true;
+          if (force) classes.add(name);
+          else classes.delete(name);
+          return force;
+        },
+        contains(name: string) {
+          return classes.has(name);
+        },
+      },
+      style: {
+        backgroundColor: "",
+        props,
+        setProperty(k: string, v: string) {
+          props.set(k, v);
+        },
+      },
+      setAttribute(k: string, v: string) {
+        attrs.set(k, v);
+        if (k === "hidden") node.hidden = true;
+        else if (k === "controls") node.controls = true;
+        else if (k === "playsinline") node.playsInline = true;
+        else if (k === "src") node.src = v;
+        else if (k === "poster") node.poster = v;
+        else if (k === "href") node.href = v;
+        else if (k.startsWith("data-")) {
+          const key = k.slice(5).replace(/-([a-z])/g, (_, ch: string) => ch.toUpperCase());
+          node.dataset[key] = v;
         }
-        if (force) classes.add(name);
-        else classes.delete(name);
-        return force;
       },
-      contains(name: string) {
-        return classes.has(name);
+      getAttribute(k: string) {
+        return attrs.get(k) ?? null;
       },
-    },
-    style: {
-      backgroundColor: "",
-      props,
-      setProperty(k: string, v: string) {
-        props.set(k, v);
+      removeAttribute(k: string) {
+        attrs.delete(k);
+        if (k === "src") node.src = "";
+        else if (k === "poster") node.poster = "";
+        else if (k === "href") node.href = "";
+        else if (k === "hidden") node.hidden = false;
+        else if (k === "controls") node.controls = false;
       },
+      append(...nodes) {
+        node.children.push(...nodes);
+      },
+      replaceChildren(...nodes) {
+        node.children = [...nodes];
+      },
+      addEventListener(type, fn) {
+        const list = listeners.get(type) ?? [];
+        list.push(fn);
+        listeners.set(type, list);
+      },
+      dispatch(type, ev = { target: node }) {
+        for (const fn of listeners.get(type) ?? []) fn(ev);
+      },
+      play() {
+        node.playCalls++;
+        node.paused = false;
+        node.dispatch("play");
+        return Promise.resolve();
+      },
+      pause() {
+        node.pauseCalls++;
+        node.paused = true;
+      },
+      load() {
+        node.loadCalls++;
+      },
+      focus() {
+        node.focusCalls++;
+        activeElement = node;
+      },
+    };
+
+    return node;
+  }
+
+  const fakeBody = createFakeElement("body");
+  const fakeDoc = {
+    body: fakeBody,
+    fullscreenElement: null,
+    get activeElement() {
+      return activeElement;
     },
-    setAttribute(k: string, v: string) {
-      attrs.set(k, v);
-      if (k === "hidden") node.hidden = true;
-      else if (k === "controls") node.controls = true;
-      else if (k === "playsinline") node.playsInline = true;
-      else if (k === "src") node.src = v;
-      else if (k === "poster") node.poster = v;
-      else if (k.startsWith("data-")) {
-        const key = k.slice(5).replace(/-([a-z])/g, (_, ch: string) => ch.toUpperCase());
-        node.dataset[key] = v;
-      }
-    },
-    getAttribute(k: string) {
-      return attrs.get(k) ?? null;
-    },
-    removeAttribute(k: string) {
-      attrs.delete(k);
-      if (k === "src") node.src = "";
-      else if (k === "poster") node.poster = "";
-      else if (k === "hidden") node.hidden = false;
-      else if (k === "controls") node.controls = false;
-    },
-    append(...nodes) {
-      node.children.push(...nodes);
-    },
-    replaceChildren(...nodes) {
-      node.children = [...nodes];
-    },
-    addEventListener(type, fn) {
-      const list = listeners.get(type) ?? [];
+    createElement: (tag: string) => createFakeElement(tag),
+    createElementNS: (_ns: string, tag: string) => createFakeElement(tag),
+    createTextNode: (text: string) => text,
+  };
+  const fakeWin = {
+    location: { protocol: "https:", hostname: "d20.zoto.io", port: "" },
+    addEventListener: (type: string, fn: (ev: unknown) => void) => {
+      const list = winListeners.get(type) ?? [];
       list.push(fn);
-      listeners.set(type, list);
+      winListeners.set(type, list);
     },
-    dispatch(type, ev = { target: node }) {
-      for (const fn of listeners.get(type) ?? []) fn(ev);
+    dispatchKeydown: (key: string, shiftKey = false) => {
+      let prevented = false;
+      const ev = {
+        key,
+        shiftKey,
+        preventDefault: () => {
+          prevented = true;
+        },
+      };
+      for (const fn of winListeners.get("keydown") ?? []) fn(ev);
+      return prevented;
     },
-    play() {
-      node.playCalls++;
-      node.paused = false;
-      node.dispatch("play");
-      return Promise.resolve();
-    },
-    pause() {
-      node.pauseCalls++;
-      node.paused = true;
-    },
-    load() {
-      node.loadCalls++;
-    },
-    focus() {},
+    setTimeout: globalThis.setTimeout,
+    clearTimeout: globalThis.clearTimeout,
   };
 
-  return node;
+  return { createFakeElement, fakeBody, fakeDoc, fakeWin };
 }
 
 function findAll(root: FakeElement, pred: (el: FakeElement) => boolean): FakeElement[] {
@@ -274,7 +373,15 @@ const SAMPLE_CATALOG: SiteCatalog = {
       playUrl: "https://aegis-island.d20.zoto.io/",
       highlights: ["Biomes"],
       controls: [],
-      prompts: [],
+      prompts: [
+        {
+          label: "AAA visual upgrade",
+          date: "2026-12-24",
+          model: "gemini-4-neon (xhigh)",
+          kind: "verbatim",
+          text: "ok now improve all graphics fidelity at AAA studio quality",
+        },
+      ],
       videos: [
         {
           id: "gameplay-trailer",
@@ -362,20 +469,7 @@ describe("landing hero and theater video playback", () => {
   it("plays each featured hero preview with sound, stops on tab switch, and pauses other videos", () => {
     const prevDocument = globalThis.document;
     const prevWindow = globalThis.window;
-    const fakeBody = createFakeElement("body");
-    const fakeDoc = {
-      body: fakeBody,
-      fullscreenElement: null,
-      createElement: (tag: string) => createFakeElement(tag),
-      createElementNS: (_ns: string, tag: string) => createFakeElement(tag),
-      createTextNode: (text: string) => text,
-    };
-    const fakeWin = {
-      location: { protocol: "https:", hostname: "d20.zoto.io", port: "" },
-      addEventListener: () => {},
-      setTimeout: globalThis.setTimeout,
-      clearTimeout: globalThis.clearTimeout,
-    };
+    const { createFakeElement, fakeDoc, fakeWin } = createFakeEnv();
     Object.defineProperty(globalThis, "document", { value: fakeDoc, configurable: true });
     Object.defineProperty(globalThis, "window", { value: fakeWin, configurable: true });
 
@@ -394,7 +488,6 @@ describe("landing hero and theater video playback", () => {
       expect(heroVideo.playsInline).toBe(true);
       expect(heroVideo.controls).toBe(true);
 
-      // Play each of the 3 featured hero games in turn.
       const expectedSrcs = SAMPLE_CATALOG.games.map((g) => g.videos[0]!.src);
       for (let i = 0; i < heroTabs.length; i++) {
         if (i > 0) heroTabs[i]!.dispatch("click");
@@ -411,12 +504,10 @@ describe("landing hero and theater video playback", () => {
         expect(heroVideo.muted).toBe(false);
         expect(heroVideo.volume).toBe(1);
 
-        // Clicking the active tab does not interrupt playback.
         heroTabs[i]!.dispatch("click");
         expect(heroVideo.paused).toBe(false);
       }
 
-      // Starting a theater video below pauses the currently playing hero video.
       const theaterPlayBtns = findAll(root, (n) => n.classList.contains("theater-play"));
       const theaterVideos = findAll(root, (n) => n.classList.contains("theater-video"));
       expect(theaterPlayBtns).toHaveLength(3);
@@ -429,7 +520,6 @@ describe("landing hero and theater video playback", () => {
       expect(theaterPlayBtns[0]!.hidden).toBe(true);
       expect(heroVideo.paused).toBe(true);
 
-      // Switching Helios Drift's second theater video tab resets and plays cleanly.
       const heliosVideoTabs = findAll(root, (n) => n.classList.contains("video-tab"));
       expect(heliosVideoTabs).toHaveLength(2);
       heliosVideoTabs[1]!.dispatch("click");
@@ -438,6 +528,164 @@ describe("landing hero and theater video playback", () => {
       theaterPlayBtns[1]!.dispatch("click");
       expect(theaterVideos[1]!.paused).toBe(false);
       expect(theaterVideos[0]!.paused).toBe(true);
+    } finally {
+      Object.defineProperty(globalThis, "document", { value: prevDocument, configurable: true });
+      Object.defineProperty(globalThis, "window", { value: prevWindow, configurable: true });
+    }
+  });
+});
+
+describe("clickable tool pills and accessible tool modal", () => {
+  it("makes every tool pill a button that opens the modal with verified links and keyboard navigation", () => {
+    const prevDocument = globalThis.document;
+    const prevWindow = globalThis.window;
+    const { createFakeElement, fakeBody, fakeDoc, fakeWin } = createFakeEnv();
+    Object.defineProperty(globalThis, "document", { value: fakeDoc, configurable: true });
+    Object.defineProperty(globalThis, "window", { value: fakeWin, configurable: true });
+
+    try {
+      const root = createFakeElement("div");
+      renderLandingPage(root as unknown as HTMLElement, SAMPLE_CATALOG);
+
+      const toolPills = findAll(root, (n) => n.classList.contains("tool-pill"));
+      expect(toolPills.length).toBeGreaterThan(60);
+
+      for (const pill of toolPills) {
+        expect(pill.tagName).toBe("BUTTON");
+        expect(pill.getAttribute("type")).toBe("button");
+        expect(pill.getAttribute("aria-haspopup")).toBe("dialog");
+        const id = pill.dataset.toolId;
+        expect(id && id in TOOL_CATALOG, `Unknown tool pill id: ${String(id)}`).toBe(true);
+      }
+
+      const modal = findAll(root, (n) => n.classList.contains("tool-modal-backdrop"))[0]!;
+      const titleEl = findAll(modal, (n) => n.classList.contains("tool-modal-title"))[0]!;
+      const descEl = findAll(modal, (n) => n.classList.contains("tool-modal-desc"))[0]!;
+      const usageEl = findAll(modal, (n) => n.classList.contains("tool-modal-usage"))[0]!;
+      const noteEl = findAll(modal, (n) => n.classList.contains("tool-modal-note"))[0]!;
+      const closeBtn = findAll(modal, (n) => n.classList.contains("tool-modal-close"))[0]!;
+      const links = findAll(modal, (n) => n.classList.contains("tool-modal-link"));
+      const primaryLink = links[0]!;
+      const secondaryLink = links[1]!;
+
+      expect(modal.hidden).toBe(true);
+      expect(modal.getAttribute("role")).toBe("dialog");
+      expect(modal.getAttribute("aria-modal")).toBe("true");
+
+      // Open a tool with both Hugging Face and GitHub links (Kokoro-82M)
+      const kokoroPill = toolPills.find((p) => p.dataset.toolId === "kokoro")!;
+      kokoroPill.dispatch("click");
+
+      expect(modal.hidden).toBe(false);
+      expect(fakeBody.classList.contains("no-scroll")).toBe(true);
+      expect(titleEl.textContent).toBe("Kokoro-82M");
+      expect(descEl.textContent).toContain("82M");
+      expect(usageEl.textContent).toContain("Rigby2D");
+      expect(noteEl.hidden).toBe(true);
+      expect(primaryLink.href).toBe("https://huggingface.co/hexgrad/Kokoro-82M");
+      expect(secondaryLink.hidden).toBe(false);
+      expect(secondaryLink.href).toBe("https://github.com/hexgrad/kokoro");
+      expect(fakeDoc.activeElement).toBe(closeBtn);
+
+      // Tab wraps focus inside the modal cleanly
+      secondaryLink.focus();
+      expect(fakeWin.dispatchKeydown("Tab", false)).toBe(true);
+      expect(fakeDoc.activeElement).toBe(closeBtn);
+
+      // Shift+Tab from first focusable wraps to last focusable
+      expect(fakeWin.dispatchKeydown("Tab", true)).toBe(true);
+      expect(fakeDoc.activeElement).toBe(secondaryLink);
+
+      // Escape closes modal and restores focus to the trigger pill
+      expect(fakeWin.dispatchKeydown("Escape", false)).toBe(true);
+      expect(modal.hidden).toBe(true);
+      expect(fakeBody.classList.contains("no-scroll")).toBe(false);
+      expect(fakeDoc.activeElement).toBe(kokoroPill);
+
+      // Open a tool with a licence caveat note and verify backdrop click closes it
+      const hyMotionPill = toolPills.find((p) => p.dataset.toolId === "hy-motion")!;
+      hyMotionPill.dispatch("click");
+      expect(modal.hidden).toBe(false);
+      expect(titleEl.textContent).toBe("HY-Motion-1.0");
+      expect(noteEl.hidden).toBe(false);
+      expect(noteEl.textContent).toContain("EU, UK, and South Korea");
+
+      modal.dispatch("click", { target: modal });
+      expect(modal.hidden).toBe(true);
+      expect(fakeDoc.activeElement).toBe(hyMotionPill);
+
+      // Filter skills to Audio and verify re-rendered pills still open the modal
+      const audioFilter = findAll(root, (n) => n.classList.contains("filter-btn")).find(
+        (b) => b.dataset.category === "audio",
+      )!;
+      audioFilter.dispatch("click");
+      const skillPills = findAll(
+        findAll(root, (n) => n.classList.contains("skills-grid"))[0]!,
+        (n) => n.classList.contains("tool-pill"),
+      );
+      expect(skillPills).toHaveLength(5);
+      const jsfxrPill = skillPills.find((p) => p.dataset.toolId === "jsfxr")!;
+      jsfxrPill.dispatch("click");
+      expect(modal.hidden).toBe(false);
+      expect(titleEl.textContent).toBe("jsfxr");
+      expect(primaryLink.href).toBe("https://github.com/chr15m/jsfxr");
+      expect(secondaryLink.hidden).toBe(true);
+
+      // Verify AAA prompt asterisk & footnote, platform alternatives note, and zero hosting-mechanics chips
+      const promptLabels = findAll(root, (n) => n.classList.contains("prompt-label"));
+      const promptQuotes = findAll(root, (n) => n.classList.contains("prompt-quote"));
+      const footnotes = findAll(root, (n) => n.classList.contains("prompt-footnote"));
+      expect(promptLabels.some((n) => n.children.includes("AAA* visual upgrade"))).toBe(true);
+      expect(promptQuotes.some((n) => n.children.some((c) => typeof c === "string" && c.includes("AAA* studio quality")))).toBe(true);
+      expect(footnotes).toHaveLength(1);
+      expect(footnotes[0]!.children.some((c) => typeof c === "string" && c.includes("doe$"))).toBe(true);
+
+      expect(findAll(root, (n) => n.classList.contains("platform-note-card"))).toHaveLength(1);
+      expect(findAll(root, (n) => n.classList.contains("subdomain-chip"))).toHaveLength(0);
+      expect(findAll(root, (n) => n.classList.contains("hero-stage-host"))).toHaveLength(0);
+
+      // Verify guide starts with the simple hook, workflow primers include Zoto Spec System link & token-burn guidance,
+      // and all 8 stage cards include "why" + "context thread" blocks
+      const guideTitles = findAll(root, (n) => n.classList.contains("guide-step-title"));
+      expect(guideTitles[0]!.children.some((c) => typeof c === "string" && c.toLowerCase().includes("simple hook"))).toBe(true);
+
+      const primerLinks = findAll(root, (n) => n.classList.contains("workflow-primer-link"));
+      expect(primerLinks).toHaveLength(1);
+      expect(primerLinks[0]!.href).toBe("https://zotoio.github.io/zoto-agents/spec-system/index.html");
+
+      const primerCards = findAll(root, (n) => n.classList.contains("workflow-primer-card"));
+      expect(primerCards).toHaveLength(2);
+
+      const stageCards = findAll(root, (n) => n.classList.contains("stage-card"));
+      expect(stageCards).toHaveLength(8);
+      for (const card of stageCards) {
+        expect(findAll(card, (n) => n.classList.contains("is-why"))).toHaveLength(1);
+        expect(findAll(card, (n) => n.classList.contains("is-thread"))).toHaveLength(1);
+      }
+
+      const specPill = toolPills.find((p) => p.dataset.toolId === "zoto-spec-system")!;
+      specPill.dispatch("click");
+      expect(modal.hidden).toBe(false);
+      expect(titleEl.textContent).toBe("Zoto Spec System");
+      expect(primaryLink.href).toBe("https://zotoio.github.io/zoto-agents/spec-system/index.html");
+
+      // Verify expandable hardware & hands-on intent callout near the top of the page
+      const intentCallouts = findAll(root, (n) => n.classList.contains("intent-callout"));
+      expect(intentCallouts).toHaveLength(1);
+      expect(intentCallouts[0]!.tagName).toBe("DETAILS");
+      const intentBody = findAll(intentCallouts[0]!, (n) => n.classList.contains("intent-callout-body"))[0]!;
+      const collectText = (node: FakeElement): string =>
+        node.children.map((c) => (typeof c === "string" ? c : collectText(c))).join(" ");
+      const intentText = collectText(intentBody);
+      expect(intentText).toContain("NVIDIA");
+      expect(intentText).toContain("Linux");
+      expect(intentText).toContain("ComfyUI");
+      expect(intentText).toContain("simpler");
+      expect(intentText).toContain("Phaser 4 + Tiled + Pixelorama + jsfxr");
+      expect(intentText).toContain("Godot 4 + Material Maker + Mesh2Motion");
+      expect(intentText).toContain("hands dirty");
+      expect(intentText).toContain("LLM inference");
+      expect(findAll(intentBody, (n) => n.classList.contains("intent-example-stack"))).toHaveLength(3);
     } finally {
       Object.defineProperty(globalThis, "document", { value: prevDocument, configurable: true });
       Object.defineProperty(globalThis, "window", { value: prevWindow, configurable: true });

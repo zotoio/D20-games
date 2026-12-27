@@ -42,16 +42,6 @@ export const PALETTE_BY_VAR: Readonly<Record<string, PaletteToken>> = Object.fro
   PALETTE_TOKENS.map((t) => [t.cssVar, t]),
 );
 
-/** Curated six-chip Munsell colophon displayed in the studio footer. */
-export const COLOPHON_SWATCHES: readonly PaletteToken[] = [
-  "--bg-void",
-  "--bg-surface",
-  "--ink-primary",
-  "--accent-gold",
-  "--accent-teal",
-  "--accent-coral",
-].map((v) => PALETTE_BY_VAR[v]!);
-
 /** Writes computed Munsell CSS custom properties onto the document root element. */
 export function applyMunsellPalette(root: HTMLElement): void {
   for (const token of PALETTE_TOKENS) {

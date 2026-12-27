@@ -10,8 +10,6 @@ import {
   HERO_FEATURED_TOOLS,
   LOCAL_GPU_TOOLS,
   SECURITY_HOOKS,
-  SPEEDUP_POINTS,
-  STARTER_PROMPTS,
   STUDIO_RULES,
   STUDIO_SKILLS,
   WORKFLOW_PRIMERS,
@@ -53,9 +51,7 @@ describe("Munsell landing palette", () => {
 });
 
 describe("D20 Open Game Studio v1.1.0 guide & tool tables", () => {
-  it("documents the speedup points, starter prompts, 8 stages, 18 skills, 5 rules, and 3 hooks", () => {
-    expect(SPEEDUP_POINTS).toHaveLength(3);
-    expect(STARTER_PROMPTS).toHaveLength(3);
+  it("documents the workflow primers, 8 stages, 18 skills, 5 rules, and 3 hooks", () => {
     expect(WORKFLOW_PRIMERS).toHaveLength(2);
     expect(EIGHT_STAGES).toHaveLength(8);
     for (const stage of EIGHT_STAGES) {
@@ -65,16 +61,6 @@ describe("D20 Open Game Studio v1.1.0 guide & tool tables", () => {
     expect(STUDIO_SKILLS).toHaveLength(18);
     expect(STUDIO_RULES).toHaveLength(5);
     expect(SECURITY_HOOKS).toHaveLength(3);
-  });
-
-  it("keeps starter prompt copy intent-first (no named libraries or build steps)", () => {
-    const banned =
-      /\b(Three\.js|EZ-Tree|Rapier|Yuka|three\.quarks|Tone\.js|jsfxr|Phaser|Tiled|Rigby2D|Kokoro|Pixelorama|Capacitor|Colyseus|Tauri|Playwright|butler|TRELLIS|Stable Audio)\b/i;
-    for (const sp of STARTER_PROMPTS) {
-      expect(sp.prompt.startsWith("/D20-inception"), sp.id).toBe(true);
-      expect(banned.test(sp.prompt), `${sp.id} must not name tools: ${sp.prompt}`).toBe(false);
-      expect(/\b(mood|goal)\b/i.test(sp.prompt), `${sp.id} should state mood or goal`).toBe(true);
-    }
   });
 
   it("verifies every tool entry has valid metadata and HTTPS links", () => {
@@ -95,7 +81,6 @@ describe("D20 Open Game Studio v1.1.0 guide & tool tables", () => {
 
     const referencedIds = [
       ...HERO_FEATURED_TOOLS,
-      ...STARTER_PROMPTS.flatMap((p) => p.tools),
       ...WORKFLOW_PRIMERS.flatMap((p) => p.tools ?? []),
       ...EIGHT_STAGES.flatMap((s) => s.tools),
       ...SHOWCASE_SCREENS.flatMap((s) => s.annotations.map((a) => a.toolId)),
@@ -716,13 +701,18 @@ describe("clickable tool pills and accessible tool modal", () => {
       expect(findAll(root, (n) => n.classList.contains("subdomain-chip"))).toHaveLength(0);
       expect(findAll(root, (n) => n.classList.contains("hero-stage-host"))).toHaveLength(0);
 
-      // Verify 4-step guide section is removed while speedup points & starter prompts remain,
-      // workflow primers include Zoto Spec System link & token-burn guidance,
-      // and all 8 stage cards include "why" + "context thread" blocks
+      // Verify the "How D20 speeds up AI game creation" (#guide) section is removed
+      // while per-game starter prompts, workflow primers, and all 8 stage cards remain
+      const collectText = (node: FakeElement): string =>
+        node.children.map((c) => (typeof c === "string" ? c : collectText(c))).join(" ");
+      expect(findAll(root, (n) => n.getAttribute("id") === "guide")).toHaveLength(0);
+      expect(collectText(root)).not.toContain("How D20 speeds up AI game creation");
       expect(findAll(root, (n) => n.classList.contains("guide-steps-grid"))).toHaveLength(0);
       expect(findAll(root, (n) => n.classList.contains("guide-step-card"))).toHaveLength(0);
-      expect(findAll(root, (n) => n.classList.contains("speedup-card"))).toHaveLength(3);
-      expect(findAll(root, (n) => n.classList.contains("starter-card"))).toHaveLength(3);
+      expect(findAll(root, (n) => n.classList.contains("speedup-grid"))).toHaveLength(0);
+      expect(findAll(root, (n) => n.classList.contains("speedup-card"))).toHaveLength(0);
+      expect(findAll(root, (n) => n.classList.contains("starter-grid"))).toHaveLength(0);
+      expect(findAll(root, (n) => n.classList.contains("starter-card"))).toHaveLength(0);
       expect(
         findAll(root, (n) => n.classList.contains("prompt-card") && n.classList.contains("is-starter")),
       ).toHaveLength(1);
@@ -736,6 +726,7 @@ describe("clickable tool pills and accessible tool modal", () => {
       const hashLinks = findAll(root, (n) => n.tagName === "A" && n.href.startsWith("#"));
       expect(hashLinks.length).toBeGreaterThan(0);
       for (const link of hashLinks) {
+        expect(link.href).not.toBe("#guide");
         expect(sectionIds.has(link.href.slice(1)), `Broken anchor link: ${link.href}`).toBe(true);
       }
 
@@ -764,8 +755,6 @@ describe("clickable tool pills and accessible tool modal", () => {
       expect(intentCallouts).toHaveLength(1);
       expect(intentCallouts[0]!.tagName).toBe("DETAILS");
       const intentBody = findAll(intentCallouts[0]!, (n) => n.classList.contains("intent-callout-body"))[0]!;
-      const collectText = (node: FakeElement): string =>
-        node.children.map((c) => (typeof c === "string" ? c : collectText(c))).join(" ");
       const intentText = collectText(intentBody);
       expect(intentText).toContain("not required");
       expect(intentText).toContain("optional");

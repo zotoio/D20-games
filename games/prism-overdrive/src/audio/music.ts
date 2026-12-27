@@ -9,8 +9,8 @@ const ACID = {
   filterEnvelope: { attack: 0.002, decay: 0.16, sustain: 0.08, release: 0.08, baseFrequency: 300, octaves: 2.6 },
   distortion: 0.35,
 };
-/** An engine note later than this is off the beat, so it is left out instead. Seconds. */
-const LATE = 0.012;
+/** An engine note later than this is stale catch-up after a pause, so it is left out instead. Seconds. */
+const LATE = 0.08;
 
 /** The band: an acid box, the player's engine, an arpeggio, pads, drums, their loop and the drop, all playing what the score says. */
 export class Music {

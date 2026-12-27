@@ -91,7 +91,7 @@ export class LiveSession {
     if (gas && !was.gas) began.push("accel");
     if ((brake && !was.brake) || (p.drifting && !was.drifting)) began.push("brake");
     this.was = { gas, brake, drifting: p.drifting };
-    for (const a of began) looper.capture(a, beats, 0.7);
+    for (const a of began) looper.capture(a, beats, 0.85);
     this.adaptive.update(dt, { engine: p.engine, chain: p.chain }, looper.shape);
     this.drop.update(dt, beats, looper.grooveQuality, p.gauge);
     return began;

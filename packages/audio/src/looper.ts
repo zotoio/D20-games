@@ -5,9 +5,11 @@ import { BAR, type MusicSeed } from "./seed.ts";
 
 /** The parts a player can add to the loop, and the notes of the chord each may take. */
 const POOLS = {
-  accel: { notes: [0, 2, 4, 7], octave: 2 },
+  accel: { notes: [0, 2, 4, 7], octave: 1 },
   brake: { notes: [0, 0, -3], octave: 1 },
   shoot: { notes: [4, 7, 9], octave: 2 },
+  hit: { notes: [0, 4, 7], octave: 2 },
+  pickup: { notes: [7, 9, 11, 14], octave: 3 },
   boost: { notes: [7, 9, 11], octave: 2 },
   warp: { notes: [9, 11, 14], octave: 2 },
   shatter: { notes: [7, 11, 14], octave: 2 },
@@ -79,7 +81,7 @@ export class ActionPhraseLooper {
   private quality = 0;
   private seen: { shape: PhraseShape; score: LoopScore } | null = null;
 
-  constructor(tune: MusicSeed, { bars = 2, keep = 0.76, floor = 0.16, most = 6 }: LooperOptions = {}) {
+  constructor(tune: MusicSeed, { bars = 2, keep = 0.82, floor = 0.16, most = 6 }: LooperOptions = {}) {
     this.tune = tune;
     this.length = bars * BAR;
     this.keep = keep;
@@ -95,15 +97,16 @@ export class ActionPhraseLooper {
     const born = Math.round(exact);
     const at = this.slotOf(born);
     const strength = clamp01(velocity);
-    this.pressure++;
+    const old = this.slots[at];
+    const duplicate = old !== null && old.born === born && old.action === action;
+    if (!duplicate) this.pressure++;
     this.seen = null;
     if (strength < this.floor) return at;
-    const old = this.slots[at];
     if (old && old.action !== action && old.strength > strength) return at;
     const { notes } = POOLS[action];
     const degree = new SeededRng(this.tune.seed).fork(`phrase/${action}/${at}`).pick(notes);
     // Playing the same thing in the same place is how a loop is held, so it builds up.
-    const again = old?.action === action ? old.strength * 0.4 : 0;
+    const again = old?.action === action && !duplicate ? old.strength * 0.4 : 0;
     this.slots[at] = { action, degree, offset: exact - born, strength: clamp01(strength + again), born };
     this.thin(Math.floor(at / BAR), at);
     return at;

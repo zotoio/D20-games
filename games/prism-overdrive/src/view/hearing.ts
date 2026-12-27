@@ -31,10 +31,21 @@ export class Hearing {
       if (away < FAR) audio.sound(id, gain * 0.5 * (1 - away / FAR) ** 1.5, clamp((c.pose.x - player.pose.x) / 12, -0.9, 0.9), pitch);
     };
     const own = (c: Craft, id: SoundId, gain = 1, pitch = 1) => c === player && from(c, id, gain, pitch);
+    /** Feedback for the player's own attacks meeting a rival: panned towards them, never silenced by distance. */
+    const toward = (c: Craft, id: SoundId, gain = 1, pitch = 1) => {
+      if (title) return;
+      const away = Math.abs(c.pose.run - player.pose.run);
+      const atten = 0.75 + 0.25 * clamp01(1 - away / 180);
+      audio.sound(id, gain * atten, clamp((c.pose.x - player.pose.x) / 16, -0.65, 0.65), pitch);
+    };
     this.off = [
       bus.on("count", () => from(player, "count")),
       bus.on("go", () => from(player, "go")),
-      bus.on("surge", ({ kind }) => title || audio.press(kind)),
+      bus.on("surge", ({ kind }) => {
+        if (title) return;
+        audio.press(kind);
+        audio.sound(kind, kind === "accel" ? 0.9 : 0.85);
+      }),
       bus.on("drop", ({ strength }) => title || audio.drop(strength)),
       bus.on("tier", ({ craft, tier }) => own(craft, "tier", 0.8, 1 + tier * 0.25)),
       bus.on("release", ({ craft, tier }) => from(craft, "boost", 0.6 + tier * 0.12, 1 + tier * 0.12)),
@@ -51,14 +62,14 @@ export class Hearing {
       bus.on("overtake", ({ up }) => from(player, up ? "up" : "down")),
       bus.on("lap", ({ craft, best }) => own(craft, best ? "best" : "lap")),
       bus.on("gate", ({ craft }) => own(craft, "gate")),
-      bus.on("shot", ({ craft }) => own(craft, "shot", 0.55)),
-      bus.on("hit", ({ craft }) => from(craft, "hit", 0.7)),
-      bus.on("parry", () => from(player, "parry", 0.9)),
-      bus.on("calm", ({ craft }) => from(craft, "calm", 0.95)),
-      bus.on("push", ({ target }) => from(target, "push", 0.95)),
-      bus.on("missile", ({ target }) => from(target, "missile", 0.9)),
-      bus.on("portal", ({ target }) => from(target, "portal", 0.9)),
-      bus.on("crash", ({ craft }) => from(craft, "crash", 0.85)),
+      bus.on("shot", ({ craft }) => own(craft, "shot", 0.95)),
+      bus.on("hit", ({ craft }) => toward(craft, "hit", 1)),
+      bus.on("parry", () => from(player, "parry", 0.95)),
+      bus.on("calm", ({ craft }) => toward(craft, "calm", 1)),
+      bus.on("push", ({ target }) => toward(target, "push", 1)),
+      bus.on("missile", ({ target }) => toward(target, "missile", 1)),
+      bus.on("portal", ({ target }) => toward(target, "portal", 1)),
+      bus.on("crash", ({ craft }) => toward(craft, "crash", 0.95)),
       bus.on("warn", () => from(player, "warn", 0.9)),
       bus.on("hurt", () => from(player, "hurt", 0.95)),
       bus.on("stage", () => from(player, "stage", 1)),

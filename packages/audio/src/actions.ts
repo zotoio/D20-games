@@ -27,6 +27,7 @@ export const RACING_ACTIONS = {
   boost: { notes: [0, 4, 7], octave: 2, grid: 0.5, late: 30, phrase: "shoot", energy: { chain: 0.4, fire: 0.2 } },
   tier: { notes: [7, 11], octave: 2, grid: 0.5, late: 30, phrase: null, energy: { chain: 0.25 } },
   warp: { notes: [0, 2, 4, 7, 9], octave: 3, grid: 0.5, late: 35, phrase: "warp", energy: { chain: 0.35 } },
+  pickup: { notes: [7, 9, 11, 14], octave: 3, grid: 0.5, late: 28, phrase: "pickup", energy: { chain: 0.2 } },
   shatter: { notes: [7, 9, 11, 14], octave: 3, grid: 0.5, late: 28, phrase: "shatter", energy: { impact: 0.35, chain: 0.1 } },
   smash: { notes: [0, 4, 9, 14], octave: 2, grid: 0.5, late: 25, phrase: "shatter", energy: { impact: 0.8 } },
   jump: { notes: [0, 4], octave: 1, grid: 0.5, late: 30, phrase: null, energy: { chain: 0.15 } },
@@ -36,7 +37,7 @@ export const COMBAT_ACTIONS = {
   shot: { notes: [0, 4, 7, 4], octave: 2, cycle: true, grid: 0.5, late: 28, phrase: "shoot", energy: { fire: 0.22 } },
   burst: { notes: [0, 2, 4, 7, 9, 7], octave: 2, cycle: true, grid: 0.5, late: 25, phrase: "shoot", energy: { fire: 0.12 } },
   beam: { notes: [0, 4, 7], octave: 2, grid: 1, late: 40, phrase: "shoot", energy: { fire: 0.35 } },
-  impact: { notes: [0, 7], octave: 1, grid: 0.5, late: 25, phrase: null, energy: { impact: 0.3 } },
+  impact: { notes: [0, 7], octave: 1, grid: 0.5, late: 25, phrase: "hit", energy: { impact: 0.3 } },
   explosion: { notes: [0, 4], octave: 0, grid: 1, late: 45, phrase: "shatter", energy: { impact: 1 } },
   reload: { notes: [4, 7], octave: 2, grid: 1, late: 45, phrase: "brake", energy: {} },
 } as const satisfies Record<string, ActionDef>;

@@ -187,6 +187,82 @@ async function engine({ circuit, seed }) {
   };
 }
 
+/**
+ * Runs in the page. Renders direct foley for engine surges, firing, hitting an opponent, and item pickups,
+ * then captures them into a live session and verifies they replay audibly in the next loop cycle with no new input.
+ */
+async function loopReplay({ circuit }) {
+  const { Tone, Desk, Foley, Music, CIRCUITS, ACTS, tuneOf, LiveSession } = await import("/@offline-kit");
+  const tune = tuneOf(CIRCUITS[circuit], CIRCUITS[circuit].seed);
+  const bar = 240 / tune.bpm;
+  const meas = (buffer) => {
+    const [l, r] = [buffer.getChannelData(0), buffer.getChannelData(1)];
+    let [peak, broken, sum] = [0, 0, 0];
+    for (let i = 0; i < l.length; i++) {
+      const v = (l[i] + r[i]) / 2;
+      if (!Number.isFinite(v)) broken++;
+      peak = Math.max(peak, Math.abs(l[i]), Math.abs(r[i]));
+      sum += v * v;
+    }
+    const db = (x) => Math.round(100 * Math.log10(x + 1e-12)) / 10;
+    return { peak: Math.round(peak * 1000) / 1000, peakDb: db(peak * peak), rmsDb: db(sum / Math.max(1, l.length)), broken };
+  };
+  const foley = {};
+  for (const [id, gain] of [["accel", 0.9], ["brake", 0.85], ["shot", 0.95], ["hit", 0.95], ["crystal", 1], ["pad", 1], ["gate", 1]]) {
+    const buf = await Tone.Offline(
+      async ({ transport }) => {
+        const desk = new Desk();
+        desk.knob.gain.setValueAtTime(0.96, 0);
+        const f = new Foley(desk.input);
+        f.tune(tune);
+        transport.stop();
+        transport.position = 0;
+        transport.start(0);
+        f.play(id, gain, 0, 1, 0);
+      },
+      0.5,
+      2,
+      44100,
+    );
+    foley[id] = meas(buf);
+  }
+  const session = new LiveSession(tune);
+  session.looper.capture("accel", 0, 0.85);
+  session.update(1 / 60, 1, { throttle: 1, brake: 0, drifting: false, engine: 0.9, chain: 0, gauge: 0 });
+  session.act(ACTS.shot, 0.8);
+  session.update(1 / 60, 1.5, { throttle: 1, brake: 0, drifting: false, engine: 0.9, chain: 0, gauge: 0 });
+  session.act(ACTS.hit, 0.95);
+  session.update(1 / 60, 2.5, { throttle: 1, brake: 0, drifting: false, engine: 0.9, chain: 0, gauge: 0 });
+  session.act(ACTS.crystal, 0.85);
+  session.update(1 / 60, 3.5, { throttle: 1, brake: 0, drifting: false, engine: 0.9, chain: 0, gauge: 0 });
+  session.act(ACTS.pad, 0.85);
+  session.looper.capture("brake", 5, 0.85);
+  // Advance past the first 2-bar cycle with no new input; render only the loop voice in cycle 2.
+  session.looper.advance(8);
+  const replayed = [];
+  const loopBuf = await Tone.Offline(
+    async ({ transport }) => {
+      const desk = new Desk();
+      desk.knob.gain.setValueAtTime(0.96, 0);
+      const music = new Music(tune, desk.input);
+      music.session = session;
+      const sound = music.sound.bind(music);
+      music.play = (s, due) => {
+        if (s.groove?.loop) replayed.push(s.groove.loop.action);
+        sound({ ...s, kick: 0, snare: 0, hat: 0, bass: null, arp: null, chord: null, engine: null, groove: s.groove ? { ...s.groove, roll: { hits: 0, strength: 0 }, sub: null } : null }, due);
+      };
+      transport.stop();
+      transport.position = 0;
+      transport.start(0);
+      for (const n of music.all) if (n.ready) await n.ready;
+    },
+    2 * bar,
+    2,
+    44100,
+  );
+  return { foley, replay: { ...meas(loopBuf), actions: [...new Set(replayed)] } };
+}
+
 const results = {};
 try {
   const one = async (circuit) => {
@@ -219,6 +295,18 @@ try {
   };
   for (const seed of [undefined, 4242]) await Promise.all(["canyon", "mirage", "astral"].map((c) => part(c, seed)));
   await Promise.all(["canyon", "mirage", "astral"].map(one));
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => say("no errors", false, String(e)));
+  await page.goto(`${kit.base}/@offline-kit`);
+  const replay = await page.evaluate(loopReplay, { circuit: "canyon" });
+  await ctx.close();
+  results.loopReplay = replay;
+  const foleyOk = Object.values(replay.foley).every((f) => f.broken === 0 && f.peak < 1 && f.peakDb > -18);
+  const expected = ["accel", "brake", "shoot", "hit", "pickup", "boost"];
+  const replayOk = replay.replay.broken === 0 && replay.replay.peak < 1 && replay.replay.peakDb > -16 && expected.every((a) => replay.replay.actions.includes(a));
+  say("canyon: engine, shot, hit and pickup foley are clearly audible without clipping", foleyOk, Object.fromEntries(Object.entries(replay.foley).map(([k, v]) => [k, v.peakDb])));
+  say("canyon: captured engine, shot, hit and pickup actions replay audibly in the next loop cycle", replayOk, replay.replay);
   await writeFile(path.resolve(import.meta.dirname, "../artifacts/listen.json"), `${JSON.stringify(results, null, 2)}\n`);
 } finally {
   await browser.close();

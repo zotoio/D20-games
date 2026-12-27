@@ -329,11 +329,30 @@ a:hover {
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.hero-grid {
+.hero-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.hero-examples {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  scroll-margin-top: 72px;
+}
+
+.hero-examples-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.92fr);
-  gap: 44px;
-  align-items: start;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+.hero-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
 }
 
 .eyebrow {
@@ -525,13 +544,7 @@ a:hover {
   color: var(--ink-muted);
 }
 
-/* Hero featured example deck */
-.hero-stage {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
+/* Hero featured example deck — three inline cards, no tabs */
 .hero-stage-kicker {
   margin: 0;
   font-family: var(--font-mono);
@@ -540,36 +553,10 @@ a:hover {
   color: var(--accent-teal);
 }
 
-.hero-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.hero-tab {
-  padding: 7px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
-  color: var(--ink-secondary);
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  cursor: pointer;
-  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
-}
-
-.hero-tab:hover {
-  border-color: var(--border-strong);
-  color: var(--ink-primary);
-}
-
-.hero-tab.is-active {
-  border-color: var(--accent-gold);
-  background: var(--accent-gold-soft);
-  color: var(--accent-gold);
-}
-
 .hero-stage-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
   border-radius: var(--radius-lg);
   overflow: hidden;
   background: var(--bg-surface);
@@ -702,28 +689,41 @@ a:hover {
 .hero-stage-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.5rem;
+  font-size: clamp(1.05rem, 1.4vw, 1.35rem);
   font-weight: 800;
   color: var(--ink-primary);
+  line-height: 1.2;
 }
 
 .hero-stage-body {
-  padding: 18px 20px 20px;
+  padding: 14px 16px 16px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
+  flex: 1 1 auto;
 }
 
 .hero-stage-tagline {
   margin: 0;
   color: var(--ink-secondary);
-  font-size: 0.96rem;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .hero-stage-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.hero-stage-actions .btn-sm {
+  padding: 8px 12px;
+  font-size: 0.82rem;
 }
 
 /* Sections */
@@ -2452,7 +2452,6 @@ a:hover {
     display: none;
   }
 
-  .hero-grid,
   .showcase-body,
   .showcase-key,
   .game-card-body,
@@ -2489,7 +2488,16 @@ a:hover {
   }
 
   .hero {
-    padding: 40px 0 42px;
+    padding: 36px 0 40px;
+  }
+
+  .hero-stack {
+    gap: 24px;
+  }
+
+  .hero-examples-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
   }
 
   .section {
@@ -2500,20 +2508,44 @@ a:hover {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
+  .hero-stage-card {
+    border-radius: var(--radius-md);
+  }
+
+  .hero-stage-body {
+    padding: 12px 14px 14px;
+    gap: 8px;
+  }
+
   .hero-stage-overlay {
-    left: 14px;
-    right: 14px;
+    left: 12px;
+    right: 12px;
     bottom: 10px;
   }
 
   .hero-stage-genre {
     margin-bottom: 4px;
     padding: 2px 8px;
-    font-size: 0.66rem;
+    font-size: 0.64rem;
   }
 
   .hero-stage-title {
-    font-size: 1.2rem;
+    font-size: 1.12rem;
+  }
+
+  .hero-stage-tagline {
+    font-size: 0.86rem;
+    -webkit-line-clamp: 2;
+  }
+
+  .hero-stage-actions .btn-sm {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .play-badge {
+    height: 28%;
+    min-height: 36px;
   }
 
   .game-card {

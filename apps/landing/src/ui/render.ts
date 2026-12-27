@@ -252,74 +252,85 @@ function buildHeader(catalog: SiteCatalog): HTMLElement {
   );
 }
 
-function buildHero(catalog: SiteCatalog, videos: VideoController, openToolModal: OpenToolModal): HTMLElement {
-  const games = catalog.games;
-  let activeIndex = -1;
-  let activeVideoSrc = "";
+function buildHeroExampleCard(
+  game: PublicGameEntry,
+  baseDomain: string,
+  videos: VideoController,
+  index: number,
+): HTMLElement {
+  const accents = gameAccentColors(game.accent, game.accentSecondary);
+  const primaryVideo = game.videos[0] ?? null;
+  const videoSrc = primaryVideo?.src ?? "";
+  const posterSrc = primaryVideo?.poster ?? game.screenshots[0]?.src ?? "";
 
-  const previewPoster = el("img", { class: "hero-stage-img", alt: "" });
+  const previewPoster = el("img", {
+    class: "hero-stage-img",
+    alt: `${game.title} preview`,
+    src: posterSrc,
+    width: "640",
+    height: "360",
+    // First card is above the fold; defer the rest so three posters stay cheap.
+    loading: index === 0 ? "eager" : "lazy",
+    decoding: "async",
+    fetchpriority: index === 0 ? "high" : "low",
+  });
+
   const previewVideo = el("video", {
     class: "hero-stage-video",
     controls: true,
     playsinline: true,
-    preload: "metadata",
+    // Defer network work until the visitor presses play (three inline films).
+    preload: "none",
     hidden: true,
   });
   previewVideo.playsInline = true;
+  if (primaryVideo) previewVideo.poster = primaryVideo.poster;
   videos.register(previewVideo);
 
   const previewPlayBtn = el(
     "button",
-    { type: "button", class: "hero-stage-play", hidden: true },
+    {
+      type: "button",
+      class: "hero-stage-play",
+      hidden: !primaryVideo,
+      ...(primaryVideo
+        ? {
+            "aria-label": `Play ${game.title} ${primaryVideo.title} (${primaryVideo.duration})`,
+          }
+        : {}),
+    },
     el("span", { class: "play-badge", "aria-hidden": "true" }, buildPlayIcon()),
   );
-  const previewBadge = el("span", { class: "hero-stage-genre" });
-  const previewTitle = el("h2", { class: "hero-stage-title" });
-  const previewTagline = el("p", { class: "hero-stage-tagline" });
-  const previewPlay = el(
-    "a",
-    { class: "btn btn-primary btn-sm", target: "_blank", rel: "noopener noreferrer" },
-    "Play Now →",
-  );
-  const previewJump = el("a", { class: "btn btn-ghost btn-sm" }, "Prompts & Video");
-  const switcherButtons: HTMLButtonElement[] = [];
 
   const stageMedia = el(
     "div",
     { class: "hero-stage-media" },
     previewPoster,
     el("div", { class: "hero-stage-scrim" }),
-    el("div", { class: "hero-stage-overlay" }, previewBadge, previewTitle),
-    previewPlayBtn,
-    previewVideo,
-  );
-
-  const stageCard = el(
-    "div",
-    { class: "hero-stage-card" },
-    stageMedia,
     el(
       "div",
-      { class: "hero-stage-body" },
-      previewTagline,
-      el("div", { class: "hero-stage-actions" }, previewPlay, previewJump),
+      { class: "hero-stage-overlay" },
+      el("span", { class: "hero-stage-genre" }, `${game.genre} · Early Example`),
+      el("h2", { class: "hero-stage-title" }, game.title),
     ),
+    previewPlayBtn,
+    previewVideo,
   );
 
   const stopHeroPreview = (): void => {
     stageMedia.classList.remove("is-playing");
     previewVideo.pause();
     previewVideo.hidden = true;
-    previewPlayBtn.hidden = activeVideoSrc === "";
+    previewPlayBtn.hidden = !primaryVideo;
   };
 
   previewPlayBtn.addEventListener("click", () => {
-    if (!activeVideoSrc) return;
+    if (!videoSrc) return;
     stageMedia.classList.add("is-playing");
     previewPlayBtn.hidden = true;
     previewVideo.hidden = false;
     videos.pauseOthers(previewVideo);
-    void startVideoWithSound(previewVideo, activeVideoSrc).catch((err: unknown) => {
+    void startVideoWithSound(previewVideo, videoSrc).catch((err: unknown) => {
       if (err instanceof DOMException && err.name === "AbortError") return;
       if (previewVideo.error) stopHeroPreview();
     });
@@ -332,61 +343,44 @@ function buildHero(catalog: SiteCatalog, videos: VideoController, openToolModal:
     stopHeroPreview();
   });
 
-  const selectFeatured = (index: number): void => {
-    if (index === activeIndex) return;
-    const game = games[index];
-    if (!game) return;
-    activeIndex = index;
-    const accents = gameAccentColors(game.accent, game.accentSecondary);
-    stageCard.style.setProperty("--card-accent", accents.primary);
-    stageCard.style.setProperty("--card-accent-soft", accents.primarySoft);
-    stageCard.style.setProperty("--card-accent-edge", accents.primaryEdge);
+  const card = el(
+    "article",
+    {
+      class: "hero-stage-card",
+      role: "listitem",
+      "aria-label": `${game.title} early example`,
+    },
+    stageMedia,
+    el(
+      "div",
+      { class: "hero-stage-body" },
+      el("p", { class: "hero-stage-tagline" }, game.tagline),
+      el(
+        "div",
+        { class: "hero-stage-actions" },
+        el(
+          "a",
+          {
+            class: "btn btn-primary btn-sm",
+            href: playHref(game.slug, baseDomain),
+            target: "_blank",
+            rel: "noopener noreferrer",
+          },
+          `Play ${game.title} →`,
+        ),
+        el("a", { class: "btn btn-ghost btn-sm", href: `#game-${game.slug}` }, "Prompts & Video"),
+      ),
+    ),
+  );
 
-    const primaryVideo = game.videos[0] ?? null;
-    activeVideoSrc = primaryVideo?.src ?? "";
-    stopHeroPreview();
+  card.style.setProperty("--card-accent", accents.primary);
+  card.style.setProperty("--card-accent-soft", accents.primarySoft);
+  card.style.setProperty("--card-accent-edge", accents.primaryEdge);
+  return card;
+}
 
-    const poster = primaryVideo?.poster ?? game.screenshots[0]?.src ?? "";
-    previewPoster.src = poster;
-    previewPoster.alt = `${game.title} preview`;
-
-    if (primaryVideo) {
-      previewPlayBtn.hidden = false;
-      previewPlayBtn.setAttribute(
-        "aria-label",
-        `Play ${game.title} ${primaryVideo.title} (${primaryVideo.duration})`,
-      );
-      previewVideo.poster = primaryVideo.poster;
-      previewVideo.setAttribute("src", primaryVideo.src);
-      previewVideo.load();
-    } else {
-      previewPlayBtn.hidden = true;
-      previewVideo.removeAttribute("poster");
-      previewVideo.removeAttribute("src");
-      previewVideo.load();
-    }
-
-    previewBadge.textContent = `${game.genre} · Early Example`;
-    previewTitle.textContent = game.title;
-    previewTagline.textContent = game.tagline;
-    previewPlay.href = playHref(game.slug, catalog.baseDomain);
-    previewPlay.textContent = `Play ${game.title} →`;
-    previewJump.href = `#game-${game.slug}`;
-
-    switcherButtons.forEach((btn, i) => {
-      btn.setAttribute("aria-pressed", String(i === activeIndex));
-      btn.classList.toggle("is-active", i === activeIndex);
-    });
-  };
-
-  for (let i = 0; i < games.length; i++) {
-    const g = games[i]!;
-    const btn = el("button", { type: "button", class: "hero-tab" }, g.title);
-    btn.addEventListener("click", () => selectFeatured(i));
-    switcherButtons.push(btn);
-  }
-
-  if (games.length > 0) selectFeatured(0);
+function buildHero(catalog: SiteCatalog, videos: VideoController, openToolModal: OpenToolModal): HTMLElement {
+  const games = catalog.games;
 
   const stats = [
     ...STUDIO_METRICS,
@@ -452,12 +446,16 @@ function buildHero(catalog: SiteCatalog, videos: VideoController, openToolModal:
     ),
   );
 
+  const exampleCards = games.map((game, index) =>
+    buildHeroExampleCard(game, catalog.baseDomain, videos, index),
+  );
+
   return el(
     "section",
     { class: "hero", id: "top" },
     el(
       "div",
-      { class: "container hero-grid" },
+      { class: "container hero-stack" },
       el(
         "div",
         { class: "hero-copy" },
@@ -476,18 +474,25 @@ function buildHero(catalog: SiteCatalog, videos: VideoController, openToolModal:
           "div",
           { class: "hero-ctas" },
           el("a", { class: "btn btn-primary", href: "#guide" }, "See Starter Prompts"),
-          el("a", { class: "btn btn-secondary", href: "#examples" }, `Try ${games.length} Early Examples`),
+          el("a", { class: "btn btn-secondary", href: "#hero-examples" }, `Try ${games.length} Early Examples`),
         ),
-        intentCallout,
-        featuredToolsRow,
-        el("div", { class: "metrics-strip" }, ...stats),
       ),
       el(
         "div",
-        { class: "hero-stage" },
+        { class: "hero-examples", id: "hero-examples" },
         el("p", { class: "hero-stage-kicker" }, "EARLY EXAMPLES BUILT WITH THIS GUIDE"),
-        el("div", { class: "hero-tabs", role: "group", "aria-label": "Featured example games" }, ...switcherButtons),
-        stageCard,
+        el(
+          "div",
+          { class: "hero-examples-grid", role: "list", "aria-label": "Early example games" },
+          ...exampleCards,
+        ),
+      ),
+      el(
+        "div",
+        { class: "hero-meta" },
+        intentCallout,
+        featuredToolsRow,
+        el("div", { class: "metrics-strip" }, ...stats),
       ),
     ),
   );

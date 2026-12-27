@@ -86,9 +86,9 @@ export const PLATFORM_ALTERNATIVES_NOTE = {
 
 export const HARDWARE_INTENT_CALLOUT = {
   badge: "HARDWARE & INTENT",
-  summary: "Who D20 is for: NVIDIA / Linux hardware, simpler OSS combos & getting your hands dirty",
+  summary: "Who D20 is for: getting your hands dirty — optional local GPUs & simpler OSS combos",
   intro:
-    "To run the full local AI asset, 3D, voice, and music pipelines, you really need access to a machine with a high-end NVIDIA card — ideally on Linux — or a hosted equivalent (for example via ComfyUI).",
+    "Local NVIDIA hardware and Linux are not required to use D20. Browser games and many open-source stacks work without them. Heavier local AI asset, 3D, voice, and music pipelines are optional; when you opt into those, technical setup may assume a capable NVIDIA GPU (often on Linux) or a hosted equivalent such as ComfyUI.",
   simplerIntro:
     "If you want a simpler way to create a game, you might be better off with ComfyUI or open-source toolchains in other, perhaps simpler, combinations — for example:",
   simplerExamples: [
@@ -109,7 +109,7 @@ export const HARDWARE_INTENT_CALLOUT = {
     },
   ],
   outro:
-    "D20 is for people who want to get their hands dirty and break things — using your own hardware, trying different LLM inference approaches and AI library combinations, and perhaps contributing back to open-source libraries.",
+    "D20 is for people who want to get their hands dirty and break things — trying different LLM inference approaches and AI library combinations on whatever machine you have, and perhaps contributing back to open-source libraries.",
   tools: ["comfyui", "phaser", "godot", "tiled", "pixelorama", "d20-plugin"] as readonly ToolId[],
 } as const;
 

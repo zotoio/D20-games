@@ -724,6 +724,8 @@ describe("clickable tool pills and accessible tool modal", () => {
       const collectText = (node: FakeElement): string =>
         node.children.map((c) => (typeof c === "string" ? c : collectText(c))).join(" ");
       const intentText = collectText(intentBody);
+      expect(intentText).toContain("not required");
+      expect(intentText).toContain("optional");
       expect(intentText).toContain("NVIDIA");
       expect(intentText).toContain("Linux");
       expect(intentText).toContain("ComfyUI");
@@ -732,6 +734,7 @@ describe("clickable tool pills and accessible tool modal", () => {
       expect(intentText).toContain("Godot 4 + Material Maker + Mesh2Motion");
       expect(intentText).toContain("hands dirty");
       expect(intentText).toContain("LLM inference");
+      expect(intentText).not.toMatch(/you really need access/i);
       expect(findAll(intentBody, (n) => n.classList.contains("intent-example-stack"))).toHaveLength(3);
 
       const heroLead = findAll(root, (n) => n.classList.contains("hero-lead"))[0]!;

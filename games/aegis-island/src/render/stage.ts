@@ -14,6 +14,7 @@ import { Dressing } from "./dressing.ts";
 import { Foliage, type FoliageQuality } from "./foliage.ts";
 import { Fx } from "./fx.ts";
 import { MaterialLibrary, patch, shared } from "./materials.ts";
+import { preloadHumanGlb } from "./models/human.ts";
 import { ModelFactory } from "./models/index.ts";
 import { PAL } from "./palette.ts";
 import { Post } from "./post.ts";
@@ -176,7 +177,10 @@ export class Stage {
     }
     await progress(0.7, "Growing the rainforest");
     const tex = new WorldTextures(world);
-    const foliage = await Foliage.create(world, tex, renderer, { ...preset.foliage, shadows: options.shadows }, aniso);
+    const [foliage] = await Promise.all([
+      Foliage.create(world, tex, renderer, { ...preset.foliage, shadows: options.shadows }, aniso),
+      preloadHumanGlb(),
+    ]);
     await progress(0.85, "Cutting the caves");
     const collision = new CollisionWorld(world);
     const stage = new Stage(renderer, world, collision, options, { lib, tex, foliage });
@@ -280,9 +284,9 @@ export class Stage {
     }
     this.fx.ambient = clamp01(1 - this.sky.night * 0.86) * (1 - this.under * 0.75) * (1 - w.cloud * 0.25);
 
-    // Subtle pulsing upward thermal glow over the magma caldera.
-    const craterPulse = 0.86 + 0.14 * Math.sin(shared.uTime.value * 2.1) + 0.07 * Math.sin(shared.uTime.value * 5.7);
-    this.craterGlow.intensity = (115 + this.sky.night * 65) * craterPulse * open;
+    // Subtle pulsing upward thermal glow over the magma caldera (controlled so magma crust stays crisp).
+    const craterPulse = 0.88 + 0.12 * Math.sin(shared.uTime.value * 2.1) + 0.06 * Math.sin(shared.uTime.value * 5.7);
+    this.craterGlow.intensity = (46 + this.sky.night * 34) * craterPulse * open;
 
     // Dynamic bioluminescent crystal lights track the nearest cyan & amethyst clusters underground.
     if (this.under > 0.05 && this.world.crystals.length > 0) {

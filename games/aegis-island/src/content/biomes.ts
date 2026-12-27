@@ -50,7 +50,7 @@ const ROWS = {
       const ash = Math.max(w.ash, w.rain * 0.7);
       return { ash, rain: w.rain * 0.3, fog: Math.max(w.fog * 0.7, ash * 0.35) };
     },
-    air: { fog: 0x6b4a3b, density: 1.9, ambient: 0.85 },
+    air: { fog: 0x1e1716, density: 0.92, ambient: 0.56 },
     motes: null,
     map: [92, 68, 58],
     footstep: "step-soil",

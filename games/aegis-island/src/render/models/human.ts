@@ -1,6 +1,24 @@
 import * as THREE from "three";
+import { cloneSkinnedGlb, loadGlb, publicAssetUrl, type MaterialTintMap } from "@demos/render";
+import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { PAL } from "../palette.ts";
 import type { Rig, Workshop } from "./workshop.ts";
+
+let humanGlbCache: GLTF | null = null;
+let humanGlbLoading: Promise<void> | null = null;
+
+/** Preloads the Blender-sculpted rigged resistance humanoid GLB so NPCs & bots use it on Frame 1. */
+export function preloadHumanGlb(): Promise<void> {
+  if (humanGlbCache) return Promise.resolve();
+  humanGlbLoading ??= loadGlb(publicAssetUrl("assets/models/resistance-human.glb"))
+    .then((g) => {
+      humanGlbCache = g;
+    })
+    .catch(() => {
+      humanGlbLoading = null;
+    });
+  return humanGlbLoading;
+}
 
 const D = PAL.graphite;
 const S = 0xd2dae2;
@@ -19,14 +37,105 @@ export interface Look {
   armed?: boolean;
 }
 
+function buildCarriedRifle(w: Workshop, accent: THREE.Material): THREE.Group {
+  const g = new THREE.Group();
+  g.add(
+    w.mesh("h-rifle-body", w.gun, (k) =>
+      k.box(0.052, 0.1, 0.52, D, [0, 0, 0], undefined, 0.014)
+        .box(0.038, 0.048, 0.08, D, [0, 0.106, -0.02], undefined, 0.008)
+        .box(0.034, 0.036, 0.092, D, [0, 0.015, -0.58], undefined, 0.006)
+        .box(0.042, 0.17, 0.072, G, [0, -0.115, -0.05], [0.2, 0, 0], 0.01),
+    ),
+    w.mesh("h-rifle-shroud", w.paint, (k) =>
+      k.box(0.06, 0.046, 0.31, B, [0, 0.058, -0.07], undefined, 0.01).box(0.05, 0.106, 0.22, G, [0, -0.02, 0.31], undefined, 0.015),
+    ),
+    w.mesh("h-rifle-steel", w.chrome, (k) =>
+      k.cyl(0.0155, 0.0155, 0.39, S, [0, 0.015, -0.42], [Math.PI / 2, 0, 0], 14)
+        .box(0.026, 0.014, 0.34, S, [0, 0.084, -0.09], undefined, 0.003),
+    ),
+    w.mesh("h-rifle-lens", w.holoLens, (k) => k.box(0.032, 0.036, 0.003, 0xffffff, [0, 0.106, -0.02]), false),
+    w.mesh("h-rifle-led", accent, (k) => k.box(0.005, 0.008, 0.16, 0xffffff, [0.031, 0.022, -0.12]).box(0.005, 0.008, 0.16, 0xffffff, [-0.031, 0.022, -0.12]), false),
+  );
+  return g;
+}
+
 /**
  * Multi-material articulated humanoid (resistance NPCs, Chaos Bots, remote players):
- * ballistic ripstop fabric undersuit & pouches, satin clearcoat ceramic armor plates,
- * 2x2 twill carbon-fiber holsters/straps, brushed chrome buckles/hardware, organic skin
- * & dual-lens reflective goggles for bare-headed characters, panoramic curved reflective
- * physical visor helmet for armored troopers, and multi-material carried pulse rifle.
+ * uses the Blender-sculpted 19-bone SkinnedMesh GLB with smooth AnimationMixer crossfades
+ * when preloaded, with automatic procedural fallback if offline/unloaded.
  */
 export function human(w: Workshop, id: string, suit: number, armor: number, accent: THREE.Material, look: Look = {}): Rig {
+  if (humanGlbCache) {
+    const root = new THREE.Group();
+    w.contactShadow(root, 0.5, 0.46);
+    const accentHex = (accent as THREE.MeshBasicMaterial).color?.getHex() ?? PAL.human;
+    const isBare = look.bare !== undefined;
+    const tints: MaterialTintMap = {
+      suit_cloth: { color: suit },
+      armor_plate: { color: armor },
+      accent_glow: { color: accentHex, emissive: accentHex, emissiveIntensity: 2.2 },
+    };
+    if (isBare) {
+      tints.skin_face = { color: look.bare };
+      tints.skin_lips = { color: new THREE.Color(look.bare).multiplyScalar(0.68).getHex() };
+      tints.visor_goggles = { color: 0xd49c44, roughness: 0.08, metalness: 0.78 };
+    } else {
+      // Armored combat helmet look for Chaos Bots and tactical troopers.
+      tints.skin_face = { color: 0x1b2026, roughness: 0.25, metalness: 0.55 };
+      tints.skin_lips = { color: 0x14181d, roughness: 0.3, metalness: 0.6 };
+      tints.hair_dark = { color: armor, roughness: 0.34, metalness: 0.25 };
+      tints.visor_goggles = { color: 0xdba958, roughness: 0.06, metalness: 0.92 };
+    }
+    const skinned = w.track(cloneSkinnedGlb(humanGlbCache, tints));
+    // Apply shadows & collect skin meshes for hit-flash feedback.
+    const skin: THREE.Mesh[] = [];
+    skinned.root.traverse((o) => {
+      if (o instanceof THREE.Mesh) {
+        o.castShadow = true;
+        o.receiveShadow = true;
+        o.userData.baseMat = o.material;
+        skin.push(o);
+      }
+    });
+    root.add(skinned.root);
+
+    // Mount carried multi-material pulse rifle directly onto the right-hand bone socket.
+    const handR = skinned.bones.get("Hand.R");
+    const chest = skinned.bones.get("Chest");
+    const head = skinned.bones.get("Head") ?? new THREE.Group();
+    const hips = skinned.bones.get("Hips") ?? new THREE.Group();
+    const torso = chest ?? new THREE.Group();
+    const joints: Rig["joints"] = {
+      hips,
+      torso,
+      head,
+      armL: skinned.bones.get("UpperArm.L") ?? new THREE.Group(),
+      armR: skinned.bones.get("UpperArm.R") ?? new THREE.Group(),
+      elbowL: skinned.bones.get("ForeArm.L") ?? new THREE.Group(),
+      elbowR: skinned.bones.get("ForeArm.R") ?? new THREE.Group(),
+      hipL: skinned.bones.get("Thigh.L") ?? new THREE.Group(),
+      hipR: skinned.bones.get("Thigh.R") ?? new THREE.Group(),
+      kneeL: skinned.bones.get("Shin.L") ?? new THREE.Group(),
+      kneeR: skinned.bones.get("Shin.R") ?? new THREE.Group(),
+    };
+    if (look.armed) {
+      const gun = buildCarriedRifle(w, accent);
+      if (handR) {
+        // Hand.R bone local -Z points forward along character aim line (bone +Y points down).
+        gun.position.set(-0.01, 0.08, -0.04);
+        gun.rotation.set(0.16, 0, 0);
+        handR.add(gun);
+      } else {
+        gun.position.set(0.14, 1.24, -0.32);
+        root.add(gun);
+      }
+      joints.gun = gun;
+    }
+    skinned.play(look.armed ? "Aim" : "Idle", 0, 1);
+    skinned.update(Math.random() * 1.5);
+    return { root, joints, skin, eyes: [], skinned };
+  }
+
   const root = new THREE.Group();
   w.contactShadow(root, 0.48, 0.44);
   const hips = w.joint(root, 0, 0.94, 0);

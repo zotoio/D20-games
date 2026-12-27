@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { createContactShadowMaterial, createContactShadowMesh } from "@demos/render";
+import { createContactShadowMaterial, createContactShadowMesh, type SkinnedInstance } from "@demos/render";
 import { Kit } from "../kit.ts";
 import { shared, type MaterialLibrary } from "../materials.ts";
 import { PAL } from "../palette.ts";
@@ -11,6 +11,8 @@ export interface Rig {
   /** Meshes that swap to the hit-flash material. */
   skin: THREE.Mesh[];
   eyes: THREE.Mesh[];
+  /** Optional Blender SkinnedMesh + AnimationMixer rig (when GLB asset is loaded). */
+  skinned?: SkinnedInstance;
 }
 
 const hdr = (hex: number, k: number) => {

@@ -76,6 +76,35 @@ export class HumanView {
       flinch: this.flinch,
     });
 
+    // When using the Blender-sculpted SkinnedMesh rig, drive smooth AnimationMixer crossfades
+    // + additive procedural Head look-at so motion feels natural and grounded.
+    if (this.rig.skinned) {
+      const speed = Math.hypot(p.vx, p.vz);
+      const clip = p.seated
+        ? "Seat"
+        : speed > 4.2
+          ? "Run"
+          : speed > 0.35
+            ? "Walk"
+            : this.armed && !p.idle
+              ? "Aim"
+              : "Idle";
+      const rate = clip === "Run" ? clamp(speed / 5.2, 0.78, 1.38) : clip === "Walk" ? clamp(speed / 2.2, 0.65, 1.45) : 1;
+      this.rig.skinned.play(clip, 0.2, rate);
+      this.rig.skinned.update(dt);
+      const headBone = this.rig.skinned.bones.get("Head");
+      if (headBone) {
+        const targetHeadYaw = clamp(this.headYaw + g.idleLookYaw, -0.95, 0.95);
+        headBone.rotation.y += targetHeadYaw * 0.75;
+        headBone.rotation.x += clamp(p.pitch * 0.38 + g.idleLookPitch, -0.5, 0.5);
+      }
+      const chestBone = this.rig.skinned.bones.get("Chest");
+      if (chestBone && this.flinch > 0.01) {
+        chestBone.rotation.x -= this.flinch * 0.22;
+      }
+      return;
+    }
+
     const c = g.phase;
     const amp = lerp(0.32, 0.56, g.run) * g.moving;
     const hipY = p.seated ? 0.62 : 0.93 - g.crouch * 0.3 + g.hipBob;
@@ -133,6 +162,7 @@ export class HumanView {
   }
 
   dispose(): void {
+    this.rig.skinned?.dispose();
     this.rig.root.removeFromParent();
   }
 }

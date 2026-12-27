@@ -104,6 +104,8 @@ export const GameManifestSchema = z.strictObject({
   videos: z.array(VideoSourceSchema).max(6).default([]),
   screenshots: z.array(ScreenshotSourceSchema).max(12).default([]),
   photosensitivityNote: z.string().max(400).optional(),
+  showcaseToolIds: z.array(z.string().min(1).max(80)).min(1).max(24).optional(),
+  showcaseStory: z.string().min(1).max(1200).optional(),
 });
 
 export const PublicGameEntrySchema = z.strictObject({
@@ -120,7 +122,10 @@ export const PublicGameEntrySchema = z.strictObject({
   multiplayer: z.boolean(),
   studioVersion: z.string().min(1).max(40),
   subdomain: z.string().min(1).max(180),
+  landingUrl: z.string().url(),
   playUrl: z.string().url(),
+  showcaseToolIds: z.array(z.string().min(1).max(80)).optional(),
+  showcaseStory: z.string().max(1200).optional(),
   highlights: z.array(z.string().min(1).max(80)),
   controls: z.array(ControlEntrySchema),
   prompts: z.array(PromptEntrySchema),

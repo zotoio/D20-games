@@ -7,7 +7,7 @@ import { SHIP_IDS } from "../src/content/ships/index.ts";
 import { STATION_IDS } from "../src/content/stations.ts";
 
 /** From the bottom up. A file may import from its own folder and from lines above it here. See ARCHITECTURE.md. */
-const LAYERS = [["content"], ["world"], ["render", "audio", "game"], ["view"], ["ui"], ["app"], ["qa"], ["main.ts"]];
+const LAYERS = [["content"], ["world"], ["render", "audio", "game"], ["view"], ["ui"], ["app"], ["qa"], ["main.ts"], ["showcase"]];
 
 const src = importGraph(path.resolve(import.meta.dirname, "../src"));
 

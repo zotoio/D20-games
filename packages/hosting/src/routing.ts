@@ -78,12 +78,10 @@ export function resolveHostTarget(rawHost: string | undefined, options: ResolveH
   return { kind: "not-found", slug: host, host };
 }
 
-/**
- * Computes the playable URL for a game slug given the viewer's current location.
- * In production (`d20.zoto.io`) this returns `https://<slug>.d20.zoto.io`.
- * During local host testing (`localhost:5190`, `127.0.0.1:5190`, `d20.localhost:5190`) it maps to `http://<slug>.localhost:<port>`.
- */
-export function gamePlayUrl(
+/** Browser play build path on each game subdomain (landing page is `/`). */
+export const GAME_PLAY_PATH = "/play/";
+
+function gameSubdomainOrigin(
   slug: string,
   baseDomain: string,
   currentLocation?: { protocol: string; hostname: string; port: string },
@@ -95,13 +93,62 @@ export function gamePlayUrl(
   const hostname = currentLocation.hostname.toLowerCase();
   const portPart = currentLocation.port ? `:${currentLocation.port}` : "";
   if (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1") {
-    return `${currentLocation.protocol}//${slug}.localhost${portPart}/`;
+    return `${currentLocation.protocol}//${slug}.localhost${portPart}`;
   }
   if (hostname === "d20.localhost") {
-    return `${currentLocation.protocol}//${slug}.d20.localhost${portPart}/`;
+    return `${currentLocation.protocol}//${slug}.d20.localhost${portPart}`;
   }
   if (hostname === cleanDomain || hostname === `www.${cleanDomain}`) {
-    return `${currentLocation.protocol}//${slug}.${cleanDomain}${portPart}/`;
+    return `${currentLocation.protocol}//${slug}.${cleanDomain}${portPart}`;
   }
-  return `https://${slug}.${cleanDomain}/`;
+  return `https://${slug}.${cleanDomain}`;
+}
+
+/**
+ * Computes the showcase landing URL for a game slug.
+ * In production this returns `https://<slug>.d20.zoto.io/`.
+ */
+export function gameLandingUrl(
+  slug: string,
+  baseDomain: string,
+  currentLocation?: { protocol: string; hostname: string; port: string },
+): string {
+  return `${gameSubdomainOrigin(slug, baseDomain, currentLocation)}/`;
+}
+
+/**
+ * Computes the playable URL for a game slug given the viewer's current location.
+ * In production this returns `https://<slug>.d20.zoto.io/play/`.
+ */
+export function gamePlayUrl(
+  slug: string,
+  baseDomain: string,
+  currentLocation?: { protocol: string; hostname: string; port: string },
+): string {
+  const origin = gameSubdomainOrigin(slug, baseDomain, currentLocation);
+  return `${origin}${GAME_PLAY_PATH}`;
+}
+
+/**
+ * Open Game Studio guide home on the base domain from the current viewer location.
+ */
+export function studioGuideUrl(
+  baseDomain: string,
+  currentLocation?: { protocol: string; hostname: string; port: string },
+): string {
+  const cleanDomain = normalizeBaseDomain(baseDomain);
+  if (!currentLocation) return `https://${cleanDomain}/`;
+  const hostname = currentLocation.hostname.toLowerCase();
+  const portPart = currentLocation.port ? `:${currentLocation.port}` : "";
+  if (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1") {
+    return `${currentLocation.protocol}//localhost${portPart}/`;
+  }
+  if (hostname === cleanDomain || hostname === `www.${cleanDomain}`) {
+    return `${currentLocation.protocol}//${cleanDomain}${portPart}/`;
+  }
+  if (hostname === "d20.localhost" || hostname.endsWith(".d20.localhost") || hostname.endsWith(".localhost")) {
+    const guideHost = hostname.endsWith(".d20.localhost") || hostname === "d20.localhost" ? "d20.localhost" : "localhost";
+    return `${currentLocation.protocol}//${guideHost}${portPart}/`;
+  }
+  return `https://${cleanDomain}/`;
 }

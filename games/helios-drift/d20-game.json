@@ -94,5 +94,13 @@
       "alt": "Orbital approach above a procedural planet",
       "caption": "High-orbit scanner sweep before atmospheric descent."
     }
+  ],
+  "showcaseStory": "Helios Drift is a Vite + TypeScript Three.js space sim with diegetic cockpits, eight procedural biomes, and a live-rendered intro cut in scripts/film.mjs. World and flight code use @demos/core simulation helpers and SeededRng; intro scoring and pacing run through repo scripts (pace.mjs, cut.mjs). Browser QA uses Playwright with window.__GAME_TEST_HOOKS__.",
+  "showcaseToolIds": [
+    "d20-plugin",
+    "threejs-game-skills",
+    "typesafe-jev",
+    "three",
+    "playwright"
   ]
 }

@@ -79,5 +79,20 @@
       "caption": "Lap hue rotation and kaleidoscope edge optics at full Overdrive."
     }
   ],
-  "photosensitivityNote": "Features bright moving colour. Starts on Balanced; Low Flash removes pulsing light, camera shake, and heavy lens effects, and activates automatically when prefers-reduced-motion is enabled."
+  "photosensitivityNote": "Features bright moving colour. Starts on Balanced; Low Flash removes pulsing light, camera shake, and heavy lens effects, and activates automatically when prefers-reduced-motion is enabled.",
+  "showcaseStory": "Prism Overdrive layers @demos/audio and Tone.js adaptive music, @demos/fractal rifts, Rapier driving, Yuka rivals, three.quarks VFX, and postprocessing passes on a Three.js hover racer. Optional steering uses on-device MediaPipe Tasks Vision WASM bundled at build time. Campaign flow and upgrades come from @demos/campaign; trees reuse @dgreenheck/ez-tree.",
+  "showcaseToolIds": [
+    "d20-plugin",
+    "threejs-game-skills",
+    "typesafe-jev",
+    "three",
+    "tone",
+    "postprocessing",
+    "three-quarks",
+    "rapier",
+    "yuka",
+    "mediapipe",
+    "ez-tree",
+    "playwright"
+  ]
 }

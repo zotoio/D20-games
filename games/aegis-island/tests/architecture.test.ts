@@ -3,7 +3,7 @@ import { importCycles, importGraph, packageUses, upwardImports } from "@demos/te
 import { describe, expect, it } from "vitest";
 
 /** From the bottom up. A file may import from its own folder and from lines above it here. See ARCHITECTURE.md. */
-const LAYERS = [["types"], ["content"], ["world"], ["render", "audio", "net"], ["game"], ["ui"], ["app"], ["qa"], ["main.ts"]];
+const LAYERS = [["types"], ["content"], ["world"], ["render", "audio", "net"], ["game"], ["ui"], ["app"], ["qa"], ["main.ts"], ["showcase"]];
 
 const src = importGraph(path.resolve(import.meta.dirname, "../src"));
 const server = importGraph(path.resolve(import.meta.dirname, "../server"));

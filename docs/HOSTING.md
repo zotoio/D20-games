@@ -7,9 +7,9 @@
 | Host | Target | Notes |
 | --- | --- | --- |
 | `https://d20.zoto.io` (and `www.d20.zoto.io`) | `apps/landing/dist` | Munsell-styled showcase, `/catalog.json`, curated `/media/<slug>/*` |
-| `https://aegis-island.d20.zoto.io` | `games/aegis-island/dist` | Playable build + `/api/ws` multiplayer WebSocket hub |
-| `https://helios-drift.d20.zoto.io` | `games/helios-drift/dist` | Playable build + HTTP Range streaming for `intro-*.webm` |
-| `https://prism-overdrive.d20.zoto.io` | `games/prism-overdrive/dist` | Playable build + MediaPipe `.wasm` / `.task` assets |
+| `https://aegis-island.d20.zoto.io` | `games/aegis-island/dist` | Per-game D20 showcase landing at `/`; playable build at `/play/` + `/api/ws` multiplayer WebSocket hub |
+| `https://helios-drift.d20.zoto.io` | `games/helios-drift/dist` | Showcase landing at `/`; playable build at `/play/` + HTTP Range streaming for `intro-*.webm` |
+| `https://prism-overdrive.d20.zoto.io` | `games/prism-overdrive/dist` | Showcase landing at `/`; playable build at `/play/` + MediaPipe `.wasm` / `.task` assets |
 | `https://<new-slug>.d20.zoto.io` | `games/<new-slug>/dist` | Auto-discovered on rebuild with zero server or nginx edits |
 | Any unknown or multi-level host | `404 Not Found` | Clean HTML 404 linking back to `https://d20.zoto.io` |
 

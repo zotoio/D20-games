@@ -9,7 +9,6 @@ import {
   AAA_PROMPT_FOOTNOTE,
   CLIENT_ECOSYSTEM,
   EIGHT_STAGES,
-  GUIDE_STEPS,
   HARDWARE_INTENT_CALLOUT,
   HERO_FEATURED_TOOLS,
   INSTALL_SNIPPETS,
@@ -27,6 +26,7 @@ import {
 } from "../content/studio.ts";
 import type { ToolInfo } from "../content/tools.ts";
 import { el, makeCopyButton, svgEl } from "./dom.ts";
+import { buildLibraryShowcaseSection } from "./showcase.ts";
 import { createToolModal, makeToolPill } from "./tool-modal.ts";
 
 interface LightboxState {
@@ -240,8 +240,9 @@ function buildHeader(catalog: SiteCatalog): HTMLElement {
       el(
         "nav",
         { class: "header-nav", "aria-label": "Primary navigation" },
-        el("a", { href: "#guide" }, "Start Here"),
-        el("a", { href: "#workflow" }, "Example Workflow"),
+        el("a", { href: "#guide" }, "Starter Prompts"),
+        el("a", { href: "#workflow" }, "Workflow"),
+        el("a", { href: "#showcase" }, "Library Showcase"),
         el("a", { href: "#tools" }, "Tool Mashup"),
         el("a", { href: "#examples" }, "Early Examples"),
         el("a", { href: "#guardrails" }, "Guardrails"),
@@ -469,12 +470,12 @@ function buildHero(catalog: SiteCatalog, videos: VideoController, openToolModal:
         el(
           "p",
           { class: "hero-lead" },
-          "D20 (zotoio/D20) is an experimental mashup of 44 open-source and free tools packaged into 18 vendor-neutral skills — built for tinkerers who want to break things on their own hardware, experiment with LLM inference approaches and AI library combinations, and maybe contribute back to open source. This guide shows how to speed up going from a simple hook to a playable build.",
+          "D20 (zotoio/D20) is an experimental mashup of 44 open-source and free tools packaged into 18 vendor-neutral skills — built for tinkerers who want to break things on their own hardware, experiment with LLM inference approaches and AI library combinations, and maybe contribute back to open source, but also kinda want a sugar hit to get started 🎆 This guide shows how to speed up going from a simple hook to a playable build.",
         ),
         el(
           "div",
           { class: "hero-ctas" },
-          el("a", { class: "btn btn-primary", href: "#guide" }, "Read the 4-Step Guide"),
+          el("a", { class: "btn btn-primary", href: "#guide" }, "See Starter Prompts"),
           el("a", { class: "btn btn-secondary", href: "#examples" }, `Try ${games.length} Early Examples`),
         ),
         intentCallout,
@@ -492,49 +493,12 @@ function buildHero(catalog: SiteCatalog, videos: VideoController, openToolModal:
   );
 }
 
-function buildQuickStartSection(openToolModal: OpenToolModal): HTMLElement {
-  const stepCards = GUIDE_STEPS.map((step) => {
-    const bodyChildren: Array<HTMLElement | null> = [
-      el("span", { class: "guide-step-num" }, `STEP ${step.number}`),
-      el("h3", { class: "guide-step-title" }, step.title),
-      el("p", { class: "guide-step-summary" }, step.summary),
-      el("p", { class: "guide-step-detail" }, step.detail),
-    ];
-
-    if (step.command) {
-      bodyChildren.push(
-        el(
-          "div",
-          { class: "step-cmd" },
-          el(
-            "div",
-            { class: "step-cmd-head" },
-            el("span", { class: "step-cmd-label" }, step.commandLabel ?? "Command"),
-            makeCopyButton(step.command, "Copy", "btn-copy btn-copy-sm"),
-          ),
-          el("pre", { class: "install-code" }, el("code", {}, step.command)),
-        ),
-      );
-    }
-
-    if (step.tools && step.tools.length > 0) {
-      bodyChildren.push(
-        el(
-          "div",
-          { class: "tool-pill-row step-tools" },
-          ...step.tools.map((id) => makeToolPill(id, openToolModal, "compact")),
-        ),
-      );
-    }
-
-    return el("article", { class: "guide-step-card" }, ...bodyChildren);
-  });
-
+function buildSpeedupAndPromptsSection(openToolModal: OpenToolModal): HTMLElement {
   const speedupCards = SPEEDUP_POINTS.map((item) =>
     el(
       "article",
       { class: "speedup-card" },
-      el("h4", { class: "speedup-title" }, item.title),
+      el("h3", { class: "speedup-title" }, item.title),
       el(
         "div",
         { class: "speedup-row is-before" },
@@ -583,21 +547,9 @@ function buildQuickStartSection(openToolModal: OpenToolModal): HTMLElement {
       el(
         "div",
         { class: "section-head" },
-        el("p", { class: "section-kicker" }, "START HERE · HOW TO BUILD GAMES WITH AI"),
-        el("h2", { class: "section-title" }, "Start with the simple hook — then build in four steps"),
-        el(
-          "p",
-          { class: "section-desc" },
-          "Every game starts with one clear hook: what is the player's goal, or what goes wrong? D20 is an experimental, open-source mashup — not a proprietary engine. You keep using your favourite AI coding agent while D20 supplies the recipes, hardware checks, free libraries, and playtest gates that carry that hook to a playable build.",
-        ),
+        el("h2", { class: "section-title" }, "How D20 speeds up AI game creation"),
       ),
-      el("div", { class: "guide-steps-grid" }, ...stepCards),
-      el(
-        "div",
-        { class: "sub-block" },
-        el("h3", { class: "sub-heading" }, "How D20 speeds up AI game creation"),
-        el("div", { class: "speedup-grid" }, ...speedupCards),
-      ),
+      el("div", { class: "speedup-grid" }, ...speedupCards),
       el(
         "div",
         { class: "sub-block" },
@@ -804,7 +756,7 @@ function buildToolMashupSection(openToolModal: OpenToolModal): HTMLElement {
 
   return el(
     "section",
-    { class: "section section-alt", id: "tools" },
+    { class: "section", id: "tools" },
     el(
       "div",
       { class: "container" },
@@ -1112,7 +1064,7 @@ function buildExamplesSection(
 
   return el(
     "section",
-    { class: "section", id: "examples" },
+    { class: "section section-alt", id: "examples" },
     el(
       "div",
       { class: "container" },
@@ -1161,7 +1113,7 @@ function buildGuardrailsSection(): HTMLElement {
 
   return el(
     "section",
-    { class: "section section-alt", id: "guardrails" },
+    { class: "section", id: "guardrails" },
     el(
       "div",
       { class: "container" },
@@ -1203,8 +1155,9 @@ function buildFooter(catalog: SiteCatalog): HTMLElement {
   const guideLinks = el(
     "ul",
     { class: "footer-nav-links" },
-    el("li", {}, el("a", { href: "#guide" }, "4-Step Quick-Start Guide")),
+    el("li", {}, el("a", { href: "#guide" }, "Speedups & Starter Prompts")),
     el("li", {}, el("a", { href: "#workflow" }, "Example 8-Stage Workflow")),
+    el("li", {}, el("a", { href: "#showcase" }, "3rd-Party Library Showcase")),
     el("li", {}, el("a", { href: "#tools" }, "18 Skills & 44 OSS Tools")),
     el("li", {}, el("a", { href: "#examples" }, "Early Game Examples")),
     el("li", {}, el("a", { href: "#guardrails" }, "Studio Rules & Security Hooks")),
@@ -1257,8 +1210,9 @@ export function renderLandingPage(root: HTMLElement, catalog: SiteCatalog): void
       "main",
       {},
       buildHero(catalog, videos, toolModal.open),
-      buildQuickStartSection(toolModal.open),
+      buildSpeedupAndPromptsSection(toolModal.open),
       buildWorkflowSection(toolModal.open),
+      buildLibraryShowcaseSection(toolModal.open),
       buildToolMashupSection(toolModal.open),
       buildExamplesSection(catalog, lightbox.open, videos),
       buildGuardrailsSection(),

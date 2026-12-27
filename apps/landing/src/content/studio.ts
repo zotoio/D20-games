@@ -1,15 +1,5 @@
 import type { ToolId } from "./tools.ts";
 
-export interface GuideStep {
-  number: string;
-  title: string;
-  summary: string;
-  detail: string;
-  command?: string;
-  commandLabel?: string;
-  tools?: readonly ToolId[];
-}
-
 export interface SpeedupPoint {
   title: string;
   withoutD20: string;
@@ -132,46 +122,6 @@ export const HERO_FEATURED_TOOLS: readonly ToolId[] = [
   "ace-step",
   "kokoro",
   "trellis-2",
-];
-
-export const GUIDE_STEPS: readonly GuideStep[] = [
-  {
-    number: "01",
-    title: "Start with the simple hook: the goal, or what goes wrong",
-    summary: "Name what the player is trying to pull off — or the disaster they're racing against — in one sentence.",
-    detail:
-      "Every strong AI-built game starts from a simple hook: what is the player's goal, or what goes wrong? (e.g. cut four relays on a volcanic island before AEGIS locks down, or graze solar-flare walls to recharge your drift shields). That single sentence becomes the context thread every mechanic, map, sound cue, and playtest rule builds on.",
-    tools: ["claude-code-game-studios", "seeconever-game-studio", "zoto-spec-system"],
-  },
-  {
-    number: "02",
-    title: "Add D20 to your AI coding agent",
-    summary: "Load the plugin or skills once — no vendor lock-in.",
-    detail:
-      "D20 ships as a standard Agent Plugin (v1.1.0) with 18 skills and 3 pure-Node safety hooks. Load it directly in Cursor, Codex, Claude Code, GitHub Copilot, VS Code, Gemini CLI, Grok Build, Kiro, Google Antigravity, or OpenHands.",
-    command: "pnpm dlx plugins add ./D20 --target cursor",
-    commandLabel: "Install plugin",
-    tools: ["d20-plugin"],
-  },
-  {
-    number: "03",
-    title: "Check your machine & pick 2–4 free tools",
-    summary: "Match the stack to your laptop or GPU before installing anything.",
-    detail:
-      "Run D20's hardware and stack scripts first. They check RAM, GPU VRAM, licences, and Three.js version pairings so your AI agent won't download a 24 GB model onto a laptop or wire clashing packages.",
-    command:
-      "node skills/game-director/scripts/probe_hardware.mjs && node skills/game-director/scripts/check_stack.mjs rapier three-quarks tone --commercial",
-    commandLabel: "Probe stack",
-    tools: ["three", "phaser", "rapier", "tone", "jsfxr"],
-  },
-  {
-    number: "04",
-    title: "Prove the hook in grey boxes, then layer world, audio & QA",
-    summary: "Carry your hook into a playable loop before spending tokens on art or polish.",
-    detail:
-      "Turn the simple hook into a flat-box loop tested over 40 seeds and pass a quick 3-round fun check. Once the loop holds up, bring in specialist skills only where they serve the hook — skies, terrain, characters, local AI music/voice, and Playwright QA captures.",
-    tools: ["three-quarks", "ace-step", "kokoro", "playwright", "tauri", "butler"],
-  },
 ];
 
 export const SPEEDUP_POINTS: readonly SpeedupPoint[] = [

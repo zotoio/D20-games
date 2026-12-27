@@ -114,6 +114,9 @@ describe("game discovery and catalog generation", () => {
     expect(catalog.games[0]?.multiplayer).toBe(true);
     expect(catalog.games[1]?.videos).toHaveLength(2);
     expect(catalog.games[2]?.prompts[0]?.text).toContain("psychedelic racing game");
+    expect(catalog.games[0]?.starterPrompts[0]?.prompt).toContain("/D20-inception");
+    expect(catalog.games[0]?.starterPrompts[0]?.prompt).not.toMatch(/\bThree\.js\b/);
+    expect(catalog.games[2]?.starterPrompts[0]?.title).toMatch(/hover racing/i);
     expect(mediaFiles.size).toBeGreaterThan(15);
   });
 });

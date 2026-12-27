@@ -69,6 +69,16 @@ describe("D20 Open Game Studio v1.1.0 guide & tool tables", () => {
     expect(SECURITY_HOOKS).toHaveLength(3);
   });
 
+  it("keeps starter prompt copy intent-first (no named libraries or build steps)", () => {
+    const banned =
+      /\b(Three\.js|EZ-Tree|Rapier|Yuka|three\.quarks|Tone\.js|jsfxr|Phaser|Tiled|Rigby2D|Kokoro|Pixelorama|Capacitor|Colyseus|Tauri|Playwright|butler|TRELLIS|Stable Audio)\b/i;
+    for (const sp of STARTER_PROMPTS) {
+      expect(sp.prompt.startsWith("/D20-inception"), sp.id).toBe(true);
+      expect(banned.test(sp.prompt), `${sp.id} must not name tools: ${sp.prompt}`).toBe(false);
+      expect(/\b(mood|goal)\b/i.test(sp.prompt), `${sp.id} should state mood or goal`).toBe(true);
+    }
+  });
+
   it("verifies every tool entry has valid metadata and HTTPS links", () => {
     expect(ALL_TOOLS.length).toBeGreaterThanOrEqual(44);
     for (const tool of ALL_TOOLS) {
@@ -410,6 +420,15 @@ const SAMPLE_CATALOG: SiteCatalog = {
       playUrl: "https://aegis-island.d20.zoto.io/",
       highlights: ["Biomes"],
       controls: [],
+      starterPrompts: [
+        {
+          id: "aegis-vein",
+          title: "Occupied island uprising",
+          target: "Open-world sci-fi FPS · browser",
+          prompt:
+            "/D20-inception\n\nI want an open-world sci-fi FPS on a volcanic island taken over by an AI. Mood: humid coasts. Goal: cut the relays and escape.",
+        },
+      ],
       prompts: [
         {
           label: "AAA visual upgrade",
@@ -448,6 +467,7 @@ const SAMPLE_CATALOG: SiteCatalog = {
       playUrl: "https://helios-drift.d20.zoto.io/",
       highlights: ["Ships"],
       controls: [],
+      starterPrompts: [],
       prompts: [],
       videos: [
         {
@@ -486,6 +506,7 @@ const SAMPLE_CATALOG: SiteCatalog = {
       playUrl: "https://prism-overdrive.d20.zoto.io/",
       highlights: ["Racer"],
       controls: [],
+      starterPrompts: [],
       prompts: [],
       videos: [
         {
@@ -688,6 +709,14 @@ describe("clickable tool pills and accessible tool modal", () => {
       expect(findAll(root, (n) => n.classList.contains("guide-step-card"))).toHaveLength(0);
       expect(findAll(root, (n) => n.classList.contains("speedup-card"))).toHaveLength(3);
       expect(findAll(root, (n) => n.classList.contains("starter-card"))).toHaveLength(3);
+      expect(
+        findAll(root, (n) => n.classList.contains("prompt-card") && n.classList.contains("is-starter")),
+      ).toHaveLength(1);
+      expect(
+        findAll(root, (n) => n.classList.contains("prompt-kind") && n.classList.contains("is-starter")).some(
+          (n) => n.children.includes("Starter · New builds"),
+        ),
+      ).toBe(true);
 
       const sectionIds = new Set(findAll(root, (n) => n.getAttribute("id") !== null).map((n) => n.getAttribute("id")!));
       const hashLinks = findAll(root, (n) => n.tagName === "A" && n.href.startsWith("#"));

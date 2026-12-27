@@ -73,6 +73,7 @@ async function synthesizeManifest(slug: string, gameDir: string): Promise<GameMa
     highlights: ["Three.js", "Procedural World", "60 Hz Fixed Timestep"],
     controls: [],
     prompts: [],
+    starterPrompts: [],
     videos: [],
     screenshots: [],
   });
@@ -192,6 +193,7 @@ export async function buildPublicCatalog(
       highlights: [...m.highlights],
       controls: m.controls.map((c) => ({ ...c })),
       prompts: m.prompts.map((p) => ({ ...p })),
+      starterPrompts: (m.starterPrompts ?? []).map((p) => ({ ...p })),
       videos,
       screenshots,
       ...(m.photosensitivityNote ? { photosensitivityNote: m.photosensitivityNote } : {}),

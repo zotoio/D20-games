@@ -557,7 +557,7 @@ function buildSpeedupAndPromptsSection(openToolModal: OpenToolModal): HTMLElemen
         el(
           "p",
           { class: "sub-desc" },
-          "Once D20 is installed, open your AI coding agent in an empty folder and try one of these prompts. Click any tool pill below to inspect the open-source tool behind it.",
+          "Once D20 is installed, open your AI coding agent in an empty folder and paste one of these intent prompts. Describe the game idea, player experience, mood, and goals — D20 chooses frameworks, tools, and best practices (via /D20-inception or game-director). Tool pills below are illustrative of stacks D20 may pick; they are not instructions to paste.",
         ),
         el("div", { class: "starter-grid" }, ...starterCards),
       ),
@@ -922,14 +922,55 @@ function buildGameCard(
     theater.append(gallery);
   }
 
-  // Prompts column
+  // Starter prompts (intent for new users) + archival generation history
   const promptsPanel = el("div", { class: "prompts-panel" });
+
+  if (game.starterPrompts.length > 0) {
+    promptsPanel.append(
+      el(
+        "div",
+        { class: "prompts-header" },
+        el("h4", { class: "panel-heading" }, "Starter Prompt In This Vein"),
+        el(
+          "span",
+          { class: "panel-sub" },
+          "Intent only — D20 supplies frameworks, tools, and best practices",
+        ),
+      ),
+    );
+    for (const sp of game.starterPrompts) {
+      promptsPanel.append(
+        el(
+          "article",
+          { class: "prompt-card is-starter" },
+          el(
+            "div",
+            { class: "prompt-meta" },
+            el(
+              "div",
+              { class: "prompt-meta-left" },
+              el("strong", { class: "prompt-label" }, sp.title),
+              el("span", { class: "prompt-kind is-starter" }, "Starter · New builds"),
+              sp.target ? el("span", { class: "prompt-model" }, sp.target) : null,
+            ),
+            makeCopyButton(sp.prompt, "Copy prompt"),
+          ),
+          el("blockquote", { class: "prompt-quote" }, sp.prompt),
+        ),
+      );
+    }
+  }
+
   promptsPanel.append(
     el(
       "div",
       { class: "prompts-header" },
       el("h4", { class: "panel-heading" }, "Prompts That Built This Example"),
-      el("span", { class: "panel-sub" }, "Click Copy to reuse or remix with D20"),
+      el(
+        "span",
+        { class: "panel-sub" },
+        "Historical record — the prompt or brief that actually generated this build",
+      ),
     ),
   );
 
@@ -950,7 +991,7 @@ function buildGameCard(
       promptsPanel.append(
         el(
           "article",
-          { class: "prompt-card" },
+          { class: "prompt-card is-historical" },
           el(
             "div",
             { class: "prompt-meta" },
@@ -1076,7 +1117,7 @@ function buildExamplesSection(
         el(
           "p",
           { class: "section-desc" },
-          "These are early examples showing what single prompts and iterative AI passes can produce. Watch each game's intro film, inspect screenshots, copy the exact prompts that created it, or click Play to try it live in your browser.",
+          "These are early examples showing what intent-first prompts and iterative AI passes can produce. Watch each game's intro film, inspect screenshots, try a starter prompt in the same vein, or read the historical prompts that actually built each game — then click Play to try it live.",
         ),
         el("div", { class: "jump-bar" }, ...jumpLinks),
       ),

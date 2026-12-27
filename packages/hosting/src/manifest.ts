@@ -48,6 +48,17 @@ export const PromptEntrySchema = z.strictObject({
   text: z.string().min(1).max(4000),
 });
 
+/**
+ * Intent-first starters offered to new users (not archival generation history).
+ * `prompt` should describe idea / experience / mood / goals — not named tools or build steps.
+ */
+export const StarterPromptEntrySchema = z.strictObject({
+  id: z.string().regex(/^[a-z0-9-]+$/).max(40),
+  title: z.string().min(1).max(80),
+  target: z.string().min(1).max(120).optional(),
+  prompt: z.string().min(1).max(2000),
+});
+
 export const ControlEntrySchema = z.strictObject({
   keys: z.string().min(1).max(60),
   action: z.string().min(1).max(160),
@@ -101,6 +112,7 @@ export const GameManifestSchema = z.strictObject({
   highlights: z.array(z.string().min(1).max(80)).min(1).max(12),
   controls: z.array(ControlEntrySchema).max(24).default([]),
   prompts: z.array(PromptEntrySchema).max(8).default([]),
+  starterPrompts: z.array(StarterPromptEntrySchema).max(4).default([]),
   videos: z.array(VideoSourceSchema).max(6).default([]),
   screenshots: z.array(ScreenshotSourceSchema).max(12).default([]),
   photosensitivityNote: z.string().max(400).optional(),
@@ -124,6 +136,7 @@ export const PublicGameEntrySchema = z.strictObject({
   highlights: z.array(z.string().min(1).max(80)),
   controls: z.array(ControlEntrySchema),
   prompts: z.array(PromptEntrySchema),
+  starterPrompts: z.array(StarterPromptEntrySchema).default([]),
   videos: z.array(PublicVideoSchema),
   screenshots: z.array(PublicScreenshotSchema),
   photosensitivityNote: z.string().max(400).optional(),
@@ -157,6 +170,7 @@ export const RuntimeManifestSchema = z.strictObject({
 });
 
 export type PromptEntry = z.infer<typeof PromptEntrySchema>;
+export type StarterPromptEntry = z.infer<typeof StarterPromptEntrySchema>;
 export type ControlEntry = z.infer<typeof ControlEntrySchema>;
 export type VideoSource = z.infer<typeof VideoSourceSchema>;
 export type PublicVideo = z.infer<typeof PublicVideoSchema>;

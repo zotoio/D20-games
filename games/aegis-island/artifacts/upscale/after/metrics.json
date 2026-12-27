@@ -3,83 +3,83 @@
   "gpu": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
   "shots": {
     "01-coast-vista": {
-      "calls": 545,
-      "triangles": 9727304,
-      "geometries": 424,
-      "textures": 66,
+      "calls": 517,
+      "triangles": 12613102,
+      "geometries": 405,
+      "textures": 91,
       "biome": "coast"
     },
     "02-camp-npc-closeup": {
-      "calls": 633,
-      "triangles": 10106770,
-      "geometries": 431,
-      "textures": 66,
+      "calls": 574,
+      "triangles": 12867828,
+      "geometries": 409,
+      "textures": 91,
       "biome": "coast"
     },
     "03-city-combat": {
-      "calls": 963,
-      "triangles": 11123592,
-      "geometries": 591,
-      "textures": 66,
+      "calls": 937,
+      "triangles": 13726860,
+      "geometries": 535,
+      "textures": 102,
       "biome": "coast"
     },
     "04-rainforest-wildlife": {
-      "calls": 731,
-      "triangles": 16010166,
-      "geometries": 666,
-      "textures": 67,
+      "calls": 669,
+      "triangles": 19382102,
+      "geometries": 577,
+      "textures": 114,
       "biome": "coast"
     },
     "05-rover-exterior": {
-      "calls": 945,
-      "triangles": 10855784,
-      "geometries": 672,
-      "textures": 67,
+      "calls": 925,
+      "triangles": 13519474,
+      "geometries": 583,
+      "textures": 114,
       "biome": "coast"
     },
     "06-rover-cockpit": {
-      "calls": 965,
-      "triangles": 10914846,
-      "geometries": 674,
-      "textures": 67,
+      "calls": 945,
+      "triangles": 13578536,
+      "geometries": 585,
+      "textures": 114,
       "biome": "coast"
     },
     "07-volcano-dusk": {
-      "calls": 960,
-      "triangles": 9625304,
-      "geometries": 746,
-      "textures": 67,
+      "calls": 961,
+      "triangles": 12261012,
+      "geometries": 657,
+      "textures": 114,
       "biome": "coast"
     },
     "08-caves-biolum": {
-      "calls": 873,
-      "triangles": 814671,
-      "geometries": 787,
-      "textures": 67,
+      "calls": 880,
+      "triangles": 840623,
+      "geometries": 667,
+      "textures": 125,
       "biome": "coast"
     }
   },
   "perf": {
     "ultra": {
       "frames": 40,
-      "msPerFrame": 2.42,
-      "fps": 412.8,
-      "calls": 518,
-      "triangles": 9484004
+      "msPerFrame": 1.27,
+      "fps": 790.5,
+      "calls": 490,
+      "triangles": 12412684
     },
     "medium": {
       "frames": 40,
-      "msPerFrame": 1.26,
-      "fps": 793.7,
-      "calls": 518,
-      "triangles": 9484004
+      "msPerFrame": 1.28,
+      "fps": 782.8,
+      "calls": 490,
+      "triangles": 12412684
     },
     "low": {
       "frames": 40,
-      "msPerFrame": 1.24,
-      "fps": 804.8,
-      "calls": 518,
-      "triangles": 9484004
+      "msPerFrame": 1.41,
+      "fps": 710.5,
+      "calls": 490,
+      "triangles": 12412684
     }
   },
   "errors": []

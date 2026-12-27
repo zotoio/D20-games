@@ -6,10 +6,37 @@
  *
  * Usage: node scripts/capture-upscale.mjs before|after [--aegis-only|--helios-only]
  */
-import { spawn } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { execFile, spawn } from "node:child_process";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
+const FFMPEG =
+  process.env.FFMPEG_BIN ??
+  "/home/andrewv/.local/share/ogs-local-gpu/venvs/trellis2/lib/python3.10/site-packages/imageio_ffmpeg/binaries/ffmpeg-linux-x86_64-v9.0.2";
+
+async function encodeMp4(framesDir, outMp4, fps = 30) {
+  await execFileAsync(FFMPEG, [
+    "-y",
+    "-framerate",
+    String(fps),
+    "-i",
+    path.join(framesDir, "f-%04d.jpg"),
+    "-c:v",
+    "libx264",
+    "-pix_fmt",
+    "yuv420p",
+    "-crf",
+    "21",
+    "-preset",
+    "fast",
+    "-movflags",
+    "+faststart",
+    outMp4,
+  ]);
+}
 
 const root = path.resolve(import.meta.dirname, "..");
 const require = createRequire(path.join(root, "games/aegis-island/package.json"));
@@ -218,6 +245,85 @@ async function captureAegis(browser) {
       await H((h) => h.step(0.18));
     }
 
+    // Actual-gameplay MP4 video (7s @ 30fps = 210 frames) showing natural movement, swaying palms, clouds, rigged NPCs & rover!
+    if (stageArg === "after") {
+      const vidFrames = path.join(outDir, "_video_frames");
+      await rm(vidFrames, { recursive: true, force: true });
+      await mkdir(vidFrames, { recursive: true });
+      let fIdx = 0;
+      const grab = async (dt = 1 / 30) => {
+        await page.screenshot({ path: path.join(vidFrames, `f-${String(fIdx++).padStart(4, "0")}.jpg`), type: "jpeg", quality: 84 });
+        await H((h, d) => h.step(d), dt);
+      };
+      // Segment 1 (0..2.5s): Coastline sprint past Blender palms, wildflowers & clouds
+      await H((h) => {
+        h.settings({ quality: "ultra", weather: "clear", autoScale: false });
+        h.setState({ x: -395, z: 668, yaw: 0.72, pitch: -0.02, time: 0.67, god: true });
+        h.app.hud.clear();
+        h.hold("forward", true);
+        h.hold("sprint", true);
+        h.step(0.1);
+      });
+      for (let i = 0; i < 75; i++) {
+        await H((h, k) => {
+          const pl = h.app.game.player;
+          pl.yaw += Math.sin(k * 0.08) * 0.008;
+        }, i);
+        await grab(1 / 30);
+      }
+      await H((h) => {
+        h.hold("forward", false);
+        h.hold("sprint", false);
+      });
+      // Segment 2 (2.5..4.5s): Orbit around Blender-rigged Commander Okafor breathing & looking at player
+      await H((h) => {
+        const n = h.app.game.sys.scenery.npcs.find((q) => q.id === "okafor");
+        h.setState({ x: n.x + 2.4, z: n.z + 2.1, y: n.y + 0.1, yaw: Math.atan2(2.4, 2.1), pitch: -0.02, time: 0.44, god: true });
+        h.app.hud.clear();
+        h.step(0.1);
+      });
+      for (let i = 0; i < 60; i++) {
+        await H((h, k) => {
+          const n = h.app.game.sys.scenery.npcs.find((q) => q.id === "okafor");
+          const a = 0.65 + k * 0.018;
+          const r = 2.8;
+          const pl = h.app.game.player;
+          pl.x = n.x + Math.sin(a) * r;
+          pl.z = n.z + Math.cos(a) * r;
+          pl.yaw = Math.atan2(pl.x - n.x, pl.z - n.z);
+        }, i);
+        await grab(1 / 30);
+      }
+      // Segment 3 (4.5..7.0s): Third-person rover drive with suspension & steering
+      await H((h) => {
+        const g = h.app.game;
+        const v = g.sys.garage.vehicles.find((o) => o.id === "rover-camp");
+        h.setState({ x: v.x + 2.4, z: v.z, y: v.y + 0.3, yaw: Math.PI / 2, time: 0.65, god: true });
+        g.sys.garage.enter(v);
+        g.sys.garage.cockpit = false;
+        h.hold("forward", true);
+        h.app.hud.clear();
+        h.step(0.1);
+      });
+      for (let i = 0; i < 75; i++) {
+        await H((h, k) => {
+          h.hold("left", k > 25 && k < 50);
+          h.hold("right", k >= 50);
+        }, i);
+        await grab(1 / 30);
+      }
+      await H((h) => {
+        h.hold("forward", false);
+        h.hold("left", false);
+        h.hold("right", false);
+        h.app.game.sys.garage.leave();
+      });
+      const mp4 = path.join(outDir, "aegis-gameplay.mp4");
+      await encodeMp4(vidFrames, mp4, 30);
+      await rm(vidFrames, { recursive: true, force: true });
+      console.log(`  [aegis/${stageArg}] encoded gameplay video -> ${mp4}`);
+    }
+
     // Real GPU performance measurement at ultra and low
     for (const q of ["ultra", "medium", "low"]) {
       await H((h, quality) => {
@@ -266,6 +372,8 @@ async function captureHelios(browser) {
   try {
     await page.goto(`${srv.base}/play/?qa=1&seed=1977`);
     await page.waitForFunction(() => window.__GAME_TEST_HOOKS__?.app.view?.ready, null, { timeout: 120_000 });
+    // Let preloaded Blender hero GLB assets settle cleanly on local preview server.
+    await page.waitForTimeout(500);
 
     const gpu = await page.evaluate(() => {
       const gl = document.createElement("canvas").getContext("webgl2");
@@ -379,20 +487,25 @@ async function captureHelios(browser) {
       h.step(0.6);
     });
 
-    // 6. Station surface pad with animated crew & deck props
+    // 6. Station surface pad with animated Blender EVA crew & deck props (Tern Deep on Nereid!)
     await recordShot("06-station-deck-crew", (h) => {
       const g = h.app.game;
-      h.travel("vitrea");
+      h.travel("nereid");
       h.give("dart");
       const port = g.place.ports.find((p) => p.surface);
       if (port) {
-        g.ship.pos.copy(port.pos);
-        g.ship.quat.copy(port.quat);
+        g.ship.pos.copy(port.pos).addScaledVector(port.up, 2.2);
         g.ship.landed = true;
         g.crew.mode = "foot";
-        g.crew.pos.copy(port.pos).addScaledVector(port.toward, -8).addScaledVector(g.up, 1.5);
-        g.crew.facing.copy(port.toward).normalize();
-        g.crew.pitch = -0.05;
+        // Pad center is local [0, 0, 130]; trader + cargo kiosk sit at [3.6..5.2, 0, 118.2..119.4], marshaller at [9.2, 0, 124.2].
+        // Local +z points away from station (-port.toward); right-handed local +x = port.up × (+z).
+        const out = port.toward.clone().negate().normalize();
+        const right = port.up.clone().cross(out).normalize();
+        const focus = port.pos.clone().addScaledVector(right, 5.4).addScaledVector(out, -9.8);
+        g.crew.pos.copy(port.pos).addScaledVector(right, 1.4).addScaledVector(out, -4.8).addScaledVector(port.up, 0.05);
+        g.crew.facing.copy(focus).sub(g.crew.pos);
+        g.crew.facing.addScaledVector(port.up, -g.crew.facing.dot(port.up)).normalize();
+        g.crew.pitch = -0.04;
       }
       h.app.view.rig.chase = false;
       h.settle();
@@ -429,7 +542,7 @@ async function captureHelios(browser) {
       const f = g.sys.enemies.list[0];
       g.crew.tool = "pulse";
       const heart = g.sys.enemies.heart(f);
-      g.crew.pos.copy(heart).addScaledVector(g.ship.right, 19).setLength(f.pos.length());
+      g.crew.pos.copy(heart).addScaledVector(g.ship.right, 11.5).setLength(f.pos.length());
       h.step(0.3, false);
       h.lookAt(g.sys.enemies.heart(f));
       h.settle();
@@ -457,6 +570,100 @@ async function captureHelios(browser) {
       await H((h) => h.step(0.14));
     }
     await H((h) => h.app.game.controls.release());
+
+    // Actual-gameplay MP4 video (7s @ 30fps = 210 frames) showing Blender ship flight, rigged EVA pilot walk->sprint->jump & Carthage Guardian walker!
+    if (stageArg === "after") {
+      const vidFrames = path.join(outDir, "_video_frames");
+      await rm(vidFrames, { recursive: true, force: true });
+      await mkdir(vidFrames, { recursive: true });
+      let fIdx = 0;
+      const grab = async (dt = 1 / 30) => {
+        await page.screenshot({ path: path.join(vidFrames, `f-${String(fIdx++).padStart(4, "0")}.jpg`), type: "jpeg", quality: 84 });
+        await H((h, d) => h.step(d), dt);
+      };
+      // Segment 1 (0..2.3s): Blender Vanguard flying and banking over sunlit orbital planet + clouds
+      await H((h) => {
+        const g = h.app.game;
+        h.travel("vitrea");
+        h.give("vanguard");
+        g.ship.pos.setLength(g.place.planet.radius + 3600);
+        h.app.view.rig.chase = true;
+        h.settle();
+        g.controls.press("forward");
+        g.controls.press("rollR");
+        h.step(0.1);
+      });
+      for (let i = 0; i < 70; i++) {
+        await H((h, k) => {
+          const g = h.app.game;
+          if (k === 35) { g.controls.lift("rollR"); g.controls.press("rollL"); }
+        }, i);
+        await grab(1 / 30);
+      }
+      await H((h) => h.app.game.controls.release());
+
+      // Segment 2 (2.3..4.7s): Blender EVA pilot walking -> sprinting -> jumping on Verdance with AnimationMixer blending
+      await H((h) => {
+        const g = h.app.game;
+        h.travel("verdance");
+        h.give("dart");
+        g.state.pilot.health = 100;
+        g.state.pilot.oxygen = 600;
+        const s = g.place.planet.sites.find((x) => x.kind === "deposit" && !x.guards.length) ?? g.place.planet.sites[0];
+        h.descend(s.id);
+        h.out(16);
+        h.app.view.rig.chase = true;
+        h.settle();
+        g.controls.press("forward");
+        h.step(0.1);
+      });
+      for (let i = 0; i < 72; i++) {
+        await H((h, k) => {
+          const g = h.app.game;
+          if (k === 24) g.controls.press("boost");
+          if (k === 48) g.controls.press("up");
+          if (k === 56) g.controls.lift("up");
+        }, i);
+        await grab(1 / 30);
+      }
+      await H((h) => h.app.game.controls.release());
+
+      // Segment 3 (4.7..7.0s): Carthage golden ruins encounter with Blender Guardian War-Walker striding toward player
+      await H((h) => {
+        const g = h.app.game;
+        h.travel("carthage");
+        h.give("dart");
+        g.state.pilot.health = 100;
+        g.state.pilot.oxygen = 600;
+        const s = g.place.planet.sites.find((x) => x.guards.length && x.kind === "deposit");
+        h.descend(s.id);
+        h.out(20);
+        h.step(0.8, false);
+        const f = g.sys.enemies.list[0];
+        g.crew.tool = "pulse";
+        const heart = g.sys.enemies.heart(f);
+        g.crew.pos.copy(heart).addScaledVector(g.ship.right, 18).setLength(f.pos.length());
+        h.step(0.2, false);
+        h.lookAt(g.sys.enemies.heart(f));
+        h.app.view.rig.chase = false;
+        h.settle();
+        g.controls.press("left");
+      });
+      for (let i = 0; i < 68; i++) {
+        await H((h) => {
+          const g = h.app.game;
+          const f = g.sys.enemies.list[0];
+          if (f) h.lookAt(g.sys.enemies.heart(f));
+        });
+        await grab(1 / 30);
+      }
+      await H((h) => h.app.game.controls.release());
+
+      const mp4 = path.join(outDir, "helios-gameplay.mp4");
+      await encodeMp4(vidFrames, mp4, 30);
+      await rm(vidFrames, { recursive: true, force: true });
+      console.log(`  [helios/${stageArg}] encoded gameplay video -> ${mp4}`);
+    }
 
     // Measure firing-flash calm check directly on real GPU
     metrics.dazzle = await H((h) => {

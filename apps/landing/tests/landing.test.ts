@@ -3,7 +3,7 @@ import path from "node:path";
 import { contrastRatio } from "@demos/core";
 import type { SiteCatalog } from "@demos/hosting/browser";
 import { describe, expect, it } from "vitest";
-import { PALETTE_BY_VAR, PALETTE_TOKENS, gameAccentColors } from "../src/content/palette.ts";
+import { PALETTE_BY_VAR, PALETTE_TOKENS, gameAccentColors } from "@demos/showcase-ui";
 import {
   EIGHT_STAGES,
   GUIDE_STEPS,
@@ -17,7 +17,7 @@ import {
   STUDIO_SKILLS,
   WORKFLOW_PRIMERS,
 } from "../src/content/studio.ts";
-import { ALL_TOOLS, TOOL_CATALOG } from "../src/content/tools.ts";
+import { ALL_TOOLS, TOOL_CATALOG } from "@demos/showcase-ui";
 import { renderLandingPage } from "../src/ui/render.ts";
 
 describe("Munsell landing palette", () => {
@@ -370,7 +370,8 @@ const SAMPLE_CATALOG: SiteCatalog = {
       multiplayer: true,
       studioVersion: "D20 v1.1.0",
       subdomain: "aegis-island.d20.zoto.io",
-      playUrl: "https://aegis-island.d20.zoto.io/",
+      landingUrl: "https://aegis-island.d20.zoto.io/",
+      playUrl: "https://aegis-island.d20.zoto.io/play/",
       highlights: ["Biomes"],
       controls: [],
       prompts: [
@@ -408,7 +409,8 @@ const SAMPLE_CATALOG: SiteCatalog = {
       multiplayer: false,
       studioVersion: "D20 v1.1.0",
       subdomain: "helios-drift.d20.zoto.io",
-      playUrl: "https://helios-drift.d20.zoto.io/",
+      landingUrl: "https://helios-drift.d20.zoto.io/",
+      playUrl: "https://helios-drift.d20.zoto.io/play/",
       highlights: ["Ships"],
       controls: [],
       prompts: [],
@@ -446,7 +448,8 @@ const SAMPLE_CATALOG: SiteCatalog = {
       multiplayer: false,
       studioVersion: "D20 v1.1.0",
       subdomain: "prism-overdrive.d20.zoto.io",
-      playUrl: "https://prism-overdrive.d20.zoto.io/",
+      landingUrl: "https://prism-overdrive.d20.zoto.io/",
+      playUrl: "https://prism-overdrive.d20.zoto.io/play/",
       highlights: ["Racer"],
       controls: [],
       prompts: [],

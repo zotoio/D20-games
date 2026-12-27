@@ -8,7 +8,7 @@ import { CRAFT_IDS } from "../src/content/crafts.ts";
 import { DIMENSION_IDS, LAW_IDS, PORTAL_IDS } from "../src/content/dimensions.ts";
 
 /** From the bottom up. A file may import from its own folder and from lines above it here. See ARCHITECTURE.md. */
-const LAYERS = [["content"], ["world"], ["render", "audio", "game"], ["view"], ["ui"], ["app"], ["qa"], ["main.ts"]];
+const LAYERS = [["content"], ["world"], ["render", "audio", "game"], ["view"], ["ui"], ["app"], ["qa"], ["main.ts"], ["showcase"]];
 const root = path.resolve(import.meta.dirname, "..");
 const read = (f: string) => readFileSync(path.join(root, f), "utf8");
 const src = importGraph(path.join(root, "src"));
@@ -37,7 +37,7 @@ describe("architecture", () => {
 
 describe("safety", () => {
   it("lets the page talk to its own server only", () => {
-    const policy = /Content-Security-Policy" content="([^"]+)"/.exec(read("index.html"))![1]!;
+    const policy = /Content-Security-Policy" content="([^"]+)"/.exec(read("play/index.html"))![1]!;
     const rule = (name: string) => policy.split(";").map((r) => r.trim()).find((r) => r.startsWith(name));
     expect(rule("default-src")).toBe("default-src 'self'");
     expect(rule("connect-src")).toBe("connect-src 'self' data: blob:");

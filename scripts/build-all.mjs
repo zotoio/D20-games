@@ -43,6 +43,7 @@ for (const game of games) {
   }
   runPnpm(["--filter", game.slug, "build"]);
   await access(path.join(game.distDir, "index.html"));
+  await access(path.join(game.distDir, "play", "index.html"));
 }
 
 const { catalog, mediaFiles } = await buildPublicCatalog(games, baseDomain);

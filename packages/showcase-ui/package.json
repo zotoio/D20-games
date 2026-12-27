@@ -1,0 +1,32 @@
+{
+  "name": "@demos/showcase-ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "src"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles/showcase.css": "./src/styles/showcase.css",
+    "./vite": "./src/vite-plugin.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@demos/core": "workspace:*",
+    "@demos/hosting": "workspace:*",
+    "@fontsource/barlow-condensed": "catalog:",
+    "@fontsource/ibm-plex-mono": "catalog:",
+    "@fontsource/unbounded": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

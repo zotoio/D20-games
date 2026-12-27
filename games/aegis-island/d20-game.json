@@ -87,5 +87,14 @@
       "alt": "All 31 procedural wildlife species",
       "caption": "31 island wildlife species with seed-bred regional variants."
     }
+  ],
+  "showcaseStory": "Isle of Aegis is a Vite + TypeScript WebGL 2 shooter in games/aegis-island. Simulation and content layers avoid the DOM and Three.js so Vitest can cover world and loot code; the render stage uses Three.js and procedural canopies from @dgreenheck/ez-tree. Online rooms share a Node ws hub at /api/ws (see server/hub.mjs). QA and filming use Playwright plus window.__GAME_TEST_HOOKS__ in development.",
+  "showcaseToolIds": [
+    "d20-plugin",
+    "threejs-game-skills",
+    "typesafe-jev",
+    "three",
+    "ez-tree",
+    "playwright"
   ]
 }

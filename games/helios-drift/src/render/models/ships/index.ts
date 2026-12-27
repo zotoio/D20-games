@@ -29,7 +29,8 @@ export function buildExterior(id: ShipId, lib: Library): ExteriorModel {
   const hull = new Kit();
   const legs = new Kit();
   const glass = new Kit();
-  SHELLS[id](hull, legs, def, glass);
+  const extFrameKit = new Kit();
+  SHELLS[id](hull, legs, def, glass, extFrameKit);
   const shell = new THREE.Mesh(hull.build(), lib.hull);
   const gear = new THREE.Mesh(legs.build(), lib.prop);
   for (const m of [shell, gear]) m.castShadow = m.receiveShadow = true;
@@ -40,6 +41,12 @@ export function buildExterior(id: ShipId, lib: Library): ExteriorModel {
     canopy = new THREE.Mesh(glass.build(), lib.canopy);
     canopy.renderOrder = 12;
     group.add(canopy);
+  }
+  let extFrame: THREE.Mesh | null = null;
+  if (!extFrameKit.empty) {
+    extFrame = new THREE.Mesh(extFrameKit.build(), lib.hull);
+    extFrame.castShadow = extFrame.receiveShadow = true;
+    group.add(extFrame);
   }
   return {
     group,
@@ -52,11 +59,13 @@ export function buildExterior(id: ShipId, lib: Library): ExteriorModel {
     },
     setWithin: (within) => {
       if (canopy) canopy.visible = !within;
+      if (extFrame) extFrame.visible = !within;
     },
     dispose: () => {
       shell.geometry.dispose();
       gear.geometry.dispose();
       canopy?.geometry.dispose();
+      extFrame?.geometry.dispose();
     },
   };
 }

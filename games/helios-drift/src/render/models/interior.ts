@@ -109,8 +109,8 @@ function floor(k: Kit, r: RoomDef): void {
   k.of("dark").box(w, 0.1, d, L.wall, [cx, r.y - 0.065, cz], undefined, 0);
   const nx = Math.max(1, Math.round(w / 1.15));
   const nz = Math.max(1, Math.round(d / 1.15));
-  // Satin-polished deck plating in lab/medical/cockpit catches soft cabin strip-light & canopy reflections.
-  const deckFinish = r.look === "living" ? "cloth" : r.look === "lab" || r.look === "medical" ? "gloss" : "paint";
+  // Satin aerospace deck plating with recessed metallic runners (avoids wet mirror-tile glare).
+  const deckFinish = r.look === "living" ? "cloth" : "paint";
   k.of(deckFinish);
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
     const s = 0.92 + hash2(i, j, 41) * 0.16;
@@ -175,10 +175,10 @@ function lamps(k: Kit, r: RoomDef, hole: { z0: number; z1: number } | undefined)
       for (const s of [-1, 1]) k.box(0.02, 0.042, l + 0.06, PAINT.steel, [lx + s * 0.095, y + 0.002, z], undefined, 0.006);
       const ribs = Math.max(2, Math.round(l / 0.42));
       for (let j = 1; j < ribs; j++) k.box(0.17, 0.022, 0.016, PAINT.slate, [lx, y - 0.006, z - l / 2 + (l * j) / ribs], undefined, 0.003);
-      k.of("lit", r.look === "cockpit" ? 0.82 : 1.28).box(0.125, 0.016, l, r.light, [lx, y + 0.002, z], undefined, 0.004);
+      k.of("lit", r.look === "cockpit" ? 0.42 : 1.05).box(0.125, 0.016, l, r.light, [lx, y + 0.002, z], undefined, 0.004);
     }
   }
-  const c = new THREE.Color(r.light).multiplyScalar(r.look === "cockpit" ? 0.54 : r.look === "combat" ? 0.74 : 0.94);
+  const c = new THREE.Color(r.light).multiplyScalar(r.look === "cockpit" ? 0.42 : r.look === "combat" ? 0.72 : 0.92);
   const fall = 0.72 + (r.h * 0.56) ** 2 + (w * 0.18) ** 2;
   return rows.map((o) => ({
     a: new THREE.Vector3(cx + o * w, y - 0.12, z0),

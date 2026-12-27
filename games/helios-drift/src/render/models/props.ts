@@ -102,8 +102,8 @@ export function chunk(): THREE.BufferGeometry {
   return k.build();
 }
 
-/** Glow of the muzzle and charge cells of a held tool. They sit half a metre from the eye, where more would dazzle. */
-const HELD_GLOW = 1.6;
+/** Glow of the muzzle and charge cells of a held tool. Restrained so close-up viewmodels never bloom out. */
+const HELD_GLOW = 0.42;
 
 export interface ToolRig {
   group: THREE.Group;
@@ -151,9 +151,9 @@ export function cutterRig(lib: Library): ToolRig {
   const slideKit = new Kit();
   const optics = new Kit();
 
-  // Heavy machined lower anodized receiver + chamfered ceramic upper cowling + ochre hazard collar.
+  // Heavy machined lower anodized receiver + satin titanium-slate upper cowling + ochre hazard collar.
   body.of("dark").box(0.082, 0.084, 0.38, PAINT.slate, [0, -0.018, -0.015], undefined, 0.018);
-  body.of("gloss").box(0.09, 0.068, 0.33, PAINT.bone, [0, 0.028, 0.005], undefined, 0.02);
+  body.of("paint").box(0.09, 0.068, 0.33, 0x6f7982, [0, 0.028, 0.005], undefined, 0.02);
   body.of("paint").box(0.096, 0.042, 0.115, PAINT.ochre, [0, 0.034, -0.082], undefined, 0.012);
   // Machined rear bulkhead cap with pressure vent & charging status LEDs.
   body.of("dark").box(0.072, 0.072, 0.04, PAINT.graphite, [0, 0.006, 0.185], undefined, 0.012);
@@ -204,12 +204,12 @@ export function cutterRig(lib: Library): ToolRig {
     .box(0.072, 0.066, 0.175, PAINT.slate, [0, -0.028, -0.235], undefined, 0.016);
   body.of("chrome").box(0.008, 0.032, 0.01, PAINT.steel, [0, -0.07, 0.035], [0.35, 0, 0], 0.002);
 
-  // Forward reciprocating Plasma Focusing Lance assembly (animated slight recoil/heat motion on fire).
-  slideKit.of("metal").cyl(0.019, 0.026, 0.275, 0x52565a, [0, 0.004, -0.355], [Math.PI / 2, 0, 0], 18);
-  slideKit.of("chrome").cyl(0.012, 0.015, 0.29, PAINT.steel, [0, 0.004, -0.365], [Math.PI / 2, 0, 0], 14);
+  // Forward reciprocating Plasma Focusing Lance assembly (anodized dark barrel avoids solar glare).
+  slideKit.of("dark").cyl(0.019, 0.026, 0.275, 0x3c4146, [0, 0.004, -0.355], [Math.PI / 2, 0, 0], 18);
+  slideKit.of("metal").cyl(0.012, 0.015, 0.29, 0x5c646c, [0, 0.004, -0.365], [Math.PI / 2, 0, 0], 14);
   slideKit.both((s) => {
     slideKit.of("dark").box(0.015, 0.024, 0.235, PAINT.graphite, [s * 0.036, 0.004, -0.345], undefined, 0.005);
-    slideKit.of("chrome").rod([s * 0.036, 0.004, -0.215], [s * 0.036, 0.004, -0.49], 0.006, PAINT.steel, 10);
+    slideKit.of("metal").rod([s * 0.036, 0.004, -0.215], [s * 0.036, 0.004, -0.49], 0.006, 0x626b72, 10);
     slideKit.of("brass").box(0.01, 0.012, 0.042, PAINT.brass, [s * 0.036, 0.02, -0.465], undefined, 0.002);
   });
   // Four precision brass induction focusing coils & radial cooling vanes.

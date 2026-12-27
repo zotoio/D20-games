@@ -170,28 +170,41 @@ const GROW: Readonly<Record<ScatterKind, Grow>> = {
     return { height: 0.9 };
   },
   spire: (k, d, rng) => {
-    // Wind-carved stratified hoodoo rock layers with embedded lightning-glass fulgurite crystal veins.
-    k.of("stone");
-    let y = -1;
-    let [ox, oz] = [0, 0];
-    const n = 9;
-    for (let i = 0; i < n; i++) {
-      const t = i / n;
-      const h = rng.range(1.3, 2.3);
-      const r = (2.15 - t * 1.48) * rng.range(0.76, 1.16);
-      ox += rng.range(-0.2, 0.26);
-      oz += rng.range(-0.18, 0.18);
-      k.add(lump(1, { seed: rng.int(0, 9999), detail: 2, rough: 0.24, scale: [r, h * 0.64, r * 0.92] }), dim(d.color, i % 2 ? 0.80 : 1.12), [ox, y + h / 2, oz]);
-      if (d.glow && i % 3 === 1) {
-        // Embedded fulgurite crystal needles hugging the strata seam instead of floating rings.
-        k.of("crystal", 0.55);
-        for (let j = 0; j < 4; j++) {
-          const a = (j / 4) * TAU + i * 1.1;
-          crystal(k, [ox + Math.cos(a) * r * 0.72, y + h * 0.58, oz + Math.sin(a) * r * 0.72], [Math.cos(a) * 0.48, a, -Math.sin(a) * 0.48], 0.09, rng.range(0.55, 1.05), 5, d.glow);
+    // Wind-carved stratified sandstone hoodoo mesa with crisp stepped ledges & embedded fulgurite crystal seams.
+    const H = rng.range(11.5, 16.5);
+    const pts: [number, number][] = [[2.85, -1.2], [2.55, 0.4]];
+    const bands = 10;
+    for (let i = 1; i <= bands; i++) {
+      const t = i / bands;
+      const y = t * H;
+      const undercut = i % 2 === 1 ? 0.72 : 1.14;
+      const r = Math.max(0.45, (2.35 - t * 1.55) * undercut * rng.range(0.88, 1.12));
+      pts.push([r, y - 0.16], [r * (i % 2 === 1 ? 1.08 : 0.94), y + 0.14]);
+    }
+    pts.push([0.92, H + 0.5], [0.0, H + 0.95]);
+    k.of("stone").lathe(pts, d.color, [0, 0, 0], [rng.range(-0.04, 0.04), rng.next() * TAU, rng.range(-0.04, 0.04)], 7);
+    // Asymmetric wind-scoured horizontal sandstone strata slabs breaking rotational symmetry.
+    for (let i = 0; i < 4; i++) {
+      const y = H * (0.22 + i * 0.20);
+      const a = rng.next() * TAU;
+      const w = Math.max(1.1, (2.6 - (y / H) * 1.4) * rng.range(0.85, 1.25));
+      k.of("stone").box(w, rng.range(0.42, 0.85), w * rng.range(0.6, 0.95), dim(d.color, i % 2 ? 0.86 : 1.08), [Math.cos(a) * 0.35, y, Math.sin(a) * 0.35], [rng.range(-0.06, 0.06), a, rng.range(-0.06, 0.06)], 0.14);
+    }
+    // Flanking buttress talus slabs at the footing.
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * TAU + rng.range(-0.3, 0.3);
+      k.of("stone").cyl(rng.range(0.55, 0.95), rng.range(1.15, 1.65), rng.range(1.8, 3.6), dim(d.color, 0.78), [Math.cos(a) * 1.55, 0.7, Math.sin(a) * 1.55], [Math.sin(a) * 0.16, a, -Math.cos(a) * 0.16], 7);
+    }
+    if (d.glow) {
+      k.of("crystal", 0.55);
+      for (let i = 0; i < 3; i++) {
+        const y = H * (0.28 + i * 0.24);
+        const r = Math.max(0.65, 2.05 - (y / H) * 1.25);
+        for (let j = 0; j < 3; j++) {
+          const a = (j / 3) * TAU + i * 1.4;
+          crystal(k, [Math.cos(a) * r * 0.76, y, Math.sin(a) * r * 0.76], [Math.cos(a) * 0.52, a, -Math.sin(a) * 0.52], 0.085, rng.range(0.55, 1.1), 5, d.glow);
         }
-        k.of("stone");
       }
-      y += h * 0.9;
     }
     return { height: 6, low: 0.45 };
   },

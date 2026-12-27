@@ -1,4 +1,5 @@
 import { clamp, clamp01, damp, lerp } from "@demos/core";
+import { BipedGait } from "@demos/render";
 import * as THREE from "three";
 import { RULES } from "../../content/rules.ts";
 import { frame } from "../../game/crew.ts";
@@ -18,13 +19,16 @@ export class Pilot {
   private readonly game: Game;
   private readonly stage: Stage;
   private readonly rig: PilotRig;
+  private readonly motion = new BipedGait();
   private phase = 0;
   private walked = 0;
+  private lastYaw = 0;
   /** 0 standing, 1 walking, 2 running. */
   private gait = 0;
   /** 0 to 1, how far into the seat. */
   private seated = 0;
   private lean = 0;
+  private biped = this.motion.update({ dt: 0, fwd: 0, side: 0, turnRate: 0, crouch: false, air: false, seated: false, idle: true });
 
   constructor(game: Game, stage: Stage) {
     this.game = game;
@@ -43,6 +47,7 @@ export class Pilot {
     this.rig.setMaterial(crew.aboard ? this.stage.lib.suit : this.stage.lib.prop);
     const seat = crew.mode === "seat";
     this.rig.pack.visible = !seat;
+    this.rig.shadow.visible = !seat && crew.mode !== "eva" && crew.grounded;
     if (crew.mode === "eva") {
       group.quaternion.copy(rig.eye.quat);
       group.position.copy(rig.eye.pos).add(local.set(0, -1.1, 0).applyQuaternion(group.quaternion));
@@ -60,10 +65,21 @@ export class Pilot {
     }
     const speed = dt > 0 ? Math.max(0, moved) / dt : 0;
     const { speed: walk, sprint } = RULES.walk;
+    const dyaw = Math.atan2(Math.sin(crew.yaw - this.lastYaw), Math.cos(crew.yaw - this.lastYaw));
+    this.lastYaw = crew.yaw;
     this.gait = damp(this.gait, crew.grounded && !seat ? (speed <= walk ? speed / walk : 1 + (speed - walk) / (sprint - walk)) : 0, 7, dt);
     this.seated = seat ? 1 : damp(this.seated, 0, 9, dt);
-    // Longer strides at speed, so the legs do not blur.
     this.phase = (this.phase + (Math.max(0, moved) * TAU) / lerp(1.9, 3.3, clamp01(this.gait - 1))) % TAU;
+    this.biped = this.motion.update({
+      dt,
+      fwd: speed,
+      side: 0,
+      turnRate: dt > 1e-4 ? dyaw / dt : 0,
+      crouch: crew.crouch > 0.25,
+      air: crew.mode === "eva" || !crew.grounded,
+      seated: seat,
+      idle: speed < 0.2,
+    });
     this.pose(dt);
   }
 
@@ -75,33 +91,40 @@ export class Pilot {
     const afloat = crew.mode === "eva" || (crew.mode === "foot" && !crew.grounded) ? 1 : 0;
     const t = state.played;
     const sit = this.seated;
+    const m = this.biped;
     let reach = 0;
     legs.forEach((l, i) => {
       const a = this.phase + i * Math.PI;
       const swing = Math.sin(a) * lerp(0.46, 0.86, run) * go + run * 0.16;
-      // The knee folds as the leg comes forward, and gives a little under the weight.
       const fold = (Math.max(0, Math.cos(a)) ** 1.5 * lerp(0.95, 1.75, run) + 0.12 + run * 0.18) * go + 0.05;
       const drift = 0.35 + 0.12 * Math.sin(t * 0.9 + i * 2);
       const h = lerp(lerp(swing, drift, afloat), 1.5, sit);
       const k = lerp(lerp(fold, 0.7 + 0.1 * Math.sin(t * 0.7 + i), afloat), 1.4, sit);
       l.hip.rotation.set(h, 0, (i ? 1 : -1) * (0.03 + sit * 0.09));
       l.knee.rotation.x = -k;
-      // How far down this foot reaches. The lower one carries the body.
       reach = Math.max(reach, LIMB.thigh * Math.cos(h) + LIMB.shin * Math.cos(h - k));
     });
     const crouch = crew.crouch * 0.4;
     const bounce = run * Math.max(0, Math.sin(this.phase * 2 + 0.6)) * 0.07;
-    hips.position.y = lerp(afloat ? LIMB.thigh + LIMB.shin : reach + bounce - crouch, 0.52, sit);
-    hips.position.x = Math.cos(this.phase) * 0.022 * go * (1 - sit);
-    hips.rotation.set(0, Math.sin(this.phase) * 0.12 * go, Math.cos(this.phase) * 0.035 * go);
+    hips.position.y = lerp(afloat ? LIMB.thigh + LIMB.shin : reach + bounce + m.landDip + m.breath * 0.004 - crouch, 0.52, sit);
+    hips.position.x = (Math.cos(this.phase) * 0.022 * go + m.hipShiftX * 0.45) * (1 - sit);
+    hips.rotation.set(m.hipPitch * 0.35 * (1 - sit), Math.sin(this.phase) * 0.12 * go, (Math.cos(this.phase) * 0.035 * go + m.hipRoll * 0.4) * (1 - sit));
     this.lean = damp(this.lean, -(go * 0.05 + run * 0.24 + crew.crouch * 0.5) - afloat * 0.12, 6, dt);
-    torso.rotation.set(lerp(this.lean + Math.sin(t * 1.5) * 0.008, 0.1, sit), -Math.sin(this.phase) * 0.22 * go, 0);
-    head.rotation.set(clamp(lerp(crew.mode === "eva" ? 0 : crew.pitch * 0.7, 0, sit) - this.lean * 0.85, -0.7, 0.7), Math.sin(this.phase) * 0.09 * go + (sit ? clamp(crew.yaw, -1, 1) : 0), 0);
+    torso.rotation.set(
+      lerp(this.lean + m.breath * 0.014 + m.torsoPitch * 0.25, 0.1, sit),
+      (-Math.sin(this.phase) * 0.22 * go + m.torsoYaw * 0.22) * (1 - sit),
+      m.torsoRoll * 0.55 * (1 - sit) * (1 - afloat),
+    );
+    head.rotation.set(
+      clamp(lerp(crew.mode === "eva" ? 0 : crew.pitch * 0.7, 0, sit) - this.lean * 0.85 + m.idleLookPitch, -0.7, 0.7),
+      Math.sin(this.phase) * 0.09 * go + m.idleLookYaw * (1 - sit) + (sit ? clamp(crew.yaw, -1, 1) : 0),
+      -m.torsoRoll * 0.35 * (1 - sit),
+    );
     arms.forEach((l, i) => {
       const a = this.phase + i * Math.PI;
       const side = i ? 1 : -1;
       const swing = -Math.sin(a) * lerp(0.4, 0.95, run) * go;
-      l.shoulder.rotation.set(lerp(swing + run * 0.05 + afloat * 0.5, 0.62, sit), 0, side * lerp(0.13 + run * 0.07 + afloat * 0.35, 0.1, sit));
+      l.shoulder.rotation.set(lerp(swing + run * 0.05 + afloat * 0.5 + m.breath * 0.012, 0.62, sit), 0, side * lerp(0.13 + run * 0.07 + afloat * 0.35, 0.1, sit));
       l.elbow.rotation.x = lerp(0.18 + go * 0.2 + run * 1.15 + Math.max(0, -Math.sin(a)) * 0.3 * go + afloat * 0.5, 0.75, sit);
     });
   }

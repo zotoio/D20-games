@@ -1,3 +1,4 @@
+import { ChassisSpring, createContactShadowMaterial, createContactShadowMesh, WeaponMotionSpring } from "@demos/render";
 import * as THREE from "three";
 import { COMMODITIES, type CommodityId } from "../../content/commodities.ts";
 import { STATIONS } from "../../content/stations.ts";
@@ -34,17 +35,24 @@ export class Things {
   private readonly drops: THREE.InstancedMesh;
   private readonly caches: THREE.InstancedMesh;
   private readonly rover = new THREE.Group();
+  private readonly roverBodyMesh: THREE.Mesh;
+  private readonly roverShadowGeo: THREE.PlaneGeometry;
+  private readonly roverShadowMat: THREE.ShaderMaterial;
+  private readonly roverSpring = new ChassisSpring();
+  private lastRoverSpeed = 0;
   private readonly wheels: THREE.Mesh[] = [];
   private roll = 0;
   private readonly tool = new THREE.Group();
   private readonly cutterWeapon: ToolRig;
   private readonly pulseWeapon: ToolRig;
   private readonly sleeve: { group: THREE.Group; dispose(): void };
+  private readonly toolSpring = new WeaponMotionSpring();
   private recoil = 0;
   private heatPhase = 0;
   private lastTool: "cutter" | "pulse" = "cutter";
+  private lastStride = 0;
+  private wasFiring = false;
   private equip = 0;
-  private sway = new THREE.Vector2();
   /** Where the held tool's muzzle is, for the beam to start from. */
   readonly muzzle = new THREE.Vector3();
 
@@ -54,7 +62,12 @@ export class Things {
     const { lib } = stage;
     this.drops = this.many(this.shape("chunk", chunk), 60, lib.prop);
     this.caches = this.many(this.shape("cache", cache), 24, lib.prop);
-    this.rover.add(this.solid(this.shape("rover", roverBody)));
+    this.roverBodyMesh = this.solid(this.shape("rover", roverBody));
+    this.rover.add(this.roverBodyMesh);
+    this.roverShadowGeo = new THREE.PlaneGeometry(1, 1);
+    this.roverShadowGeo.rotateX(-Math.PI / 2);
+    this.roverShadowMat = createContactShadowMaterial(0.46);
+    this.rover.add(createContactShadowMesh(this.roverShadowGeo, this.roverShadowMat, 1.45, 2.25, 0.04));
     for (const w of ROVER_WHEELS) {
       const mesh = this.solid(this.shape("wheel", roverWheel));
       mesh.position.set(...w);
@@ -235,6 +248,11 @@ export class Things {
     if (!rover.out) return;
     this.rover.position.copy(rover.pos);
     frame(rover.facing, rover.lean, this.rover.quaternion);
+    const accel = dt > 1e-4 ? (rover.speed - this.lastRoverSpeed) / dt : 0;
+    this.lastRoverSpeed = rover.speed;
+    const pose = this.roverSpring.step({ dt, speed: rover.speed, steer: rover.steer, accel, grounded: true });
+    this.roverBodyMesh.position.y = pose.heave;
+    this.roverBodyMesh.rotation.set(pose.pitch, 0, pose.roll);
     this.roll -= (rover.speed * dt) / 0.5;
     this.wheels.forEach((w, i) => w.rotation.set(this.roll, i < 2 ? rover.steer * 0.42 : i > 3 ? -rover.steer * 0.3 : 0, 0, "YXZ"));
   }
@@ -246,6 +264,7 @@ export class Things {
     if (crew.tool !== this.lastTool) {
       this.lastTool = crew.tool;
       this.equip = 1;
+      this.toolSpring.impulse(0.015, -0.06, 0.03);
     }
     this.equip = Math.max(0, this.equip - dt * 4.5);
     const active = crew.tool === "pulse" ? this.pulseWeapon : this.cutterWeapon;
@@ -254,8 +273,12 @@ export class Things {
     // Show first-person pressurized gloved forearm ONLY in first-person; in 3rd-person the pilot rig's own hand holds the grip.
     this.sleeve.group.visible = hand === null;
 
-    // Subtle animated recoil kickback & focus-vent breathing when firing.
+    // 6-DOF spring-damped recoil, inertia, and figure-8 breathing for lifelike first-person tool weight.
     const firing = controls.fire;
+    if (firing && !this.wasFiring) {
+      this.toolSpring.impulse(crew.tool === "pulse" ? 0.032 : 0.012, crew.tool === "pulse" ? 0.055 : 0.018, crew.tool === "pulse" ? 0.025 : 0.008);
+    }
+    this.wasFiring = firing;
     this.heatPhase += dt * (firing ? 24 : 2.2);
     const targetRecoil = firing ? (crew.tool === "pulse" ? 0.032 * (0.55 + 0.45 * Math.sin(this.heatPhase)) : 0.012 + 0.005 * Math.sin(this.heatPhase)) : 0;
     this.recoil += (targetRecoil - this.recoil) * Math.min(1, dt * 18);
@@ -263,19 +286,33 @@ export class Things {
 
     const { camera } = this.stage;
     const look = controls.look();
-    this.sway.x += (-look.x * 0.6 - this.sway.x) * Math.min(1, dt * 9);
-    this.sway.y += (look.y * 0.6 - this.sway.y) * Math.min(1, dt * 9);
-    const step = crew.mode === "foot" && crew.grounded ? Math.sin(crew.stride * 2.1) * 0.007 : 0;
+    const walkDelta = Math.max(0, crew.stride - this.lastStride);
+    this.lastStride = crew.stride;
+    const walkSpeed = dt > 1e-4 ? walkDelta / dt : 0;
+    const w = this.toolSpring.step({
+      dt,
+      lookX: look.x * 16,
+      lookY: look.y * 16,
+      aim: 0,
+      speed: walkSpeed,
+      grounded: crew.mode === "foot" && crew.grounded,
+      vy: 0,
+      sprinting: walkSpeed > 6.2,
+    });
+    const step = crew.mode === "foot" && crew.grounded ? Math.sin(crew.stride * 2.1) * 0.006 : 0;
     const equipDip = this.equip * this.equip * 0.08;
     const zPull = crew.tool === "pulse" ? -0.45 : -0.49;
-    v.set(0.23 + this.sway.x, -0.225 + step - equipDip + this.sway.y, zPull + this.recoil * 0.7).applyQuaternion(camera.quaternion);
+    v.set(
+      0.23 + w.posX,
+      -0.225 + step - equipDip + w.posY,
+      zPull + this.recoil * 0.65 + w.posZ,
+    ).applyQuaternion(camera.quaternion);
     this.tool.position.copy(hand ?? v.add(camera.position));
     this.tool.quaternion.copy(hand ? this.game.eye(v, turn).quat : camera.quaternion);
     if (!hand) {
-      this.tool.quaternion.multiply(turn.setFromAxisAngle(Y, 0.055));
-      if (this.recoil > 0.001 || equipDip > 0.001) {
-        this.tool.quaternion.multiply(q.setFromAxisAngle(v.set(1, 0, 0), this.recoil * 1.4 - equipDip * 2.5));
-      }
+      this.tool.quaternion.multiply(turn.setFromAxisAngle(Y, 0.055 + w.rotY));
+      this.tool.quaternion.multiply(q.setFromAxisAngle(v.set(1, 0, 0), this.recoil * 1.05 - equipDip * 2.5 + w.rotX));
+      this.tool.quaternion.multiply(q.setFromAxisAngle(v.set(0, 0, 1), w.rotZ));
     }
     this.tool.updateMatrixWorld();
     this.muzzle.set(0, 0.008, -active.muzzleZ).applyMatrix4(this.tool.matrixWorld);
@@ -286,6 +323,8 @@ export class Things {
     this.cutterWeapon.dispose();
     this.pulseWeapon.dispose();
     this.sleeve.dispose();
+    this.roverShadowGeo.dispose();
+    this.roverShadowMat.dispose();
     for (const mesh of [...this.veins, this.drops, this.caches]) mesh.dispose();
     for (const g of this.shapes.values()) g.dispose();
   }

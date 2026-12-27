@@ -1,7 +1,19 @@
+import { createContactShadowMaterial, createContactShadowMesh } from "@demos/render";
 import * as THREE from "three";
 import { PAINT, SIGNAL } from "../../content/palette.ts";
 import { Kit, octagon } from "../kit.ts";
 import type { Library } from "../materials.ts";
+
+let pilotShadowGeo: THREE.PlaneGeometry | null = null;
+let pilotShadowMat: THREE.ShaderMaterial | null = null;
+function getPilotShadow(): { geo: THREE.PlaneGeometry; mat: THREE.ShaderMaterial } {
+  if (!pilotShadowGeo) {
+    pilotShadowGeo = new THREE.PlaneGeometry(1, 1);
+    pilotShadowGeo.rotateX(-Math.PI / 2);
+  }
+  if (!pilotShadowMat) pilotShadowMat = createContactShadowMaterial(0.42);
+  return { geo: pilotShadowGeo, mat: pilotShadowMat };
+}
 
 /** Lengths between joints, in metres. A leg reaches from the hip to the sole. */
 export const LIMB = { thigh: 0.44, shin: 0.48, upper: 0.29, fore: 0.27, shoulder: 0.45, neck: 0.55 } as const;
@@ -218,6 +230,8 @@ export interface PilotRig {
   /** Left, then right. */
   legs: { hip: THREE.Object3D; knee: THREE.Object3D }[];
   arms: { shoulder: THREE.Object3D; elbow: THREE.Object3D }[];
+  /** Ground ambient occlusion shadow disc, hidden while floating or seated. */
+  shadow: THREE.Mesh;
   /** Changes with the light the pilot stands in. */
   setMaterial(m: THREE.Material): void;
   dispose(): void;
@@ -281,6 +295,9 @@ export function rigPilot(lib: Library, theme: SuitTheme = PILOT_THEME): PilotRig
     const shoulder = joint(torso, s * 0.265, LIMB.shoulder, "upper");
     return { shoulder, elbow: joint(shoulder, 0, -LIMB.upper, "fore") };
   });
+  const psh = getPilotShadow();
+  const shadow = createContactShadowMesh(psh.geo, psh.mat, 0.44, 0.44, 0.024);
+  group.add(shadow);
   return {
     group,
     hips,
@@ -289,6 +306,7 @@ export function rigPilot(lib: Library, theme: SuitTheme = PILOT_THEME): PilotRig
     pack,
     legs,
     arms,
+    shadow,
     setMaterial(m) {
       if (bodyMeshes[0]!.material !== m) for (const mesh of bodyMeshes) mesh.material = m;
     },

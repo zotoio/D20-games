@@ -1,4 +1,5 @@
 import { damp } from "@demos/core";
+import { createContactShadowMaterial, createContactShadowMesh, Spring1D } from "@demos/render";
 import * as THREE from "three";
 import type { EnemyId } from "../../content/enemies.ts";
 import type { Foe } from "../../game/enemies/foe.ts";
@@ -11,6 +12,8 @@ interface Body {
   rig: EnemyRig;
   flames: Flames | null;
   walk: number;
+  stomp: Spring1D;
+  lastStepHalf: number;
 }
 
 const flat = new THREE.Vector3();
@@ -26,10 +29,14 @@ export class Foes {
   private readonly stage: Stage;
   private readonly models = new Map<EnemyId, EnemyModel>();
   private readonly bodies = new Map<Foe, Body>();
+  private readonly shadowGeo: THREE.PlaneGeometry;
+  private readonly shadowMat = createContactShadowMaterial(0.45);
 
   constructor(game: Game, stage: Stage) {
     this.game = game;
     this.stage = stage;
+    this.shadowGeo = new THREE.PlaneGeometry(1, 1);
+    this.shadowGeo.rotateX(-Math.PI / 2);
   }
 
   private body(f: Foe): Body {
@@ -40,7 +47,10 @@ export class Foes {
     const rig = rigEnemy(model, this.stage.lib);
     const flames = model.nozzles.length ? new Flames(model.nozzles, 0xff7a4a) : null;
     if (flames) rig.group.add(flames.group);
-    b = { rig, flames, walk: 0 };
+    if (rig.legs.length > 0 || rig.head) {
+      rig.group.add(createContactShadowMesh(this.shadowGeo, this.shadowMat, 1.05, 1.05, 0.04));
+    }
+    b = { rig, flames, walk: 0, stomp: new Spring1D(0), lastStepHalf: 0 };
     this.bodies.set(f, b);
     this.group.add(rig.group);
     return b;
@@ -74,9 +84,18 @@ export class Foes {
         rig.group.quaternion.copy(q);
         b.walk = 1;
       }
-      if (rig.head) rig.head.quaternion.copy(inv.copy(rig.group.quaternion).invert()).multiply(f.quat);
       const going = damp(b.walk, Math.min(1, f.vel.length() / 2), 8, dt);
       if (f.def.speed > 0) b.walk = going;
+      if (rig.legs.length > 0) {
+        const stepHalf = Math.floor((f.stride * 2.6) / Math.PI);
+        if (stepHalf !== b.lastStepHalf && going > 0.2) {
+          b.lastStepHalf = stepHalf;
+          b.stomp.impulse(-1.45 * going);
+        }
+        const dip = b.stomp.step(0, dt, 13.5, 0.58);
+        rig.group.position.addScaledVector(f.up, dip * 0.085);
+      }
+      if (rig.head) rig.head.quaternion.copy(inv.copy(rig.group.quaternion).invert()).multiply(f.quat);
       for (const l of rig.legs) {
         const s = Math.sin(f.stride * 2.6 + l.phase);
         const lift = Math.max(0, Math.cos(f.stride * 2.6 + l.phase));
@@ -89,5 +108,7 @@ export class Foes {
   dispose(): void {
     for (const b of this.bodies.values()) b.flames?.dispose();
     for (const model of this.models.values()) disposeEnemy(model);
+    this.shadowGeo.dispose();
+    this.shadowMat.dispose();
   }
 }

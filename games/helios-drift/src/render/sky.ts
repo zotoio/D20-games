@@ -60,12 +60,12 @@ export class Sky {
             float band = exp(-across * across * 2.1);
             float dust = smoothstep(0.36, 0.68, b.g * 0.52 + a.g * 0.32 + cN.r * 0.28) * exp(-lane * lane);
             float core = pow(max(dot(d, normalize(vec3(-0.78, 0.55, 0.32))), 0.0), 4.5);
-            vec3 col = mix(vec3(0.018, 0.024, 0.038), vec3(0.072, 0.056, 0.040), core) * band * (0.42 + b.r * 0.72 + cN.b * 0.26) * (1.0 - dust * 0.86);
-            // Subtle rose H-alpha and deep teal reflection nebulae tucked along the galactic plane.
-            float neb1 = smoothstep(0.52, 0.86, a.b * 0.4 + b.r * 0.65) * band;
-            float neb2 = smoothstep(0.56, 0.88, cN.g * 0.5 + a.r * 0.55) * exp(-wide * wide);
-            col += vec3(0.026, 0.011, 0.019) * neb1 * 0.55 + vec3(0.008, 0.019, 0.028) * neb2 * 0.45;
-            col += vec3(0.0014, 0.0018, 0.0026);
+            vec3 col = mix(vec3(0.024, 0.032, 0.052), vec3(0.115, 0.082, 0.052), core) * band * (0.48 + b.r * 0.82 + cN.b * 0.32) * (1.0 - dust * 0.84);
+            // Richer rose H-alpha and deep teal reflection nebulae tucked along the galactic plane.
+            float neb1 = smoothstep(0.48, 0.84, a.b * 0.4 + b.r * 0.65) * band;
+            float neb2 = smoothstep(0.52, 0.86, cN.g * 0.5 + a.r * 0.55) * exp(-wide * wide);
+            col += vec3(0.045, 0.016, 0.032) * neb1 * 0.72 + vec3(0.012, 0.032, 0.048) * neb2 * 0.62;
+            col += vec3(0.0014, 0.002, 0.003);
             // The star: a hard disc, luminous corona, wide optical scatter, and delicate cross-diffraction glint.
             float c = dot(v, uSun);
             float ang = acos(clamp(c, -1.0, 1.0));

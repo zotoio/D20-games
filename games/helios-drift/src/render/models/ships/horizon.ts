@@ -3,7 +3,7 @@ import { octagon } from "../../kit.ts";
 import { AMBER, bell, clutter, jets, leg, PANE, pane, runningLights, sternFrame, type ShipShell } from "./parts.ts";
 
 /** A glass brow over a lander's legs. */
-export const horizon: ShipShell = (k, legs, def, glass) => {
+export const horizon: ShipShell = (k, legs, def, glass, extFrame) => {
   const body = 0xd2ccbe;
   const dark = PAINT.slate;
   // Upper deck: bridge, lab, quarters. Beside the companionway the starboard side is left open.
@@ -29,20 +29,21 @@ export const horizon: ShipShell = (k, legs, def, glass) => {
     { z: -14, pts: [[-4.55, 3.6], [4.55, 3.6], [3.74, 6.45], [-3.74, 6.45]] },
     { z: -9.6, pts: [[-4.76, 3.7], [4.76, 3.7], [3.84, 6.58], [-3.84, 6.58]] },
   ], PANE, { fore: true, skip: [0] });
-  k.of("brass");
-  for (let i = 0; i < 4; i++) {
-    const t = i / 3 - 0.5;
-    k.rod([t * 5.8, 3.48, -16.47], [t * 5.2, 5.12, -16.44], 0.075, PAINT.brass, 10)
-      .rod([t * 5.2, 5.12, -16.44], [t * 7.4, 6.48, -14], 0.075, PAINT.brass, 10)
-      .rod([t * 7.4, 6.48, -14], [t * 7.6, 6.62, -9.6], 0.065, PAINT.brass, 10);
+  const fm = extFrame ?? k;
+  fm.of("brass");
+  for (const t of [-0.5, -0.34, 0.34, 0.5]) {
+    const r = Math.abs(t) > 0.4 ? 0.054 : 0.036;
+    fm.rod([t * 5.8, 3.48, -16.47], [t * 5.2, 5.12, -16.44], r, PAINT.brass, 10)
+      .rod([t * 5.2, 5.12, -16.44], [t * 7.4, 6.48, -14], r, PAINT.brass, 10)
+      .rod([t * 7.4, 6.48, -14], [t * 7.6, 6.62, -9.6], r * 0.9, PAINT.brass, 10);
   }
-  k.both((s) => {
-    k.rod([s * 2.9, 3.48, -16.42], [s * 4.54, 3.58, -14], 0.095, PAINT.brass, 10)
-      .rod([s * 4.54, 3.58, -14], [s * 4.76, 3.68, -9.6], 0.095, PAINT.brass, 10)
-      .rod([s * 2.6, 5.14, -16.42], [s * 3.72, 6.48, -14], 0.085, PAINT.brass, 10);
-    for (const z of [-14, -11.8, -9.6]) k.rod([s * (4.54 + (z + 14) * 0.05), 3.6, z], [s * (3.74 + (z + 14) * 0.02), 6.52, z], 0.085, PAINT.brass, 10);
+  fm.both((s) => {
+    fm.rod([s * 2.9, 3.48, -16.42], [s * 4.54, 3.58, -14], 0.068, PAINT.brass, 10)
+      .rod([s * 4.54, 3.58, -14], [s * 4.76, 3.68, -9.6], 0.068, PAINT.brass, 10)
+      .rod([s * 2.6, 5.14, -16.42], [s * 3.72, 6.48, -14], 0.062, PAINT.brass, 10);
+    for (const z of [-14, -11.8, -9.6]) fm.rod([s * (4.54 + (z + 14) * 0.05), 3.6, z], [s * (3.74 + (z + 14) * 0.02), 6.52, z], 0.058, PAINT.brass, 10);
   });
-  k.rod([-2.6, 5.14, -16.44], [2.6, 5.14, -16.44], 0.085, PAINT.brass, 10).rod([-2.9, 3.48, -16.47], [2.9, 3.48, -16.47], 0.095, PAINT.brass, 10);
+  fm.rod([-2.6, 5.14, -16.44], [2.6, 5.14, -16.44], 0.058, PAINT.brass, 10).rod([-2.9, 3.48, -16.47], [2.9, 3.48, -16.47], 0.062, PAINT.brass, 10);
   k.of("paint").box(6.8, 0.52, 2.64, dark, [0, 3.15, -15.2], [0.05, 0, 0], 0.2);
   k.of("gloss").box(5.65, 0.18, 3.45, PAINT.ochre, [0, 2.86, -14.4], [0.05, 0, 0], 0.06);
   // Lower deck: suits, refinery, cargo and garage.

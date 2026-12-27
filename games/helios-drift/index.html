@@ -3,19 +3,17 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Helios Drift</title>
-    <meta name="description" content="A 3D space sim for the browser. Live aboard one of four walkable ships, cross a system of eight worlds without faster-than-light travel, scan, land, mine, trade and fight." />
-    <meta name="theme-color" content="#0a0a08" />
-    <meta name="color-scheme" content="dark" />
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content="Helios Drift" />
-    <meta property="og:description" content="One star, eight worlds, no shortcuts. You live aboard." />
+    <meta name="theme-color" content="#0d1315" />
+    <meta
+      name="description"
+      content="Helios Drift — first-person space sim showcase: intro film, OSS stack, prompts, and a Play button for the live browser build."
+    />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <title>Helios Drift · D20 Showcase</title>
   </head>
   <body>
-    <canvas id="view" aria-label="Game view"></canvas>
-    <div id="ui"><p id="boot">Warming the reactor</p></div>
-    <noscript><p id="boot">Helios Drift needs JavaScript.</p></noscript>
-    <script type="module" src="/src/main.ts"></script>
+    <div id="app"></div>
+    <noscript>JavaScript is required for this D20 game showcase page.</noscript>
+    <script type="module" src="/src/showcase/main.ts"></script>
   </body>
 </html>

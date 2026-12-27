@@ -31,6 +31,7 @@ await writeFile(path.join(outDir, "landing/catalog.json"), `${JSON.stringify(cat
 const runtimeGames = [];
 for (const game of games) {
   await access(path.join(game.distDir, "index.html"));
+  await access(path.join(game.distDir, "play", "index.html"));
   await cp(game.distDir, path.join(outDir, "games", game.slug, "dist"), { recursive: true });
 
   if (game.hubModulePath) {

@@ -18,8 +18,12 @@
   },
   "dependencies": {
     "@demos/core": "workspace:*",
+    "@demos/showcase-ui": "workspace:*",
+    "@fontsource/barlow-condensed": "catalog:",
+    "@fontsource/ibm-plex-mono": "catalog:",
     "@fontsource/martian-mono": "catalog:",
     "@fontsource/saira-semi-condensed": "catalog:",
+    "@fontsource/unbounded": "catalog:",
     "three": "catalog:",
     "zod": "catalog:"
   },

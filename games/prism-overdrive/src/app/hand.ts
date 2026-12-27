@@ -54,9 +54,10 @@ export class Hand {
       stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 30 }, facingMode: "user" } });
       if (!this.model) {
         const { FilesetResolver, HandLandmarker } = await import("@mediapipe/tasks-vision");
-        const files = await FilesetResolver.forVisionTasks(new URL("mediapipe/wasm", document.baseURI).href);
+        const mediaBase = new URL(/\/play\/(?:index\.html)?$/.test(new URL(document.baseURI).pathname) ? "../" : "./", document.baseURI);
+        const files = await FilesetResolver.forVisionTasks(new URL("mediapipe/wasm", mediaBase).href);
         this.model = await HandLandmarker.createFromOptions(files, {
-          baseOptions: { modelAssetPath: new URL("mediapipe/hand_landmarker.task", document.baseURI).href, delegate: "CPU" },
+          baseOptions: { modelAssetPath: new URL("mediapipe/hand_landmarker.task", mediaBase).href, delegate: "CPU" },
           runningMode: "VIDEO",
           numHands: 2,
         });

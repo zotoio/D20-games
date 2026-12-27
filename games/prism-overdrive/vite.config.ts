@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { gameShowcasePages } from "@demos/showcase-ui/vite";
 import { defineConfig, type Plugin } from "vite";
 
 const WASM = path.join(path.dirname(createRequire(import.meta.url).resolve("@mediapipe/tasks-vision")), "wasm");
@@ -31,8 +32,18 @@ const socket = (): Plugin => ({
 
 export default defineConfig({
   base: "./",
-  plugins: [mediapipe(), socket()],
+  plugins: [mediapipe(), socket(), gameShowcasePages(import.meta.dirname)],
   server: { host: "127.0.0.1", port: 5204 },
   preview: { host: "127.0.0.1", port: 5205 },
-  build: { target: "es2023", chunkSizeWarningLimit: 1200 },
-});
+  build: {
+    target: "es2023",
+    chunkSizeWarningLimit: 1200,
+    rollupOptions: {
+      input: {
+        showcase: path.join(import.meta.dirname, "index.html"),
+        play: path.join(import.meta.dirname, "play/index.html"),
+      },
+    },
+  },
+  test: { testTimeout: 60000 },
+} as Parameters<typeof defineConfig>[0]);

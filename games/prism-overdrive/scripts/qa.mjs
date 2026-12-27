@@ -23,7 +23,7 @@ const errors = [];
 const abroad = [];
 
 try {
-  const { page, errors: e1, abroad: a1, ctx } = await open(browser, `${server.base}/?qa=1`);
+  const { page, errors: e1, abroad: a1, ctx } = await open(browser, `${server.base}/play/?qa=1`);
   const see = (fn, arg) => hooks(page, fn, arg);
   const state = () => see((h) => h.getDiagnostics());
   const shot = (name) => page.screenshot({ path: path.join(out, "qa", `${name}.jpg`), type: "jpeg", quality: 82 });
@@ -505,7 +505,7 @@ try {
 
   // ---- Someone without a camera, who asked for less motion, on a small screen ----
   const bare = await launch();
-  const small = await open(bare, `${server.base}/?qa=1`, { width: 390, height: 780, reducedMotion: "reduce" });
+  const small = await open(bare, `${server.base}/play/?qa=1`, { width: 390, height: 780, reducedMotion: "reduce" });
   check("less motion starts on Low Flash", (await hooks(small.page, (h) => h.getDiagnostics())).comfort === "low");
   await small.page.getByRole("button", { name: "Steer with your hand" }).click();
   await small.page.waitForFunction(() => !window.__GAME_TEST_HOOKS__.app.hand.busy, null, { timeout: 60_000 });

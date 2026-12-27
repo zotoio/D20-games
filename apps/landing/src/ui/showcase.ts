@@ -1,12 +1,10 @@
+import { type ToolInfo, el, getTool, makeToolPill } from "@demos/showcase-ui";
 import {
   SHOWCASE_CATEGORIES,
   SHOWCASE_SCREENS,
   type ShowcaseCategoryId,
   type ShowcaseScreen,
 } from "../content/showcase.ts";
-import { getTool, type ToolInfo } from "../content/tools.ts";
-import { el } from "./dom.ts";
-import { makeToolPill } from "./tool-modal.ts";
 
 export type OpenToolModal = (tool: ToolInfo, trigger?: HTMLElement | null) => void;
 

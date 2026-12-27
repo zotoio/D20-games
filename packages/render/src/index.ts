@@ -17,3 +17,11 @@ export {
   createContactShadowMesh,
   nanSafeBloomHighPass,
 } from "./grade.ts";
+export {
+  cloneSkinnedGlb,
+  cloneStaticGlb,
+  loadGlb,
+  publicAssetUrl,
+  type MaterialTintMap,
+  type SkinnedInstance,
+} from "./assets.ts";

@@ -322,17 +322,19 @@ export class CaveMesh {
       color: /* glsl */ `
         vec3 cn = normalize(vTNor);
         float strata = texture2D(tNoise, vec2(vWPos.y * 0.085, (vWPos.x + vWPos.z) * 0.008)).g;
-        float dampBand = smoothstep(0.35, 0.72, texture2D(tNoise, vWPos.xz * 0.015).r) * (0.4 + 0.6 * abs(cn.y));
-        // Soft natural cavern strata without harsh seam artifacts.
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.11, 0.13, 0.15) * (0.7 + 0.5 * strata), 0.36);
-        diffuseColor.rgb *= mix(vec3(1.05, 1.15, 1.3), vec3(1.65, 1.38, 1.15), smoothstep(0.36, 0.68, strata));
+        float floorPool = smoothstep(0.68, 0.96, cn.y) * smoothstep(0.46, 0.68, texture2D(tNoise, vWPos.xz * 0.045).r);
+        float dampBand = smoothstep(0.32, 0.7, texture2D(tNoise, vWPos.xz * 0.015).r) * (0.45 + 0.55 * abs(cn.y));
+        // Deep volcanic cavern slate & damp basalt with glossy groundwater seepage pools.
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.08, 0.105, 0.13) * (0.65 + 0.55 * strata), 0.42);
+        diffuseColor.rgb *= mix(vec3(0.95, 1.12, 1.32), vec3(1.48, 1.24, 1.05), smoothstep(0.36, 0.68, strata));
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.36 + vec3(0.01, 0.038, 0.045), floorPool);
         vec2 vuv = vWPos.xz * 0.022 + vWPos.y * 0.016;
         float veinA = texture2D(tNoise, vuv).r;
         vec2 vg = vec2(texture2D(tNoise, vuv + vec2(0.006, 0.0)).r, texture2D(tNoise, vuv + vec2(0.0, 0.006)).r) - veinA;
         float veinD = abs(veinA - 0.5) / max(length(vg) / 0.29, 0.02);
-        float vein = smoothstep(0.16, 0.02, veinD + (triAlb.a - 0.5) * 0.08) * smoothstep(0.48, 0.62, texture2D(tNoise, vWPos.zx * 0.012 + vWPos.y * 0.01).g);`,
-      rough: "roughnessFactor = mix(roughnessFactor * 0.78, 0.16, clamp(smoothstep(0.54, 0.74, strata) * 0.55 + dampBand * 0.35, 0.0, 1.0));",
-      emissive: "totalEmissiveRadiance += vec3(0.08, 0.88, 0.78) * vein * (0.78 + 0.32 * sin(uTime * 1.4 + vWPos.x * 0.2)) * 1.65;",
+        float vein = smoothstep(0.16, 0.02, veinD + (triAlb.a - 0.5) * 0.08) * smoothstep(0.46, 0.62, texture2D(tNoise, vWPos.zx * 0.012 + vWPos.y * 0.01).g);`,
+      rough: "roughnessFactor = mix(mix(roughnessFactor * 0.72, 0.14, clamp(smoothstep(0.52, 0.72, strata) * 0.55 + dampBand * 0.38, 0.0, 1.0)), 0.035, floorPool);",
+      emissive: "totalEmissiveRadiance += vec3(0.06, 0.96, 0.88) * vein * (0.82 + 0.32 * sin(uTime * 1.4 + vWPos.x * 0.2)) * 2.25;",
       extra: (s) => {
         s.uniforms.tNoise = { value: lib.noise };
         s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aSky; varying float vSky;").replace("#include <fog_vertex>", "#include <fog_vertex>");
@@ -373,11 +375,13 @@ export class CaveMesh {
       kit.add(g, 0xffffff, p, rot).add(tip, 0xffffff, p, rot);
     }
     const geo = kit.build();
-    const mat = patch(new THREE.MeshStandardMaterial({ roughness: 0.09, metalness: 0.16 }), "crystal", (s) => {
+    const mat = patch(new THREE.MeshPhysicalMaterial({ roughness: 0.06, metalness: 0.12, clearcoat: 1.0, clearcoatRoughness: 0.04, envMapIntensity: 2.2 }), "crystal", (s) => {
       s.fragmentShader = s.fragmentShader.replace(
         "#include <emissivemap_fragment>",
-        `float fr = pow(1.0 - max(dot(normalize(vNormal), normalize(vViewPosition)), 0.0), 1.9);
-         totalEmissiveRadiance += diffuseColor.rgb * (0.42 + fr * 2.2) * (0.85 + 0.15 * sin(uTime * 1.0 + vWPos.x * 0.3)) * 1.65;`,
+        `float ndv = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);
+         float fr = pow(1.0 - ndv, 2.2);
+         float core = pow(ndv, 3.0) * 0.65;
+         totalEmissiveRadiance += diffuseColor.rgb * (0.28 + core + fr * 3.1) * (0.85 + 0.15 * sin(uTime * 1.1 + vWPos.x * 0.3)) * 1.9;`,
       );
     });
     const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, world.crystals.length));

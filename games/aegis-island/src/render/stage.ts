@@ -92,6 +92,8 @@ export class Stage {
   private readonly atmosphere: Atmosphere;
   private readonly precipitation: Precipitation;
   private readonly craterGlow: THREE.PointLight;
+  private readonly caveCyan = new THREE.PointLight(0x2ef4ec, 0, 38, 1.45);
+  private readonly caveViolet = new THREE.PointLight(0xb05cff, 0, 34, 1.5);
   private readonly pylonMats: THREE.Material[] = [];
   private readonly pylonMeshes: THREE.InstancedMesh[] = [];
   private readonly viewSun = new THREE.DirectionalLight(0xffffff, 2);
@@ -144,6 +146,8 @@ export class Stage {
       this.dressing.group,
       this.atmosphere.group,
       this.craterGlow,
+      this.caveCyan,
+      this.caveViolet,
       this.fx.group,
     );
     this.buildPylons();
@@ -278,7 +282,29 @@ export class Stage {
 
     // Subtle pulsing upward thermal glow over the magma caldera.
     const craterPulse = 0.86 + 0.14 * Math.sin(shared.uTime.value * 2.1) + 0.07 * Math.sin(shared.uTime.value * 5.7);
-    this.craterGlow.intensity = (85 + this.sky.night * 55) * craterPulse * open;
+    this.craterGlow.intensity = (115 + this.sky.night * 65) * craterPulse * open;
+
+    // Dynamic bioluminescent crystal lights track the nearest cyan & amethyst clusters underground.
+    if (this.under > 0.05 && this.world.crystals.length > 0) {
+      let bestC = this.world.crystals[0]!;
+      let bestV = this.world.crystals[0]!;
+      let dC = 1e9;
+      let dV = 1e9;
+      for (const c of this.world.crystals) {
+        const d2 = (c.x - cam.x) ** 2 + (c.z - cam.z) ** 2;
+        if (c.kind === 0 && d2 < dC) { dC = d2; bestC = c; }
+        else if (c.kind !== 0 && d2 < dV) { dV = d2; bestV = c; }
+      }
+      const pulseC = 0.88 + 0.12 * Math.sin(shared.uTime.value * 1.6);
+      const pulseV = 0.88 + 0.12 * Math.sin(shared.uTime.value * 1.2 + 2.1);
+      this.caveCyan.position.set(bestC.x, bestC.y + 2.4, bestC.z);
+      this.caveCyan.intensity = 38 * this.under * pulseC;
+      this.caveViolet.position.set(bestV.x, bestV.y + 2.4, bestV.z);
+      this.caveViolet.intensity = 32 * this.under * pulseV;
+    } else {
+      this.caveCyan.intensity = 0;
+      this.caveViolet.intensity = 0;
+    }
 
     const deep = this.under > 0.93;
     this.terrain.group.visible = !deep;

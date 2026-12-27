@@ -8,7 +8,7 @@ const CAP = 24;
 /** Built meshes kept ready. Past this, the ones unused for longest are thrown away. */
 const KEEP = 48;
 const PATTERNS: readonly Pattern[] = ["plain", "stripes", "spots", "bands", "saddle", "marbled"];
-const GLOSS: Record<Plan, number> = { beast: 0.78, hopper: 0.34, strider: 0.62, crawler: 0.28, flyer: 0.62, fish: 0.16, serpent: 0.26, jelly: 0.12 };
+const GLOSS: Record<Plan, number> = { beast: 0.92, hopper: 0.42, strider: 0.72, crawler: 0.32, flyer: 0.7, fish: 0.16, serpent: 0.26, jelly: 0.12 };
 /** Procedural micro-surface class: 0 = combed fur/hide, 1 = overlapping plumage/feathers, 2 = scales/wet skin, 3 = chitin/glossy shell. */
 const COAT: Record<Plan, number> = { beast: 0, flyer: 1, strider: 1, fish: 2, serpent: 2, hopper: 2, crawler: 3, jelly: 3 };
 
@@ -63,10 +63,16 @@ void pose(inout vec3 p, inout vec3 n, float t) {
     p.x += sin(w) * amp;
     n.x += 0.0;
   }
-  // Organic chest breathing expansion so creatures feel alive even at rest.
+  // Organic chest breathing, stride body bounce, and natural quadruped gait pitch/roll.
   if (aSway.w < 0.5) {
-    float breath = sin(t * 2.1 + iMood.z * 19.0) * 0.022 * (1.0 - min(1.0, aSway.z + aSway.y * 0.7));
+    float breath = sin(t * 2.1 + iMood.z * 19.0) * 0.024 * (1.0 - min(1.0, aSway.z + aSway.y * 0.7));
     p.xy *= 1.0 + breath;
+    float strideW = min(1.0, st) * (1.0 - air);
+    float bounce = (sin(iAnim.x * 12.56636) * 0.036 + abs(cos(iAnim.x * 6.28318)) * 0.018) * strideW;
+    p.y += bounce * max(0.25, uNeck.y);
+    float swayRoll = sin(iAnim.x * 6.28318) * 0.055 * strideW;
+    p = turnZ(p, swayRoll);
+    n = turnZ(n, swayRoll);
   }
 }`;
 
@@ -122,13 +128,16 @@ const SKIN_MAP = /* glsl */ `
   coatBump = vec3(0.0);
   coatSheen = 0.0;
   if (uCoat < 0.5) {
-    // Combed directional fur / hide pelage strands & soft tuft shading.
-    float strand = texture2D(tNoise, vec2(surfUV.x * 1.6, surfUV.y * 11.0)).r;
-    float tuft = texture2D(tNoise, vec2(surfUV.x * 0.55, surfUV.y * 3.2)).g;
-    float fur = strand * 0.65 + tuft * 0.35;
-    col *= 0.74 + fur * 0.52;
-    coatBump = vec3((strand - 0.5) * 0.42, (tuft - 0.5) * 0.55, (strand - tuft) * 0.25);
-    coatSheen = 0.35;
+    // Rich combed directional fur / velvet pelage strands with micro-tuft depth & darker grounded extremities.
+    float strand = texture2D(tNoise, vec2(surfUV.x * 2.1, surfUV.y * 15.0)).r;
+    float fineFur = texture2D(tNoise, vec2(surfUV.x * 5.2, surfUV.y * 28.0)).g;
+    float tuft = texture2D(tNoise, vec2(surfUV.x * 0.7, surfUV.y * 3.8)).b;
+    float fur = strand * 0.5 + fineFur * 0.3 + tuft * 0.2;
+    // Soft organic darkening toward lower legs/feet and underbelly crevices for grounded realism.
+    float lowerShade = smoothstep(0.0, 0.55, q.y);
+    col *= (0.64 + fur * 0.62) * mix(0.68, 1.0, lowerShade);
+    coatBump = vec3((strand - 0.5) * 0.85, (tuft - 0.5) * 0.92, (fineFur - 0.5) * 0.55);
+    coatSheen = 0.08;
   } else if (uCoat < 1.5) {
     // Fine overlapping silky bird plumage vanes with delicate diagonal barbules & iridescent edge shimmer.
     vec3 fe = imbricate(vec2(surfUV.y * 6.5, surfUV.x * 4.2));
@@ -253,13 +262,13 @@ export class CreatureMeshes {
     const material = patch(
       new THREE.MeshPhysicalMaterial({
         roughness: 1,
-        metalness: coat >= 2 ? 0.08 : 0.02,
-        clearcoat: coat >= 2 ? 0.72 : coat === 1 ? 0.28 : 0.12,
-        clearcoatRoughness: coat >= 2 ? 0.16 : 0.42,
-        sheen: coat === 0 ? 0.55 : coat === 1 ? 0.45 : 0.0,
-        sheenRoughness: coat === 0 ? 0.72 : 0.48,
-        sheenColor: new THREE.Color(g.mark).lerp(new THREE.Color(0xffffff), 0.35),
-        envMapIntensity: coat >= 2 ? 1.45 : 1.05,
+        metalness: coat >= 2 ? 0.08 : 0.0,
+        clearcoat: coat >= 2 ? 0.68 : coat === 1 ? 0.14 : 0.0,
+        clearcoatRoughness: coat >= 2 ? 0.16 : 0.48,
+        sheen: coat === 0 ? 0.88 : coat === 1 ? 0.55 : 0.0,
+        sheenRoughness: coat === 0 ? 0.84 : 0.52,
+        sheenColor: new THREE.Color(g.hide).lerp(new THREE.Color(0xfff4e0), 0.22),
+        envMapIntensity: coat >= 2 ? 1.35 : coat === 1 ? 0.72 : 0.4,
         side: THREE.DoubleSide,
         transparent: g.species.plan === "jelly",
         opacity: g.species.plan === "jelly" ? 0.82 : 1,

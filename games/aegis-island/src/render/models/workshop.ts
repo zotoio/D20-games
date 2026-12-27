@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { createContactShadowMaterial, createContactShadowMesh } from "@demos/render";
 import { Kit } from "../kit.ts";
 import { shared, type MaterialLibrary } from "../materials.ts";
 import { PAL } from "../palette.ts";
@@ -230,6 +231,8 @@ export class Workshop {
   };
   private readonly geos = new Map<string, THREE.BufferGeometry>();
   private readonly extras: { dispose(): void }[] = [];
+  private readonly contactGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  private readonly contactMat = createContactShadowMaterial(0.5);
 
   constructor(lib: MaterialLibrary) {
     this.hard = lib.hardSurface("body", 0.9);
@@ -275,7 +278,16 @@ export class Workshop {
     return g;
   }
 
+  /** Attaches a soft elliptical ground-contact shadow under a character or vehicle root. */
+  contactShadow(parent: THREE.Object3D, rx: number, rz = rx, y = 0.028): THREE.Mesh {
+    const m = createContactShadowMesh(this.contactGeo, this.contactMat, rx, rz, y);
+    parent.add(m);
+    return m;
+  }
+
   dispose(): void {
+    this.contactGeo.dispose();
+    this.contactMat.dispose();
     for (const g of this.geos.values()) g.dispose();
     for (const e of this.extras) e.dispose();
     for (const m of [

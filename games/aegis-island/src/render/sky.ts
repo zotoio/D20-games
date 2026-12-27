@@ -310,10 +310,10 @@ export class Sky {
     const low = 1 - smoothstep(0.02, 0.42, el);
     const u = this.dome.material.uniforms as Record<string, { value: never }>;
     const c = (key: string) => u[key]!.value as THREE.Color;
-    c("uZenith").setRGB(lerp(0.004, 0.075, day), lerp(0.009, 0.195, day), lerp(0.025, 0.48, day)).lerp(new THREE.Color(0.09, 0.12, 0.3), low * day * 0.48);
-    this.horizon.setRGB(lerp(0.012, 0.49, day), lerp(0.02, 0.63, day), lerp(0.04, 0.74, day)).lerp(new THREE.Color(0.9, 0.46, 0.22), low * day * 0.74);
-    c("uGlow").setRGB(1, lerp(0.75, 0.38, low), lerp(0.5, 0.12, low)).multiplyScalar(day * lerp(0.65, 1.32, low));
-    this.sunColor.setRGB(1, lerp(0.94, 0.5, low), lerp(0.83, 0.24, low)).multiplyScalar(day);
+    c("uZenith").setRGB(lerp(0.004, 0.048, day), lerp(0.009, 0.175, day), lerp(0.025, 0.54, day)).lerp(new THREE.Color(0.08, 0.11, 0.34), low * day * 0.55);
+    this.horizon.setRGB(lerp(0.012, 0.46, day), lerp(0.02, 0.64, day), lerp(0.04, 0.78, day)).lerp(new THREE.Color(0.96, 0.44, 0.18), low * day * 0.82);
+    c("uGlow").setRGB(1, lerp(0.76, 0.36, low), lerp(0.46, 0.1, low)).multiplyScalar(day * lerp(0.75, 1.52, low));
+    this.sunColor.setRGB(1, lerp(0.93, 0.46, low), lerp(0.78, 0.2, low)).multiplyScalar(day);
     const set = (key: string, v: number) => {
       (u[key] as { value: number }).value = v;
     };
@@ -349,25 +349,25 @@ export class Sky {
     if (this.lightDir.y < 0.06) this.lightDir.setY(0.06).normalize();
     this.lightColor.copy(moonlit ? new THREE.Color(0.42, 0.56, 0.85) : this.sunColor);
     const lit = this.nightLight * lerp(0.42, 1.12, moonLit(this.phase));
-    const strength = (1 - grey * 0.9) * (moonlit ? 1.7 * lit * smoothstep(0.5, 0.9, this.night) : 4.25 * (1 - this.night * 2) * lerp(1, 0.84, low)) * (1 - under);
+    const strength = (1 - grey * 0.9) * (moonlit ? 1.85 * lit * smoothstep(0.5, 0.9, this.night) : 4.85 * (1 - this.night * 2) * lerp(1, 0.86, low)) * (1 - under);
     this.light.position.copy(this.lightDir);
     this.light.color.copy(this.lightColor);
     this.light.intensity = Math.max(0, strength);
-    const outside = lerp(0.5 * lerp(0.55, 1, clamp01(lit)) * Math.max(1, this.nightLight), 0.46, day) * (1 + grey * 0.75) * tint.ambient;
+    const outside = lerp(0.46 * lerp(0.55, 1, clamp01(lit)) * Math.max(1, this.nightLight), 0.36, day) * (1 + grey * 0.75) * tint.ambient;
     const boom = flash * this.brightFlash * (1 - under);
-    this.hemi.intensity = lerp(outside, 1.15, under) + boom * 3.4;
-    this.hemi.color.copy(this.horizon).lerp(new THREE.Color(1, 1, 1), 0.3).lerp(new THREE.Color(0.32, 0.56, 0.6), under).lerp(TMP.setRGB(0.8, 0.88, 1), Math.min(1, boom));
+    this.hemi.intensity = lerp(outside, 0.62, under) + boom * 3.4;
+    this.hemi.color.copy(this.horizon).lerp(new THREE.Color(0.88, 0.95, 1), 0.28).lerp(new THREE.Color(0.18, 0.48, 0.56), under).lerp(TMP.setRGB(0.8, 0.88, 1), Math.min(1, boom));
     const bounce = BIOME_GROUND[under > 0.45 ? "caves" : biome];
     this.hemi.groundColor.lerp(bounce, 1 - Math.exp(-dt * 2));
     this.envGroundCol.copy(this.hemi.groundColor).multiplyScalar(lerp(0.28, 1.15, day));
     (this.envDome.material.uniforms.uCoast as { value: number }).value = under > 0.45 ? 0 : biome === "coast" ? 0.95 : biome === "city" ? 0.55 : 0.25;
 
     this.fog.color.copy(this.horizon).multiplyScalar(0.86).lerp(tint.fog, clamp01(under * 0.97 + (1 - under) * tint.density * 0.12));
-    if (under < 0.5) this.fog.color.lerp(tint.fog, 0.28 * day);
+    if (under < 0.5) this.fog.color.lerp(tint.fog, 0.24 * day);
     this.fog.color.addScalar(boom * 0.12);
-    const thick = 0.00086 * tint.density + w.fog * 0.0125 + w.rain * 0.0016 + w.ash * 0.0035;
-    this.fog.density = lerp(Math.max(thick, 2.1 / this.farthest), 0.0095, under);
-    this.envIntensity = lerp(1.08 * lerp(0.54 * clamp01(0.55 + 0.45 * this.nightLight), 1, day), 0.22, under);
+    const thick = 0.00072 * tint.density + w.fog * 0.0125 + w.rain * 0.0016 + w.ash * 0.0035;
+    this.fog.density = lerp(Math.max(thick, 2.0 / this.farthest), 0.011, under);
+    this.envIntensity = lerp(0.96 * lerp(0.54 * clamp01(0.55 + 0.45 * this.nightLight), 1, day), 0.28, under);
     scene.environmentIntensity = this.envIntensity;
     shared.uSkyZenith.value.copy(c("uZenith"));
     shared.uSkyHorizon.value.copy(this.horizon);

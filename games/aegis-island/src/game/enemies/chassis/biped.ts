@@ -1,4 +1,5 @@
 import { clamp, clamp01, damp, wrapAngle } from "@demos/core";
+import { Spring1D } from "@demos/render";
 import { poseLeg } from "../../../render/models/index.ts";
 import type { Enemy } from "../enemy.ts";
 import type { Chassis } from "./types.ts";
@@ -10,6 +11,7 @@ export class Biped implements Chassis {
   readonly flies = false;
   private stride = 0;
   private barrelSpeed = 0;
+  private readonly stompDip = new Spring1D(0);
   private readonly e: Enemy;
 
   constructor(e: Enemy) {
@@ -28,8 +30,9 @@ export class Biped implements Chassis {
     const dir = fwd < -0.2 ? -1 : 1;
     const slump = e.state === "stunned" ? 0.35 : 0;
     const stepSin = Math.sin(this.stride * Math.PI);
-    j.hips!.position.y = 1.75 - 0.1 - slump - Math.abs(stepSin) * 0.08 * moving - e.flinch * 0.06;
-    j.hips!.rotation.z = stepSin * 0.052 * moving + clamp(-side * 0.015, -0.06, 0.06);
+    const dip = clamp(this.stompDip.step(0, dt, 15, 0.52), -0.18, 0.08);
+    j.hips!.position.y = 1.75 - 0.1 - slump - Math.abs(stepSin) * 0.08 * moving - e.flinch * 0.06 + dip;
+    j.hips!.rotation.z = stepSin * 0.062 * moving + clamp(-side * 0.015, -0.06, 0.06);
     for (const [n, ph] of [["L", 0], ["R", 1]] as const) {
       const c = (this.stride + ph) * Math.PI;
       const z = -Math.sin(c) * 0.62 * moving * dir;
@@ -37,7 +40,10 @@ export class Biped implements Chassis {
       poseLeg(j[`hip${n}`]!, j[`knee${n}`]!, 0.86, 0.92, -(j.hips!.position.y - 0.05) + lift, z, -1);
       const step = Math.floor(this.stride + ph);
       const key = `step${n}`;
-      if (e.rig.root.userData[key] !== step && step % 2 === 0 && moving > 0.5) e.ev.sound("stomp", e, 0.8);
+      if (e.rig.root.userData[key] !== step && step % 2 === 0 && moving > 0.5) {
+        e.ev.sound("stomp", e, 0.8);
+        this.stompDip.impulse(-1.4);
+      }
       e.rig.root.userData[key] = step;
     }
     // Torso leans into movement, counter-twists with heavy stride, and recoils on hit flinch.

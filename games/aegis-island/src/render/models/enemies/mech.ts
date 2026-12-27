@@ -18,6 +18,7 @@ const HAZ = 0xe0a422;
  */
 export function mech(w: Workshop): Rig {
   const root = new THREE.Group();
+  w.contactShadow(root, 1.45, 1.35, 0.04);
   const hips = w.joint(root, 0, 1.75, 0);
   const skin: THREE.Mesh[] = [];
 

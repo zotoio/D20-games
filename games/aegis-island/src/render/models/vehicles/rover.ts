@@ -20,6 +20,7 @@ const LEATHER_STITCH = 0x3b3129;
  */
 export function rover(w: Workshop): Rig {
   const root = new THREE.Group();
+  w.contactShadow(root, 1.48, 2.35, 0.04);
   const body = w.joint(root, 0, 0, 0);
   const turn: [number, number, number] = [0, Math.PI / 2, 0];
 
@@ -162,11 +163,22 @@ export function rover(w: Workshop): Rig {
     }
   });
 
-  // Vulcanized rubber mudflaps.
+  // Vulcanized rubber mudflaps & angled rear tailgate spare tire.
   const rubberTrim = w.mesh("rover-rubber", w.rubber, (k) => {
     for (const s of [-1, 1]) {
       k.box(0.42, 0.28, 0.032, 0x16181a, [s * 0.98, 0.42, 1.94], [0.1, 0, 0], 0.008);
     }
+    // Tailgate-mounted spare off-road tire (adds rich rear silhouette & depth).
+    k.add(new THREE.CylinderGeometry(0.41, 0.41, 0.26, 24), 0x15171a, [0, 1.18, 2.2], [Math.PI / 2 - 0.16, 0, 0]);
+    for (let t = 0; t < 16; t++) {
+      const a = (t / 16) * Math.PI * 2;
+      k.box(0.12, 0.04, 0.14, 0x101114, [Math.cos(a) * 0.415, 1.18 + Math.sin(a) * 0.415, 2.2], [0, 0, a], 0.008);
+    }
+  });
+  const spareRim = w.mesh("rover-spare-rim", w.chrome, (k) => {
+    k.cyl(0.24, 0.24, 0.28, S, [0, 1.18, 2.2], [Math.PI / 2 - 0.16, 0, 0], 18)
+      .cyl(0.08, 0.08, 0.31, PAINT, [0, 1.18, 2.2], [Math.PI / 2 - 0.16, 0, 0], 12)
+      .box(0.36, 0.06, 0.22, D, [0, 1.16, 2.04], [-0.16, 0, 0], 0.015);
   });
 
   // Reflective silvered mirrors: interior rear-view + left & right wing mirrors.
@@ -212,7 +224,7 @@ export function rover(w: Workshop): Rig {
     false,
   );
 
-  body.add(paintHull, frame, carbonTrim, leatherTrim, chromeTrim, rubberTrim, mirrors, switchLeds, screen, headGlass);
+  body.add(paintHull, frame, carbonTrim, leatherTrim, chromeTrim, rubberTrim, spareRim, mirrors, switchLeds, screen, headGlass);
 
   // Live animated dual-pod instrument cluster (speedometer + tachometer) & center tactical radar MFD.
   const cluster = attachDashboardPanel(w, body, "rover-cluster", [-0.34, 1.298, -0.54], [-0.34, 0, 0], 0.36, 0.148);
@@ -246,7 +258,21 @@ export function rover(w: Workshop): Rig {
       (k) => k.cyl(0.036, 0.036, 0.036, 0x202428, [0, 0, 0.004], [Math.PI / 2 - 0.54, 0, 0], 14),
       false,
     ),
+    // Tactile gloved driver hands gripping the steering rim at 9-and-3 (only shown when driven).
+    w.mesh(
+      "rover-driver-hands",
+      w.cloth,
+      (k) => {
+        for (const s of [-1, 1]) {
+          k.box(0.056, 0.072, 0.068, 0x24282e, [s * 0.152, 0.01, 0.018], [-0.54, s * -0.18, s * 0.12], 0.024)
+            .box(0.034, 0.045, 0.032, 0x353b42, [s * 0.126, 0.034, 0.036], [-0.54, 0, s * -0.35], 0.012);
+        }
+      },
+      false,
+    ),
   );
+  const driverHands = wheelRing.children[wheelRing.children.length - 1]!;
+  driverHands.visible = false;
 
   // Headlight bulbs + roof LED lightbar + volumetric headlight cones (toggled with `lights`).
   const lamps = w.mesh(
@@ -327,7 +353,7 @@ export function rover(w: Workshop): Rig {
     }),
   );
 
-  const joints: Rig["joints"] = { body, turret, gun, lamps, beam, tail, boostFx, steer: wheelRing, dash };
+  const joints: Rig["joints"] = { body, turret, gun, lamps, beam, tail, boostFx, steer: wheelRing, hands: driverHands, dash };
   const skin = [paintHull, frame];
 
   // Four corners: articulated A-arm + chrome coilover suspension, cross-drilled brake discs, rubber tires & alloy rims.

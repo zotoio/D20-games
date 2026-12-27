@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { clamp, clamp01, damp, dampAngle, lerp } from "@demos/core";
+import { ChassisSpring } from "@demos/render";
 import type { Team } from "../../content/units.ts";
 import { VEHICLES, type VehicleDef, type VehicleKind } from "../../content/vehicles.ts";
 import type { DamageKind } from "../../content/weapons.ts";
@@ -78,6 +79,11 @@ export class Vehicle implements Target {
   private dustClock = 0;
   private smokeClock = 0;
   private stun = 0;
+  private readonly chassis = new ChassisSpring();
+  private prevFwd = 0;
+  private suspHeave = 0;
+  private suspPitch = 0;
+  private suspRoll = 0;
   readonly stage: Stage;
   readonly combat: Combat;
   readonly ev: VehicleEvents;
@@ -364,9 +370,33 @@ export class Vehicle implements Target {
     root.position.set(this.x, this.y, this.z);
     this.quat.setFromEuler(new THREE.Euler(this.pitch, this.yaw, this.roll, "YXZ"));
     root.quaternion.copy(this.quat);
-    this.drive.pose(this, dt);
-    const glow = this.stage.models.glow;
     const j = this.rig.joints;
+    if (j.body) {
+      j.body.position.y -= this.suspHeave;
+      j.body.rotation.x -= this.suspPitch;
+      j.body.rotation.z -= this.suspRoll;
+    }
+    this.drive.pose(this, dt);
+    const fwd = this.forwardSpeed;
+    const accel = dt > 1e-4 ? clamp((fwd - this.prevFwd) / Math.min(dt, 0.1), -24, 24) : 0;
+    this.prevFwd = fwd;
+    const susp = this.chassis.step({
+      dt: Math.min(dt, 0.1),
+      speed: fwd,
+      steer: this.steer,
+      accel,
+      grounded: this.grounded,
+    });
+    this.suspHeave = susp.heave * 0.28;
+    this.suspPitch = susp.pitch * 0.28;
+    this.suspRoll = susp.roll * 0.35;
+    if (j.body) {
+      j.body.position.y += this.suspHeave;
+      j.body.rotation.x += this.suspPitch;
+      j.body.rotation.z += this.suspRoll;
+    }
+    if (j.hands) j.hands.visible = this.driver?.kind === "player";
+    const glow = this.stage.models.glow;
     (j.lamps as THREE.Mesh).material = this.lights ? glow.warm : glow.off;
     if (j.beam) j.beam.visible = this.lights;
     if (j.tail) (j.tail as THREE.Mesh).material = this.braking ? glow.brake : this.lights || this.driver ? glow.aegis : glow.off;

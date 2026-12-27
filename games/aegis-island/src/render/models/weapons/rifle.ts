@@ -48,17 +48,17 @@ export const rifle: WeaponModel = {
       for (let i = 0; i < 3; i++) {
         k.box(0.031, 0.013, 0.009, 0x090b0d, [0, 0.014, -0.464 - i * 0.02], undefined, 0.001);
       }
-      // Sculpted EOTech-class armored holographic optic housing + protective outer arch.
-      k.box(0.042, 0.024, 0.082, D, [0, 0.082, 0.0], undefined, 0.005)
-        .box(0.048, 0.008, 0.068, G, [0, 0.143, 0.0], undefined, 0.0025)
-        .box(0.008, 0.058, 0.066, D, [0.0225, 0.114, 0.0], undefined, 0.0025)
-        .box(0.008, 0.058, 0.066, D, [-0.0225, 0.114, 0.0], undefined, 0.0025)
-        .box(0.044, 0.007, 0.01, G, [0, 0.137, 0.031], undefined, 0.002)
+      // Sleek low-profile beveled EOTech-class armored holographic optic frame.
+      k.box(0.038, 0.018, 0.078, D, [0, 0.078, 0.0], undefined, 0.0045)
+        .box(0.042, 0.0055, 0.064, G, [0, 0.132, 0.0], undefined, 0.002)
+        .box(0.0055, 0.052, 0.062, D, [0.0205, 0.106, 0.0], undefined, 0.002)
+        .box(0.0055, 0.052, 0.062, D, [-0.0205, 0.106, 0.0], undefined, 0.002)
+        .box(0.04, 0.005, 0.009, G, [0, 0.127, 0.029], undefined, 0.0018)
         // Windage & brightness buttons on optic side.
-        .cyl(0.0045, 0.0045, 0.008, G, [0.027, 0.095, 0.004], [0, 0, Math.PI / 2], 10)
-        .cyl(0.0045, 0.0045, 0.008, G, [-0.027, 0.095, 0.004], [0, 0, Math.PI / 2], 10)
+        .cyl(0.004, 0.004, 0.007, G, [0.024, 0.09, 0.004], [0, 0, Math.PI / 2], 10)
+        .cyl(0.004, 0.004, 0.007, G, [-0.024, 0.09, 0.004], [0, 0, Math.PI / 2], 10)
         // Rear diegetic readout bezel + hood lip.
-        .box(0.04, 0.022, 0.011, D, [0, 0.078, 0.042], [-0.22, 0, 0], 0.0025);
+        .box(0.038, 0.021, 0.01, D, [0, 0.076, 0.041], [-0.22, 0, 0], 0.0025);
       // Ventilated handguard cooling ports.
       for (let i = 0; i < 6; i++) {
         k.box(0.063, 0.006, 0.014, D, [0, 0.028, -0.245 + i * 0.03], undefined, 0.002)
@@ -146,7 +146,7 @@ export const rifle: WeaponModel = {
 
     // 8. AR-coated physical reflex glass lens + curved rangefinder lens + protective display glass.
     add(w.holoLens, "lens", (k) => {
-      k.box(0.037, 0.047, 0.0024, 0xffffff, [0, 0.116, -0.004], undefined, 0.0005)
+      k.box(0.036, 0.035, 0.0024, 0xffffff, [0, 0.105, -0.004], undefined, 0.0005)
         .ball(0.0068, 0xffffff, [-0.04, 0.022, -0.275], [1, 1, 0.35], 14)
         .box(0.035, 0.018, 0.0015, 0xffffff, [0, 0.079, 0.05], [-0.22, 0, 0]);
     });
@@ -157,11 +157,11 @@ export const rifle: WeaponModel = {
         k.box(0.0026, 0.0042, 0.14, 0xffffff, [s * 0.03, 0.014, -0.16])
           .box(0.0022, 0.003, 0.04, 0xffffff, [s * 0.0295, 0.03, 0.04]);
       }
-      k.box(0.0022, 0.0022, 0.001, 0xffffff, [0, 0.116, -0.003])
-        .box(0.007, 0.0012, 0.001, 0xffffff, [-0.0085, 0.116, -0.003])
-        .box(0.007, 0.0012, 0.001, 0xffffff, [0.0085, 0.116, -0.003])
-        .box(0.0012, 0.007, 0.001, 0xffffff, [0, 0.1245, -0.003])
-        .box(0.0012, 0.007, 0.001, 0xffffff, [0, 0.1075, -0.003]);
+      k.box(0.0022, 0.0022, 0.001, 0xffffff, [0, 0.105, -0.003])
+        .box(0.0065, 0.0012, 0.001, 0xffffff, [-0.008, 0.105, -0.003])
+        .box(0.0065, 0.0012, 0.001, 0xffffff, [0.008, 0.105, -0.003])
+        .box(0.0012, 0.0065, 0.001, 0xffffff, [0, 0.113, -0.003])
+        .box(0.0012, 0.0065, 0.001, 0xffffff, [0, 0.097, -0.003]);
     });
 
     display([0, 0.079, 0.049], [-0.22, 0, 0], 0.033, 0.017, "#5df2e0");

@@ -109,22 +109,23 @@ export class Ambience {
 
   private plume(v: AmbienceView): void {
     const c = v.world.volcano;
-    const rate = 0.32 * v.scale + 0.1;
+    const rate = 0.22 * v.scale + 0.08;
     const smoke = (age: number) => {
       const a = r(0, 6.28);
       const d = r(0, 34);
-      const color = new THREE.Color(0x6d615a).multiplyScalar(0.12 + v.light * r(0.5, 0.85)).add(new THREE.Color(0.012, 0.003, 0.001));
-      v.fx.particle({ x: c.x + Math.cos(a) * d, y: LAVA_LEVEL + 12, z: c.z + Math.sin(a) * d, vx: r(-1, 1), vy: r(9, 15), vz: r(-1, 1), life: r(20, 30), s0: 24, s1: r(110, 190), color, add: 0, alpha: 0.4, cell: CELL_SMOKE, drag: 0.045, age });
+      // Sunlit cool volcanic steam-and-ash plume drifting wind-swept across the trade winds.
+      const color = new THREE.Color(0x9ea8b4).multiplyScalar(0.24 + v.light * r(0.65, 0.96));
+      v.fx.particle({ x: c.x + Math.cos(a) * d, y: LAVA_LEVEL + 14, z: c.z + Math.sin(a) * d, vx: r(4.8, 8.2), vy: r(6.2, 11.2), vz: r(2.0, 4.4), life: r(20, 30), s0: 26, s1: r(150, 240), color, add: 0, alpha: 0.14, cell: CELL_SMOKE, drag: 0.028, age });
     };
     if (!this.plumeReady) {
       this.plumeReady = true;
-      for (let age = 26; age > 0; age -= 0.05 / rate) smoke(age);
+      for (let age = 28; age > 0; age -= 0.06 / rate) smoke(age);
     }
     if (v.under < 0.8 && Math.random() < rate) {
       smoke(0);
       const a = r(0, 6.28);
-      const d = r(0, 30);
-      if (v.crater > 160) v.fx.particle({ x: c.x + Math.cos(a) * d, y: LAVA_LEVEL + 10, z: c.z + Math.sin(a) * d, vy: r(8, 13), life: r(4, 7), s0: 26, s1: 50, color: new THREE.Color(0.55, 0.12, 0.03), add: 1, alpha: 0.2, cell: CELL_SMOKE, drag: 0.05 });
+      const d = r(0, 32);
+      if (v.crater > 140) v.fx.particle({ x: c.x + Math.cos(a) * d, y: LAVA_LEVEL + 10, z: c.z + Math.sin(a) * d, vx: r(1.4, 3.0), vy: r(6, 11), vz: r(0.6, 1.8), life: r(4, 7), s0: 28, s1: 58, color: new THREE.Color(0.95, 0.22, 0.04), add: 1, alpha: 0.22, cell: CELL_SMOKE, drag: 0.05 });
     }
   }
 }

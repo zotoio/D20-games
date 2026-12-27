@@ -128,23 +128,34 @@ function palmGeometry(near: boolean): { branches: THREE.BufferGeometry; leaves: 
   trunk.computeVertexNormals();
   const uv = trunk.attributes.uv!;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i) * 0.6, uv.getX(i) * 4);
+  const trunkParts: THREE.BufferGeometry[] = [trunk];
+  if (near) {
+    // Cluster of coconuts tucked right beneath the palm crown.
+    for (let c = 0; c < 5; c++) {
+      const a = (c / 5) * Math.PI * 2 + 0.4;
+      const nut = new THREE.SphereGeometry(0.14, 7, 6);
+      nut.scale(0.88, 1.12, 0.88);
+      nut.translate(1.75 + Math.cos(a) * 0.24, 7.82 - (c % 2) * 0.1, 0.12 + Math.sin(a) * 0.24);
+      trunkParts.push(nut);
+    }
+  }
   const fronds: THREE.BufferGeometry[] = [];
-  const count = near ? 17 : 8;
+  const count = near ? 19 : 8;
   for (let i = 0; i < count; i++) {
-    const f = new THREE.PlaneGeometry(near ? 1.3 : 1.9, 4.0, 2, near ? 6 : 3).translate(0, 2.0, 0);
+    const f = new THREE.PlaneGeometry(near ? 1.35 : 1.9, 4.15, 2, near ? 6 : 3).translate(0, 2.075, 0);
     const p = f.attributes.position!;
     for (let k = 0; k < p.count; k++) {
-      const t = p.getY(k) / 4.0;
+      const t = p.getY(k) / 4.15;
       const x = p.getX(k);
       const lift = 0.96 - (i % 3) * 0.4;
-      p.setXYZ(k, x, Math.sin(t * 1.5) * lift * 1.35 - t * t * 2.35 - Math.abs(x) * 0.44, t * 3.5 * (1 - t * 0.12));
+      p.setXYZ(k, x, Math.sin(t * 1.5) * lift * 1.35 - t * t * 2.35 - Math.abs(x) * 0.44, t * 3.55 * (1 - t * 0.12));
     }
     f.rotateY((i / count) * Math.PI * 2 + (i % 3) * 0.35);
     f.translate(1.75, 8.15, 0.12);
     f.computeVertexNormals();
     fronds.push(f);
   }
-  return { branches: trunk, leaves: mergeGeometries(fronds) };
+  return { branches: trunkParts.length > 1 ? mergeGeometries(trunkParts) : trunk, leaves: mergeGeometries(fronds) };
 }
 
 function fernGeometry(): THREE.BufferGeometry {
@@ -254,7 +265,7 @@ function groundCover(geo: THREE.BufferGeometry, count: number, radius: number, t
       .replace("#include <beginnormal_vertex>", "vec3 objectNormal = inverse(mat3(instanceMatrix)) * vec3(0.0, 1.0, 0.0);");
     s.fragmentShader = s.fragmentShader
       .replace("#include <common>", "#include <common>\nvarying float vCover; varying float vTone;")
-      .replace("#include <color_fragment>", `diffuseColor.rgb *= mix(0.4, 1.15, clamp(vCover * 2.2, 0.0, 1.0)) * mix(vec3(0.8, 0.92, 0.68), vec3(1.18, 1.14, 0.78), vTone);`)
+      .replace("#include <color_fragment>", `diffuseColor.rgb *= mix(0.36, 1.12, clamp(vCover * 2.2, 0.0, 1.0)) * mix(vec3(0.64, 0.82, 0.52), vec3(1.16, 1.06, 0.62), vTone);`)
       .replace("#include <normal_fragment_maps>", "normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);")
       .replace(
         "#include <emissivemap_fragment>",
@@ -305,11 +316,11 @@ export class Foliage {
       windMaterial(new THREE.MeshStandardMaterial({ map, color: tint, alphaTest: cut, side: THREE.DoubleSide, roughness: 0.6 }), `leaf-${key}`, 0.00014, 0.028, true);
 
     const kinds = [
-      { near: ezTree("Ash Large", 29919, 23, "near", 1.15), mid: ezTree("Ash Large", 29919, 23, "mid", 1.15), bark: barkMat("a", 0x9a8d7c), leaf: leafMat("a", ash, 0xc9b878, 0.42) },
-      { near: ezTree("Oak Medium", 4211, 13, "near", 1.12), mid: ezTree("Oak Medium", 4211, 13, "mid", 1.12), bark: barkMat("b", 0x87796a), leaf: leafMat("b", oak, 0xbfae6a, 0.42) },
-      { near: palmGeometry(true), mid: palmGeometry(false), bark: barkMat("c", 0xb3a48c), leaf: leafMat("c", palmTex, 0xffffff, 0.4) },
-      { near: ezTree("Bush 1", 77, 2.6, "near", 1.32), mid: ezTree("Bush 1", 77, 2.6, "mid", 1.42), bark: barkMat("d", 0x77695a), leaf: leafMat("d", ash, 0xc0b46a, 0.42) },
-      { near: ezTree("Ash Medium", 9, 8.5, "near", 1), mid: ezTree("Ash Medium", 9, 8.5, "mid", 1), bark: barkMat("e", 0x2a2624), leaf: null },
+      { near: ezTree("Ash Large", 29919, 23, "near", 1.15), mid: ezTree("Ash Large", 29919, 23, "mid", 1.15), bark: barkMat("a", 0xc4b5a0), leaf: leafMat("a", ash, 0xc9b878, 0.42) },
+      { near: ezTree("Oak Medium", 4211, 13, "near", 1.12), mid: ezTree("Oak Medium", 4211, 13, "mid", 1.12), bark: barkMat("b", 0xb2a28e), leaf: leafMat("b", oak, 0xbfae6a, 0.42) },
+      { near: palmGeometry(true), mid: palmGeometry(false), bark: barkMat("c", 0xf2e4cc), leaf: leafMat("c", palmTex, 0xf2f8dc, 0.4) },
+      { near: ezTree("Bush 1", 77, 2.6, "near", 1.32), mid: ezTree("Bush 1", 77, 2.6, "mid", 1.42), bark: barkMat("d", 0x9b8b78), leaf: leafMat("d", ash, 0xc0b46a, 0.42) },
+      { near: ezTree("Ash Medium", 9, 8.5, "near", 1), mid: ezTree("Ash Medium", 9, 8.5, "mid", 1), bark: barkMat("e", 0x3b3532), leaf: null },
     ];
     for (const t of world.trees) f.byKind[t.kind]!.push(t);
     // Expanded LOD instance budgets for ultra-dense multi-tier rainforest views.

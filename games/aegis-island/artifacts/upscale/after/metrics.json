@@ -1,0 +1,86 @@
+{
+  "stage": "after",
+  "gpu": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
+  "shots": {
+    "01-coast-vista": {
+      "calls": 545,
+      "triangles": 9727304,
+      "geometries": 424,
+      "textures": 66,
+      "biome": "coast"
+    },
+    "02-camp-npc-closeup": {
+      "calls": 633,
+      "triangles": 10106770,
+      "geometries": 431,
+      "textures": 66,
+      "biome": "coast"
+    },
+    "03-city-combat": {
+      "calls": 963,
+      "triangles": 11123592,
+      "geometries": 591,
+      "textures": 66,
+      "biome": "coast"
+    },
+    "04-rainforest-wildlife": {
+      "calls": 731,
+      "triangles": 16010166,
+      "geometries": 666,
+      "textures": 67,
+      "biome": "coast"
+    },
+    "05-rover-exterior": {
+      "calls": 945,
+      "triangles": 10855784,
+      "geometries": 672,
+      "textures": 67,
+      "biome": "coast"
+    },
+    "06-rover-cockpit": {
+      "calls": 965,
+      "triangles": 10914846,
+      "geometries": 674,
+      "textures": 67,
+      "biome": "coast"
+    },
+    "07-volcano-dusk": {
+      "calls": 960,
+      "triangles": 9625304,
+      "geometries": 746,
+      "textures": 67,
+      "biome": "coast"
+    },
+    "08-caves-biolum": {
+      "calls": 873,
+      "triangles": 814671,
+      "geometries": 787,
+      "textures": 67,
+      "biome": "coast"
+    }
+  },
+  "perf": {
+    "ultra": {
+      "frames": 40,
+      "msPerFrame": 2.42,
+      "fps": 412.8,
+      "calls": 518,
+      "triangles": 9484004
+    },
+    "medium": {
+      "frames": 40,
+      "msPerFrame": 1.26,
+      "fps": 793.7,
+      "calls": 518,
+      "triangles": 9484004
+    },
+    "low": {
+      "frames": 40,
+      "msPerFrame": 1.24,
+      "fps": 804.8,
+      "calls": 518,
+      "triangles": 9484004
+    }
+  },
+  "errors": []
+}

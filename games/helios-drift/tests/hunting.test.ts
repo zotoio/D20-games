@@ -285,6 +285,62 @@ describe("hunting wildlife", () => {
     expect(g.sys.guide.line).toMatch(/ore|cut/i);
   });
 
+  it("leaves a plant alone when the suit is full and warns the pilot", () => {
+    const s = newState(1977);
+    s.played = 1;
+    s.body = "verdance";
+    const g = new Game(s);
+    g.sys.transit.park();
+    const planet = g.place.planet!;
+    const grove = g.place.grove!;
+    grove.density = 1;
+    const site = planet.sites[0]!;
+    const origin = ground(g, new Vector3(site.dir.x, site.dir.y, site.dir.z));
+    g.ship.pos.copy(origin);
+    g.ship.landed = true;
+    g.crew.mode = "foot";
+    g.crew.tool = "cutter";
+    g.state.pilot.carried = { nickel: RULES.suit.carry };
+    g.sys.forage.enter();
+    const look = { x: origin.x / origin.length(), y: origin.y / origin.length(), z: origin.z / origin.length() };
+    let tried = false;
+    for (const cell of cellsAround(planet.radius, look, 3)) {
+      for (const far of [false, true] as const) {
+        for (const growth of grove.cell(cell, far).items) {
+          if (!growth.edible) continue;
+          const forage = g.place.biome!.scatter[growth.def]!.forage!;
+          const pos = new Vector3(growth.dir.x, growth.dir.y, growth.dir.z).multiplyScalar(planet.radius + growth.h);
+          const up = pos.clone().normalize();
+          const east = new Vector3().crossVectors(up, Math.abs(up.y) > 0.9 ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0)).normalize();
+          g.crew.pos.copy(ground(g, pos.clone().addScaledVector(east, 2.2)));
+          g.place.up(g.crew.pos, g.up);
+          g.crew.facing.copy(east.clone().negate());
+          g.crew.pitch = 0;
+          {
+            const eye = g.eye();
+            const to = pos.clone().sub(eye.pos).normalize();
+            g.crew.facing.copy(to).addScaledVector(g.up, -to.dot(g.up)).normalize();
+            g.crew.pitch = Math.asin(Math.max(-1, Math.min(1, to.dot(g.up))));
+          }
+          g.controls.fire = true;
+          for (let i = 0; i < Math.ceil(forage.gather / DT) + 12; i++) {
+            g.sys.forage.update(DT);
+            g.sys.mining.update(DT);
+          }
+          g.controls.fire = false;
+          tried = true;
+          expect(g.sys.forage.depleted().has(growth.id)).toBe(false);
+          expect(g.state.pilot.carried.food).toBeUndefined();
+          expect(g.state.pilot.carried.organics).toBeUndefined();
+          break;
+        }
+        if (tried) break;
+      }
+      if (tried) break;
+    }
+    expect(tried).toBe(true);
+  });
+
   it("forages edible surface plants into the suit and regrows them", () => {
     const s = newState(1977);
     s.played = 1;

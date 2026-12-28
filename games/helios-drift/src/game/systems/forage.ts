@@ -68,11 +68,20 @@ export class ForageSystem implements System {
       bus.emit("burst", { kind: "dust", pos: at, up: at.clone().normalize(), size: 0.35, color: COMMODITIES[plant.forage.drops[0]!.item].color });
     }
     if (this.progress < 1) return true;
+    // Suit full: keep the plant, leave the beam ready, and warn once through hold.
+    if (sys.hold.spare <= 0) {
+      this.progress = Math.min(this.progress, 0.98);
+      sys.hold.carry(plant.forage.drops[0]!.item, 1);
+      return true;
+    }
     this.progress = 0;
+    let took = 0;
     for (const drop of plant.forage.drops) {
       const got = sys.hold.carry(drop.item, drop.units);
+      took += got;
       if (got) this.game.say(`Foraged ${got} ${COMMODITIES[drop.item].name.toLowerCase()}.`, "good");
     }
+    if (took <= 0) return true;
     this.gone.add(plant.growth.id);
     this.until.set(plant.growth.id, this.time + plant.forage.regrow);
     this.version++;

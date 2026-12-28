@@ -223,15 +223,31 @@ const GROW: Readonly<Record<ScatterKind, Grow>> = {
   },
 };
 
+/** Soft edible cues on a finished growth so ripe instances read from a distance without changing the silhouette. */
+function ripeMarks(k: Kit, d: ScatterDef, height: number, rng: SeededRng): void {
+  const glow = d.glow ?? mix(d.color, 0xb8e070, 0.55);
+  k.of("lit", 2.4);
+  const tips = d.kind === "fern" ? 5 : d.kind === "spore" ? 3 : 4;
+  for (let i = 0; i < tips; i++) {
+    const a = (i / tips) * TAU + rng.range(-0.15, 0.15);
+    const r = d.kind === "rock" || d.kind === "slab" ? rng.range(0.35, 0.85) : rng.range(0.2, 0.55);
+    const y = height * rng.range(0.35, 0.95);
+    k.ball(d.kind === "fern" ? 0.055 : 0.07, glow, [Math.cos(a) * r, y, Math.sin(a) * r], undefined, 6);
+  }
+  // A faint coronal ring at mid height so ripe plants shimmer against ordinary neighbours.
+  k.of("lit", 1.6).torus(Math.max(0.28, height * 0.22), 0.018, glow, [0, height * 0.55, 0], [Math.PI / 2, 0, 0], 12, 5);
+}
+
 /**
  * A few versions of one growth, so a field of them does not repeat. The lite ones, for the kinds that have them, match
- * the full ones in order and outline.
+ * the full ones in order and outline. `ripe` adds soft edible glow marks for forageable instances.
  */
-export function growthShapes(d: ScatterDef, seed: number, lite = false): THREE.BufferGeometry[] {
-  const rng = new SeededRng(seed).fork(d.kind);
+export function growthShapes(d: ScatterDef, seed: number, lite = false, ripe = false): THREE.BufferGeometry[] {
+  const rng = new SeededRng(seed).fork(d.kind).fork(ripe ? "ripe" : "plain");
   return Array.from({ length: d.kind === "dune" ? 1 : 3 }, () => {
     const k = new Kit();
     const { height, low } = GROW[d.kind](k, d, rng, lite);
+    if (ripe) ripeMarks(k, d, height, rng);
     return grounded(k.build(), height, low);
   });
 }

@@ -250,16 +250,16 @@ export class Library {
     });
     this.fauna = hardSurface({
       surface: s.chitin,
-      tile: 1.6,
-      bump: 0.95,
+      tile: 2.05,
+      bump: 1.28,
       key: "fauna",
       params: {
-        clearcoat: 0.92,
-        clearcoatRoughness: 0.10,
-        iridescence: 0.78,
-        iridescenceIOR: 1.38,
-        iridescenceThicknessRange: [180, 560],
-        envMapIntensity: 1.52,
+        clearcoat: 0.96,
+        clearcoatRoughness: 0.08,
+        iridescence: 0.88,
+        iridescenceIOR: 1.42,
+        iridescenceThicknessRange: [140, 620],
+        envMapIntensity: 1.62,
       },
     });
     this.wall = hardSurface({

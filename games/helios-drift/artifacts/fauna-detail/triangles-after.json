@@ -1,0 +1,18 @@
+{
+  "skyray": {
+    "full": 8828,
+    "lite": 3476
+  },
+  "crawler": {
+    "full": 7884,
+    "lite": 3160
+  },
+  "beetle": {
+    "full": 10260,
+    "lite": 3788
+  },
+  "strider": {
+    "full": 19624,
+    "lite": 8240
+  }
+}

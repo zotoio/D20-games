@@ -57,8 +57,8 @@ After any of these, run `pnpm --filter helios-drift typecheck` and `test`. A for
 | **Biome** | A row file in `src/content/biomes/` and a height function in `src/world/terrain/` | A line in each `index.ts` |
 | **Plant or ruin** | A builder in `src/render/models/scatter/index.ts` | A `scatter` row in a biome. If it is heavy, give it a lighter build and a distance in `LITE` in `src/view/world/growth.ts`. Optional `forage` on the row makes some instances edible |
 | **Enemy** | A row in `src/content/enemies.ts` and a model in `src/render/models/enemies/` | A brain in `src/game/enemies/brains/` if none fits. Name it in a biome's `guards` or an encounter |
-| **Animal** | A kind in `src/content/biomes/types.ts`, a row in `HUNTING` in `src/content/fauna.ts` and a model in `src/render/models/fauna.ts` | Add it to a biome's `fauna`. `src/game/systems/fauna.ts` simulates it and `src/view/actors/fauna.ts` draws it |
-| **Forage** | A `forage` field on a biome `scatter` row | `src/game/systems/forage.ts` depletes and regrows; `src/world/forage.ts` aims; Growths skip depleted ids |
+| **Animal** | A kind in `src/content/biomes/types.ts`, a row in `HUNTING` in `src/content/fauna.ts` and a model in `src/render/models/fauna.ts` (`buildFaunaSpecies(def, lite?)`) | Add it to a biome's `fauna`. `src/game/systems/fauna.ts` simulates it and `src/view/actors/fauna.ts` draws near/far LOD. Keep each build ≤ 30 000 triangles |
+| **Forage** | A `forage` field on a biome `scatter` row | `src/game/systems/forage.ts` depletes and regrows (never when the suit is full); `src/world/forage.ts` aims; Growths draw ripe glow variants and skip depleted ids |
 | **Encounter** | A row in `src/content/travel.ts` and a file in `src/game/encounters/` | A line in that folder's `index.ts` |
 | **Page** | A file in `src/ui/screens/` | A line in `index.ts`. If a rule opens it, add its id to `ScreenId` in `events.ts` |
 | **System** | A class in `src/game/systems/` | A line in `systems/index.ts`, placed where it should run |

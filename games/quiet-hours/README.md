@@ -12,11 +12,9 @@ Made verbatim from Andrew's brief (2026-12-28):
 
 ## Intro Film
 
-A 20-second 1920×1080, 60 fps hand-inked charcoal and gouache intro, rendered on `zoto`. It moves from the fogged Harbour Diner through Salt Terrace and the lighthouse beam, then the backward pocket watch and rooftop gravity garden, and opens into a warm Saltmere harbour dawn.
+A 20-second 1920×1080, 60 fps live-gameplay intro (18.2 MB), captured on `zoto` from the 2.5D charcoal sketchbook build. It opens on Saltmere harbour with its sweeping lighthouse beam, ghosted Escher arches, and coastal breeze ribbons, then follows Mara through Booked Floor, The Unreliable Lighthouse, Echo Cartographer, and Borrowed Hours before ending at dawn in The Shared Harbour.
 
-Closing line, from about 18.6 s: *Morning comes in over Saltmere, and the harbour is still here.*
-
-The score is synthesized felt piano, coastal surf and rain, a foghorn drone, a reverse watch tick, and a warm fifth at dawn. No spoken voice.
+The synthesized score combines felt piano, warm cello swells, bowed glass, faint coastal breeze, and a subtle wordless choir mist. No spoken voice.
 
 <video src="media/quiet-hours-intro.mp4" poster="media/quiet-hours-poster.png" controls playsinline width="100%"></video>
 

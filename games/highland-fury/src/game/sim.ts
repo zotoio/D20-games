@@ -772,13 +772,20 @@ export class HighlandFurySim {
     this.emit({
       type: "brush",
       cowName: def.name,
+      isCalf: def.generation >= 2 || def.scale < 0.9,
       groomed: cow.groomed,
       value: cow.fairValue,
       x: cow.x,
       z: cow.z,
       coatHex: def.coatHex,
     });
-    this.emit({ type: "snort", cowName: def.name, x: cow.x, z: cow.z });
+    this.emit({
+      type: "snort",
+      cowName: def.name,
+      isCalf: def.generation >= 2 || def.scale < 0.9,
+      x: cow.x,
+      z: cow.z,
+    });
     return true;
   }
 
@@ -805,7 +812,14 @@ export class HighlandFurySim {
     this.groomingGrooveTimer = Math.max(this.groomingGrooveTimer, 3.6);
 
     this.recomputeLineageAndValues();
-    this.emit({ type: "feed", cowName: cowDef.name, bonus, x: cow.x, z: cow.z });
+    this.emit({
+      type: "feed",
+      cowName: cowDef.name,
+      isCalf: cowDef.generation >= 2 || cowDef.scale < 0.9,
+      bonus,
+      x: cow.x,
+      z: cow.z,
+    });
     return true;
   }
 

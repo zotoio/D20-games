@@ -117,17 +117,32 @@ describe("Zod-validated save storage & optional asset manifest", () => {
     expect(loadSave(storage)).toEqual({ bestFairValue: 0, bestScore: 0, muted: false, reducedMotion: false });
   });
 
-  it("validates optional zoto asset manifests strictly and falls back on malformed input", () => {
+  it("validates optional zoto asset manifests strictly (with expressive cow moos, zero human voices) and falls back on malformed input", () => {
     const valid = parseOptionalAssetManifest({
       version: 1,
-      models: { cowAdult: "../assets/models/highland-cow-adult.glb" },
+      models: { highlandCow: "../assets/models/highland-cow.glb" },
       textures: { woolFeltAlbedo: "../assets/textures/wool-felt-albedo.webp" },
-      voices: { brushQuip: "../assets/audio/voices/brush-quip.ogg" },
+      moos: {
+        happy: "../assets/audio/moos/moo_happy.ogg",
+        grumpy: "../assets/audio/moos/moo_grumpy.ogg",
+        charge: "../assets/audio/moos/moo_charge.ogg",
+        calf: "../assets/audio/moos/moo_calf.ogg",
+      },
       introVideo: "../media/intro.mp4",
     });
-    expect(valid.models.cowAdult).toBe("../assets/models/highland-cow-adult.glb");
-    expect(valid.voices.brushQuip).toBe("../assets/audio/voices/brush-quip.ogg");
+    expect(valid.models.highlandCow).toBe("../assets/models/highland-cow.glb");
+    expect(valid.moos.happy).toBe("../assets/audio/moos/moo_happy.ogg");
+    expect(valid.moos.grumpy).toBe("../assets/audio/moos/moo_grumpy.ogg");
+    expect(valid.moos.charge).toBe("../assets/audio/moos/moo_charge.ogg");
+    expect(valid.moos.calf).toBe("../assets/audio/moos/moo_calf.ogg");
     expect(valid.introVideo).toBe("../media/intro.mp4");
+    expect("voices" in valid).toBe(false);
+
+    // Legacy manifest with empty "voices": {} parses cleanly without falling back to defaults or retaining voices
+    const legacy = parseOptionalAssetManifest({ version: 1, models: {}, textures: {}, voices: {} });
+    expect(legacy.models).toEqual({});
+    expect(legacy.moos).toEqual({});
+    expect("voices" in legacy).toBe(false);
 
     const invalid = parseOptionalAssetManifest({ version: 0, unknownField: true });
     expect(invalid).toEqual(DEFAULT_OPTIONAL_ASSETS);

@@ -6,14 +6,22 @@ export type SimEvent =
   | {
       readonly type: "brush";
       readonly cowName: string;
+      readonly isCalf: boolean;
       readonly groomed: number;
       readonly value: number;
       readonly x: number;
       readonly z: number;
       readonly coatHex: number;
     }
-  | { readonly type: "snort"; readonly cowName: string; readonly x: number; readonly z: number }
-  | { readonly type: "feed"; readonly cowName: string; readonly bonus: number; readonly x: number; readonly z: number }
+  | { readonly type: "snort"; readonly cowName: string; readonly isCalf: boolean; readonly x: number; readonly z: number }
+  | {
+      readonly type: "feed";
+      readonly cowName: string;
+      readonly isCalf: boolean;
+      readonly bonus: number;
+      readonly x: number;
+      readonly z: number;
+    }
   | { readonly type: "pickupFood" }
   | { readonly type: "pickupSeed" }
   | { readonly type: "plant"; readonly restored: number; readonly goal: number; readonly x: number; readonly z: number }

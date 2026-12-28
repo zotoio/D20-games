@@ -5,8 +5,9 @@ import { z } from "zod";
  * - Rigged/animated diorama hero GLBs produced on `zoto` via ComfyUI (+ LoRA) -> TRELLIS.2 ->
  *   Blender 5.2.1 -> SkinTokens (`highland-cow.glb`, `farmer.glb`, `robo-mower.glb`, `seagull.glb`,
  *   `coastal-hut.glb`, `farmer-brush.glb`), with `Cow_Fringe_Brushable` bone/node support
- * - ComfyUI matte wool-felt/wood/tin PBR maps, Qwen3-TTS deadpan voice quips, and intro MP4
- * - Strictly NO Stable Audio 3 sounds (`@demos/audio` + Tone.js owns all music & foley)
+ * - ComfyUI matte wool-felt/wood/tin PBR maps, expressive Highland cow moo samples (`moo_*.ogg`), and intro MP4
+ * - Strictly ZERO human spoken voice / TTS dialogue and ZERO Stable Audio 3 sounds
+ *   (`@demos/audio` + Tone.js owns all adaptive music, tactile foley, and procedural formant-filtered cow moos)
  *
  * Every slot gracefully falls back to tactile procedural wool-felt meshes & `@demos/audio`
  * when the optional file is absent, keeping the build 100% self-contained with zero 404s.
@@ -42,33 +43,26 @@ export const OptionalAssetManifestSchema = z
       })
       .strict()
       .default({}),
-    voices: z
+    moos: z
       .object({
-        introWelcome: z.string().min(1).optional(),
-        brushQuip: z.string().min(1).optional(),
-        mowerBonk: z.string().min(1).optional(),
-        barnacleLure: z.string().min(1).optional(),
-        finalWave: z.string().min(1).optional(),
-        gateOpen: z.string().min(1).optional(),
-        winFanfare: z.string().min(1).optional(),
+        happy: z.string().min(1).optional(),
+        grumpy: z.string().min(1).optional(),
+        charge: z.string().min(1).optional(),
+        calf: z.string().min(1).optional(),
       })
       .strict()
       .default({}),
+    /** Legacy empty object tolerated for backward compatibility with older manifests; always stripped (no human voice). */
+    voices: z.record(z.string(), z.string()).optional(),
     introVideo: z.string().min(1).optional(),
   })
-  .strict();
+  .strict()
+  .transform(({ voices: _ignoredVoices, ...rest }) => rest);
 
 export type OptionalAssetManifest = z.infer<typeof OptionalAssetManifestSchema>;
 export type DioramaModelSlot = keyof OptionalAssetManifest["models"];
 export type DioramaClipName = "idle" | "walk" | "charge" | "brush" | "flap";
-export type VoiceLineKey =
-  | "introWelcome"
-  | "brushQuip"
-  | "mowerBonk"
-  | "barnacleLure"
-  | "finalWave"
-  | "gateOpen"
-  | "winFanfare";
+export type MooKind = "happy" | "grumpy" | "charge" | "calf";
 
 /** Default relative URLs checked under `public/` (relative to `play/index.html` or root). */
 export const DEFAULT_OPTIONAL_ASSETS: OptionalAssetManifest = {
@@ -87,14 +81,11 @@ export const DEFAULT_OPTIONAL_ASSETS: OptionalAssetManifest = {
     driftwoodAlbedo: "../assets/textures/driftwood-albedo.webp",
     galvanizedTinAlbedo: "../assets/textures/galvanized-tin-albedo.webp",
   },
-  voices: {
-    introWelcome: "../assets/audio/voices/intro-welcome.ogg",
-    brushQuip: "../assets/audio/voices/brush-quip.ogg",
-    mowerBonk: "../assets/audio/voices/mower-bonk.ogg",
-    barnacleLure: "../assets/audio/voices/barnacle-lure.ogg",
-    finalWave: "../assets/audio/voices/final-wave.ogg",
-    gateOpen: "../assets/audio/voices/gate-open.ogg",
-    winFanfare: "../assets/audio/voices/win-fanfare.ogg",
+  moos: {
+    happy: "../assets/audio/moos/moo_happy.ogg",
+    grumpy: "../assets/audio/moos/moo_grumpy.ogg",
+    charge: "../assets/audio/moos/moo_charge.ogg",
+    calf: "../assets/audio/moos/moo_calf.ogg",
   },
   introVideo: "../media/intro.mp4",
 };

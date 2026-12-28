@@ -156,6 +156,44 @@ export interface SceneAudioHints {
   readonly orbits?: readonly OrbitAudioBody[];
 }
 
+export const REACTIVITY_WAVEFORM_LEN = 32;
+
+/** Zero-allocation per-frame audio reactivity snapshot driving the 60 fps WebGL & charcoal ink renderer. */
+export interface AudioReactivityFrame {
+  readonly bass: number; // 0..1 sub-drone, foghorn, tide heave
+  readonly mid: number; // 0..1 felt piano, reeds, vocal warmth
+  readonly high: number; // 0..1 rain shimmer, chimes, salt spray
+  readonly rms: number; // 0..1 overall loudness envelope
+  readonly transient: number; // 0..1 sudden attack/chime/click pulse
+  readonly breath: number; // 0..1 gentle coastal breathing curve
+  readonly live: boolean; // true when sampled from a live WebAudio AnalyserNode
+  readonly waveform: Float32Array; // fixed 32-sample (-1..1) tide-ink waveform thread
+}
+
+export interface MutableAudioReactivityFrame {
+  bass: number;
+  mid: number;
+  high: number;
+  rms: number;
+  transient: number;
+  breath: number;
+  live: boolean;
+  readonly waveform: Float32Array;
+}
+
+export function createAudioReactivityFrame(): MutableAudioReactivityFrame {
+  return {
+    bass: 0.14,
+    mid: 0.12,
+    high: 0.08,
+    rms: 0.12,
+    transient: 0,
+    breath: 0.5,
+    live: false,
+    waveform: new Float32Array(REACTIVITY_WAVEFORM_LEN),
+  };
+}
+
 export interface SceneSnapshot {
   readonly id: MechanicId;
   readonly progress: number; // 0..1

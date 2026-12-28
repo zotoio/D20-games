@@ -1,12 +1,24 @@
 import { clamp } from "@demos/core";
 import { AUDIO_DEFAULTS, EMOTIONAL_STATES, type EmotionalState, type MechanicId } from "../content/index.ts";
-import type { NarrativeState, OrbitAudioBody, SceneSnapshot } from "../world/index.ts";
+import {
+  type AudioReactivityFrame,
+  type MutableAudioReactivityFrame,
+  type NarrativeState,
+  type OrbitAudioBody,
+  REACTIVITY_WAVEFORM_LEN,
+  type SceneSnapshot,
+  createAudioReactivityFrame,
+} from "../world/index.ts";
+
+export type { AudioReactivityFrame, MutableAudioReactivityFrame };
+export { REACTIVITY_WAVEFORM_LEN, createAudioReactivityFrame };
 
 export interface PointerAudioTelemetry {
   readonly x: number;
   readonly y: number;
   readonly velocity: number; // smoothed 0..1
   readonly down: boolean;
+  readonly tension?: number; // damped spring drag tension 0..1
 }
 
 export const IDLE_POINTER_TELEMETRY: PointerAudioTelemetry = {
@@ -14,6 +26,7 @@ export const IDLE_POINTER_TELEMETRY: PointerAudioTelemetry = {
   y: 0.5,
   velocity: 0,
   down: false,
+  tension: 0,
 };
 
 export type StemWeights = Record<EmotionalState, number>;
@@ -198,6 +211,7 @@ export function extractAudioSceneContext(
       y: clamp(pointer.y, 0, 1),
       velocity: clamp(pointer.velocity, 0, 1),
       down: pointer.down,
+      tension: clamp(pointer.tension ?? 0, 0, 1),
     },
   };
 }
@@ -210,6 +224,7 @@ export function computeStemTargets(
 ): StemMixPlan {
   const intensity = clamp(ambientIntensity, 0, 1);
   const vel = clamp(ctx.pointer.velocity, 0, 1);
+  const tension = clamp(ctx.pointer.tension ?? 0, 0, 1);
   const rewindFactor = clamp(ctx.rewindCount / 4, 0, 1);
 
   const stemGains: StemWeights = {
@@ -248,14 +263,14 @@ export function computeStemTargets(
     0.88,
   );
 
-  // Tape wow & flutter intensify in Drifting/Dissociated and escalate dramatically with Borrowed Hours rewinds
+  // Tape wow & flutter intensify in Drifting/Dissociated, on Borrowed Hours rewinds, and gently under analogue drag tension
   const tapeWowDepth = clamp(
-    0.0014 + weights.dissociated * 0.0038 + rewindFactor * 0.0065 + vel * 0.0012,
+    0.0014 + weights.dissociated * 0.0038 + rewindFactor * 0.0065 + vel * 0.0012 + tension * 0.0024,
     0.0008,
     0.015,
   );
   const tapeFlutterDepth = clamp(
-    0.00035 + weights.dissociated * 0.0008 + rewindFactor * 0.0018,
+    0.00035 + weights.dissociated * 0.0008 + rewindFactor * 0.0018 + tension * 0.0006,
     0.0002,
     0.004,
   );
@@ -265,26 +280,31 @@ export function computeStemTargets(
     0.68,
   );
 
-  // Switchboard City ghostly filtered radio-static harmonics when lines are cross-patched
+  // Switchboard City ghostly filtered radio-static harmonics when lines are cross-patched (0 when ambientIntensity is 0)
   const isSwitchboard = ctx.sceneId === "switchboard_city";
   const radioStaticGain =
-    isSwitchboard && ctx.crossPatchedCount > 0
-      ? clamp((0.022 + (ctx.crossPatchedCount / 4) * 0.055 + vel * 0.024) * (0.35 + 0.65 * intensity), 0, 0.12)
+    isSwitchboard && ctx.crossPatchedCount > 0 && intensity > 0
+      ? clamp((0.022 + (ctx.crossPatchedCount / 4) * 0.055 + vel * 0.024) * intensity, 0, 0.12)
       : 0;
   const radioFilterHz = clamp(520 + ctx.pointer.x * 1680 + ctx.crossPatchedCount * 170 + vel * 480, 360, 3200);
 
-  // Echo Cartographer / Salt & Silence cave presence hum reacting to noise-well scarcity & movement
+  // Echo Cartographer / Salt & Silence cave presence hum reacting to noise-well scarcity & movement (0 when ambientIntensity is 0)
   const isEchoScene = ctx.sceneId === "echo_cartographer" || ctx.sceneId === "salt_and_silence";
-  const cavePresenceGain = isEchoScene
-    ? clamp((0.018 + ctx.voiceScarcity * 0.045 + vel * 0.022) * (0.35 + 0.65 * intensity), 0, 0.1)
-    : 0;
+  const cavePresenceGain =
+    isEchoScene && intensity > 0
+      ? clamp((0.018 + ctx.voiceScarcity * 0.045 + vel * 0.022) * intensity, 0, 0.1)
+      : 0;
 
   // Symmetry Thief pointer-reactive water mirror filter (sweeps around y = 0.5 mirror split)
   const mirrorProximity = 1 - Math.min(1, Math.abs(ctx.pointer.y - 0.5) * 2);
   const mirrorFilterHz = clamp(420 + mirrorProximity * 1450 + ctx.mirrorStolenCount * 180, 320, 2600);
 
-  // Global coastal air shimmer filter reacting smoothly to pointer velocity
-  const airShimmerHz = clamp(640 + vel * 1500 + weights.grounded * 320 + weights.dissociated * 420, 400, 3400);
+  // Global coastal air shimmer filter reacting smoothly to pointer velocity & analogue drag tension
+  const airShimmerHz = clamp(
+    640 + vel * 1500 + tension * 620 + weights.grounded * 320 + weights.dissociated * 420,
+    400,
+    3400,
+  );
 
   return {
     stemGains,
@@ -420,4 +440,136 @@ export function computeGroundedChimeBloom(truthsSpoken: number): ChimeBloomPlan 
     spreadSeconds: clamp(0.085 - Math.min(truthsSpoken, 10) * 0.003, 0.045, 0.09),
     gain: clamp(0.022 + Math.min(truthsSpoken, 12) * 0.0022, 0.02, 0.052),
   };
+}
+
+/**
+ * Gentle zero-allocation synthetic coastal breath curve used when muted or before
+ * WebAudio unlocks, keeping the illustrated canvas quietly alive.
+ */
+export function computeSyntheticReactivity(
+  timeSeconds: number,
+  emotion: EmotionalState,
+  foleyImpulse: number,
+  out: MutableAudioReactivityFrame,
+): AudioReactivityFrame {
+  const t = Math.max(0, timeSeconds);
+  const impulse = clamp(foleyImpulse, 0, 1);
+  const rate =
+    emotion === "overbooked" ? 0.62 : emotion === "unspoken_storm" ? 0.48 : emotion === "dissociated" ? 0.28 : 0.34;
+  const breath = 0.5 + 0.34 * Math.sin(t * rate * Math.PI * 0.5) + 0.12 * Math.sin(t * rate * 0.77 + 1.1);
+  const bassBase = emotion === "unspoken_storm" ? 0.24 : emotion === "grounded" ? 0.16 : 0.14;
+  const midBase = emotion === "grounded" ? 0.2 : emotion === "overbooked" ? 0.17 : 0.13;
+  const highBase = emotion === "unspoken_storm" ? 0.18 : 0.09;
+
+  out.breath = clamp(breath, 0, 1);
+  out.bass = clamp(bassBase + (out.breath - 0.5) * 0.16 + impulse * 0.18, 0, 1);
+  out.mid = clamp(midBase + Math.sin(t * 0.7 + 0.6) * 0.07 + impulse * 0.24, 0, 1);
+  out.high = clamp(highBase + (0.5 + 0.5 * Math.sin(t * 1.35 + 2.1)) * 0.06 + impulse * 0.36, 0, 1);
+  out.rms = clamp(out.bass * 0.42 + out.mid * 0.38 + out.high * 0.2, 0, 1);
+  out.transient = clamp(impulse, 0, 1);
+  out.live = false;
+
+  const wf = out.waveform;
+  const len = wf.length;
+  for (let i = 0; i < len; i++) {
+    const u = i / Math.max(1, len - 1);
+    const envelope = Math.sin(u * Math.PI);
+    const wave =
+      Math.sin(u * Math.PI * 3.0 + t * (1.2 + rate)) * (0.18 + out.bass * 0.35) +
+      Math.sin(u * Math.PI * 7.0 - t * 2.1) * (0.07 + out.mid * 0.22 + impulse * 0.3);
+    wf[i] = clamp(wave * envelope, -1, 1);
+  }
+  return out;
+}
+
+/**
+ * Normalizes live WebAudio AnalyserNode frequency & time-domain byte arrays into
+ * a zero-allocation 0..1 AudioReactivityFrame.
+ */
+export function analyzeAnalyserBins(
+  freqBins: Uint8Array,
+  timeBins: Uint8Array,
+  sampleRate: number,
+  timeSeconds: number,
+  dt: number,
+  foleyImpulse: number,
+  emotion: EmotionalState,
+  out: MutableAudioReactivityFrame,
+): AudioReactivityFrame {
+  const nFreq = freqBins.length;
+  const nTime = timeBins.length;
+  if (nFreq === 0 || nTime === 0 || sampleRate <= 0) {
+    return computeSyntheticReactivity(timeSeconds, emotion, foleyImpulse, out);
+  }
+
+  const fftSize = nFreq * 2;
+  const hzPerBin = sampleRate / fftSize;
+  const binFor = (hz: number) => clamp(Math.round(hz / Math.max(1, hzPerBin)), 0, nFreq - 1);
+
+  const b0 = Math.max(1, binFor(24));
+  const b1 = Math.max(b0 + 1, binFor(240));
+  const m1 = Math.max(b1 + 1, binFor(2200));
+  const h1 = Math.max(m1 + 1, Math.min(nFreq, binFor(10500) + 1));
+
+  const bandAvg = (start: number, end: number): number => {
+    const hi = Math.min(nFreq, Math.max(start + 1, end));
+    let sum = 0;
+    for (let i = start; i < hi; i++) sum += freqBins[i]!;
+    return sum / ((hi - start) * 255);
+  };
+
+  // Perceptual curve lifts quiet ambient soundscapes into a responsive 0..1 range without clipping.
+  const shape = (raw: number, gain: number) => clamp(Math.pow(Math.max(0, raw) * gain, 0.78), 0, 1);
+  const rawBass = shape(bandAvg(b0, b1), 2.15);
+  const rawMid = shape(bandAvg(b1, m1), 2.55);
+  const rawHigh = shape(bandAvg(m1, h1), 3.1);
+
+  let sumSq = 0;
+  for (let i = 0; i < nTime; i++) {
+    const s = (timeBins[i]! - 128) / 128;
+    sumSq += s * s;
+  }
+  const rawRms = clamp(Math.sqrt(sumSq / nTime) * 3.4, 0, 1);
+
+  const safeDt = clamp(dt, 0, 0.15);
+  const smooth = 1 - Math.exp(-safeDt * 14);
+  const prevRms = out.rms;
+  const prevHigh = out.high;
+
+  const impulse = clamp(foleyImpulse, 0, 1);
+  const nextBass = clamp(out.bass + (Math.max(rawBass, impulse * 0.22) - out.bass) * smooth, 0, 1);
+  const nextMid = clamp(out.mid + (Math.max(rawMid, impulse * 0.28) - out.mid) * smooth, 0, 1);
+  const nextHigh = clamp(out.high + (Math.max(rawHigh, impulse * 0.38) - out.high) * smooth, 0, 1);
+  const nextRms = clamp(out.rms + (Math.max(rawRms, impulse * 0.25) - out.rms) * smooth, 0, 1);
+
+  // Positive flux transient detection + smooth decay
+  const flux = Math.max(0, rawRms - prevRms) * 2.6 + Math.max(0, rawHigh - prevHigh) * 1.8;
+  const decayedTransient = out.transient * Math.exp(-safeDt * 7.5);
+  const nextTransient = clamp(Math.max(decayedTransient, flux, impulse), 0, 1);
+
+  const t = Math.max(0, timeSeconds);
+  const slowBreath = 0.5 + 0.32 * Math.sin(t * 0.52) + 0.1 * Math.sin(t * 0.31 + 1.2);
+  const nextBreath = clamp(slowBreath * 0.65 + nextRms * 0.35, 0, 1);
+
+  out.bass = nextBass;
+  out.mid = nextMid;
+  out.high = nextHigh;
+  out.rms = nextRms;
+  out.transient = nextTransient;
+  out.breath = nextBreath;
+  out.live = true;
+
+  // Downsample live time-domain buffer into fixed 32-point harbour tide-ink waveform
+  const wf = out.waveform;
+  const wfLen = wf.length;
+  const stride = nTime / wfLen;
+  for (let i = 0; i < wfLen; i++) {
+    const u = i / Math.max(1, wfLen - 1);
+    const sampleIdx = Math.min(nTime - 1, Math.floor(i * stride));
+    const liveSample = ((timeBins[sampleIdx]! - 128) / 128) * 2.6;
+    const tideRipple = Math.sin(u * Math.PI * 3.0 + t * 1.5) * (0.1 + nextBass * 0.22);
+    const edge = Math.sin(u * Math.PI);
+    wf[i] = clamp((liveSample * 0.78 + tideRipple * 0.45) * edge, -1, 1);
+  }
+  return out;
 }

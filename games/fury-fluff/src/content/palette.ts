@@ -1,7 +1,7 @@
-import { munsell } from "@demos/core";
+import { munsell, toHex } from "@demos/core";
 
 /** Semantic Munsell grey-box colours: floor, garden, reward, danger, and characters stay visually distinct. */
-const c = (notation: string): number => munsell(notation).int();
+const c = (notation: string): number => Number.parseInt(toHex(munsell(notation)).slice(1), 16);
 
 export const PALETTE = {
   skyBg: c("5BG 2.2/2"),

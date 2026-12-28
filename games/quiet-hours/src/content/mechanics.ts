@@ -18,6 +18,8 @@ export interface ChoiceEffect {
   readonly emotionAfter: EmotionalState;
 }
 
+export type GestureHint = "tap" | "hold" | "drag" | "trace" | "tune";
+
 export interface MechanicMeta {
   readonly number: number;
   readonly actId: ActId;
@@ -25,6 +27,8 @@ export interface MechanicMeta {
   readonly location: string;
   readonly emotion: EmotionalState;
   readonly npcId: NpcId;
+  readonly gestureHint: GestureHint;
+  readonly usesDigitKeys?: boolean;
   readonly effects: readonly ChoiceEffect[];
 }
 
@@ -36,6 +40,7 @@ export const MECHANICS = table<MechanicId, MechanicMeta>({
     location: "The Harbour Diner · 20:15",
     emotion: "overbooked",
     npcId: "tomas",
+    gestureHint: "tap",
     effects: [
       {
         id: "honest_gaps",
@@ -64,6 +69,7 @@ export const MECHANICS = table<MechanicId, MechanicMeta>({
     location: "Municipal Clerk's Office · 21:00",
     emotion: "overbooked",
     npcId: "tomas",
+    gestureHint: "tune",
     effects: [
       {
         id: "reunite_shift",
@@ -94,6 +100,7 @@ export const MECHANICS = table<MechanicId, MechanicMeta>({
     location: "Harbour Road, Stop 7 · 21:35",
     emotion: "overbooked",
     npcId: "hale",
+    gestureHint: "hold",
     effects: [
       {
         id: "honest_timetable",
@@ -122,6 +129,7 @@ export const MECHANICS = table<MechanicId, MechanicMeta>({
     location: "Saltmere Night Printworks · 22:10",
     emotion: "overbooked",
     npcId: "hector",
+    gestureHint: "tap",
     effects: [
       {
         id: "embrace_choir",
@@ -150,6 +158,8 @@ export const MECHANICS = table<MechanicId, MechanicMeta>({
     location: "Lower Salt Terrace · 22:40",
     emotion: "unspoken_storm",
     npcId: "nora",
+    gestureHint: "tap",
+    usesDigitKeys: true,
     effects: [
       {
         id: "sing_real_street",
@@ -178,6 +188,7 @@ export const MECHANICS = table<MechanicId, MechanicMeta>({
     location: "Upper Salt Terrace · 22:55",
     emotion: "unspoken_storm",
     npcId: "nora",
+    gestureHint: "tap",
     effects: [
       {
         id: "clear_the_squall",
@@ -207,6 +218,8 @@ export const MECHANICS = table<MechanicId, MechanicMeta>({
     location: "Nos. 14, 15 & 16 Salt Terrace · 23:10",
     emotion: "unspoken_storm",
     npcId: "nora",
+    gestureHint: "drag",
+    usesDigitKeys: true,
     effects: [
       {
         id: "restore_fourteen",
@@ -235,6 +248,7 @@ export const MECHANICS = table<MechanicId, MechanicMeta>({
     location: "Terrace Postbox · Postcode 4182",
     emotion: "unspoken_storm",
     npcId: "nora",
+    gestureHint: "tune",
     effects: [
       {
         id: "steady_postcode",
@@ -263,6 +277,7 @@ export const MECHANICS = table<MechanicId, MechanicMeta>({
     location: "Inside No. 14 · Fourth Step",
     emotion: "unspoken_storm",
     npcId: "nora",
+    gestureHint: "tap",
     effects: [
       {
         id: "let_nora_notice",
@@ -293,6 +308,7 @@ export const MECHANICS = table<MechanicId, MechanicMeta>({
     location: "Saltmere Coastal Exchange · 23:30",
     emotion: "dissociated",
     npcId: "elinor",
+    gestureHint: "drag",
     effects: [
       {
         id: "honest_patch",
@@ -321,6 +337,7 @@ export const MECHANICS = table<MechanicId, MechanicMeta>({
     location: "Harbour Alley & Closed Windows · 23:50",
     emotion: "dissociated",
     npcId: "elinor",
+    gestureHint: "drag",
     effects: [
       {
         id: "enter_kitchen_seen",
@@ -350,6 +367,7 @@ export const MECHANICS = table<MechanicId, MechanicMeta>({
     location: "Municipal Archive Basement · 00:10",
     emotion: "dissociated",
     npcId: "elinor",
+    gestureHint: "trace",
     effects: [
       {
         id: "draw_to_study",
@@ -379,6 +397,8 @@ export const MECHANICS = table<MechanicId, MechanicMeta>({
     location: "Inner Basin Mirror Wall · 00:30",
     emotion: "unspoken_storm",
     npcId: "calum",
+    gestureHint: "tap",
+    usesDigitKeys: true,
     effects: [
       {
         id: "accept_flawed_reflection",
@@ -408,6 +428,7 @@ export const MECHANICS = table<MechanicId, MechanicMeta>({
     location: "Outer Salt Flats · 00:50",
     emotion: "unspoken_storm",
     npcId: "calum",
+    gestureHint: "hold",
     effects: [
       {
         id: "measured_voice",
@@ -436,6 +457,7 @@ export const MECHANICS = table<MechanicId, MechanicMeta>({
     location: "Saltmere Head Sea-Caves · 01:15",
     emotion: "unspoken_storm",
     npcId: "calum",
+    gestureHint: "tap",
     effects: [
       {
         id: "map_every_cairn",
@@ -464,6 +486,7 @@ export const MECHANICS = table<MechanicId, MechanicMeta>({
     location: "Calum's Counting Shed · 01:35",
     emotion: "unspoken_storm",
     npcId: "calum",
+    gestureHint: "tune",
     effects: [
       {
         id: "settle_the_ledger",
@@ -492,6 +515,7 @@ export const MECHANICS = table<MechanicId, MechanicMeta>({
     location: "Saltmere Head Lantern · 02:00",
     emotion: "dissociated",
     npcId: "calum",
+    gestureHint: "drag",
     effects: [
       {
         id: "bring_one_home",
@@ -520,6 +544,8 @@ export const MECHANICS = table<MechanicId, MechanicMeta>({
     location: "No. 14 Kitchen Table · 02:30",
     emotion: "unspoken_storm",
     npcId: "nora",
+    gestureHint: "tap",
+    usesDigitKeys: true,
     effects: [
       {
         id: "stay_in_present_talk",
@@ -558,6 +584,8 @@ export const MECHANICS = table<MechanicId, MechanicMeta>({
     location: "No. 14 Rooftop · Dawn",
     emotion: "grounded",
     npcId: "nora",
+    gestureHint: "drag",
+    usesDigitKeys: true,
     effects: [
       {
         id: "harvest_constellation",

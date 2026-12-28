@@ -1,0 +1,190 @@
+import { QuietHoursAudio } from "../audio/index.ts";
+import { type EmotionalState, type MechanicId, SIM_DT } from "../content/index.ts";
+import { QuietHoursEngine } from "../game/index.ts";
+import { QuietHoursRenderer } from "../render/index.ts";
+import { QuietHoursUi } from "../ui/index.ts";
+
+export class QuietHoursApp {
+  readonly engine: QuietHoursEngine;
+  readonly audio: QuietHoursAudio;
+  renderer: QuietHoursRenderer;
+  readonly ui: QuietHoursUi;
+
+  private readonly glCanvas: HTMLCanvasElement;
+  private readonly inkCanvas: HTMLCanvasElement;
+  private rafId = 0;
+  private lastTs = 0;
+  private manualClock = false;
+  private pointerDown = false;
+  private disposed = false;
+
+  private readonly handleResizeBound: () => void;
+  private readonly handleKeyDownBound: (ev: KeyboardEvent) => void;
+  private readonly handleKeyUpBound: (ev: KeyboardEvent) => void;
+  private readonly handlePointerDownBound: (ev: PointerEvent) => void;
+  private readonly handlePointerMoveBound: (ev: PointerEvent) => void;
+  private readonly handlePointerUpBound: () => void;
+
+  constructor(glCanvas: HTMLCanvasElement, inkCanvas: HTMLCanvasElement, uiRoot: HTMLElement) {
+    this.glCanvas = glCanvas;
+    this.inkCanvas = inkCanvas;
+
+    const prefersReduced =
+      typeof window !== "undefined" && typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        : false;
+
+    this.engine = new QuietHoursEngine(prefersReduced);
+    this.audio = new QuietHoursAudio();
+    this.audio.applySettings(this.engine.settings);
+    this.renderer = new QuietHoursRenderer(glCanvas, inkCanvas);
+    this.ui = new QuietHoursUi(uiRoot, this.engine, () => this.unlockAudio());
+
+    this.engine.bus.on("foley", (cue) => this.audio.playFoley(cue));
+    this.engine.bus.on("emotion", (emo) => this.audio.setEmotion(emo));
+    this.engine.bus.on("change", () => {
+      this.audio.applySettings(this.engine.settings);
+      const snap = this.engine.snapshot();
+      this.ui.sync(snap, true);
+    });
+
+    this.handleResizeBound = () => this.resize();
+    this.handleKeyDownBound = (ev) => {
+      this.unlockAudio();
+      if (this.engine.onKeyDown(ev.code)) {
+        ev.preventDefault();
+      }
+    };
+    this.handleKeyUpBound = (ev) => this.engine.onKeyUp(ev.code);
+    this.handlePointerDownBound = (ev) => {
+      this.unlockAudio();
+      this.pointerDown = true;
+      const [nx, ny] = this.renderer.clientToNormalized(ev.clientX, ev.clientY);
+      this.engine.setPointer(nx, ny, true, true);
+    };
+    this.handlePointerMoveBound = (ev) => {
+      const [nx, ny] = this.renderer.clientToNormalized(ev.clientX, ev.clientY);
+      this.engine.setPointer(nx, ny, this.pointerDown, false);
+    };
+    this.handlePointerUpBound = () => {
+      this.pointerDown = false;
+      this.engine.setPointer(0.5, 0.5, false, false);
+    };
+
+    window.addEventListener("resize", this.handleResizeBound);
+    window.addEventListener("keydown", this.handleKeyDownBound);
+    window.addEventListener("keyup", this.handleKeyUpBound);
+    this.inkCanvas.addEventListener("pointerdown", this.handlePointerDownBound);
+    window.addEventListener("pointermove", this.handlePointerMoveBound);
+    window.addEventListener("pointerup", this.handlePointerUpBound);
+
+    this.resize();
+    const snap = this.engine.snapshot();
+    this.renderFrame(SIM_DT, snap);
+    this.ui.sync(snap, true);
+    this.startLoop();
+  }
+
+  private unlockAudio(): void {
+    this.audio.unlock();
+    this.audio.applySettings(this.engine.settings);
+    this.audio.setEmotion(this.engine.snapshot().liveEmotion);
+  }
+
+  resize(): void {
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    this.renderer.resize(w, h, window.devicePixelRatio || 1, this.engine.settings.graphicsQuality);
+    if (!this.disposed) {
+      this.renderFrame(0, this.engine.snapshot());
+    }
+  }
+
+  setManual(on: boolean): void {
+    this.manualClock = on;
+    if (on && this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    } else if (!on && !this.rafId && !this.disposed) {
+      this.lastTs = performance.now();
+      this.startLoop();
+    }
+  }
+
+  /** Steps deterministic fixed simulation ticks for QA or frame captures. */
+  stepSeconds(seconds: number, draw = true): void {
+    const steps = Math.max(1, Math.round(seconds / SIM_DT));
+    let snap = this.engine.snapshot();
+    for (let i = 0; i < steps; i++) {
+      snap = this.engine.stepFixed(SIM_DT);
+      this.audio.step(SIM_DT);
+    }
+    if (draw) {
+      this.renderFrame(Math.min(seconds, 0.5), snap);
+      this.ui.sync(snap);
+    }
+  }
+
+  /** Recreates the WebGL renderer cleanly after disposing GPU resources (for leak verification). */
+  recreateRenderer(): void {
+    this.renderer.dispose();
+    this.renderer = new QuietHoursRenderer(this.glCanvas, this.inkCanvas);
+    this.resize();
+    const snap = this.engine.snapshot();
+    this.renderFrame(SIM_DT, snap);
+  }
+
+  setSceneAndSnapEmotion(id: MechanicId, emotion?: EmotionalState): void {
+    this.engine.jumpToScene(id);
+    if (emotion) {
+      this.renderer.setTargetEmotion(emotion, true);
+    } else {
+      this.renderer.setTargetEmotion(this.engine.snapshot().liveEmotion, true);
+    }
+    const snap = this.engine.snapshot();
+    this.renderFrame(SIM_DT, snap);
+    this.ui.sync(snap, true);
+  }
+
+  private renderFrame(dt: number, snap: ReturnType<QuietHoursEngine["snapshot"]>): void {
+    const atm = this.renderer.render(dt, snap, this.engine.settings);
+    const rootStyle = document.documentElement.style;
+    rootStyle.setProperty("--qh-paper", atm.paperHex);
+    rootStyle.setProperty("--qh-ink", atm.inkHex);
+    rootStyle.setProperty("--qh-muted", atm.inkMutedHex);
+    rootStyle.setProperty("--qh-accent", atm.accentHex);
+    rootStyle.setProperty("--qh-wash", atm.washPrimaryRgba(0.18));
+  }
+
+  private startLoop(): void {
+    this.lastTs = performance.now();
+    const tick = (now: number) => {
+      if (this.disposed || this.manualClock) return;
+      const frameDt = Math.min(0.1, Math.max(0, (now - this.lastTs) / 1000));
+      this.lastTs = now;
+      let snap = this.engine.snapshot();
+      this.engine.loop.advance(frameDt, (dt) => {
+        snap = this.engine.stepFixed(dt);
+        this.audio.step(dt);
+      });
+      this.renderFrame(frameDt, snap);
+      this.ui.sync(snap);
+      this.rafId = requestAnimationFrame(tick);
+    };
+    this.rafId = requestAnimationFrame(tick);
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    if (this.rafId) cancelAnimationFrame(this.rafId);
+    window.removeEventListener("resize", this.handleResizeBound);
+    window.removeEventListener("keydown", this.handleKeyDownBound);
+    window.removeEventListener("keyup", this.handleKeyUpBound);
+    this.inkCanvas.removeEventListener("pointerdown", this.handlePointerDownBound);
+    window.removeEventListener("pointermove", this.handlePointerMoveBound);
+    window.removeEventListener("pointerup", this.handlePointerUpBound);
+    this.renderer.dispose();
+    this.audio.dispose();
+  }
+}

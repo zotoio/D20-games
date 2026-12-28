@@ -1,0 +1,90 @@
+{
+  "slug": "quiet-hours",
+  "title": "Quiet Hours",
+  "tagline": "A low-key charcoal and watercolour branching narrative set in Saltmere, where unspoken coping mechanisms become the literal physics of the streets.",
+  "summary": "Play as Mara, a late-shift municipal clerk returning home to the foggy coastal town of Saltmere to settle quiet debts, mend or release fractured relationships, and confront burnout, dissociation, unspoken family grief, and recovery. Across five interconnected acts and nineteen tactile surreal mechanics — from reservation floors and split-shift selves to analog switchboards, charcoal-drawn rooms, echo caves, tide ledgers, NPC-remembered time rewinds, and an orbital rooftop garden — every choice persists in narrative memory and reshapes the Munsell watercolour atmosphere, procedural WebAudio score, and four distinct endings.",
+  "genre": "Branching Surreal Narrative",
+  "status": "playable",
+  "released": "2026-12-28",
+  "order": 5,
+  "accent": "5PB 4.5/5",
+  "accentSecondary": "5GY 5.8/4.5",
+  "multiplayer": false,
+  "studioVersion": "D20 v1.2.0",
+  "highlights": [
+    "5 Acts & 19 Tactile Surreal Mechanics",
+    "4 Distinct Branching Endings",
+    "Emotional-State Munsell Ink & Gouache Renderer",
+    "Adaptive Procedural WebAudio Score & Foley",
+    "NPCs Remember Borrowed Hours Rewinds",
+    "Branching Memory Journal & Chapter Map",
+    "Dyslexia-Friendly, High-Contrast & Reduced-Motion Modes"
+  ],
+  "controls": [
+    { "keys": "Click / Drag", "action": "Interact directly with the scene (floors, boards, patch cords, charcoal ground, lighthouse beam, orbits)" },
+    { "keys": "WASD / Arrows", "action": "Move Mara, drift on wind currents, walk charcoal paths, sweep lighthouse, or shift selection" },
+    { "keys": "Space / Enter", "action": "Primary mechanic verb (shout echo, tap beat, toggle lyric, rewind hour, place orbit body)" },
+    { "keys": "1–4", "action": "Select dialogue choices or scene stance actions" },
+    { "keys": "J / C", "action": "Toggle Branching Memory Journal / Chapter & Act Map" },
+    { "keys": "M / H", "action": "Mute procedural audio / toggle High-Contrast Ink mode" },
+    { "keys": "Esc", "action": "Open settings, accessibility, and save controls" }
+  ],
+  "starterPrompts": [
+    {
+      "id": "quiet-hours-coastal-narrative",
+      "title": "Atmospheric mental-health narrative",
+      "target": "Branching narrative · browser",
+      "prompt": "/D20-inception\n\nI want a deeply grounded, non-preachy mental health narrative game woven together with a branching storyline and surreal tactile mechanics. Mood: low-key charcoal ink, cotton paper, and Munsell watercolour washes that shift with the protagonist's emotional state. Goal: guide a late-shift clerk home through a foggy coastal town across five acts and multiple distinct endings where every mechanic expresses a lived coping pattern."
+    }
+  ],
+  "prompts": [
+    {
+      "label": "Initial prompt",
+      "date": "2026-12-28",
+      "model": "Open Game Studio (zotoio/D20 v1.2.0)",
+      "kind": "verbatim",
+      "text": "Another game. Combine all of this into a mental health related game woven together with a branching storyline. Distinct low-key visual style adapting to gameplay. Deep story."
+    }
+  ],
+  "videos": [],
+  "screenshots": [
+    {
+      "src": "artifacts/media/act1-booked-floor.png",
+      "alt": "The Harbour Diner reservation floorplan in Act I Overbooked mode",
+      "caption": "Act I · Booked Floor — overbooked booths keep the diner linoleum suspended over sea-air."
+    },
+    {
+      "src": "artifacts/media/act2-switchboard-city.png",
+      "alt": "Saltmere Coastal Exchange braided patch cords in Dissociated teal-slate fog",
+      "caption": "Act III · Switchboard City — cross-wiring Elinor's board turns Baker's Row into a quiet clinic outside the glass."
+    },
+    {
+      "src": "artifacts/media/act3-unreliable-lighthouse.png",
+      "alt": "Saltmere Head Lighthouse volumetric Fresnel beam holding the mail ferry solid",
+      "caption": "Act IV · The Unreliable Lighthouse — vessels remain solid only under Mara's sweeping lantern beam."
+    },
+    {
+      "src": "artifacts/media/act4-echo-cartographer.png",
+      "alt": "Saltmere Head Sea-Caves with glowing echo-contour rings and cairns",
+      "caption": "Act IV · Echo Cartographer — shouted echo rings reveal drowned cairns while drawing blind hunters."
+    },
+    {
+      "src": "artifacts/media/act5-borrowed-hours.png",
+      "alt": "No. 14 kitchen table in Borrowed Hours with Mara's pocket watch rewound and Nora reacting",
+      "caption": "Act V · Borrowed Hours — rewinding fifteen minutes at the kitchen table triggers Nora's sharp déjà vu."
+    },
+    {
+      "src": "artifacts/media/ending-shared-harbour.png",
+      "alt": "The Shared Harbour ending sheet rendered on warm sunlit archival parchment",
+      "caption": "Ending I of IV · The Shared Harbour — warm grounded sage and ochre morning with persistent ledger summary."
+    }
+  ],
+  "photosensitivityNote": "Calm low-key charcoal and cotton-paper palette with zero strobing or flashing effects. Includes Reduced Motion, High-Contrast Ink, and Dyslexia-Friendly Typography toggles.",
+  "showcaseStory": "Quiet Hours pairs a custom 60 fps WebGL cotton-paper & Munsell gouache shader with a hand-drawn charcoal ink renderer, deterministic fixed-step simulations for all 19 mechanics, strict Zod save/resume persistence, and a zero-dependency procedural WebAudio soundtrack (zero TTS, zero Stable Audio).",
+  "showcaseToolIds": [
+    "d20-plugin",
+    "claude-code-game-studios",
+    "seeconever-game-studio",
+    "playwright"
+  ]
+}

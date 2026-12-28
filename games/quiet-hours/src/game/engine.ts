@@ -1,0 +1,205 @@
+import { Emitter, FixedLoop } from "@demos/core";
+import { DEFAULT_SEED, type EmotionalState, type MechanicId } from "../content/index.ts";
+import {
+  type FoleyCue,
+  type GameSettings,
+  type NarrativeState,
+  QuietHoursSession,
+  type SceneInput,
+  type SceneSnapshot,
+  emptyInput,
+} from "../world/index.ts";
+import { clearSavedState, loadSavedState, loadSettings, persistSettings, persistState } from "./storage.ts";
+
+export type PageId = "title" | "play" | "ending";
+export type ModalId = "none" | "journal" | "chapters" | "settings";
+
+export interface EngineEvents {
+  foley: FoleyCue;
+  emotion: EmotionalState;
+  change: undefined;
+}
+
+export class QuietHoursEngine {
+  readonly bus = new Emitter<EngineEvents>();
+  readonly loop = new FixedLoop();
+  readonly session: QuietHoursSession;
+  settings: GameSettings;
+  page: PageId = "title";
+  modal: ModalId = "none";
+  hasSave = false;
+  simTime = 0;
+
+  private heldKeys = new Set<string>();
+  private queuedInput: SceneInput = emptyInput();
+  private lastEmotion: EmotionalState = "overbooked";
+
+  constructor(prefersReducedMotion = false) {
+    this.settings = loadSettings(prefersReducedMotion);
+    const saved = loadSavedState();
+    this.hasSave = saved !== null;
+    this.session = new QuietHoursSession(saved ?? undefined);
+    this.lastEmotion = this.session.state.emotionalState;
+  }
+
+  get state(): NarrativeState {
+    return this.session.state;
+  }
+
+  snapshot(): SceneSnapshot {
+    return this.session.snapshot();
+  }
+
+  startNewJourney(seed = DEFAULT_SEED): void {
+    this.session.reset(seed);
+    this.page = "play";
+    this.modal = "none";
+    this.hasSave = true;
+    persistState(this.session.state);
+    this.bus.emit("change", undefined);
+  }
+
+  resumeJourney(): void {
+    this.page = this.session.state.activeEnding ? "ending" : "play";
+    this.modal = "none";
+    this.bus.emit("change", undefined);
+  }
+
+  openModal(modal: ModalId): void {
+    this.modal = this.modal === modal ? "none" : modal;
+    this.bus.emit("change", undefined);
+  }
+
+  updateSettings(patch: Partial<GameSettings>): void {
+    this.settings = { ...this.settings, ...patch };
+    persistSettings(this.settings);
+    this.bus.emit("change", undefined);
+  }
+
+  wipeSave(): void {
+    clearSavedState();
+    this.session.reset(DEFAULT_SEED);
+    this.hasSave = false;
+    this.page = "title";
+    this.modal = "none";
+    this.bus.emit("change", undefined);
+  }
+
+  jumpToScene(id: MechanicId): void {
+    this.session.jumpToScene(id);
+    this.page = "play";
+    this.modal = "none";
+    this.hasSave = true;
+    persistState(this.session.state);
+    this.bus.emit("emotion", this.session.state.emotionalState);
+    this.bus.emit("change", undefined);
+  }
+
+  invokeSceneAction(actionId: string): void {
+    this.session.invokeAction(actionId, (cue) => this.bus.emit("foley", cue));
+    persistState(this.session.state);
+    this.bus.emit("change", undefined);
+  }
+
+  commitChoice(choiceId: string): void {
+    const next = this.session.commitChoice(choiceId);
+    this.hasSave = true;
+    persistState(next);
+    if (next.activeEnding) {
+      this.page = "ending";
+    }
+    this.bus.emit("emotion", next.emotionalState);
+    this.bus.emit("foley", "bloom");
+    this.bus.emit("change", undefined);
+  }
+
+  setPointer(nx: number, ny: number, down: boolean, clicked = false): void {
+    this.queuedInput.pointerX = nx;
+    this.queuedInput.pointerY = ny;
+    this.queuedInput.pointerDown = down;
+    if (clicked) {
+      this.queuedInput.clicked = true;
+      this.queuedInput.clickX = nx;
+      this.queuedInput.clickY = ny;
+    }
+  }
+
+  onKeyDown(code: string): boolean {
+    this.heldKeys.add(code);
+    if (code === "Escape") {
+      if (this.modal !== "none") this.openModal("none");
+      else this.openModal("settings");
+      return true;
+    }
+    if (code === "KeyM") {
+      this.updateSettings({ muted: !this.settings.muted });
+      return true;
+    }
+    if (code === "KeyH") {
+      this.updateSettings({ highContrastInk: !this.settings.highContrastInk });
+      return true;
+    }
+    if (code === "KeyJ" && this.page !== "title") {
+      this.openModal("journal");
+      return true;
+    }
+    if (code === "KeyC" && this.page !== "title") {
+      this.openModal("chapters");
+      return true;
+    }
+    if (this.page !== "play" || this.modal !== "none") return false;
+
+    if (code === "Space" || code === "Enter") {
+      this.queuedInput.primaryPressed = true;
+      return true;
+    }
+    if (code === "Tab" || code === "KeyQ" || code === "KeyE") {
+      this.queuedInput.secondaryPressed = true;
+      return true;
+    }
+    if (code === "KeyA") this.queuedInput.lanePressed = 0;
+    if (code === "KeyS") this.queuedInput.lanePressed = 1;
+    if (code === "KeyD") this.queuedInput.lanePressed = 2;
+    if (code === "KeyF") this.queuedInput.lanePressed = 3;
+    if (code === "Digit1") this.queuedInput.digitPressed = 1;
+    if (code === "Digit2") this.queuedInput.digitPressed = 2;
+    if (code === "Digit3") this.queuedInput.digitPressed = 3;
+    if (code === "Digit4") this.queuedInput.digitPressed = 4;
+    return false;
+  }
+
+  onKeyUp(code: string): void {
+    this.heldKeys.delete(code);
+  }
+
+  stepFixed(dt: number): SceneSnapshot {
+    this.simTime += dt;
+    const moveX =
+      (this.heldKeys.has("ArrowRight") || this.heldKeys.has("KeyD") ? 1 : 0) -
+      (this.heldKeys.has("ArrowLeft") || this.heldKeys.has("KeyA") ? 1 : 0);
+    const moveY =
+      (this.heldKeys.has("ArrowDown") || this.heldKeys.has("KeyS") ? 1 : 0) -
+      (this.heldKeys.has("ArrowUp") || this.heldKeys.has("KeyW") ? 1 : 0);
+
+    const frameInput: SceneInput = {
+      ...this.queuedInput,
+      moveX,
+      moveY,
+    };
+    this.queuedInput.clicked = false;
+    this.queuedInput.primaryPressed = false;
+    this.queuedInput.secondaryPressed = false;
+    this.queuedInput.lanePressed = -1;
+    this.queuedInput.digitPressed = 0;
+
+    if (this.page === "play" && this.modal === "none") {
+      this.session.step(dt, frameInput, (cue) => this.bus.emit("foley", cue));
+    }
+    const snap = this.session.snapshot();
+    if (snap.liveEmotion !== this.lastEmotion) {
+      this.lastEmotion = snap.liveEmotion;
+      this.bus.emit("emotion", snap.liveEmotion);
+    }
+    return snap;
+  }
+}

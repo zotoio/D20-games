@@ -71,7 +71,7 @@ export class Audio {
   /** Must be called from a user gesture at least once. */
   start(): void {
     if (this.ctx) {
-      if (this.ctx.state === "suspended" && !this.muted) void this.ctx.resume();
+      if (this.ctx.state !== "running" && !this.muted) void this.ctx.resume().catch(() => undefined);
       return;
     }
     let ctx: AudioContext;
@@ -80,6 +80,7 @@ export class Audio {
     } catch {
       return;
     }
+    if (ctx.state !== "running" && !this.muted) void ctx.resume().catch(() => undefined);
     this.ctx = ctx;
     this.comp = new DynamicsCompressorNode(ctx, { threshold: -14, ratio: 5, attack: 0.004, release: 0.18, knee: 10 });
     this.master = new GainNode(ctx, { gain: 0 });

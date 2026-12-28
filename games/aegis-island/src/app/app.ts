@@ -12,6 +12,7 @@ import { NetClient, type ServerMessage, type Welcome } from "../net/client.ts";
 import { Stage } from "../render/stage.ts";
 import { download } from "../ui/dom.ts";
 import { Hud } from "../ui/hud.ts";
+import { TouchControls } from "../ui/touch.ts";
 import { paintIsland } from "../ui/map/island.ts";
 import { DialoguePanel } from "../ui/screens/dialogue.ts";
 import { HackPanel } from "../ui/screens/hack.ts";
@@ -42,6 +43,7 @@ export class App implements Actions, ScreensHost {
   readonly input: Input;
   readonly audio = new Audio();
   readonly hud: Hud;
+  readonly touch: TouchControls;
   readonly screens: Screens;
   stage: Stage | null = null;
   game: Game | null = null;
@@ -68,8 +70,9 @@ export class App implements Actions, ScreensHost {
     this.options = this.firstSettings();
     this.input = new Input(canvas);
     this.hud = new Hud(this.options, () => this.audio.play("radio", null));
+    this.touch = new TouchControls(this.input, () => this.audio.start());
     this.screens = new Screens(this);
-    ui.append(this.hud.root, this.screens.root);
+    ui.append(this.hud.root, this.touch.root, this.screens.root);
     const q = new URLSearchParams(location.search).get("seed");
     this.seed = q ? parseSeed(q) : (readSave()?.seed ?? randomSeed());
     this.input.onKey = (a) => this.screens.key(a);
@@ -86,6 +89,7 @@ export class App implements Actions, ScreensHost {
       this.screens.view?.resize?.();
     });
     window.addEventListener("pointerdown", () => this.audio.start());
+    window.addEventListener("touchstart", () => this.audio.start(), { passive: true });
     window.addEventListener("keydown", () => this.audio.start());
     document.addEventListener("visibilitychange", () => {
       this.audio.setMuted(document.hidden && this.options.muteHidden);
@@ -130,6 +134,7 @@ export class App implements Actions, ScreensHost {
 
   covered(): void {
     this.input.captureKey(null);
+    this.touch.release();
     this.input.disengage();
     this.audio.hush();
   }
@@ -415,9 +420,12 @@ export class App implements Actions, ScreensHost {
       const live = !screens.view || !!screens.view.live || !!g.net;
       if (screens.view?.abandoned?.()) this.resume();
       g.frame(dt * g.settings.slowMotion, !screens.view, !live);
+      this.hud.root.classList.toggle("touch-on", this.touch.active);
       this.hud.update(dt, g, this.map!, screens.view, !live);
+      this.touch.update(g, !!screens.view);
       screens.view?.frame?.(dt);
     } else {
+      this.touch.update(null, true);
       this.titleCamera.update(stage, dt);
       stage.showView = false;
       stage.update(dt, 0.2);

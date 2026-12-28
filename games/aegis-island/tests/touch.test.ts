@@ -1,0 +1,84 @@
+import { describe, expect, it, vi } from "vitest";
+import { detectTouchCapable } from "@demos/core";
+import { Input } from "../src/game/input.ts";
+import { mapAegisStick } from "../src/ui/touch.ts";
+
+function fakeWindowAndDoc() {
+  const winListeners = new Map<string, ((e: unknown) => void)[]>();
+  const docListeners = new Map<string, ((e: unknown) => void)[]>();
+  const canvasListeners = new Map<string, ((e: unknown) => void)[]>();
+  const requestPointerLock = vi.fn();
+  const exitPointerLock = vi.fn();
+
+  const stubTarget = (store: Map<string, ((e: unknown) => void)[]>) => ({
+    addEventListener: (type: string, fn: (e: unknown) => void) => {
+      store.set(type, [...(store.get(type) ?? []), fn]);
+    },
+    emit: (type: string, ev: unknown) => {
+      for (const fn of store.get(type) ?? []) fn(ev);
+    },
+  });
+
+  const win = { ...stubTarget(winListeners), innerWidth: 390, innerHeight: 844 };
+  const doc = { ...stubTarget(docListeners), pointerLockElement: null, exitPointerLock };
+  const canvas = { ...stubTarget(canvasListeners), requestPointerLock } as unknown as HTMLCanvasElement;
+  return { win, doc, canvas, requestPointerLock, exitPointerLock };
+}
+
+describe("Isle of Aegis touch controls", () => {
+  it("maps virtual thumbstick offsets into analog walk/drive axes", () => {
+    expect(mapAegisStick(0, 0, 54)).toEqual({ moveX: 0, moveY: 0, mag: 0 });
+    expect(mapAegisStick(3, -3, 54)).toEqual({ moveX: 0, moveY: 0, mag: 0 });
+
+    const fwd = mapAegisStick(0, -54, 54);
+    expect(fwd.moveX).toBeCloseTo(0, 5);
+    expect(fwd.moveY).toBeCloseTo(1, 5);
+    expect(fwd.mag).toBeCloseTo(1, 5);
+
+    const backRight = mapAegisStick(54, 54, 54);
+    expect(backRight.moveX).toBeCloseTo(Math.SQRT1_2, 5);
+    expect(backRight.moveY).toBeCloseTo(-Math.SQRT1_2, 5);
+  });
+
+  it("bypasses pointer lock in touch mode and routes analog stick, drag-look, and buttons", () => {
+    const { win, doc, canvas, requestPointerLock } = fakeWindowAndDoc();
+    vi.stubGlobal("window", win);
+    vi.stubGlobal("document", doc);
+    try {
+      const input = new Input(canvas);
+      expect(detectTouchCapable({ coarsePointer: true, maxTouchPoints: 0, hasTouchStart: false })).toBe(true);
+
+      input.enableTouch();
+      input.engage();
+      expect(input.touchMode).toBe(true);
+      expect(requestPointerLock).not.toHaveBeenCalled();
+
+      input.setTouchMove(0.65, 0.9);
+      expect(input.moveX).toBeCloseTo(0.65, 5);
+      expect(input.moveY).toBeCloseTo(0.9, 5);
+
+      input.addTouchLook(20, -10, 1.5);
+      const look = input.takeLook(1 / 60);
+      expect(look.x).toBeCloseTo(30, 5);
+      expect(look.y).toBeCloseTo(-15, 5);
+
+      input.setTouchFire(true);
+      input.setTouchAim(true);
+      input.setTouchAction("sprint", true);
+      input.tapTouchAction("reload");
+      expect(input.fire).toBe(true);
+      expect(input.aim).toBe(true);
+      expect(input.held("sprint")).toBe(true);
+      expect(input.take("reload")).toBe(true);
+
+      input.disengage();
+      expect(input.fire).toBe(false);
+      expect(input.aim).toBe(false);
+      expect(input.moveX).toBe(0);
+      expect(input.moveY).toBe(0);
+      input.dispose();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

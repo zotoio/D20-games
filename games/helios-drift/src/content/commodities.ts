@@ -19,6 +19,8 @@ export interface CommodityDef {
   hardness?: number;
   /** Tonnes of drive fuel one unit makes, mixed with the reaction ice in the tank jackets. */
   fuel?: number;
+  /** What eating one unit restores: pilot health and days of ship supplies. */
+  nourishment?: { health: number; days: number };
 }
 
 const ROWS: Record<CommodityId, CommodityDef> = {
@@ -46,7 +48,7 @@ const ROWS: Record<CommodityId, CommodityDef> = {
   optics: { name: "Precision optics", kind: "refined", price: 385, swing: 0.28, color: 0xd8ecff },
   fuelrod: { name: "Fuel rods", kind: "refined", price: 540, swing: 0.28, color: 0xd8f078, fuel: 6 },
   components: { name: "Ship components", kind: "refined", price: 215, swing: 0.22, color: 0xb09a70 },
-  food: { name: "Provisions", kind: "goods", price: 24, swing: 0.24, color: 0xb8a070 },
+  food: { name: "Provisions", kind: "goods", price: 24, swing: 0.24, color: 0xb8a070, nourishment: { health: 20, days: 1 } },
   medicine: { name: "Medical supplies", kind: "goods", price: 96, swing: 0.28, color: 0xe0dcd4 },
   machinery: { name: "Machine parts", kind: "goods", price: 74, swing: 0.24, color: 0x8a8f94 },
 };

@@ -1,4 +1,5 @@
-import { COMMODITIES } from "../../content/commodities.ts";
+import { COMMODITIES, type CommodityId } from "../../content/commodities.ts";
+import { RULES } from "../../content/rules.ts";
 import { css } from "../../content/palette.ts";
 import { crates, entries, shipStats, suitCarry, units } from "../../game/stats.ts";
 import type { Hold } from "../../game/state.ts";
@@ -24,8 +25,8 @@ export class CargoScreen extends Screen {
         el("div", { class: "pane scroll", "data-scroll": "" },
           el("h3", {}, "Hold ", num(`${crates(state.ship.cargo)} of ${ship.def.crates}`, "crates")),
           ...this.hold(),
-          this.carried("In the suit", state.pilot.carried, suitCarry(state)),
-          state.rover.out && this.carried("In the rover", state.rover.cargo, 80)),
+          this.carried("In the suit", state.pilot.carried, suitCarry(state), "suit"),
+          state.rover.out && this.carried("In the rover", state.rover.cargo, 80, "rover")),
         el("div", { class: "pane scroll", "data-scroll": "" }, el("h3", {}, "Contracts"), ...this.contracts(), el("h3", {}, "Fuel and air"), ...this.stores(), sys.trade.cache && this.found())),
     ];
   }
@@ -41,12 +42,24 @@ export class CargoScreen extends Screen {
           el("td", {}, num(n)),
           el("td", { class: "acts" },
             COMMODITIES[c].fuel ? button(`Burn 1 for ${COMMODITIES[c].fuel} t`, this.act(() => sys.trade.crack(c)), { small: true, key: `f-${c}` }) : null,
+            COMMODITIES[c].nourishment ? this.eat(c, "ship") : null,
             !state.docked && !sys.transit.moving ? button("Jettison 8", this.act(() => sys.hold.jettison(c, 8)), { small: true, key: `j-${c}`, label: `Jettison 8 ${COMMODITIES[c].name.toLowerCase()}` }) : null))))),
     ];
   }
 
-  private carried(title: string, h: Hold, limit: number): HTMLElement {
-    return el("div", {}, el("h3", {}, `${title} `, num(`${units(h)} of ${limit}`)), el("p", { class: "note" }, entries(h).map(([c, n]) => `${n} ${COMMODITIES[c].name.toLowerCase()}`).join(", ") || "Nothing."));
+  private carried(title: string, h: Hold, limit: number, from: "suit" | "rover"): HTMLElement {
+    return el("div", {}, el("h3", {}, `${title} `, num(`${units(h)} of ${limit}`)), el("p", { class: "note" }, entries(h).map(([c, n]) => `${n} ${COMMODITIES[c].name.toLowerCase()}`).join(", ") || "Nothing."),
+      ...entries(h).filter(([c]) => COMMODITIES[c].nourishment).map(([c]) => el("div", { class: "row" }, this.eat(c, from))));
+  }
+
+  private eat(c: CommodityId, from: "suit" | "rover" | "ship"): HTMLElement {
+    const { state, ship, sys, crew } = this.game;
+    const food = COMMODITIES[c].nourishment!;
+    const no = from === "ship" && crew.outside ? "Go aboard to use provisions from the hold."
+      : from === "rover" && crew.mode !== "rover" ? "Get into the rover to use its provisions."
+      : state.pilot.health >= RULES.suit.health && state.ship.supplies >= ship.def.supplies ? "You are healthy and the ship's supplies are full."
+      : null;
+    return button(`Eat 1 (+${food.health} health, +${food.days} day supplies)`, this.act(() => sys.trade.eat(c, from)), { small: true, key: `e-${from}-${c}`, no });
   }
 
   private contracts(): Child[] {

@@ -1,6 +1,6 @@
 import type { BodyId } from "../../content/bodies.ts";
 import { COMMODITIES, type CommodityId } from "../../content/commodities.ts";
-import { DAY } from "../../content/rules.ts";
+import { DAY, RULES } from "../../content/rules.ts";
 import { SHIPS, type ShipId } from "../../content/ships/index.ts";
 import { STATIONS } from "../../content/stations.ts";
 import { MAX_LEVEL, UPGRADES, type UpgradeId } from "../../content/upgrades.ts";
@@ -277,6 +277,25 @@ export class Trade implements System {
     put(state.ship.cargo, c, -1);
     state.ship.fuel += Math.min(space, each);
     bus.emit("sound", { name: "refine" });
+  }
+
+  /** Eats one unit from the suit, the rover or the hold. */
+  eat(c: CommodityId, from: "suit" | "rover" | "ship"): void {
+    const { state, crew, ship, sys, bus } = this.game;
+    const food = COMMODITIES[c].nourishment;
+    if (!food || sys.damage.lost) return;
+    const h = from === "suit" ? state.pilot.carried : from === "rover" ? state.rover.cargo : state.ship.cargo;
+    if (!(h[c] ?? 0)) return;
+    if (from === "ship" && crew.outside) return void this.game.say("Go aboard to use provisions from the hold.", "warn");
+    if (from === "rover" && crew.mode !== "rover") return void this.game.say("Get into the rover to use its provisions.", "warn");
+    const health = Math.min(food.health, Math.max(0, RULES.suit.health - state.pilot.health));
+    const days = Math.min(food.days, Math.max(0, ship.def.supplies - state.ship.supplies));
+    if (health <= 0 && days <= 0) return void this.game.say("You are healthy and the ship's air and food are full.");
+    put(h, c, -1);
+    state.pilot.health += health;
+    state.ship.supplies += days;
+    this.game.say(`Used 1 ${COMMODITIES[c].name.toLowerCase()}: +${Math.round(health)} health, +${days.toFixed(1)} days of air and food.`, "good");
+    bus.emit("sound", { name: "stow" });
   }
 
   /** Leaves fuel and air in orbit for the way back. */

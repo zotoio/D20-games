@@ -10,7 +10,7 @@ The player **scans, lands, extracts and trades** to **buy a better ship and reac
 
 1. **Look before you spend.** Scan a world from orbit. The scan paints deposits, hazards, flats and wrecks on the planet itself.
 2. **Land and get out.** Fly down through the air, set her down on a flat, unstrap, cycle the airlock and walk down the ramp.
-3. **Take it.** Cut ore by hand, with the rover or with the ship's own lasers. Rich veins are guarded.
+3. **Take it.** Cut ore by hand, with the rover or with the ship's own lasers. Rich veins are guarded. Hunt wildlife with the cutter pulse or ship guns for organic resources and provisions, or to defend yourself.
 4. **Haul or refine.** Sell raw at once, or refine for a margin at a foundry or aboard the Horizon.
 5. **Cross the dark.** Choose a burn: slow and cheap, or fast and ruinous. Stay awake and keep the ship running, or sleep through it. Something may wake you.
 

@@ -70,7 +70,11 @@ export class PauseScreen extends Screen {
       ];
     },
     settings: () => settingRows(this.host, () => this.draw()),
-    keys: () => [keyList()],
+    keys: () => [
+      keyList(),
+      el("h3", {}, "Hunting"),
+      el("p", { class: "note" }, `On foot, press ${KEYS.mode.show} to switch the cutter to pulse and shoot animals. Ship guns also work in flight. Walk over the dropped resources and provisions to collect them. Provisions can be eaten from the manifest (${KEYS.cargo.show}) to restore health and ship supplies. Crouching (${KEYS.down.show}) makes you harder for animals to notice. You are safe from wildlife aboard your ship and at surface stations.`),
+    ],
   };
 
   private async load(f: HTMLInputElement): Promise<void> {

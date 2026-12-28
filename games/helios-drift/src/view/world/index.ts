@@ -68,7 +68,7 @@ export class WorldView {
       place.grove!.density = q.scatter;
       place.grove!.clear();
       this.growths = new Growths(place, this.stage);
-      this.fauna = new Fauna(place, this.stage, q.scatter);
+      this.fauna = new Fauna(place, this.stage, this.game.sys.fauna.list);
       scene.add(this.terrain.group, this.growths.group, this.fauna.group);
       cloudUniforms.uCloud.value.set(biome.clouds?.cover ?? 0, biome.clouds?.height ?? 3000, 0, 0);
       if (biome.clouds) {
@@ -116,7 +116,7 @@ export class WorldView {
       this.terrain.update(cam, ms);
       const altitude = cam.length() - place.planet.radius;
       const grown = this.growths!.update(cam, altitude, ms * 0.6);
-      this.fauna?.update(dt, state.played, cam);
+      this.fauna?.update(dt, state.played, cam, sys.fauna.active);
       this.settled = this.terrain.settled && grown;
     } else this.settled = true;
     if (this.field) {

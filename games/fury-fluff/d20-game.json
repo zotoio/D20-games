@@ -1,0 +1,57 @@
+{
+  "slug": "fury-fluff",
+  "title": "Fury Fluff",
+  "tagline": "A tiny, very fluffy, very angry creature fighting robotic mowers and furious rivals to replant a shredded meadow.",
+  "summary": "Stage 2 grey-box prototype built with Open Game Studio (zotoio/D20 v1.2.0). Collect meadow seeds while moving calmly to restore scarred turf patches, or dodge attacks and witness mower destruction to build Anger and unleash a puffed-up Puff-Charge that knocks robotic mowers spinning and smashes crates—at the cost of scattering any seeds you are holding. Provoke furious rival fluffies into charging along telegraphed lanes so they crash straight into mowers, then survive the Final Wave to win. Features a seeded adaptive Tone.js soundtrack built on @demos/audio where actions become part of the music. Detailed art and the zoto-rendered intro MP4 are deferred until after playtesting.",
+  "genre": "3D Comedic Action Meadow Brawler",
+  "status": "prototype",
+  "released": "2026-12-28",
+  "order": 10,
+  "accent": "5GY 7.2/8",
+  "accentSecondary": "7.5R 6.2/12",
+  "multiplayer": false,
+  "studioVersion": "D20 v1.2.0",
+  "highlights": [
+    "Stage 2 Playable 3D Grey-Box Prototype",
+    "Calm-Seed vs. Anger Puff-Charge Trade-Off",
+    "Telegraphed Rival Fluff Friendly-Fire Baiting",
+    "Adaptive @demos/audio Soundtrack & Live Action Looper",
+    "40-Seed Deterministic Bot Balance Gates"
+  ],
+  "controls": [
+    { "keys": "W A S D / Arrows", "action": "Move calmly to gather and plant seeds" },
+    { "keys": "Space", "action": "Hop-dodge attacks (builds Anger on close dodge)" },
+    { "keys": "F / Left Click", "action": "Unleash Puff-Charge (knocks mowers & breaks crates; scatters held seeds)" },
+    { "keys": "Q", "action": "Angry Squeak taunt (provokes nearby rival fluffies into telegraphed charges)" },
+    { "keys": "Shift", "action": "Deep Breath calm focus (cools Anger quickly & widens seed pickup)" },
+    { "keys": "M / R / Esc", "action": "Mute audio / Instant restart / Pause" }
+  ],
+  "starterPrompts": [
+    {
+      "id": "fury-fluff-vein",
+      "title": "Fluffy rage meadow defense",
+      "target": "Comedic 3D action arena · browser",
+      "prompt": "/D20-inception\n\nI want a lighthearted 3D meadow defense game where I play a tiny, ridiculously fluffy, furiously angry creature protecting a wildflower garden from robotic mowers and equally grumpy rival fluffies. Mood: sunny slapstick, high-contrast, bouncy energy. Goal: balance staying calm enough to carry and replant seeds against building anger to puff up and bowl through mowers, bait rivals into crashing into machines, and survive a final wave in a 2-3 minute round with adaptive music."
+    }
+  ],
+  "prompts": [
+    {
+      "label": "Initial prompt (delegated concept)",
+      "date": "2026-12-28",
+      "model": "Open Game Studio (zotoio/D20 v1.2.0)",
+      "kind": "verbatim",
+      "text": "Chase D20 bot to build something worthwhile, fluffy and angry"
+    }
+  ],
+  "videos": [],
+  "screenshots": [],
+  "photosensitivityNote": "Features brief impact flashes and optional camera shake. Respects prefers-reduced-motion automatically and includes an in-HUD Reduced Motion toggle.",
+  "showcaseStory": "Fury Fluff is a Stage 2 D20 grey-box prototype sharing @demos/core, @demos/audio, @demos/showcase-ui, and @demos/testkit. Its deterministic 60 Hz simulation passes 40-seed bot balance gates, and its Tone.js adaptive band turns dodges, plants, taunts, and Puff-Charge drops into live music. Detailed 3D art and the zoto-rendered intro video are queued for post-playtest stages.",
+  "showcaseToolIds": [
+    "d20-plugin",
+    "zoto-spec-system",
+    "three",
+    "tone",
+    "playwright"
+  ]
+}

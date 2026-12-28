@@ -59,6 +59,7 @@ check("showcase landing page loads", (await page.title()).includes("Highland Fur
 // 2. Playable build + 5-Stage Campaign Title Screen
 await page.goto(`${baseUrl}/play/?qa=1&seed=1977`, { waitUntil: "domcontentloaded", timeout: 60000 });
 await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__), null, { timeout: 60000 });
+await page.evaluate(() => window.__GAME_TEST_HOOKS__.waitForAssets());
 
 const diag = () => page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics());
 const titleVisible = await page.locator(".overlay:not([hidden]) .card").isVisible();
@@ -81,6 +82,16 @@ check("starts in farmyard intro and renders 3D scene", introDiag.chapter === "fa
   calls: introDiag.calls,
   geometries: introDiag.geometries,
 });
+check(
+  "100% of herd cows and Rival Bull Barnacle use photorealistic wool-felt GLB",
+  introDiag.assetsReady && introDiag.cowsUsingGlb === introDiag.cowRigCount && introDiag.bullUsingGlb === true,
+  {
+    assetsReady: introDiag.assetsReady,
+    cowsUsingGlb: introDiag.cowsUsingGlb,
+    cowRigCount: introDiag.cowRigCount,
+    bullUsingGlb: introDiag.bullUsingGlb,
+  },
+);
 
 // 3. Screenshot #1: Close-up of a shaggy wool-felt Highland cow (curved horns, blush muzzle, wide eyes & eye fringe!)
 await page.evaluate(() => {
@@ -238,6 +249,11 @@ await page.evaluate(() => {
   sim.cows[0].yaw = 3.0;
   sim.cows[0].groomed = 0.85;
   h.grantMutation(0, "staticPuffball");
+  // Place Rival Bull Barnacle clearly in view so QA confirms dark-peat HQ wool-felt GLB (zero purple blob!)
+  sim.rivalBull.state = "prowl";
+  sim.rivalBull.x = -3.8;
+  sim.rivalBull.z = -1.6;
+  sim.rivalBull.yaw = 2.65;
   sim.player.anger = 72;
   sim.player.x = 0.0;
   sim.player.z = -9.6;
@@ -247,6 +263,16 @@ await page.evaluate(() => {
   h.app.stage.stepMicroDetail(0.05, 0.05, 2.2, false);
   h.app.renderFrame();
 });
+const stage2Diag = await diag();
+check(
+  "Stage 2 keeps 100% HQ wool-felt GLB cows & Barnacle synchronously after stage switch",
+  stage2Diag.cowsUsingGlb === stage2Diag.cowRigCount && stage2Diag.bullUsingGlb === true,
+  {
+    cowsUsingGlb: stage2Diag.cowsUsingGlb,
+    cowRigCount: stage2Diag.cowRigCount,
+    bullUsingGlb: stage2Diag.bullUsingGlb,
+  },
+);
 await page.screenshot({ path: path.join(shotDir, "weird-hazards-action.png") });
 await page.screenshot({ path: path.join(shotDir, "mower-meadow-action.png") });
 check("captured Brass Leaf-Blower & Hedge-Shears action screenshot", true, {
@@ -313,12 +339,18 @@ const bossDiag = await page.evaluate(() => {
 });
 const bossBarVisible = await page.locator(".boss-bar:not([hidden])").isVisible();
 check(
-  "Stage 4 Judge-o-Matic Boss renders with brass springs & boss HP HUD",
-  bossDiag.bossActive && bossDiag.bossSpringsLeft === 6 && bossBarVisible,
+  "Stage 4 Judge-o-Matic Boss renders with brass springs, HQ GLB herd & boss HP HUD",
+  bossDiag.bossActive &&
+    bossDiag.bossSpringsLeft === 6 &&
+    bossBarVisible &&
+    bossDiag.cowsUsingGlb === bossDiag.cowRigCount &&
+    bossDiag.bullUsingGlb === true,
   {
     bossActive: bossDiag.bossActive,
     bossSpringsLeft: bossDiag.bossSpringsLeft,
     bossBarVisible,
+    cowsUsingGlb: bossDiag.cowsUsingGlb,
+    bullUsingGlb: bossDiag.bullUsingGlb,
   },
 );
 await page.screenshot({ path: path.join(shotDir, "judge-boss-battle.png") });
@@ -402,8 +434,10 @@ for (let i = 0; i < 3; i++) {
 }
 const afterRestart = await diag();
 check(
-  "restarts cleanly without GPU memory leaks",
+  "restarts cleanly without GPU memory leaks and retains 100% HQ wool-felt GLBs",
   afterRestart.chapter === "farm_groom" &&
+    afterRestart.cowsUsingGlb === afterRestart.cowRigCount &&
+    afterRestart.bullUsingGlb === true &&
     afterRestart.geometries <= baseGeos + 12 &&
     afterRestart.textures <= baseTex + 12,
   {
@@ -411,6 +445,8 @@ check(
     afterGeos: afterRestart.geometries,
     baseTex,
     afterTex: afterRestart.textures,
+    cowsUsingGlb: afterRestart.cowsUsingGlb,
+    bullUsingGlb: afterRestart.bullUsingGlb,
   },
 );
 

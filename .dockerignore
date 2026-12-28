@@ -5,6 +5,10 @@ dist
 dist-runtime
 **/dist
 games/*/artifacts/qa
+!games/highland-fury/artifacts/qa
+!games/highland-fury/artifacts/qa/**
+!games/quiet-hours/artifacts/qa
+!games/quiet-hours/artifacts/qa/**
 games/*/videos/intro-master-silent.mp4
 games/*/videos/intro-playback.mp4
 .env*

@@ -46,11 +46,21 @@ export const PALETTE = {
   knitOatHex: hex("10YR 7.2/1.8"),
   tweedCapHex: hex("7.5YR 3.6/1.4"),
 
-  // Highland Cow Wool-Felt Coats (Ginger, Cinnamon, Burnt-Sienna, Honey-Blonde)
+  // Highland Cow Wool-Felt Coats (Ginger, Cinnamon, Burnt-Sienna, Honey-Blonde, Dark Highland Peat)
   coatGingerHex: hex("5YR 4.8/8.4"),
   coatCinnamonHex: hex("5YR 3.8/6.2"),
   coatSiennaHex: hex("5YR 4.4/7.2"),
   coatHoneyHex: hex("10YR 6.8/5.6"),
+  coatCreamHex: hex("10YR 7.8/3.4"),
+  coatDarkPeatHex: hex("5YR 2.5/3.0"),
+  // Natural multiplicative RGB tints applied to cloned HQ wool-felt `highland-cow.glb` coats
+  // (preserves baked TRELLIS.2 wool fibers across warm ginger, russet, wheaten, cream & dark peat)
+  glbTintGinger: [1.0, 1.0, 1.0] as readonly [number, number, number],
+  glbTintRusset: [0.82, 0.64, 0.54] as readonly [number, number, number],
+  glbTintSienna: [0.92, 0.76, 0.64] as readonly [number, number, number],
+  glbTintWheaten: [1.24, 1.34, 1.2] as readonly [number, number, number],
+  glbTintCream: [1.32, 1.4, 1.42] as readonly [number, number, number],
+  glbTintDarkPeat: [0.46, 0.34, 0.27] as readonly [number, number, number],
   snoutBlushHex: hex("5YR 7.6/3.2"),
   eyeWhiteHex: hex("5Y 9.4/0.4"),
   eyePupilHex: hex("N 1.2/"),
@@ -67,7 +77,7 @@ export const PALETTE = {
   rivalCoatA: hex("5PB 4.0/3.2"),
   rivalCoatB: hex("2.5R 4.2/4.6"),
   rivalSkinHex: hex("5YR 7.8/4.2"),
-  rivalBullHex: hex("7.5RP 3.2/4.6"),
+  rivalBullHex: hex("5YR 2.5/3.0"),
   telegraphRedHex: hex("5R 5.4/11.0"),
   shotgunConeHex: hex("7.5R 5.8/9.5"),
   gullWhiteHex: hex("5Y 9.2/0.6"),

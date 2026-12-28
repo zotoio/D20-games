@@ -72,7 +72,10 @@ export interface HighlandCowRig {
   readonly mooRing: THREE.Mesh;
   readonly mooRingMat: THREE.MeshBasicMaterial;
   readonly sheenHex: number;
+  readonly glbCoatTint: readonly [number, number, number];
+  readonly glbProportion: readonly [number, number, number];
   readonly puppetPhaseOffset: number;
+  glbPivot: THREE.Group | null;
   glbInstance: DioramaGlbInstance | null;
   fringeSpringPos: number;
   fringeSpringVel: number;
@@ -201,6 +204,37 @@ function createCurvedWoolLockGeometry(length: number, owned: { dispose(): void }
       const vy = pos.getY(idx) - center.y;
       const vz = pos.getZ(idx) - center.z;
       pos.setXYZ(idx, center.x + vx * radiusScale, center.y + vy * radiusScale, center.z + vz * radiusScale);
+    }
+  }
+  geo.computeVertexNormals();
+  owned.push(geo);
+  return geo;
+}
+
+/** Builds a softly curved, organically tapered sea-kelp frond for the Kelp-Crowned Mystic mutation. */
+function createCurvedKelpFrondGeometry(length: number, owned: { dispose(): void }[]): THREE.BufferGeometry {
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0.025, length * 0.36, 0.02),
+    new THREE.Vector3(-0.02, length * 0.72, 0.035),
+    new THREE.Vector3(0.015, length, 0.01),
+  ]);
+  const segs = 9;
+  const radial = 7;
+  const geo = new THREE.TubeGeometry(curve, segs, 0.036, radial, false);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const center = curve.getPointAt(t);
+    const radiusScale = Math.max(0.14, Math.sin(t * Math.PI * 0.85 + 0.25) * (1 - t * 0.65));
+    for (let j = 0; j <= radial; j++) {
+      const idx = i * (radial + 1) + j;
+      if (idx >= pos.count) continue;
+      const vx = pos.getX(idx) - center.x;
+      const vy = pos.getY(idx) - center.y;
+      const vz = pos.getZ(idx) - center.z;
+      // Slightly flatten front-to-back like a real ribbon of coastal sea-kelp
+      pos.setXYZ(idx, center.x + vx * radiusScale * 1.25, center.y + vy * radiusScale, center.z + vz * radiusScale * 0.55);
     }
   }
   geo.computeVertexNormals();
@@ -664,134 +698,227 @@ export function buildHighlandCowRig(
   tagSprite.scale.set(1.55, 0.46, 1);
   barGroup.add(tagSprite);
 
-  // --- FOUR HERITABLE WEIRD LINEAGE MUTATION VISUAL ORNAMENTS (mounted on scaleGroup for procedural + GLB!) ---
-  // 1. Static Puffball Coat: crackling blue-gold wool-lightning halo + 6 orbiting micro-arcs
+  // --- FOUR HERITABLE WEIRD LINEAGE MUTATION VISUAL ORNAMENTS (tactile wool-felt / matte organic PBR on scaleGroup!) ---
+  // 1. Static Puffball Coat: felted storm-blue wool static collar + 6 tactile wool-felt & amber static puffs
   const staticGroup = new THREE.Group();
   staticGroup.visible = false;
-  const staticRingMat = keep(
-    new THREE.MeshBasicMaterial({ color: 0x74c6ff, transparent: true, opacity: 0.72, depthWrite: false }),
+  const staticWoolMat = keep(
+    new THREE.MeshPhysicalMaterial({
+      color: 0x8ab8d6,
+      normalMap: woolNormalTex,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      bumpMap: bumpTex,
+      bumpScale: 0.04,
+      emissive: 0x3b78a8,
+      emissiveIntensity: 0.3,
+      roughness: 0.9,
+      metalness: 0.0,
+      sheen: 0.92,
+      sheenRoughness: 0.8,
+      sheenColor: new THREE.Color(0xcce8ff),
+      transparent: true,
+      opacity: 0.86,
+    }),
   );
-  const staticHalo = new THREE.Mesh(keep(new THREE.TorusGeometry(0.76, 0.028, 7, 26)), staticRingMat);
-  staticHalo.rotation.x = Math.PI * 0.5;
-  staticHalo.position.set(0, 1.05, 0.06);
+  const staticHalo = new THREE.Mesh(keep(new THREE.TorusGeometry(0.58, 0.03, 8, 28)), staticWoolMat);
+  staticHalo.rotation.x = Math.PI * 0.5 + 0.16;
+  staticHalo.position.set(0, 0.72, -0.04);
   staticGroup.add(staticHalo);
-  const staticSparkGeo = keep(new THREE.OctahedronGeometry(0.065, 0));
-  const staticSparkMat = keep(new THREE.MeshBasicMaterial({ color: 0xffe488 }));
+  const staticSparkGeo = keep(new THREE.DodecahedronGeometry(0.056, 0));
+  const staticSparkMat = keep(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xe8c776,
+      normalMap: woolNormalTex,
+      normalScale: new THREE.Vector2(0.7, 0.7),
+      emissive: 0xb88628,
+      emissiveIntensity: 0.42,
+      roughness: 0.78,
+      metalness: 0.06,
+      sheen: 0.86,
+      sheenColor: new THREE.Color(0xfff1c4),
+    }),
+  );
   const staticSparks: THREE.Mesh[] = [];
   for (let i = 0; i < 6; i++) {
-    const sp = new THREE.Mesh(staticSparkGeo, i % 2 === 0 ? staticRingMat : staticSparkMat);
+    const sp = new THREE.Mesh(staticSparkGeo, i % 2 === 0 ? staticWoolMat : staticSparkMat);
+    sp.castShadow = false;
     staticGroup.add(sp);
     staticSparks.push(sp);
   }
   scaleGroup.add(staticGroup);
 
-  // 2. Kelp-Crowned Mystic: tangled emerald sea-kelp tiara with pearl + cozy sea-mist aura ring
+  // 2. Kelp-Crowned Mystic: woven Hebridean sea-wrack kelp tiara tucked between horns + sea-glass pearl + soft mist wreath
   const kelpGroup = new THREE.Group();
   kelpGroup.visible = false;
   const kelpMat = keep(
-    new THREE.MeshStandardMaterial({
-      color: 0x2a9d68,
-      emissive: 0x104a30,
-      emissiveIntensity: 0.45,
-      roughness: 0.72,
-      metalness: 0.05,
+    new THREE.MeshPhysicalMaterial({
+      color: 0x3b6e4c,
+      normalMap: woolNormalTex,
+      normalScale: new THREE.Vector2(0.82, 0.82),
+      bumpMap: bumpTex,
+      bumpScale: 0.038,
+      emissive: 0x163824,
+      emissiveIntensity: 0.2,
+      roughness: 0.86,
+      metalness: 0.0,
+      sheen: 0.58,
+      sheenRoughness: 0.84,
+      sheenColor: new THREE.Color(0x88bc96),
     }),
   );
   const kelpPearlMat = keep(
-    new THREE.MeshStandardMaterial({
-      color: 0x9cf7da,
-      emissive: 0x2fd68e,
-      emissiveIntensity: 0.75,
-      roughness: 0.2,
-      metalness: 0.1,
+    new THREE.MeshPhysicalMaterial({
+      color: 0xd6ebe0,
+      emissive: 0x2f8a68,
+      emissiveIntensity: 0.24,
+      roughness: 0.36,
+      metalness: 0.05,
+      clearcoat: 0.48,
+      clearcoatRoughness: 0.28,
+      sheen: 0.45,
+      sheenColor: new THREE.Color(0xeaf8f2),
     }),
   );
-  const kelpCrownBand = new THREE.Mesh(keep(new THREE.TorusGeometry(0.28, 0.042, 7, 18)), kelpMat);
+  const kelpCrownBand = new THREE.Mesh(keep(new THREE.TorusGeometry(0.22, 0.038, 8, 20)), kelpMat);
   kelpCrownBand.rotation.x = Math.PI * 0.5;
-  kelpCrownBand.position.set(0, 1.24, 0.68);
+  kelpCrownBand.position.set(0, 1.22, 0.42);
+  kelpCrownBand.castShadow = true;
   kelpGroup.add(kelpCrownBand);
-  const kelpFrondGeo = keep(new THREE.ConeGeometry(0.055, 0.34, 6));
+  const kelpFrondGeo = createCurvedKelpFrondGeometry(0.28, owned);
   for (let i = 0; i < 5; i++) {
-    const a = -0.8 + i * 0.4;
+    const a = -0.85 + i * 0.425;
     const frond = new THREE.Mesh(kelpFrondGeo, kelpMat);
-    frond.position.set(Math.sin(a) * 0.26, 1.36, 0.68 + Math.cos(a) * 0.16);
-    frond.rotation.set(0.18, 0, -a * 0.65);
+    frond.position.set(Math.sin(a) * 0.2, 1.21, 0.42 + Math.cos(a) * 0.14);
+    frond.rotation.set(0.22, a * 0.4, -a * 0.58);
+    frond.castShadow = true;
     kelpGroup.add(frond);
   }
-  const pearl = new THREE.Mesh(keep(new THREE.SphereGeometry(0.068, 10, 8)), kelpPearlMat);
-  pearl.position.set(0, 1.4, 0.86);
+  const pearl = new THREE.Mesh(keep(new THREE.SphereGeometry(0.054, 12, 10)), kelpPearlMat);
+  pearl.position.set(0, 1.29, 0.59);
   kelpGroup.add(pearl);
   const kelpMistRing = new THREE.Mesh(
-    keep(new THREE.TorusGeometry(1.15, 0.075, 7, 26)),
-    keep(new THREE.MeshBasicMaterial({ color: 0x5de8b0, transparent: true, opacity: 0.36, depthWrite: false })),
+    keep(new THREE.TorusGeometry(0.92, 0.068, 8, 28)),
+    keep(
+      new THREE.MeshPhysicalMaterial({
+        color: 0x84b59c,
+        normalMap: woolNormalTex,
+        normalScale: new THREE.Vector2(0.55, 0.55),
+        emissive: 0x26543e,
+        emissiveIntensity: 0.18,
+        roughness: 0.94,
+        metalness: 0.0,
+        sheen: 0.72,
+        sheenColor: new THREE.Color(0xc4e2d2),
+        transparent: true,
+        opacity: 0.26,
+        depthWrite: false,
+      }),
+    ),
   );
   kelpMistRing.rotation.x = Math.PI * 0.5;
-  kelpMistRing.position.set(0, 0.14, 0);
+  kelpMistRing.position.set(0, 0.11, 0.02);
   kelpGroup.add(kelpMistRing);
   scaleGroup.add(kelpGroup);
 
-  // 3. Braided Show-Bangs: golden braided headband + 3 gleaming brass bell tassels across the brow!
+  // 3. Braided Show-Bangs: hand-woven golden wool-felt plait headband + 3 aged brushed-brass show bells across the brow!
   const braidGroup = new THREE.Group();
   braidGroup.visible = false;
   const braidMat = keep(
-    new THREE.MeshStandardMaterial({
-      color: 0xe6b84c,
-      emissive: 0x6b470c,
-      emissiveIntensity: 0.3,
-      roughness: 0.55,
-      metalness: 0.25,
+    new THREE.MeshPhysicalMaterial({
+      color: 0xd8b266,
+      map: accentTex,
+      normalMap: woolNormalTex,
+      normalScale: new THREE.Vector2(0.95, 0.95),
+      bumpMap: bumpTex,
+      bumpScale: 0.042,
+      roughness: 0.92,
+      metalness: 0.0,
+      sheen: 0.92,
+      sheenRoughness: 0.8,
+      sheenColor: new THREE.Color(0xffe8b4),
     }),
   );
   const bellMat = keep(
     new THREE.MeshStandardMaterial({
-      color: 0xf4cf5c,
-      emissive: 0x705112,
-      emissiveIntensity: 0.4,
-      roughness: 0.28,
-      metalness: 0.82,
+      color: 0xd6af54,
+      normalMap: hornNormalTex,
+      normalScale: new THREE.Vector2(0.65, 0.65),
+      emissive: 0x453008,
+      emissiveIntensity: 0.16,
+      roughness: 0.42,
+      metalness: 0.78,
     }),
   );
-  const braidArch = new THREE.Mesh(keep(new THREE.TorusGeometry(0.32, 0.036, 7, 18, Math.PI)), braidMat);
-  braidArch.position.set(0, 1.12, 0.78);
+  const braidArch = new THREE.Mesh(keep(new THREE.TorusGeometry(0.26, 0.034, 8, 20, Math.PI)), braidMat);
+  braidArch.position.set(0, 1.09, 0.52);
+  braidArch.castShadow = true;
   braidGroup.add(braidArch);
-  const bellGeo = keep(new THREE.ConeGeometry(0.052, 0.095, 8));
+  const plaitBeadGeo = keep(new THREE.SphereGeometry(0.042, 8, 7));
+  for (let i = 0; i < 5; i++) {
+    const t = (i + 0.5) / 5;
+    const ang = t * Math.PI;
+    const bead = new THREE.Mesh(plaitBeadGeo, braidMat);
+    bead.position.set(Math.cos(ang) * 0.26, 1.09 + Math.sin(ang) * 0.26, 0.53);
+    bead.scale.set(1.18, 0.88, 0.95);
+    braidGroup.add(bead);
+  }
+  const bellGeo = keep(new THREE.ConeGeometry(0.044, 0.085, 10));
+  const clapperGeo = keep(new THREE.SphereGeometry(0.018, 7, 6));
   const braidBells: THREE.Mesh[] = [];
-  for (const bx of [-0.21, 0, 0.21]) {
+  for (const bx of [-0.18, 0, 0.18]) {
     const b = new THREE.Mesh(bellGeo, bellMat);
-    b.position.set(bx, 1.06 - Math.abs(bx) * 0.14, 0.9);
+    b.position.set(bx, 1.03 - Math.abs(bx) * 0.12, 0.6);
+    b.castShadow = true;
+    const clapper = new THREE.Mesh(clapperGeo, bellMat);
+    clapper.position.set(0, -0.045, 0);
+    b.add(clapper);
     braidGroup.add(b);
     braidBells.push(b);
   }
   scaleGroup.add(braidGroup);
 
-  // 4. Cloud-Fluff Levitator: 5 plush floating cream-white wool-tuft clouds beneath the hooves!
+  // 4. Cloud-Fluff Levitator: 5 multi-lobe hand-carded unbleached Scottish wool-felt clouds beneath the hooves!
   const cloudGroup = new THREE.Group();
   cloudGroup.visible = false;
   const cloudMat = keep(
     new THREE.MeshPhysicalMaterial({
-      color: 0xf8f3ea,
-      roughness: 0.94,
-      metalness: 0,
-      sheen: 0.9,
-      sheenRoughness: 0.8,
-      sheenColor: new THREE.Color(0xffffff),
+      color: 0xf0e7d8,
+      normalMap: woolNormalTex,
+      normalScale: new THREE.Vector2(0.88, 0.88),
+      bumpMap: bumpTex,
+      bumpScale: 0.05,
+      roughness: 0.96,
+      metalness: 0.0,
+      sheen: 0.96,
+      sheenRoughness: 0.84,
+      sheenColor: new THREE.Color(0xfff8ec),
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.94,
     }),
   );
-  const cloudPuffGeo = keep(new THREE.SphereGeometry(0.24, 10, 8));
+  const cloudPuffGeo = keep(new THREE.SphereGeometry(0.21, 12, 10));
+  const cloudLobeGeo = keep(new THREE.SphereGeometry(0.145, 10, 8));
   const cloudPuffs: THREE.Mesh[] = [];
   const cloudCoords: readonly [number, number, number][] = [
-    [-0.36, -0.08, 0.32],
-    [0.36, -0.08, 0.32],
-    [-0.34, -0.1, -0.34],
-    [0.34, -0.1, -0.34],
-    [0.0, -0.12, 0.0],
+    [-0.29, -0.05, 0.28],
+    [0.29, -0.05, 0.28],
+    [-0.28, -0.06, -0.32],
+    [0.28, -0.06, -0.32],
+    [0.0, -0.08, -0.02],
   ];
-  for (const [cx, cy, cz] of cloudCoords) {
+  for (let i = 0; i < cloudCoords.length; i++) {
+    const [cx, cy, cz] = cloudCoords[i]!;
     const cp = new THREE.Mesh(cloudPuffGeo, cloudMat);
     cp.position.set(cx, cy, cz);
-    cp.scale.set(1.25, 0.62, 1.25);
+    cp.scale.set(1.22, 0.58, 1.22);
+    cp.receiveShadow = true;
+    const lobeA = new THREE.Mesh(cloudLobeGeo, cloudMat);
+    lobeA.position.set(0.11 * (i % 2 === 0 ? 1 : -1), 0.03, 0.08);
+    lobeA.scale.set(1.1, 0.72, 1.05);
+    const lobeB = new THREE.Mesh(cloudLobeGeo, cloudMat);
+    lobeB.position.set(-0.1 * (i % 2 === 0 ? 1 : -1), 0.02, -0.08);
+    lobeB.scale.set(0.95, 0.68, 1.12);
+    cp.add(lobeA, lobeB);
     cloudGroup.add(cp);
     cloudPuffs.push(cp);
   }
@@ -799,11 +926,11 @@ export function buildHighlandCowRig(
 
   // Golden harmonic sound ring shown above the horns during Synchronized Herd Moo Shockwave!
   const mooRingMat = keep(
-    new THREE.MeshBasicMaterial({ color: 0xffdf78, transparent: true, opacity: 0, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: 0xf4cf6c, transparent: true, opacity: 0, depthWrite: false }),
   );
-  const mooRing = new THREE.Mesh(keep(new THREE.TorusGeometry(0.55, 0.045, 7, 22)), mooRingMat);
+  const mooRing = new THREE.Mesh(keep(new THREE.TorusGeometry(0.52, 0.04, 8, 24)), mooRingMat);
   mooRing.rotation.x = Math.PI * 0.5;
-  mooRing.position.set(0, 1.75, 0.85);
+  mooRing.position.set(0, 1.56, 0.44);
   mooRing.visible = false;
   scaleGroup.add(mooRing);
 
@@ -841,7 +968,10 @@ export function buildHighlandCowRig(
     mooRing,
     mooRingMat,
     sheenHex,
+    glbCoatTint: def.glbCoatTint,
+    glbProportion: def.glbProportion,
     puppetPhaseOffset: ((seed * 17) % 100) * 0.0041,
+    glbPivot: null,
     glbInstance: null,
     fringeSpringPos: 0.08,
     fringeSpringVel: 0,
@@ -855,9 +985,9 @@ export function buildHighlandCowRig(
 }
 
 /**
- * Attaches an optional rigged TRELLIS.2 + Blender 5.2.1 + SkinTokens `highland-cow.glb` inside the cow's
- * articulated container using `SkeletonUtils.clone`, binding its `AnimationMixer` and `Cow_Fringe_Brushable`
- * node while keeping stop-motion bounce, terrain grounding, contact shadow, and diegetic tags intact.
+ * Attaches the photorealistic TRELLIS.2 wool-felt `highland-cow.glb` inside the cow's articulated container
+ * using `SkeletonUtils.clone` with per-instance material cloning, natural Highland coat tinting,
+ * forward `+Z` alignment, subtle proportion differences, and `Cow_Fringe_Brushable` binding.
  */
 export function attachOptionalCowGlb(
   rig: HighlandCowRig,
@@ -866,14 +996,26 @@ export function attachOptionalCowGlb(
 ): void {
   if (rig.glbInstance) {
     rig.glbInstance.dispose();
-    rig.scaleGroup.remove(rig.glbInstance.root);
+    if (rig.glbPivot) rig.scaleGroup.remove(rig.glbPivot);
+    rig.glbPivot = null;
     rig.glbInstance = null;
   }
   rig.bodyGroup.visible = false;
   for (const leg of rig.legs) leg.visible = false;
-  const instance = instantiateDioramaGlb(asset, "highlandCow", owned, rig.sheenHex);
+  const instance = instantiateDioramaGlb(asset, "highlandCow", owned, {
+    sheenHex: rig.sheenHex,
+    coatTintRgb: rig.glbCoatTint,
+    cloneMaterials: true,
+  });
   instance.root.name = "optional-hero-cow-glb";
-  rig.scaleGroup.add(instance.root);
+  // `highland-cow.glb` faces local -X; rotating +PI/2 around Y aligns its snout and horns cleanly along +Z forward.
+  instance.root.rotation.y = Math.PI * 0.5;
+  const pivot = new THREE.Group();
+  pivot.name = "optional-hero-cow-pivot";
+  pivot.scale.set(rig.glbProportion[0], rig.glbProportion[1], rig.glbProportion[2]);
+  pivot.add(instance.root);
+  rig.scaleGroup.add(pivot);
+  rig.glbPivot = pivot;
   rig.glbInstance = instance;
 }
 
@@ -977,22 +1119,22 @@ export function updateHighlandCowRig(
   // Animate the 4 heritable weird visual mutations smoothly at 60 fps!
   rig.staticGroup.visible = hasStatic;
   if (hasStatic) {
-    const zapFlare = (state.staticChargeTimer ?? 0) > 0 ? 1.38 : 1.0;
-    rig.staticGroup.rotation.y = renderTime * 2.4 * zapFlare;
+    const zapFlare = (state.staticChargeTimer ?? 0) > 0 ? 1.32 : 1.0;
+    rig.staticGroup.rotation.y = renderTime * 2.1 * zapFlare;
     for (let i = 0; i < rig.staticSparks.length; i++) {
       const sp = rig.staticSparks[i]!;
-      const ang = renderTime * (4.2 * zapFlare) + i * ((Math.PI * 2) / rig.staticSparks.length);
-      const rad = 0.72 + Math.sin(renderTime * 9 + i * 2) * 0.09;
-      sp.position.set(Math.cos(ang) * rad, 1.05 + Math.sin(ang * 2.3) * 0.22, 0.06 + Math.sin(ang) * rad);
-      sp.rotation.set(renderTime * 5 + i, renderTime * 4, 0);
-      sp.scale.setScalar(zapFlare * (0.8 + Math.sin(renderTime * 14 + i) * 0.28));
+      const ang = renderTime * (3.8 * zapFlare) + i * ((Math.PI * 2) / rig.staticSparks.length);
+      const rad = 0.56 + Math.sin(renderTime * 8 + i * 2) * 0.06;
+      sp.position.set(Math.cos(ang) * rad, 0.74 + Math.sin(ang * 2.3) * 0.14, -0.04 + Math.sin(ang) * rad);
+      sp.rotation.set(renderTime * 4 + i, renderTime * 3.2, 0);
+      sp.scale.setScalar(zapFlare * (0.82 + Math.sin(renderTime * 12 + i) * 0.22));
     }
   }
 
   rig.kelpGroup.visible = hasKelp;
   if (hasKelp) {
-    rig.kelpMistRing.rotation.z = renderTime * 1.1;
-    const pulse = 0.96 + Math.sin(renderTime * 2.6 + state.z) * 0.08;
+    rig.kelpMistRing.rotation.z = renderTime * 0.9;
+    const pulse = 0.97 + Math.sin(renderTime * 2.4 + state.z) * 0.06;
     rig.kelpMistRing.scale.setScalar(pulse);
   }
 
@@ -1000,7 +1142,7 @@ export function updateHighlandCowRig(
   if (hasBraid) {
     for (let i = 0; i < rig.braidBells.length; i++) {
       const bell = rig.braidBells[i]!;
-      bell.rotation.z = Math.sin(renderTime * 4.4 + i * 1.3 + state.x) * 0.24 * motionScale;
+      bell.rotation.z = Math.sin(renderTime * 4.4 + i * 1.3 + state.x) * 0.22 * motionScale;
     }
   }
 
@@ -1008,9 +1150,9 @@ export function updateHighlandCowRig(
   if (hasCloud) {
     for (let i = 0; i < rig.cloudPuffs.length; i++) {
       const cp = rig.cloudPuffs[i]!;
-      cp.position.y = -0.09 + Math.sin(renderTime * 3.8 + i * 1.4) * 0.045 * motionScale;
-      const puffS = 1 + Math.cos(renderTime * 2.9 + i) * 0.08;
-      cp.scale.set(1.25 * puffS, 0.62 * puffS, 1.25 * puffS);
+      cp.position.y = -0.055 + Math.sin(renderTime * 3.6 + i * 1.4) * 0.036 * motionScale;
+      const puffS = 1 + Math.cos(renderTime * 2.7 + i) * 0.07;
+      cp.scale.set(1.22 * puffS, 0.58 * puffS, 1.22 * puffS);
     }
   }
 
@@ -1029,6 +1171,15 @@ export function updateHighlandCowRig(
             : "idle";
     rig.glbInstance.playClip(clip, clip === "charge" ? 1.35 : 1.0);
     rig.glbInstance.updateStepped(dt, STOP_MOTION.cowHz);
+
+    if (rig.glbPivot) {
+      // Tactile 12 Hz stop-motion puppet sway, grazing nod, and charge lean for the photorealistic wool-felt GLB
+      const trotRoll = Math.sin(steppedBob) * 0.052 * motionScale;
+      const snortTilt = steppedSnort > 0 ? -Math.sin((steppedSnort / 0.85) * Math.PI) * 0.11 : 0;
+      const chasePitch = state.state === "chasing" ? 0.14 : 0;
+      const idleBreath = Math.sin(puppetT * 1.6 + state.x) * 0.018 * motionScale;
+      rig.glbPivot.rotation.set(chasePitch + snortTilt + idleBreath, 0, trotRoll + quantizeAngle(state.headTilt * 0.35, 0.03));
+    }
 
     if (rig.glbInstance.fringeNode) {
       // Silky 60 fps spring-damped parting + coastal sea-breeze micro-flutter on `Cow_Fringe_Brushable`

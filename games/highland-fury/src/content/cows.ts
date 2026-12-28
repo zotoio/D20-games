@@ -15,6 +15,10 @@ export interface CowDef {
   readonly perkSummary: string;
   readonly coatHex: number;
   readonly woolAccentHex: number;
+  /** Natural RGB multiplier tinting the cloned photorealistic wool-felt GLB coat. */
+  readonly glbCoatTint: readonly [number, number, number];
+  /** Subtle per-cow body/horn proportion variation `[widthX, heightY, lengthZ]` applied on top of `scale`. */
+  readonly glbProportion: readonly [number, number, number];
   readonly hornStyle: HornStyle;
   /** Visual body scale (Gen 3 grand-calf ~0.62, Gen 2 calves ~0.74, Gen 1 adults ~1.04–1.08). */
   readonly scale: number;
@@ -60,6 +64,8 @@ export const COWS = table({
     perkSummary: "+25% kelp worth · +0.4m Calm aura when brushed",
     coatHex: PALETTE.coatGingerHex,
     woolAccentHex: PALETTE.coatSiennaHex,
+    glbCoatTint: PALETTE.glbTintGinger,
+    glbProportion: [1.0, 1.0, 1.0] as readonly [number, number, number],
     hornStyle: "highLyre" as const,
     scale: 1.04,
     hornSpan: 1.08,
@@ -86,6 +92,8 @@ export const COWS = table({
     perkSummary: "+2.4m defensive seagull chase stride",
     coatHex: PALETTE.coatCinnamonHex,
     woolAccentHex: PALETTE.coatGingerHex,
+    glbCoatTint: PALETTE.glbTintRusset,
+    glbProportion: [1.07, 1.02, 1.04] as readonly [number, number, number],
     hornStyle: "wideSwept" as const,
     scale: 1.08,
     hornSpan: 1.22,
@@ -112,6 +120,8 @@ export const COWS = table({
     perkSummary: "+1.2m gull defense · inherits Mairi × Torquil grooming",
     coatHex: PALETTE.coatSiennaHex,
     woolAccentHex: PALETTE.coatGingerHex,
+    glbCoatTint: PALETTE.glbTintSienna,
+    glbProportion: [0.98, 0.96, 0.96] as readonly [number, number, number],
     hornStyle: "calfBuds" as const,
     scale: 0.76,
     hornSpan: 0.56,
@@ -138,6 +148,8 @@ export const COWS = table({
     perkSummary: "+8% Fair multiplier · inherits Mairi × Torquil grooming",
     coatHex: PALETTE.coatHoneyHex,
     woolAccentHex: PALETTE.coatSiennaHex,
+    glbCoatTint: PALETTE.glbTintWheaten,
+    glbProportion: [0.96, 0.95, 0.95] as readonly [number, number, number],
     hornStyle: "calfBuds" as const,
     scale: 0.74,
     hornSpan: 0.52,
@@ -162,8 +174,10 @@ export const COWS = table({
     quirkTitle: "Wool-Titan",
     quirkNote: "Gen 3 grand-calf with twice her weight in felted fringe.",
     perkSummary: "+18% Fair multiplier · +0.85m Calm aura · cascades G1→G2→G3 pedigree",
-    coatHex: PALETTE.coatGingerHex,
+    coatHex: PALETTE.coatCreamHex,
     woolAccentHex: PALETTE.coatHoneyHex,
+    glbCoatTint: PALETTE.glbTintCream,
+    glbProportion: [0.94, 0.93, 0.94] as readonly [number, number, number],
     hornStyle: "calfBuds" as const,
     scale: 0.62,
     hornSpan: 0.42,

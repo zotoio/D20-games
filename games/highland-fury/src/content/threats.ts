@@ -147,6 +147,13 @@ export const RIVAL_FARMER_KINDS: readonly RivalFarmerKind[] = idsOf(RIVAL_FARMER
 export interface RivalBullDef {
   readonly name: string;
   readonly coatHex: number;
+  readonly woolAccentHex: number;
+  /** Natural RGB multiplier tinting the cloned photorealistic wool-felt GLB coat. */
+  readonly glbCoatTint: readonly [number, number, number];
+  /** Overall body scale (slightly larger than G1 founders). */
+  readonly scale: number;
+  /** Broader bull proportion multiplier `[widthX, heightY, lengthZ]` (also widens horn span). */
+  readonly glbProportion: readonly [number, number, number];
   readonly radius: number;
   readonly prowlSpeed: number;
   readonly chargeSpeed: number;
@@ -161,6 +168,10 @@ export const RIVAL_BULLS = table({
   barnacle: {
     name: "Barnacle",
     coatHex: PALETTE.rivalBullHex,
+    woolAccentHex: PALETTE.coatCinnamonHex,
+    glbCoatTint: PALETTE.glbTintDarkPeat,
+    scale: 1.24,
+    glbProportion: [1.16, 1.06, 1.1] as readonly [number, number, number],
     radius: 0.92,
     prowlSpeed: 3.2,
     chargeSpeed: 13.4,

@@ -1,0 +1,36 @@
+import type { HighlandFuryApp } from "../app/app.ts";
+import type { BotName } from "../game/bots.ts";
+import type { SimInput } from "../game/sim.ts";
+
+export interface GameTestHooks {
+  readonly app: HighlandFuryApp;
+  manual(on: boolean): void;
+  step(seconds: number, render?: boolean): void;
+  setInput(input: SimInput | null): void;
+  playBot(name: BotName, seconds: number, render?: boolean): void;
+  skipToBeach(): void;
+  setShowLineage(on: boolean): void;
+  getDiagnostics(): Record<string, unknown>;
+}
+
+declare global {
+  interface Window {
+    __GAME_TEST_HOOKS__?: GameTestHooks;
+  }
+}
+
+export function installTestHooks(app: HighlandFuryApp): void {
+  window.__GAME_TEST_HOOKS__ = {
+    app,
+    manual: (on) => app.setManual(on),
+    step: (seconds, render = true) => app.stepSeconds(seconds, render),
+    setInput: (input) => app.setInputOverride(input),
+    playBot: (name, seconds, render = true) => app.playBot(name, seconds, render),
+    skipToBeach: () => app.skipToBeach(),
+    setShowLineage: (on) => {
+      app.showLineage = on;
+      app.stepSeconds(0, true);
+    },
+    getDiagnostics: () => app.getDiagnostics(),
+  };
+}

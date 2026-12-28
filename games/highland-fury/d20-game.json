@@ -1,0 +1,86 @@
+{
+  "slug": "highland-fury",
+  "title": "Highland Fury",
+  "tagline": "Organic, high-quality weird first-person coastal pasture contest: brush shaggy horned Highland cows, build family lineage value, and smash robotic mowers for the Golden Bell.",
+  "summary": "One unified 3D first-person game combining the best of Beach Cows and Fury Fluff under Andrew's 'Organic, hq wierd' creative direction. Start with a playable farmyard-to-coast intro, then brush shaggy Highland cows to part their long eye fringe, boost friendliness and cross-generation family lineage value, feed them kelp and hay while dodging cheeky seagulls and competing shotgun farmers, plant golden seed pods to restore mower-scarred coastal meadow patches, unleash Anger-fueled Highland Rage Charges, and lure the furious rival bull straight into robotic mowers before leading your herd through the north gate for the Seaside Fair Golden Bell.",
+  "genre": "3D First-Person Coastal Pasture Action",
+  "status": "prototype",
+  "released": "2026-12-28",
+  "order": 4,
+  "accent": "5YR 5.4/8",
+  "accentSecondary": "5GY 5.8/6",
+  "multiplayer": false,
+  "studioVersion": "D20 v1.2.0",
+  "highlights": [
+    "Wool-Felt Stop-Motion Coastal Aesthetic (Zero Glossy Plastic)",
+    "Animatable Shaggy Highland Cows with Horns & Brushable Eye Fringe",
+    "Brushing & Cross-Generation Family Lineage / Pedigree Value",
+    "Playable Farmyard -> Coastal Path -> Beach Pasture Intro",
+    "Weathered-Tin Mowers, Meadow Restoration & Highland Rage Charge",
+    "Taunt & Lure Furious Rival Bull into Robotic Mowers",
+    "Adaptive Organic Coastal Soundtrack via @demos/audio + Tone.js"
+  ],
+  "controls": [
+    { "keys": "Mouse", "action": "First-person look (click to pointer-lock; drag / edge-turn fallback)" },
+    { "keys": "W A S D / Arrows", "action": "Move through farmyard, coastal path, and beach pasture" },
+    { "keys": "B / Right Click", "action": "Brush nearby Highland cow to part eye fringe, raise friendliness & lineage value" },
+    { "keys": "E", "action": "Feed carried seaweed/hay to cow ahead, or plant a golden seed pod on scarred earth" },
+    { "keys": "Space", "action": "Dodge-dash (close dodge builds Anger)" },
+    { "keys": "F / Left Click", "action": "Unleash Highland Rage Charge (blasts mowers, breaks crates, scatters gulls; drops held seeds)" },
+    { "keys": "Q", "action": "Angry Bellow taunt (lures Rival Bull Barnacle into telegraphed charges toward mowers)" },
+    { "keys": "Shift", "action": "Deep Breath calm focus (cools Anger quickly & widens seed/feed pickup)" },
+    { "keys": "L", "action": "Toggle detailed Highland Lineage & Pedigree panel" },
+    { "keys": "P / Esc · M · R", "action": "Pause / Resume · Mute adaptive audio · Instant restart" }
+  ],
+  "starterPrompts": [
+    {
+      "id": "highland-fury-unified",
+      "title": "Organic weird Highland cow brushing, lineage & mower-rage fair",
+      "target": "3D first-person coastal pasture action · browser",
+      "prompt": "/D20-inception\n\nI want one unified, organic, high-quality weird first-person 3D coastal game where I care for a shaggy Highland herd preparing for the Seaside Fair Golden Bell. Every adult cow and calf has curved horns and long hair over their eyes ready to be brushed aside to boost friendliness and family lineage value across generations. Mood: windswept salt-bleached coast, tactile earthy materials, deadpan eccentric charm. Goal: play through a quick farmyard-to-beach intro, balance brushing and feeding cows against replanting mower-scarred meadow patches, unleash Anger-fueled Rage Charges (which scatter held seeds if you don't calm down first), lure rivals into robotic mowers, and escort the herd through the north gate before high tide."
+    }
+  ],
+  "prompts": [
+    {
+      "label": "Unified direction",
+      "date": "2026-12-28",
+      "model": "Open Game Studio (zotoio/D20 v1.2.0)",
+      "kind": "verbatim",
+      "text": "Merge them. 1 game. Beast of each. Another key mechanic is brushing cows to make them more friendly and therefore much more valuable. And for their lineage. Also, all cows must have highland style shape including horns and hair over eyes ready for brushing. Make it animatable and not glossy vapour ware."
+    },
+    {
+      "label": "Creative tone update",
+      "date": "2026-12-28",
+      "model": "Open Game Studio (zotoio/D20 v1.2.0)",
+      "kind": "verbatim",
+      "text": "Organic, hq wierd"
+    }
+  ],
+  "videos": [],
+  "screenshots": [
+    {
+      "src": "artifacts/qa/highland-cow-closeup.png",
+      "alt": "Close-up of a shaggy Highland cow with curved horns, layered wool coat, and brushable hair hanging over her eyes on the misty coastal pasture",
+      "caption": "Animatable Highland cow silhouette: curved horns, matte wool grain, and eye fringe parting as you brush."
+    },
+    {
+      "src": "artifacts/qa/brushing-lineage-ui.png",
+      "alt": "First-person brushing of a Highland cow with the Lineage and Pedigree panel open showing Gen 1 parents and Gen 2 calves inheriting friendliness and value",
+      "caption": "Driftwood curry-brush grooming and live cross-generation Lineage & Pedigree value multiplier."
+    },
+    {
+      "src": "artifacts/qa/mower-meadow-action.png",
+      "alt": "Coastal pasture action with robotic mowers shredding meadow patches, Rival Bull Barnacle telegraphing a red charge lane, competing farmers, and the Highland herd",
+      "caption": "Beach pasture scramble: robotic mowers, rival charge telegraph, scarred patches, and Highland Rage Charge."
+    }
+  ],
+  "photosensitivityNote": "Uses grounded organic lighting with zero harsh full-screen flashes. Respects prefers-reduced-motion automatically and includes an in-HUD Reduced Motion toggle.",
+  "showcaseStory": "Highland Fury merges the first-person Seaside Fair coastal contest from Beach Cows with the calm-vs-anger mower restoration and rival-baiting combat of Fury Fluff, elevating both with brushable Highland cow eye-fringe physics, cross-generation family lineage value, procedural matte coastal textures, and an organic Tone.js adaptive score. The zoto-rendered intro MP4 will be produced after playtesting.",
+  "showcaseToolIds": [
+    "d20-plugin",
+    "zoto-spec-system",
+    "three",
+    "tone",
+    "playwright"
+  ]
+}

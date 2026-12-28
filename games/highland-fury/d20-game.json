@@ -84,7 +84,16 @@
       "text": "Ok make the full game, ensuring it is weird"
     }
   ],
-  "videos": [],
+  "videos": [
+    {
+      "id": "intro",
+      "title": "1080p60 Intro Film",
+      "duration": "0:20",
+      "caption": "Live RTX 4090 gameplay: Croft Dawn wool-felt brushing, weird coastal mutations and the Synchronized Herd Moo Shockwave, Cloud-Fluff cows over the tidal surf, and Lord Archibald's tartan-and-brass Judge-o-Matic Carriage. Formant cow moos and coastal-folk music; no spoken voice.",
+      "src": "media/highland-fury-intro.mp4",
+      "poster": "media/highland-fury-poster.png"
+    }
+  ],
   "screenshots": [
     {
       "src": "artifacts/qa/stage-select-title.png",

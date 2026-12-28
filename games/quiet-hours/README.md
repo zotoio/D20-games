@@ -10,17 +10,15 @@ Made verbatim from Andrew's brief (2026-12-28):
 
 > Another game. Combine all of this into a mental health related game woven together with a branching storyline. Distinct low-key visual style adapting to gameplay. Deep story.
 
-## Intro Film (`zoto` Render Placeholder)
+## Intro Film
 
-> **Intro MP4 Status — Pending `zoto` Render**
->
-> A 1080p60 intro film capturing Saltmere's shifting Munsell watercolour atmosphere across all four emotional states (`overbooked`, `dissociated`, `unspoken_storm`, `grounded`) and Mara's five-act journey will be rendered on `zoto` and committed to `games/quiet-hours/media/quiet-hours-intro.mp4` (poster: `games/quiet-hours/media/quiet-hours-poster.png`).
->
-> Once rendered, add the video entry to `games/quiet-hours/d20-game.json` and embed it here:
->
-> ```markdown
-> <video src="media/quiet-hours-intro.mp4" poster="media/quiet-hours-poster.png" controls playsinline width="100%"></video>
-> ```
+A 20-second 1920×1080, 60 fps hand-inked charcoal and gouache intro, rendered on `zoto`. It moves from the fogged Harbour Diner through Salt Terrace and the lighthouse beam, then the backward pocket watch and rooftop gravity garden, and opens into a warm Saltmere harbour dawn.
+
+Closing line, from about 18.6 s: *Morning comes in over Saltmere, and the harbour is still here.*
+
+The score is synthesized felt piano, coastal surf and rain, a foghorn drone, a reverse watch tick, and a warm fifth at dawn. No spoken voice.
+
+<video src="media/quiet-hours-intro.mp4" poster="media/quiet-hours-poster.png" controls playsinline width="100%"></video>
 
 ## Five Acts, Nineteen Mechanics, Four Endings
 

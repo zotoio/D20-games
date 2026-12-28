@@ -1,12 +1,14 @@
 import {
+  type AudioEnergyBands,
   type BlendedAtmosphere,
   type EmotionalState,
   PALETTES,
   RENDER_TUNING,
+  SILENT_ENERGY_BANDS,
   blendAtmosphere,
 } from "../content/index.ts";
 import type { GameSettings, GraphicsQuality, SceneSnapshot } from "../world/index.ts";
-import { InkSceneRenderer } from "./ink-canvas.ts";
+import { InkSceneRenderer, type RenderPageMode } from "./ink-canvas.ts";
 import { type GpuStats, PaperGlRenderer } from "./paper-gl.ts";
 
 export class QuietHoursRenderer {
@@ -20,6 +22,7 @@ export class QuietHoursRenderer {
   private lastWidth = 960;
   private lastHeight = 540;
   private lastRawDpr = 1;
+  private pointerViewport: [number, number] = [0.5, 0.5];
 
   constructor(glCanvas: HTMLCanvasElement, inkCanvas: HTMLCanvasElement) {
     this.paperGl = new PaperGlRenderer(glCanvas);
@@ -45,6 +48,37 @@ export class QuietHoursRenderer {
     return this.inkCanvas.clientToNormalized(clientX, clientY);
   }
 
+  updatePointerFromClient(clientX: number, clientY: number, active: boolean): [number, number] {
+    const [vx, vy] = this.inkCanvas.clientToViewport(clientX, clientY);
+    this.pointerViewport = [vx, vy];
+    this.inkCanvas.setPointer(vx, vy, active);
+    return this.inkCanvas.clientToNormalized(clientX, clientY);
+  }
+
+  spawnPointerRipple(nx: number, ny: number, hit: boolean): void {
+    this.inkCanvas.spawnPointerRipple(nx, ny, hit);
+  }
+
+  spawnGuidingFilament(fromX: number, fromY: number, toX: number, toY: number): void {
+    this.inkCanvas.spawnGuidingFilament(fromX, fromY, toX, toY);
+  }
+
+  recordDragTrail(nx: number, ny: number, active: boolean): void {
+    this.inkCanvas.recordDragTrail(nx, ny, active);
+  }
+
+  spawnBurst(nx: number, ny: number, count = 12): void {
+    this.inkCanvas.spawnBurst(nx, ny, count);
+  }
+
+  triggerTransitionGust(dirX = 1, dirY = -0.18): void {
+    this.inkCanvas.triggerTransitionGust(dirX, dirY);
+  }
+
+  getMovementEnergy(): number {
+    return this.inkCanvas.getMovementEnergy();
+  }
+
   setTargetEmotion(next: EmotionalState, snap = false): void {
     if (snap) {
       this.fromEmotion = next;
@@ -59,12 +93,21 @@ export class QuietHoursRenderer {
     }
   }
 
-  render(dt: number, snapshot: SceneSnapshot, settings: GameSettings): BlendedAtmosphere {
+  render(
+    dt: number,
+    snapshot: SceneSnapshot,
+    settings: GameSettings,
+    audioEnergy: AudioEnergyBands = SILENT_ENERGY_BANDS,
+    pageMode: RenderPageMode = "play",
+    actIndex = 0,
+  ): BlendedAtmosphere {
     this.elapsed += dt;
     if (settings.graphicsQuality !== this.lastQuality) {
       this.resize(this.lastWidth, this.lastHeight, this.lastRawDpr, settings.graphicsQuality);
     }
-    this.setTargetEmotion(snapshot.liveEmotion);
+    const targetEmo: EmotionalState =
+      pageMode === "title" ? "dissociated" : pageMode === "ending" ? "grounded" : snapshot.liveEmotion;
+    this.setTargetEmotion(targetEmo);
     this.blendT = Math.min(1, this.blendT + dt * RENDER_TUNING.atmosphereBlendRate);
 
     const atm = blendAtmosphere(
@@ -75,23 +118,38 @@ export class QuietHoursRenderer {
       settings.reducedMotion,
     );
 
+    const focus: readonly [number, number] =
+      pageMode === "title"
+        ? [0.72, 0.36]
+        : pageMode === "ending"
+          ? [0.5, 0.56]
+          : (snapshot.targetHint ?? snapshot.bloomFocus);
+    const pageNum = pageMode === "title" ? 1.0 : pageMode === "ending" ? 2.0 : 0.0;
+
     this.paperGl.draw(
       this.elapsed,
       atm,
-      snapshot.bloomFocus,
-      snapshot.rainOverride,
-      snapshot.mirrorSplit,
+      focus,
+      pageMode === "play" ? snapshot.rainOverride : pageMode === "title" ? 0.22 : 0.0,
+      pageMode === "play" ? snapshot.mirrorSplit : undefined,
       settings.reducedMotion,
       settings.graphicsQuality,
+      audioEnergy,
+      this.pointerViewport,
+      pageNum,
     );
     this.inkCanvas.draw(
+      dt,
       snapshot,
       atm,
       this.elapsed,
+      audioEnergy,
+      pageMode,
       settings.dyslexiaFont,
       settings.highContrastInk,
       settings.reducedMotion,
       settings.graphicsQuality,
+      actIndex,
     );
     return atm;
   }

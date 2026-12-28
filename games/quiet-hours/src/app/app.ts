@@ -1,5 +1,6 @@
+import { probeTouchEnvironment } from "@demos/core";
 import { QuietHoursAudio } from "../audio/index.ts";
-import { type EmotionalState, type MechanicId, SIM_DT } from "../content/index.ts";
+import { ACT_IDS, type EmotionalState, MECHANICS, type MechanicId, SIM_DT } from "../content/index.ts";
 import { QuietHoursEngine } from "../game/index.ts";
 import { QuietHoursRenderer } from "../render/index.ts";
 import { QuietHoursUi } from "../ui/index.ts";
@@ -19,6 +20,19 @@ export class QuietHoursApp {
   private pointerX = 0.5;
   private pointerY = 0.5;
   private pointerVelocity = 0;
+  private idleSeconds = 0;
+  private foleyCount = 0;
+  private pendingClickProbe: {
+    nx: number;
+    ny: number;
+    beforeFoley: number;
+    beforeProgress: number;
+    beforeStatus: string;
+    targetX: number;
+    targetY: number;
+  } | null = null;
+  private lastActIndex = 0;
+  private readonly isTouchCapable: boolean;
   private disposed = false;
 
   private readonly handleResizeBound: () => void;
@@ -27,6 +41,7 @@ export class QuietHoursApp {
   private readonly handlePointerDownBound: (ev: PointerEvent) => void;
   private readonly handlePointerMoveBound: (ev: PointerEvent) => void;
   private readonly handlePointerUpBound: () => void;
+  private readonly handleTouchUnlockBound: () => void;
 
   constructor(glCanvas: HTMLCanvasElement, inkCanvas: HTMLCanvasElement, uiRoot: HTMLElement) {
     this.glCanvas = glCanvas;
@@ -43,21 +58,44 @@ export class QuietHoursApp {
     this.renderer = new QuietHoursRenderer(glCanvas, inkCanvas);
     this.ui = new QuietHoursUi(uiRoot, this.engine, () => this.unlockAudio());
 
-    this.engine.bus.on("foley", (cue) => this.audio.playFoley(cue));
+    this.isTouchCapable =
+      typeof window !== "undefined" ? probeTouchEnvironment() : false;
+    if (this.isTouchCapable && typeof document !== "undefined") {
+      document.documentElement.dataset.touch = "1";
+    }
+
+    this.engine.bus.on("foley", (cue) => {
+      this.foleyCount++;
+      this.audio.playFoley(cue);
+    });
     this.engine.bus.on("emotion", (emo) => this.audio.setEmotion(emo));
-    this.engine.bus.on("choice", ({ honest, truthsSpoken }) =>
-      this.audio.triggerChoiceBloom(honest, truthsSpoken),
-    );
+    this.engine.bus.on("choice", ({ honest, truthsSpoken }) => {
+      this.idleSeconds = 0;
+      const snap = this.engine.snapshot();
+      const nextActIdx = Math.max(0, ACT_IDS.indexOf(MECHANICS[snap.id].actId));
+      const changedAct = nextActIdx !== this.lastActIndex;
+      this.lastActIndex = nextActIdx;
+      this.audio.triggerChoiceBloom(honest, truthsSpoken);
+      if (changedAct) this.audio.playActRelease();
+      this.renderer.triggerTransitionGust(honest ? 1 : 0.85, honest ? -0.22 : -0.08);
+    });
     this.engine.bus.on("change", () => {
       this.audio.applySettings(this.engine.settings);
       const snap = this.engine.snapshot();
+      const nextActIdx = Math.max(0, ACT_IDS.indexOf(MECHANICS[snap.id].actId));
+      if (nextActIdx !== this.lastActIndex) {
+        this.lastActIndex = nextActIdx;
+        this.renderer.triggerTransitionGust(1, -0.18);
+      }
       this.audio.syncScene(snap, this.engine.state, this.pointerTelemetry(), this.engine.page === "ending");
       this.ui.sync(snap);
     });
 
     this.handleResizeBound = () => this.resize();
+    this.handleTouchUnlockBound = () => this.unlockAudio();
     this.handleKeyDownBound = (ev) => {
       this.unlockAudio();
+      this.idleSeconds = 0;
       if (this.engine.onKeyDown(ev.code)) {
         ev.preventDefault();
       }
@@ -65,27 +103,56 @@ export class QuietHoursApp {
     this.handleKeyUpBound = (ev) => this.engine.onKeyUp(ev.code);
     this.handlePointerDownBound = (ev) => {
       this.unlockAudio();
+      this.idleSeconds = 0;
       this.pointerDown = true;
-      const [nx, ny] = this.renderer.clientToNormalized(ev.clientX, ev.clientY);
+      const [nx, ny] = this.renderer.updatePointerFromClient(ev.clientX, ev.clientY, true);
       this.recordPointerMotion(nx, ny);
+      const snap = this.engine.snapshot();
+      const target = snap.targetHint ?? snap.bloomFocus;
+      if (this.engine.page === "play" && this.engine.modal === "none") {
+        this.pendingClickProbe = {
+          nx,
+          ny,
+          beforeFoley: this.foleyCount,
+          beforeProgress: snap.progress,
+          beforeStatus: snap.statusLine,
+          targetX: target[0],
+          targetY: target[1],
+        };
+      }
+      this.renderer.recordDragTrail(nx, ny, true);
       this.engine.setPointer(nx, ny, true, true);
     };
     this.handlePointerMoveBound = (ev) => {
-      const [nx, ny] = this.renderer.clientToNormalized(ev.clientX, ev.clientY);
+      const [nx, ny] = this.renderer.updatePointerFromClient(ev.clientX, ev.clientY, true);
       this.recordPointerMotion(nx, ny);
       this.engine.setPointer(nx, ny, this.pointerDown, false);
+      if (this.engine.page === "play" && this.engine.modal === "none") {
+        const snap = this.engine.snapshot();
+        const target = snap.targetHint ?? snap.bloomFocus;
+        const dist = Math.hypot(nx - target[0], ny - target[1]);
+        const proximity = Math.max(0, 1 - dist / 0.44);
+        this.audio.updateProximityResonance(proximity, nx, this.pointerDown);
+        if (this.pointerDown || this.pointerVelocity > 0.14) {
+          this.renderer.recordDragTrail(nx, ny, this.pointerDown);
+        }
+        if (this.pointerDown) this.idleSeconds = 0;
+      }
     };
     this.handlePointerUpBound = () => {
       this.pointerDown = false;
+      this.audio.updateProximityResonance(0, this.pointerX, false);
       this.engine.setPointer(this.pointerX, this.pointerY, false, false);
     };
 
     window.addEventListener("resize", this.handleResizeBound);
     window.addEventListener("keydown", this.handleKeyDownBound);
     window.addEventListener("keyup", this.handleKeyUpBound);
+    window.addEventListener("touchstart", this.handleTouchUnlockBound, { passive: true });
     this.inkCanvas.addEventListener("pointerdown", this.handlePointerDownBound);
     window.addEventListener("pointermove", this.handlePointerMoveBound);
     window.addEventListener("pointerup", this.handlePointerUpBound);
+    window.addEventListener("pointercancel", this.handlePointerUpBound);
 
     this.resize();
     const snap = this.engine.snapshot();
@@ -137,15 +204,42 @@ export class QuietHoursApp {
     }
   }
 
+  private resolvePendingClick(snap: ReturnType<QuietHoursEngine["snapshot"]>): void {
+    const probe = this.pendingClickProbe;
+    if (!probe) return;
+    this.pendingClickProbe = null;
+    const hit =
+      this.foleyCount > probe.beforeFoley ||
+      Math.abs(snap.progress - probe.beforeProgress) > 0.004 ||
+      snap.statusLine !== probe.beforeStatus;
+    this.renderer.spawnPointerRipple(probe.nx, probe.ny, hit);
+    if (hit) {
+      this.renderer.spawnBurst(probe.nx, probe.ny, 10);
+      this.audio.playHarmonicLift(probe.nx, Math.round(snap.progress * 5));
+      if (snap.progress >= 0.99 && probe.beforeProgress < 0.99) {
+        this.renderer.triggerTransitionGust(1, -0.2);
+      }
+    } else {
+      // Zero dead clicks: soft ripple + curved leading filament + gentle stereo beckoning cue
+      this.renderer.spawnGuidingFilament(probe.nx, probe.ny, probe.targetX, probe.targetY);
+      this.audio.playGentleNudge(probe.nx);
+      this.audio.playBeckonCue(probe.targetX, Math.round(snap.progress * 4));
+      this.renderer.triggerTransitionGust(probe.targetX - probe.nx, probe.targetY - probe.ny);
+    }
+  }
+
   /** Steps deterministic fixed simulation ticks for QA or frame captures. */
   stepSeconds(seconds: number, draw = true): void {
     const steps = Math.max(1, Math.round(seconds / SIM_DT));
     let snap = this.engine.snapshot();
     for (let i = 0; i < steps; i++) {
       this.pointerVelocity *= 0.92;
+      if (this.engine.page === "play" && this.engine.modal === "none") this.idleSeconds += SIM_DT;
       snap = this.engine.stepFixed(SIM_DT);
+      this.resolvePendingClick(snap);
+      const hintX = (snap.targetHint ?? snap.bloomFocus)[0];
       this.audio.syncScene(snap, this.engine.state, this.pointerTelemetry(), this.engine.page === "ending");
-      this.audio.step(SIM_DT);
+      this.audio.step(SIM_DT, this.idleSeconds, hintX, this.renderer.getMovementEnergy());
     }
     if (draw) {
       this.renderFrame(Math.min(seconds, 0.5), snap);
@@ -175,7 +269,16 @@ export class QuietHoursApp {
   }
 
   private renderFrame(dt: number, snap: ReturnType<QuietHoursEngine["snapshot"]>): void {
-    const atm = this.renderer.render(dt, snap, this.engine.settings);
+    const actIndex = Math.max(0, ACT_IDS.indexOf(MECHANICS[snap.id].actId));
+    this.lastActIndex = actIndex;
+    const atm = this.renderer.render(
+      dt,
+      snap,
+      this.engine.settings,
+      this.audio.getAudioEnergy(),
+      this.engine.page,
+      actIndex,
+    );
     const rootStyle = document.documentElement.style;
     rootStyle.setProperty("--qh-paper", atm.paperHex);
     rootStyle.setProperty("--qh-ink", atm.inkHex);
@@ -193,9 +296,12 @@ export class QuietHoursApp {
       let snap = this.engine.snapshot();
       this.engine.loop.advance(frameDt, (dt) => {
         this.pointerVelocity *= 0.92;
+        if (this.engine.page === "play" && this.engine.modal === "none") this.idleSeconds += dt;
         snap = this.engine.stepFixed(dt);
+        this.resolvePendingClick(snap);
+        const hintX = (snap.targetHint ?? snap.bloomFocus)[0];
         this.audio.syncScene(snap, this.engine.state, this.pointerTelemetry(), this.engine.page === "ending");
-        this.audio.step(dt);
+        this.audio.step(dt, this.idleSeconds, hintX, this.renderer.getMovementEnergy());
       });
       this.renderFrame(frameDt, snap);
       this.ui.sync(snap);
@@ -211,9 +317,11 @@ export class QuietHoursApp {
     window.removeEventListener("resize", this.handleResizeBound);
     window.removeEventListener("keydown", this.handleKeyDownBound);
     window.removeEventListener("keyup", this.handleKeyUpBound);
+    window.removeEventListener("touchstart", this.handleTouchUnlockBound);
     this.inkCanvas.removeEventListener("pointerdown", this.handlePointerDownBound);
     window.removeEventListener("pointermove", this.handlePointerMoveBound);
     window.removeEventListener("pointerup", this.handlePointerUpBound);
+    window.removeEventListener("pointercancel", this.handlePointerUpBound);
     this.renderer.dispose();
     this.audio.dispose();
   }

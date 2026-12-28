@@ -40,8 +40,10 @@ export class Desk {
     return Tone.getContext().sampleRate;
   }
 
-  resume(): Promise<void> {
-    return Tone.start();
+  async resume(): Promise<void> {
+    await Tone.start();
+    const raw = Tone.getContext().rawContext;
+    if (raw.state !== "running" && "resume" in raw && typeof raw.resume === "function") await raw.resume();
   }
 
   level(volume: number, muted: boolean): void {

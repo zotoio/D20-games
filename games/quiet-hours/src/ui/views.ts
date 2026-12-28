@@ -40,6 +40,7 @@ export class QuietHoursUi {
     const key = [
       this.engine.page,
       this.engine.modal,
+      this.engine.hasSave,
       state.currentSceneId,
       state.activeEnding ?? "",
       state.halvesReunited,
@@ -47,6 +48,9 @@ export class QuietHoursUi {
       state.debtsSettled,
       state.hoursBorrowed,
       state.roomsRemembered.length,
+      state.journalEntries.length,
+      state.unlockedEndings.length,
+      state.npcMemories.nora?.rewindsWitnessed ?? 0,
       snapshot.statusLine,
       snapshot.suggestedChoiceId,
       snapshot.liveEmotion,
@@ -123,6 +127,24 @@ export class QuietHoursUi {
         text: `Graphics: ${this.engine.settings.graphicsQuality.toUpperCase()} · Audio: Procedural WebAudio (Zero TTS) · Controls: Pointer + Keyboard`,
       }),
       el("div", { className: "title-actions" }, buttons),
+      this.renderCareNote(),
+    ]);
+  }
+
+  private renderCareNote(): HTMLElement {
+    const link = el("a", { className: "care-link", text: "findahelpline.com" });
+    link.href = "https://findahelpline.com/";
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    return el("aside", { className: "care-note", ariaLabel: "A quiet note" }, [
+      el("span", { className: "care-heading", text: "A quiet note" }),
+      el("p", { className: "care-copy" }, [
+        document.createTextNode(
+          "If nights feel heavy right now, you do not have to carry them alone. Quiet, free, confidential support is always open at ",
+        ),
+        link,
+        document.createTextNode(" (international), Lifeline 13\u00a011\u00a014 (Australia), or 988 (US & Canada)."),
+      ]),
     ]);
   }
 
@@ -270,6 +292,7 @@ export class QuietHoursUi {
         notes.map((n) => el("li", { text: n })),
       ),
       el("div", { className: "title-actions" }, [mapBtn, restartBtn]),
+      this.renderCareNote(),
     ]);
   }
 
@@ -323,7 +346,7 @@ export class QuietHoursUi {
         ? el(
             "ul",
             { className: "memory-list" },
-            s.journalEntries.map((e) => el("li", { text: `[${e.stance.toUpperCase()}] ${e.title} — ${e.line}` })),
+            s.journalEntries.map((e) => el("li", { text: `${e.title} — ${e.line}` })),
           )
         : el("p", { className: "status-line", text: "No ledger entries recorded yet." });
 
@@ -363,7 +386,7 @@ export class QuietHoursUi {
         const meta = MECHANICS[sceneId];
         const done = s.sceneOutcomes[sceneId];
         const current = s.currentSceneId === sceneId && this.engine.page === "play";
-        const label = `${meta.number}. ${meta.title}${done ? ` · ${done.stance}` : ""}`;
+        const label = `${meta.number}. ${meta.title}`;
         const btn = el("button", { className: `btn ${current ? "primary" : done ? "active" : ""}`, text: label, type: "button" });
         btn.addEventListener("click", () => {
           this.onUserGesture();
@@ -405,13 +428,42 @@ export class QuietHoursUi {
     vol.max = "1";
     vol.step = "0.05";
     vol.value = String(st.masterVolume);
-    vol.addEventListener("input", () => this.engine.updateSettings({ masterVolume: Number(vol.value), muted: false }));
-    const muteToggle = el("button", { className: `btn ${st.muted ? "warn" : ""}`, text: st.muted ? "Unmute" : "Mute", type: "button" });
-    muteToggle.addEventListener("click", () => this.engine.updateSettings({ muted: !st.muted }));
+    const volPct = el("span", { className: "setting-val", text: `${Math.round(st.masterVolume * 100)}%` });
+    vol.addEventListener("input", () => {
+      this.onUserGesture();
+      const val = Number(vol.value);
+      volPct.textContent = `${Math.round(val * 100)}%`;
+      this.engine.updateSettings({ masterVolume: val, muted: false });
+    });
+    const muteToggle = el("button", { className: `btn ${st.muted ? "warn" : ""}`, text: st.muted ? "Unmute (M)" : "Mute (M)", type: "button" });
+    muteToggle.addEventListener("click", () => {
+      this.onUserGesture();
+      this.engine.updateSettings({ muted: !st.muted });
+    });
     rows.push(
       el("div", { className: "setting-row" }, [
-        el("span", { text: "Procedural Audio (Zero TTS)" }),
-        el("div", { className: "action-row" }, [vol, muteToggle]),
+        el("span", { text: "Master Volume (Procedural WebAudio)" }),
+        el("div", { className: "action-row" }, [vol, volPct, muteToggle]),
+      ]),
+    );
+
+    // Adaptive ambient soundscape intensity
+    const amb = el("input", { type: "range", ariaLabel: "Ambient intensity" });
+    amb.min = "0";
+    amb.max = "1";
+    amb.step = "0.05";
+    amb.value = String(st.ambientIntensity);
+    const ambPct = el("span", { className: "setting-val", text: `${Math.round(st.ambientIntensity * 100)}%` });
+    amb.addEventListener("input", () => {
+      this.onUserGesture();
+      const val = Number(amb.value);
+      ambPct.textContent = `${Math.round(val * 100)}%`;
+      this.engine.updateSettings({ ambientIntensity: val });
+    });
+    rows.push(
+      el("div", { className: "setting-row" }, [
+        el("span", { text: "Ambient Soundscape Intensity" }),
+        el("div", { className: "action-row" }, [amb, ambPct]),
       ]),
     );
 
@@ -430,6 +482,7 @@ export class QuietHoursUi {
     const resetBtn = el("button", { className: "btn warn", text: "Clear Saved Ledger", type: "button" });
     resetBtn.addEventListener("click", () => this.engine.wipeSave());
     rows.push(el("div", { className: "setting-row" }, [el("span", { text: "Local Save Data (Zod-validated)" }), resetBtn]));
+    rows.push(this.renderCareNote());
 
     return rows;
   }

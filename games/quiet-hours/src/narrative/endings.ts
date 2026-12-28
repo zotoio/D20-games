@@ -39,26 +39,28 @@ export const ENDING_COPY: Readonly<Record<EndingId, EndingCopy>> = {
     title: "The Borrowed Loop",
     subtitle: "Ending III of IV · Nine O'Clock Again",
     summary:
-      "Too many rewound minutes wound Saltmere's mainspring past its stop. Dawn folds neatly back toward 21:00 — warm, rehearsed, and remembered by everyone on the lane.",
+      "Too many rewound minutes wound Saltmere's mainspring past its stop. Dawn folds gently back toward 21:00 — yet the porch lamp stays lit, and repeating a night never seals the door on tomorrow.",
     paragraphs: [
       "Above the parapet, the rooftop orbits slow, hesitate on the rim of sunrise, and click gently backwards like an inked date-stamp. Blue dusk returns to the shingle before the first gull lands.",
-      "At The Harbour Diner, Tomas pours fresh coffee beside a booking sheet filled margin to margin in Mara's tidy block capitals. Up at No. 14, Nora glances through the scullery glass with dry déjà vu before Mara's knuckles reach the wood.",
-      "Nobody slips through a stair here and no sentence lands sharper than intended — every rough edge has been sanded down across three prior drafts. The brass crown in Mara's pocket still turns, waiting for the night she lets an answer stick.",
+      "At The Harbour Diner, Tomas pours fresh coffee beside a booking sheet filled margin to margin in Mara's tidy block capitals. Up at No. 14, Nora glances through the scullery glass with quiet recognition before Mara's knuckles reach the wood.",
+      "Repeating a night does not make Mara the loop she hid inside. Down the hill Tomas still keeps an unbooked stool wiped dry, and Nora leaves the porch latch unbolted with fresh water in the kettle. Inside Mara's coat pocket the brass crown sits warm against her knuckles — hers to stop turning the very next time she feels steady enough to let an honest sentence stand.",
     ],
-    closingLine: "“You started that sentence at nine o'clock, Mara. Whenever you're ready, we'll hear how it finishes.”",
+    closingLine:
+      "“You started that sentence at nine o'clock, Mara. Take a breath — whenever you're ready, the porch light's on and we'll hear how it finishes.”",
   },
 
   quiet_fracture: {
     title: "The Quiet Fracture",
     subtitle: "Ending IV of IV · Two Rooms, One Coat",
     summary:
-      "Left split across uncancelled shifts and unspelled ledgers, Voice-Mara stays polite behind the municipal counter while Hands-Mara boards the early ferry alone.",
+      "Still stretched thin across uncancelled shifts and unfinished rooms, Voice-Mara keeps the front desk polite while Hands-Mara boards the early ferry — yet neither half loses the way back up the hill.",
     paragraphs: [
       "Wet daylight settles into the lime mortar of Salt Terrace. Stop 7 still creeps half a garden-length whenever someone pencils an easier arrival time, and the inner basin keeps its spotless reflection beside an uncrossed stone quay.",
-      "At the clerk's front window, Voice-Mara stamps winter dockets cleanly and greets Mrs. Hale by name. Down at the creosote pier, Hands-Mara collars her coat against the spray and steps onto the 06:15 deck without glancing up the hill.",
-      "Nobody in Saltmere shouts after her. The town simply holds its crooked physics in reserve — attic landing unlatched, fourth step still missing — for whatever winter one coat feels wide enough for both halves.",
+      "At the clerk's front window, Voice-Mara stamps winter dockets cleanly and accepts a dry peppermint from Mrs. Hale. Down at the creosote pier, Hands-Mara collars her coat against the spray, steps onto the 06:15 deck, and feels her breathing finally loosen as salt air crosses the rail.",
+      "Cracking under a heavy winter is not the end of who Mara is. Up on Salt Terrace, Nora leaves the scullery lamp burning behind the glass and Tomas keeps a mug upside down beside the urn. The return ferry runs every morning at seven, and the town holds its quiet rooms open — unhurried, unjudging — for the day both halves walk back up Harbour Road in one coat.",
     ],
-    closingLine: "“Sign for the harbour docket at the desk. The other half of you already took the early boat.”",
+    closingLine:
+      "“Keep the return stub in your breast pocket, Mara. The porch light at No. 14 stays on past dark.”",
   },
 };
 
@@ -84,7 +86,7 @@ export function buildEndingMemoryNotes(input: EndingMemorySummaryInput): string[
   notes.push(
     input.halvesReunited
       ? "Voice-Mara and Hands-Mara walked out of the night in a single pair of boots."
-      : "Voice-Mara and Hands-Mara never cancelled the 21:00 clash — each kept her own side of town.",
+      : "Voice-Mara and Hands-Mara kept separate shifts tonight, though the morning return boat still links both sides of the bay.",
   );
   if (input.noraRewinds > 0) {
     notes.push(
@@ -97,7 +99,7 @@ export function buildEndingMemoryNotes(input: EndingMemorySummaryInput): string[
     const names = input.roomsRemembered.map((r) => ROOM_LABELS[r] ?? r);
     notes.push(`Places entered before dawn: ${names.join("; ")}.`);
   } else {
-    notes.push("Mara walked the edges of Saltmere's locked rooms without unbolting a single one.");
+    notes.push("Some of Saltmere's locked rooms stayed shut tonight — still waiting patiently for another morning.");
   }
   notes.push(
     `Ledger tally: ${input.truthsSpoken} plain truths spoken · ${input.debtsSettled} accounts balanced · ${input.hoursBorrowed} borrowed hour${input.hoursBorrowed === 1 ? "" : "s"} on the watch.`,

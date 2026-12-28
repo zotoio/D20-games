@@ -388,7 +388,7 @@ export const SCENE_NARRATIVE: Readonly<Record<MechanicId, SceneNarrative>> = {
       detour_patch: {
         label: "Leave the muffled mis-pairings plugged in",
         detail: "Turn the busy bakery into a quiet clinic and keep the terrace lines routed through fog.",
-        npcNote: "Elinor poured herself lukewarm gin-and-tea and watched the shopfronts blur behind frosted glass.",
+        npcNote: "Elinor poured herself a second cup of strong black tea and watched the shopfronts blur behind frosted glass.",
         journalLine: "Coastal Exchange: left the switchboard cross-wired so the street stayed muted outside.",
       },
     },
@@ -499,7 +499,7 @@ export const SCENE_NARRATIVE: Readonly<Record<MechanicId, SceneNarrative>> = {
       protect_the_mirror: {
         label: "Put the reflections back and leave the quay broken",
         detail: "Keep the basin's mirror surface unbroken even though the footbridge stays unusable.",
-        npcNote: "Calum coiled his painter line and rowed around the broken pier without another word.",
+        npcNote: "Calum coiled his painter line and rowed around the broken pier, leaving a lantern tied to the outer bollard in case she came back.",
         journalLine: "Inner Basin: returned every reflection to the water and left the stone bridge uncrossed.",
       },
     },
@@ -688,7 +688,7 @@ export const SCENE_NARRATIVE: Readonly<Record<MechanicId, SceneNarrative>> = {
       leave_words_unfinished: {
         label: "Push back from the table and climb to the roof unmended",
         detail: "Leave the watch alone, leave the cold tea where it sits, and keep the distance intact.",
-        npcNote: "Nora didn't stand up when Mara reached for the roof-hatch latch.",
+        npcNote: "Nora didn't stand up when Mara reached for the roof-hatch latch, though she left the hall light burning below.",
         journalLine: "No. 14 Kitchen: left the mugs half-full without rewinding, carrying the split upstairs.",
       },
       rewind_until_safe: {

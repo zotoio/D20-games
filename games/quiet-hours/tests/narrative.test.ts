@@ -4,17 +4,21 @@ import { describe, expect, it } from "vitest";
 import {
   BANNED_CLICHE_PATTERNS,
   BORROWED_BEATS,
+  ENDING_COPY,
+  buildBorrowedContextLines,
   collectAllNarrativeStrings,
   getNoraBeatOpening,
   getNoraBeatReply,
   renderDialogueScriptMarkdown,
 } from "../src/narrative/index.ts";
 import {
+  MECHANIC_REGISTRY,
   QuietHoursSession,
   createInitialNarrativeState,
   safeParseNarrativeState,
   safeParseSettings,
 } from "../src/world/index.ts";
+import { SeededRng } from "@demos/core";
 
 const root = path.resolve(import.meta.dirname, "..");
 
@@ -64,19 +68,98 @@ describe("narrative & editorial craft", () => {
     expect(secondNoraLine).toBeTruthy();
     expect(secondNoraLine).not.toBe(firstNoraLine);
   });
+
+  it("recalls ALL accumulated earlier-act memory lines in Borrowed Hours instead of slicing to 1", () => {
+    const base = createInitialNarrativeState(1984);
+    const richState = {
+      ...base,
+      halvesReunited: false,
+      sceneOutcomes: {
+        peeled_number: { choiceId: "swap_homes", stance: "avoidant" as const, emotionAfter: "dissociated" as const, rewindsUsed: 0 },
+        tide_ledger: { choiceId: "settle_the_ledger", stance: "reconciled" as const, emotionAfter: "grounded" as const, rewindsUsed: 0 },
+      },
+    };
+    const expectedContext = buildBorrowedContextLines({
+      rewinds: 0,
+      halvesReunited: false,
+      swappedFourteen: true,
+      floodedCellar: false,
+      noraNoticedStair: false,
+      tideBalanced: true,
+    });
+    expect(expectedContext).toHaveLength(3);
+
+    const sim = MECHANIC_REGISTRY.borrowed_hours(new SeededRng(1984), richState);
+    const snap = sim.snapshot();
+    // All 3 earlier-act context lines + Beat 0 opening = 4 Nora lines on Beat 0
+    expect(snap.liveDialogue).toHaveLength(4);
+    for (const ctxLine of expectedContext) {
+      expect(snap.liveDialogue.some((d) => d.text === ctxLine.text)).toBe(true);
+    }
+  });
+
+  it("reflects the player's honest/grounded route palette immediately in Local Gravity Garden", () => {
+    const honestState = {
+      ...createInitialNarrativeState(1984),
+      emotionalState: "grounded" as const,
+      halvesReunited: true,
+      truthsSpoken: 8,
+      hoursBorrowed: 0,
+    };
+    const honestGarden = MECHANIC_REGISTRY.local_gravity_garden(new SeededRng(7), honestState);
+    expect(honestGarden.snapshot().liveEmotion).toBe("grounded");
+
+    const avoidantState = {
+      ...createInitialNarrativeState(1984),
+      emotionalState: "dissociated" as const,
+      halvesReunited: false,
+      truthsSpoken: 1,
+      hoursBorrowed: 5,
+    };
+    const avoidantGarden = MECHANIC_REGISTRY.local_gravity_garden(new SeededRng(7), avoidantState);
+    expect(avoidantGarden.snapshot().liveEmotion).toBe("dissociated");
+    avoidantGarden.driveForStance("honest", () => {});
+    expect(avoidantGarden.snapshot().liveEmotion).toBe("grounded");
+  });
+
+  it("leaves a hopeful open door and human warmth in all four endings, including harder branches", () => {
+    for (const copy of Object.values(ENDING_COPY)) {
+      const fullText = [copy.summary, ...copy.paragraphs, copy.closingLine].join(" ");
+      expect(fullText.length).toBeGreaterThan(200);
+      expect(fullText).not.toMatch(/\bhopeless\b|\bno way out\b|\bnever recover\b/i);
+    }
+    expect(ENDING_COPY.quiet_fracture.closingLine).toMatch(/return stub|porch light/i);
+    expect(ENDING_COPY.borrowed_loop.closingLine).toMatch(/ready|porch light/i);
+  });
 });
 
 describe("strict Zod storage validation", () => {
-  it("defaults graphics quality to ultra and rejects tampered/malformed settings", () => {
+  it("defaults graphics quality to ultra and ambientIntensity to 0.75, and rejects tampered/malformed settings", () => {
     const fresh = safeParseSettings(null, false);
     expect(fresh.graphicsQuality).toBe("ultra");
+    expect(fresh.ambientIntensity).toBe(0.75);
     expect(fresh.reducedMotion).toBe(false);
+
+    const legacy = safeParseSettings(
+      JSON.stringify({
+        muted: false,
+        masterVolume: 0.5,
+        graphicsQuality: "high",
+        dyslexiaFont: false,
+        highContrastInk: false,
+        reducedMotion: false,
+      }),
+      false,
+    );
+    expect(legacy.ambientIntensity).toBe(0.75);
+    expect(legacy.masterVolume).toBe(0.5);
 
     const reduced = safeParseSettings(null, true);
     expect(reduced.reducedMotion).toBe(true);
 
-    const tampered = safeParseSettings('{"graphicsQuality":"<script>","muted":"yes"}', false);
+    const tampered = safeParseSettings('{"graphicsQuality":"<script>","muted":"yes","ambientIntensity":99}', false);
     expect(tampered.graphicsQuality).toBe("ultra");
+    expect(tampered.ambientIntensity).toBe(0.75);
     expect(tampered.muted).toBe(false);
   });
 

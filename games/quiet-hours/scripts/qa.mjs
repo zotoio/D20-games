@@ -93,10 +93,16 @@ async function run() {
     assert.equal(initial.gpu.webglActive, true, "WebGL cotton-paper shader must be active");
     assert.equal(initial.gpu.programs, 1, "Expected 1 WebGL program");
 
-    // 1. Title screen screenshot
+    // 1. Title screen screenshot + care note & canvas touch-action verification
     await page.screenshot({ path: path.join(QA_DIR, "01-title.png") });
     const titleStats = await readCompositeStats(page);
     assert.ok(titleStats && titleStats.coverage > 0.9 && titleStats.stdDev > 0.02, `Title canvas looked blank: ${JSON.stringify(titleStats)}`);
+    const titleUx = await page.evaluate(() => ({
+      touchAction: getComputedStyle(document.querySelector("#scene-ink")).touchAction,
+      hasCareNote: Boolean(document.querySelector(".care-note")),
+    }));
+    assert.equal(titleUx.touchAction, "none", "Interactive ink canvas must set touch-action: none for mobile");
+    assert.equal(titleUx.hasCareNote, true, "Title screen must show the gentle care & support note");
 
     // Start new night — Act I · Overbooked (The Booked Floor) with 1 honest booth released
     await page.evaluate(() => {
@@ -161,6 +167,7 @@ async function run() {
         return window.__GAME_TEST_HOOKS__.getDiagnostics();
       }, branch);
       assert.equal(diag.activeEnding, branch, `In-browser branch ${branch} resolved to ${diag.activeEnding}`);
+      assert.equal(diag.audio.activeEmotion, "grounded", `Ending ${branch} must resolve audio to gentle grounded bed`);
       endingResults[branch] = {
         truths: diag.truthsSpoken,
         debts: diag.debtsSettled,
@@ -169,22 +176,39 @@ async function run() {
       };
     }
 
-    // 8. Ending screen screenshot (Grounded Sage/Ochre — The Shared Harbour)
+    // 8. Ending screen screenshot (Grounded Sage/Ochre — The Shared Harbour) + care note check
+    const endingHasCareNote = await page.evaluate(() => Boolean(document.querySelector(".care-note")));
+    assert.equal(endingHasCareNote, true, "Ending screen must display the gentle care & support note");
     await page.screenshot({ path: path.join(QA_DIR, "07-ending-shared-harbour.png") });
     fs.copyFileSync(path.join(QA_DIR, "07-ending-shared-harbour.png"), path.join(MEDIA_DIR, "ending-shared-harbour.png"));
 
-    // 9. Open Branching Memory Journal & Chapter Map overlays
+    // 9. Open Branching Memory Journal & Chapter Map overlays — verify zero moral-spoiling stance tags
     await page.evaluate(() => {
       window.__GAME_TEST_HOOKS__.jumpToScene("symmetry_thief");
       window.__GAME_TEST_HOOKS__.step(0.3, true);
       window.__GAME_TEST_HOOKS__.app.engine.openModal("journal");
     });
+    const journalText = await page.evaluate(() => document.querySelector(".modal-card")?.textContent ?? "");
+    assert.ok(!/\[(HONEST|AVOIDANT|SPLIT|RECONCILED)\]/.test(journalText), `Journal leaked stance tags: ${journalText}`);
     await page.screenshot({ path: path.join(QA_DIR, "08-memory-journal.png") });
 
     await page.evaluate(() => {
       window.__GAME_TEST_HOOKS__.app.engine.openModal("chapters");
     });
+    const chapterText = await page.evaluate(() => document.querySelector(".modal-card")?.textContent ?? "");
+    assert.ok(!/· (honest|avoidant|split|reconciled)/i.test(chapterText), `Chapter Map leaked stance tags: ${chapterText}`);
     await page.screenshot({ path: path.join(QA_DIR, "09-chapter-map.png") });
+
+    // Verify Settings modal exposes Ambient Intensity control and gentle care note
+    await page.evaluate(() => {
+      window.__GAME_TEST_HOOKS__.app.engine.openModal("settings");
+    });
+    const settingsCheck = await page.evaluate(() => ({
+      hasAmbientSlider: Boolean(document.querySelector('input[aria-label="Ambient intensity"]')),
+      hasCareNote: Boolean(document.querySelector(".modal-card .care-note")),
+    }));
+    assert.equal(settingsCheck.hasAmbientSlider, true, "Settings modal must expose Ambient intensity slider");
+    assert.equal(settingsCheck.hasCareNote, true, "Settings modal must include the gentle care note");
 
     // 10. Accessibility mode: High-Contrast Ink + Dyslexia font + Reduced Motion
     await page.evaluate(() => {

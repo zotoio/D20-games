@@ -1,0 +1,54 @@
+schema_version: 1
+subtask_id: "02"
+feature: beach-cows
+assigned_agent: zoto-software-engineer
+model: gemini-4-neon
+token_budget: 200000
+state: completed
+started_at: "2026-12-28T06:34:00.000Z"
+last_heartbeat: "2026-12-28T06:40:00.000Z"
+completed_at: "2026-12-28T06:40:00.000Z"
+checklist:
+  - id: D01
+    text: Grey-box Three.js stage with flat semantic colours, billboarded cow hunger bars, tide foam, seagulls, rival shotgun warning cones, blast puffs, and full dispose()
+    done: true
+    evidence_path: games/beach-cows/src/render/stage.ts
+  - id: D02
+    text: Adaptive soundtrack and scale-tuned musical SFX built on @demos/audio + Tone.js with mute toggle and headless safety
+    done: true
+    evidence_path: games/beach-cows/src/audio/sound.ts
+  - id: D03
+    text: Minimal textContent-only HUD, keyboard controls (WASD/Arrows, Space, E, P, M, R), strict Zod localStorage save, and dev/?qa=1 test hooks
+    done: true
+    evidence_path: games/beach-cows/src/ui/hud.ts
+  - id: D04
+    text: Showcase manifest (d20-game.json) and landing entry (src/showcase/main.ts) with verbatim Andrew prompts and deferred-MP4 note
+    done: true
+    evidence_path: games/beach-cows/d20-game.json
+artifacts:
+  - path: games/beach-cows/src/render/stage.ts
+    kind: created
+    note: Playable grey-box 3D stage with zero-leak dispose() and camera-facing cow hunger bars
+  - path: games/beach-cows/src/audio/score.ts
+    kind: created
+    note: Pure headless-testable @demos/audio adaptive soundtrack composer
+  - path: games/beach-cows/src/audio/sound.ts
+    kind: created
+    note: Tone.js live beach score and dedicated SFX punch synth
+  - path: games/beach-cows/src/ui/hud.ts
+    kind: created
+    note: Safe textContent-only HUD with rival warning banner and end/pause cards
+  - path: games/beach-cows/src/app/app.ts
+    kind: created
+    note: Fixed-step app loop wiring sim, stage, audio, HUD, and Zod storage
+  - path: games/beach-cows/d20-game.json
+    kind: created
+    note: Showcase manifest registered with auto-discovered screenshot and verbatim prompts
+errors: []
+notes: |
+  Playable grey-box visuals, audio, HUD, and showcase entry verified in production build and live Chromium.
+extra:
+  judge:
+    verdict: verified
+    verified_at: "2026-12-28T06:42:00.000Z"
+    summary: Grey-box rendering, adaptive audio, safe HUD, and zero GPU geometry leak across restarts verified.

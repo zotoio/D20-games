@@ -1,0 +1,55 @@
+schema_version: 1
+subtask_id: "01"
+feature: beach-cows
+assigned_agent: zoto-software-engineer
+model: gemini-4-neon
+token_budget: 200000
+state: completed
+started_at: "2026-12-28T06:20:00.000Z"
+last_heartbeat: "2026-12-28T06:34:00.000Z"
+completed_at: "2026-12-28T06:34:00.000Z"
+checklist:
+  - id: D01
+    text: Workspace package scaffold in games/beach-cows (package.json, tsconfig.json, vite.config.ts, index.html, play/index.html)
+    done: true
+    evidence_path: games/beach-cows/package.json
+  - id: D02
+    text: Pure content tables (rules.ts, foods.ts, cows.ts, rivals.ts, audio.ts) free of Three.js and DOM
+    done: true
+    evidence_path: games/beach-cows/src/content/rules.ts
+  - id: D03
+    text: Seeded beach world generator using SeededRng
+    done: true
+    evidence_path: games/beach-cows/src/world/beach.ts
+  - id: D04
+    text: Fixed 1/60 s simulation covering cows, seaweed/hay/grass food, surging tide, swooping seagulls, defensive cow chases, and telegraphed non-graphic rival farmer shotguns
+    done: true
+    evidence_path: games/beach-cows/src/game/sim.ts
+  - id: D05
+    text: Three scripted bots (idle, careful, greedy) passing all 6 balance gates across 40 seeds
+    done: true
+    evidence_path: games/beach-cows/scripts/bots.mjs
+artifacts:
+  - path: games/beach-cows/package.json
+    kind: created
+    note: Workspace package on loopback ports 5206/5207 with zero new external dependencies
+  - path: games/beach-cows/src/content/rules.ts
+    kind: created
+    note: Gameplay rules constants and strict Zod save schema
+  - path: games/beach-cows/src/world/beach.ts
+    kind: created
+    note: Seeded beach layout builder using SeededRng
+  - path: games/beach-cows/src/game/sim.ts
+    kind: created
+    note: Fixed 1/60 s deterministic core loop simulation
+  - path: games/beach-cows/scripts/bots.mjs
+    kind: created
+    note: 40-seed D20 bot runner (idle 0/40, careful 40/40, greedy 39/40 — all 6 gates PASS)
+errors: []
+notes: |
+  Stage 2 core simulation and 40-seed bot balance verification passed all 6 gates.
+extra:
+  judge:
+    verdict: verified
+    verified_at: "2026-12-28T06:42:00.000Z"
+    summary: All deliverables present; 40-seed bot run passes deterministic, no-endless-runs, idle-loses, careful-wins, risk-pays-sometimes, and risk-costs-sometimes.

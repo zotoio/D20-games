@@ -1,0 +1,81 @@
+# Spec: Beach Cows (Stage 2 Playable Grey Box)
+
+## Status
+Completed (Stage 2 Grey Box — Stopped at `user-greybox-stop` for Playtest)
+
+## Overview
+Build the Stage 2 playable grey-box version of **Beach Cows** in `games/beach-cows` inside `zotoio/D20-games`, following [artifacts/d20-inception-brief.md](../../artifacts/d20-inception-brief.md) and [artifacts/d20-inception-plan.md](../../artifacts/d20-inception-plan.md).
+
+`REQUIREMENTS_GATE: satisfied` — Andrew approved the inception brief and plan on 2026-12-28 ("Okay. Good to go."), added computer-controlled competing farmers carrying shotguns on the beach, and gave final direction: "Just make it fun."
+
+**Stage Alignment (Open Game Studio / D20 §4):**
+- **Stage 1 (Pitch)**: Captured in `artifacts/d20-inception-brief.md`.
+- **Stage 2 (Grey box — executed now, subtasks 01–03)**: Playable 3D grey-box round on one beach with 3 cows, seaweed & normal cow food (hay, grass), tide surge washing away shoreline food, food-stealing seagulls chased by defensive cows, competing farmers with stylized non-graphic telegraphed shotguns, basic adaptive soundtrack via `@demos/audio`, win/lose/restart, 40-seed bot gates, and browser QA verification. **Stop at `user-greybox-stop` checkpoint for Andrew's playtest.**
+- **Stages 3–8 (Deferred until after Andrew's playtest)**:
+  - Stage 3: Fun check (user-only sign-off; three rounds, wants a fourth).
+  - Stage 4: Game feel polish (squash/hit-stop/tuning after playtest feedback).
+  - Stage 5: Lighting and reflections on boxes (`worlds-and-atmosphere`).
+  - Stage 6: World art, characters, and biomes (no paid/slow `ai-asset-pipeline` work before Stage 3 passes).
+  - Stage 7: Full VFX and adaptive audio mix polish.
+  - Stage 8: Multi-round playtest and `zoto`-rendered intro video (MP4 + poster) embedded in `games/beach-cows/README.md`.
+
+## Key Decisions
+- **Reuse workspace packages**: Build on `@demos/core`, `@demos/audio`, `@demos/showcase-ui`, and `@demos/testkit` plus catalog `three`, `tone`, and `zod`. Add zero new third-party dependencies.
+- **Strict layer stack**: Keep `src/content` and `src/world` free of Three.js and the DOM; run simulation at a fixed `1/60 s` step with `SeededRng` (no `Math.random` in rules/world) so unit tests and the D20 `run_bots.mjs` 40-seed harness run deterministically headlessly.
+- **Stylized non-graphic rival farmers**: Two computer-controlled rival farmers forage food, feed cows for competing points, and telegraph shotgun blasts with a clear ground aim cone, audio warning, and lock-on window (~0.95 s) before firing a cartoonish knockback puff (player loses 1 of 3 hearts and drops carried food, with brief invulnerability frames).
+- **Basic adaptive soundtrack in Stage 2**: Wire `@demos/audio` (`musicSeed`, `LiveSession`, `MusicalActionBus`, `LoopVoice`, `DropRig`) + Tone.js into `src/audio/` so coastal calm smoothly intensifies when gulls swoop, cows starve, the tide surges, or rival farmers aim shotguns.
+- **Stop after Stage 2**: Defer detailed art, lighting/reflections, and `zoto` MP4 intro video until after Andrew's playtest.
+
+## Requirements
+1. Single-player 3D browser game in `games/beach-cows` using Three.js on one beach with real-metre flat grey-box geometry and clear semantic colours.
+2. Three data-driven cows (`src/content/cows.ts`) with hunger meters; starving cows wander off the beach.
+3. Data-driven food types (`src/content/foods.ts`): tide-washed seaweed (high reward, tide risk) plus normal cow food (hay and grass on dry sand).
+4. Cyclic beach tide that washes fresh seaweed onto the wet zone and sweeps away uncollected food left near the water.
+5. Seagulls that swoop in to steal food, and defensive cows that detect and chase seagulls away.
+6. Computer-controlled competing farmers carrying shotguns who compete for food and cows, telegraph clearly before firing, and deal stylized non-graphic knockback/heart loss.
+7. Clear round win/lose conditions, instant restart (`R`), responsive keyboard controls (`WASD`/Arrows + `Space` dash + `E` toss/feed + `M` mute), and passing 40-seed D20 bot gates (`idle`, `careful`, `greedy`).
+8. Basic adaptive soundtrack via `@demos/audio` with mute toggle and clean `dispose()`.
+9. Showcase integration (`d20-game.json`, `index.html`, `play/index.html`), `games/beach-cows/README.md` with Andrew's verbatim initial prompts and pending MP4 note, `design/game-brief.md`, `artifacts/game-progress.md`, passing `pnpm check` & browser QA screenshot, and a public-safe CRUX memory.
+
+## Subtask Manifest
+
+| ID | File | Subagent | Dependencies | Phase | Status |
+|----|------|----------|-------------|-------|--------|
+| 01 | `subtask-01-beach-cows-sim-and-content-20261228.md` | generalPurpose | — | 1 | Completed |
+| 02 | `subtask-02-beach-cows-greybox-3d-and-audio-20261228.md` | generalPurpose | 01 | 2 | Completed |
+| 03 | `subtask-03-beach-cows-qa-docs-and-memory-20261228.md` | generalPurpose | 02 | 3 | Completed |
+
+## Subtask Dependency Graph
+
+```mermaid
+graph TD
+    S01[01: Sim, Content & Bots] --> S02[02: Greybox 3D, Audio & HUD]
+    S02 --> S03[03: QA, Docs & CRUX Memory]
+```
+
+## Execution Order
+
+### Phase 1
+| ID | Subagent | Description |
+|----|----------|-------------|
+| 01 | generalPurpose | Scaffold `games/beach-cows`, data tables, seeded beach world, fixed-step simulation (cows, food, tide, gulls, rival farmers with shotguns), and 40-seed bot gates |
+
+### Phase 2 (after Phase 1)
+| ID | Subagent | Description |
+|----|----------|-------------|
+| 02 | generalPurpose | Flat grey-box Three.js stage, `@demos/audio` adaptive soundtrack & musical SFX, HUD, controls, restart, showcase page, and `d20-game.json` |
+
+### Phase 3 (after Phase 2)
+| ID | Subagent | Description |
+|----|----------|-------------|
+| 03 | generalPurpose | Architecture/unit tests, browser Playwright QA & screenshots, README/brief/progress docs, and public-safe CRUX memory |
+
+## Definition of Done
+- [x] All Stage 2 subtasks (01–03) completed and verified
+- [x] D20 40-seed bot balance check (`run_bots.mjs`) passes all gates
+- [x] `pnpm check` (lint, typecheck, test, build, scan:public) and `pnpm check:plugins --require-installed` pass
+- [x] Browser QA verifies the playable core loop cleanly and captures a gameplay screenshot
+- [x] Game README includes Andrew's verbatim prompts and notes deferred lighting/art/MP4 intro video; public-safe CRUX memory saved and indexed
+
+## Execution Notes
+Stage 2 grey-box execution only; pause at `user-greybox-stop` checkpoint after Subtask 03 for Andrew's playtest.

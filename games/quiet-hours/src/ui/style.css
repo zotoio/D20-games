@@ -60,6 +60,7 @@ body {
 
 #scene-ink {
   cursor: crosshair;
+  touch-action: none;
 }
 
 #ui {
@@ -190,7 +191,7 @@ select {
   pointer-events: auto;
   margin: 0 auto 10px;
   width: min(1000px, calc(100vw - 24px));
-  max-height: 41vh;
+  max-height: 41dvh;
   overflow-y: auto;
   background: var(--qh-panel);
   border: 1px solid var(--qh-border);
@@ -307,16 +308,27 @@ select {
   pointer-events: auto;
   margin: auto;
   width: min(680px, calc(100vw - 28px));
-  max-height: calc(100vh - 36px);
+  max-height: calc(100dvh - 36px);
   overflow-y: auto;
   background: var(--qh-panel);
   border: 1px solid var(--qh-border);
   border-radius: 5px;
-  padding: 28px 30px;
+  padding: 26px 28px;
   backdrop-filter: blur(8px);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 13px;
+}
+
+.overlay-page[data-page="ending"] {
+  max-height: calc(100dvh - 76px);
+  padding: 18px 24px;
+  gap: 9px;
+}
+
+.overlay-page[data-page="ending"] .title-lead {
+  font-size: 12.5px;
+  line-height: 1.44;
 }
 
 .title-kicker {
@@ -381,7 +393,7 @@ select {
 
 .modal-card {
   width: min(760px, calc(100vw - 24px));
-  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
   overflow-y: auto;
   background: var(--qh-paper);
   color: var(--qh-ink);
@@ -459,10 +471,56 @@ select {
   font-size: 12.5px;
 }
 
+.setting-val {
+  min-width: 36px;
+  text-align: right;
+  font-size: 11.5px;
+  color: var(--qh-muted);
+}
+
+.care-note {
+  margin-top: 4px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--qh-border);
+  border-left: 2px solid var(--qh-accent);
+  background: var(--qh-wash);
+  border-radius: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.care-heading {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--qh-accent);
+}
+
+.care-copy {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.48;
+  color: var(--qh-muted);
+}
+
+.care-link {
+  color: var(--qh-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 600;
+}
+
+.care-link:hover,
+.care-link:focus-visible {
+  color: var(--qh-accent);
+}
+
 @media (max-width: 720px) {
   .desk {
     grid-template-columns: 1fr;
-    max-height: 46vh;
+    max-height: 46dvh;
     padding: 10px 12px;
   }
   .topbar {

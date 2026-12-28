@@ -128,7 +128,7 @@ export const BORROWED_BEATS: readonly BorrowedBeat[] = [
         noraReplyRewound:
           "You already went up to the roof in the last loop, Mara. You came back down holding the exact same pen.",
         noraReplyDeepLoop:
-          "You aren't talking to me anymore; you're auditing me. Go wind your little planets if that's easier than sitting still.",
+          "You aren't talking to me anymore; you're auditing me. Go up to the roof and catch your breath if that's easier than sitting still — the kettle won't go anywhere.",
         candid: false,
       },
     ],

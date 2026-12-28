@@ -119,6 +119,9 @@ export function createSwitchboardCity(_rng: SeededRng, _state: NarrativeState): 
         liveDialogue: SCENE_NARRATIVE.switchboard_city.dialogue,
         primitives,
         bloomFocus: [0.74, 0.48],
+        audioHints: {
+          crossPatchedCount: 4 - aligned,
+        },
       };
     },
   };
@@ -480,6 +483,9 @@ export function createSymmetryThief(_rng: SeededRng, _state: NarrativeState): Sc
         primitives,
         bloomFocus: [0.5, 0.5],
         mirrorSplit: 0.5,
+        audioHints: {
+          mirrorStolenCount: stolenCount,
+        },
       };
     },
   };

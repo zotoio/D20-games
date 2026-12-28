@@ -27,6 +27,8 @@ export interface QuietHoursTestHooks {
     unlockedEndings: string[];
     gpu: ReturnType<QuietHoursApp["renderer"]["getGpuStats"]>;
     audioRunning: boolean;
+    ambientIntensity: number;
+    audio: ReturnType<QuietHoursApp["audio"]["getStateSummary"]>;
     reducedMotion: boolean;
     highContrastInk: boolean;
     dyslexiaFont: boolean;
@@ -123,6 +125,8 @@ export function attachTestHooks(app: QuietHoursApp): void {
         unlockedEndings: [...s.unlockedEndings],
         gpu: app.renderer.getGpuStats(),
         audioRunning: app.audio.running,
+        ambientIntensity: app.engine.settings.ambientIntensity,
+        audio: app.audio.getStateSummary(),
         reducedMotion: app.engine.settings.reducedMotion,
         highContrastInk: app.engine.settings.highContrastInk,
         dyslexiaFont: app.engine.settings.dyslexiaFont,

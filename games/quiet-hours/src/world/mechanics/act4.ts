@@ -126,6 +126,10 @@ export function createSaltAndSilence(_rng: SeededRng, _state: NarrativeState): S
         liveDialogue: SCENE_NARRATIVE.salt_and_silence.dialogue,
         primitives,
         bloomFocus: [maraX, 0.56],
+        audioHints: {
+          voiceScarcity: clamp(1 - voice / 100, 0, 1),
+          caveDepth: 0.45,
+        },
       };
     },
   };
@@ -276,6 +280,10 @@ export function createEchoCartographer(_rng: SeededRng, _state: NarrativeState):
         liveDialogue: SCENE_NARRATIVE.echo_cartographer.dialogue,
         primitives,
         bloomFocus: [px, py],
+        audioHints: {
+          voiceScarcity: clamp(shouts / 4, 0, 1),
+          caveDepth: 1.0,
+        },
       };
     },
   };

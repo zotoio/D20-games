@@ -550,6 +550,9 @@ export function createChoirOfMachines(rng: SeededRng, _state: NarrativeState): S
         liveDialogue: SCENE_NARRATIVE.choir_of_machines.dialogue,
         primitives,
         bloomFocus: [0.5, 0.56],
+        audioHints: {
+          strayVoices: strayInstruments,
+        },
       };
     },
   };

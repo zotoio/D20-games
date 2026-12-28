@@ -115,7 +115,7 @@ export function createBorrowedHours(_rng: SeededRng, initialState: NarrativeStat
       const beat = BORROWED_BEATS[beatIndex] ?? BORROWED_BEATS[BORROWED_BEATS.length - 1]!;
       const contextLines = buildBorrowedContextLines({ ...ctxFlags, rewinds: localRewinds });
       const liveDialogue: DialogueLine[] = [
-        ...(beatIndex === 0 ? contextLines.slice(0, 1) : []),
+        ...(beatIndex === 0 ? contextLines : []),
         { speaker: "nora", text: getNoraBeatOpening(beat, localRewinds) },
         ...(lastOptionReply
           ? ([
@@ -166,6 +166,9 @@ export function createBorrowedHours(_rng: SeededRng, initialState: NarrativeStat
         liveDialogue,
         primitives,
         bloomFocus: [0.5, 0.48],
+        audioHints: {
+          rewindCount: localRewinds,
+        },
       };
     },
   };
@@ -177,7 +180,7 @@ export function createBorrowedHours(_rng: SeededRng, initialState: NarrativeStat
  * Place beach stones, rainwater drops, and winter thyme seeds into stable orbits;
  * crowded/rushed drops spiral into the lantern wick. Holding 3+ stable orbits harvests the ending.
  */
-export function createLocalGravityGarden(_rng: SeededRng, _state: NarrativeState): SceneSim {
+export function createLocalGravityGarden(_rng: SeededRng, state: NarrativeState): SceneSim {
   type BodyKind = "stone" | "rain" | "seed";
   interface OrbitBody {
     kind: BodyKind;
@@ -186,6 +189,9 @@ export function createLocalGravityGarden(_rng: SeededRng, _state: NarrativeState
     speed: number;
     spiraling: boolean;
   }
+  const honestRoute =
+    state.emotionalState === "grounded" ||
+    (state.halvesReunited && state.truthsSpoken >= 5 && state.hoursBorrowed <= 3);
   let selectedKind: BodyKind = "stone";
   const bodies: OrbitBody[] = [];
   let spirals = 0;
@@ -283,7 +289,7 @@ export function createLocalGravityGarden(_rng: SeededRng, _state: NarrativeState
         progress: Math.min(1, stable.length / 3),
         readyToResolve: ready,
         suggestedChoiceId: "harvest_constellation",
-        liveEmotion: ready ? "grounded" : "dissociated",
+        liveEmotion: ready || honestRoute ? "grounded" : state.emotionalState,
         statusLine: ready
           ? `${stable.length} steady orbits turning around the clay lantern. Ready to harvest morning.`
           : `Selected: ${selectedKind.toUpperCase()} · Click an outer ring or press Space (${stable.length}/3 stable · ${spirals} dropped into wick).`,
@@ -299,6 +305,14 @@ export function createLocalGravityGarden(_rng: SeededRng, _state: NarrativeState
         liveDialogue: SCENE_NARRATIVE.local_gravity_garden.dialogue,
         primitives,
         bloomFocus: [0.5, 0.5],
+        audioHints: {
+          orbits: bodies.map((b) => ({
+            kind: b.kind,
+            radius: b.radius,
+            angle: b.angle,
+            spiraling: b.spiraling,
+          })),
+        },
       };
     },
   };

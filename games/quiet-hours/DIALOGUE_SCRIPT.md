@@ -275,7 +275,7 @@ Above the fogged bay, Elinor's mahogany exchange still uses cloth-braided patch 
   - *Journal:* Coastal Exchange: restored every straight line on Elinor's board; the street stopped disguising itself.
 - **Leave the muffled mis-pairings plugged in** (`avoidant`, emotion → `dissociated`)
   - *Detail:* Turn the busy bakery into a quiet clinic and keep the terrace lines routed through fog.
-  - *NPC Memory (Elinor Vane):* Elinor poured herself lukewarm gin-and-tea and watched the shopfronts blur behind frosted glass.
+  - *NPC Memory (Elinor Vane):* Elinor poured herself a second cup of strong black tea and watched the shopfronts blur behind frosted glass.
   - *Journal:* Coastal Exchange: left the switchboard cross-wired so the street stayed muted outside.
 
 ### 11. You Are the Smell (`you_are_the_smell`)
@@ -344,7 +344,7 @@ At slack tide, the inner basin mirrors the quay stone for stone. Reach below the
   - *Journal:* Inner Basin: kept the real footbridge standing and left an honest blank in the reflection.
 - **Put the reflections back and leave the quay broken** (`avoidant`, emotion → `dissociated`)
   - *Detail:* Keep the basin's mirror surface unbroken even though the footbridge stays unusable.
-  - *NPC Memory (Old Calum):* Calum coiled his painter line and rowed around the broken pier without another word.
+  - *NPC Memory (Old Calum):* Calum coiled his painter line and rowed around the broken pier, leaving a lantern tied to the outer bollard in case she came back.
   - *Journal:* Inner Basin: returned every reflection to the water and left the stone bridge uncrossed.
 
 ---
@@ -525,7 +525,7 @@ No. 14's kitchen table still has the crescent burn from a 1996 saucepan. Between
   - **Mara:** “Give me fifteen minutes on the roof to sort the rest of the sheets. If I say it wrong now, we'll just lose another year.”
   - **Nora (First pass):** “You always think one more draft will keep the floorboards from creaking. Take your coat up to the roof then.”
   - **Nora (After 1 rewind):** “You already went up to the roof in the last loop, Mara. You came back down holding the exact same pen.”
-  - **Nora (2+ rewinds):** “You aren't talking to me anymore; you're auditing me. Go wind your little planets if that's easier than sitting still.”
+  - **Nora (2+ rewinds):** “You aren't talking to me anymore; you're auditing me. Go up to the roof and catch your breath if that's easier than sitting still — the kettle won't go anywhere.”
 
 **Choices & Branch Consequences:**
 
@@ -535,7 +535,7 @@ No. 14's kitchen table still has the crescent burn from a 1996 saucepan. Between
   - *Journal:* No. 14 Kitchen: turned the pocket watch face-down and finished the conversation without another draft.
 - **Push back from the table and climb to the roof unmended** (`split`, emotion → `unspoken_storm`)
   - *Detail:* Leave the watch alone, leave the cold tea where it sits, and keep the distance intact.
-  - *NPC Memory (Nora):* Nora didn't stand up when Mara reached for the roof-hatch latch.
+  - *NPC Memory (Nora):* Nora didn't stand up when Mara reached for the roof-hatch latch, though she left the hall light burning below.
   - *Journal:* No. 14 Kitchen: left the mugs half-full without rewinding, carrying the split upstairs.
 - **Keep spending borrowed minutes to sand down every rough edge** (`avoidant`, emotion → `dissociated`)
   - *Detail:* Wind the watch back until the room sounds calm — even as Nora counts every ring on the oilcloth.
@@ -597,26 +597,26 @@ Behind them the clay roof lantern cools in daylight, holding three steady stones
 
 *Ending III of IV · Nine O'Clock Again*
 
-**Summary:** Too many rewound minutes wound Saltmere's mainspring past its stop. Dawn folds neatly back toward 21:00 — warm, rehearsed, and remembered by everyone on the lane.
+**Summary:** Too many rewound minutes wound Saltmere's mainspring past its stop. Dawn folds gently back toward 21:00 — yet the porch lamp stays lit, and repeating a night never seals the door on tomorrow.
 
 Above the parapet, the rooftop orbits slow, hesitate on the rim of sunrise, and click gently backwards like an inked date-stamp. Blue dusk returns to the shingle before the first gull lands.
 
-At The Harbour Diner, Tomas pours fresh coffee beside a booking sheet filled margin to margin in Mara's tidy block capitals. Up at No. 14, Nora glances through the scullery glass with dry déjà vu before Mara's knuckles reach the wood.
+At The Harbour Diner, Tomas pours fresh coffee beside a booking sheet filled margin to margin in Mara's tidy block capitals. Up at No. 14, Nora glances through the scullery glass with quiet recognition before Mara's knuckles reach the wood.
 
-Nobody slips through a stair here and no sentence lands sharper than intended — every rough edge has been sanded down across three prior drafts. The brass crown in Mara's pocket still turns, waiting for the night she lets an answer stick.
+Repeating a night does not make Mara the loop she hid inside. Down the hill Tomas still keeps an unbooked stool wiped dry, and Nora leaves the porch latch unbolted with fresh water in the kettle. Inside Mara's coat pocket the brass crown sits warm against her knuckles — hers to stop turning the very next time she feels steady enough to let an honest sentence stand.
 
-> “You started that sentence at nine o'clock, Mara. Whenever you're ready, we'll hear how it finishes.”
+> “You started that sentence at nine o'clock, Mara. Take a breath — whenever you're ready, the porch light's on and we'll hear how it finishes.”
 
 ### The Quiet Fracture (`quiet_fracture`)
 
 *Ending IV of IV · Two Rooms, One Coat*
 
-**Summary:** Left split across uncancelled shifts and unspelled ledgers, Voice-Mara stays polite behind the municipal counter while Hands-Mara boards the early ferry alone.
+**Summary:** Still stretched thin across uncancelled shifts and unfinished rooms, Voice-Mara keeps the front desk polite while Hands-Mara boards the early ferry — yet neither half loses the way back up the hill.
 
 Wet daylight settles into the lime mortar of Salt Terrace. Stop 7 still creeps half a garden-length whenever someone pencils an easier arrival time, and the inner basin keeps its spotless reflection beside an uncrossed stone quay.
 
-At the clerk's front window, Voice-Mara stamps winter dockets cleanly and greets Mrs. Hale by name. Down at the creosote pier, Hands-Mara collars her coat against the spray and steps onto the 06:15 deck without glancing up the hill.
+At the clerk's front window, Voice-Mara stamps winter dockets cleanly and accepts a dry peppermint from Mrs. Hale. Down at the creosote pier, Hands-Mara collars her coat against the spray, steps onto the 06:15 deck, and feels her breathing finally loosen as salt air crosses the rail.
 
-Nobody in Saltmere shouts after her. The town simply holds its crooked physics in reserve — attic landing unlatched, fourth step still missing — for whatever winter one coat feels wide enough for both halves.
+Cracking under a heavy winter is not the end of who Mara is. Up on Salt Terrace, Nora leaves the scullery lamp burning behind the glass and Tomas keeps a mug upside down beside the urn. The return ferry runs every morning at seven, and the town holds its quiet rooms open — unhurried, unjudging — for the day both halves walk back up Harbour Road in one coat.
 
-> “Sign for the harbour docket at the desk. The other half of you already took the early boat.”
+> “Keep the return stub in your breast pocket, Mara. The porch light at No. 14 stays on past dark.”

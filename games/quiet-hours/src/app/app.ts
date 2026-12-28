@@ -16,6 +16,9 @@ export class QuietHoursApp {
   private lastTs = 0;
   private manualClock = false;
   private pointerDown = false;
+  private pointerX = 0.5;
+  private pointerY = 0.5;
+  private pointerVelocity = 0;
   private disposed = false;
 
   private readonly handleResizeBound: () => void;
@@ -42,10 +45,14 @@ export class QuietHoursApp {
 
     this.engine.bus.on("foley", (cue) => this.audio.playFoley(cue));
     this.engine.bus.on("emotion", (emo) => this.audio.setEmotion(emo));
+    this.engine.bus.on("choice", ({ honest, truthsSpoken }) =>
+      this.audio.triggerChoiceBloom(honest, truthsSpoken),
+    );
     this.engine.bus.on("change", () => {
       this.audio.applySettings(this.engine.settings);
       const snap = this.engine.snapshot();
-      this.ui.sync(snap, true);
+      this.audio.syncScene(snap, this.engine.state, this.pointerTelemetry(), this.engine.page === "ending");
+      this.ui.sync(snap);
     });
 
     this.handleResizeBound = () => this.resize();
@@ -60,15 +67,17 @@ export class QuietHoursApp {
       this.unlockAudio();
       this.pointerDown = true;
       const [nx, ny] = this.renderer.clientToNormalized(ev.clientX, ev.clientY);
+      this.recordPointerMotion(nx, ny);
       this.engine.setPointer(nx, ny, true, true);
     };
     this.handlePointerMoveBound = (ev) => {
       const [nx, ny] = this.renderer.clientToNormalized(ev.clientX, ev.clientY);
+      this.recordPointerMotion(nx, ny);
       this.engine.setPointer(nx, ny, this.pointerDown, false);
     };
     this.handlePointerUpBound = () => {
       this.pointerDown = false;
-      this.engine.setPointer(0.5, 0.5, false, false);
+      this.engine.setPointer(this.pointerX, this.pointerY, false, false);
     };
 
     window.addEventListener("resize", this.handleResizeBound);
@@ -85,10 +94,27 @@ export class QuietHoursApp {
     this.startLoop();
   }
 
+  private pointerTelemetry() {
+    return {
+      x: this.pointerX,
+      y: this.pointerY,
+      velocity: this.pointerVelocity,
+      down: this.pointerDown,
+    };
+  }
+
+  private recordPointerMotion(nx: number, ny: number): void {
+    const dist = Math.hypot(nx - this.pointerX, ny - this.pointerY);
+    this.pointerX = nx;
+    this.pointerY = ny;
+    this.pointerVelocity = Math.min(1, this.pointerVelocity * 0.65 + dist * 6.5);
+  }
+
   private unlockAudio(): void {
     this.audio.unlock();
     this.audio.applySettings(this.engine.settings);
-    this.audio.setEmotion(this.engine.snapshot().liveEmotion);
+    const snap = this.engine.snapshot();
+    this.audio.syncScene(snap, this.engine.state, this.pointerTelemetry(), this.engine.page === "ending");
   }
 
   resize(): void {
@@ -116,7 +142,9 @@ export class QuietHoursApp {
     const steps = Math.max(1, Math.round(seconds / SIM_DT));
     let snap = this.engine.snapshot();
     for (let i = 0; i < steps; i++) {
+      this.pointerVelocity *= 0.92;
       snap = this.engine.stepFixed(SIM_DT);
+      this.audio.syncScene(snap, this.engine.state, this.pointerTelemetry(), this.engine.page === "ending");
       this.audio.step(SIM_DT);
     }
     if (draw) {
@@ -164,7 +192,9 @@ export class QuietHoursApp {
       this.lastTs = now;
       let snap = this.engine.snapshot();
       this.engine.loop.advance(frameDt, (dt) => {
+        this.pointerVelocity *= 0.92;
         snap = this.engine.stepFixed(dt);
+        this.audio.syncScene(snap, this.engine.state, this.pointerTelemetry(), this.engine.page === "ending");
         this.audio.step(dt);
       });
       this.renderFrame(frameDt, snap);

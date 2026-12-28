@@ -139,6 +139,23 @@ export type DrawPrimitive =
       readonly alpha: number;
     };
 
+export interface OrbitAudioBody {
+  readonly kind: "stone" | "rain" | "seed";
+  readonly radius: number;
+  readonly angle: number;
+  readonly spiraling: boolean;
+}
+
+export interface SceneAudioHints {
+  readonly rewindCount?: number;
+  readonly strayVoices?: number;
+  readonly voiceScarcity?: number; // 0 = abundant, 1 = scarce
+  readonly caveDepth?: number; // 0..1
+  readonly crossPatchedCount?: number; // 0..4
+  readonly mirrorStolenCount?: number; // 0..3
+  readonly orbits?: readonly OrbitAudioBody[];
+}
+
 export interface SceneSnapshot {
   readonly id: MechanicId;
   readonly progress: number; // 0..1
@@ -153,6 +170,7 @@ export interface SceneSnapshot {
   readonly bloomFocus: readonly [number, number];
   readonly rainOverride?: number;
   readonly mirrorSplit?: number;
+  readonly audioHints?: SceneAudioHints;
 }
 
 export interface SceneSim {

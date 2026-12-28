@@ -25,9 +25,11 @@ export interface Animal {
   readonly scale: number;
   hp: number;
   mood: FaunaMood;
-  /** Seconds left of fleeing or fighting back. */
+  /** Seconds left of fleeing, fighting, or the current graze pause. */
   timer: number;
   cool: number;
+  /** Counts down between graze pauses while wandering. */
+  graze: number;
   deadFor: number;
   speed: number;
   seeded: boolean;
@@ -108,6 +110,7 @@ export class FaunaSystem implements System {
           mood: "patrol",
           timer: 0,
           cool: 0,
+          graze: this.rng.range(2, HUNT_RULES.grazeEvery),
           deadFor: 0,
           speed: 0,
           seeded: false,
@@ -195,6 +198,7 @@ export class FaunaSystem implements System {
           c.deadFor = 0;
           c.timer = 0;
           c.cool = 0;
+          c.graze = this.rng.range(2, HUNT_RULES.grazeEvery);
           this.placeNear(c, focus, i, true);
         } else {
           dir.copy(c.pos).normalize();
@@ -221,19 +225,28 @@ export class FaunaSystem implements System {
       move.copy(c.pos);
 
       if (c.mood === "patrol") {
-        const ang = c.phase + this.time * c.omega;
-        dir
-          .copy(c.anchor)
-          .multiplyScalar(planet.radius)
-          .addScaledVector(c.east, Math.cos(ang) * c.rx)
-          .addScaledVector(c.north, Math.sin(ang) * c.rz)
-          .normalize();
-        const bob = flyer ? Math.sin(this.time * 1.4 + c.phase) * 0.85 : 0;
-        c.pos.copy(dir).multiplyScalar(planet.radius + this.ground(dir) + c.alt + bob);
-        fwd.copy(c.east).multiplyScalar(-Math.sin(ang) * c.rx * c.omega).addScaledVector(c.north, Math.cos(ang) * c.rz * c.omega);
-        fwd.addScaledVector(dir, -fwd.dot(dir)).normalize();
-        frame(fwd, dir, c.quat);
-        c.speed = Math.hypot(Math.sin(ang) * c.rx * c.omega, Math.cos(ang) * c.rz * c.omega);
+        const grazing = !flyer && c.hunt.graze > 0 && c.timer > 0;
+        if (grazing) {
+          // Hold still while feeding so the idle pace reads as grazing, not a continuous march.
+          dir.copy(c.pos).normalize();
+          fwd.copy(c.east);
+          frame(fwd, dir, c.quat);
+          c.speed = 0;
+        } else {
+          const ang = c.phase + this.time * c.omega;
+          dir
+            .copy(c.anchor)
+            .multiplyScalar(planet.radius)
+            .addScaledVector(c.east, Math.cos(ang) * c.rx)
+            .addScaledVector(c.north, Math.sin(ang) * c.rz)
+            .normalize();
+          const bob = flyer ? Math.sin(this.time * 1.4 + c.phase) * 0.85 : 0;
+          c.pos.copy(dir).multiplyScalar(planet.radius + this.ground(dir) + c.alt + bob);
+          fwd.copy(c.east).multiplyScalar(-Math.sin(ang) * c.rx * c.omega).addScaledVector(c.north, Math.cos(ang) * c.rz * c.omega);
+          fwd.addScaledVector(dir, -fwd.dot(dir)).normalize();
+          frame(fwd, dir, c.quat);
+          c.speed = Math.hypot(Math.sin(ang) * c.rx * c.omega, Math.cos(ang) * c.rz * c.omega);
+        }
       } else {
         const target = this.focus;
         dir.copy(c.pos).normalize();
@@ -309,6 +322,24 @@ export class FaunaSystem implements System {
       c.timer = Math.max(c.timer, 2);
     }
     if (c.mood === "flee" && c.timer <= 0) this.resume(c);
+    if (c.mood === "patrol" && c.hunt.graze > 0) {
+      if (c.timer <= 0) {
+        c.graze = Math.max(0, c.graze - dt);
+        if (c.graze <= 0) {
+          c.timer = c.hunt.graze;
+          c.graze = HUNT_RULES.grazeEvery * (0.7 + this.rng.range(0, 0.6));
+        }
+      }
+    }
+  }
+
+  /** Short label for the glass HUD. */
+  status(c: Animal): string {
+    if (c.mood === "attack") return "attacking";
+    if (c.mood === "flee") return "fleeing";
+    if (c.mood === "dead") return "down";
+    if (c.mood === "patrol" && c.hunt.graze > 0 && c.timer > 0) return "grazing";
+    return c.hunt.behavior;
   }
 
   /** The first living animal along a segment. */
@@ -359,6 +390,7 @@ export class FaunaSystem implements System {
       drop.copy(dir).multiplyScalar(place.planet.radius + this.ground(dir) + 0.5);
     }
     for (const d of c.hunt.drops) sys.mining.drop(drop, d.item, d.units, 0.6);
+    bus.emit("fact", "hunted");
     this.game.say(`${c.hunt.name} killed. Collect the resources and provisions it dropped.`, "good");
   }
 }

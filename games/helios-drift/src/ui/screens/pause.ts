@@ -73,7 +73,7 @@ export class PauseScreen extends Screen {
     keys: () => [
       keyList(),
       el("h3", {}, "Hunting"),
-      el("p", { class: "note" }, `On foot, press ${KEYS.mode.show} to switch the cutter to pulse and shoot animals. Ship guns also work in flight. Walk over the dropped resources and provisions to collect them. Provisions can be eaten from the manifest (${KEYS.cargo.show}) to restore health and ship supplies. Crouching (${KEYS.down.show}) makes you harder for animals to notice. You are safe from wildlife aboard your ship and at surface stations.`),
+      el("p", { class: "note" }, `Wildlife grazes, glides or wanders on habitable worlds. On foot, press ${KEYS.mode.show} to switch the cutter to pulse and hunt or defend; ship guns also work in flight. Walk over dropped resources and provisions to collect them. Eat provisions from the manifest (${KEYS.cargo.show}) to restore health and ship supplies. Crouching (${KEYS.down.show}) makes you harder to notice. You are safe aboard your ship and at surface stations.`),
     ],
   };
 

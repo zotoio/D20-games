@@ -255,8 +255,8 @@ export class Glass {
       const attacking = a.mood === "attack";
       if (a !== aimed && !attacking) continue;
       const drops = a.hunt.drops.map((d) => `${d.units} ${COMMODITIES[d.item].name.toLowerCase()}`).join(", ");
-      const behavior = attacking ? "attacking" : a.hunt.behavior;
-      const label = a === aimed ? `${a.hunt.name} ${Math.ceil(a.hp)}/${a.hunt.hp} · ${behavior} · ${drops}` : `${a.hunt.name} attacking`;
+      const status = sys.fauna.status(a);
+      const label = a === aimed ? `${a.hunt.name} ${Math.ceil(a.hp)}/${a.hunt.hp} · ${status} · ${drops}` : `${a.hunt.name} ${status}`;
       this.mark(sys.fauna.heart(a), { color: attacking ? RED : GREEN, shape: "bracket", label, size: 16, plain: true });
     }
   }

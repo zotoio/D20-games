@@ -227,6 +227,24 @@ describe("hunting wildlife", () => {
     expect(g.sys.fauna.list).toEqual([]);
   });
 
+  it("lets grazing animals pause, then resume, and records a hunt for the guide", () => {
+    const { g, a } = hunt("strider");
+    stand(g, a, 20);
+    a.graze = 0;
+    a.timer = 0;
+    a.mood = "patrol";
+    g.sys.fauna.update(DT);
+    expect(a.timer).toBeGreaterThan(0);
+    expect(g.sys.fauna.status(a)).toBe("grazing");
+    expect(a.speed).toBe(0);
+    a.timer = 0;
+    g.sys.fauna.update(DT);
+    expect(g.sys.fauna.status(a)).toBe(a.hunt.behavior);
+    shoot(g, a, "lance", false, 100);
+    expect(a.mood).toBe("dead");
+    expect(g.state.facts).toContain("hunted");
+  });
+
   it("places every animal's hit spheres on its model", () => {
     const seen = new Set<FaunaKind>();
     for (const biome of Object.values(BIOMES)) {

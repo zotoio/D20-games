@@ -1,12 +1,15 @@
 import { z } from "zod";
 
 /**
- * Optional local/zoto asset hooks for Highland Fury (Blender 5.2.1 GLBs, ComfyUI matte
- * wool-felt/wood/tin PBR maps, Qwen3-TTS deadpan voice quips, and zoto-rendered intro MP4).
+ * Optional local/`zoto` diorama asset manifest for Highland Fury:
+ * - Rigged/animated diorama hero GLBs produced on `zoto` via ComfyUI (+ LoRA) -> TRELLIS.2 ->
+ *   Blender 5.2.1 -> SkinTokens (`highland-cow.glb`, `farmer.glb`, `robo-mower.glb`, `seagull.glb`,
+ *   `coastal-hut.glb`, `farmer-brush.glb`), with `Cow_Fringe_Brushable` bone/node support
+ * - ComfyUI matte wool-felt/wood/tin PBR maps, Qwen3-TTS deadpan voice quips, and intro MP4
+ * - Strictly NO Stable Audio 3 sounds (`@demos/audio` + Tone.js owns all music & foley)
  *
- * Strictly NO TRELLIS.2 models and NO Stable Audio 3 sounds.
- * Every slot gracefully falls back to procedural wool-felt meshes & `@demos/audio` foley
- * when the optional file is absent, keeping the build 100% self-contained and deterministic.
+ * Every slot gracefully falls back to tactile procedural wool-felt meshes & `@demos/audio`
+ * when the optional file is absent, keeping the build 100% self-contained with zero 404s.
  */
 
 export const OptionalAssetManifestSchema = z
@@ -14,6 +17,14 @@ export const OptionalAssetManifestSchema = z
     version: z.number().int().min(1).default(1),
     models: z
       .object({
+        // Canonical diorama GLB slots (`public/assets/models/*.glb`)
+        highlandCow: z.string().min(1).optional(),
+        farmer: z.string().min(1).optional(),
+        roboMower: z.string().min(1).optional(),
+        seagull: z.string().min(1).optional(),
+        coastalHut: z.string().min(1).optional(),
+        farmerBrush: z.string().min(1).optional(),
+        // Optional per-variant overrides (backward-compatible aliases)
         cowAdult: z.string().min(1).optional(),
         cowCalf: z.string().min(1).optional(),
         mowerTrimmer: z.string().min(1).optional(),
@@ -48,6 +59,8 @@ export const OptionalAssetManifestSchema = z
   .strict();
 
 export type OptionalAssetManifest = z.infer<typeof OptionalAssetManifestSchema>;
+export type DioramaModelSlot = keyof OptionalAssetManifest["models"];
+export type DioramaClipName = "idle" | "walk" | "charge" | "brush" | "flap";
 export type VoiceLineKey =
   | "introWelcome"
   | "brushQuip"
@@ -61,11 +74,12 @@ export type VoiceLineKey =
 export const DEFAULT_OPTIONAL_ASSETS: OptionalAssetManifest = {
   version: 1,
   models: {
-    cowAdult: "../assets/models/highland-cow-adult.glb",
-    cowCalf: "../assets/models/highland-cow-calf.glb",
-    mowerTrimmer: "../assets/models/mower-trimmer.glb",
-    mowerMulcher: "../assets/models/mower-mulcher.glb",
-    rivalFarmer: "../assets/models/rival-farmer.glb",
+    highlandCow: "../assets/models/highland-cow.glb",
+    farmer: "../assets/models/farmer.glb",
+    roboMower: "../assets/models/robo-mower.glb",
+    seagull: "../assets/models/seagull.glb",
+    coastalHut: "../assets/models/coastal-hut.glb",
+    farmerBrush: "../assets/models/farmer-brush.glb",
   },
   textures: {
     woolFeltAlbedo: "../assets/textures/wool-felt-albedo.webp",

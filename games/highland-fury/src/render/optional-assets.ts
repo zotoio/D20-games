@@ -1,13 +1,33 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import {
+  type DioramaClipName,
   type OptionalAssetManifest,
   OptionalAssetManifestSchema,
 } from "../content/assets.ts";
 
+export interface LoadedGlbAsset {
+  readonly scene: THREE.Group;
+  readonly animations: readonly THREE.AnimationClip[];
+}
+
+export interface DioramaGlbInstance {
+  readonly root: THREE.Object3D;
+  readonly mixer: THREE.AnimationMixer | null;
+  readonly actions: ReadonlyMap<DioramaClipName, THREE.AnimationAction>;
+  readonly fringeNode: THREE.Object3D | null;
+  readonly fringeBasePos: THREE.Vector3;
+  readonly fringeBaseRot: THREE.Euler;
+  currentClip: DioramaClipName | null;
+  playClip(clip: DioramaClipName, timeScale?: number): void;
+  update(dt: number): void;
+  dispose(): void;
+}
+
 export interface LoadedOptionalAssets {
   readonly manifest: OptionalAssetManifest;
-  readonly models: ReadonlyMap<string, THREE.Group>;
+  readonly models: ReadonlyMap<string, LoadedGlbAsset>;
   readonly textures: ReadonlyMap<string, THREE.Texture>;
   readonly introVideoUrl: string | null;
   dispose(): void;
@@ -20,30 +40,233 @@ const EMPTY_MANIFEST: OptionalAssetManifest = {
   voices: {},
 };
 
+const EYE_NAME_RE = /eye|cornea|sclera|pupil|iris|lens/i;
+const METAL_NAME_RE = /tin|metal|mower|steel|iron|chassis|blade|wheel_hub|rivet/i;
+const LED_NAME_RE = /led|beacon|lamp|glow|sensor/i;
+const FUR_NAME_RE = /wool|fur|felt|coat|fleece|knit|sweater|fringe|hair|mane|tail|cap|hat/i;
+const FRINGE_NODE_NAME = "cow_fringe_brushable";
+
+function upgradeToWoolPhysical(
+  src: THREE.MeshStandardMaterial,
+  sheenHex: number,
+  owned: { dispose(): void }[],
+): THREE.MeshPhysicalMaterial {
+  if (src instanceof THREE.MeshPhysicalMaterial) {
+    src.roughness = Math.max(0.88, src.roughness);
+    src.metalness = 0.0;
+    src.sheen = 0.85;
+    src.sheenRoughness = 0.88;
+    src.sheenColor = new THREE.Color(sheenHex);
+    src.needsUpdate = true;
+    return src;
+  }
+  const phys = new THREE.MeshPhysicalMaterial({
+    name: src.name,
+    color: src.color.clone(),
+    map: src.map,
+    normalMap: src.normalMap,
+    normalScale: src.normalScale.clone(),
+    roughnessMap: src.roughnessMap,
+    aoMap: src.aoMap,
+    aoMapIntensity: src.aoMapIntensity,
+    bumpMap: src.bumpMap,
+    bumpScale: src.bumpScale,
+    alphaMap: src.alphaMap,
+    transparent: src.transparent,
+    opacity: src.opacity,
+    side: src.side,
+    vertexColors: src.vertexColors,
+    roughness: Math.max(0.92, src.roughness),
+    metalness: 0.0,
+    sheen: 0.85,
+    sheenRoughness: 0.88,
+    sheenColor: new THREE.Color(sheenHex),
+  });
+  owned.push(phys);
+  return phys;
+}
+
 /**
- * Enforces the approved wool-felt / stop-motion matte material contract on any
- * loaded Blender 5.2.1 hero GLB so zero glossy plastic ever appears in-scene.
+ * Enhances materials on loaded TRELLIS.2 + Blender 5.2.1 + SkinTokens diorama GLBs while
+ * preserving all baked PBR textures (`map`, `normalMap`, `roughnessMap`, `aoMap`, `metalnessMap`):
+ * - Wool / fur / knit / felt meshes -> matte needle-felted `MeshPhysicalMaterial` (`roughness 0.92`, `sheen 0.85`)
+ * - Cow eye meshes -> glossy catchlight `MeshPhysicalMaterial` (`roughness 0.08`, `clearcoat 1.0`)
+ * - Weathered-tin mower meshes -> weathered metal (`metalness 0.65`, `roughness 0.62`) + emissive LEDs
  */
-function enforceMatteCraftMaterials(root: THREE.Object3D): void {
+export function enhanceDioramaGlbMaterials(
+  root: THREE.Object3D,
+  slot: string,
+  owned: { dispose(): void }[],
+  sheenHex = 0xe8a060,
+): void {
+  const isMowerSlot = /mower/i.test(slot);
+  const isCowOrFarmer = /cow|farmer/i.test(slot);
+
   root.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return;
+    obj.castShadow = true;
+    obj.receiveShadow = true;
+
+    const meshName = obj.name || "";
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-    for (const mat of mats) {
-      if (mat instanceof THREE.MeshStandardMaterial || mat instanceof THREE.MeshPhysicalMaterial) {
-        mat.roughness = Math.max(0.78, mat.roughness);
-        mat.metalness = Math.min(0.16, mat.metalness);
+    const nextMats = mats.map((mat) => {
+      if (!(mat instanceof THREE.MeshStandardMaterial)) return mat;
+      const key = `${meshName} ${mat.name || ""}`;
+
+      if (LED_NAME_RE.test(key)) {
+        mat.emissive = mat.emissive.getHex() === 0 ? new THREE.Color(0xff2820) : mat.emissive;
+        mat.emissiveIntensity = Math.max(1.8, mat.emissiveIntensity);
+        return mat;
       }
+
+      if (EYE_NAME_RE.test(key)) {
+        if (mat instanceof THREE.MeshPhysicalMaterial) {
+          mat.roughness = 0.08;
+          mat.metalness = 0.0;
+          mat.clearcoat = 1.0;
+          mat.clearcoatRoughness = 0.06;
+          mat.needsUpdate = true;
+          return mat;
+        }
+        const eyePhys = new THREE.MeshPhysicalMaterial({
+          name: mat.name,
+          color: mat.color.clone(),
+          map: mat.map,
+          normalMap: mat.normalMap,
+          roughness: 0.08,
+          metalness: 0.0,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.06,
+        });
+        owned.push(eyePhys);
+        return eyePhys;
+      }
+
+      if (isMowerSlot || METAL_NAME_RE.test(key)) {
+        mat.metalness = mat.metalnessMap ? Math.max(0.55, mat.metalness) : 0.65;
+        mat.roughness = mat.roughnessMap ? Math.max(0.52, mat.roughness) : 0.62;
+        mat.needsUpdate = true;
+        return mat;
+      }
+
+      if (FUR_NAME_RE.test(key) || (isCowOrFarmer && !/horn|hoof|snout|muzzle|wood|brush|handle|gun|boot/i.test(key))) {
+        return upgradeToWoolPhysical(mat, sheenHex, owned);
+      }
+
+      // Default diorama craft matte finish (wood, stone, snout, horn, feather)
+      mat.roughness = Math.max(0.82, mat.roughness);
+      mat.metalness = Math.min(0.14, mat.metalness);
+      mat.needsUpdate = true;
+      return mat;
+    });
+
+    obj.material = Array.isArray(obj.material) ? nextMats : nextMats[0]!;
+  });
+}
+
+/** Finds the brushable cow eye-fringe bone or child node (`Cow_Fringe_Brushable`) inside a GLB hierarchy. */
+export function findBrushableFringeNode(root: THREE.Object3D): THREE.Object3D | null {
+  let found: THREE.Object3D | null = null;
+  root.traverse((obj) => {
+    if (found) return;
+    const norm = obj.name.toLowerCase();
+    if (norm === FRINGE_NODE_NAME || norm.includes(FRINGE_NODE_NAME)) {
+      found = obj;
     }
   });
+  return found;
+}
+
+/** Maps a GLB AnimationClip name onto one of the 5 canonical diorama animation triggers. */
+export function matchDioramaClipName(clipName: string): DioramaClipName | null {
+  const n = clipName.toLowerCase();
+  if (n.includes("brush") || n.includes("groom") || n.includes("snort")) return "brush";
+  if (n.includes("charge") || n.includes("run") || n.includes("gallop") || n.includes("attack")) return "charge";
+  if (n.includes("flap") || n.includes("fly") || n.includes("glide") || n.includes("swoop")) return "flap";
+  if (n.includes("walk") || n.includes("trot") || n.includes("move") || n.includes("roll")) return "walk";
+  if (n.includes("idle") || n.includes("graze") || n.includes("breathe") || n.includes("stand")) return "idle";
+  return null;
+}
+
+/**
+ * Instantiates a rigged/animated diorama GLB using `SkeletonUtils.clone` (preserving `SkinnedMesh` bones),
+ * binds a `THREE.AnimationMixer` for (`idle`, `walk`, `charge`, `brush`, `flap`), and locates
+ * `Cow_Fringe_Brushable` when present so brushing parts the fringe dynamically.
+ */
+export function instantiateDioramaGlb(
+  asset: LoadedGlbAsset,
+  slot: string,
+  owned: { dispose(): void }[],
+  sheenHex = 0xe8a060,
+): DioramaGlbInstance {
+  const root = SkeletonUtils.clone(asset.scene);
+  enhanceDioramaGlbMaterials(root, slot, owned, sheenHex);
+
+  const actions = new Map<DioramaClipName, THREE.AnimationAction>();
+  const mixer = asset.animations.length > 0 ? new THREE.AnimationMixer(root) : null;
+
+  if (mixer) {
+    for (const clip of asset.animations) {
+      const mapped = matchDioramaClipName(clip.name);
+      if (mapped && !actions.has(mapped)) {
+        actions.set(mapped, mixer.clipAction(clip));
+      }
+    }
+    // If clips have arbitrary names (e.g., "ArmatureAction"), bind the first clip as `idle` fallback
+    if (actions.size === 0 && asset.animations[0]) {
+      actions.set("idle", mixer.clipAction(asset.animations[0]));
+    }
+  }
+
+  const fringeNode = findBrushableFringeNode(root);
+  const fringeBasePos = fringeNode ? fringeNode.position.clone() : new THREE.Vector3();
+  const fringeBaseRot = fringeNode ? fringeNode.rotation.clone() : new THREE.Euler();
+
+  const instance: DioramaGlbInstance = {
+    root,
+    mixer,
+    actions,
+    fringeNode,
+    fringeBasePos,
+    fringeBaseRot,
+    currentClip: null,
+    playClip(clip: DioramaClipName, timeScale = 1) {
+      if (!mixer) return;
+      const target = actions.get(clip) ?? actions.get("idle");
+      if (!target) return;
+      target.timeScale = timeScale;
+      if (this.currentClip === clip) return;
+      const prev = this.currentClip ? actions.get(this.currentClip) : undefined;
+      if (prev && prev !== target) {
+        prev.fadeOut(0.18);
+      }
+      target.reset().fadeIn(0.18).play();
+      this.currentClip = clip;
+    },
+    update(dt: number) {
+      if (mixer) mixer.update(dt);
+    },
+    dispose() {
+      if (mixer) {
+        mixer.stopAllAction();
+        mixer.uncacheRoot(root);
+      }
+    },
+  };
+
+  if (actions.has("idle")) {
+    instance.playClip("idle", 1);
+  }
+  return instance;
 }
 
 /**
  * Fetches and strictly Zod-validates `public/assets/manifest.json`, then opportunistically
- * loads any configured Blender 5.2.1 hero GLBs, ComfyUI matte PBR maps, and intro video path.
- * Silently falls back to procedural wool-felt assets if the manifest is empty or unavailable.
+ * loads any configured diorama GLBs, ComfyUI matte PBR maps, and intro video path.
+ * Silently falls back to procedural wool-felt assets with ZERO 404s if the manifest is empty.
  */
 export async function loadOptionalAssets(manifestUrl = "../assets/manifest.json"): Promise<LoadedOptionalAssets> {
-  const models = new Map<string, THREE.Group>();
+  const models = new Map<string, LoadedGlbAsset>();
   const textures = new Map<string, THREE.Texture>();
   const owned: { dispose(): void }[] = [];
 
@@ -72,7 +295,7 @@ export async function loadOptionalAssets(manifestUrl = "../assets/manifest.json"
     modelEntries.map(async ([slot, url]) => {
       try {
         const gltf = await gltfLoader.loadAsync(url);
-        enforceMatteCraftMaterials(gltf.scene);
+        enhanceDioramaGlbMaterials(gltf.scene, slot, owned);
         gltf.scene.traverse((obj) => {
           if (obj instanceof THREE.Mesh) {
             if (obj.geometry) owned.push(obj.geometry);
@@ -80,7 +303,7 @@ export async function loadOptionalAssets(manifestUrl = "../assets/manifest.json"
             for (const m of mats) owned.push(m);
           }
         });
-        models.set(slot, gltf.scene);
+        models.set(slot, { scene: gltf.scene, animations: gltf.animations ?? [] });
       } catch {
         // Optional hero GLB missing — procedural wool-felt mesh remains active.
       }

@@ -216,6 +216,43 @@ const actionPath = path.join(shotDir, "mower-meadow-action.png");
 await page.screenshot({ path: actionPath });
 check("captured mower & meadow action screenshot", true, { path: actionPath });
 
+// 5b. Screenshot #4: Sandy Beach Dunes & Animated Rolling Whitecap Ocean Surf (`org1.jpg` panel 4!)
+await page.evaluate(() => {
+  const h = window.__GAME_TEST_HOOKS__;
+  const sim = h.app.sim;
+  // Position the Highland herd across the golden sandy beach facing the camera with rolling turquoise surf & beach huts behind!
+  const beachLineup = [
+    [-4.2, 6.8, -2.55],
+    [-1.4, 6.5, -2.85],
+    [1.3, 6.9, 2.85],
+    [3.8, 7.2, 2.55],
+    [0.0, 5.5, 3.05],
+  ];
+  for (let i = 0; i < sim.cows.length && i < beachLineup.length; i++) {
+    const [cx, cz, cyaw] = beachLineup[i];
+    sim.cows[i].x = cx;
+    sim.cows[i].z = cz;
+    sim.cows[i].yaw = cyaw;
+    sim.cows[i].groomed = 0.78;
+  }
+  if (sim.seagulls[0]) {
+    sim.seagulls[0].x = 0.2;
+    sim.seagulls[0].y = 3.1;
+    sim.seagulls[0].z = 7.4;
+    sim.seagulls[0].yaw = 1.1;
+    sim.seagulls[0].carriedFood = "clover";
+  }
+  sim.player.x = -0.15;
+  sim.player.z = 1.05;
+  sim.player.yaw = 0.02;
+  sim.player.pitch = -0.1;
+  h.setShowLineage(false);
+  h.app.renderFrame();
+});
+const beachSurfPath = path.join(shotDir, "coastal-beach-surf.png");
+await page.screenshot({ path: beachSurfPath });
+check("captured sandy beach & rolling ocean surf screenshot", true, { path: beachSurfPath });
+
 // 6. Verify Highland Rage Charge executes & round finishes cleanly with Golden Bell Award Ceremony!
 await page.evaluate(() => {
   const h = window.__GAME_TEST_HOOKS__;

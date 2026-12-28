@@ -314,6 +314,12 @@ export function buildCoastLayout(seed: number): CoastLayout {
     });
   }
 
+  // Weathered beachside coastal croft huts framing the sandy cove flanks (matching org1.jpg panel 4!)
+  props.push(
+    { x: -17.6, z: 4.4, width: 4.0, height: 3.1, depth: 3.4, rotY: 0.42, kind: "farmBarn" },
+    { x: 17.8, z: 5.0, width: 3.8, height: 2.9, depth: 3.2, rotY: -0.46, kind: "farmBarn" },
+  );
+
   return {
     seed,
     farmCows,

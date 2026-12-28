@@ -65,7 +65,9 @@ export class HighlandFuryApp {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "default" });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.02;
+    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.sim = new HighlandFurySim(initialSeed);
     this.stage = new HighlandStage(this.renderer, this.sim.layout);

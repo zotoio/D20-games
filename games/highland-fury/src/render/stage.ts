@@ -16,18 +16,33 @@ import {
   type RivalFarmerKind,
 } from "../content/threats.ts";
 import type { CoastLayout } from "../world/coast.ts";
+import { terrainHeight } from "../world/terrain.ts";
+import {
+  buildCoastalCroftHut,
+  buildCoastalHeadlands,
+  buildDioramaTerrain,
+  buildInstancedCoastalFoliage,
+  buildRollingOcean,
+  type FoliageHandle,
+  MiniatureTiltShiftPass,
+  type OceanHandle,
+  setupCoastalSkyAndEnv,
+} from "./environment.ts";
 import {
   attachOptionalCowGlb,
   buildHighlandCowRig,
   updateHighlandCowRig,
   type HighlandCowRig,
 } from "./highland-cow.ts";
-import type { LoadedOptionalAssets } from "./optional-assets.ts";
+import {
+  type DioramaGlbInstance,
+  instantiateDioramaGlb,
+  type LoadedOptionalAssets,
+} from "./optional-assets.ts";
 import {
   createDriftwoodTexture,
   createFairSignTexture,
   createKnitTexture,
-  createSandTexture,
   createScarredPeatTexture,
   createShingleTexture,
   createTagTexture,
@@ -39,7 +54,7 @@ import {
 
 export type BurstKind = "wool" | "bolts" | "dust" | "feathers" | "splinters" | "petals";
 
-/** Read-only frame snapshot rendered by the wool-felt / stop-motion 3D stage. */
+/** Read-only frame snapshot rendered by the wool-felt / stop-motion 3D diorama stage. */
 export interface StageSnapshot {
   readonly elapsed: number;
   readonly chapter: Chapter;
@@ -155,28 +170,34 @@ export interface StageSnapshot {
 
 interface MowerRig {
   readonly root: THREE.Group;
+  readonly proceduralGroup: THREE.Group;
   readonly body: THREE.Mesh;
   readonly bodyMat: THREE.MeshStandardMaterial;
   readonly blade: THREE.Mesh;
   readonly wheels: readonly THREE.Mesh[];
   readonly dustPuffs: readonly THREE.Mesh[];
   readonly beacon: THREE.Mesh;
+  glbInstance: DioramaGlbInstance | null;
 }
 
 interface FarmerRig {
   readonly root: THREE.Group;
   readonly bodyGroup: THREE.Group;
+  readonly proceduralGroup: THREE.Group;
   readonly coneGroup: THREE.Group;
   readonly coneMat: THREE.MeshBasicMaterial;
   readonly blastGroup: THREE.Group;
   readonly warnSprite: THREE.Sprite;
+  glbInstance: DioramaGlbInstance | null;
 }
 
 interface GullRig {
   readonly root: THREE.Group;
+  readonly proceduralGroup: THREE.Group;
   readonly leftWing: THREE.Mesh;
   readonly rightWing: THREE.Mesh;
   readonly grassTuft: THREE.Mesh;
+  glbInstance: DioramaGlbInstance | null;
 }
 
 interface PatchRig {
@@ -202,23 +223,37 @@ interface ParticleSlot {
 }
 
 /**
- * Handcrafted wool-felt / stop-motion coastal 3D stage for Highland Fury (`org1.jpg` aesthetic).
- * Every geometry, material, and procedural texture is tracked in `owned` and freed in `dispose()`.
+ * Handcrafted miniature coastal diorama 3D stage for Highland Fury (`org1.jpg` aesthetic):
+ * - Contoured pasture-to-beach terrain with multi-zone vertex/canvas PBR blending
+ * - Atmospheric coastal sky dome + PMREM environment map + warm golden `PCFSoftShadowMap` sunlight
+ * - Animated rolling whitecap coastal ocean surf shader tied to the tide cycle
+ * - High-density instanced 3D swaying sea-grass, tufted wool-felt moss cushions, wildflowers & beach pebbles
+ * - `MeshPhysicalMaterial` needle-felted wool sheen + glossy catchlight eyes + weathered riveted-tin mowers
+ * - Optional TRELLIS.2 + Blender 5.2.1 + SkinTokens rigged GLB loader with `AnimationMixer` & `Cow_Fringe_Brushable`
+ * - Subtle motion-safe miniature diorama tilt-shift DOF pass (disabled when `reducedMotion` is active)
  */
 export class HighlandStage {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(70, 16 / 9, 0.08, 220);
+  private readonly camera = new THREE.PerspectiveCamera(66, 16 / 9, 0.08, 260);
   private readonly owned: { dispose(): void }[] = [];
 
-  private readonly water: THREE.Mesh;
-  private readonly foam: THREE.Mesh;
-  private readonly foamCrest: THREE.Mesh;
-  private readonly seaGrassBlades: { mesh: THREE.Mesh; baseRotX: number; baseRotZ: number; phase: number }[] = [];
+  private readonly sunLight: THREE.DirectionalLight;
+  private readonly sunTarget = new THREE.Object3D();
+  private readonly ocean: OceanHandle;
+  private readonly foliage: FoliageHandle;
+  private readonly tiltShift: MiniatureTiltShiftPass | null;
   private readonly particles: ParticleSlot[] = [];
   private particleCursor = 0;
+  private lastRenderElapsed = 0;
+  private lastSceneCalls = 0;
+
   private driftMatRef: THREE.MeshStandardMaterial | null = null;
   private optionalAssetsRef: LoadedOptionalAssets | null = null;
+  private readonly glbInstances: DioramaGlbInstance[] = [];
+  private readonly hutContainers: { root: THREE.Group; procedural: THREE.Group; width: number }[] = [];
+  private readonly brushMeshGroup: THREE.Group;
+
   private readonly centralRing: THREE.Mesh;
   private readonly centralFlowers: THREE.Group;
   private readonly handsGroup: THREE.Group;
@@ -249,23 +284,35 @@ export class HighlandStage {
 
   constructor(renderer: THREE.WebGLRenderer, layout: CoastLayout) {
     this.renderer = renderer;
-    this.scene.background = new THREE.Color(PALETTE.skyHex);
-    this.scene.fog = new THREE.FogExp2(PALETTE.fogHex, 0.0155);
+    this.scene.background = new THREE.Color(0x9fb8c6);
+    this.scene.fog = new THREE.FogExp2(0xcfdad6, 0.0068);
     this.camera.rotation.order = "YXZ";
 
-    // Soft overcast-coastal daylight + warm subtle rim light (zero harsh glossy glare)
-    const sun = new THREE.DirectionalLight(PALETTE.sunHex, 1.45);
-    sun.position.set(16, 28, -10);
-    const hemi = new THREE.HemisphereLight(PALETTE.hemiSkyHex, PALETTE.hemiGroundHex, 1.25);
-    const rim = new THREE.DirectionalLight(PALETTE.rimLightHex, 0.55);
-    rim.position.set(-14, 12, 26);
-    this.scene.add(sun, hemi, rim);
+    // 1. Atmospheric coastal sky dome + PMREM environment map (`org1.jpg` sunlit marine sky!)
+    setupCoastalSkyAndEnv(renderer, this.scene, layout.seed, this.owned);
 
-    // Build shared procedural matte textures
+    // 2. Warm golden coastal directional sunlight (`PCFSoftShadowMap`) + cool sky hemisphere + warm wool rim light
+    this.sunLight = new THREE.DirectionalLight(0xfff0d0, 2.05);
+    this.sunLight.position.set(18, 26, -14);
+    this.sunLight.castShadow = true;
+    this.sunLight.shadow.mapSize.set(2048, 2048);
+    this.sunLight.shadow.camera.near = 2;
+    this.sunLight.shadow.camera.far = 85;
+    this.sunLight.shadow.camera.left = -24;
+    this.sunLight.shadow.camera.right = 24;
+    this.sunLight.shadow.camera.top = 24;
+    this.sunLight.shadow.camera.bottom = -24;
+    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.normalBias = 0.035;
+    this.sunLight.target = this.sunTarget;
+
+    const hemi = new THREE.HemisphereLight(0x9ec0d8, 0x5c533c, 1.08);
+    const rim = new THREE.DirectionalLight(0xffdfb2, 0.78);
+    rim.position.set(-18, 12, 26);
+    this.scene.add(this.sunLight, this.sunTarget, hemi, rim);
+
+    // 3. Shared handcrafted matte textures
     const turfTex = this.keep(createTurfTexture(PALETTE.turfHex, layout.seed + 11, 7));
-    const sandTex = this.keep(createSandTexture(PALETTE.drySandHex, layout.seed + 23, 6));
-    const wetSandTex = this.keep(createSandTexture(PALETTE.wetSandHex, layout.seed + 29, 5));
-    const farmDirtTex = this.keep(createScarredPeatTexture(PALETTE.farmDirtHex, layout.seed + 37));
     const scarTex = this.keep(createScarredPeatTexture(PALETTE.scarredEarthHex, layout.seed + 41));
     const driftwoodTex = this.keep(createDriftwoodTexture(PALETTE.driftwoodHex, layout.seed + 53));
     const shackWoodTex = this.keep(createDriftwoodTexture(PALETTE.shackWoodHex, layout.seed + 59));
@@ -275,191 +322,189 @@ export class HighlandStage {
     const heavyTinTex = this.keep(createTinTexture(PALETTE.mowerHeavyTinHex, layout.seed + 73));
     const woolBumpTex = this.keep(createWoolBumpTexture(layout.seed + 83));
 
-    // --- Coastal Terrain Layers ---
-    const addPlane = (
-      w: number,
-      d: number,
-      x: number,
-      y: number,
-      z: number,
-      mat: THREE.Material,
-    ): THREE.Mesh => {
-      const geo = this.keep(new THREE.PlaneGeometry(w, d));
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.rotation.x = -Math.PI * 0.5;
-      mesh.position.set(x, y, z);
-      this.scene.add(mesh);
-      return mesh;
-    };
+    // 4. Sculpted Contoured Coastal Terrain + Rolling Whitecap Ocean Surf + Misty Coastal Sea-Cliff Headlands
+    const terrain = buildDioramaTerrain(layout.seed, this.owned);
+    this.scene.add(terrain);
 
-    const farmMat = this.keep(new THREE.MeshStandardMaterial({ map: farmDirtTex, roughness: 0.96, metalness: 0 }));
-    const pathMat = this.keep(new THREE.MeshStandardMaterial({ color: PALETTE.pathStoneHex, map: sandTex, roughness: 0.94, metalness: 0 }));
-    const turfMat = this.keep(new THREE.MeshStandardMaterial({ map: turfTex, roughness: 0.95, metalness: 0 }));
-    const sandMat = this.keep(new THREE.MeshStandardMaterial({ map: sandTex, roughness: 0.92, metalness: 0 }));
-    const wetSandMat = this.keep(new THREE.MeshStandardMaterial({ map: wetSandTex, roughness: 0.78, metalness: 0.04 }));
+    const headlands = buildCoastalHeadlands(layout.seed, this.owned);
+    this.scene.add(headlands);
 
-    // Croft farmyard, coastal path, coastal meadow pasture, golden sand, damp tide strip
-    addPlane(34, 15, 0, 0, -34.5, farmMat);
-    addPlane(15, 16, 0, -0.01, -21.2, pathMat);
-    addPlane(46, 19.5, 0, 0, -5.2, turfMat);
-    addPlane(48, 8.5, 0, -0.01, 6.8, sandMat);
-    addPlane(52, 9.5, 0, -0.02, 13.5, wetSandMat);
+    this.ocean = buildRollingOcean(this.owned);
+    this.scene.add(this.ocean.mesh);
 
-    // Distant overcast slate-blue coastal headlands flanking the horizon
-    const cliffMat = this.keep(new THREE.MeshStandardMaterial({ color: 0x4d5b54, roughness: 0.95, metalness: 0 }));
-    const cliffGeo = this.keep(new THREE.ConeGeometry(18, 12, 7));
-    for (const [cx, cz, sx] of [
-      [-34, -18, 1.4],
-      [36, -16, 1.3],
-      [-42, 6, 1.2],
-      [44, 8, 1.1],
-    ] as const) {
-      const cliff = new THREE.Mesh(cliffGeo, cliffMat);
-      cliff.position.set(cx, 4.5, cz);
-      cliff.scale.set(sx, 0.9, 1.2);
-      this.scene.add(cliff);
-    }
+    // 5. Dense Instanced 3D Coastal Foliage (760 swaying grass tufts, 160 moss cushions, 240 wildflowers, 300 beach pebbles)
+    this.foliage = buildInstancedCoastalFoliage(this.scene, layout.seed, this.owned);
 
-    // Muted slate-blue ocean & layered foamy surf band that visibly surges with the tide timer
-    const oceanMat = this.keep(
-      new THREE.MeshStandardMaterial({ color: PALETTE.oceanHex, roughness: 0.68, metalness: 0.04, transparent: true, opacity: 0.9 }),
+    // 6. Central Coastal Pasture Heart (delicate mossy wildflower ring nestled on the sculpted meadow!)
+    const heartY = terrainHeight(RULES.centralX, RULES.centralZ);
+    const centralGeo = this.keep(new THREE.CylinderGeometry(RULES.centralRadius, RULES.centralRadius + 0.45, 0.14, 24));
+    const centralMat = this.keep(
+      new THREE.MeshStandardMaterial({
+        color: PALETTE.centralHeartHex,
+        map: turfTex,
+        roughness: 0.94,
+        metalness: 0,
+      }),
     );
-    this.water = addPlane(140, 64, 0, 0.06, 44, oceanMat);
-    const foamMat = this.keep(
-      new THREE.MeshStandardMaterial({ color: PALETTE.foamHex, roughness: 0.92, metalness: 0, transparent: true, opacity: 0.78 }),
-    );
-    this.foam = addPlane(74, 1.55, 0, 0.08, RULES.tideLowZ, foamMat);
-    const crestMat = this.keep(
-      new THREE.MeshStandardMaterial({ color: 0xf4f0e4, roughness: 0.94, metalness: 0, transparent: true, opacity: 0.55 }),
-    );
-    this.foamCrest = addPlane(70, 0.55, 0, 0.09, RULES.tideLowZ - 0.85, crestMat);
-
-    // Central Coastal Pasture Heart (lush wildflower sanctuary circle)
-    const centralGeo = this.keep(new THREE.CylinderGeometry(RULES.centralRadius, RULES.centralRadius + 0.35, 0.14, 24));
-    const centralMat = this.keep(new THREE.MeshStandardMaterial({ color: PALETTE.centralHeartHex, map: turfTex, roughness: 0.92, metalness: 0 }));
     this.centralRing = new THREE.Mesh(centralGeo, centralMat);
-    this.centralRing.position.set(RULES.centralX, 0.04, RULES.centralZ);
+    this.centralRing.position.set(RULES.centralX, heartY + 0.02, RULES.centralZ);
+    this.centralRing.receiveShadow = true;
     this.scene.add(this.centralRing);
 
     this.centralFlowers = new THREE.Group();
-    this.centralFlowers.position.set(RULES.centralX, 0.12, RULES.centralZ);
-    const petalGeo = this.keep(new THREE.SphereGeometry(0.14, 7, 6));
-    const stemGeo = this.keep(new THREE.CylinderGeometry(0.025, 0.03, 0.32, 5));
+    this.centralFlowers.position.set(RULES.centralX, heartY + 0.08, RULES.centralZ);
+    const petalGeo = this.keep(new THREE.SphereGeometry(0.085, 7, 6));
+    const stemGeo = this.keep(new THREE.CylinderGeometry(0.016, 0.022, 0.24, 5));
     const stemMat = this.keep(new THREE.MeshStandardMaterial({ color: 0x456b38, roughness: 0.94, metalness: 0 }));
-    const daisyMat = this.keep(new THREE.MeshStandardMaterial({ color: 0xf4efe0, roughness: 0.9, metalness: 0 }));
-    const buttercupMat = this.keep(new THREE.MeshStandardMaterial({ color: PALETTE.goldenBellHex, roughness: 0.88, metalness: 0 }));
-    for (let i = 0; i < 14; i++) {
-      const ang = (i / 14) * Math.PI * 2;
-      const rad = 0.65 + (i % 3) * 0.55;
+    const daisyMat = this.keep(new THREE.MeshStandardMaterial({ color: 0xf6f1e2, roughness: 0.9, metalness: 0 }));
+    const buttercupMat = this.keep(
+      new THREE.MeshStandardMaterial({ color: PALETTE.goldenBellHex, roughness: 0.88, metalness: 0 }),
+    );
+    for (let i = 0; i < 18; i++) {
+      const ang = (i / 18) * Math.PI * 2 + (i % 3) * 0.15;
+      const rad = 0.55 + (i % 3) * 0.58;
       const fx = Math.cos(ang) * rad;
       const fz = Math.sin(ang) * rad;
       const stem = new THREE.Mesh(stemGeo, stemMat);
-      stem.position.set(fx, 0.14, fz);
+      stem.position.set(fx, 0.1, fz);
       const petal = new THREE.Mesh(petalGeo, i % 2 === 0 ? daisyMat : buttercupMat);
-      petal.position.set(fx, 0.32, fz);
-      petal.scale.set(1.1, 0.55, 1.1);
+      petal.position.set(fx, 0.23, fz);
+      petal.scale.set(1.15, 0.5, 1.15);
       this.centralFlowers.add(stem, petal);
     }
     this.scene.add(this.centralFlowers);
 
-    // Scatter windswept swaying coastal sea-grass & dune reed tufts across pasture, dunes, and path!
-    const tuftBladeGeo = this.keep(new THREE.ConeGeometry(0.085, 0.46, 5));
-    const grassMat = this.keep(new THREE.MeshStandardMaterial({ color: 0x6c7c44, roughness: 0.95, metalness: 0 }));
-    const reedMat = this.keep(new THREE.MeshStandardMaterial({ color: 0x9b8c58, roughness: 0.94, metalness: 0 }));
-    for (let i = 0; i < 64; i++) {
-      const isDune = i >= 44;
-      const gx = isDune ? -17 + ((i * 5.9) % 34) : -16 + ((i * 7.3) % 32);
-      const gz = isDune ? 3.2 + ((i * 2.1) % 5.2) : -13.5 + ((i * 4.7) % 17);
-      if (Math.hypot(gx - RULES.centralX, gz - RULES.centralZ) < RULES.centralRadius + 0.85) continue;
-      const blade = new THREE.Mesh(tuftBladeGeo, isDune || i % 3 === 0 ? reedMat : grassMat);
-      blade.position.set(gx, isDune ? 0.22 : 0.17, gz);
-      const baseRotX = 0.12 * Math.sin(i);
-      const baseRotZ = 0.14 * Math.cos(i);
-      blade.rotation.set(baseRotX, i * 1.1, baseRotZ);
-      this.scene.add(blade);
-      this.seaGrassBlades.push({ mesh: blade, baseRotX, baseRotZ, phase: i * 0.73 });
-    }
-
-    // --- Handcrafted Coastal Props (Shingle Shacks, Driftwood Fences, Cairns, Signposts, Standing Stones, Seaside Fair Sign, North Gate & Truck) ---
-    const driftMat = this.keep(new THREE.MeshStandardMaterial({ map: driftwoodTex, roughness: 0.94, metalness: 0 }));
+    // 7. Handcrafted Coastal Props (Gabled Shingle Croft Huts, Driftwood Fences, Cairns, Signposts, Standing Stones, Seaside Fair Sign, North Gate & Truck)
+    const driftMat = this.keep(
+      new THREE.MeshStandardMaterial({ map: driftwoodTex, bumpMap: woolBumpTex, bumpScale: 0.025, roughness: 0.93, metalness: 0 }),
+    );
     this.driftMatRef = driftMat;
-    const shackMat = this.keep(new THREE.MeshStandardMaterial({ map: shackWoodTex, roughness: 0.93, metalness: 0 }));
-    const shingleMat = this.keep(new THREE.MeshStandardMaterial({ map: shingleTex, roughness: 0.92, metalness: 0 }));
-    const stoneMat = this.keep(new THREE.MeshStandardMaterial({ color: PALETTE.mossStoneHex, bumpMap: woolBumpTex, bumpScale: 0.04, roughness: 0.95, metalness: 0 }));
-    const hayMat = this.keep(new THREE.MeshStandardMaterial({ color: 0xc5a256, bumpMap: woolBumpTex, bumpScale: 0.05, roughness: 0.96, metalness: 0 }));
-    const doorMat = this.keep(new THREE.MeshStandardMaterial({ color: 0x26201c, roughness: 0.96, metalness: 0 }));
+    const shackMat = this.keep(
+      new THREE.MeshStandardMaterial({ map: shackWoodTex, bumpMap: woolBumpTex, bumpScale: 0.025, roughness: 0.92, metalness: 0 }),
+    );
+    const shingleMat = this.keep(
+      new THREE.MeshStandardMaterial({ map: shingleTex, bumpMap: woolBumpTex, bumpScale: 0.03, roughness: 0.9, metalness: 0 }),
+    );
+    const stoneMat = this.keep(
+      new THREE.MeshStandardMaterial({
+        color: PALETTE.mossStoneHex,
+        bumpMap: woolBumpTex,
+        bumpScale: 0.045,
+        roughness: 0.94,
+        metalness: 0,
+      }),
+    );
+    const hayMat = this.keep(
+      new THREE.MeshPhysicalMaterial({
+        color: 0xc5a256,
+        bumpMap: woolBumpTex,
+        bumpScale: 0.055,
+        roughness: 0.95,
+        metalness: 0,
+        sheen: 0.55,
+        sheenRoughness: 0.92,
+        sheenColor: new THREE.Color(0xe6cb82),
+      }),
+    );
+    const mossCapMat = this.keep(
+      new THREE.MeshPhysicalMaterial({
+        color: 0x5d7438,
+        roughness: 0.94,
+        metalness: 0,
+        sheen: 0.68,
+        sheenRoughness: 0.9,
+        sheenColor: new THREE.Color(0x9ab05e),
+      }),
+    );
 
     this.truckGroup = new THREE.Group();
     this.truckGroup.visible = false;
     this.scene.add(this.truckGroup);
 
     for (const prop of layout.props) {
+      const py = terrainHeight(prop.x, prop.z);
       if (prop.kind === "farmBarn") {
-        // Handcrafted shingle-roofed coastal wooden shack (matching org1.jpg panel 4!)
-        const shack = new THREE.Group();
-        shack.position.set(prop.x, 0, prop.z);
-        shack.rotation.y = prop.rotY;
-        const walls = new THREE.Mesh(this.keep(new THREE.BoxGeometry(prop.width, prop.height * 0.68, prop.depth)), shackMat);
-        walls.position.y = prop.height * 0.34;
-        const roof = new THREE.Mesh(this.keep(new THREE.ConeGeometry(Math.max(prop.width, prop.depth) * 0.78, prop.height * 0.56, 4)), shingleMat);
-        roof.position.y = prop.height * 0.68 + prop.height * 0.25;
-        roof.rotation.y = Math.PI * 0.25;
-        const door = new THREE.Mesh(this.keep(new THREE.BoxGeometry(1.15, 1.8, 0.14)), doorMat);
-        door.position.set(0, 0.9, prop.depth * 0.5 + 0.04);
-        shack.add(walls, roof, door);
-        this.scene.add(shack);
+        // Handcrafted gabled shingled coastal wooden croft hut (`org1.jpg` panel 4!)
+        const container = new THREE.Group();
+        container.position.set(prop.x, py - 0.08, prop.z);
+        container.rotation.y = prop.rotY;
+        const proceduralHut = buildCoastalCroftHut(
+          prop.width,
+          prop.height,
+          prop.depth,
+          shackMat,
+          shingleMat,
+          driftMat,
+          stoneMat,
+          this.owned,
+        );
+        container.add(proceduralHut);
+        this.scene.add(container);
+        this.hutContainers.push({ root: container, procedural: proceduralHut, width: prop.width });
       } else if (prop.kind === "farmFence") {
-        // Weathered driftwood post-and-rail fence (matching org1.jpg panel 2!)
+        // Weathered driftwood post-and-rail pasture fence following the contoured terrain (`org1.jpg` panel 2!)
         const fence = new THREE.Group();
-        fence.position.set(prop.x, 0, prop.z);
         const alongX = prop.width >= prop.depth;
         const span = alongX ? prop.width : prop.depth;
-        const posts = Math.max(2, Math.round(span / 2.2) + 1);
-        const postGeo = this.keep(new THREE.CylinderGeometry(0.11, 0.13, prop.height, 7));
+        const posts = Math.max(2, Math.round(span / 2.1) + 1);
+        const postGeo = this.keep(new THREE.CylinderGeometry(0.105, 0.13, prop.height + 0.25, 7));
         for (let i = 0; i < posts; i++) {
           const offset = -span * 0.5 + (i / (posts - 1)) * span;
+          const px = prop.x + (alongX ? offset : 0);
+          const pz = prop.z + (alongX ? 0 : offset);
+          const postY = terrainHeight(px, pz);
           const post = new THREE.Mesh(postGeo, driftMat);
-          post.position.set(alongX ? offset : 0, prop.height * 0.5, alongX ? 0 : offset);
-          post.rotation.z = ((i % 3) - 1) * 0.04;
+          post.position.set(px, postY + prop.height * 0.48, pz);
+          post.rotation.z = ((i % 3) - 1) * 0.045;
+          post.castShadow = true;
+          post.receiveShadow = true;
           fence.add(post);
         }
-        const railGeo = this.keep(new THREE.BoxGeometry(alongX ? span : 0.14, 0.13, alongX ? 0.14 : span));
-        for (const ry of [0.45, 0.95]) {
+        const railGeo = this.keep(new THREE.BoxGeometry(alongX ? span : 0.13, 0.12, alongX ? 0.13 : span));
+        for (const ry of [0.46, 0.96]) {
           const rail = new THREE.Mesh(railGeo, driftMat);
-          rail.position.y = ry;
+          rail.position.set(prop.x, py + ry, prop.z);
+          rail.castShadow = true;
+          rail.receiveShadow = true;
           fence.add(rail);
         }
         this.scene.add(fence);
       } else if (prop.kind === "fairSign") {
         const signGroup = new THREE.Group();
-        signGroup.position.set(prop.x, 0, prop.z);
+        signGroup.position.set(prop.x, py - 0.05, prop.z);
         signGroup.rotation.y = prop.rotY;
-        const postGeo = this.keep(new THREE.CylinderGeometry(0.12, 0.14, 2.7, 7));
+        const postGeo = this.keep(new THREE.CylinderGeometry(0.12, 0.14, 2.8, 7));
         for (const sx of [-2.1, 2.1]) {
           const post = new THREE.Mesh(postGeo, driftMat);
           post.position.set(sx, 1.35, 0);
+          post.castShadow = true;
           signGroup.add(post);
         }
         const signTex = this.keep(createFairSignTexture());
         const boardMat = this.keep(new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.88, metalness: 0 }));
         const board = new THREE.Mesh(this.keep(new THREE.BoxGeometry(prop.width, prop.height * 0.85, 0.18)), boardMat);
         board.position.set(0, 2.0, 0);
+        board.castShadow = true;
         signGroup.add(board);
         this.scene.add(signGroup);
       } else if (prop.kind === "gatePost") {
         const post = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.22, 0.28, prop.height, 8)), driftMat);
-        post.position.set(prop.x, prop.height * 0.5, prop.z);
+        post.position.set(prop.x, py + prop.height * 0.48, prop.z);
+        post.castShadow = true;
+        post.receiveShadow = true;
         this.scene.add(post);
       } else if (prop.kind === "truck") {
-        this.truckGroup.position.set(prop.x, 0, prop.z);
+        this.truckGroup.position.set(prop.x, py, prop.z);
         this.truckGroup.rotation.y = prop.rotY;
-        const cabMat = this.keep(new THREE.MeshStandardMaterial({ color: 0x3b6052, roughness: 0.84, metalness: 0.1 }));
+        const cabMat = this.keep(new THREE.MeshStandardMaterial({ color: 0x3b6052, roughness: 0.72, metalness: 0.25 }));
         const bedMat = this.keep(new THREE.MeshStandardMaterial({ map: driftwoodTex, roughness: 0.92, metalness: 0 }));
         const wheelMat = this.keep(new THREE.MeshStandardMaterial({ color: 0x262422, roughness: 0.92, metalness: 0 }));
         const cab = new THREE.Mesh(this.keep(new THREE.BoxGeometry(2.5, 1.9, 2.1)), cabMat);
         cab.position.set(0, 1.35, 1.5);
+        cab.castShadow = true;
         const bed = new THREE.Mesh(this.keep(new THREE.BoxGeometry(2.7, 1.2, 3.3)), bedMat);
         bed.position.set(0, 1.0, -1.1);
+        bed.castShadow = true;
         this.truckGroup.add(cab, bed);
         const wGeo = this.keep(new THREE.CylinderGeometry(0.5, 0.5, 0.36, 12));
         for (const [wx, wz] of [
@@ -471,27 +516,39 @@ export class HighlandStage {
           const w = new THREE.Mesh(wGeo, wheelMat);
           w.rotation.z = Math.PI * 0.5;
           w.position.set(wx, 0.5, wz);
+          w.castShadow = true;
           this.truckGroup.add(w);
         }
       } else if (prop.kind === "standingStone") {
-        const monolith = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(prop.width * 0.35, prop.width * 0.58, prop.height, 6)), stoneMat);
-        monolith.position.set(prop.x, prop.height * 0.46, prop.z);
+        const monolith = new THREE.Mesh(
+          this.keep(new THREE.CylinderGeometry(prop.width * 0.35, prop.width * 0.58, prop.height, 6)),
+          stoneMat,
+        );
+        monolith.position.set(prop.x, py + prop.height * 0.44, prop.z);
         monolith.rotation.set(0.06, prop.rotY, -0.08);
+        monolith.castShadow = true;
+        monolith.receiveShadow = true;
         this.scene.add(monolith);
       } else if (prop.kind === "hayStack") {
-        const bale = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(prop.width * 0.48, prop.width * 0.52, prop.height, 10)), hayMat);
-        bale.position.set(prop.x, prop.height * 0.48, prop.z);
+        const bale = new THREE.Mesh(
+          this.keep(new THREE.CylinderGeometry(prop.width * 0.48, prop.width * 0.52, prop.height, 10)),
+          hayMat,
+        );
+        bale.position.set(prop.x, py + prop.height * 0.46, prop.z);
         bale.rotation.set(0.04, prop.rotY, 0.04);
+        bale.castShadow = true;
+        bale.receiveShadow = true;
         this.scene.add(bale);
       } else if (prop.kind === "driftwood") {
-        const log = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.22, 0.28, prop.width, 8)), driftMat);
-        log.position.set(prop.x, 0.22, prop.z);
+        const log = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.2, 0.27, prop.width, 8)), driftMat);
+        log.position.set(prop.x, py + 0.18, prop.z);
         log.rotation.set(0.08, prop.rotY, Math.PI * 0.5);
+        log.castShadow = true;
+        log.receiveShadow = true;
         this.scene.add(log);
       } else if (prop.kind === "cairn") {
-        // Hand-stacked coastal basalt cairn with a tiny moss tuft!
         const cairn = new THREE.Group();
-        cairn.position.set(prop.x, 0, prop.z);
+        cairn.position.set(prop.x, py - 0.04, prop.z);
         cairn.rotation.y = prop.rotY;
         const tiers: readonly [number, number, number][] = [
           [0.52, 0.34, 0.16],
@@ -505,61 +562,71 @@ export class HighlandStage {
           pebble.scale.set(1.15, h / rad, 1.0);
           pebble.position.set((t % 2 === 0 ? 1 : -1) * 0.03 * t, y, 0);
           pebble.rotation.set(0.05 * t, t * 1.1, -0.04 * t);
+          pebble.castShadow = true;
+          pebble.receiveShadow = true;
           cairn.add(pebble);
         }
-        const mossCap = new THREE.Mesh(this.keep(new THREE.SphereGeometry(0.14, 7, 6)), grassMat);
+        const mossCap = new THREE.Mesh(this.keep(new THREE.SphereGeometry(0.14, 7, 6)), mossCapMat);
         mossCap.scale.set(1.2, 0.55, 1.1);
         mossCap.position.set(0.06, 1.08, 0.02);
         cairn.add(mossCap);
         this.scene.add(cairn);
       } else if (prop.kind === "directionSign") {
-        // Crooked weathered driftwood direction signpost!
         const sign = new THREE.Group();
-        sign.position.set(prop.x, 0, prop.z);
+        sign.position.set(prop.x, py - 0.04, prop.z);
         sign.rotation.y = prop.rotY;
         const pole = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.09, 0.12, prop.height, 7)), driftMat);
         pole.position.y = prop.height * 0.5;
         pole.rotation.z = 0.05;
+        pole.castShadow = true;
         const plank = new THREE.Mesh(this.keep(new THREE.BoxGeometry(prop.width, 0.34, 0.11)), driftMat);
         plank.position.set(0.22, prop.height * 0.78, 0);
         plank.rotation.z = -0.08;
+        plank.castShadow = true;
         const arrowTip = new THREE.Mesh(this.keep(new THREE.ConeGeometry(0.19, 0.32, 4)), driftMat);
         arrowTip.rotation.z = -Math.PI * 0.5 - 0.08;
         arrowTip.position.set(0.22 + prop.width * 0.56, prop.height * 0.74, 0);
         sign.add(pole, plank, arrowTip);
         this.scene.add(sign);
       } else {
-        // Mossy coastal path boulder
         const rock = new THREE.Mesh(this.keep(new THREE.DodecahedronGeometry(prop.width * 0.52, 0)), stoneMat);
-        rock.position.set(prop.x, prop.height * 0.38, prop.z);
+        rock.position.set(prop.x, py + prop.height * 0.32, prop.z);
         rock.scale.set(1.0, prop.height / prop.width, prop.depth / prop.width);
         rock.rotation.y = prop.rotY;
+        rock.castShadow = true;
+        rock.receiveShadow = true;
         this.scene.add(rock);
       }
     }
 
-    // North Gate Banner + Golden Bell (lit up when gate opens!)
-    const gateTex = this.keep(createTagTexture("NORTH GATE OPEN!", "LEAD HERD TO FAIR TRUCK", "rgba(38,52,40,0.92)", "#e2be58"));
+    // North Gate Banner + Golden Bell
+    const gateY = terrainHeight(RULES.gateX, RULES.gateZ);
+    const gateTex = this.keep(
+      createTagTexture("NORTH GATE OPEN!", "LEAD HERD TO FAIR TRUCK", "rgba(38,52,40,0.92)", "#e2be58"),
+    );
     const gateMat = this.keep(new THREE.SpriteMaterial({ map: gateTex, transparent: true }));
     this.gateBanner = new THREE.Sprite(gateMat);
-    this.gateBanner.position.set(RULES.gateX, 4.1, RULES.gateZ);
+    this.gateBanner.position.set(RULES.gateX, gateY + 4.1, RULES.gateZ);
     this.gateBanner.scale.set(4.6, 1.35, 1);
     this.gateBanner.visible = false;
     this.scene.add(this.gateBanner);
 
     this.goldenBell = new THREE.Group();
-    const bellMat = this.keep(new THREE.MeshStandardMaterial({ color: PALETTE.goldenBellHex, roughness: 0.42, metalness: 0.45 }));
+    const bellMat = this.keep(
+      new THREE.MeshStandardMaterial({ color: PALETTE.goldenBellHex, roughness: 0.36, metalness: 0.65 }),
+    );
     const bellBody = new THREE.Mesh(this.keep(new THREE.ConeGeometry(0.45, 0.72, 14)), bellMat);
     bellBody.position.y = 3.1;
+    bellBody.castShadow = true;
     const bellRim = new THREE.Mesh(this.keep(new THREE.TorusGeometry(0.44, 0.07, 8, 16)), bellMat);
     bellRim.rotation.x = Math.PI * 0.5;
     bellRim.position.y = 2.75;
     this.goldenBell.add(bellBody, bellRim);
-    this.goldenBell.position.set(RULES.gateX, 0, RULES.gateZ);
+    this.goldenBell.position.set(RULES.gateX, gateY, RULES.gateZ);
     this.goldenBell.visible = false;
     this.scene.add(this.goldenBell);
 
-    // --- Build Highland Cow Rigs (all adults & calves with curved horns + brushable eye fringe!) ---
+    // 8. Build Needle-Felted Highland Cow Rigs (MeshPhysicalMaterial wool sheen + glossy catchlight eyes + brushable fringe!)
     for (let i = 0; i < layout.farmCows.length; i++) {
       const site = layout.farmCows[i]!;
       const rig = buildHighlandCowRig(COWS[site.kind], layout.seed + 300 + i * 37, this.owned);
@@ -567,45 +634,56 @@ export class HighlandStage {
       this.cowRigs.push(rig);
     }
 
-    // --- Build Obstacles (Breakable Mulch Crates & Mossy Basalt Stones) ---
-    const crateMat = this.keep(new THREE.MeshStandardMaterial({ map: shackWoodTex, color: PALETTE.crateWoodHex, roughness: 0.92, metalness: 0 }));
+    // 9. Build Obstacles (Breakable Mulch Crates & Mossy Basalt Stones grounded to terrainHeight)
+    const crateMat = this.keep(
+      new THREE.MeshStandardMaterial({ map: shackWoodTex, color: PALETTE.crateWoodHex, roughness: 0.92, metalness: 0 }),
+    );
     for (const obs of layout.obstacles) {
       const g = new THREE.Group();
       const def = OBSTACLES[obs.kind];
       if (def.breakable) {
         const box = new THREE.Mesh(this.keep(new THREE.BoxGeometry(1.35, 1.05, 1.35)), crateMat);
         box.position.y = 0.52;
+        box.castShadow = true;
+        box.receiveShadow = true;
         const slat = new THREE.Mesh(this.keep(new THREE.BoxGeometry(1.42, 0.16, 1.42)), driftMat);
         slat.position.y = 0.85;
+        slat.castShadow = true;
         g.add(box, slat);
       } else {
         const rock = new THREE.Mesh(this.keep(new THREE.DodecahedronGeometry(def.radius * 0.92, 0)), stoneMat);
-        rock.position.y = 0.62;
+        rock.position.y = 0.58;
         rock.scale.set(1.05, 0.78, 0.95);
+        rock.castShadow = true;
+        rock.receiveShadow = true;
         g.add(rock);
       }
-      g.position.set(obs.x, 0, obs.z);
+      g.position.set(obs.x, terrainHeight(obs.x, obs.z) - 0.04, obs.z);
       this.scene.add(g);
       this.obstacleMeshes.push(g);
     }
 
-    // --- Pre-allocate Scarred / Restored Meadow Patch Pool ---
+    // 10. Pre-allocate Scarred / Restored Meadow Patch Pool
     const scarMat = this.keep(new THREE.MeshStandardMaterial({ map: scarTex, roughness: 0.97, metalness: 0 }));
-    const lushPatchMat = this.keep(new THREE.MeshStandardMaterial({ color: PALETTE.turfLushHex, map: turfTex, roughness: 0.93, metalness: 0 }));
-    const patchGeo = this.keep(new THREE.CylinderGeometry(1.55, 1.72, 0.08, 16));
+    const lushPatchMat = this.keep(
+      new THREE.MeshStandardMaterial({ color: PALETTE.turfLushHex, map: turfTex, roughness: 0.93, metalness: 0 }),
+    );
+    const patchGeo = this.keep(new THREE.CylinderGeometry(1.5, 1.72, 0.08, 16));
     for (let i = 0; i < 14; i++) {
       const root = new THREE.Group();
       root.visible = false;
       const scarMesh = new THREE.Mesh(patchGeo, scarMat);
-      scarMesh.position.y = 0.03;
+      scarMesh.position.y = 0.04;
+      scarMesh.receiveShadow = true;
       const bloomGroup = new THREE.Group();
       const lush = new THREE.Mesh(patchGeo, lushPatchMat);
       lush.position.y = 0.05;
+      lush.receiveShadow = true;
       bloomGroup.add(lush);
-      for (let f = 0; f < 6; f++) {
-        const ang = (f / 6) * Math.PI * 2;
+      for (let f = 0; f < 8; f++) {
+        const ang = (f / 8) * Math.PI * 2;
         const fl = new THREE.Mesh(petalGeo, f % 2 === 0 ? buttercupMat : daisyMat);
-        fl.position.set(Math.cos(ang) * 0.85, 0.22, Math.sin(ang) * 0.85);
+        fl.position.set(Math.cos(ang) * 0.88, 0.16, Math.sin(ang) * 0.88);
         bloomGroup.add(fl);
       }
       root.add(scarMesh, bloomGroup);
@@ -613,18 +691,50 @@ export class HighlandStage {
       this.patchPool.push({ root, scarMesh, bloomGroup });
     }
 
-    // --- Pre-allocate Scrappy Weathered-Tin Robotic Mower Pool (org1.jpg panels 1 & 3!) ---
-    const tinMat = this.keep(new THREE.MeshStandardMaterial({ map: tinTex, roughness: 0.82, metalness: 0.08 }));
-    const heavyTinMat = this.keep(new THREE.MeshStandardMaterial({ map: heavyTinTex, roughness: 0.84, metalness: 0.08 }));
-    const rustWheelMat = this.keep(new THREE.MeshStandardMaterial({ color: PALETTE.mowerWheelRustHex, roughness: 0.84, metalness: 0.08 }));
-    const tireMat = this.keep(new THREE.MeshStandardMaterial({ color: 0x2a2623, roughness: 0.94, metalness: 0 }));
-    const ledMat = this.keep(new THREE.MeshBasicMaterial({ color: PALETTE.mowerLedRedHex }));
-    const handleMat = this.keep(new THREE.MeshStandardMaterial({ color: PALETTE.mowerHandleHex, roughness: 0.82, metalness: 0.14 }));
-    const dustMat = this.keep(new THREE.MeshStandardMaterial({ color: 0x8b7454, roughness: 0.96, metalness: 0, transparent: true, opacity: 0.65 }));
+    // 11. Pre-allocate Riveted Weathered-Tin Robotic Mower Pool (`metalness: 0.65`, `roughness: 0.62`, emissive red LED eyes — `org1.jpg`!)
+    const tinMat = this.keep(
+      new THREE.MeshStandardMaterial({
+        map: tinTex,
+        bumpMap: woolBumpTex,
+        bumpScale: 0.015,
+        roughness: 0.62,
+        metalness: 0.65,
+      }),
+    );
+    const heavyTinMat = this.keep(
+      new THREE.MeshStandardMaterial({
+        map: heavyTinTex,
+        bumpMap: woolBumpTex,
+        bumpScale: 0.018,
+        roughness: 0.62,
+        metalness: 0.65,
+      }),
+    );
+    const rustWheelMat = this.keep(
+      new THREE.MeshStandardMaterial({ color: PALETTE.mowerWheelRustHex, roughness: 0.68, metalness: 0.42 }),
+    );
+    const tireMat = this.keep(new THREE.MeshStandardMaterial({ color: 0x262320, roughness: 0.92, metalness: 0 }));
+    const ledBezelMat = this.keep(new THREE.MeshStandardMaterial({ color: 0x22201e, roughness: 0.55, metalness: 0.5 }));
+    const ledMat = this.keep(
+      new THREE.MeshStandardMaterial({
+        color: PALETTE.mowerLedRedHex,
+        emissive: 0xff261b,
+        emissiveIntensity: 2.3,
+        roughness: 0.24,
+        metalness: 0.1,
+      }),
+    );
+    const handleMat = this.keep(
+      new THREE.MeshStandardMaterial({ color: PALETTE.mowerHandleHex, roughness: 0.58, metalness: 0.68 }),
+    );
+    const dustMat = this.keep(
+      new THREE.MeshStandardMaterial({ color: 0x8b7454, roughness: 0.96, metalness: 0, transparent: true, opacity: 0.62 }),
+    );
 
-    const mowerWheelGeo = this.keep(new THREE.CylinderGeometry(0.24, 0.24, 0.14, 10));
-    const mowerHubGeo = this.keep(new THREE.CylinderGeometry(0.14, 0.14, 0.16, 8));
-    const mowerLedGeo = this.keep(new THREE.SphereGeometry(0.065, 8, 7));
+    const mowerWheelGeo = this.keep(new THREE.CylinderGeometry(0.24, 0.24, 0.14, 12));
+    const mowerHubGeo = this.keep(new THREE.CylinderGeometry(0.14, 0.14, 0.16, 10));
+    const mowerLedBezelGeo = this.keep(new THREE.CylinderGeometry(0.08, 0.085, 0.04, 10));
+    const mowerLedGeo = this.keep(new THREE.SphereGeometry(0.062, 10, 8));
     const mowerHandleBarGeo = this.keep(new THREE.CylinderGeometry(0.032, 0.032, 1.15, 6));
     const mowerBladeGeo = this.keep(new THREE.BoxGeometry(1.15, 0.05, 0.18));
     const dustGeo = this.keep(new THREE.SphereGeometry(0.14, 7, 6));
@@ -632,28 +742,37 @@ export class HighlandStage {
     for (let i = 0; i < 6; i++) {
       const root = new THREE.Group();
       root.visible = false;
+      const proceduralGroup = new THREE.Group();
+      root.add(proceduralGroup);
+
       const bodyMat = i >= 4 ? heavyTinMat.clone() : tinMat.clone();
       this.keep(bodyMat);
 
-      // Quirky wedged galvanized-tin housing
+      // Quirky riveted wedged galvanized-tin housing (`org1.jpg` panels 1 & 3!)
       const body = new THREE.Mesh(this.keep(new THREE.BoxGeometry(0.95, 0.68, 1.18)), bodyMat);
       body.position.set(0, 0.52, 0);
-      const hood = new THREE.Mesh(this.keep(new THREE.BoxGeometry(0.88, 0.28, 0.66)), bodyMat);
-      hood.position.set(0, 0.92, -0.18);
-      hood.rotation.x = 0.28;
-      root.add(body, hood);
+      body.castShadow = true;
+      body.receiveShadow = true;
+      const hood = new THREE.Mesh(this.keep(new THREE.BoxGeometry(0.88, 0.3, 0.72)), bodyMat);
+      hood.position.set(0, 0.9, -0.14);
+      hood.rotation.x = 0.32;
+      hood.castShadow = true;
+      proceduralGroup.add(body, hood);
 
-      // Two glowing red LED eyes on the front face!
+      // Two recessed emissive glowing red LED eyes on the front face!
       for (const side of [-1, 1]) {
+        const bezel = new THREE.Mesh(mowerLedBezelGeo, ledBezelMat);
+        bezel.rotation.x = Math.PI * 0.5;
+        bezel.position.set(side * 0.22, 0.66, 0.59);
         const led = new THREE.Mesh(mowerLedGeo, ledMat);
-        led.position.set(side * 0.22, 0.66, 0.6);
-        root.add(led);
+        led.position.set(side * 0.22, 0.66, 0.61);
+        proceduralGroup.add(bezel, led);
       }
 
       // Top status beacon (visible on heavy Mega-Mulcher)
       const beacon = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.12, 0.15, 0.22, 8)), ledMat);
       beacon.position.set(0, 1.14, -0.15);
-      root.add(beacon);
+      proceduralGroup.add(beacon);
 
       // Four rust-orange hubbed wheels with dark rubber treads
       const wheels: THREE.Mesh[] = [];
@@ -666,57 +785,104 @@ export class HighlandStage {
         const wheelGroup = new THREE.Mesh(mowerWheelGeo, tireMat);
         wheelGroup.rotation.z = Math.PI * 0.5;
         wheelGroup.position.set(wx, 0.24, wz);
+        wheelGroup.castShadow = true;
         const hub = new THREE.Mesh(mowerHubGeo, rustWheelMat);
         wheelGroup.add(hub);
-        root.add(wheelGroup);
+        proceduralGroup.add(wheelGroup);
         wheels.push(wheelGroup);
       }
 
-      // Spindly dark-iron push handle sticking up at the back (org1.jpg!)
+      // Spindly dark-iron push handle sticking up at the back (`org1.jpg`!)
       for (const side of [-1, 1]) {
         const rod = new THREE.Mesh(mowerHandleBarGeo, handleMat);
         rod.position.set(side * 0.34, 1.02, -0.82);
         rod.rotation.x = -0.58;
-        root.add(rod);
+        rod.castShadow = true;
+        proceduralGroup.add(rod);
       }
       const grip = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.036, 0.036, 0.72, 6)), handleMat);
       grip.rotation.z = Math.PI * 0.5;
       grip.position.set(0, 1.5, -1.14);
-      root.add(grip);
+      proceduralGroup.add(grip);
 
       // Spinning cutter underneath
       const blade = new THREE.Mesh(mowerBladeGeo, handleMat);
       blade.position.set(0, 0.14, 0.06);
-      root.add(blade);
+      proceduralGroup.add(blade);
 
       // Charging / rolling dirt dust puffs
       const dustPuffs: THREE.Mesh[] = [];
       for (let d = 0; d < 2; d++) {
         const p = new THREE.Mesh(dustGeo, dustMat);
-        p.position.set((d === 0 ? -0.32 : 0.32), 0.16, -0.72);
-        root.add(p);
+        p.position.set(d === 0 ? -0.32 : 0.32, 0.16, -0.72);
+        proceduralGroup.add(p);
         dustPuffs.push(p);
       }
 
-      // Soft contact shadow under each robotic mower
       const mowerShadow = new THREE.Mesh(
         this.keep(new THREE.CircleGeometry(0.76, 14)),
-        this.keep(new THREE.MeshBasicMaterial({ color: 0x181c18, transparent: true, opacity: 0.3, depthWrite: false })),
+        this.keep(new THREE.MeshBasicMaterial({ color: 0x181c18, transparent: true, opacity: 0.22, depthWrite: false })),
       );
       mowerShadow.rotation.x = -Math.PI * 0.5;
-      mowerShadow.position.y = 0.025;
+      mowerShadow.position.y = 0.03;
       root.add(mowerShadow);
 
       this.scene.add(root);
-      this.mowerPool.push({ root, body, bodyMat, blade, wheels, dustPuffs, beacon });
+      this.mowerPool.push({
+        root,
+        proceduralGroup,
+        body,
+        bodyMat,
+        blade,
+        wheels,
+        dustPuffs,
+        beacon,
+        glbInstance: null,
+      });
     }
 
-    // --- Build Handcrafted Knit-Sweater / Felt Rival Farmers (`Jed` & `Mae`) ---
-    const skinMat = this.keep(new THREE.MeshStandardMaterial({ color: PALETTE.rivalSkinHex, bumpMap: woolBumpTex, bumpScale: 0.015, roughness: 0.9, metalness: 0 }));
-    const trouserMat = this.keep(new THREE.MeshStandardMaterial({ color: 0x384354, bumpMap: woolBumpTex, bumpScale: 0.03, roughness: 0.94, metalness: 0 }));
-    const bootMat = this.keep(new THREE.MeshStandardMaterial({ color: 0x3b261a, roughness: 0.88, metalness: 0 }));
-    const eyeWhiteMat = this.keep(new THREE.MeshStandardMaterial({ color: PALETTE.eyeWhiteHex, roughness: 0.7, metalness: 0 }));
-    const pupilMat = this.keep(new THREE.MeshStandardMaterial({ color: PALETTE.eyePupilHex, roughness: 0.5, metalness: 0 }));
+    // 12. Build Handcrafted Knit-Sweater / Felt Rival Farmers (`Jed` & `Mae`)
+    const skinMat = this.keep(
+      new THREE.MeshPhysicalMaterial({
+        color: PALETTE.rivalSkinHex,
+        bumpMap: woolBumpTex,
+        bumpScale: 0.015,
+        roughness: 0.9,
+        metalness: 0,
+        sheen: 0.35,
+        sheenRoughness: 0.92,
+        sheenColor: new THREE.Color(0xf7d8c4),
+      }),
+    );
+    const trouserMat = this.keep(
+      new THREE.MeshPhysicalMaterial({
+        color: 0x384354,
+        bumpMap: woolBumpTex,
+        bumpScale: 0.035,
+        roughness: 0.94,
+        metalness: 0,
+        sheen: 0.72,
+        sheenRoughness: 0.88,
+        sheenColor: new THREE.Color(0x6d7c94),
+      }),
+    );
+    const bootMat = this.keep(new THREE.MeshStandardMaterial({ color: 0x3b261a, roughness: 0.85, metalness: 0.04 }));
+    const eyeWhiteMat = this.keep(
+      new THREE.MeshPhysicalMaterial({
+        color: PALETTE.eyeWhiteHex,
+        roughness: 0.14,
+        metalness: 0,
+        clearcoat: 0.85,
+      }),
+    );
+    const pupilMat = this.keep(
+      new THREE.MeshPhysicalMaterial({
+        color: PALETTE.eyePupilHex,
+        roughness: 0.1,
+        metalness: 0,
+        clearcoat: 0.9,
+      }),
+    );
 
     for (const r of layout.rivalFarmers) {
       const def = RIVAL_FARMERS[r.kind];
@@ -724,34 +890,57 @@ export class HighlandStage {
       root.visible = false;
       const farmerShadow = new THREE.Mesh(
         this.keep(new THREE.CircleGeometry(0.46, 12)),
-        this.keep(new THREE.MeshBasicMaterial({ color: 0x181c18, transparent: true, opacity: 0.28, depthWrite: false })),
+        this.keep(new THREE.MeshBasicMaterial({ color: 0x181c18, transparent: true, opacity: 0.22, depthWrite: false })),
       );
       farmerShadow.rotation.x = -Math.PI * 0.5;
-      farmerShadow.position.y = 0.025;
+      farmerShadow.position.y = 0.03;
       root.add(farmerShadow);
       const bodyGroup = new THREE.Group();
       root.add(bodyGroup);
+      const proceduralGroup = new THREE.Group();
+      bodyGroup.add(proceduralGroup);
 
-      const sweaterMat = this.keep(new THREE.MeshStandardMaterial({ map: knitOatTex, color: def.coatHex, roughness: 0.95, metalness: 0 }));
-      const hatMat = this.keep(new THREE.MeshStandardMaterial({ color: def.hatHex, bumpMap: woolBumpTex, bumpScale: 0.03, roughness: 0.94, metalness: 0 }));
+      const sweaterMat = this.keep(
+        new THREE.MeshPhysicalMaterial({
+          map: knitOatTex,
+          color: def.coatHex,
+          roughness: 0.93,
+          metalness: 0,
+          sheen: 0.82,
+          sheenRoughness: 0.88,
+          sheenColor: new THREE.Color(def.coatHex).lerp(new THREE.Color(0xf2e4cc), 0.45),
+        }),
+      );
+      const hatMat = this.keep(
+        new THREE.MeshPhysicalMaterial({
+          color: def.hatHex,
+          bumpMap: woolBumpTex,
+          bumpScale: 0.035,
+          roughness: 0.94,
+          metalness: 0,
+          sheen: 0.78,
+          sheenRoughness: 0.9,
+        }),
+      );
 
-      // Legs & chunky boots
       for (const side of [-1, 1]) {
         const leg = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.12, 0.11, 0.65, 8)), trouserMat);
         leg.position.set(side * 0.17, 0.44, 0);
+        leg.castShadow = true;
         const boot = new THREE.Mesh(this.keep(new THREE.BoxGeometry(0.22, 0.18, 0.34)), bootMat);
         boot.position.set(side * 0.17, 0.09, 0.06);
-        bodyGroup.add(leg, boot);
+        boot.castShadow = true;
+        proceduralGroup.add(leg, boot);
       }
 
-      // Knit sweater torso + tweed vest
       const torso = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.28, 0.32, 0.78, 10)), sweaterMat);
       torso.position.y = 1.08;
-      bodyGroup.add(torso);
+      torso.castShadow = true;
+      proceduralGroup.add(torso);
 
-      // Sculpted felt head, rosy nose, wide stop-motion eyes, flat cap!
       const head = new THREE.Mesh(this.keep(new THREE.SphereGeometry(0.26, 12, 10)), skinMat);
       head.position.set(0, 1.68, 0);
+      head.castShadow = true;
       const nose = new THREE.Mesh(this.keep(new THREE.SphereGeometry(0.065, 8, 7)), skinMat);
       nose.position.set(0, 1.66, 0.25);
       for (const side of [-1, 1]) {
@@ -759,38 +948,45 @@ export class HighlandStage {
         e.position.set(side * 0.09, 1.72, 0.21);
         const pu = new THREE.Mesh(this.keep(new THREE.SphereGeometry(0.024, 7, 6)), pupilMat);
         pu.position.set(side * 0.092, 1.72, 0.25);
-        bodyGroup.add(e, pu);
+        proceduralGroup.add(e, pu);
       }
       const capCrown = new THREE.Mesh(this.keep(new THREE.SphereGeometry(0.29, 10, 8)), hatMat);
       capCrown.scale.set(1.06, 0.56, 1.18);
       capCrown.position.set(0, 1.88, 0.02);
+      capCrown.castShadow = true;
       const capBrim = new THREE.Mesh(this.keep(new THREE.BoxGeometry(0.38, 0.05, 0.24)), hatMat);
       capBrim.position.set(0, 1.82, 0.26);
-      bodyGroup.add(head, nose, capCrown, capBrim);
+      proceduralGroup.add(head, nose, capCrown, capBrim);
 
-      // Stylized wooden/tin non-graphic shotgun
       const gunBarrel = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.042, 0.048, 1.05, 7)), handleMat);
       gunBarrel.rotation.x = Math.PI * 0.5;
       gunBarrel.position.set(0.34, 1.16, 0.44);
+      gunBarrel.castShadow = true;
       const gunStock = new THREE.Mesh(this.keep(new THREE.BoxGeometry(0.11, 0.16, 0.4)), shackMat);
       gunStock.position.set(0.34, 1.12, -0.05);
-      bodyGroup.add(gunBarrel, gunStock);
+      proceduralGroup.add(gunBarrel, gunStock);
 
       // Ground telegraph warning cone + floating SHOTGUN badge
       const coneGroup = new THREE.Group();
       coneGroup.visible = false;
       const coneRadius = Math.tan(def.shotHalfAngle) * def.shotRange;
-      const coneGeo = this.keep(new THREE.CircleGeometry(def.shotRange, 18, Math.PI * 0.5 - def.shotHalfAngle, def.shotHalfAngle * 2));
+      const coneGeo = this.keep(
+        new THREE.CircleGeometry(def.shotRange, 18, Math.PI * 0.5 - def.shotHalfAngle, def.shotHalfAngle * 2),
+      );
       const coneMat = this.keep(
-        new THREE.MeshBasicMaterial({ color: PALETTE.shotgunConeHex, transparent: true, opacity: 0.36, side: THREE.DoubleSide }),
+        new THREE.MeshBasicMaterial({
+          color: PALETTE.shotgunConeHex,
+          transparent: true,
+          opacity: 0.36,
+          side: THREE.DoubleSide,
+        }),
       );
       const coneMesh = new THREE.Mesh(coneGeo, coneMat);
       coneMesh.rotation.x = -Math.PI * 0.5;
-      coneMesh.position.y = 0.09;
+      coneMesh.position.y = 0.14;
       coneGroup.add(coneMesh);
       root.add(coneGroup);
 
-      // Brief cartoonish smoke puff on blast
       const blastGroup = new THREE.Group();
       blastGroup.visible = false;
       const puffMat = this.keep(new THREE.MeshBasicMaterial({ color: 0xf4eee0, transparent: true, opacity: 0.8 }));
@@ -807,47 +1003,77 @@ export class HighlandStage {
       root.add(warnSprite);
 
       this.scene.add(root);
-      this.farmerRigs.push({ root, bodyGroup, coneGroup, coneMat, blastGroup, warnSprite });
+      this.farmerRigs.push({
+        root,
+        bodyGroup,
+        proceduralGroup,
+        coneGroup,
+        coneMat,
+        blastGroup,
+        warnSprite,
+        glbInstance: null,
+      });
     }
 
-    // --- Build Grumpy Wool-Felt Rival Bull + Bright Red Dashed Charge Lane ---
+    // 13. Build Grumpy Wool-Felt Rival Bull (`Barnacle`) + Bright Red Dashed Charge Lane
     const bullDef = RIVAL_BULLS[RIVAL_BULL_KINDS[0]!];
     const bullWoolTex = this.keep(createWoolTexture(bullDef.coatHex, 0x422434, layout.seed + 511));
-    const bullMat = this.keep(new THREE.MeshStandardMaterial({ map: bullWoolTex, bumpMap: woolBumpTex, bumpScale: 0.05, roughness: 0.94, metalness: 0 }));
-    const bullHornMat = this.keep(new THREE.MeshStandardMaterial({ color: PALETTE.hornBaseHex, roughness: 0.82, metalness: 0 }));
+    const bullMat = this.keep(
+      new THREE.MeshPhysicalMaterial({
+        map: bullWoolTex,
+        bumpMap: woolBumpTex,
+        bumpScale: 0.06,
+        roughness: 0.92,
+        metalness: 0,
+        sheen: 0.85,
+        sheenRoughness: 0.88,
+        sheenColor: new THREE.Color(0x9a5c72),
+      }),
+    );
+    const bullHornMat = this.keep(new THREE.MeshStandardMaterial({ color: PALETTE.hornBaseHex, roughness: 0.78, metalness: 0.02 }));
     this.bullRoot = new THREE.Group();
     this.bullRoot.visible = false;
 
     const bullShadow = new THREE.Mesh(
       this.keep(new THREE.CircleGeometry(0.92, 16)),
-      this.keep(new THREE.MeshBasicMaterial({ color: 0x181c18, transparent: true, opacity: 0.3, depthWrite: false })),
+      this.keep(new THREE.MeshBasicMaterial({ color: 0x181c18, transparent: true, opacity: 0.22, depthWrite: false })),
     );
     bullShadow.rotation.x = -Math.PI * 0.5;
     bullShadow.scale.set(0.9, 1.25, 1);
-    bullShadow.position.y = 0.025;
+    bullShadow.position.y = 0.03;
     this.bullRoot.add(bullShadow);
 
-    const bullTorso = new THREE.Mesh(this.keep(new THREE.SphereGeometry(0.68, 14, 10)), bullMat);
+    const bullTorso = new THREE.Mesh(this.keep(new THREE.SphereGeometry(0.68, 16, 12)), bullMat);
     bullTorso.position.set(0, 0.96, 0);
     bullTorso.scale.set(1.06, 0.96, 1.38);
+    bullTorso.castShadow = true;
+    bullTorso.receiveShadow = true;
     this.bullRoot.add(bullTorso);
 
     this.bullHead = new THREE.Group();
     this.bullHead.position.set(0, 1.1, 0.82);
     const bCranium = new THREE.Mesh(this.keep(new THREE.SphereGeometry(0.42, 12, 10)), bullMat);
+    bCranium.castShadow = true;
     const bMuzzle = new THREE.Mesh(
       this.keep(new THREE.SphereGeometry(0.24, 10, 8)),
-      this.keep(new THREE.MeshStandardMaterial({ color: 0xc29a8a, roughness: 0.92, metalness: 0 })),
+      this.keep(new THREE.MeshPhysicalMaterial({ color: 0xc29a8a, roughness: 0.91, metalness: 0, sheen: 0.35 })),
     );
     bMuzzle.position.set(0, -0.14, 0.34);
+    const bullEyeWhiteMat = this.keep(
+      new THREE.MeshPhysicalMaterial({ color: 0xfbfaf6, roughness: 0.08, metalness: 0, clearcoat: 1.0 }),
+    );
+    const bullPupilMat = this.keep(
+      new THREE.MeshPhysicalMaterial({ color: 0x0b0b0d, roughness: 0.06, metalness: 0, clearcoat: 1.0 }),
+    );
     for (const side of [-1, 1]) {
-      const e = new THREE.Mesh(this.keep(new THREE.SphereGeometry(0.085, 9, 8)), eyeWhiteMat);
+      const e = new THREE.Mesh(this.keep(new THREE.SphereGeometry(0.085, 10, 8)), bullEyeWhiteMat);
       e.position.set(side * 0.18, 0.06, 0.34);
-      const pu = new THREE.Mesh(this.keep(new THREE.SphereGeometry(0.044, 8, 7)), pupilMat);
+      const pu = new THREE.Mesh(this.keep(new THREE.SphereGeometry(0.044, 9, 8)), bullPupilMat);
       pu.position.set(side * 0.185, 0.06, 0.415);
       const horn = new THREE.Mesh(this.keep(new THREE.ConeGeometry(0.08, 0.62, 8)), bullHornMat);
       horn.position.set(side * 0.38, 0.22, 0.18);
       horn.rotation.set(0.65, 0, -side * 0.95);
+      horn.castShadow = true;
       this.bullHead.add(e, pu, horn);
     }
     this.bullHead.add(bCranium, bMuzzle);
@@ -864,12 +1090,12 @@ export class HighlandStage {
       lp.position.set(lx, 0.56, lz);
       const m = new THREE.Mesh(bullLegGeo, bullMat);
       m.position.y = -0.26;
+      m.castShadow = true;
       lp.add(m);
       this.bullRoot.add(lp);
       this.bullLegs.push(lp);
     }
 
-    // Spinning dizzy stars when Barnacle crashes into a mower!
     this.bullDizzyGroup = new THREE.Group();
     this.bullDizzyGroup.position.set(0, 1.95, 0.5);
     this.bullDizzyGroup.visible = false;
@@ -884,88 +1110,137 @@ export class HighlandStage {
     this.bullRoot.add(this.bullDizzyGroup);
     this.scene.add(this.bullRoot);
 
-    // Bright red dashed ground charge lane for Barnacle telegraph!
     this.bullTelegraphGroup = new THREE.Group();
     this.bullTelegraphGroup.visible = false;
     const dashGeo = this.keep(new THREE.BoxGeometry(0.62, 0.06, 0.85));
-    const dashMat = this.keep(new THREE.MeshBasicMaterial({ color: PALETTE.telegraphRedHex, transparent: true, opacity: 0.82 }));
+    const dashMat = this.keep(
+      new THREE.MeshBasicMaterial({ color: PALETTE.telegraphRedHex, transparent: true, opacity: 0.82 }),
+    );
     for (let i = 0; i < 10; i++) {
       const d = new THREE.Mesh(dashGeo, dashMat);
-      d.position.set(0, 0.1, (i + 1) * 1.25);
+      d.position.set(0, 0.14, (i + 1) * 1.25);
       this.bullTelegraphGroup.add(d);
       this.bullTelegraphDashes.push(d);
     }
     this.scene.add(this.bullTelegraphGroup);
 
-    // --- White Handcrafted Seagulls (with grass/hay tuft in beak when stealing — org1.jpg panel 4!) ---
-    const gullBodyMat = this.keep(new THREE.MeshStandardMaterial({ color: PALETTE.gullWhiteHex, roughness: 0.9, metalness: 0 }));
-    const gullWingMat = this.keep(new THREE.MeshStandardMaterial({ color: PALETTE.gullWingHex, roughness: 0.9, metalness: 0 }));
-    const beakMat = this.keep(new THREE.MeshStandardMaterial({ color: PALETTE.gullBeakHex, roughness: 0.82, metalness: 0 }));
+    // 14. White Handcrafted Seagulls (`org1.jpg` panel 4!)
+    const gullBodyMat = this.keep(
+      new THREE.MeshPhysicalMaterial({ color: PALETTE.gullWhiteHex, roughness: 0.88, metalness: 0, sheen: 0.5 }),
+    );
+    const gullWingMat = this.keep(new THREE.MeshStandardMaterial({ color: PALETTE.gullWingHex, roughness: 0.88, metalness: 0 }));
+    const beakMat = this.keep(new THREE.MeshStandardMaterial({ color: PALETTE.gullBeakHex, roughness: 0.78, metalness: 0 }));
     const tuftMat = this.keep(new THREE.MeshStandardMaterial({ color: 0x6f9646, roughness: 0.94, metalness: 0 }));
 
     for (let i = 0; i < RULES.gullCount; i++) {
       const root = new THREE.Group();
+      const proceduralGroup = new THREE.Group();
+      root.add(proceduralGroup);
       const body = new THREE.Mesh(this.keep(new THREE.SphereGeometry(0.24, 9, 8)), gullBodyMat);
       body.scale.set(0.85, 0.72, 1.5);
+      body.castShadow = true;
       const beak = new THREE.Mesh(this.keep(new THREE.ConeGeometry(0.055, 0.24, 6)), beakMat);
       beak.rotation.x = Math.PI * 0.5;
       beak.position.set(0, -0.02, 0.44);
-      const wingGeo = this.keep(new THREE.BoxGeometry(0.75, 0.05, 0.28));
+      const wingGeo = this.keep(new THREE.BoxGeometry(0.78, 0.05, 0.28));
       const leftWing = new THREE.Mesh(wingGeo, gullWingMat);
       leftWing.position.set(-0.44, 0.05, 0);
+      leftWing.castShadow = true;
       const rightWing = new THREE.Mesh(wingGeo, gullWingMat);
       rightWing.position.set(0.44, 0.05, 0);
+      rightWing.castShadow = true;
       const grassTuft = new THREE.Mesh(this.keep(new THREE.ConeGeometry(0.12, 0.34, 5)), tuftMat);
       grassTuft.rotation.z = Math.PI * 0.4;
       grassTuft.position.set(0, -0.08, 0.54);
       grassTuft.visible = false;
-      root.add(body, beak, leftWing, rightWing, grassTuft);
+      proceduralGroup.add(body, beak, leftWing, rightWing);
+      root.add(grassTuft);
       this.scene.add(root);
-      this.gullRigs.push({ root, leftWing, rightWing, grassTuft });
+      this.gullRigs.push({ root, proceduralGroup, leftWing, rightWing, grassTuft, glbInstance: null });
     }
 
-    // --- Forage Food Pool & Golden Seed Pod Pool ---
+    // 15. Forage Food Pool & Golden Seed Pod Pool
     const foodGeo = this.keep(new THREE.DodecahedronGeometry(0.32, 0));
     for (let i = 0; i < 14; i++) {
       const group = new THREE.Group();
       group.visible = false;
-      const mat = this.keep(new THREE.MeshStandardMaterial({ color: 0xc29e53, bumpMap: woolBumpTex, bumpScale: 0.04, roughness: 0.94, metalness: 0 }));
+      const mat = this.keep(
+        new THREE.MeshStandardMaterial({
+          color: 0xc29e53,
+          bumpMap: woolBumpTex,
+          bumpScale: 0.04,
+          roughness: 0.94,
+          metalness: 0,
+        }),
+      );
       const base = new THREE.Mesh(foodGeo, mat);
       base.scale.set(1.2, 0.72, 1.1);
       base.position.y = 0.24;
+      base.castShadow = true;
       group.add(base);
       this.scene.add(group);
       this.foodPool.push({ group, base, mat });
     }
 
     const seedCoreGeo = this.keep(new THREE.SphereGeometry(0.24, 10, 8));
-    const seedCoreMat = this.keep(new THREE.MeshStandardMaterial({ color: PALETTE.seedGoldHex, roughness: 0.72, metalness: 0.08, emissive: 0x5c4610, emissiveIntensity: 0.35 }));
+    const seedCoreMat = this.keep(
+      new THREE.MeshStandardMaterial({
+        color: PALETTE.seedGoldHex,
+        roughness: 0.52,
+        metalness: 0.24,
+        emissive: 0x6b4f12,
+        emissiveIntensity: 0.42,
+      }),
+    );
     const seedRingGeo = this.keep(new THREE.TorusGeometry(0.36, 0.035, 6, 16));
     const seedRingMat = this.keep(new THREE.MeshBasicMaterial({ color: PALETTE.seedGlowHex }));
     for (let i = 0; i < 12; i++) {
       const g = new THREE.Group();
       g.visible = false;
       const core = new THREE.Mesh(seedCoreGeo, seedCoreMat);
-      core.position.y = 0.32;
+      core.position.y = 0.34;
       core.scale.set(0.9, 1.15, 0.9);
+      core.castShadow = true;
       const ring = new THREE.Mesh(seedRingGeo, seedRingMat);
       ring.rotation.x = Math.PI * 0.5;
-      ring.position.y = 0.08;
+      ring.position.y = 0.1;
       g.add(core, ring);
       this.scene.add(g);
       this.seedPool.push(g);
     }
 
-    // --- First-Person Knit-Sweater Hands + Carved Wooden Bristle Brush (org1.jpg panel 2!) ---
+    // 16. First-Person Knit-Sweater Hands + Carved Wooden Bristle Brush (`org1.jpg` panel 2!)
     this.handsGroup = new THREE.Group();
     this.camera.add(this.handsGroup);
     this.scene.add(this.camera);
 
-    const sleeveMat = this.keep(new THREE.MeshStandardMaterial({ map: knitOatTex, roughness: 0.95, metalness: 0 }));
-    const brushWoodMat = this.keep(new THREE.MeshStandardMaterial({ map: driftwoodTex, color: PALETTE.brushWoodHex, roughness: 0.88, metalness: 0 }));
-    const bristleMat = this.keep(new THREE.MeshStandardMaterial({ color: PALETTE.brushBristleHex, bumpMap: woolBumpTex, bumpScale: 0.05, roughness: 0.96, metalness: 0 }));
+    const sleeveMat = this.keep(
+      new THREE.MeshPhysicalMaterial({
+        map: knitOatTex,
+        bumpMap: woolBumpTex,
+        bumpScale: 0.035,
+        roughness: 0.93,
+        metalness: 0,
+        sheen: 0.85,
+        sheenRoughness: 0.88,
+        sheenColor: new THREE.Color(0xf0e4cc),
+      }),
+    );
+    const brushWoodMat = this.keep(
+      new THREE.MeshStandardMaterial({ map: driftwoodTex, color: PALETTE.brushWoodHex, roughness: 0.86, metalness: 0 }),
+    );
+    const bristleMat = this.keep(
+      new THREE.MeshPhysicalMaterial({
+        color: PALETTE.brushBristleHex,
+        bumpMap: woolBumpTex,
+        bumpScale: 0.06,
+        roughness: 0.95,
+        metalness: 0,
+        sheen: 0.6,
+        sheenRoughness: 0.9,
+      }),
+    );
 
-    // Left hand (holds carried forage & golden seed pods)
     const leftSleeve = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.065, 0.078, 0.34, 8)), sleeveMat);
     leftSleeve.rotation.x = Math.PI * 0.44;
     leftSleeve.position.set(-0.34, -0.34, -0.44);
@@ -990,7 +1265,6 @@ export class HighlandStage {
       this.handSeedMeshes.push(s);
     }
 
-    // Right hand holding the cohesive carved wooden Highland bristle brush (org1.jpg panel 2!)
     this.brushPivot = new THREE.Group();
     this.brushPivot.position.set(0.35, -0.3, -0.46);
     const rightSleeve = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.065, 0.078, 0.34, 8)), sleeveMat);
@@ -998,9 +1272,10 @@ export class HighlandStage {
     rightSleeve.position.set(0.02, -0.04, 0.08);
     const rightHand = new THREE.Mesh(this.keep(new THREE.SphereGeometry(0.066, 8, 7)), skinMat);
     rightHand.position.set(0, 0.0, -0.08);
-    const brushGroup = new THREE.Group();
-    brushGroup.position.set(-0.02, 0.03, -0.14);
-    brushGroup.rotation.set(0.35, 0.28, 0.15);
+
+    this.brushMeshGroup = new THREE.Group();
+    this.brushMeshGroup.position.set(-0.02, 0.03, -0.14);
+    this.brushMeshGroup.rotation.set(0.35, 0.28, 0.15);
     const brushHandle = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.02, 0.026, 0.22, 8)), brushWoodMat);
     brushHandle.rotation.x = Math.PI * 0.5;
     brushHandle.position.set(0, 0, -0.06);
@@ -1008,11 +1283,11 @@ export class HighlandStage {
     brushHead.position.set(0, 0.01, -0.2);
     const bristles = new THREE.Mesh(this.keep(new THREE.BoxGeometry(0.09, 0.065, 0.12)), bristleMat);
     bristles.position.set(0, -0.04, -0.2);
-    brushGroup.add(brushHandle, brushHead, bristles);
-    this.brushPivot.add(rightSleeve, rightHand, brushGroup);
+    this.brushMeshGroup.add(brushHandle, brushHead, bristles);
+    this.brushPivot.add(rightSleeve, rightHand, this.brushMeshGroup);
     this.handsGroup.add(this.brushPivot);
 
-    // --- Pre-allocated 96-slot Stop-Motion Particle Pool (wool tufts, mower bolts, hoof dust, gull feathers, petals) ---
+    // 17. Pre-allocated 96-slot Stop-Motion Particle Pool (wool tufts, mower bolts, hoof dust, gull feathers, petals)
     const particleGeo = this.keep(new THREE.DodecahedronGeometry(0.085, 0));
     for (let i = 0; i < 96; i++) {
       const mat = this.keep(
@@ -1043,11 +1318,23 @@ export class HighlandStage {
         baseScale: 1,
       });
     }
+
+    // 18. Miniature Diorama Tilt-Shift Depth-of-Field Pass (graceful fallback if unsupported)
+    let tiltShift: MiniatureTiltShiftPass | null = null;
+    try {
+      const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+      tiltShift = new MiniatureTiltShiftPass(size.x || 1280, size.y || 720);
+      this.owned.push(tiltShift);
+    } catch {
+      tiltShift = null;
+    }
+    this.tiltShift = tiltShift;
   }
 
   /**
-   * Optional runtime asset hook: applies loaded Blender 5.2.1 hero GLBs and ComfyUI matte
-   * PBR textures from `public/assets/manifest.json` while keeping procedural fallbacks intact.
+   * Optional runtime asset hook: applies loaded TRELLIS.2 + Blender 5.2.1 + SkinTokens diorama GLBs
+   * (`highland-cow.glb`, `farmer.glb`, `robo-mower.glb`, `seagull.glb`, `coastal-hut.glb`, `farmer-brush.glb`)
+   * and ComfyUI matte PBR textures from `public/assets/manifest.json` while keeping procedural fallbacks intact.
    */
   applyOptionalAssets(loaded: LoadedOptionalAssets): void {
     this.optionalAssetsRef = loaded;
@@ -1083,20 +1370,90 @@ export class HighlandStage {
       }
     }
 
-    const adultGlb = loaded.models.get("cowAdult");
-    const calfGlb = loaded.models.get("cowCalf");
+    // 1. Highland Cow rigged GLB (`highland-cow.glb` or `cowAdult`/`cowCalf`) with `Cow_Fringe_Brushable` + `AnimationMixer`
+    const unifiedCow = loaded.models.get("highlandCow");
+    const adultGlb = loaded.models.get("cowAdult") ?? unifiedCow;
+    const calfGlb = loaded.models.get("cowCalf") ?? unifiedCow;
     if (adultGlb || calfGlb) {
-      for (let i = 0; i < this.cowRigs.length; i++) {
-        const rig = this.cowRigs[i]!;
+      for (const rig of this.cowRigs) {
         const isAdult = rig.scaleGroup.scale.x >= 0.95;
         const tpl = isAdult ? adultGlb : calfGlb;
-        if (tpl) attachOptionalCowGlb(rig, tpl);
+        if (tpl) {
+          attachOptionalCowGlb(rig, tpl, this.owned);
+          if (rig.glbInstance) this.glbInstances.push(rig.glbInstance);
+        }
       }
+    }
+
+    // 2. Rival Farmer rigged GLB (`farmer.glb` or `rivalFarmer`)
+    const farmerGlb = loaded.models.get("farmer") ?? loaded.models.get("rivalFarmer");
+    if (farmerGlb) {
+      for (const f of this.farmerRigs) {
+        f.proceduralGroup.visible = false;
+        const inst = instantiateDioramaGlb(farmerGlb, "farmer", this.owned);
+        f.bodyGroup.add(inst.root);
+        f.glbInstance = inst;
+        this.glbInstances.push(inst);
+      }
+    }
+
+    // 3. Weathered-tin Robotic Mower GLB (`robo-mower.glb` or `mowerTrimmer`/`mowerMulcher`)
+    const unifiedMower = loaded.models.get("roboMower");
+    const trimmerGlb = loaded.models.get("mowerTrimmer") ?? unifiedMower;
+    const mulcherGlb = loaded.models.get("mowerMulcher") ?? unifiedMower;
+    if (trimmerGlb || mulcherGlb) {
+      for (let i = 0; i < this.mowerPool.length; i++) {
+        const m = this.mowerPool[i]!;
+        const tpl = i >= 4 ? mulcherGlb : trimmerGlb;
+        if (!tpl) continue;
+        m.proceduralGroup.visible = false;
+        const inst = instantiateDioramaGlb(tpl, "roboMower", this.owned);
+        m.root.add(inst.root);
+        m.glbInstance = inst;
+        this.glbInstances.push(inst);
+      }
+    }
+
+    // 4. Seagull rigged GLB (`seagull.glb`)
+    const gullGlb = loaded.models.get("seagull");
+    if (gullGlb) {
+      for (const g of this.gullRigs) {
+        g.proceduralGroup.visible = false;
+        const inst = instantiateDioramaGlb(gullGlb, "seagull", this.owned);
+        g.root.add(inst.root);
+        g.glbInstance = inst;
+        this.glbInstances.push(inst);
+      }
+    }
+
+    // 5. Coastal Croft Hut GLB (`coastal-hut.glb`)
+    const hutGlb = loaded.models.get("coastalHut");
+    if (hutGlb) {
+      for (const h of this.hutContainers) {
+        h.procedural.visible = false;
+        const inst = instantiateDioramaGlb(hutGlb, "coastalHut", this.owned);
+        const s = h.width / 4.2;
+        inst.root.scale.setScalar(s);
+        h.root.add(inst.root);
+        this.glbInstances.push(inst);
+      }
+    }
+
+    // 6. First-Person Wooden Brush GLB (`farmer-brush.glb`)
+    const brushGlb = loaded.models.get("farmerBrush");
+    if (brushGlb) {
+      for (const child of [...this.brushMeshGroup.children]) {
+        child.visible = false;
+      }
+      const inst = instantiateDioramaGlb(brushGlb, "farmerBrush", this.owned);
+      this.brushMeshGroup.add(inst.root);
+      this.glbInstances.push(inst);
     }
   }
 
   /** Spawns a stop-motion tactile burst (wool tufts, mower bolts/sparks, hoof dust, gull feathers, splinters, petals). */
   spawnBurst(kind: BurstKind, x: number, y: number, z: number, colorHex?: number): void {
+    const baseY = terrainHeight(x, z) + y;
     const count =
       kind === "bolts" ? 14 : kind === "wool" ? 10 : kind === "feathers" ? 10 : kind === "dust" ? 8 : 9;
     for (let i = 0; i < count; i++) {
@@ -1109,7 +1466,7 @@ export class HighlandStage {
 
       slot.active = true;
       slot.mesh.visible = true;
-      slot.mesh.position.set(x + Math.cos(ang) * 0.18, y + (i % 3) * 0.1, z + Math.sin(ang) * 0.18);
+      slot.mesh.position.set(x + Math.cos(ang) * 0.18, baseY + (i % 3) * 0.1, z + Math.sin(ang) * 0.18);
       slot.vx = Math.cos(ang) * speed;
       slot.vz = Math.sin(ang) * speed;
 
@@ -1127,7 +1484,9 @@ export class HighlandStage {
         slot.drag = 1.1;
         slot.maxLife = 0.72;
         slot.baseScale = i % 3 === 0 ? 0.55 : 0.82;
-        slot.mat.color.setHex(i % 3 === 0 ? PALETTE.goldenBellHex : i % 2 === 0 ? PALETTE.mowerWheelRustHex : 0x454b4f);
+        slot.mat.color.setHex(
+          i % 3 === 0 ? PALETTE.goldenBellHex : i % 2 === 0 ? PALETTE.mowerWheelRustHex : 0x454b4f,
+        );
         slot.mesh.scale.set(slot.baseScale, slot.baseScale * 0.65, slot.baseScale * 1.4);
       } else if (kind === "feathers") {
         slot.vy = 1.4 + (i % 3) * 0.4;
@@ -1184,8 +1543,9 @@ export class HighlandStage {
       p.vx *= damp;
       p.vz *= damp;
       p.mesh.position.x += p.vx * dt;
-      p.mesh.position.y = Math.max(0.05, p.mesh.position.y + p.vy * dt);
       p.mesh.position.z += p.vz * dt;
+      const floorY = terrainHeight(p.mesh.position.x, p.mesh.position.z) + 0.05;
+      p.mesh.position.y = Math.max(floorY, p.mesh.position.y + p.vy * dt);
       p.mesh.rotation.x += p.spinX * dt;
       p.mesh.rotation.z += p.spinZ * dt;
       const frac = Math.max(0, p.life / p.maxLife);
@@ -1197,24 +1557,34 @@ export class HighlandStage {
     this.camera.aspect = Math.max(1, width) / Math.max(1, height);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height, false);
+    const buf = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    this.tiltShift?.resize(buf.x || width, buf.y || height);
   }
 
   render(snap: StageSnapshot): void {
     const p = snap.player;
     const motion = snap.reducedMotion ? 0.18 : 1.0;
+    const dt = Math.max(0, Math.min(0.1, snap.elapsed - this.lastRenderElapsed));
+    this.lastRenderElapsed = snap.elapsed;
 
-    // First-person camera placement (yaw = 0 faces +Z toward ocean/cows; yaw = PI faces -Z toward North Gate)
+    // First-person camera grounded to sculpted coastal terrain height (`terrainHeight`)
+    const groundY = terrainHeight(p.x, p.z);
     const walkBob = Math.sin(p.hopPhase) * 0.045 * motion;
     const rageShake = p.rageTimer > 0 ? Math.sin(snap.elapsed * 44) * 0.055 * motion : 0;
     const impactShakeX = snap.reducedMotion ? 0 : Math.sin(snap.elapsed * 95) * snap.shakeIntensity;
     const impactShakeY = snap.reducedMotion ? 0 : Math.cos(snap.elapsed * 82) * snap.shakeIntensity * 0.7;
-    this.camera.position.set(p.x + rageShake + impactShakeX, RULES.eyeHeight + walkBob + impactShakeY, p.z);
+    this.camera.position.set(p.x + rageShake + impactShakeX, groundY + RULES.eyeHeight + walkBob + impactShakeY, p.z);
     this.camera.rotation.y = p.yaw + Math.PI;
     this.camera.rotation.x = p.pitch;
     this.camera.rotation.z = p.rageTimer > 0 ? Math.sin(snap.elapsed * 22) * 0.028 * motion : 0;
 
+    // Keep shadow frustum centered around the active player region so shadows stay razor-soft in croft & beach!
+    this.sunTarget.position.set(p.x, groundY, p.z + 4);
+    this.sunLight.position.set(p.x + 18, groundY + 26, p.z - 12);
+    this.sunTarget.updateMatrixWorld();
+
     // Dynamic FOV punch during Highland Rage Charge (respects reduced motion!)
-    const targetFov = p.rageTimer > 0 ? 70 + 8 * motion : p.calm ? 68 : 70;
+    const targetFov = p.rageTimer > 0 ? 66 + 8 * motion : p.calm ? 64 : 66;
     if (Math.abs(this.camera.fov - targetFov) > 0.15) {
       this.camera.fov += (targetFov - this.camera.fov) * 0.25;
       this.camera.updateProjectionMatrix();
@@ -1235,16 +1605,13 @@ export class HighlandStage {
       this.handSeedMeshes[i]!.visible = i < p.carryingSeeds;
     }
 
-    // Animate ocean surf, surging tide foam crest & windswept coastal sea-grass tufts!
-    this.water.position.z = snap.tideZ + 32;
-    const surfLap = Math.sin(snap.elapsed * 2.4) * 0.24;
-    this.foam.position.z = snap.tideZ + surfLap;
-    this.foamCrest.position.z = snap.tideZ - 0.85 + Math.sin(snap.elapsed * 2.4 + 1.1) * 0.34;
-    for (const blade of this.seaGrassBlades) {
-      const sway = Math.sin(snap.elapsed * 2.1 + blade.phase) * 0.16 * motion;
-      blade.mesh.rotation.z = blade.baseRotZ + sway;
-      blade.mesh.rotation.x = blade.baseRotX + sway * 0.45;
-    }
+    // Animate rolling whitecap coastal ocean surf & instanced coastal grass wind sway!
+    this.ocean.uniforms.uTime.value = snap.elapsed;
+    this.ocean.uniforms.uTideZ.value = snap.tideZ;
+    this.ocean.uniforms.uMotion.value = motion;
+    this.ocean.mesh.position.z = snap.tideZ + 41;
+    this.foliage.windUniforms.uWindTime.value = snap.elapsed;
+    this.foliage.windUniforms.uWindAmp.value = motion;
 
     // Central Coastal Pasture vitality
     const hpScale = Math.max(0.2, snap.centralHp / RULES.centralMaxHp);
@@ -1258,7 +1625,7 @@ export class HighlandStage {
       this.goldenBell.rotation.z = Math.sin(snap.elapsed * 3.8) * 0.14;
     }
 
-    // Update Highland Cows (including physical eye-fringe parting!)
+    // Update Highland Cows (including physical eye-fringe parting & optional GLB AnimationMixer!)
     for (let i = 0; i < this.cowRigs.length; i++) {
       const cow = snap.cows[i];
       const rig = this.cowRigs[i];
@@ -1272,7 +1639,7 @@ export class HighlandStage {
       this.obstacleMeshes[i]!.visible = Boolean(obs && !obs.broken);
     }
 
-    // Update Meadow Patches
+    // Update Meadow Patches (grounded cleanly to terrainHeight)
     for (let i = 0; i < this.patchPool.length; i++) {
       const rig = this.patchPool[i]!;
       const pt = snap.patches[i];
@@ -1281,7 +1648,7 @@ export class HighlandStage {
         continue;
       }
       rig.root.visible = true;
-      rig.root.position.set(pt.x, 0, pt.z);
+      rig.root.position.set(pt.x, terrainHeight(pt.x, pt.z), pt.z);
       rig.scarMesh.visible = pt.state === "damaged";
       rig.bloomGroup.visible = pt.state === "restored";
       if (pt.state === "restored") {
@@ -1299,7 +1666,7 @@ export class HighlandStage {
         continue;
       }
       slot.group.visible = true;
-      slot.group.position.set(f.x, Math.sin(snap.elapsed * 2.5 + f.id) * 0.04, f.z);
+      slot.group.position.set(f.x, terrainHeight(f.x, f.z) + Math.sin(snap.elapsed * 2.5 + f.id) * 0.04, f.z);
       slot.mat.color.setHex(FOODS[f.kind].baseHex);
     }
     for (let i = 0; i < this.seedPool.length; i++) {
@@ -1310,11 +1677,11 @@ export class HighlandStage {
         continue;
       }
       g.visible = true;
-      g.position.set(s.x, Math.sin(snap.elapsed * 3.2 + s.id) * 0.08, s.z);
+      g.position.set(s.x, terrainHeight(s.x, s.z) + Math.sin(snap.elapsed * 3.2 + s.id) * 0.08, s.z);
       g.rotation.y = snap.elapsed * 1.6 + s.id;
     }
 
-    // Update Scrappy Weathered-Tin Robotic Mowers
+    // Update Riveted Weathered-Tin Robotic Mowers
     for (let i = 0; i < this.mowerPool.length; i++) {
       const rig = this.mowerPool[i]!;
       const m = snap.mowers[i];
@@ -1325,17 +1692,22 @@ export class HighlandStage {
       const def = MOWERS[m.kind];
       rig.root.visible = true;
       const bounce = Math.abs(Math.sin(m.spinPhase * 0.45)) * 0.04;
-      rig.root.position.set(m.x, bounce, m.z);
+      rig.root.position.set(m.x, terrainHeight(m.x, m.z) + bounce, m.z);
       rig.root.rotation.y = m.yaw + (m.knockTimer > 0 ? m.knockTimer * 18 : 0);
       rig.root.scale.setScalar(def.isHeavy ? 1.38 : 0.96);
-      rig.bodyMat.color.setHex(def.bodyHex);
-      rig.beacon.visible = def.isHeavy;
-      rig.blade.rotation.y = m.spinPhase;
-      for (const w of rig.wheels) w.rotation.x = m.spinPhase * 0.6;
-      for (let d = 0; d < rig.dustPuffs.length; d++) {
-        const puff = rig.dustPuffs[d]!;
-        const s = 0.55 + Math.abs(Math.sin(m.spinPhase * 0.4 + d * 2)) * 0.65;
-        puff.scale.setScalar(s);
+      if (rig.glbInstance) {
+        rig.glbInstance.playClip(def.isHeavy ? "charge" : "walk", 1.15);
+        rig.glbInstance.update(dt);
+      } else {
+        rig.bodyMat.color.setHex(def.bodyHex);
+        rig.beacon.visible = def.isHeavy;
+        rig.blade.rotation.y = m.spinPhase;
+        for (const w of rig.wheels) w.rotation.x = m.spinPhase * 0.6;
+        for (let d = 0; d < rig.dustPuffs.length; d++) {
+          const puff = rig.dustPuffs[d]!;
+          const s = 0.55 + Math.abs(Math.sin(m.spinPhase * 0.4 + d * 2)) * 0.65;
+          puff.scale.setScalar(s);
+        }
       }
     }
 
@@ -1348,8 +1720,12 @@ export class HighlandStage {
         continue;
       }
       rig.root.visible = true;
-      rig.root.position.set(f.x, Math.abs(Math.sin(f.bobPhase)) * 0.05, f.z);
+      rig.root.position.set(f.x, terrainHeight(f.x, f.z) + Math.abs(Math.sin(f.bobPhase)) * 0.05, f.z);
       rig.bodyGroup.rotation.y = f.yaw;
+      if (rig.glbInstance) {
+        rig.glbInstance.playClip(f.state === "forage" ? "walk" : "idle", 1.0);
+        rig.glbInstance.update(dt);
+      }
 
       const aiming = f.state === "aim";
       rig.coneGroup.visible = aiming;
@@ -1368,8 +1744,9 @@ export class HighlandStage {
       this.bullRoot.visible = false;
       this.bullTelegraphGroup.visible = false;
     } else {
+      const bullY = terrainHeight(b.x, b.z);
       this.bullRoot.visible = true;
-      this.bullRoot.position.set(b.x, Math.abs(Math.sin(b.bobPhase)) * 0.07, b.z);
+      this.bullRoot.position.set(b.x, bullY + Math.abs(Math.sin(b.bobPhase)) * 0.07, b.z);
       this.bullRoot.rotation.y = b.yaw;
       this.bullHead.rotation.x = b.state === "telegraph" || b.state === "charge" ? 0.38 : 0;
       const stride = Math.sin(b.bobPhase) * 0.48;
@@ -1383,38 +1760,57 @@ export class HighlandStage {
       const showLane = b.state === "telegraph" || b.state === "charge";
       this.bullTelegraphGroup.visible = showLane;
       if (showLane) {
-        this.bullTelegraphGroup.position.set(b.x, 0, b.z);
+        this.bullTelegraphGroup.position.set(b.x, bullY, b.z);
         this.bullTelegraphGroup.rotation.y = b.yaw;
         const pulse = 0.75 + Math.abs(Math.sin(snap.elapsed * 14)) * 0.35;
         for (const d of this.bullTelegraphDashes) d.scale.x = pulse;
       }
     }
 
-    // Update White Seagulls
+    // Update White Seagulls (with optional rigged GLB `flap` animation!)
     for (let i = 0; i < this.gullRigs.length; i++) {
       const rig = this.gullRigs[i]!;
       const g = snap.seagulls[i];
       if (!g) continue;
-      rig.root.position.set(g.x, g.y, g.z);
+      rig.root.position.set(g.x, terrainHeight(g.x, g.z) + g.y, g.z);
       rig.root.rotation.y = g.yaw;
-      const flap = Math.sin(g.wingPhase) * 0.55;
-      rig.leftWing.rotation.z = flap;
-      rig.rightWing.rotation.z = -flap;
+      if (rig.glbInstance) {
+        rig.glbInstance.playClip("flap", g.state === "flee" ? 1.4 : 1.0);
+        rig.glbInstance.update(dt);
+      } else {
+        const flap = Math.sin(g.wingPhase) * 0.55;
+        rig.leftWing.rotation.z = flap;
+        rig.rightWing.rotation.z = -flap;
+      }
       rig.grassTuft.visible = Boolean(g.carriedFood);
     }
 
-    this.renderer.render(this.scene, this.camera);
+    // Render with subtle miniature diorama tilt-shift DOF pass (automatically disabled under reducedMotion)
+    if (this.tiltShift) {
+      this.lastSceneCalls = this.tiltShift.render(this.renderer, this.scene, this.camera, !snap.reducedMotion);
+    } else {
+      this.renderer.render(this.scene, this.camera);
+      this.lastSceneCalls = this.renderer.info.render.calls;
+    }
   }
 
   getDiagnostics(): { calls: number; geometries: number; textures: number } {
     return {
-      calls: this.renderer.info.render.calls,
+      calls: this.lastSceneCalls || this.renderer.info.render.calls,
       geometries: this.renderer.info.memory.geometries,
       textures: this.renderer.info.memory.textures,
     };
   }
 
   dispose(): void {
+    for (const inst of this.glbInstances) {
+      try {
+        inst.dispose();
+      } catch {
+        // Ignore already-disposed mixer.
+      }
+    }
+    this.glbInstances.length = 0;
     this.optionalAssetsRef?.dispose();
     this.optionalAssetsRef = null;
     for (const item of this.owned) {
@@ -1425,6 +1821,7 @@ export class HighlandStage {
       }
     }
     this.owned.length = 0;
+    this.scene.environment = null;
     this.scene.clear();
   }
 

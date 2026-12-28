@@ -57,6 +57,8 @@ import {
   STOP_MOTION,
 } from "./stop-motion.ts";
 import {
+  createBrushedBrassRoughnessTexture,
+  createBrushedBrassTexture,
   createContactAoTexture,
   createDriftwoodNormalTexture,
   createDriftwoodTexture,
@@ -66,6 +68,7 @@ import {
   createShingleNormalTexture,
   createShingleTexture,
   createTagTexture,
+  createTartanFabricTexture,
   createTinNormalTexture,
   createTinRoughnessTexture,
   createTinTexture,
@@ -366,15 +369,20 @@ export class HighlandStage {
   private readonly bossRoot: THREE.Group;
   private readonly bossTurret: THREE.Group;
   private readonly bossSprings: THREE.Mesh[] = [];
-  private readonly bossWheels: THREE.Mesh[] = [];
+  private readonly bossWheels: THREE.Object3D[] = [];
   private readonly bossBrassMat: THREE.MeshStandardMaterial;
   private readonly bossDazzleRing: THREE.Mesh;
   private readonly baseFogColor = new THREE.Color(0xcfdad6);
   private readonly tempFogColor = new THREE.Color();
 
+  private readonly bullDef = RIVAL_BULLS[RIVAL_BULL_KINDS[0]!];
   private readonly bullRoot: THREE.Group;
+  private readonly bullScaleGroup: THREE.Group;
+  private readonly bullProceduralGroup: THREE.Group;
   private readonly bullHead: THREE.Group;
   private readonly bullLegs: THREE.Group[] = [];
+  private bullGlbPivot: THREE.Group | null = null;
+  private bullGlbInstance: DioramaGlbInstance | null = null;
   private readonly bullTelegraphGroup: THREE.Group;
   private readonly bullTelegraphDashes: THREE.Mesh[] = [];
   private readonly bullDizzyGroup: THREE.Group;
@@ -1246,49 +1254,59 @@ export class HighlandStage {
     }
 
     // 13. Build Grumpy Wool-Felt Rival Bull (`Barnacle`) + Bright Red Dashed Charge Lane
-    const bullDef = RIVAL_BULLS[RIVAL_BULL_KINDS[0]!];
-    const bullWoolTex = this.keep(createWoolTexture(bullDef.coatHex, 0x422434, layout.seed + 511));
+    // Uses the exact same photorealistic TRELLIS.2 wool-felt `highland-cow.glb` when loaded
+    // (larger, broader dark-peat/russet bull with wider horn span) plus a natural dark-peat fallback.
+    const bullDef = this.bullDef;
+    const bullWoolTex = this.keep(createWoolTexture(bullDef.coatHex, bullDef.woolAccentHex, layout.seed + 511));
     const bullMat = this.keep(
       new THREE.MeshPhysicalMaterial({
         map: bullWoolTex,
+        normalMap: woolNormalTex,
+        normalScale: new THREE.Vector2(0.88, 0.88),
         bumpMap: woolBumpTex,
-        bumpScale: 0.06,
-        roughness: 0.92,
+        bumpScale: 0.048,
+        roughness: 0.95,
         metalness: 0,
-        sheen: 0.85,
-        sheenRoughness: 0.88,
-        sheenColor: new THREE.Color(0x9a5c72),
+        sheen: 0.88,
+        sheenRoughness: 0.84,
+        sheenColor: new THREE.Color(0x9c6a4e),
       }),
     );
-    const bullHornMat = this.keep(new THREE.MeshStandardMaterial({ color: PALETTE.hornBaseHex, roughness: 0.78, metalness: 0.02 }));
+    const bullHornMat = this.keep(new THREE.MeshStandardMaterial({ color: PALETTE.hornBaseHex, roughness: 0.74, metalness: 0.03 }));
     this.bullRoot = new THREE.Group();
     this.bullRoot.visible = false;
 
     const bullShadow = new THREE.Mesh(
-      this.keep(new THREE.CircleGeometry(0.92, 16)),
-      this.keep(new THREE.MeshBasicMaterial({ color: 0x181c18, transparent: true, opacity: 0.22, depthWrite: false })),
+      this.keep(new THREE.PlaneGeometry(2.25 * bullDef.scale, 2.85 * bullDef.scale)),
+      this.keep(new THREE.MeshBasicMaterial({ map: contactAoTex, transparent: true, opacity: 0.88, depthWrite: false })),
     );
     bullShadow.rotation.x = -Math.PI * 0.5;
-    bullShadow.scale.set(0.9, 1.25, 1);
-    bullShadow.position.y = 0.03;
+    bullShadow.position.y = 0.034;
     this.bullRoot.add(bullShadow);
 
-    const bullTorso = new THREE.Mesh(this.keep(new THREE.SphereGeometry(0.68, 16, 12)), bullMat);
-    bullTorso.position.set(0, 0.96, 0);
-    bullTorso.scale.set(1.06, 0.96, 1.38);
+    this.bullScaleGroup = new THREE.Group();
+    this.bullScaleGroup.scale.setScalar(bullDef.scale);
+    this.bullRoot.add(this.bullScaleGroup);
+
+    this.bullProceduralGroup = new THREE.Group();
+    this.bullScaleGroup.add(this.bullProceduralGroup);
+
+    const bullTorso = new THREE.Mesh(this.keep(new THREE.SphereGeometry(0.6, 16, 12)), bullMat);
+    bullTorso.position.set(0, 0.84, 0);
+    bullTorso.scale.set(1.06, 0.94, 1.42);
     bullTorso.castShadow = true;
     bullTorso.receiveShadow = true;
-    this.bullRoot.add(bullTorso);
+    this.bullProceduralGroup.add(bullTorso);
 
     this.bullHead = new THREE.Group();
-    this.bullHead.position.set(0, 1.1, 0.82);
-    const bCranium = new THREE.Mesh(this.keep(new THREE.SphereGeometry(0.42, 12, 10)), bullMat);
+    this.bullHead.position.set(0, 0.98, 0.76);
+    const bCranium = new THREE.Mesh(this.keep(new THREE.SphereGeometry(0.37, 12, 10)), bullMat);
     bCranium.castShadow = true;
     const bMuzzle = new THREE.Mesh(
-      this.keep(new THREE.SphereGeometry(0.24, 10, 8)),
-      this.keep(new THREE.MeshPhysicalMaterial({ color: 0xc29a8a, roughness: 0.91, metalness: 0, sheen: 0.35 })),
+      this.keep(new THREE.SphereGeometry(0.22, 10, 8)),
+      this.keep(new THREE.MeshPhysicalMaterial({ color: 0xb68b78, roughness: 0.9, metalness: 0, sheen: 0.42 })),
     );
-    bMuzzle.position.set(0, -0.14, 0.34);
+    bMuzzle.position.set(0, -0.12, 0.3);
     const bullEyeWhiteMat = this.keep(
       new THREE.MeshPhysicalMaterial({ color: 0xfbfaf6, roughness: 0.08, metalness: 0, clearcoat: 1.0 }),
     );
@@ -1296,41 +1314,49 @@ export class HighlandStage {
       new THREE.MeshPhysicalMaterial({ color: 0x0b0b0d, roughness: 0.06, metalness: 0, clearcoat: 1.0 }),
     );
     for (const side of [-1, 1]) {
-      const e = new THREE.Mesh(this.keep(new THREE.SphereGeometry(0.085, 10, 8)), bullEyeWhiteMat);
-      e.position.set(side * 0.18, 0.06, 0.34);
-      const pu = new THREE.Mesh(this.keep(new THREE.SphereGeometry(0.044, 9, 8)), bullPupilMat);
-      pu.position.set(side * 0.185, 0.06, 0.415);
-      const horn = new THREE.Mesh(this.keep(new THREE.ConeGeometry(0.08, 0.62, 8)), bullHornMat);
-      horn.position.set(side * 0.38, 0.22, 0.18);
+      const e = new THREE.Mesh(this.keep(new THREE.SphereGeometry(0.075, 10, 8)), bullEyeWhiteMat);
+      e.position.set(side * 0.16, 0.05, 0.3);
+      const pu = new THREE.Mesh(this.keep(new THREE.SphereGeometry(0.04, 9, 8)), bullPupilMat);
+      pu.position.set(side * 0.165, 0.05, 0.365);
+      const horn = new THREE.Mesh(this.keep(new THREE.ConeGeometry(0.07, 0.56, 8)), bullHornMat);
+      horn.position.set(side * 0.34, 0.2, 0.16);
       horn.rotation.set(0.65, 0, -side * 0.95);
       horn.castShadow = true;
       this.bullHead.add(e, pu, horn);
     }
     this.bullHead.add(bCranium, bMuzzle);
-    this.bullRoot.add(this.bullHead);
+    this.bullProceduralGroup.add(this.bullHead);
 
-    const bullLegGeo = this.keep(new THREE.CylinderGeometry(0.15, 0.13, 0.62, 8));
+    const bullLegGeo = this.keep(new THREE.CylinderGeometry(0.14, 0.12, 0.56, 8));
     for (const [lx, lz] of [
-      [-0.36, 0.45],
-      [0.36, 0.45],
-      [-0.36, -0.45],
-      [0.36, -0.45],
+      [-0.32, 0.42],
+      [0.32, 0.42],
+      [-0.32, -0.42],
+      [0.32, -0.42],
     ] as const) {
       const lp = new THREE.Group();
-      lp.position.set(lx, 0.56, lz);
+      lp.position.set(lx, 0.52, lz);
       const m = new THREE.Mesh(bullLegGeo, bullMat);
-      m.position.y = -0.26;
+      m.position.y = -0.24;
       m.castShadow = true;
       lp.add(m);
-      this.bullRoot.add(lp);
+      this.bullProceduralGroup.add(lp);
       this.bullLegs.push(lp);
     }
 
     this.bullDizzyGroup = new THREE.Group();
-    this.bullDizzyGroup.position.set(0, 1.95, 0.5);
+    this.bullDizzyGroup.position.set(0, 1.72 * bullDef.scale + 0.12, 0.38);
     this.bullDizzyGroup.visible = false;
     const starGeo = this.keep(new THREE.OctahedronGeometry(0.12, 0));
-    const starMat = this.keep(new THREE.MeshBasicMaterial({ color: PALETTE.goldenBellHex }));
+    const starMat = this.keep(
+      new THREE.MeshStandardMaterial({
+        color: PALETTE.goldenBellHex,
+        emissive: 0x6b4b0e,
+        emissiveIntensity: 0.45,
+        roughness: 0.42,
+        metalness: 0.65,
+      }),
+    );
     for (let s = 0; s < 4; s++) {
       const a = (s / 4) * Math.PI * 2;
       const star = new THREE.Mesh(starGeo, starMat);
@@ -1437,35 +1463,59 @@ export class HighlandStage {
       this.tapeRibbonPool.push(g);
     }
 
-    // 14d. LORD ARCHIBALD'S JUDGE-O-MATIC CARRIAGE (Stage 4 Boss: snooty brass-and-tartan contraption!)
+    // 14d. LORD ARCHIBALD'S JUDGE-O-MATIC CARRIAGE (Stage 4 Boss: rich brushed-brass & woven wool tartan contraption!)
     this.bossRoot = new THREE.Group();
     this.bossRoot.visible = false;
+    const bossTartanTex = this.keep(createTartanFabricTexture(layout.seed + 611));
+    const bossBrassTex = this.keep(createBrushedBrassTexture(layout.seed + 613));
+    const bossBrassRoughTex = this.keep(createBrushedBrassRoughnessTexture(layout.seed + 617));
     this.bossBrassMat = this.keep(
       new THREE.MeshStandardMaterial({
-        color: 0xd8a93e,
+        map: bossBrassTex,
         normalMap: tinNormalTex,
-        normalScale: new THREE.Vector2(0.85, 0.85),
-        roughness: 0.32,
-        metalness: 0.82,
+        normalScale: new THREE.Vector2(0.92, 0.92),
+        roughnessMap: bossBrassRoughTex,
+        roughness: 0.72,
+        metalness: 0.84,
+      }),
+    );
+    const bossDarkBrassMat = this.keep(
+      new THREE.MeshStandardMaterial({
+        color: 0x8e6b2a,
+        map: bossBrassTex,
+        normalMap: tinNormalTex,
+        normalScale: new THREE.Vector2(0.8, 0.8),
+        roughnessMap: bossBrassRoughTex,
+        roughness: 0.78,
+        metalness: 0.76,
       }),
     );
     const bossTartanMat = this.keep(
       new THREE.MeshPhysicalMaterial({
-        color: 0x7a222a,
-        map: knitOatTex,
-        roughness: 0.9,
-        metalness: 0,
-        sheen: 0.8,
-        sheenColor: new THREE.Color(0xc97b52),
+        map: bossTartanTex,
+        normalMap: woolNormalTex,
+        normalScale: new THREE.Vector2(0.88, 0.88),
+        bumpMap: woolBumpTex,
+        bumpScale: 0.036,
+        roughness: 0.93,
+        metalness: 0.0,
+        sheen: 0.88,
+        sheenRoughness: 0.82,
+        sheenColor: new THREE.Color(0xd48e66),
       }),
     );
     const bossHatMat = this.keep(
       new THREE.MeshPhysicalMaterial({
-        color: 0x1e2126,
-        roughness: 0.62,
-        metalness: 0.08,
-        sheen: 0.65,
-        sheenColor: new THREE.Color(0x525866),
+        color: 0x20232a,
+        normalMap: woolNormalTex,
+        normalScale: new THREE.Vector2(0.58, 0.58),
+        bumpMap: woolBumpTex,
+        bumpScale: 0.025,
+        roughness: 0.82,
+        metalness: 0.04,
+        sheen: 0.86,
+        sheenRoughness: 0.72,
+        sheenColor: new THREE.Color(0x626a7c),
       }),
     );
     const bossShadow = new THREE.Mesh(
@@ -1476,7 +1526,7 @@ export class HighlandStage {
     bossShadow.position.y = 0.036;
     this.bossRoot.add(bossShadow);
 
-    // Carriage deck & snooty tartan pavilion body
+    // Carriage deck, riveted brass corner posts & woven wool tartan pavilion body
     const deck = new THREE.Mesh(this.keep(new THREE.BoxGeometry(3.4, 0.42, 4.0)), this.bossBrassMat);
     deck.position.set(0, 0.95, 0);
     deck.castShadow = true;
@@ -1490,50 +1540,92 @@ export class HighlandStage {
     roofTrim.castShadow = true;
     this.bossRoot.add(deck, cabin, roofTrim);
 
-    // Lord Archibald's snooty velvet Top Hat & curled wool-felt moustache on top of the carriage!
-    const hatBrim = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(1.15, 1.18, 0.14, 16)), bossHatMat);
+    const pillarGeo = this.keep(new THREE.CylinderGeometry(0.11, 0.13, 2.1, 8));
+    for (const [px, pz] of [
+      [-1.38, 1.32],
+      [1.38, 1.32],
+      [-1.38, -1.62],
+      [1.38, -1.62],
+    ] as const) {
+      const pillar = new THREE.Mesh(pillarGeo, bossDarkBrassMat);
+      pillar.position.set(px, 2.18, pz);
+      pillar.castShadow = true;
+      this.bossRoot.add(pillar);
+    }
+
+    // Lord Archibald's snooty velvet Top Hat & needle-felted curled wool moustache on top of the carriage!
+    const hatBrim = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(1.15, 1.18, 0.14, 18)), bossHatMat);
     hatBrim.position.set(0, 3.48, -0.1);
-    const hatCrown = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.76, 0.68, 1.18, 16)), bossHatMat);
+    const hatCrown = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.76, 0.68, 1.18, 18)), bossHatMat);
     hatCrown.position.set(0, 4.1, -0.1);
     hatCrown.castShadow = true;
-    const hatRibbon = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.71, 0.71, 0.2, 16)), ribbonRedMat);
+    const hatRibbon = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.71, 0.71, 0.2, 18)), ribbonRedMat);
     hatRibbon.position.set(0, 3.64, -0.1);
     this.bossRoot.add(hatBrim, hatCrown, hatRibbon);
 
     const stacheMat = this.keep(
-      new THREE.MeshPhysicalMaterial({ color: 0xf2ebe0, roughness: 0.92, metalness: 0, sheen: 0.85 }),
+      new THREE.MeshPhysicalMaterial({
+        color: 0xf2ebe0,
+        normalMap: woolNormalTex,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        bumpMap: woolBumpTex,
+        bumpScale: 0.04,
+        roughness: 0.95,
+        metalness: 0,
+        sheen: 0.92,
+        sheenRoughness: 0.82,
+        sheenColor: new THREE.Color(0xfffaf0),
+      }),
     );
     for (const side of [-1, 1]) {
       const curl = new THREE.Mesh(this.keep(new THREE.CapsuleGeometry(0.14, 0.56, 6, 10)), stacheMat);
       curl.rotation.z = Math.PI * 0.5 + side * 0.22;
       curl.position.set(side * 0.48, 2.02, 1.38);
+      curl.castShadow = true;
       this.bossRoot.add(curl);
     }
 
-    // 4 Giant Spoked Brass Carriage Wheels
-    const bossWheelGeo = this.keep(new THREE.CylinderGeometry(0.86, 0.86, 0.26, 16));
+    // 4 Giant Spoked Brushed-Brass Carriage Wheels
+    const wheelRimGeo = this.keep(new THREE.TorusGeometry(0.78, 0.11, 10, 22));
+    const wheelHubGeo = this.keep(new THREE.CylinderGeometry(0.2, 0.2, 0.3, 12));
+    const wheelSpokeGeo = this.keep(new THREE.CylinderGeometry(0.042, 0.042, 1.48, 6));
     for (const [wx, wz] of [
       [-1.82, 1.28],
       [1.82, 1.28],
       [-1.82, -1.28],
       [1.82, -1.28],
     ] as const) {
-      const w = new THREE.Mesh(bossWheelGeo, this.bossBrassMat);
-      w.rotation.z = Math.PI * 0.5;
-      w.position.set(wx, 0.86, wz);
-      w.castShadow = true;
-      this.bossRoot.add(w);
-      this.bossWheels.push(w);
+      const wheelGroup = new THREE.Group();
+      wheelGroup.position.set(wx, 0.86, wz);
+      const rim = new THREE.Mesh(wheelRimGeo, this.bossBrassMat);
+      rim.rotation.y = Math.PI * 0.5;
+      rim.castShadow = true;
+      const hub = new THREE.Mesh(wheelHubGeo, bossDarkBrassMat);
+      hub.rotation.z = Math.PI * 0.5;
+      hub.castShadow = true;
+      wheelGroup.add(rim, hub);
+      for (let s = 0; s < 4; s++) {
+        const spoke = new THREE.Mesh(wheelSpokeGeo, bossDarkBrassMat);
+        spoke.rotation.x = (s / 4) * Math.PI;
+        spoke.castShadow = true;
+        wheelGroup.add(spoke);
+      }
+      this.bossRoot.add(wheelGroup);
+      this.bossWheels.push(wheelGroup);
     }
 
-    // 6 Breakable Glowing Brass Coil Springs mounted around the lower carriage chassis!
-    const springGeo = this.keep(new THREE.TorusGeometry(0.24, 0.085, 8, 16));
+    // 6 Breakable Glowing Antique-Brass Coil Springs mounted around the lower carriage chassis!
+    const springGeo = this.keep(new THREE.TorusGeometry(0.24, 0.085, 8, 18));
     const springMat = this.keep(
       new THREE.MeshStandardMaterial({
         color: 0xffd54f,
-        emissive: 0xa66a10,
-        emissiveIntensity: 0.72,
-        roughness: 0.26,
+        map: bossBrassTex,
+        normalMap: tinNormalTex,
+        normalScale: new THREE.Vector2(0.8, 0.8),
+        roughnessMap: bossBrassRoughTex,
+        emissive: 0x9c6210,
+        emissiveIntensity: 0.58,
+        roughness: 0.55,
         metalness: 0.88,
       }),
     );
@@ -1872,9 +1964,7 @@ export class HighlandStage {
    * and ComfyUI matte PBR textures from `public/assets/manifest.json` while keeping procedural fallbacks intact.
    */
   applyOptionalAssets(loaded: LoadedOptionalAssets): void {
-    if (this.optionalAssetsRef && this.optionalAssetsRef !== loaded) {
-      this.optionalAssetsRef.dispose();
-    }
+    if (this.optionalAssetsRef === loaded) return;
     this.optionalAssetsRef = loaded;
 
     const woolAlbedo = loaded.textures.get("woolFeltAlbedo");
@@ -1908,7 +1998,7 @@ export class HighlandStage {
       }
     }
 
-    // 1. Highland Cow rigged GLB (`highland-cow.glb` or `cowAdult`/`cowCalf`) with `Cow_Fringe_Brushable` + `AnimationMixer`
+    // 1. Highland Cow rigged GLB (`highland-cow.glb` or `cowAdult`/`cowCalf`) for ALL herd cows, calves, AND Rival Bull Barnacle!
     const unifiedCow = loaded.models.get("highlandCow");
     const adultGlb = loaded.models.get("cowAdult") ?? unifiedCow;
     const calfGlb = loaded.models.get("cowCalf") ?? unifiedCow;
@@ -1920,6 +2010,35 @@ export class HighlandStage {
           attachOptionalCowGlb(rig, tpl, this.owned);
           if (rig.glbInstance) this.glbInstances.push(rig.glbInstance);
         }
+      }
+      const bullTpl = adultGlb ?? unifiedCow;
+      if (bullTpl) {
+        if (this.bullGlbInstance) {
+          this.bullGlbInstance.dispose();
+          if (this.bullGlbPivot) this.bullScaleGroup.remove(this.bullGlbPivot);
+          this.bullGlbPivot = null;
+          this.bullGlbInstance = null;
+        }
+        this.bullProceduralGroup.visible = false;
+        const bullInst = instantiateDioramaGlb(bullTpl, "highlandBull", this.owned, {
+          sheenHex: 0x9c6a4e,
+          coatTintRgb: this.bullDef.glbCoatTint,
+          cloneMaterials: true,
+        });
+        bullInst.root.name = "optional-hero-bull-glb";
+        bullInst.root.rotation.y = Math.PI * 0.5;
+        const bullPivot = new THREE.Group();
+        bullPivot.name = "optional-hero-bull-pivot";
+        bullPivot.scale.set(
+          this.bullDef.glbProportion[0],
+          this.bullDef.glbProportion[1],
+          this.bullDef.glbProportion[2],
+        );
+        bullPivot.add(bullInst.root);
+        this.bullScaleGroup.add(bullPivot);
+        this.bullGlbPivot = bullPivot;
+        this.bullGlbInstance = bullInst;
+        this.glbInstances.push(bullInst);
       }
     }
 
@@ -2612,7 +2731,7 @@ export class HighlandStage {
       if (rig.blastGroup.visible) rig.blastGroup.rotation.y = f.blastYaw;
     }
 
-    // Update Grumpy Rival Bull (`Barnacle` — 12 Hz stepped stop-motion puppet poses!) & Red Dashed Charge Lane
+    // Update Grumpy Rival Bull (`Barnacle` — HQ wool-felt GLB with 12 Hz stepped stop-motion puppet poses!) & Red Dashed Charge Lane
     const b = snap.rivalBull;
     if (b.state === "hidden") {
       this.bullRoot.visible = false;
@@ -2624,12 +2743,26 @@ export class HighlandStage {
       this.bullRoot.visible = true;
       this.bullRoot.position.set(b.x, bullY + Math.abs(Math.sin(steppedBullBob)) * 0.075 * motion, b.z);
       this.bullRoot.rotation.y = quantizeAngle(b.yaw, 0.08);
-      this.bullHead.rotation.x = b.state === "telegraph" || b.state === "charge" ? 0.38 : Math.sin(steppedBullT * 2.0) * 0.05 * motion;
-      const stride = Math.sin(steppedBullBob) * 0.48 * motion;
-      this.bullLegs[0]!.rotation.x = stride;
-      this.bullLegs[1]!.rotation.x = -stride;
-      this.bullLegs[2]!.rotation.x = -stride;
-      this.bullLegs[3]!.rotation.x = stride;
+      if (this.bullGlbInstance && this.bullGlbPivot) {
+        const bullClip =
+          b.state === "charge" || b.state === "telegraph" ? "charge" : b.state === "prowl" ? "walk" : "idle";
+        this.bullGlbInstance.playClip(bullClip, b.state === "charge" ? 1.4 : 1.0);
+        this.bullGlbInstance.updateStepped(dt, STOP_MOTION.bullHz);
+        const chargePitch = b.state === "charge" ? 0.24 : b.state === "telegraph" ? 0.18 : Math.sin(steppedBullT * 2.0) * 0.03 * motion;
+        const bullRoll =
+          b.state === "dizzy"
+            ? Math.sin(steppedBullT * 6.0) * 0.15 * motion
+            : Math.sin(steppedBullBob) * (b.state === "charge" ? 0.095 : 0.055) * motion;
+        this.bullGlbPivot.rotation.set(chargePitch, 0, bullRoll);
+      } else {
+        this.bullHead.rotation.x =
+          b.state === "telegraph" || b.state === "charge" ? 0.38 : Math.sin(steppedBullT * 2.0) * 0.05 * motion;
+        const stride = Math.sin(steppedBullBob) * 0.48 * motion;
+        this.bullLegs[0]!.rotation.x = stride;
+        this.bullLegs[1]!.rotation.x = -stride;
+        this.bullLegs[2]!.rotation.x = -stride;
+        this.bullLegs[3]!.rotation.x = stride;
+      }
       this.bullDizzyGroup.visible = b.state === "dizzy";
       if (this.bullDizzyGroup.visible) this.bullDizzyGroup.rotation.y = steppedBullT * 5.5;
 
@@ -2693,7 +2826,14 @@ export class HighlandStage {
     macroFocus: number;
     tiltShiftStrength: number;
     microParticles: number;
+    cowRigCount: number;
+    cowsUsingGlb: number;
+    bullUsingGlb: boolean;
   } {
+    let cowsUsingGlb = 0;
+    for (const rig of this.cowRigs) {
+      if (rig.glbInstance) cowsUsingGlb++;
+    }
     return {
       calls: this.lastSceneCalls || this.renderer.info.render.calls,
       geometries: this.renderer.info.memory.geometries,
@@ -2703,6 +2843,9 @@ export class HighlandStage {
       macroFocus: Number(this.macroFocusStrength.toFixed(2)),
       tiltShiftStrength: Number(this.tiltShiftStrength.toFixed(2)),
       microParticles: this.microDetail.activeCount,
+      cowRigCount: this.cowRigs.length,
+      cowsUsingGlb,
+      bullUsingGlb: Boolean(this.bullGlbInstance),
     };
   }
 
@@ -2715,7 +2858,9 @@ export class HighlandStage {
       }
     }
     this.glbInstances.length = 0;
-    this.optionalAssetsRef?.dispose();
+    this.bullGlbInstance = null;
+    this.bullGlbPivot = null;
+    // Note: `LoadedOptionalAssets` is cached and owned by `HighlandFuryApp` across stage restarts.
     this.optionalAssetsRef = null;
     const seen = new Set<{ dispose(): void }>();
     for (const item of this.owned) {

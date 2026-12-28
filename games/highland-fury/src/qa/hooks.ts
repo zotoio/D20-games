@@ -17,6 +17,7 @@ export interface GameTestHooks {
   unlockAllStages(): void;
   setShowLineage(on: boolean): void;
   triggerSlowMoPreview(x: number, z: number, heavy?: boolean, advanceSec?: number): void;
+  waitForAssets(): Promise<void>;
   getDiagnostics(): Record<string, unknown>;
 }
 
@@ -45,6 +46,7 @@ export function installTestHooks(app: HighlandFuryApp): void {
     },
     triggerSlowMoPreview: (x, z, heavy = true, advanceSec = 0.08) =>
       app.triggerSlowMoPreview(x, z, heavy, advanceSec),
+    waitForAssets: () => app.waitForOptionalAssets(),
     getDiagnostics: () => app.getDiagnostics(),
   };
 }

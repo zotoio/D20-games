@@ -77,20 +77,40 @@ function collectMaterialResources(mat: THREE.Material, owned: { dispose(): void 
   }
 }
 
+export interface GlbInstanceStyle {
+  readonly sheenHex?: number;
+  /** Optional multiplicative RGB coat tint applied to cloned wool/fur materials (preserves baked PBR textures). */
+  readonly coatTintRgb?: readonly [number, number, number];
+  /** When true, clones each mesh material so per-instance tinting/sheen never mutates the shared GLB template. */
+  readonly cloneMaterials?: boolean;
+}
+
+function applyCoatTint(mat: THREE.MeshStandardMaterial, coatTintRgb?: readonly [number, number, number]): void {
+  if (!coatTintRgb) return;
+  mat.color.setRGB(coatTintRgb[0], coatTintRgb[1], coatTintRgb[2]);
+}
+
 function upgradeToWoolPhysical(
   src: THREE.MeshStandardMaterial,
   sheenHex: number,
   owned: { dispose(): void }[],
+  cloneMaterial: boolean,
+  coatTintRgb?: readonly [number, number, number],
 ): THREE.MeshPhysicalMaterial {
-  collectMaterialResources(src, owned);
+  if (!cloneMaterial) {
+    collectMaterialResources(src, owned);
+  }
   if (src instanceof THREE.MeshPhysicalMaterial) {
-    src.roughness = Math.max(0.88, src.roughness);
-    src.metalness = 0.0;
-    src.sheen = 0.85;
-    src.sheenRoughness = 0.88;
-    src.sheenColor = new THREE.Color(sheenHex);
-    src.needsUpdate = true;
-    return src;
+    const target = cloneMaterial ? src.clone() : src;
+    if (cloneMaterial) owned.push(target);
+    target.roughness = Math.max(0.9, target.roughness);
+    target.metalness = 0.0;
+    target.sheen = 0.85;
+    target.sheenRoughness = 0.88;
+    target.sheenColor = new THREE.Color(sheenHex);
+    applyCoatTint(target, coatTintRgb);
+    target.needsUpdate = true;
+    return target;
   }
   const phys = new THREE.MeshPhysicalMaterial({
     name: src.name,
@@ -114,6 +134,7 @@ function upgradeToWoolPhysical(
     sheenRoughness: 0.88,
     sheenColor: new THREE.Color(sheenHex),
   });
+  applyCoatTint(phys, coatTintRgb);
   owned.push(phys);
   return phys;
 }
@@ -121,7 +142,8 @@ function upgradeToWoolPhysical(
 /**
  * Enhances materials on loaded TRELLIS.2 + Blender 5.2.1 + SkinTokens diorama GLBs while
  * preserving all baked PBR textures (`map`, `normalMap`, `roughnessMap`, `aoMap`, `metalnessMap`):
- * - Wool / fur / knit / felt meshes -> matte needle-felted `MeshPhysicalMaterial` (`roughness 0.92`, `sheen 0.85`)
+ * - Wool / fur / knit / felt meshes -> matte needle-felted `MeshPhysicalMaterial` (`roughness 0.92`, `sheen 0.88`)
+ *   with optional per-instance material cloning and natural Highland coat RGB tinting
  * - Cow eye meshes -> glossy catchlight `MeshPhysicalMaterial` (`roughness 0.08`, `clearcoat 1.0`)
  * - Weathered-tin mower meshes -> weathered metal (`metalness 0.65`, `roughness 0.62`) + emissive LEDs
  */
@@ -129,10 +151,15 @@ export function enhanceDioramaGlbMaterials(
   root: THREE.Object3D,
   slot: string,
   owned: { dispose(): void }[],
-  sheenHex = 0xe8a060,
+  sheenOrStyle: number | GlbInstanceStyle = 0xe8a060,
 ): void {
+  const style: GlbInstanceStyle = typeof sheenOrStyle === "number" ? { sheenHex: sheenOrStyle } : sheenOrStyle;
+  const sheenHex = style.sheenHex ?? 0xe8a060;
+  const cloneMaterials = style.cloneMaterials ?? false;
+  const coatTintRgb = style.coatTintRgb;
+
   const isMowerSlot = /mower/i.test(slot);
-  const isCowOrFarmer = /cow|farmer/i.test(slot);
+  const isCowOrFarmer = /cow|farmer|bull/i.test(slot);
 
   root.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return;
@@ -141,19 +168,23 @@ export function enhanceDioramaGlbMaterials(
 
     const meshName = obj.name || "";
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-    const nextMats = mats.map((mat) => {
-      if (!(mat instanceof THREE.MeshStandardMaterial)) return mat;
-      const key = `${meshName} ${mat.name || ""}`;
+    const nextMats = mats.map((rawMat) => {
+      if (!(rawMat instanceof THREE.MeshStandardMaterial)) return rawMat;
+      const key = `${meshName} ${rawMat.name || ""}`;
 
       if (LED_NAME_RE.test(key)) {
+        const mat = cloneMaterials ? rawMat.clone() : rawMat;
+        if (cloneMaterials) owned.push(mat);
         mat.emissive = mat.emissive.getHex() === 0 ? new THREE.Color(0xff2820) : mat.emissive;
         mat.emissiveIntensity = Math.max(1.8, mat.emissiveIntensity);
         return mat;
       }
 
       if (EYE_NAME_RE.test(key)) {
-        collectMaterialResources(mat, owned);
-        if (mat instanceof THREE.MeshPhysicalMaterial) {
+        if (!cloneMaterials) collectMaterialResources(rawMat, owned);
+        if (rawMat instanceof THREE.MeshPhysicalMaterial) {
+          const mat = cloneMaterials ? rawMat.clone() : rawMat;
+          if (cloneMaterials) owned.push(mat);
           mat.roughness = 0.08;
           mat.metalness = 0.0;
           mat.clearcoat = 1.0;
@@ -162,10 +193,10 @@ export function enhanceDioramaGlbMaterials(
           return mat;
         }
         const eyePhys = new THREE.MeshPhysicalMaterial({
-          name: mat.name,
-          color: mat.color.clone(),
-          map: mat.map,
-          normalMap: mat.normalMap,
+          name: rawMat.name,
+          color: rawMat.color.clone(),
+          map: rawMat.map,
+          normalMap: rawMat.normalMap,
           roughness: 0.08,
           metalness: 0.0,
           clearcoat: 1.0,
@@ -176,6 +207,8 @@ export function enhanceDioramaGlbMaterials(
       }
 
       if (isMowerSlot || METAL_NAME_RE.test(key)) {
+        const mat = cloneMaterials ? rawMat.clone() : rawMat;
+        if (cloneMaterials) owned.push(mat);
         mat.metalness = mat.metalnessMap ? Math.max(0.55, mat.metalness) : 0.65;
         mat.roughness = mat.roughnessMap ? Math.max(0.52, mat.roughness) : 0.62;
         mat.needsUpdate = true;
@@ -183,10 +216,12 @@ export function enhanceDioramaGlbMaterials(
       }
 
       if (FUR_NAME_RE.test(key) || (isCowOrFarmer && !/horn|hoof|snout|muzzle|wood|brush|handle|gun|boot/i.test(key))) {
-        return upgradeToWoolPhysical(mat, sheenHex, owned);
+        return upgradeToWoolPhysical(rawMat, sheenHex, owned, cloneMaterials, coatTintRgb);
       }
 
       // Default diorama craft matte finish (wood, stone, snout, horn, feather)
+      const mat = cloneMaterials ? rawMat.clone() : rawMat;
+      if (cloneMaterials) owned.push(mat);
       mat.roughness = Math.max(0.82, mat.roughness);
       mat.metalness = Math.min(0.14, mat.metalness);
       mat.needsUpdate = true;
@@ -230,10 +265,14 @@ export function instantiateDioramaGlb(
   asset: LoadedGlbAsset,
   slot: string,
   owned: { dispose(): void }[],
-  sheenHex = 0xe8a060,
+  sheenOrStyle: number | GlbInstanceStyle = 0xe8a060,
 ): DioramaGlbInstance {
   const root = SkeletonUtils.clone(asset.scene);
-  enhanceDioramaGlbMaterials(root, slot, owned, sheenHex);
+  const style: GlbInstanceStyle =
+    typeof sheenOrStyle === "number"
+      ? { sheenHex: sheenOrStyle, cloneMaterials: true }
+      : { cloneMaterials: true, ...sheenOrStyle };
+  enhanceDioramaGlbMaterials(root, slot, owned, style);
 
   const actions = new Map<DioramaClipName, THREE.AnimationAction>();
   const mixer = asset.animations.length > 0 ? new THREE.AnimationMixer(root) : null;

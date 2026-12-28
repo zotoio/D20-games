@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_OPTIONAL_ASSETS, parseOptionalAssetManifest } from "../src/content/assets.ts";
+import { COW_KINDS, COWS } from "../src/content/cows.ts";
+import { RIVAL_BULL_KINDS, RIVAL_BULLS } from "../src/content/threats.ts";
 import {
   enhanceDioramaGlbMaterials,
   findBrushableFringeNode,
@@ -128,6 +130,62 @@ describe("diorama GLB loader hooks (TRELLIS.2 + Blender 5.2.1 + SkinTokens)", ()
     expect(tinMat.roughness).toBeCloseTo(0.62, 2);
 
     inst.dispose();
+    for (const item of owned) item.dispose();
+  });
+
+  it("clones wool materials per instance with natural Highland coat palettes (including dark-peat Barnacle, zero purple)", () => {
+    const scene = new THREE.Group();
+    const woolMat = new THREE.MeshStandardMaterial({ name: "Material_0", roughness: 0.7, metalness: 0.0 });
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), woolMat);
+    mesh.name = "highland_cow_Mesh";
+    scene.add(mesh);
+
+    const owned: { dispose(): void }[] = [];
+    const gingerDef = COWS[COW_KINDS[0]!];
+    const bullDef = RIVAL_BULLS[RIVAL_BULL_KINDS[0]!];
+
+    const gingerInst = instantiateDioramaGlb({ scene, animations: [] }, "highlandCow", owned, {
+      sheenHex: 0xffe2b4,
+      coatTintRgb: gingerDef.glbCoatTint,
+      cloneMaterials: true,
+    });
+    const bullInst = instantiateDioramaGlb({ scene, animations: [] }, "highlandBull", owned, {
+      sheenHex: 0x9c6a4e,
+      coatTintRgb: bullDef.glbCoatTint,
+      cloneMaterials: true,
+    });
+
+    const gingerMat = (gingerInst.root.getObjectByName("highland_cow_Mesh") as THREE.Mesh)
+      .material as THREE.MeshPhysicalMaterial;
+    const bullMat = (bullInst.root.getObjectByName("highland_cow_Mesh") as THREE.Mesh)
+      .material as THREE.MeshPhysicalMaterial;
+
+    // Cloned per-instance materials must be independent and keep natural warm Highland coat tints (R > B, zero purple!)
+    expect(gingerMat).not.toBe(bullMat);
+    expect(gingerMat.color.r).toBeGreaterThan(bullMat.color.r);
+    expect(bullMat.color.r).toBeGreaterThan(bullMat.color.b);
+    expect(bullMat.color.g).toBeGreaterThan(bullMat.color.b);
+
+    // Verify every cow & rival bull table entry uses a natural warm Highland coat (never purple/burgundy!)
+    for (const kind of COW_KINDS) {
+      const c = COWS[kind];
+      const r = (c.coatHex >> 16) & 255;
+      const b = c.coatHex & 255;
+      expect(r).toBeGreaterThan(b);
+      expect(c.glbCoatTint[0]).toBeGreaterThanOrEqual(c.glbCoatTint[2] * 0.9);
+    }
+    for (const kind of RIVAL_BULL_KINDS) {
+      const bull = RIVAL_BULLS[kind];
+      const r = (bull.coatHex >> 16) & 255;
+      const g = (bull.coatHex >> 8) & 255;
+      const b = bull.coatHex & 255;
+      expect(r).toBeGreaterThan(g);
+      expect(g).toBeGreaterThanOrEqual(b);
+      expect(bull.glbCoatTint[0]).toBeGreaterThan(bull.glbCoatTint[2]);
+    }
+
+    gingerInst.dispose();
+    bullInst.dispose();
     for (const item of owned) item.dispose();
   });
 });

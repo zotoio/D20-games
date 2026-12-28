@@ -18,7 +18,7 @@ import {
 import { bots, type BotName } from "../game/bots.ts";
 import type { SimEvent } from "../game/events.ts";
 import { HighlandFurySim, type SimInput } from "../game/sim.ts";
-import { loadOptionalAssets } from "../render/optional-assets.ts";
+import { type LoadedOptionalAssets, loadOptionalAssets } from "../render/optional-assets.ts";
 import { HighlandStage, type StageSnapshot } from "../render/stage.ts";
 import { computeSlowMoTimeScale, STOP_MOTION } from "../render/stop-motion.ts";
 import { HighlandHud } from "../ui/hud.ts";
@@ -65,7 +65,8 @@ export class HighlandFuryApp {
   private shakeIntensity = 0;
   private dustTrailCooldown = 0;
   private introVideoUrl: string | null = null;
-  private hydrateToken = 0;
+  private optionalAssets: LoadedOptionalAssets | null = null;
+  private optionalAssetsPromise: Promise<LoadedOptionalAssets> | null = null;
   private disposed = false;
 
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, initialSeed: number) {
@@ -129,16 +130,30 @@ export class HighlandFuryApp {
   }
 
   private async hydrateOptionalAssets(): Promise<void> {
-    const token = ++this.hydrateToken;
-    const loaded = await loadOptionalAssets();
-    if (this.disposed || token !== this.hydrateToken) {
+    if (this.optionalAssets) {
+      this.stage.applyOptionalAssets(this.optionalAssets);
+      void this.audio.loadOptionalMoos(this.optionalAssets.manifest);
+      return;
+    }
+    if (!this.optionalAssetsPromise) {
+      this.optionalAssetsPromise = loadOptionalAssets();
+    }
+    const loaded = await this.optionalAssetsPromise;
+    if (this.disposed) {
       loaded.dispose();
       return;
     }
+    this.optionalAssets = loaded;
     this.stage.applyOptionalAssets(loaded);
     this.introVideoUrl = loaded.introVideoUrl;
     void this.audio.loadOptionalMoos(loaded.manifest);
+    this.renderFrame();
     this.syncHud();
+  }
+
+  /** Resolves once optional diorama GLB models and textures have been applied to the active stage. */
+  async waitForOptionalAssets(): Promise<void> {
+    await this.hydrateOptionalAssets();
   }
 
   startPlay(): void {
@@ -207,7 +222,13 @@ export class HighlandFuryApp {
     this.dustTrailCooldown = 0;
     this.look.setEngaged(true);
     void this.audio.unlock();
-    void this.hydrateOptionalAssets();
+    if (this.optionalAssets) {
+      // Apply cached HQ wool-felt GLBs synchronously so stage switches & restarts never flash fallback meshes!
+      this.stage.applyOptionalAssets(this.optionalAssets);
+      void this.audio.loadOptionalMoos(this.optionalAssets.manifest);
+    } else {
+      void this.hydrateOptionalAssets();
+    }
     if (!this.manualMode) this.renderFrame();
     this.syncHud();
   }
@@ -366,6 +387,7 @@ export class HighlandFuryApp {
       gateOpen: this.sim.gateOpen,
       showLineage: this.showLineage,
       introVideoAvailable: Boolean(this.introVideoUrl),
+      assetsReady: Boolean(this.optionalAssets),
       audio: this.audio.diagnostics,
       ...gpu,
     };
@@ -377,6 +399,9 @@ export class HighlandFuryApp {
     this.abort.abort();
     this.look.dispose();
     this.stage.dispose();
+    this.optionalAssets?.dispose();
+    this.optionalAssets = null;
+    this.optionalAssetsPromise = null;
     this.audio.dispose();
     this.renderer.dispose();
   }

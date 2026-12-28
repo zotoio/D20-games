@@ -754,6 +754,129 @@ export function createTinRoughnessTexture(seed: number): THREE.CanvasTexture {
   return toTexture(canvas, 1, 1, false);
 }
 
+/** Woven Scottish Royal-Highland wool tartan plaid texture for Lord Archibald's Judge-o-Matic Carriage. */
+export function createTartanFabricTexture(seed: number): THREE.CanvasTexture {
+  const rng = new SeededRng(seed);
+  const [canvas, ctx] = makeCanvas(256, 256);
+
+  // Deep warm madder-crimson Highland wool base
+  ctx.fillStyle = "#6c2228";
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Classic woven tartan bands: heather-pine green, deep navy-charcoal, and warm ochre-gold overchecks
+  const bands: readonly [number, number, string][] = [
+    [0, 34, "rgba(32, 62, 46, 0.72)"],
+    [128, 34, "rgba(32, 62, 46, 0.72)"],
+    [34, 12, "rgba(26, 28, 36, 0.62)"],
+    [162, 12, "rgba(26, 28, 36, 0.62)"],
+    [82, 14, "rgba(28, 34, 42, 0.52)"],
+    [210, 14, "rgba(28, 34, 42, 0.52)"],
+    [15, 4, "rgba(208, 162, 68, 0.85)"],
+    [143, 4, "rgba(208, 162, 68, 0.85)"],
+    [88, 3, "rgba(218, 178, 86, 0.78)"],
+    [216, 3, "rgba(218, 178, 86, 0.78)"],
+  ];
+
+  // Vertical warp stripes
+  for (const [pos, width, color] of bands) {
+    ctx.fillStyle = color;
+    ctx.fillRect(pos, 0, width, 256);
+  }
+  // Horizontal weft stripes (semi-transparent to produce authentic diagonal twill intersections)
+  for (const [pos, width, color] of bands) {
+    ctx.fillStyle = color;
+    ctx.fillRect(0, pos, 256, width);
+  }
+
+  // Subtle woven diagonal wool twill threads & organic felted fiber fuzz
+  for (let i = 0; i < 680; i++) {
+    const x = rng.range(0, 256);
+    const y = rng.range(0, 256);
+    const bright = i % 2 === 0;
+    ctx.strokeStyle = bright ? "rgba(246, 232, 206, 0.14)" : "rgba(20, 14, 12, 0.2)";
+    ctx.lineWidth = rng.range(0.8, 1.5);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + 4, y + 4);
+    ctx.stroke();
+  }
+  return toTexture(canvas, 2, 2, true);
+}
+
+/** Rich aged brushed-brass albedo with directional lathe brush strokes, patina edges, and riveted seams. */
+export function createBrushedBrassTexture(seed: number): THREE.CanvasTexture {
+  const rng = new SeededRng(seed);
+  const [canvas, ctx] = makeCanvas(256, 256);
+  ctx.fillStyle = "#c99a3b";
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Warm antique patina mottling
+  for (let i = 0; i < 240; i++) {
+    const darkPatina = i % 4 === 0;
+    ctx.fillStyle = darkPatina ? "#7e5a20" : shadeRgb(0xc99a3b, rng.range(-24, 24));
+    ctx.globalAlpha = darkPatina ? rng.range(0.14, 0.34) : rng.range(0.12, 0.28);
+    ctx.fillRect(rng.range(0, 236), rng.range(0, 236), rng.range(8, 30), rng.range(6, 24));
+  }
+  // Fine horizontal brushed-brass grain
+  for (let y = 0; y < 256; y += 2) {
+    ctx.strokeStyle = shadeRgb(0xd4a644, rng.range(-26, 28));
+    ctx.globalAlpha = rng.range(0.14, 0.32);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(256, y);
+    ctx.stroke();
+  }
+  // Patinated panel border & brass rivets
+  ctx.globalAlpha = 0.72;
+  ctx.strokeStyle = "#6c4c18";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(5, 5, 246, 246);
+  for (const [rx, ry] of [
+    [16, 16],
+    [240, 16],
+    [16, 240],
+    [240, 240],
+    [128, 16],
+    [128, 240],
+  ]) {
+    ctx.fillStyle = "#5c3f12";
+    ctx.beginPath();
+    ctx.arc(rx, ry, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#f2d680";
+    ctx.beginPath();
+    ctx.arc(rx - 1, ry - 1, 2.0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  return toTexture(canvas, 1, 1, true);
+}
+
+/** Spatially-varying roughness map for aged brushed brass (burnished streaks vs matte antique patina). */
+export function createBrushedBrassRoughnessTexture(seed: number): THREE.CanvasTexture {
+  const rng = new SeededRng(seed);
+  const [canvas, ctx] = makeCanvas(256, 256);
+  ctx.fillStyle = "rgb(112,112,112)";
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 80; i++) {
+    ctx.fillStyle = "rgba(196,196,196,0.42)";
+    ctx.beginPath();
+    ctx.arc(rng.range(0, 256), rng.range(0, 256), rng.range(6, 24), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let y = 0; y < 256; y += 3) {
+    const v = Math.round(rng.range(64, 134));
+    ctx.strokeStyle = `rgba(${v},${v},${v},0.48)`;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(256, y);
+    ctx.stroke();
+  }
+  return toTexture(canvas, 1, 1, false);
+}
+
 /** Painted weathered wooden Seaside Fair sign texture. */
 export function createFairSignTexture(): THREE.CanvasTexture {
   const [canvas, ctx] = makeCanvas(512, 224);

@@ -29,6 +29,20 @@ Built from Andrew's unified direction (28 Dec 2026, verbatim):
 > **"Get the look and low fps stop motion vibes, but at 60fps to accentuate things not usually possible with stop motion such as tera close high fps detail down to microseconds."**
 >
 > **"go nuts and make realistic. don't use voice, but do use moo." · "Needs comfy quality."**
+>
+> **"Ok make the full game, ensuring it is weird"**
+
+### Full 5-Stage Weird Coastal Campaign + Endless Weird Mode
+
+- **5-Stage Campaign & Persistent Pedigree Hall of Fame:** Progress across **Stage 1: Croft Dawn**, **Stage 2: Coastal Pasture**, **Stage 3: Tidal Beach**, **Stage 4: Seaside Fair Championship** (Boss Fight), and **Endless Weird Mode** (escalating waves with rotating weird anomalies) — with `localStorage`-persisted stage unlocks and a top-8 Pedigree Hall of Fame.
+- **4 Heritable Weird Lineage Mutations:** Brushing cows with special brushes or feeding weird coastal treats awakens visual, gameplay-altering mutations that cascade down **Gen 1 → Gen 2 → Gen 3**:
+  - **Static-Charged Puffball (`STATIC`)** — crackles with 60 fps wool-static lightning arcs that auto-zap nearby mowers & gulls.
+  - **Sea-Kelp Crown (`KELP`)** — bioluminescent glowing kelp wreath that slows hazards in sea-mist and magnets golden seed pods.
+  - **Braided Bangs of Destiny (`BRAID`)** — ornate show-braided fringe worth **1.5× Fair Value** that dazzles Lord Archibald's monocle.
+  - **Levitating Cloud-Fluff (`CLOUD`)** — floats gently above the turf with immunity to ground-hazard contact.
+- **3 Swappable Tactile Brushes (`1` / `2` / `3`) & Weird Coastal Treats:** Swap live between **Oak Boar `[1]`** (reliable heavy brush), **Amber Static Comb `[2]`** (supercharges Static Puffball mutations), and **Driftwood Kelp-Whisk `[3]`** (wide multi-cow sweep + sea-mist shield); forage **Kelp Buns**, **Heather Berries**, and **Barnacle Truffles** (which sprout bonus Gen 3 mutant bloom calves up to 7 cows).
+- **Synchronized Herd Moo Shockwave (`V` / `Q`):** Once 3+ cows are brushed, unleash a 3-part harmonic bovine choir (`playHerdMooChorus` — zero human voice) with a 0.18x slow-mo golden harmonic shockwave ring that flings contraptions & gulls skyward and dazzles the Judge-o-Matic.
+- **Weird Mechanical Hazards, Weird Tide Events & Stage 4 Judge-o-Matic Boss:** Face **Rogue Brass Leaf-Blower Buggies** (swirling wind cones), bang-hunting **Over-Engineered Hedge-Shears**, rolling drift-buoys, V-formation **Kleptomaniac Gull Squadrons**, 4 rotating **Weird Tide Anomalies** (*Bioluminescent Kelp Tide*, *Static Wool Fog*, *Gull Eclipse*, *Turbo Brass Surge*), and **Lord Archibald's Judge-o-Matic Carriage** (smash all 6 brass springs while dodging flying red tape-measure ribbons to win the Golden Bell).
 
 ### Hybrid Stop-Motion Puppet Cadence + Photorealistic 60 fps Macro Craft (`org1.jpg`)
 
@@ -87,11 +101,12 @@ pnpm --filter highland-fury build && pnpm --filter highland-fury start # product
 | --- | --- |
 | Look (First-Person) | Mouse (click canvas to pointer-lock; click-drag / edge-turn fallback) |
 | Move | `W A S D` or `Arrow Keys` |
-| **Brush Highland Cow** (parts eye fringe, spawns wool tufts, raises coat grade & G1→G3 pedigree) | `B` or `Right Click` |
-| **Feed Cow / Plant Golden Seed Pod** (auto-interacts up close, or press ahead) | `E` |
+| **Swap Tactile Brush** (`1: Oak Boar` · `2: Amber Static Comb` · `3: Driftwood Kelp-Whisk`) | `1` · `2` · `3` |
+| **Brush Highland Cow** (parts eye fringe, awakens weird mutations, raises coat grade & G1→G3 pedigree) | `B` or `Right Click` |
+| **Feed Weird Coastal Treat / Plant Golden Seed Pod** (auto-interacts up close, or press ahead) | `E` |
 | **Dodge-Dash** (near-miss builds Anger) | `Space` |
-| **Highland Rage Charge** (blasts mowers with tin bolts, breaks crates, scatters gulls; drops held seeds) | `F` or `Left Click` (at >= 35% Anger) |
-| **Angry Bellow Taunt** (lures Rival Bull Barnacle along a red charge lane into mowers) | `Q` |
+| **Highland Rage Charge** (blasts mowers, brass contraptions & Judge-o-Matic springs; drops held seeds) | `F` or `Left Click` (at >= 35% Anger) |
+| **Synchronized Herd Moo Shockwave** (3+ brushed cows — harmonic bovine choir blast!) / **Angry Bellow Taunt** | `V` / `Q` |
 | **Deep Breath Calm Focus** (cools Anger faster & widens pickup aura via brushed cow perks) | `Shift` (hold) |
 | **Toggle Gen 1→2→3 Lineage & Pedigree Tree** | `L` |
 | Pause / Resume | `P` or `Esc` |
@@ -113,9 +128,9 @@ pnpm --filter highland-fury build && pnpm --filter highland-fury start # product
 
 ## Screenshots
 
-| Close-up Highland Cow | Brushing Micro-Detail & Lineage | 0.18x Slow-Mo Rage Impact | Mower & Meadow Action | Sandy Beach & Rolling Surf | Golden Bell Ceremony |
+| 5-Stage Campaign Select | 4 Weird Cow Mutations & Lineage | Brass Leaf-Blower & Hedge-Shears | Herd Moo Shockwave (0.18x) | Judge-o-Matic Boss Fight | Open Coastal Horizons & Surf |
 | --- | --- | --- | --- | --- | --- |
-| ![Highland cow close-up](artifacts/qa/highland-cow-closeup.png) | ![Brushing and lineage UI](artifacts/qa/brushing-lineage-ui.png) | ![Rage Charge slow-mo impact](artifacts/qa/rage-impact-slowmo.png) | ![Mower and meadow action](artifacts/qa/mower-meadow-action.png) | ![Coastal beach and rolling surf](artifacts/qa/coastal-beach-surf.png) | ![Seaside Fair Golden Bell Award Ceremony](artifacts/qa/golden-bell-ceremony.png) |
+| ![5-stage campaign select](artifacts/qa/stage-select-title.png) | ![4 weird cow mutations](artifacts/qa/weird-mutated-cows.png) | ![Brass Leaf-Blower and Hedge-Shears](artifacts/qa/weird-hazards-action.png) | ![Synchronized Herd Moo Shockwave](artifacts/qa/moo-shockwave-slapstick.png) | ![Lord Archibald Judge-o-Matic boss](artifacts/qa/judge-boss-battle.png) | ![Coastal beach and rolling surf](artifacts/qa/coastal-beach-surf.png) |
 
 ## Gameplay Intro Video (1080p 60 fps — Live Three.js Capture)
 

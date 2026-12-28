@@ -1,3 +1,10 @@
+import "@fontsource/barlow-condensed/500.css";
+import "@fontsource/barlow-condensed/600.css";
+import "@fontsource/barlow-condensed/700.css";
+import "@fontsource/ibm-plex-mono/500.css";
+import "@fontsource/ibm-plex-mono/600.css";
+import "@fontsource/unbounded/600.css";
+import "@fontsource/unbounded/700.css";
 import { App } from "./app/app.ts";
 import "./ui/style.css";
 

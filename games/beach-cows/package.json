@@ -15,6 +15,7 @@
   "dependencies": {
     "@demos/audio": "workspace:*",
     "@demos/core": "workspace:*",
+    "@demos/render": "workspace:*",
     "@demos/showcase-ui": "workspace:*",
     "@fontsource/barlow-condensed": "catalog:",
     "@fontsource/ibm-plex-mono": "catalog:",

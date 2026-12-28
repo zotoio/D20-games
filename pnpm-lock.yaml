@@ -215,6 +215,9 @@ importers:
       '@demos/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@demos/render':
+        specifier: workspace:*
+        version: link:../../packages/render
       '@demos/showcase-ui':
         specifier: workspace:*
         version: link:../../packages/showcase-ui

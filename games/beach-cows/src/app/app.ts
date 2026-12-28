@@ -1,8 +1,8 @@
 import { FixedLoop, clamp } from "@demos/core";
 import * as THREE from "three";
 import { BeachAudio } from "../audio/sound.ts";
-import { COW_KINDS, COWS } from "../content/cows.ts";
 import { FOODS } from "../content/foods.ts";
+import { LINEAGE_TRAITS } from "../content/lineage.ts";
 import { RIVALS } from "../content/rivals.ts";
 import { RULES, type BeachCowsSave } from "../content/rules.ts";
 import { CHAPTERS } from "../content/story.ts";
@@ -24,7 +24,7 @@ const STEER: Readonly<Record<string, readonly [x: number, z: number]>> = {
   ArrowRight: [1, 0],
 };
 
-/** Joins the page, fixed-step simulation, first-person grey-box stage, adaptive `@demos/audio` score, and HUD. */
+/** Joins the page, fixed-step simulation, photo-gloss PBR stage, adaptive `@demos/audio` score, and HUD. */
 export class App {
   sim!: BeachSim;
   stage!: Stage;
@@ -33,12 +33,13 @@ export class App {
   /** QA hooks turn this off and call `frame` directly. */
   running = true;
   paused = false;
+  lineageOpen = false;
 
   private readonly hud: Hud;
   private readonly look: LookControls;
   private readonly loop = new FixedLoop();
   private readonly held = new Set<string>();
-  private readonly input: SimInput = { x: 0, z: 0, dash: false, feed: false };
+  private readonly input: SimInput = { x: 0, z: 0, dash: false, feed: false, brush: false };
   private save: BeachCowsSave;
   private lastNow = 0;
   private calloutText = "";
@@ -52,6 +53,8 @@ export class App {
     this.hud = new Hud(ui, {
       onRestart: () => this.start(this.sim.seed + 1),
       onToggleMute: () => this.toggleMute(),
+      onToggleLineage: () => this.toggleLineage(),
+      onResetLineage: () => this.resetLineage(),
     });
 
     this.start(seed);
@@ -60,6 +63,13 @@ export class App {
     addEventListener("blur", () => {
       this.held.clear();
       this.syncSteer();
+    });
+    canvas.addEventListener("mousedown", (e) => {
+      void this.audio.unlock();
+      // Left-click while looking brushes a nearby cow in aim.
+      if (e.button === 0 && !this.paused && !this.lineageOpen && !this.sim.over && this.look.locked) {
+        this.input.brush = true;
+      }
     });
     addEventListener("pointerdown", () => {
       void this.audio.unlock();
@@ -70,6 +80,7 @@ export class App {
     addEventListener("keydown", (e) => {
       void this.audio.unlock();
       if (e.code === "KeyR" && !e.repeat) {
+        this.persistLineage();
         this.start(this.sim.seed + 1);
         return;
       }
@@ -77,7 +88,15 @@ export class App {
         this.toggleMute();
         return;
       }
+      if (e.code === "KeyL" && !e.repeat) {
+        this.toggleLineage();
+        return;
+      }
       if ((e.code === "KeyP" || e.code === "Escape") && !e.repeat && !this.sim.over) {
+        if (this.lineageOpen) {
+          this.toggleLineage();
+          return;
+        }
         if (e.code === "Escape" && this.look.locked) {
           // Esc releases pointer lock first; second Esc pauses.
           return;
@@ -87,6 +106,7 @@ export class App {
         this.updateHud();
         return;
       }
+      if (this.lineageOpen || this.paused) return;
       if (e.code === "Space" && !e.repeat) {
         e.preventDefault();
         this.input.dash = true;
@@ -95,6 +115,11 @@ export class App {
       if (e.code === "KeyE" && !e.repeat) {
         e.preventDefault();
         this.input.feed = true;
+        return;
+      }
+      if (e.code === "KeyF" && !e.repeat) {
+        e.preventDefault();
+        this.input.brush = true;
         return;
       }
       if (!STEER[e.code]) return;
@@ -115,15 +140,17 @@ export class App {
     this.audio?.dispose();
     this.loop.reset();
     this.paused = false;
+    this.lineageOpen = false;
     this.calloutText = CHAPTERS.farm_feed.prompt;
     this.calloutTimer = 5.5;
     this.look.setEngaged(true);
 
-    this.sim = createSim(seed);
+    this.sim = createSim(seed, { savedLineage: this.save.lineage });
     this.stage = new Stage(this.renderer, this.sim.layout);
     this.audio = new BeachAudio(seed, this.save.muted);
     this.input.dash = false;
     this.input.feed = false;
+    this.input.brush = false;
     this.syncSteer();
     this.resize();
     this.stage.sync(this.snapshot());
@@ -137,16 +164,19 @@ export class App {
     if (next.z !== undefined) this.input.z = next.z;
     if (next.dash !== undefined) this.input.dash = next.dash;
     if (next.feed !== undefined) this.input.feed = next.feed;
+    if (next.brush !== undefined) this.input.brush = next.brush;
   }
 
   /** QA helper: jump straight to the beach contest. */
   skipToBeach(): void {
     const seed = this.sim.seed;
+    this.persistLineage();
     this.stage?.dispose();
     this.audio?.dispose();
     this.loop.reset();
     this.paused = false;
-    this.sim = createSim(seed, { skipIntro: true });
+    this.lineageOpen = false;
+    this.sim = createSim(seed, { skipIntro: true, savedLineage: this.save.lineage });
     this.stage = new Stage(this.renderer, this.sim.layout);
     this.audio = new BeachAudio(seed, this.save.muted);
     this.calloutText = CHAPTERS.beach_play.prompt;
@@ -157,8 +187,20 @@ export class App {
     this.updateHud();
   }
 
+  toggleLineage(): void {
+    this.lineageOpen = !this.lineageOpen;
+    this.look.setEngaged(!this.lineageOpen && !this.paused && !this.sim.over);
+    this.updateHud();
+  }
+
+  resetLineage(): void {
+    this.save = { ...this.save, lineage: [] };
+    writeSave(this.save);
+    this.start(this.sim.seed + 1);
+  }
+
   frame(dt: number, draw = true): void {
-    if (!this.paused) {
+    if (!this.paused && !this.lineageOpen) {
       const look = this.look.takeLook(dt);
       this.sim.player.yaw += look.x * RULES.lookSensitivity;
       this.sim.player.pitch = clamp(this.sim.player.pitch - look.y * RULES.lookSensitivity, -RULES.maxPitch, RULES.maxPitch);
@@ -167,6 +209,7 @@ export class App {
         this.sim.step(step, this.input);
         this.input.dash = false;
         this.input.feed = false;
+        this.input.brush = false;
         for (const ev of this.sim.drainEvents()) this.handleEvent(ev);
       });
       if (this.calloutTimer > 0) {
@@ -196,6 +239,13 @@ export class App {
     this.updateHud();
   }
 
+  private persistLineage(): void {
+    const lineage = this.sim.exportLineage();
+    const bestHerdValue = Math.max(this.save.bestHerdValue, this.sim.herdValue);
+    this.save = { ...this.save, bestHerdValue, lineage };
+    writeSave(this.save);
+  }
+
   private snapshot() {
     return {
       elapsed: this.sim.elapsed,
@@ -218,24 +268,39 @@ export class App {
         break;
       case "feed": {
         const food = FOODS[ev.food];
-        const cow = COWS[ev.cow];
         this.audio.trigger(food.washRisk ? "seaweedFeed" : "feed", 1, food.musicalLift);
-        this.say(`${cow.name} ate ${food.name}! +${ev.points}${ev.rescue ? " (Hungry Rescue!)" : ""}`, 2.4);
+        this.say(`${ev.cowName} ate ${food.name}! +${ev.points}${ev.rescue ? " (Hungry Rescue!)" : ""}`, 2.4);
+        break;
+      }
+      case "brush": {
+        this.audio.trigger("brush", 0.9, 1);
+        this.say(
+          `Brushed ${ev.cowName}! Friend ${ev.friendship}% · Gloss ${Math.round(ev.gloss * 100)}% · Value $${ev.value}`,
+          2.6,
+        );
+        this.persistLineage();
+        break;
+      }
+      case "calfBorn": {
+        this.audio.trigger("calfBorn", 1, 2);
+        this.say(
+          `New Gen ${ev.generation} calf ${ev.calfName} born (${LINEAGE_TRAITS[ev.trait].label}) — worth $${ev.value}!`,
+          4.2,
+        );
+        this.persistLineage();
         break;
       }
       case "rivalFeed": {
         const rival = RIVALS[ev.rival];
-        const cow = COWS[ev.cow];
-        this.say(`${rival.name} fed ${cow.name}!`, 1.8);
+        this.say(`${rival.name} fed ${ev.cowName}!`, 1.8);
         break;
       }
       case "dash":
         this.audio.trigger("dash", 0.75);
         break;
       case "cowChase": {
-        const cow = COWS[ev.cow];
         this.audio.trigger("cowChase", 0.9);
-        this.say(`${cow.name} chased off a seagull! +5`, 2.2);
+        this.say(`${ev.cowName} chased off a seagull! +5`, 2.2);
         break;
       }
       case "gullSteal":
@@ -258,22 +323,25 @@ export class App {
         break;
       case "cowLost":
         this.audio.trigger("cowLost", 1);
-        this.say(`${COWS[ev.cow].name} got too hungry and wandered off!`, 3.0);
+        this.say(`${ev.cowName} got too hungry and wandered off!`, 3.0);
         break;
       case "chapter":
         this.say(CHAPTERS[ev.chapter].prompt, ev.chapter === "beach_arrive" ? 3.5 : 4.2);
         break;
       case "gateOpened":
         this.audio.trigger("roundWin", 0.55);
-        this.say("Farm truck arrived — the marked gate is open! Lead your cows north.", 4.5);
+        this.say("Farm truck arrived — the marked gate is open! Lead your glossy herd north.", 4.5);
         break;
       case "roundEnd":
         this.audio.trigger(ev.result === "win" ? "roundWin" : "roundLose", 1);
         this.look.setEngaged(false);
-        if (ev.score > this.save.bestScore) {
-          this.save = { ...this.save, bestScore: ev.score };
-          writeSave(this.save);
-        }
+        this.save = {
+          ...this.save,
+          bestScore: Math.max(this.save.bestScore, ev.score),
+          bestHerdValue: Math.max(this.save.bestHerdValue, ev.herdValue),
+          lineage: this.sim.exportLineage(),
+        };
+        writeSave(this.save);
         break;
     }
   }
@@ -296,40 +364,78 @@ export class App {
     this.input.z = z;
   }
 
+  private findBrushTarget(): { readonly name: string; readonly friendship: number; readonly value: number } | null {
+    const fwdX = -Math.sin(this.sim.player.yaw);
+    const fwdZ = -Math.cos(this.sim.player.yaw);
+    let best: { readonly name: string; readonly friendship: number; readonly value: number } | null = null;
+    let bestScore = Infinity;
+    for (const cow of this.sim.cows) {
+      if (cow.state === "departed") continue;
+      const dx = cow.x - this.sim.player.x;
+      const dz = cow.z - this.sim.player.z;
+      const d = Math.hypot(dx, dz);
+      if (d > RULES.brushRadius) continue;
+      const align = d > 1e-4 ? (dx * fwdX + dz * fwdZ) / d : 1;
+      if (align < 0.2 && d > 2.2) continue;
+      const score = d - align * 1.1;
+      if (score < bestScore) {
+        bestScore = score;
+        best = { name: cow.name, friendship: cow.friendship, value: cow.value };
+      }
+    }
+    return best;
+  }
+
   private updateHud(): void {
     const aimingRival = this.sim.rivals.find((r) => r.state === "aim");
     const starvingCow = this.sim.cows.find((c) => c.state !== "departed" && c.hunger < 25);
     let warningText = "";
     if (aimingRival) {
       warningText = aimingRival.aimLocked
-        ? `${RIVALS[aimingRival.kind].name} LOCKED ON — DASH OUT! (Space)`
-        : `${RIVALS[aimingRival.kind].name} aiming shotgun — step clear!`;
+        ? `${RIVALS[aimingRival.kind].name} LOCKED ON — DASH CLEAR (Space)`
+        : `${RIVALS[aimingRival.kind].name} aiming shotgun — step clear`;
     } else if (this.sim.gateOpen) {
-      warningText = "GATE OPEN — lead cows to the north exit!";
+      warningText = "GATE OPEN — lead your glossy herd to the north exit";
     } else if (starvingCow) {
-      warningText = `${COWS[starvingCow.kind].name} is getting very hungry!`;
+      warningText = `${starvingCow.name} is getting hungry!`;
     }
-
-    const feedsByCow = {} as Record<(typeof COW_KINDS)[number], number>;
-    for (const kind of COW_KINDS) feedsByCow[kind] = 0;
-    for (const cow of this.sim.cows) feedsByCow[cow.kind] = cow.playerFeeds;
 
     const lookHint = this.look.locked
       ? ""
       : this.look.unlockedMode
-        ? "Pointer lock unavailable — hold left mouse and drag to look (edge-turn works too)"
-        : "Click the game to capture the mouse and look around";
+        ? "Pointer lock unavailable — drag mouse to look · Press F near a cow to brush"
+        : "Click canvas to look · Press F (or click) near a cow to brush";
 
     this.hud.update({
       score: this.sim.score,
       bestScore: Math.max(this.save.bestScore, this.sim.score),
       rivalScore: this.sim.rivalScore,
+      herdValue: this.sim.herdValue,
+      bestHerdValue: Math.max(this.save.bestHerdValue, this.sim.herdValue),
+      brushStrokes: this.sim.brushStrokes,
+      calvesBorn: this.sim.calvesBorn,
       timeLeft: this.sim.timeLeft,
       hearts: this.sim.player.hearts,
       cowsAlive: this.sim.cows.filter((c) => c.state !== "departed").length,
       totalCows: this.sim.cows.length,
       playerFeeds: this.sim.playerFeeds,
-      feedsByCow,
+      cows: this.sim.cows.map((c) => ({
+        id: c.id,
+        name: c.name,
+        generation: c.generation,
+        isCalf: c.isCalf,
+        coatColor: c.coatColor,
+        patchColor: c.patchColor,
+        hunger: c.hunger,
+        friendship: c.friendship,
+        gloss: c.gloss,
+        value: c.value,
+        playerFeeds: c.playerFeeds,
+        departed: c.state === "departed",
+        traitLabel: LINEAGE_TRAITS[c.trait].label,
+      })),
+      lineage: this.sim.exportLineage(),
+      brushTarget: this.findBrushTarget(),
       carrying: this.sim.player.carrying,
       tideRising: this.sim.tideRising,
       tideLevel: this.sim.tideLevel,
@@ -339,6 +445,7 @@ export class App {
       warningText,
       calloutText: this.calloutText,
       lookHint,
+      lineageOpen: this.lineageOpen,
       muted: this.audio.isMuted,
       paused: this.paused,
       over: this.sim.over,

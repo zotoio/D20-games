@@ -1,12 +1,23 @@
+import { SharedContactShadow, WeaponMotionSpring, createContactShadowMesh } from "@demos/render";
 import * as THREE from "three";
-import { COWS, type CowKind } from "../content/cows.ts";
+import type { CowKind } from "../content/cows.ts";
 import { FOODS, type FoodKind } from "../content/foods.ts";
 import { RIVALS, type RivalKind } from "../content/rivals.ts";
 import { RULES } from "../content/rules.ts";
 import type { Chapter } from "../content/story.ts";
 import type { BeachLayout } from "../world/beach.ts";
+import {
+  drawBadgeCanvas,
+  makeBarnWoodTexture,
+  makeCowCoatTexture,
+  makeGrassTexture,
+  makeHayTexture,
+  makeSandTexture,
+  makeSkyTexture,
+  makeWaterNormalTexture,
+} from "./textures.ts";
 
-/** Read-only frame snapshot rendered by the grey-box stage (keeps `render` decoupled from `game`). */
+/** Read-only frame snapshot rendered by the photo-gloss stage (keeps `render` decoupled from `game`). */
 export interface StageSnapshot {
   readonly elapsed: number;
   readonly chapter: Chapter;
@@ -22,15 +33,26 @@ export interface StageSnapshot {
     readonly dashTimer: number;
     readonly invulnTimer: number;
     readonly hopPhase: number;
+    readonly brushStrokeTimer: number;
   };
   readonly cows: readonly {
+    readonly id: string;
+    readonly name: string;
     readonly kind: CowKind;
+    readonly generation: number;
+    readonly isCalf: boolean;
+    readonly coatColor: number;
+    readonly patchColor: number;
     readonly x: number;
     readonly z: number;
     readonly yaw: number;
     readonly hunger: number;
+    readonly friendship: number;
+    readonly gloss: number;
+    readonly value: number;
     readonly state: "graze" | "chasing" | "departed" | "escort";
     readonly happyTimer: number;
+    readonly brushSparkleTimer: number;
     readonly bobPhase: number;
     readonly playerFeeds: number;
   }[];
@@ -70,283 +92,543 @@ export interface StageSnapshot {
 
 interface CowRig {
   readonly root: THREE.Group;
+  readonly modelGroup: THREE.Group;
+  readonly coatMat: THREE.MeshPhysicalMaterial;
+  coatTexture: THREE.CanvasTexture | null;
+  assignedCowId: string;
+  readonly headGroup: THREE.Group;
+  readonly tailGroup: THREE.Group;
+  readonly legFL: THREE.Group;
+  readonly legFR: THREE.Group;
+  readonly legBL: THREE.Group;
+  readonly legBR: THREE.Group;
+  readonly shadow: THREE.Mesh;
+  readonly sheenMotes: THREE.Mesh[];
   readonly barGroup: THREE.Group;
   readonly barFill: THREE.Mesh;
   readonly barFillMat: THREE.MeshBasicMaterial;
   readonly chaseBadge: THREE.Mesh;
+  readonly badgeCanvas: HTMLCanvasElement;
+  readonly badgeTex: THREE.CanvasTexture;
   readonly nameSprite: THREE.Sprite;
+  lastBadgeKey: string;
 }
 
 interface GullRig {
   readonly root: THREE.Group;
-  readonly leftWing: THREE.Mesh;
-  readonly rightWing: THREE.Mesh;
+  readonly leftWing: THREE.Group;
+  readonly rightWing: THREE.Group;
   readonly shadow: THREE.Mesh;
   readonly carried: THREE.Mesh;
-  readonly carriedMat: THREE.MeshLambertMaterial;
+  readonly carriedMat: THREE.MeshStandardMaterial;
 }
 
 interface RivalRig {
   readonly root: THREE.Group;
+  readonly legL: THREE.Group;
+  readonly legR: THREE.Group;
   readonly carryMesh: THREE.Mesh;
-  readonly carryMat: THREE.MeshLambertMaterial;
+  readonly carryMat: THREE.MeshStandardMaterial;
   readonly warnBadge: THREE.Mesh;
   readonly coneGroup: THREE.Group;
   readonly coneMesh: THREE.Mesh;
   readonly coneMat: THREE.MeshBasicMaterial;
   readonly blastGroup: THREE.Group;
   readonly aimSprite: THREE.Sprite;
+  readonly shadow: THREE.Mesh;
 }
 
-/** Flat grey-box Three.js first-person stage for Beach Cows. Tracks every GPU allocation and frees it in `dispose()`. */
+interface FoodSlot {
+  readonly group: THREE.Group;
+  readonly base: THREE.Mesh;
+  readonly top: THREE.Mesh;
+  readonly ring: THREE.Mesh;
+  readonly baseMat: THREE.MeshPhysicalMaterial;
+  readonly topMat: THREE.MeshPhysicalMaterial;
+}
+
+/**
+ * Pitch-ready photo-gloss PBR Three.js first-person stage for Beach Cows.
+ * Uses ACES Filmic tone mapping, PMREM golden-hour sky reflections, reflective ocean water,
+ * dynamic clearcoat cow hides that visibly gain sheen when brushed, sculpted farm/beach props,
+ * and calm toned-down telegraph visuals. Tracks and frees every GPU allocation in `dispose()`.
+ */
 export class Stage {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(72, 16 / 9, 0.08, 220);
+  private readonly camera = new THREE.PerspectiveCamera(68, 16 / 9, 0.08, 260);
   private readonly owned: { dispose(): void }[] = [];
+  private readonly contactShadow = new SharedContactShadow(0.46);
+  private readonly shadowGeo: THREE.PlaneGeometry;
+  private readonly shadowMat: THREE.ShaderMaterial;
+  private readonly brushSpring = new WeaponMotionSpring();
+  private lastYaw = 0;
+  private lastPitch = 0;
+  private lastElapsed = 0;
 
   private readonly water: THREE.Mesh;
+  private readonly waterNormalTex: THREE.CanvasTexture;
   private readonly foam: THREE.Mesh;
+  private readonly wetSand: THREE.Mesh;
   private readonly handsGroup: THREE.Group;
+  private readonly brushGroup: THREE.Group;
   private readonly handCarryMeshes: THREE.Mesh[] = [];
-  private readonly handCarryMats: THREE.MeshLambertMaterial[] = [];
+  private readonly handCarryMats: THREE.MeshPhysicalMaterial[] = [];
   private readonly cowRigs: CowRig[] = [];
   private readonly gullRigs: GullRig[] = [];
   private readonly rivalRigs: RivalRig[] = [];
-  private readonly gateBanner: THREE.Mesh;
-  private readonly gateBannerMat: THREE.MeshBasicMaterial;
+  private readonly gateArchGroup: THREE.Group;
+  private readonly gateLanternMats: THREE.MeshStandardMaterial[] = [];
   private readonly truckGroup: THREE.Group;
-  private readonly fairSignSprite: THREE.Sprite;
-  private readonly goldenBell: THREE.Mesh;
-  private readonly foodPool: {
-    group: THREE.Group;
-    base: THREE.Mesh;
-    top: THREE.Mesh;
-    baseMat: THREE.MeshLambertMaterial;
-    topMat: THREE.MeshLambertMaterial;
-    ring: THREE.Mesh;
-  }[] = [];
-  private readonly propMeshes: { mesh: THREE.Mesh; kind: BeachLayout["props"][number]["kind"] }[] = [];
+  private readonly goldenBellGroup: THREE.Group;
+  private readonly foodPool: FoodSlot[] = [];
 
   constructor(renderer: THREE.WebGLRenderer, layout: BeachLayout) {
     this.renderer = renderer;
-    this.scene.background = new THREE.Color(0x9bd0e4);
-    this.scene.fog = new THREE.Fog(0x9bd0e4, 28, 95);
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    // Warm golden-hour coastal atmosphere matching the horizon of our procedural sky dome.
+    this.scene.background = new THREE.Color(0xbcd9eb);
+    this.scene.fog = new THREE.FogExp2(0xd8e4df, 0.0046);
     this.camera.rotation.order = "YXZ";
 
-    const sun = new THREE.DirectionalLight(0xfff7e6, 2.0);
-    sun.position.set(14, 28, 12);
-    const hemi = new THREE.HemisphereLight(0xd9f0fa, 0x8f7a54, 1.15);
-    this.scene.add(sun, hemi);
+    const retainedShadow = this.contactShadow.retain();
+    this.shadowGeo = retainedShadow.geo;
+    this.shadowMat = retainedShadow.mat;
+    this.owned.push({ dispose: () => this.contactShadow.release() });
 
-    const width = RULES.beachHalfX * 2;
+    // Golden-hour sky dome + baked PMREM sky reflections for glossy cow coats, wet sand, and ocean.
+    const skyTex = this.track(makeSkyTexture());
+    const skyGeo = this.track(new THREE.SphereGeometry(185, 32, 20));
+    const skyMat = this.track(new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false }));
+    const skyDome = new THREE.Mesh(skyGeo, skyMat);
+    this.scene.add(skyDome);
+    this.bakeSkyReflections(skyDome);
 
-    // Farmyard grass north of the coastal path.
-    const farmDepth = RULES.farmMaxZ - RULES.farmMinZ + 2;
-    const farmFloor = this.box(width + 8, 0.7, farmDepth, 0x4f8a3f);
-    farmFloor.position.set(0, -0.32, (RULES.farmMinZ + RULES.farmMaxZ) * 0.5);
+    // Three-point coastal sunlight: warm low-angle sun + cool sea-sky bounce + subtle warm rim.
+    const hemi = new THREE.HemisphereLight(0xaad6f5, 0xc9a978, 0.72);
+    this.scene.add(hemi);
 
-    // Coastal path strip.
-    const pathDepth = RULES.duneMinZ - RULES.farmMaxZ;
-    const pathFloor = this.box(10, 0.55, pathDepth, 0xc2a36a);
-    pathFloor.position.set(0, -0.28, (RULES.farmMaxZ + RULES.duneMinZ) * 0.5);
-    const pathEdgeL = this.box(3.5, 0.7, pathDepth, 0x5c8f46);
-    pathEdgeL.position.set(-6.5, -0.3, (RULES.farmMaxZ + RULES.duneMinZ) * 0.5);
-    const pathEdgeR = this.box(3.5, 0.7, pathDepth, 0x5c8f46);
-    pathEdgeR.position.set(6.5, -0.3, (RULES.farmMaxZ + RULES.duneMinZ) * 0.5);
+    const sun = new THREE.DirectionalLight(0xffe9c2, 2.15);
+    sun.position.set(28, 22, 16);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.camera.near = 4;
+    sun.shadow.camera.far = 110;
+    sun.shadow.camera.left = -36;
+    sun.shadow.camera.right = 36;
+    sun.shadow.camera.top = 42;
+    sun.shadow.camera.bottom = -42;
+    sun.shadow.bias = -0.0008;
+    this.scene.add(sun);
 
-    const duneDepth = RULES.duneMaxZ - RULES.duneMinZ + 2;
-    const duneFloor = this.box(width + 4, 0.8, duneDepth, 0x5c8f46);
-    duneFloor.position.set(0, -0.35, (RULES.duneMinZ + RULES.duneMaxZ) * 0.5);
+    const seaRim = new THREE.DirectionalLight(0x88c9e8, 0.42);
+    seaRim.position.set(-22, 10, 32);
+    this.scene.add(seaRim);
 
-    const dryDepth = RULES.dryMaxZ - RULES.duneMaxZ;
-    const drySand = this.box(width + 4, 0.6, dryDepth, 0xdcc58c);
-    drySand.position.set(0, -0.3, (RULES.duneMaxZ + RULES.dryMaxZ) * 0.5);
+    // Procedural PBR textures for terrain and farm architecture.
+    const grassTex = this.track(makeGrassTexture());
+    const drySandTex = this.track(makeSandTexture(false));
+    const wetSandTex = this.track(makeSandTexture(true));
+    const barnTex = this.track(makeBarnWoodTexture());
+    const hayTex = this.track(makeHayTexture());
+    this.waterNormalTex = this.track(makeWaterNormalTexture());
 
-    const wetDepth = RULES.waterOuterZ - RULES.dryMaxZ;
-    const wetSand = this.box(width + 4, 0.56, wetDepth, 0xb59b67);
-    wetSand.position.set(0, -0.32, (RULES.dryMaxZ + RULES.waterOuterZ) * 0.5);
+    // Farmyard pasture (north).
+    const farmGeo = this.track(new THREE.PlaneGeometry(RULES.beachHalfX * 2 + 24, RULES.farmMaxZ - RULES.farmMinZ + 12));
+    farmGeo.rotateX(-Math.PI * 0.5);
+    const farmMat = this.track(new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.9, metalness: 0.0 }));
+    const farmMesh = new THREE.Mesh(farmGeo, farmMat);
+    farmMesh.position.set(0, -0.01, (RULES.farmMinZ + RULES.farmMaxZ) * 0.5 - 3);
+    farmMesh.receiveShadow = true;
+    this.scene.add(farmMesh);
 
-    const boundaryLine = this.box(width, 0.04, 0.16, 0x998051);
-    boundaryLine.position.set(0, 0.01, RULES.dryMaxZ);
+    // Coastal meadow flanking the path.
+    const meadowGeo = this.track(new THREE.PlaneGeometry(RULES.beachHalfX * 2 + 24, RULES.duneMinZ - RULES.farmMaxZ + 2));
+    meadowGeo.rotateX(-Math.PI * 0.5);
+    const meadowMat = this.track(new THREE.MeshStandardMaterial({ map: grassTex, color: 0xdbe6c8, roughness: 0.92 }));
+    const meadow = new THREE.Mesh(meadowGeo, meadowMat);
+    meadow.position.set(0, -0.015, (RULES.farmMaxZ + RULES.duneMinZ) * 0.5);
+    meadow.receiveShadow = true;
+    this.scene.add(meadow);
 
-    const waterDepth = RULES.waterOuterZ - RULES.tideHighZ + 6;
-    this.water = this.box(width + 12, 0.25, waterDepth, 0x267591);
-    this.water.position.set(0, -0.06, RULES.tideLowZ + waterDepth * 0.5);
+    // Sun-baked dirt trail down to the beach.
+    const trailGeo = this.track(new THREE.PlaneGeometry(RULES.gateHalfWidth * 2 + 2.4, RULES.duneMinZ - RULES.farmMaxZ + 3));
+    trailGeo.rotateX(-Math.PI * 0.5);
+    const trailMat = this.track(new THREE.MeshStandardMaterial({ map: drySandTex, color: 0xc2a882, roughness: 0.92 }));
+    const trail = new THREE.Mesh(trailGeo, trailMat);
+    trail.position.set(0, 0.01, (RULES.farmMaxZ + RULES.duneMinZ) * 0.5);
+    trail.receiveShadow = true;
+    this.scene.add(trail);
 
-    this.foam = this.box(width + 10, 0.08, 0.65, 0xe8f7fb);
-    this.foam.position.set(0, 0.05, RULES.tideLowZ);
+    // Grassy dune ridge at the top of the beach.
+    const duneGeo = this.track(new THREE.PlaneGeometry(RULES.beachHalfX * 2 + 24, RULES.duneMaxZ - RULES.duneMinZ + 1.5));
+    duneGeo.rotateX(-Math.PI * 0.5);
+    const duneMat = this.track(new THREE.MeshStandardMaterial({ map: grassTex, color: 0xd6d29f, roughness: 0.92 }));
+    const dune = new THREE.Mesh(duneGeo, duneMat);
+    dune.position.set(0, 0.0, (RULES.duneMinZ + RULES.duneMaxZ) * 0.5);
+    dune.receiveShadow = true;
+    this.scene.add(dune);
 
-    for (const p of layout.props) {
-      const color =
-        p.kind === "duneBale" || p.kind === "fairSign"
-          ? 0xcfa942
-          : p.kind === "farmBarn"
-            ? 0x8b4f2f
-            : p.kind === "gatePost"
-              ? 0xd8c27a
-              : p.kind === "truck"
-                ? 0x3d6ea5
-                : p.kind === "pathRock"
-                  ? 0x7a756c
-                  : p.kind === "farmFence" || p.kind === "duneFence"
-                    ? 0x8a6944
-                    : 0x7a6a58;
-      const m = this.box(p.width, p.height, p.depth, color);
-      m.position.set(p.x, p.height * 0.5, p.z);
-      this.propMeshes.push({ mesh: m, kind: p.kind });
-    }
+    // Warm dry beach sand.
+    const drySandDepth = RULES.tideHighZ - RULES.duneMaxZ + 4;
+    const drySandGeo = this.track(new THREE.PlaneGeometry(RULES.beachHalfX * 2 + 28, drySandDepth));
+    drySandGeo.rotateX(-Math.PI * 0.5);
+    const drySandMat = this.track(new THREE.MeshStandardMaterial({ map: drySandTex, roughness: 0.88, metalness: 0.0 }));
+    const drySand = new THREE.Mesh(drySandGeo, drySandMat);
+    drySand.position.set(0, 0.004, RULES.duneMaxZ + drySandDepth * 0.5 - 1);
+    drySand.receiveShadow = true;
+    this.scene.add(drySand);
 
-    this.gateBannerMat = this.track(new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.92 }));
-    const bannerGeo = this.track(new THREE.BoxGeometry(RULES.gateHalfWidth * 2 - 0.4, 0.55, 0.12));
-    this.gateBanner = new THREE.Mesh(bannerGeo, this.gateBannerMat);
-    this.gateBanner.position.set(RULES.gateX, 2.55, RULES.gateZ);
-    this.gateBanner.visible = false;
-    this.scene.add(this.gateBanner);
+    // Glossy wet shoreline sand — reflects the golden sky & surf!
+    const wetSandGeo = this.track(new THREE.PlaneGeometry(RULES.beachHalfX * 2 + 28, RULES.waterOuterZ - RULES.tideHighZ + 6));
+    wetSandGeo.rotateX(-Math.PI * 0.5);
+    const wetSandMat = this.track(
+      new THREE.MeshPhysicalMaterial({
+        map: wetSandTex,
+        roughness: 0.16,
+        metalness: 0.04,
+        clearcoat: 0.72,
+        clearcoatRoughness: 0.14,
+        envMapIntensity: 1.25,
+      }),
+    );
+    this.wetSand = new THREE.Mesh(wetSandGeo, wetSandMat);
+    this.wetSand.position.set(0, 0.012, (RULES.tideHighZ + RULES.waterOuterZ) * 0.5);
+    this.wetSand.receiveShadow = true;
+    this.scene.add(this.wetSand);
 
-    this.truckGroup = new THREE.Group();
-    const truckBody = this.box(3.4, 1.6, 5.0, 0x3d6ea5, false);
-    truckBody.position.y = 1.1;
-    const truckCab = this.box(3.0, 1.2, 2.0, 0x2f5478, false);
-    truckCab.position.set(0, 2.0, -1.4);
-    this.truckGroup.add(truckBody, truckCab);
-    this.truckGroup.position.set(RULES.gateX - 6.5, 0, RULES.gateZ - 2.2);
+    // Reflective animated ocean water.
+    const waterDepth = RULES.waterOuterZ - RULES.tideHighZ + 48;
+    const waterGeo = this.track(new THREE.PlaneGeometry(RULES.beachHalfX * 2 + 120, waterDepth));
+    waterGeo.rotateX(-Math.PI * 0.5);
+    const waterMat = this.track(
+      new THREE.MeshPhysicalMaterial({
+        color: 0x094e78,
+        roughness: 0.16,
+        metalness: 0.12,
+        clearcoat: 0.95,
+        clearcoatRoughness: 0.1,
+        normalMap: this.waterNormalTex,
+        normalScale: new THREE.Vector2(0.75, 0.75),
+        envMapIntensity: 0.92,
+        transparent: true,
+        opacity: 0.96,
+      }),
+    );
+    this.water = new THREE.Mesh(waterGeo, waterMat);
+    this.water.position.set(0, 0.075, RULES.tideLowZ + waterDepth * 0.5);
+    this.scene.add(this.water);
+
+    // Soft coastal surf foam ribbon.
+    const foamGeo = this.track(new THREE.PlaneGeometry(RULES.beachHalfX * 2 + 90, 1.35));
+    foamGeo.rotateX(-Math.PI * 0.5);
+    const foamMat = this.track(
+      new THREE.MeshStandardMaterial({
+        color: 0xf7fbff,
+        roughness: 0.55,
+        transparent: true,
+        opacity: 0.72,
+      }),
+    );
+    this.foam = new THREE.Mesh(foamGeo, foamMat);
+    this.foam.position.set(0, 0.095, RULES.tideLowZ);
+    this.scene.add(this.foam);
+
+    // Sculpted environmental props from layout.
+    this.buildEnvironmentProps(layout, barnTex, hayTex);
+
+    // Seaside Fair carved timber archway sign at the top of the beach.
+    this.buildFairArchSign();
+
+    // Marked exit gate arch (calm warm lantern glow when open — no harsh strobing!).
+    this.gateArchGroup = this.buildExitGateArch();
+    this.scene.add(this.gateArchGroup);
+
+    // Classic glossy blue-and-cream cattle farm truck.
+    this.truckGroup = this.buildFarmTruck();
+    this.truckGroup.position.set(RULES.gateX - 6.8, 0, RULES.gateZ - 2.4);
     this.truckGroup.visible = false;
     this.scene.add(this.truckGroup);
 
-    this.fairSignSprite = this.makeTextSprite("SEASIDE FAIR\nGolden Bell Contest", "#1c2a22", "#ffe08a", 512, 220);
-    this.fairSignSprite.position.set(0, 3.1, RULES.duneMinZ + 0.1);
-    this.fairSignSprite.scale.set(5.2, 2.2, 1);
-    this.scene.add(this.fairSignSprite);
+    // Sculpted Golden Bell brass award stand for the ending vignette.
+    this.goldenBellGroup = this.buildGoldenBell();
+    this.goldenBellGroup.position.set(RULES.gateX, 0, RULES.gateZ - 1.1);
+    this.goldenBellGroup.visible = false;
+    this.scene.add(this.goldenBellGroup);
 
-    const bellGeo = this.track(new THREE.SphereGeometry(0.55, 12, 10));
-    const bellMat = this.track(new THREE.MeshLambertMaterial({ color: 0xffd24a }));
-    this.goldenBell = new THREE.Mesh(bellGeo, bellMat);
-    this.goldenBell.position.set(RULES.gateX, 1.4, RULES.gateZ - 0.8);
-    this.goldenBell.visible = false;
-    this.scene.add(this.goldenBell);
-
-    // First-person hands + carried food (parented to camera).
+    // First-person sculpted hands: left carries food, right holds the glossy wooden cow brush.
     this.handsGroup = new THREE.Group();
-    const armL = this.box(0.18, 0.18, 0.55, 0xf2cfa6, false);
-    armL.position.set(-0.28, -0.28, -0.55);
-    const armR = this.box(0.18, 0.18, 0.55, 0xf2cfa6, false);
-    armR.position.set(0.28, -0.28, -0.55);
-    this.handsGroup.add(armL, armR);
-    const carryGeo = this.track(new THREE.BoxGeometry(0.28, 0.2, 0.28));
-    for (let i = 0; i < RULES.playerCarryLimit; i++) {
-      const mat = this.track(new THREE.MeshLambertMaterial({ color: 0x2a8f5c }));
-      const mesh = new THREE.Mesh(carryGeo, mat);
-      mesh.position.set(-0.12 + i * 0.28, -0.18, -0.85);
-      mesh.visible = false;
-      this.handsGroup.add(mesh);
-      this.handCarryMeshes.push(mesh);
-      this.handCarryMats.push(mat);
-    }
+    this.brushGroup = this.buildFirstPersonHands();
     this.camera.add(this.handsGroup);
     this.scene.add(this.camera);
 
-    for (const c of layout.farmCows) {
-      const rig = this.buildCowRig(c.kind);
-      rig.root.position.set(c.x, 0, c.z);
-      this.scene.add(rig.root);
+    // Pooled PBR cow rigs (supports 3 founders + dynamic multi-gen calves up to maxActiveCows).
+    for (let i = 0; i < RULES.maxActiveCows; i++) {
+      const rig = this.buildCowRig(i);
+      rig.root.visible = false;
+      rig.shadow.visible = false;
+      this.scene.add(rig.root, rig.shadow);
       this.cowRigs.push(rig);
     }
 
+    // Sculpted seagulls.
     for (let i = 0; i < RULES.seagullCount; i++) {
       const rig = this.buildGullRig();
       this.scene.add(rig.root, rig.shadow);
       this.gullRigs.push(rig);
     }
 
+    // Sculpted rival farmers with shotguns and smooth non-flashing telegraph cones.
     for (const r of layout.rivals) {
       const rig = this.buildRivalRig(r.kind);
       rig.root.position.set(r.x, 0, r.z);
-      this.scene.add(rig.root, rig.coneGroup, rig.blastGroup);
+      this.scene.add(rig.root, rig.shadow, rig.coneGroup, rig.blastGroup, rig.aimSprite);
       this.rivalRigs.push(rig);
     }
 
-    const poolSize = RULES.maxFoodOnBeach + 8;
-    const baseGeo = this.track(new THREE.BoxGeometry(0.88, 0.34, 0.88));
-    const topGeo = this.track(new THREE.BoxGeometry(0.62, 0.24, 0.62));
-    const ringGeo = this.track(new THREE.RingGeometry(0.62, 0.86, 16));
+    // Pooled sculpted food bundles (glinting wet seaweed, hay sheaves, grass tufts).
+    const poolSize = RULES.maxFoodOnBeach + 10;
+    const baseGeo = this.track(new THREE.DodecahedronGeometry(0.46, 1));
+    const topGeo = this.track(new THREE.DodecahedronGeometry(0.32, 1));
+    const ringGeo = this.track(new THREE.RingGeometry(0.62, 0.84, 24));
     ringGeo.rotateX(-Math.PI * 0.5);
-    const ringMat = this.track(new THREE.MeshBasicMaterial({ color: 0xffd147, side: THREE.DoubleSide }));
+    const ringMat = this.track(
+      new THREE.MeshBasicMaterial({ color: 0xf2c94c, transparent: true, opacity: 0.72, side: THREE.DoubleSide }),
+    );
     for (let i = 0; i < poolSize; i++) {
       const group = new THREE.Group();
-      const baseMat = this.track(new THREE.MeshLambertMaterial({ color: 0x6ab344 }));
-      const topMat = this.track(new THREE.MeshLambertMaterial({ color: 0xa6e078 }));
+      const baseMat = this.track(
+        new THREE.MeshPhysicalMaterial({ color: 0x6ab344, roughness: 0.6, clearcoat: 0.2, clearcoatRoughness: 0.3 }),
+      );
+      const topMat = this.track(
+        new THREE.MeshPhysicalMaterial({ color: 0xa6e078, roughness: 0.45, clearcoat: 0.35, clearcoatRoughness: 0.2 }),
+      );
       const base = new THREE.Mesh(baseGeo, baseMat);
-      base.position.y = 0.18;
+      base.position.y = 0.2;
+      base.scale.set(1.15, 0.55, 1.15);
+      base.castShadow = true;
       const top = new THREE.Mesh(topGeo, topMat);
-      top.position.y = 0.44;
+      top.position.set(0.08, 0.38, -0.04);
+      top.scale.set(1.0, 0.65, 1.0);
       const ring = new THREE.Mesh(ringGeo, ringMat);
       ring.position.y = 0.04;
       ring.visible = false;
       group.add(base, top, ring);
       group.visible = false;
       this.scene.add(group);
-      this.foodPool.push({ group, base, top, baseMat, topMat, ring });
+      this.foodPool.push({ group, base, top, ring, baseMat, topMat });
     }
   }
 
-  sync(s: StageSnapshot): void {
-    const waterDepth = RULES.waterOuterZ - RULES.tideHighZ + 6;
-    this.water.position.z = s.tideZ + waterDepth * 0.5;
-    this.foam.position.z = s.tideZ;
-    this.foam.scale.z = s.tideRising ? 1.45 : 0.9;
+  private bakeSkyReflections(skyDome: THREE.Mesh): void {
+    const tempScene = new THREE.Scene();
+    const skyClone = new THREE.Mesh(skyDome.geometry, skyDome.material);
+    tempScene.add(skyClone);
+    const cubeRT = new THREE.WebGLCubeRenderTarget(128, {
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+    });
+    const cubeCam = new THREE.CubeCamera(0.5, 220, cubeRT);
+    cubeCam.update(this.renderer, tempScene);
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    pmrem.compileCubemapShader();
+    const envRT = this.track(pmrem.fromCubemap(cubeRT.texture));
+    cubeRT.dispose();
+    pmrem.dispose();
+    this.scene.environment = envRT.texture;
+  }
 
-    // First-person camera at eye height.
-    const bob = Math.abs(Math.sin(s.player.hopPhase)) * (s.player.dashTimer > 0 ? 0.08 : 0.04);
+  sync(s: StageSnapshot): void {
+    const dt = clamp(s.elapsed - this.lastElapsed, 0, 0.1);
+    this.lastElapsed = s.elapsed;
+
+    // Animated ocean tide & scrolling glossy wave normals.
+    const waterDepth = RULES.waterOuterZ - RULES.tideHighZ + 48;
+    this.water.position.z = s.tideZ + waterDepth * 0.5;
+    this.waterNormalTex.offset.set(s.elapsed * 0.04, s.elapsed * (s.tideRising ? -0.09 : 0.06));
+    this.foam.position.z = s.tideZ + 0.15;
+    this.foam.scale.z = s.tideRising ? 1.35 + Math.sin(s.elapsed * 2.2) * 0.15 : 0.92;
+    this.wetSand.position.z = (Math.min(RULES.tideHighZ, s.tideZ) + RULES.waterOuterZ) * 0.5;
+
+    // First-person camera with natural stride bob.
+    const bob = Math.abs(Math.sin(s.player.hopPhase)) * (s.player.dashTimer > 0 ? 0.075 : 0.036);
     this.camera.position.set(s.player.x, RULES.eyeHeight + bob, s.player.z);
     this.camera.rotation.y = s.player.yaw;
     this.camera.rotation.x = s.player.pitch;
 
-    const flash = s.player.invulnTimer > 0 && Math.floor(s.player.invulnTimer * 16) % 2 === 0;
-    this.handsGroup.visible = !flash;
+    // Smooth inertia for first-person hands & wooden cow brush (no harsh blinking!).
+    const dYaw = s.player.yaw - this.lastYaw;
+    const dPitch = s.player.pitch - this.lastPitch;
+    this.lastYaw = s.player.yaw;
+    this.lastPitch = s.player.pitch;
+    const springOut = this.brushSpring.step({
+      dt: Math.max(dt, 1 / 120),
+      lookX: clamp(dYaw * 2.5, -1, 1),
+      lookY: clamp(dPitch * 2.5, -1, 1),
+      aim: 0,
+      speed: s.player.dashTimer > 0 ? 1 : 0.3,
+      grounded: true,
+      vy: 0,
+      sprinting: s.player.dashTimer > 0,
+      swayScale: 0.45,
+    });
+
+    // Calm subtle dip during post-hit invulnerability instead of harsh flashing.
+    const invulnDip = s.player.invulnTimer > 0 ? -0.05 * Math.sin(s.elapsed * 8) : 0;
+    this.handsGroup.position.set(springOut.posX, springOut.posY + invulnDip, springOut.posZ);
+    this.handsGroup.rotation.set(springOut.rotX * 0.4, springOut.rotY * 0.4, springOut.rotZ * 0.4);
+
+    // Animate wooden grooming brush sweeping smoothly across the view during a brush stroke!
+    const strokeRatio = clamp(s.player.brushStrokeTimer / RULES.brushStrokeSeconds, 0, 1);
+    if (strokeRatio > 0) {
+      const sweep = Math.sin(strokeRatio * Math.PI);
+      this.brushGroup.position.set(0.32 - sweep * 0.24, -0.25 + sweep * 0.09, -0.58 - sweep * 0.14);
+      this.brushGroup.rotation.set(-0.2 + sweep * 0.35, 0.15 + sweep * 0.55, -0.15 - sweep * 0.45);
+    } else {
+      const idle = Math.sin(s.elapsed * 2.1) * 0.012;
+      this.brushGroup.position.set(0.34, -0.27 + idle, -0.56);
+      this.brushGroup.rotation.set(-0.18, 0.18, -0.1);
+    }
+
     for (let i = 0; i < this.handCarryMeshes.length; i++) {
       const kind = s.player.carrying[i];
       const mesh = this.handCarryMeshes[i]!;
       mesh.visible = kind !== undefined;
-      if (kind !== undefined) this.handCarryMats[i]!.color.setHex(FOODS[kind].color);
-    }
-
-    this.gateBanner.visible = s.gateOpen;
-    this.truckGroup.visible = s.gateOpen || s.chapter === "ending";
-    this.goldenBell.visible = s.chapter === "ending";
-    if (s.gateOpen) {
-      this.gateBannerMat.color.setHex(Math.floor(s.elapsed * 6) % 2 === 0 ? 0xffe08a : 0xfff6c8);
-      this.gateBanner.position.y = 2.55 + Math.sin(s.elapsed * 4) * 0.08;
-    }
-    for (const prop of this.propMeshes) {
-      if (prop.kind === "gatePost" && s.gateOpen) {
-        (prop.mesh.material as THREE.MeshLambertMaterial).color.setHex(Math.floor(s.elapsed * 8) % 2 === 0 ? 0xffe08a : 0xfff3b0);
+      if (kind !== undefined) {
+        const def = FOODS[kind];
+        const mat = this.handCarryMats[i]!;
+        mat.color.setHex(def.color);
+        mat.clearcoat = def.washRisk ? 0.85 : 0.15;
+        mat.roughness = def.washRisk ? 0.24 : 0.72;
       }
-      if (prop.kind === "truck") prop.mesh.visible = false; // use truckGroup instead
     }
 
-    for (let i = 0; i < s.cows.length; i++) {
-      const cow = s.cows[i]!;
+    // Exit gate arch (calm steady warm lantern glow — zero harsh strobing).
+    this.gateArchGroup.visible = s.gateOpen || s.chapter === "ending";
+    if (this.gateArchGroup.visible) {
+      const warmGlow = 0.65 + Math.sin(s.elapsed * 2.2) * 0.15;
+      for (const m of this.gateLanternMats) {
+        m.emissiveIntensity = warmGlow;
+      }
+    }
+
+    this.truckGroup.visible = s.gateOpen || s.chapter === "ending";
+    this.goldenBellGroup.visible = s.chapter === "ending";
+    if (this.goldenBellGroup.visible) {
+      this.goldenBellGroup.rotation.y = Math.sin(s.elapsed * 1.4) * 0.18;
+    }
+
+    // Sync active cows & dynamic calves with visible photo-gloss coat updates!
+    for (let i = 0; i < this.cowRigs.length; i++) {
       const rig = this.cowRigs[i]!;
-      const bounce = cow.happyTimer > 0 ? Math.abs(Math.sin(cow.happyTimer * 14)) * 0.35 : Math.abs(Math.sin(cow.bobPhase)) * 0.08;
+      const cow = s.cows[i];
+      if (!cow) {
+        rig.root.visible = false;
+        rig.shadow.visible = false;
+        continue;
+      }
+
+      if (rig.assignedCowId !== cow.id) {
+        rig.assignedCowId = cow.id;
+        rig.coatTexture?.dispose();
+        const seed = hashString(cow.id);
+        rig.coatTexture = makeCowCoatTexture(cow.coatColor, cow.patchColor, seed);
+        rig.coatMat.map = rig.coatTexture;
+        rig.coatMat.needsUpdate = true;
+      }
+
+      // Dynamic PBR photo-gloss: brushed cows visibly gleam with clearcoat sky reflections!
+      const g = clamp(cow.gloss, 0, 1);
+      rig.coatMat.clearcoat = 0.06 + g * 0.94;
+      rig.coatMat.clearcoatRoughness = 0.42 - g * 0.35;
+      rig.coatMat.roughness = 0.84 - g * 0.62;
+      rig.coatMat.envMapIntensity = 0.55 + g * 1.25;
+
+      const visible = cow.state !== "departed" || cow.z > RULES.farmMinZ - 6;
+      rig.root.visible = visible;
+      rig.shadow.visible = visible;
+      if (!visible) continue;
+
+      const cowScale = cow.isCalf ? 0.64 : 1.0;
+      rig.modelGroup.scale.setScalar(cowScale);
+
+      const bounce = cow.happyTimer > 0 ? Math.abs(Math.sin(cow.happyTimer * 10)) * 0.22 : Math.abs(Math.sin(cow.bobPhase)) * 0.05;
       rig.root.position.set(cow.x, bounce, cow.z);
       rig.root.rotation.y = cow.yaw;
-      rig.root.visible = cow.state !== "departed" || cow.z > RULES.farmMinZ - 6;
+      rig.shadow.position.set(cow.x, 0.03, cow.z);
+      const shadowRadius = (cow.isCalf ? 0.95 : 1.45) * (1 - bounce * 0.2);
+      rig.shadow.scale.set(shadowRadius * 2, 1, shadowRadius * 2.5);
+      rig.shadow.rotation.y = cow.yaw;
 
-      // Billboard hunger bar toward the camera for first-person readability.
-      rig.barGroup.quaternion.copy(this.camera.quaternion);
+      // Natural diagonal leg stride, head nod, and gentle tail swish.
+      const stride = Math.sin(cow.bobPhase) * 0.34;
+      rig.legFL.rotation.x = stride;
+      rig.legBR.rotation.x = stride;
+      rig.legFR.rotation.x = -stride;
+      rig.legBL.rotation.x = -stride;
+      rig.headGroup.rotation.x =
+        cow.happyTimer > 0
+          ? Math.sin(cow.happyTimer * 9) * 0.24
+          : Math.sin(s.elapsed * 1.6 + i) * 0.07;
+      rig.tailGroup.rotation.z = Math.sin(s.elapsed * 3.8 + i * 1.7) * 0.26;
+
+      // Gentle warm golden sheen motes drifting upward after brushing.
+      const sparkle = cow.brushSparkleTimer > 0;
+      for (let m = 0; m < rig.sheenMotes.length; m++) {
+        const mote = rig.sheenMotes[m]!;
+        mote.visible = sparkle;
+        if (sparkle) {
+          const p = 1 - cow.brushSparkleTimer / 1.4;
+          const ang = s.elapsed * 2.4 + (m / rig.sheenMotes.length) * Math.PI * 2;
+          const rad = (0.72 + p * 0.35) * cowScale;
+          mote.position.set(
+            Math.cos(ang) * rad,
+            (0.95 + p * 1.05 + (m % 2) * 0.2) * cowScale,
+            Math.sin(ang) * rad,
+          );
+          const ms = (1 - p * 0.65) * 0.9;
+          mote.scale.setScalar(ms);
+        }
+      }
+
+      // Billboard nameplate + hunger bar level to camera (cancelling cow yaw).
+      rig.barGroup.position.y = (cow.isCalf ? 1.85 : 2.32);
+      rig.barGroup.quaternion.copy(rig.root.quaternion).invert().multiply(this.camera.quaternion);
       const pct = Math.max(0.03, cow.hunger / 100);
       rig.barFill.scale.x = pct;
       rig.barFill.position.x = -(1 - pct) * 0.85;
-      rig.barFillMat.color.setHex(cow.hunger < 28 ? 0xe5483b : cow.hunger < 55 ? 0xe8a838 : 0x52c263);
+      rig.barFillMat.color.setHex(cow.hunger < 28 ? 0xd94b3d : cow.hunger < 55 ? 0xe5a43a : 0x4db862);
       rig.chaseBadge.visible = cow.state === "chasing";
-      if (rig.chaseBadge.visible) rig.chaseBadge.rotation.y = s.elapsed * 5;
-      // Scale bars up slightly when far so FP players can still spot hunger.
+      if (rig.chaseBadge.visible) rig.chaseBadge.rotation.y = s.elapsed * 3.5;
+
       const dist = Math.hypot(cow.x - s.player.x, cow.z - s.player.z);
-      const barScale = clamp(0.85 + dist * 0.035, 0.85, 1.85);
-      rig.barGroup.scale.set(barScale, barScale, barScale);
+      const barScale = clamp(0.82 + dist * 0.03, 0.82, 1.65);
+      rig.barGroup.scale.setScalar(barScale);
+
+      const friendRounded = Math.round(cow.friendship);
+      const badgeKey = `${cow.name}|${cow.generation}|${friendRounded}|${cow.value}`;
+      if (badgeKey !== rig.lastBadgeKey) {
+        rig.lastBadgeKey = badgeKey;
+        const genLabel = cow.isCalf ? `Gen ${cow.generation} Calf` : `Gen ${cow.generation}`;
+        drawBadgeCanvas(
+          rig.badgeCanvas,
+          `${cow.name} · ${genLabel}`,
+          `Friend ${friendRounded}%  ·  $${cow.value}`,
+          "rgba(19, 31, 36, 0.84)",
+          "rgba(246, 217, 138, 0.85)",
+          "#f8f5ec",
+          "#f5d47a",
+        );
+        rig.badgeTex.needsUpdate = true;
+      }
     }
 
+    // Sync food items (glossy wet kelp vs matte straw/grass).
     for (let i = 0; i < this.foodPool.length; i++) {
       const slot = this.foodPool[i]!;
       const item = s.foods[i];
@@ -356,41 +638,60 @@ export class Stage {
       }
       const def = FOODS[item.kind];
       slot.group.visible = true;
-      slot.group.position.set(item.x, Math.sin(s.elapsed * 3.5 + item.id) * 0.06, item.z);
+      slot.group.position.set(item.x, Math.sin(s.elapsed * 2.6 + item.id) * 0.04, item.z);
       slot.baseMat.color.setHex(def.color);
       slot.topMat.color.setHex(def.accentColor);
-      slot.base.scale.set(def.radius * 1.9, def.washRisk ? 0.55 : 1.0, def.radius * 1.9);
-      slot.top.scale.set(def.radius * 1.4, def.washRisk ? 0.65 : 1.0, def.radius * 1.4);
+      slot.baseMat.clearcoat = def.washRisk ? 0.92 : 0.12;
+      slot.baseMat.roughness = def.washRisk ? 0.2 : 0.8;
+      slot.topMat.clearcoat = def.washRisk ? 0.95 : 0.18;
+      slot.topMat.roughness = def.washRisk ? 0.18 : 0.72;
+      slot.base.scale.set(def.radius * 2.1, def.washRisk ? 0.45 : 0.75, def.radius * 2.1);
+      slot.top.scale.set(def.radius * 1.5, def.washRisk ? 0.52 : 0.72, def.radius * 1.5);
       slot.ring.visible = item.targetedByGullId !== null;
       if (slot.ring.visible) {
-        const pulse = 1 + Math.sin(s.elapsed * 12) * 0.14;
-        slot.ring.scale.set(pulse, 1, pulse);
+        const pulse = 1 + Math.sin(s.elapsed * 5) * 0.1;
+        slot.ring.scale.set(pulse, pulse, 1);
       }
     }
 
+    // Sync seagulls with natural banking & wing flaps.
     for (let i = 0; i < s.seagulls.length; i++) {
-      const gull = s.seagulls[i]!;
+      const g = s.seagulls[i]!;
       const rig = this.gullRigs[i]!;
-      rig.root.position.set(gull.x, gull.y, gull.z);
-      rig.root.rotation.y = gull.yaw;
-      const flap = Math.sin(gull.wingPhase) * 0.55;
+      rig.root.position.set(g.x, g.y, g.z);
+      rig.root.rotation.y = g.yaw;
+      rig.root.rotation.z = g.state === "swoop" ? 0.22 : Math.sin(s.elapsed * 1.8 + i) * 0.12;
+      const flap = Math.sin(g.wingPhase) * (g.state === "swoop" ? 0.28 : 0.52);
       rig.leftWing.rotation.z = flap;
       rig.rightWing.rotation.z = -flap;
-      rig.shadow.position.set(gull.x, 0.04, gull.z);
-      const shadowScale = Math.max(0.4, 1.3 - gull.y * 0.14);
-      rig.shadow.scale.set(shadowScale, 1, shadowScale);
-      rig.carried.visible = gull.carriedFood !== null;
-      if (gull.carriedFood !== null) rig.carriedMat.color.setHex(FOODS[gull.carriedFood].color);
+      rig.shadow.position.set(g.x, 0.035, g.z);
+      const shadowScale = clamp(1.3 - g.y * 0.06, 0.42, 1.2);
+      rig.shadow.scale.set(shadowScale * 1.4, 1, shadowScale * 1.4);
+      rig.carried.visible = g.carriedFood !== null;
+      if (g.carriedFood !== null) rig.carriedMat.color.setHex(FOODS[g.carriedFood].color);
     }
 
+    // Sync rival farmers (calm, non-flashing telegraph cones & soft warm smoke blasts).
     for (let i = 0; i < s.rivals.length; i++) {
       const rival = s.rivals[i]!;
       const rig = this.rivalRigs[i]!;
-      const hidden = rival.state === "hidden";
-      rig.root.visible = !hidden;
-      const bob = rival.state === "aim" ? 0 : Math.abs(Math.sin(rival.bobPhase)) * 0.1;
+      const visible = rival.state !== "hidden";
+      rig.root.visible = visible;
+      rig.shadow.visible = visible;
+      if (!visible) {
+        rig.coneGroup.visible = false;
+        rig.blastGroup.visible = false;
+        rig.aimSprite.visible = false;
+        continue;
+      }
+
+      const bob = Math.abs(Math.sin(rival.bobPhase)) * 0.06;
       rig.root.position.set(rival.x, bob, rival.z);
-      rig.root.rotation.y = rival.yaw;
+      rig.root.rotation.y = rival.state === "aim" ? rival.aimYaw : rival.yaw;
+      rig.shadow.position.set(rival.x, 0.03, rival.z);
+      const walk = rival.state === "aim" ? 0 : Math.sin(rival.bobPhase) * 0.4;
+      rig.legL.rotation.x = walk;
+      rig.legR.rotation.x = -walk;
 
       rig.carryMesh.visible = rival.carrying !== null;
       if (rival.carrying !== null) rig.carryMat.color.setHex(FOODS[rival.carrying].color);
@@ -400,27 +701,21 @@ export class Stage {
       rig.coneGroup.visible = aiming;
       rig.aimSprite.visible = aiming;
       if (aiming) {
-        rig.coneGroup.position.set(rival.x, 0.06, rival.z);
+        rig.coneGroup.position.set(rival.x, 0.1, rival.z);
         rig.coneGroup.rotation.y = rival.aimYaw;
-        const pulse = 0.55 + Math.abs(Math.sin(s.elapsed * (rival.aimLocked ? 28 : 12))) * 0.35;
-        rig.coneMat.color.setHex(rival.aimLocked ? 0xff2b2b : 0xff8d24);
-        rig.coneMat.opacity = pulse * 0.55;
-        rig.warnBadge.position.y = 2.35 + Math.sin(s.elapsed * 20) * 0.12;
-        rig.aimSprite.position.set(rival.x, 3.1, rival.z);
-        const aimLabel = rival.aimLocked ? "LOCKED — DASH!" : "SHOTGUN!";
-        // Keep sprite facing camera; text is baked once as generic warn (color pulse via scale).
-        const pulseScale = 1.6 + pulse * 0.35;
-        rig.aimSprite.scale.set(pulseScale * 1.8, pulseScale * 0.7, 1);
-        void aimLabel;
+        // Smooth, non-strobing amber -> crimson ground cone.
+        rig.coneMat.color.setHex(rival.aimLocked ? 0xd94136 : 0xe08a2e);
+        rig.coneMat.opacity = rival.aimLocked ? 0.54 : 0.36 + Math.sin(s.elapsed * 4) * 0.05;
+        rig.aimSprite.position.set(rival.x, 3.15, rival.z);
       }
 
       rig.blastGroup.visible = rival.blastFlashTimer > 0;
-      if (rival.blastFlashTimer > 0) {
-        rig.blastGroup.position.set(rival.x, 0.95, rival.z);
+      if (rig.blastGroup.visible) {
+        rig.blastGroup.position.set(rival.x, 1.02, rival.z);
         rig.blastGroup.rotation.y = rival.blastYaw;
         const t = 1 - rival.blastFlashTimer / 0.28;
-        const sc = 0.65 + t * 0.85;
-        rig.blastGroup.scale.set(sc, sc, sc);
+        const sc = 0.65 + t * 0.75;
+        rig.blastGroup.scale.setScalar(sc);
       }
     }
   }
@@ -436,8 +731,13 @@ export class Stage {
   }
 
   dispose(): void {
+    for (const rig of this.cowRigs) {
+      rig.coatTexture?.dispose();
+      rig.coatTexture = null;
+    }
     for (const item of this.owned) item.dispose();
     this.owned.length = 0;
+    this.scene.environment = null;
     this.scene.clear();
   }
 
@@ -446,118 +746,592 @@ export class Stage {
     return res;
   }
 
-  private box(w: number, h: number, d: number, color: number, addToScene = true): THREE.Mesh {
-    const geo = this.track(new THREE.BoxGeometry(w, h, d));
-    const mat = this.track(new THREE.MeshLambertMaterial({ color }));
-    const mesh = new THREE.Mesh(geo, mat);
-    if (addToScene) this.scene.add(mesh);
-    return mesh;
+  private buildEnvironmentProps(
+    layout: BeachLayout,
+    barnTex: THREE.CanvasTexture,
+    hayTex: THREE.CanvasTexture,
+  ): void {
+    const woodMat = this.track(new THREE.MeshStandardMaterial({ color: 0x7d5d3b, roughness: 0.86 }));
+    const whiteTrimMat = this.track(new THREE.MeshStandardMaterial({ color: 0xf4eee0, roughness: 0.7 }));
+    const roofMat = this.track(new THREE.MeshStandardMaterial({ color: 0x3a434c, roughness: 0.78, metalness: 0.12 }));
+    const rockMat = this.track(new THREE.MeshStandardMaterial({ color: 0x787670, roughness: 0.92 }));
+    const grassTuftMat = this.track(new THREE.MeshStandardMaterial({ color: 0x5c8b40, roughness: 0.85 }));
+    const driftMat = this.track(new THREE.MeshStandardMaterial({ color: 0x9b866d, roughness: 0.9 }));
+    const hayMat = this.track(new THREE.MeshStandardMaterial({ map: hayTex, roughness: 0.94 }));
+    const barnMat = this.track(new THREE.MeshStandardMaterial({ map: barnTex, roughness: 0.8 }));
+
+    for (const p of layout.props) {
+      if (p.kind === "truck" || p.kind === "gatePost" || p.kind === "fairSign") continue;
+      if (p.kind === "farmBarn") {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(this.track(new THREE.BoxGeometry(p.width, p.height, p.depth)), barnMat);
+        body.position.y = p.height * 0.5;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        // Gabled roof prism.
+        const roofGeo = this.track(new THREE.ConeGeometry(Math.max(p.width, p.depth) * 0.76, 2.8, 4));
+        roofGeo.rotateY(Math.PI * 0.25);
+        const roof = new THREE.Mesh(roofGeo, roofMat);
+        roof.position.y = p.height + 1.35;
+        roof.castShadow = true;
+        // Crisp white barn door frame + X-bracing.
+        const doorFrame = new THREE.Mesh(this.track(new THREE.BoxGeometry(3.2, 3.0, 0.2)), whiteTrimMat);
+        doorFrame.position.set(0, 1.5, p.depth * 0.5 + 0.06);
+        const doorInner = new THREE.Mesh(this.track(new THREE.BoxGeometry(2.7, 2.6, 0.24)), barnMat);
+        doorInner.position.set(0, 1.5, p.depth * 0.5 + 0.09);
+        const loftWin = new THREE.Mesh(this.track(new THREE.BoxGeometry(1.3, 1.1, 0.2)), whiteTrimMat);
+        loftWin.position.set(0, p.height - 0.95, p.depth * 0.5 + 0.06);
+        const cupola = new THREE.Mesh(this.track(new THREE.BoxGeometry(1.2, 0.9, 1.2)), whiteTrimMat);
+        cupola.position.y = p.height + 2.65;
+        g.add(body, roof, doorFrame, doorInner, loftWin, cupola);
+        g.position.set(p.x, 0, p.z);
+        this.scene.add(g);
+      } else if (p.kind === "farmFence" || p.kind === "duneFence") {
+        const g = new THREE.Group();
+        const postGeo = this.track(new THREE.BoxGeometry(0.22, p.height + 0.2, 0.22));
+        const len = Math.max(p.width, p.depth);
+        const posts = Math.max(2, Math.round(len / 2.8));
+        const alongX = p.width >= p.depth;
+        for (let i = 0; i <= posts; i++) {
+          const offset = -len * 0.5 + (i / posts) * len;
+          const post = new THREE.Mesh(postGeo, woodMat);
+          post.position.set(alongX ? offset : 0, (p.height + 0.2) * 0.5, alongX ? 0 : offset);
+          post.castShadow = true;
+          g.add(post);
+        }
+        const railGeo = this.track(
+          new THREE.BoxGeometry(alongX ? len : 0.14, 0.14, alongX ? 0.14 : len),
+        );
+        for (const ry of [p.height * 0.42, p.height * 0.82]) {
+          const rail = new THREE.Mesh(railGeo, woodMat);
+          rail.position.y = ry;
+          rail.castShadow = true;
+          g.add(rail);
+        }
+        g.position.set(p.x, 0, p.z);
+        this.scene.add(g);
+      } else if (p.kind === "duneBale") {
+        const bale = new THREE.Mesh(
+          this.track(new THREE.CylinderGeometry(p.height * 0.65, p.height * 0.65, p.width, 14)),
+          hayMat,
+        );
+        bale.rotation.z = Math.PI * 0.5;
+        bale.position.set(p.x, p.height * 0.62, p.z);
+        bale.castShadow = true;
+        bale.receiveShadow = true;
+        this.scene.add(bale);
+      } else if (p.kind === "pathRock") {
+        const rock = new THREE.Mesh(this.track(new THREE.DodecahedronGeometry(p.width * 0.52, 1)), rockMat);
+        rock.scale.set(1.0, p.height / Math.max(0.5, p.width), p.depth / Math.max(0.5, p.width));
+        rock.position.set(p.x, p.height * 0.42, p.z);
+        rock.castShadow = true;
+        rock.receiveShadow = true;
+        this.scene.add(rock);
+      } else if (p.kind === "driftwood") {
+        const log = new THREE.Mesh(
+          this.track(new THREE.CylinderGeometry(p.height * 0.42, p.height * 0.55, p.width, 10)),
+          driftMat,
+        );
+        log.rotation.z = Math.PI * 0.5;
+        log.rotation.y = 0.22;
+        log.position.set(p.x, p.height * 0.42, p.z);
+        log.castShadow = true;
+        this.scene.add(log);
+      }
+    }
+
+    // Add coastal marram grass tufts along the dune ridge for natural depth.
+    const bladeGeo = this.track(new THREE.ConeGeometry(0.16, 0.85, 5));
+    for (let gx = -RULES.beachHalfX + 2; gx <= RULES.beachHalfX - 2; gx += 4.5) {
+      if (Math.abs(gx) < 4) continue;
+      const g = new THREE.Group();
+      for (let b = 0; b < 4; b++) {
+        const blade = new THREE.Mesh(bladeGeo, grassTuftMat);
+        const ang = (b / 4) * Math.PI * 2;
+        blade.position.set(Math.cos(ang) * 0.22, 0.4, Math.sin(ang) * 0.22);
+        blade.rotation.z = Math.cos(ang) * 0.22;
+        blade.rotation.x = Math.sin(ang) * 0.22;
+        g.add(blade);
+      }
+      g.position.set(gx, 0, RULES.duneMinZ + 1.2 + ((Math.abs(gx) * 7) % 2.4));
+      this.scene.add(g);
+    }
   }
 
-  private makeTextSprite(text: string, bg: string, fg: string, w: number, h: number): THREE.Sprite {
+  private buildFairArchSign(): void {
+    const group = new THREE.Group();
+    const timberMat = this.track(new THREE.MeshStandardMaterial({ color: 0x6e4c2e, roughness: 0.84 }));
+    const postGeo = this.track(new THREE.CylinderGeometry(0.16, 0.2, 3.8, 10));
+    const leftPost = new THREE.Mesh(postGeo, timberMat);
+    leftPost.position.set(-2.9, 1.9, 0);
+    leftPost.castShadow = true;
+    const rightPost = new THREE.Mesh(postGeo, timberMat);
+    rightPost.position.set(2.9, 1.9, 0);
+    rightPost.castShadow = true;
+    const beam = new THREE.Mesh(this.track(new THREE.BoxGeometry(6.4, 0.24, 0.28)), timberMat);
+    beam.position.set(0, 3.65, 0);
+    beam.castShadow = true;
+
     const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext("2d");
-    if (ctx) {
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = fg;
-      ctx.lineWidth = 8;
-      ctx.strokeRect(6, 6, w - 12, h - 12);
-      ctx.fillStyle = fg;
-      ctx.font = "bold 42px sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      const lines = text.split("\n");
-      lines.forEach((line, i) => {
-        ctx.fillText(line, w / 2, h / 2 + (i - (lines.length - 1) / 2) * 52);
-      });
-    }
+    canvas.width = 512;
+    canvas.height = 160;
+    drawBadgeCanvas(
+      canvas,
+      "SEASIDE FAIR",
+      "Golden Bell Cow Contest",
+      "#1c2d2a",
+      "#e8c266",
+      "#fff7e2",
+      "#f2cf72",
+    );
     const tex = this.track(new THREE.CanvasTexture(canvas));
-    const mat = this.track(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-    return new THREE.Sprite(mat);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const board = new THREE.Mesh(
+      this.track(new THREE.BoxGeometry(5.1, 1.45, 0.14)),
+      this.track(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45, metalness: 0.06 })),
+    );
+    board.position.set(0, 2.95, 0);
+    board.castShadow = true;
+
+    group.add(leftPost, rightPost, beam, board);
+    group.position.set(0, 0, RULES.duneMinZ + 0.2);
+    this.scene.add(group);
   }
 
-  private buildCowRig(kind: CowKind): CowRig {
-    const def = COWS[kind];
-    const root = new THREE.Group();
+  private buildExitGateArch(): THREE.Group {
+    const group = new THREE.Group();
+    const timberMat = this.track(new THREE.MeshStandardMaterial({ color: 0x735232, roughness: 0.82 }));
+    const postGeo = this.track(new THREE.CylinderGeometry(0.18, 0.22, 3.4, 10));
+    const lp = new THREE.Mesh(postGeo, timberMat);
+    lp.position.set(-RULES.gateHalfWidth, 1.7, 0);
+    const rp = new THREE.Mesh(postGeo, timberMat);
+    rp.position.set(RULES.gateHalfWidth, 1.7, 0);
+    const header = new THREE.Mesh(this.track(new THREE.BoxGeometry(RULES.gateHalfWidth * 2 + 0.6, 0.26, 0.3)), timberMat);
+    header.position.set(0, 3.3, 0);
 
-    const body = this.box(1.12, 0.88, 1.95, def.coatColor, false);
-    body.position.y = 0.92;
-    const patchA = this.box(1.16, 0.46, 0.66, def.patchColor, false);
-    patchA.position.set(0, 0.98, -0.25);
-    const patchB = this.box(1.16, 0.38, 0.48, def.patchColor, false);
-    patchB.position.set(0, 0.82, 0.48);
-    const head = this.box(0.76, 0.68, 0.72, def.coatColor, false);
-    head.position.set(0, 1.24, 1.18);
-    const snout = this.box(0.62, 0.34, 0.34, 0xe8b5b0, false);
-    snout.position.set(0, 1.06, 1.56);
-    const hornL = this.box(0.14, 0.26, 0.14, 0xd8cdb8, false);
-    hornL.position.set(-0.34, 1.66, 1.15);
-    const hornR = this.box(0.14, 0.26, 0.14, 0xd8cdb8, false);
-    hornR.position.set(0.34, 1.66, 1.15);
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 128;
+    drawBadgeCanvas(canvas, "GATE OPEN", "Lead Cows to the Farm Truck", "#20332b", "#f0cb6c", "#fff8e4", "#f5d47a");
+    const tex = this.track(new THREE.CanvasTexture(canvas));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const sign = new THREE.Mesh(
+      this.track(new THREE.BoxGeometry(RULES.gateHalfWidth * 1.9, 1.0, 0.14)),
+      this.track(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4 })),
+    );
+    sign.position.set(0, 2.65, 0);
 
-    const legGeo = this.track(new THREE.BoxGeometry(0.24, 0.56, 0.24));
-    const legMat = this.track(new THREE.MeshLambertMaterial({ color: def.patchColor }));
-    for (const [lx, lz] of [
-      [-0.38, -0.68],
-      [0.38, -0.68],
-      [-0.38, 0.68],
-      [0.38, 0.68],
-    ] as const) {
-      const leg = new THREE.Mesh(legGeo, legMat);
-      leg.position.set(lx, 0.28, lz);
-      root.add(leg);
+    // Warm brass lanterns on both gate posts (calm gentle glow, never harsh strobing).
+    const lanternGeo = this.track(new THREE.SphereGeometry(0.24, 12, 10));
+    for (const sx of [-RULES.gateHalfWidth, RULES.gateHalfWidth]) {
+      const mat = this.track(
+        new THREE.MeshStandardMaterial({
+          color: 0xffe49e,
+          emissive: 0xffb83c,
+          emissiveIntensity: 0.65,
+          roughness: 0.25,
+        }),
+      );
+      this.gateLanternMats.push(mat);
+      const orb = new THREE.Mesh(lanternGeo, mat);
+      orb.position.set(sx, 3.55, 0);
+      group.add(orb);
     }
 
+    group.add(lp, rp, header, sign);
+    group.position.set(RULES.gateX, 0, RULES.gateZ);
+    group.visible = false;
+    return group;
+  }
+
+  private buildFarmTruck(): THREE.Group {
+    const g = new THREE.Group();
+    const paintMat = this.track(
+      new THREE.MeshPhysicalMaterial({
+        color: 0x26547c,
+        roughness: 0.22,
+        metalness: 0.25,
+        clearcoat: 0.95,
+        clearcoatRoughness: 0.1,
+        envMapIntensity: 1.4,
+      }),
+    );
+    const creamMat = this.track(
+      new THREE.MeshPhysicalMaterial({ color: 0xf4ebd6, roughness: 0.26, clearcoat: 0.85, clearcoatRoughness: 0.12 }),
+    );
+    const glassMat = this.track(
+      new THREE.MeshPhysicalMaterial({ color: 0x8cc0d8, roughness: 0.08, metalness: 0.15, clearcoat: 1.0, envMapIntensity: 1.6 }),
+    );
+    const tireMat = this.track(new THREE.MeshStandardMaterial({ color: 0x222528, roughness: 0.88 }));
+    const chromeMat = this.track(new THREE.MeshStandardMaterial({ color: 0xe6eaee, roughness: 0.18, metalness: 0.92 }));
+    const railMat = this.track(new THREE.MeshStandardMaterial({ color: 0x8c6239, roughness: 0.82 }));
+
+    const chassis = new THREE.Mesh(this.track(new THREE.BoxGeometry(3.2, 0.9, 5.4)), paintMat);
+    chassis.position.set(0, 0.95, 0);
+    chassis.castShadow = true;
+    const hood = new THREE.Mesh(this.track(new THREE.BoxGeometry(2.8, 0.55, 1.5)), creamMat);
+    hood.position.set(0, 1.45, 1.85);
+    const cab = new THREE.Mesh(this.track(new THREE.BoxGeometry(2.9, 1.15, 1.9)), paintMat);
+    cab.position.set(0, 1.95, 0.45);
+    cab.castShadow = true;
+    const windshield = new THREE.Mesh(this.track(new THREE.BoxGeometry(2.5, 0.72, 0.12)), glassMat);
+    windshield.position.set(0, 2.02, 1.42);
+    const bumper = new THREE.Mesh(this.track(new THREE.BoxGeometry(3.3, 0.24, 0.24)), chromeMat);
+    bumper.position.set(0, 0.62, 2.75);
+
+    // Wooden cattle slats on the rear bed.
+    const slatGeo = this.track(new THREE.BoxGeometry(0.12, 0.18, 2.9));
+    for (const sx of [-1.48, 1.48]) {
+      for (const sy of [1.62, 2.02]) {
+        const slat = new THREE.Mesh(slatGeo, railMat);
+        slat.position.set(sx, sy, -1.25);
+        g.add(slat);
+      }
+    }
+
+    // Four wheels with chrome hubcaps.
+    const tireGeo = this.track(new THREE.CylinderGeometry(0.54, 0.54, 0.38, 16));
+    tireGeo.rotateZ(Math.PI * 0.5);
+    const hubGeo = this.track(new THREE.CylinderGeometry(0.24, 0.24, 0.42, 12));
+    hubGeo.rotateZ(Math.PI * 0.5);
+    for (const [wx, wz] of [
+      [-1.58, 1.55],
+      [1.58, 1.55],
+      [-1.58, -1.6],
+      [1.58, -1.6],
+    ] as const) {
+      const tire = new THREE.Mesh(tireGeo, tireMat);
+      tire.position.set(wx, 0.54, wz);
+      const hub = new THREE.Mesh(hubGeo, chromeMat);
+      hub.position.set(wx, 0.54, wz);
+      g.add(tire, hub);
+    }
+
+    g.add(chassis, hood, cab, windshield, bumper);
+    return g;
+  }
+
+  private buildGoldenBell(): THREE.Group {
+    const g = new THREE.Group();
+    const woodMat = this.track(new THREE.MeshStandardMaterial({ color: 0x6b4a2a, roughness: 0.78 }));
+    const goldMat = this.track(
+      new THREE.MeshPhysicalMaterial({
+        color: 0xf7c948,
+        metalness: 0.96,
+        roughness: 0.15,
+        clearcoat: 0.85,
+        clearcoatRoughness: 0.1,
+        envMapIntensity: 1.65,
+      }),
+    );
+
+    const postL = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.16, 2.2, 0.16)), woodMat);
+    postL.position.set(-0.9, 1.1, 0);
+    const postR = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.16, 2.2, 0.16)), woodMat);
+    postR.position.set(0.9, 1.1, 0);
+    const bar = new THREE.Mesh(this.track(new THREE.BoxGeometry(2.1, 0.16, 0.16)), woodMat);
+    bar.position.set(0, 2.15, 0);
+
+    // Sculpted lathe brass bell.
+    const profile = [
+      new THREE.Vector2(0.02, 0.58),
+      new THREE.Vector2(0.22, 0.52),
+      new THREE.Vector2(0.32, 0.28),
+      new THREE.Vector2(0.46, 0.04),
+      new THREE.Vector2(0.54, -0.06),
+    ];
+    const bellGeo = this.track(new THREE.LatheGeometry(profile, 24));
+    const bell = new THREE.Mesh(bellGeo, goldMat);
+    bell.position.set(0, 1.38, 0);
+    bell.castShadow = true;
+    const clapper = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.13, 12, 10)), goldMat);
+    clapper.position.set(0, 1.28, 0);
+
+    g.add(postL, postR, bar, bell, clapper);
+    return g;
+  }
+
+  private buildFirstPersonHands(): THREE.Group {
+    const skinMat = this.track(new THREE.MeshStandardMaterial({ color: 0xe8be96, roughness: 0.72 }));
+    const sleeveMat = this.track(new THREE.MeshStandardMaterial({ color: 0x3b6388, roughness: 0.85 }));
+    const walnutMat = this.track(
+      new THREE.MeshPhysicalMaterial({
+        color: 0x6f4324,
+        roughness: 0.24,
+        clearcoat: 0.9,
+        clearcoatRoughness: 0.12,
+        envMapIntensity: 1.3,
+      }),
+    );
+    const bristleMat = this.track(new THREE.MeshStandardMaterial({ color: 0xf0e1be, roughness: 0.92 }));
+    const strapMat = this.track(new THREE.MeshStandardMaterial({ color: 0x2c2017, roughness: 0.65 }));
+
+    // Left forearm (carries food).
+    const armL = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.065, 0.08, 0.42, 10)), sleeveMat);
+    armL.rotation.x = Math.PI * 0.48;
+    armL.position.set(-0.34, -0.32, -0.45);
+    const handL = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.085, 12, 10)), skinMat);
+    handL.position.set(-0.31, -0.27, -0.66);
+    this.handsGroup.add(armL, handL);
+
+    const carryGeo = this.track(new THREE.DodecahedronGeometry(0.15, 1));
+    for (let i = 0; i < RULES.playerCarryLimit; i++) {
+      const mat = this.track(
+        new THREE.MeshPhysicalMaterial({ color: 0x2a8f5c, roughness: 0.35, clearcoat: 0.65, clearcoatRoughness: 0.18 }),
+      );
+      const mesh = new THREE.Mesh(carryGeo, mat);
+      mesh.position.set(-0.27 + i * 0.16, -0.17, -0.78);
+      mesh.scale.set(1.15, 0.72, 1.0);
+      mesh.visible = false;
+      this.handsGroup.add(mesh);
+      this.handCarryMeshes.push(mesh);
+      this.handCarryMats.push(mat);
+    }
+
+    // Right hand + lacquered wooden natural-bristle grooming brush!
+    const brushGroup = new THREE.Group();
+    const armR = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.065, 0.08, 0.4, 10)), sleeveMat);
+    armR.rotation.x = Math.PI * 0.48;
+    armR.position.set(0.04, -0.06, 0.14);
+    const handR = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.082, 12, 10)), skinMat);
+    handR.position.set(0, -0.01, -0.06);
+    const brushBack = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.15, 0.045, 0.24)), walnutMat);
+    brushBack.position.set(-0.02, 0.03, -0.18);
+    const brushStrap = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.16, 0.018, 0.06)), strapMat);
+    brushStrap.position.set(-0.02, 0.056, -0.18);
+    const brushBristles = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.135, 0.04, 0.22)), bristleMat);
+    brushBristles.position.set(-0.02, -0.01, -0.18);
+    brushGroup.add(armR, handR, brushBack, brushStrap, brushBristles);
+    brushGroup.position.set(0.34, -0.27, -0.56);
+    this.handsGroup.add(brushGroup);
+    return brushGroup;
+  }
+
+  private buildCowRig(slotIndex: number): CowRig {
+    const root = new THREE.Group();
+    const modelGroup = new THREE.Group();
+    root.add(modelGroup);
+
+    const coatMat = this.track(
+      new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        roughness: 0.72,
+        metalness: 0.02,
+        clearcoat: 0.2,
+        clearcoatRoughness: 0.34,
+        envMapIntensity: 0.85,
+      }),
+    );
+    const snoutMat = this.track(
+      new THREE.MeshPhysicalMaterial({ color: 0xebb6b2, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.25 }),
+    );
+    const hornMat = this.track(new THREE.MeshStandardMaterial({ color: 0xe6d7b2, roughness: 0.45 }));
+    const hoofMat = this.track(new THREE.MeshStandardMaterial({ color: 0x2b2724, roughness: 0.6 }));
+    const eyeMat = this.track(
+      new THREE.MeshPhysicalMaterial({ color: 0x161414, roughness: 0.08, clearcoat: 1.0, clearcoatRoughness: 0.05 }),
+    );
+    const bellMat = this.track(new THREE.MeshStandardMaterial({ color: 0xe8b941, metalness: 0.88, roughness: 0.24 }));
+    const collarMat = this.track(new THREE.MeshStandardMaterial({ color: 0x7c3424, roughness: 0.75 }));
+
+    // Seamless rounded capsule barrel torso — zero UV seam so brushed clearcoat highlights glide smoothly!
+    const torso = new THREE.Mesh(this.track(new THREE.CapsuleGeometry(0.62, 1.36, 12, 24)), coatMat);
+    torso.rotation.x = Math.PI * 0.5;
+    torso.scale.set(0.98, 1.0, 1.08);
+    torso.position.set(0, 1.06, 0);
+    torso.castShadow = true;
+    torso.receiveShadow = true;
+
+    const udder = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.24, 10, 8)), snoutMat);
+    udder.position.set(0, 0.54, -0.45);
+
+    // Leather neck collar & brass farm bell.
+    const collar = new THREE.Mesh(this.track(new THREE.TorusGeometry(0.42, 0.055, 8, 16)), collarMat);
+    collar.position.set(0, 1.24, 0.92);
+    collar.rotation.x = 0.4;
+    const cowBell = new THREE.Mesh(this.track(new THREE.ConeGeometry(0.11, 0.2, 8)), bellMat);
+    cowBell.position.set(0, 0.85, 1.06);
+
+    // Articulated neck + sculpted head + snout + ears + horns + glossy eyes.
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 1.32, 0.92);
+
+    const neck = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.32, 0.44, 0.52, 12)), coatMat);
+    neck.rotation.x = 0.55;
+    neck.position.set(0, 0.02, 0.14);
+    neck.castShadow = true;
+
+    const head = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.38, 14, 12)), coatMat);
+    head.scale.set(0.92, 0.92, 1.18);
+    head.position.set(0, 0.12, 0.46);
+    head.castShadow = true;
+
+    const muzzle = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.28, 12, 10)), snoutMat);
+    muzzle.scale.set(1.08, 0.78, 0.88);
+    muzzle.position.set(0, 0.0, 0.82);
+
+    const earGeo = this.track(new THREE.SphereGeometry(0.16, 10, 8));
+    const earL = new THREE.Mesh(earGeo, coatMat);
+    earL.scale.set(1.5, 0.45, 0.75);
+    earL.position.set(-0.42, 0.24, 0.34);
+    earL.rotation.z = 0.28;
+    const earR = new THREE.Mesh(earGeo, coatMat);
+    earR.scale.set(1.5, 0.45, 0.75);
+    earR.position.set(0.42, 0.24, 0.34);
+    earR.rotation.z = -0.28;
+
+    const hornGeo = this.track(new THREE.ConeGeometry(0.065, 0.34, 8));
+    const hornL = new THREE.Mesh(hornGeo, hornMat);
+    hornL.position.set(-0.24, 0.46, 0.34);
+    hornL.rotation.z = 0.52;
+    hornL.rotation.x = 0.2;
+    const hornR = new THREE.Mesh(hornGeo, hornMat);
+    hornR.position.set(0.24, 0.46, 0.34);
+    hornR.rotation.z = -0.52;
+    hornR.rotation.x = 0.2;
+
+    const eyeGeo = this.track(new THREE.SphereGeometry(0.055, 8, 8));
+    const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+    eyeL.position.set(-0.25, 0.18, 0.72);
+    const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+    eyeR.position.set(0.25, 0.18, 0.72);
+
+    headGroup.add(neck, head, muzzle, earL, earR, hornL, hornR, eyeL, eyeR);
+
+    // Articulated swishing tail.
+    const tailGroup = new THREE.Group();
+    tailGroup.position.set(0, 1.24, -1.24);
+    const tailShaft = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.04, 0.03, 0.68, 8)), coatMat);
+    tailShaft.position.set(0, -0.34, -0.05);
+    const tailTuft = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.095, 8, 8)), hoofMat);
+    tailTuft.position.set(0, -0.7, -0.06);
+    tailGroup.add(tailShaft, tailTuft);
+
+    // Four articulated legs with dark hooves.
+    const makeLeg = (lx: number, lz: number): THREE.Group => {
+      const lg = new THREE.Group();
+      lg.position.set(lx, 0.72, lz);
+      const upper = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.14, 0.11, 0.56, 10)), coatMat);
+      upper.position.y = -0.26;
+      upper.castShadow = true;
+      const hoof = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.11, 0.125, 0.18, 10)), hoofMat);
+      hoof.position.y = -0.62;
+      lg.add(upper, hoof);
+      return lg;
+    };
+    const legFL = makeLeg(-0.36, 0.68);
+    const legFR = makeLeg(0.36, 0.68);
+    const legBL = makeLeg(-0.36, -0.68);
+    const legBR = makeLeg(0.36, -0.68);
+
+    modelGroup.add(torso, udder, collar, cowBell, headGroup, tailGroup, legFL, legFR, legBL, legBR);
+
+    // Gentle warm golden sheen motes when brushed.
+    const sheenMotes: THREE.Mesh[] = [];
+    const moteGeo = this.track(new THREE.OctahedronGeometry(0.075, 0));
+    const moteMat = this.track(
+      new THREE.MeshBasicMaterial({ color: 0xffe48f, transparent: true, opacity: 0.85 }),
+    );
+    for (let m = 0; m < 6; m++) {
+      const mote = new THREE.Mesh(moteGeo, moteMat);
+      mote.visible = false;
+      root.add(mote);
+      sheenMotes.push(mote);
+    }
+
+    // Billboard nameplate + hunger bar above the cow.
     const barGroup = new THREE.Group();
-    barGroup.position.set(0, 2.55, 0);
-    const barBgGeo = this.track(new THREE.BoxGeometry(1.78, 0.28, 0.08));
-    const barBgMat = this.track(new THREE.MeshBasicMaterial({ color: 0x1c2529 }));
-    const barBg = new THREE.Mesh(barBgGeo, barBgMat);
-    const barFillGeo = this.track(new THREE.BoxGeometry(1.7, 0.2, 0.1));
-    const barFillMat = this.track(new THREE.MeshBasicMaterial({ color: 0x52c263 }));
-    const barFill = new THREE.Mesh(barFillGeo, barFillMat);
-    barFill.position.set(0, 0, 0.02);
+    barGroup.position.set(0, 2.32, 0);
+    const barBg = new THREE.Mesh(
+      this.track(new THREE.PlaneGeometry(1.76, 0.22)),
+      this.track(new THREE.MeshBasicMaterial({ color: 0x162228, transparent: true, opacity: 0.82 })),
+    );
+    const barFillMat = this.track(new THREE.MeshBasicMaterial({ color: 0x4db862 }));
+    const barFill = new THREE.Mesh(this.track(new THREE.PlaneGeometry(1.68, 0.14)), barFillMat);
+    barFill.position.z = 0.01;
     barGroup.add(barBg, barFill);
 
-    const badgeGeo = this.track(new THREE.OctahedronGeometry(0.38));
-    const badgeMat = this.track(new THREE.MeshBasicMaterial({ color: 0xffd642 }));
-    const chaseBadge = new THREE.Mesh(badgeGeo, badgeMat);
-    chaseBadge.position.set(0, 3.15, 0);
+    const chaseBadge = new THREE.Mesh(
+      this.track(new THREE.OctahedronGeometry(0.2, 0)),
+      this.track(new THREE.MeshBasicMaterial({ color: 0xf4c752 })),
+    );
+    chaseBadge.position.set(0, 0.92, 0);
     chaseBadge.visible = false;
+    barGroup.add(chaseBadge);
 
-    const nameSprite = this.makeTextSprite(def.name, "#142028", "#e8f6ff", 256, 96);
-    nameSprite.position.set(0, 3.55, 0);
-    nameSprite.scale.set(1.8, 0.65, 1);
+    const badgeCanvas = document.createElement("canvas");
+    badgeCanvas.width = 440;
+    badgeCanvas.height = 112;
+    drawBadgeCanvas(badgeCanvas, `Cow ${slotIndex + 1}`, "Friend 0% · $0", "rgba(19,31,36,0.84)", "#f6d98a", "#fff");
+    const badgeTex = this.track(new THREE.CanvasTexture(badgeCanvas));
+    badgeTex.colorSpace = THREE.SRGBColorSpace;
+    const spriteMat = this.track(new THREE.SpriteMaterial({ map: badgeTex, transparent: true }));
+    const nameSprite = new THREE.Sprite(spriteMat);
+    nameSprite.position.set(0, 0.44, 0);
+    nameSprite.scale.set(2.35, 0.6, 1);
+    barGroup.add(nameSprite);
 
-    root.add(body, patchA, patchB, head, snout, hornL, hornR, barGroup, chaseBadge, nameSprite);
-    return { root, barGroup, barFill, barFillMat, chaseBadge, nameSprite };
+    root.add(barGroup);
+
+    const shadow = createContactShadowMesh(this.shadowGeo, this.shadowMat, 0.9, 0.9);
+    return {
+      root,
+      modelGroup,
+      coatMat,
+      coatTexture: null,
+      assignedCowId: "",
+      headGroup,
+      tailGroup,
+      legFL,
+      legFR,
+      legBL,
+      legBR,
+      shadow,
+      sheenMotes,
+      barGroup,
+      barFill,
+      barFillMat,
+      chaseBadge,
+      badgeCanvas,
+      badgeTex,
+      nameSprite,
+      lastBadgeKey: "",
+    };
   }
 
   private buildGullRig(): GullRig {
     const root = new THREE.Group();
-    const body = this.box(0.46, 0.34, 0.88, 0xf7f9fb, false);
-    const beak = this.box(0.18, 0.14, 0.34, 0xf0ad2e, false);
-    beak.position.set(0, -0.02, 0.56);
-    const wingGeo = this.track(new THREE.BoxGeometry(0.95, 0.08, 0.42));
-    const wingMat = this.track(new THREE.MeshLambertMaterial({ color: 0xd5dfe6 }));
-    const leftWing = new THREE.Mesh(wingGeo, wingMat);
-    leftWing.position.set(-0.62, 0.06, 0);
-    const rightWing = new THREE.Mesh(wingGeo, wingMat);
-    rightWing.position.set(0.62, 0.06, 0);
-    const carriedGeo = this.track(new THREE.BoxGeometry(0.36, 0.24, 0.36));
-    const carriedMat = this.track(new THREE.MeshLambertMaterial({ color: 0x2a8f5c }));
-    const carried = new THREE.Mesh(carriedGeo, carriedMat);
-    carried.position.set(0, -0.32, 0.1);
-    carried.visible = false;
-    root.add(body, beak, leftWing, rightWing, carried);
+    const whiteMat = this.track(new THREE.MeshStandardMaterial({ color: 0xf8fafb, roughness: 0.55 }));
+    const greyMat = this.track(new THREE.MeshStandardMaterial({ color: 0xbcc7cf, roughness: 0.62 }));
+    const tipMat = this.track(new THREE.MeshStandardMaterial({ color: 0x262d33, roughness: 0.7 }));
+    const beakMat = this.track(new THREE.MeshStandardMaterial({ color: 0xe8a82e, roughness: 0.45 }));
 
-    const shadowGeo = this.track(new THREE.CircleGeometry(0.65, 16));
-    shadowGeo.rotateX(-Math.PI * 0.5);
-    const shadowMat = this.track(new THREE.MeshBasicMaterial({ color: 0x1a262c, transparent: true, opacity: 0.35 }));
-    const shadow = new THREE.Mesh(shadowGeo, shadowMat);
+    const body = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.24, 12, 10)), whiteMat);
+    body.scale.set(0.85, 0.72, 2.0);
+    const head = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.15, 10, 8)), whiteMat);
+    head.position.set(0, 0.08, 0.42);
+    const beak = new THREE.Mesh(this.track(new THREE.ConeGeometry(0.055, 0.24, 6)), beakMat);
+    beak.rotation.x = Math.PI * 0.5;
+    beak.position.set(0, 0.06, 0.62);
+
+    const makeWing = (side: -1 | 1): THREE.Group => {
+      const wg = new THREE.Group();
+      const inner = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.75, 0.05, 0.34)), greyMat);
+      inner.position.set(side * 0.38, 0.03, 0);
+      const tip = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.45, 0.04, 0.24)), tipMat);
+      tip.position.set(side * 0.92, 0.02, -0.04);
+      wg.add(inner, tip);
+      return wg;
+    };
+    const leftWing = makeWing(-1);
+    const rightWing = makeWing(1);
+
+    const carriedMat = this.track(new THREE.MeshStandardMaterial({ color: 0x2a8f5c, roughness: 0.55 }));
+    const carried = new THREE.Mesh(this.track(new THREE.DodecahedronGeometry(0.2, 0)), carriedMat);
+    carried.position.set(0, -0.28, 0.12);
+    carried.visible = false;
+
+    root.add(body, head, beak, leftWing, rightWing, carried);
+    const shadow = createContactShadowMesh(this.shadowGeo, this.shadowMat, 0.9, 0.9);
     return { root, leftWing, rightWing, shadow, carried, carriedMat };
   }
 
@@ -565,40 +1339,71 @@ export class Stage {
     const def = RIVALS[kind];
     const root = new THREE.Group();
 
-    const legs = this.box(0.68, 0.46, 0.48, 0x383635, false);
-    legs.position.y = 0.24;
-    const torso = this.box(0.9, 0.96, 0.64, def.coatColor, false);
-    torso.position.y = 0.84;
-    const head = this.box(0.54, 0.52, 0.54, 0xe8c29a, false);
-    head.position.y = 1.56;
-    const hatBrim = this.box(1.18, 0.1, 1.18, def.hatColor, false);
-    hatBrim.position.y = 1.84;
-    const hatCrown = this.box(0.64, 0.32, 0.64, def.hatColor, false);
+    const denimMat = this.track(new THREE.MeshStandardMaterial({ color: 0x2e3b48, roughness: 0.88 }));
+    const coatMat = this.track(new THREE.MeshStandardMaterial({ color: def.coatColor, roughness: 0.82 }));
+    const skinMat = this.track(new THREE.MeshStandardMaterial({ color: 0xe3b88e, roughness: 0.72 }));
+    const hatMat = this.track(new THREE.MeshStandardMaterial({ color: def.hatColor, roughness: 0.85 }));
+    const woodMat = this.track(new THREE.MeshStandardMaterial({ color: 0x6b4222, roughness: 0.45 }));
+    const steelMat = this.track(new THREE.MeshStandardMaterial({ color: 0x353b42, metalness: 0.82, roughness: 0.28 }));
+    const bootMat = this.track(new THREE.MeshStandardMaterial({ color: 0x2c221b, roughness: 0.78 }));
+
+    const makeLeg = (lx: number): THREE.Group => {
+      const lg = new THREE.Group();
+      lg.position.set(lx, 0.65, 0);
+      const thigh = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.14, 0.12, 0.52, 10)), denimMat);
+      thigh.position.y = -0.24;
+      thigh.castShadow = true;
+      const boot = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.24, 0.18, 0.36)), bootMat);
+      boot.position.set(0, -0.56, 0.05);
+      lg.add(thigh, boot);
+      return lg;
+    };
+    const legL = makeLeg(-0.2);
+    const legR = makeLeg(0.2);
+
+    const torso = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.36, 0.42, 0.88, 12)), coatMat);
+    torso.position.y = 1.04;
+    torso.castShadow = true;
+
+    const head = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.27, 12, 10)), skinMat);
+    head.position.y = 1.66;
+    head.castShadow = true;
+
+    const hatBrim = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.56, 0.58, 0.06, 16)), hatMat);
+    hatBrim.position.y = 1.88;
+    hatBrim.castShadow = true;
+    const hatCrown = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.28, 0.34, 0.28, 14)), hatMat);
     hatCrown.position.y = 2.04;
 
-    const stock = this.box(0.18, 0.22, 0.64, 0x6e4729, false);
-    stock.position.set(0.52, 0.98, 0.38);
-    const barrelL = this.box(0.09, 0.1, 1.15, 0x2c3035, false);
-    barrelL.position.set(0.47, 1.04, 1.02);
-    const barrelR = this.box(0.09, 0.1, 1.15, 0x2c3035, false);
-    barrelR.position.set(0.57, 1.04, 1.02);
+    // Walnut-stock & blued-steel double-barrel shotgun.
+    const stock = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.12, 0.18, 0.58)), woodMat);
+    stock.position.set(0.42, 1.06, 0.34);
+    const barrelGeo = this.track(new THREE.CylinderGeometry(0.036, 0.038, 1.12, 8));
+    barrelGeo.rotateX(Math.PI * 0.5);
+    const barrelL = new THREE.Mesh(barrelGeo, steelMat);
+    barrelL.position.set(0.38, 1.1, 0.96);
+    const barrelR = new THREE.Mesh(barrelGeo, steelMat);
+    barrelR.position.set(0.46, 1.1, 0.96);
 
-    const carryGeo = this.track(new THREE.BoxGeometry(0.48, 0.36, 0.48));
-    const carryMat = this.track(new THREE.MeshLambertMaterial({ color: 0x2a8f5c }));
-    const carryMesh = new THREE.Mesh(carryGeo, carryMat);
-    carryMesh.position.set(0, 1.05, -0.52);
+    const carryMat = this.track(new THREE.MeshStandardMaterial({ color: 0x2a8f5c, roughness: 0.6 }));
+    const carryMesh = new THREE.Mesh(this.track(new THREE.DodecahedronGeometry(0.28, 0)), carryMat);
+    carryMesh.position.set(0, 1.12, -0.46);
     carryMesh.visible = false;
 
-    const warnBadge = this.box(0.28, 0.62, 0.28, 0xff2b2b, false);
-    warnBadge.position.set(0, 2.55, 0);
+    const warnBadge = new THREE.Mesh(
+      this.track(new THREE.OctahedronGeometry(0.22, 0)),
+      this.track(new THREE.MeshBasicMaterial({ color: 0xd94136 })),
+    );
+    warnBadge.position.set(0, 2.52, 0);
     warnBadge.visible = false;
 
-    root.add(legs, torso, head, hatBrim, hatCrown, stock, barrelL, barrelR, carryMesh, warnBadge);
+    root.add(legL, legR, torso, head, hatBrim, hatCrown, stock, barrelL, barrelR, carryMesh, warnBadge);
 
+    // Smooth non-flashing ground telegraph cone.
     const coneGroup = new THREE.Group();
     const wedgeShape = new THREE.Shape();
     wedgeShape.moveTo(0, 0);
-    const segs = 12;
+    const segs = 16;
     for (let i = 0; i <= segs; i++) {
       const a = -def.coneHalfAngle + (i / segs) * def.coneHalfAngle * 2;
       wedgeShape.lineTo(Math.sin(a) * def.blastRange, Math.cos(a) * def.blastRange);
@@ -606,20 +1411,23 @@ export class Stage {
     wedgeShape.closePath();
     const coneGeo = this.track(new THREE.ShapeGeometry(wedgeShape));
     coneGeo.rotateX(Math.PI * 0.5);
-    const coneMat = this.track(new THREE.MeshBasicMaterial({ color: 0xff8d24, transparent: true, opacity: 0.42, side: THREE.DoubleSide }));
+    const coneMat = this.track(
+      new THREE.MeshBasicMaterial({ color: 0xe08a2e, transparent: true, opacity: 0.38, side: THREE.DoubleSide }),
+    );
     const coneMesh = new THREE.Mesh(coneGeo, coneMat);
     coneGroup.add(coneMesh);
     coneGroup.visible = false;
 
+    // Soft warm-smoke shotgun blast puffs (toned down — no blinding flash!).
     const blastGroup = new THREE.Group();
-    const puffGeo = this.track(new THREE.BoxGeometry(0.6, 0.45, 0.6));
-    const puffMatA = this.track(new THREE.MeshBasicMaterial({ color: 0xffe46b }));
-    const puffMatB = this.track(new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    const puffGeo = this.track(new THREE.SphereGeometry(0.38, 10, 8));
+    const puffMatWarm = this.track(new THREE.MeshBasicMaterial({ color: 0xe6c88a, transparent: true, opacity: 0.65 }));
+    const puffMatSmoke = this.track(new THREE.MeshBasicMaterial({ color: 0xdedbd4, transparent: true, opacity: 0.55 }));
     for (const [px, pz, mat] of [
-      [0, 1.8, puffMatA],
-      [-0.65, 3.2, puffMatB],
-      [0.65, 3.2, puffMatB],
-      [0, 4.6, puffMatA],
+      [0, 1.7, puffMatWarm],
+      [-0.55, 2.9, puffMatSmoke],
+      [0.55, 2.9, puffMatSmoke],
+      [0, 4.1, puffMatSmoke],
     ] as const) {
       const puff = new THREE.Mesh(puffGeo, mat);
       puff.position.set(px, 0, pz);
@@ -627,16 +1435,30 @@ export class Stage {
     }
     blastGroup.visible = false;
 
-    const aimSprite = this.makeTextSprite("SHOTGUN!", "#5a1010", "#ffe08a", 256, 96);
-    aimSprite.position.set(0, 3.1, 0);
-    aimSprite.scale.set(2.2, 0.8, 1);
+    const aimCanvas = document.createElement("canvas");
+    aimCanvas.width = 280;
+    aimCanvas.height = 88;
+    drawBadgeCanvas(aimCanvas, "SHOTGUN", "Step Clear", "rgba(92,24,22,0.88)", "#f0b47a", "#fff4e0", "#f5d47a");
+    const aimTex = this.track(new THREE.CanvasTexture(aimCanvas));
+    aimTex.colorSpace = THREE.SRGBColorSpace;
+    const aimSprite = new THREE.Sprite(this.track(new THREE.SpriteMaterial({ map: aimTex, transparent: true })));
+    aimSprite.scale.set(2.0, 0.64, 1);
     aimSprite.visible = false;
-    this.scene.add(aimSprite);
 
-    return { root, carryMesh, carryMat, warnBadge, coneGroup, coneMesh, coneMat, blastGroup, aimSprite };
+    const shadow = createContactShadowMesh(this.shadowGeo, this.shadowMat, 0.72, 0.72);
+    return { root, legL, legR, carryMesh, carryMat, warnBadge, coneGroup, coneMesh, coneMat, blastGroup, aimSprite, shadow };
   }
 }
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
+}
+
+function hashString(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h % 997) + 1;
 }

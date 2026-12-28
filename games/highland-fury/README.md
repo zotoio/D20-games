@@ -116,3 +116,22 @@ pnpm --filter highland-fury build && pnpm --filter highland-fury start # product
 | Close-up Highland Cow | Brushing Micro-Detail & Lineage | 0.18x Slow-Mo Rage Impact | Mower & Meadow Action | Sandy Beach & Rolling Surf | Golden Bell Ceremony |
 | --- | --- | --- | --- | --- | --- |
 | ![Highland cow close-up](artifacts/qa/highland-cow-closeup.png) | ![Brushing and lineage UI](artifacts/qa/brushing-lineage-ui.png) | ![Rage Charge slow-mo impact](artifacts/qa/rage-impact-slowmo.png) | ![Mower and meadow action](artifacts/qa/mower-meadow-action.png) | ![Coastal beach and rolling surf](artifacts/qa/coastal-beach-surf.png) | ![Seaside Fair Golden Bell Award Ceremony](artifacts/qa/golden-bell-ceremony.png) |
+
+## Gameplay Intro Video (1080p 60 fps — Live Three.js Capture)
+
+<video src="public/media/intro.mp4" poster="public/media/intro-poster.png" controls muted playsinline width="960"></video>
+
+- **Video:** [public/media/intro.mp4](public/media/intro.mp4) (`1920×1080`, locked `60 fps`, H.264 + AAC `48 kHz` stereo, 20.0s, captured live from `http://127.0.0.1:5211/play/` on `zoto`'s RTX 4090 with burned-in story subtitles, expressive Highland cow moos, tactile foley, and D Mixolydian coastal-folk music — zero spoken voiceover, zero Stable Audio 3).
+- **Poster:** [public/media/intro-poster.png](public/media/intro-poster.png)
+
+## Local RTX 4090 Asset Pipeline & Model Versions
+
+| Stage | Model / Tool | Exact Version / Revision |
+| --- | --- | --- |
+| Cloud Coding Agent | `gemini-4-neon` | `reasoning_effort: high` |
+| Concept Art Base Checkpoint | ComfyUI `Tongyi-MAI/Z-Image-Turbo` | `z_image_turbo_bf16.safetensors` + `qwen_3_4b.safetensors` + `ae.safetensors` |
+| Chained Safetensors LoRA 1 | `wcde/Z-Image-Turbo-DeJPEG-Lora` | `dejpeg_detailed.safetensors` (`a963b554171a35895660af26fe9e931994fb9587`, strength `0.45`) |
+| Chained Safetensors LoRA 2 | `artificialguybr/ClayAnimation-Redmond-ZIMAGE` | `[ZImage.Turbo]ClayAnimation_Redmond.safetensors` (`003081e35b180c24eb6f6cb525138c558de68a3f`, strength `0.50`) |
+| 3D Mesh + Baked 2K PBR | `microsoft/TRELLIS.2-4B` | PyTorch `2.6.0+cu124` (CUDA RTX 4090), `briaai/RMBG-2.0`, `facebook/dinov3-vitl16-pretrain-lvd1689m` |
+| 3D Cleanup & Fringe Pivot | Blender LTS | `5.2.1 LTS` (`--background`; `highland-cow.glb` `20,797` tris spotless + `Cow_Fringe_Brushable`) |
+| Expressive Moos & Adaptive Audio | Pure Python/NumPy formant synthesis + `@demos/audio` / Tone.js | `moo_happy.ogg`, `moo_grumpy.ogg`, `moo_charge.ogg`, `moo_calf.ogg` + D Mixolydian coastal-folk bed (no Stable Audio 3, no human TTS voiceover) |

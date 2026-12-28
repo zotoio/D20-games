@@ -1,6 +1,24 @@
 {
   "version": 1,
-  "models": {},
-  "textures": {},
-  "voices": {}
+  "models": {
+    "highlandCow": "../assets/models/highland-cow.glb",
+    "farmer": "../assets/models/farmer.glb",
+    "roboMower": "../assets/models/robo-mower.glb",
+    "seagull": "../assets/models/seagull.glb",
+    "coastalHut": "../assets/models/coastal-hut.glb",
+    "farmerBrush": "../assets/models/farmer-brush.glb"
+  },
+  "textures": {
+    "woolFeltAlbedo": "../assets/textures/wool-felt-ginger_albedo.png",
+    "woolFeltBump": "../assets/textures/wool-felt-ginger_normal.png",
+    "driftwoodAlbedo": "../assets/textures/weathered-driftwood_albedo.png",
+    "galvanizedTinAlbedo": "../assets/textures/galvanized-tin_albedo.png"
+  },
+  "moos": {
+    "happy": "../assets/audio/moos/moo_happy.ogg",
+    "grumpy": "../assets/audio/moos/moo_grumpy.ogg",
+    "charge": "../assets/audio/moos/moo_charge.ogg",
+    "calf": "../assets/audio/moos/moo_calf.ogg"
+  },
+  "introVideo": "../media/intro.mp4"
 }

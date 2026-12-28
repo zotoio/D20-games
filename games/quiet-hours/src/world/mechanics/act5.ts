@@ -78,11 +78,11 @@ export function createBorrowedHours(_rng: SeededRng, initialState: NarrativeStat
       if (input.digitPressed === 1) answerBeat(0, emitFoley);
       if (input.digitPressed === 2) answerBeat(1, emitFoley);
       if (input.clicked) {
-        if (Math.hypot(input.clickX - 0.5, input.clickY - 0.48) < 0.14) {
+        if (Math.hypot(input.clickX - 0.5, input.clickY - 0.48) < 0.17) {
           triggerRewind(emitFoley);
-        } else if (input.clickX < 0.45) {
+        } else if (input.clickX < 0.5) {
           answerBeat(0, emitFoley);
-        } else if (input.clickX > 0.55) {
+        } else {
           answerBeat(1, emitFoley);
         }
       }
@@ -166,6 +166,8 @@ export function createBorrowedHours(_rng: SeededRng, initialState: NarrativeStat
         liveDialogue,
         primitives,
         bloomFocus: [0.5, 0.48],
+        targetHint: [0.5, 0.48],
+        interactionKind: "hold",
         audioHints: {
           rewindCount: localRewinds,
         },
@@ -225,7 +227,14 @@ export function createLocalGravityGarden(_rng: SeededRng, state: NarrativeState)
       if (input.clicked) {
         const dx = input.clickX - 0.5;
         const dy = input.clickY - 0.5;
-        launchBody(Math.hypot(dx, dy), Math.atan2(dy, dx), emitFoley);
+        const rawR = Math.hypot(dx, dy);
+        // Gentle snap-to-orbit rings (0.17, 0.245, 0.32) so building constellations feels calm and poetic
+        const rings = [0.17, 0.245, 0.32];
+        let bestR = rawR;
+        if (rawR >= 0.13) {
+          bestR = rings.reduce((best, ring) => (Math.abs(ring - rawR) < Math.abs(best - rawR) ? ring : best), rings[0]!);
+        }
+        launchBody(bestR, Math.atan2(dy, dx), emitFoley);
       }
       if (input.primaryPressed) {
         const stableCount = bodies.filter((b) => !b.spiraling).length;
@@ -305,6 +314,8 @@ export function createLocalGravityGarden(_rng: SeededRng, state: NarrativeState)
         liveDialogue: SCENE_NARRATIVE.local_gravity_garden.dialogue,
         primitives,
         bloomFocus: [0.5, 0.5],
+        targetHint: [0.5 + 0.17 + (stable.length % 3) * 0.075, 0.5],
+        interactionKind: "tap",
         audioHints: {
           orbits: bodies.map((b) => ({
             kind: b.kind,

@@ -1,15 +1,16 @@
 # Beach Cows — Game Brief
 
-- **Player promise**: First-person Seaside Fair scramble — feed three defensive cows with tide-washed seaweed and dry-sand hay/grass, dodge rival farmers' telegraphed non-graphic shotgun blasts, then lead the herd out the marked gate for the Golden Bell.
-- **Novelty path**: Variant — grounded, playful coastal cow-feeding contest with a short playable farmyard intro, autonomous seagull-chasing cows, and rival beach farmers turning a cosy feeding loop into a lively push-and-pull race to the Golden Bell.
-- **Core loop contract**: Play through a farmyard → path → beach intro (~60–90s), then on the beach collect tide-risk seaweed and safe hay/grass to feed three cows (8 feeds total, each cow ≥2) while beating rival score; when goals are met, escort cows through the north gate before high tide. Feeding and gull-chases award points; starving cows, shotgun knockouts, or missing the tide deadline lose with an explained end card and instant retry (`R`).
+- **Player promise**: Pitch-ready photo-gloss first-person Seaside Fair scramble — feed and **brush** your cows so they become friendlier, visibly glossier, and far more valuable, grow a **multi-generation cow family lineage**, dodge rival farmers' telegraphed non-graphic shotgun blasts, and lead the herd out the marked gate for the Golden Bell.
+- **Novelty path**: Variant — grounded, sunny coastal cow-feeding, grooming, and pedigree-breeding arcade game with a short playable red-barn farmyard intro, autonomous seagull-chasing cows, gleaming PBR cow coats, and rival beach farmers turning a cozy grooming/feeding loop into a lively push-and-pull race to the Golden Bell.
+- **Core loop contract**: Play through a farmyard → path → beach intro (~60–90s), then on the beach collect tide-risk seaweed and safe hay/grass to feed cows (8 feeds total, each founder cow ≥2), brush cows (`F` / Left-Click) to raise Friendship (`0–100%`), Coat Gloss (`0–100%`), and Fair Gold Value (`$`), welcome Gen N+1 calves that inherit traits and blended coats across rounds (viewable in the `L` Family Tree), and beat rival score; when goals are met, escort the herd through the lantern-lit north gate before high tide.
 - **Level / encounter plan**:
-  - Camera: **First person** with mouse look (pointer lock preferred; click-drag / edge-turn fallback), WASD relative to facing, crosshair, FP hands with carried food, billboarded cow hunger bars + name tags, ground shotgun cones + floating SHOTGUN markers, and a glowing exit gate banner.
-  - Intro: Farm breakfast feed → seagull raid through open gate → coastal path dash + seaweed → rival announcement on the beach.
-  - Beach: Persistent objectives panel + Seaside Fair sign; truck + open gate when goals met; Golden Bell ending vignette (cow chases a sneaky seagull).
+  - Camera: **First person** with mouse look (pointer lock preferred; click-drag / edge-turn fallback), WASD relative to facing, crosshair, spring-damped FP hands carrying food (left) and a lacquered wooden grooming brush (right), billboarded cow friendship/value badges + level hunger bars, calm amber-to-crimson ground shotgun cones, and a steady warm-lantern exit gate arch.
+  - Intro: Red-barn farmyard breakfast feed & brush → seagull raid through open gate → coastal path dash + seaweed → rival announcement on the beach.
+  - Beach: Persistent objectives panel + live Herd Friendship & Value strip + Seaside Fair timber archway sign; glossy painted cattle truck + open gate when goals met; sculpted brass Golden Bell ending vignette.
 - **Art & audio direction**:
-  - Stage 2 (current): Flat grey-box Three.js geometry with clean semantic colours and real-metre proportions; adaptive soundtrack via `@demos/audio` + Tone.js for both intro and contest.
-  - Stages 5–8 (deferred until after playtest): Lighting & reflections, detailed 3D models/beach art, VFX polish, and `zoto`-rendered MP4 intro video.
+  - Pitch Photo-Gloss PBR build: `ACESFilmicToneMapping`, soft shadows (`PCFSoftShadowMap`), golden-hour coastal sky dome with baked `PMREM` reflections, reflective animated cerulean ocean water, glossy wet shoreline sand, seamless sculpted cows and calves whose `MeshPhysicalMaterial` `clearcoat`/`roughness` dynamically gleams as you brush them, clapboard red barn, post-and-rail fences, sculpted gulls and rivals, and an adaptive Tone.js soundtrack (`@demos/audio`) with musical brushing and calf-birth cues.
+  - Visual comfort: toned-down, non-strobing warning cones, steady warm gate lanterns, and soft warm-smoke blasts.
 - **Non-goals / Avoid list**:
   - No realistic violence or graphic imagery — rival shotguns are strictly stylized, cartoonish, non-graphic knockback puffs with generous warning telegraphs.
-  - No detailed textures, lighting polish, or paid/slow AI asset jobs before Stage 3 fun check sign-off.
+  - No harsh bright flashes or strobing overlays.
+  - No `zoto` video/asset pipeline or external network assets in this branch (kept 100% self-contained procedural PBR + Web Audio for instant browser play).

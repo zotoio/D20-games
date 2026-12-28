@@ -5,6 +5,8 @@ import { dot, v3, type V3 } from "./vec.ts";
 
 /** A plant, rock or ruin standing on the ground. */
 export interface Growth {
+  /** Stable id within this planet: cell, scatter row and slot. */
+  id: string;
   /** Index into the biome's scatter list. */
   def: number;
   dir: V3;
@@ -13,6 +15,8 @@ export interface Growth {
   turn: number;
   /** The way it stands. */
   up: V3;
+  /** True when this instance can be gathered with the cutter beam. */
+  edible: boolean;
 }
 
 export const CELL_SIZE = 180;
@@ -54,7 +58,17 @@ export function growCell(p: Planet, c: CellRef, far: boolean, density: number): 
       const up = p.normal(d, 2.5);
       if (1 - dot(up, d) > (s.slope ?? 1) * 0.5) continue;
       const pick = r(3);
-      out.push({ def, dir: { ...d }, h, scale: s.scale[0] + (s.scale[1] - s.scale[0]) * pick * pick, turn: r(4) * Math.PI * 2, up: s.lean ? up : { ...d } });
+      const edible = !!s.forage && r(5) < s.forage.chance;
+      out.push({
+        id: `${far ? "f" : "n"}${c.face}/${c.i}/${c.j}/${def}/${k}`,
+        def,
+        dir: { ...d },
+        h,
+        scale: s.scale[0] + (s.scale[1] - s.scale[0]) * pick * pick,
+        turn: r(4) * Math.PI * 2,
+        up: s.lean ? up : { ...d },
+        edible,
+      });
     }
   });
   return out;

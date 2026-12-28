@@ -77,6 +77,7 @@ export class Glass {
     } else {
       this.echoes();
       this.vein();
+      this.plant();
       this.crosshair();
     }
   }
@@ -351,6 +352,20 @@ export class Glass {
     if (progress > 0) this.path(css(c.color), (g) => g.arc(s.x, s.y, r, -Math.PI / 2, -Math.PI / 2 + Math.min(1, progress) * Math.PI * 2), 3.5);
     this.text(c.name, s.x + r * 0.75 + 10, s.y - r * 0.7, TEXT, { weight: 600, size: 15 });
     this.text(`${target.left} of ${target.units}`, s.x + r * 0.75 + 10, s.y - r * 0.7 + 17, css(c.color), { mono: true, size: 11 });
+  }
+
+  private plant(): void {
+    const { target, progress } = this.game.sys.forage;
+    if (!target) return;
+    const s = this.at(target.pos);
+    if (!s.seen) return;
+    const item = target.forage.drops[0]!.item;
+    const c = COMMODITIES[item];
+    const r = clamp((0.7 / Math.max(1, s.far)) * this.h * 0.62, 14, 90);
+    this.path(css(c.color, 0.45), (g) => g.arc(s.x, s.y, r, 0, Math.PI * 2));
+    if (progress > 0) this.path(css(c.color), (g) => g.arc(s.x, s.y, r, -Math.PI / 2, -Math.PI / 2 + Math.min(1, progress) * Math.PI * 2), 3.5);
+    this.text("Forage", s.x + r * 0.75 + 10, s.y - r * 0.7, TEXT, { weight: 600, size: 15 });
+    this.text(c.name, s.x + r * 0.75 + 10, s.y - r * 0.7 + 17, css(c.color), { mono: true, size: 11 });
   }
 
   // ---- On foot -------------------------------------------------------------

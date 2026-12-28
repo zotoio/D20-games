@@ -36,6 +36,7 @@ export class WorldView {
   private mapped = -1;
   private spent: ReadonlySet<string> = new Set();
   private spentAt = -1;
+  private forageAt = -1;
   private detail = "";
   /** True once the ground under the player is as fine as it is going to get. */
   settled = false;
@@ -84,6 +85,7 @@ export class WorldView {
     this.weather = new Weather(planet ? biome : null, q.particles);
     scene.add(this.weather.points);
     this.mapped = -1;
+    this.forageAt = -1;
     this.stage.enter(this.game);
   }
 
@@ -115,6 +117,11 @@ export class WorldView {
     if (this.terrain && place.planet) {
       this.terrain.update(cam, ms);
       const altitude = cam.length() - place.planet.radius;
+      if (this.forageAt !== sys.forage.version) {
+        this.forageAt = sys.forage.version;
+        this.growths!.gone = sys.forage.depleted();
+        this.growths!.invalidate();
+      }
       const grown = this.growths!.update(cam, altitude, ms * 0.6);
       this.fauna?.update(dt, state.played, cam, sys.fauna.active);
       this.settled = this.terrain.settled && grown;

@@ -54,7 +54,11 @@ export class Mining implements System {
     const parked = crew.mode === "seat" && ship.mode === "mining" && ship.landed;
     if (hand || rover) {
       const { pos, dir } = this.game.eye();
-      this.cut(dt, controls.fire, pos, dir, rover ? 12 : HAND_REACH, rover ? 0.12 : 0.05, cutterPower(state) * (rover ? 2.2 : 1), rover ? "rover" : "hand");
+      const reach = rover ? 12 : HAND_REACH;
+      if (hand && sys.forage.cut(dt, controls.fire, pos, dir, reach)) {
+        this.target = null;
+        this.progress = 0;
+      } else this.cut(dt, controls.fire, pos, dir, reach, rover ? 0.12 : 0.05, cutterPower(state) * (rover ? 2.2 : 1), rover ? "rover" : "hand");
     } else if (guns || parked) {
       const st = shipStats(state);
       this.cut(dt, controls.fire, ship.pos, ship.forward, ship.def.mining.range, parked ? 0.8 : 0.2, st.laser * 1.7, "ship");

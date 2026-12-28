@@ -15,8 +15,8 @@ export const jungle: BiomeDef = {
   sound: { bed: "life", root: 3, dark: 0.2 },
   scatter: [
     { kind: "canopy", count: 14, scale: [0.8, 1.75], color: 0x24583d, glow: 0x36e4b8, far: true, solid: 0.55, slope: 0.5 },
-    { kind: "fern", count: 96, scale: [0.6, 1.75], color: 0x266b46, slope: 0.6 },
-    { kind: "spore", count: 28, scale: [0.4, 1.9], color: 0x7c345e, glow: 0xf45ea8, solid: 0.25 },
+    { kind: "fern", count: 96, scale: [0.6, 1.75], color: 0x266b46, slope: 0.6, forage: { chance: 0.22, drops: [{ item: "food", units: 1 }], gather: 1.15, regrow: 70 } },
+    { kind: "spore", count: 28, scale: [0.4, 1.9], color: 0x7c345e, glow: 0xf45ea8, solid: 0.25, forage: { chance: 0.28, drops: [{ item: "organics", units: 1 }], gather: 1.35, regrow: 85 } },
     { kind: "rock", count: 9, scale: [0.4, 1.7], color: 0x37423c, lean: true },
   ],
   fauna: [

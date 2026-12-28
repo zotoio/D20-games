@@ -30,6 +30,8 @@ export interface Animal {
   cool: number;
   /** Counts down between graze pauses while wandering. */
   graze: number;
+  /** Patrol-clock seconds. Pauses while grazing so the ellipse does not jump when feeding ends. */
+  motion: number;
   deadFor: number;
   speed: number;
   seeded: boolean;
@@ -111,6 +113,7 @@ export class FaunaSystem implements System {
           timer: 0,
           cool: 0,
           graze: this.rng.range(2, HUNT_RULES.grazeEvery),
+          motion: 0,
           deadFor: 0,
           speed: 0,
           seeded: false,
@@ -150,7 +153,7 @@ export class FaunaSystem implements System {
   /** Resume the patrol ellipse from where the animal is now. */
   private resume(c: Animal): void {
     const planet = this.game.place.planet!;
-    const ang = c.phase + this.time * c.omega;
+    const ang = c.phase + c.motion * c.omega;
     this.basis(c, c.pos);
     c.anchor
       .copy(c.pos)
@@ -199,6 +202,7 @@ export class FaunaSystem implements System {
           c.timer = 0;
           c.cool = 0;
           c.graze = this.rng.range(2, HUNT_RULES.grazeEvery);
+          c.motion = 0;
           this.placeNear(c, focus, i, true);
         } else {
           dir.copy(c.pos).normalize();
@@ -226,27 +230,20 @@ export class FaunaSystem implements System {
 
       if (c.mood === "patrol") {
         const grazing = !flyer && c.hunt.graze > 0 && c.timer > 0;
-        if (grazing) {
-          // Hold still while feeding so the idle pace reads as grazing, not a continuous march.
-          dir.copy(c.pos).normalize();
-          fwd.copy(c.east);
-          frame(fwd, dir, c.quat);
-          c.speed = 0;
-        } else {
-          const ang = c.phase + this.time * c.omega;
-          dir
-            .copy(c.anchor)
-            .multiplyScalar(planet.radius)
-            .addScaledVector(c.east, Math.cos(ang) * c.rx)
-            .addScaledVector(c.north, Math.sin(ang) * c.rz)
-            .normalize();
-          const bob = flyer ? Math.sin(this.time * 1.4 + c.phase) * 0.85 : 0;
-          c.pos.copy(dir).multiplyScalar(planet.radius + this.ground(dir) + c.alt + bob);
-          fwd.copy(c.east).multiplyScalar(-Math.sin(ang) * c.rx * c.omega).addScaledVector(c.north, Math.cos(ang) * c.rz * c.omega);
-          fwd.addScaledVector(dir, -fwd.dot(dir)).normalize();
-          frame(fwd, dir, c.quat);
-          c.speed = Math.hypot(Math.sin(ang) * c.rx * c.omega, Math.cos(ang) * c.rz * c.omega);
-        }
+        if (!grazing) c.motion += dt;
+        const ang = c.phase + c.motion * c.omega;
+        dir
+          .copy(c.anchor)
+          .multiplyScalar(planet.radius)
+          .addScaledVector(c.east, Math.cos(ang) * c.rx)
+          .addScaledVector(c.north, Math.sin(ang) * c.rz)
+          .normalize();
+        const bob = flyer ? Math.sin(this.time * 1.4 + c.phase) * 0.85 : 0;
+        c.pos.copy(dir).multiplyScalar(planet.radius + this.ground(dir) + c.alt + bob);
+        fwd.copy(c.east).multiplyScalar(-Math.sin(ang) * c.rx * c.omega).addScaledVector(c.north, Math.cos(ang) * c.rz * c.omega);
+        fwd.addScaledVector(dir, -fwd.dot(dir)).normalize();
+        frame(fwd, dir, c.quat);
+        c.speed = grazing ? 0 : Math.hypot(Math.sin(ang) * c.rx * c.omega, Math.cos(ang) * c.rz * c.omega);
       } else {
         const target = this.focus;
         dir.copy(c.pos).normalize();

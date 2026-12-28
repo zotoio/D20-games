@@ -15,7 +15,7 @@ export const volcanic: BiomeDef = {
   sound: { bed: "lava", root: -5, dark: 0.7 },
   scatter: [
     { kind: "column", count: 9, scale: [0.7, 2.6], color: 0x35302e, far: true, solid: 1.5, slope: 0.5 },
-    { kind: "rock", count: 34, scale: [0.25, 1.8], color: 0x3d3531, lean: true },
+    { kind: "rock", count: 34, scale: [0.25, 1.8], color: 0x3d3531, lean: true, forage: { chance: 0.07, drops: [{ item: "organics", units: 1 }], gather: 1.6, regrow: 130 } },
     { kind: "slab", count: 9, scale: [0.6, 1.8], color: 0x2c2725, glow: 0xff5a14, lean: true },
   ],
   fauna: [

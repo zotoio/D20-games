@@ -11,6 +11,7 @@ import { newState } from "../src/game/state.ts";
 import type { Animal } from "../src/game/systems/fauna.ts";
 import type { Library } from "../src/render/materials.ts";
 import { buildFaunaSpecies, disposeFaunaSpecies, rigFauna } from "../src/render/models/fauna.ts";
+import { cellsAround } from "../src/world/scatter.ts";
 
 const DT = 1 / 60;
 
@@ -243,6 +244,113 @@ describe("hunting wildlife", () => {
     shoot(g, a, "lance", false, 100);
     expect(a.mood).toBe("dead");
     expect(g.state.facts).toContain("hunted");
+  });
+
+  it.each(["strider", "beetle"] as const)("keeps %s motion continuous when a graze ends or is interrupted", (kind) => {
+    const { g, a } = hunt(kind);
+    stand(g, a, 45);
+    a.mood = "patrol";
+    a.graze = 0;
+    a.timer = 0;
+    g.sys.fauna.update(DT);
+    expect(g.sys.fauna.status(a)).toBe("grazing");
+    const prev = a.pos.clone();
+    let maxStep = 0;
+    for (let i = 0; i < 180; i++) {
+      if (i === 40) {
+        a.mood = "flee";
+        a.timer = 1.2;
+      }
+      if (i === 90 && a.mood === "patrol") {
+        a.graze = 0;
+        a.timer = 0;
+        g.sys.fauna.update(DT);
+        prev.copy(a.pos);
+        continue;
+      }
+      g.sys.fauna.update(DT);
+      maxStep = Math.max(maxStep, a.pos.distanceTo(prev));
+      prev.copy(a.pos);
+    }
+    // Patrol and flee steps stay under ~0.2 m/frame at 60 Hz; the old bug jumped several metres.
+    expect(maxStep).toBeLessThan(0.35);
+  });
+
+  it("shows the hunt tip after stepping outside, before mining", () => {
+    const { g } = hunt("strider");
+    g.state.facts = ["scanned", "landed", "outside"];
+    expect(g.sys.guide.line).toMatch(/pulse|B /);
+    expect(g.sys.guide.line).toMatch(/forage|plants|Wildlife|surface/i);
+    g.state.facts.push("hunted");
+    expect(g.sys.guide.line).toMatch(/ore|cut/i);
+  });
+
+  it("forages edible surface plants into the suit and regrows them", () => {
+    const s = newState(1977);
+    s.played = 1;
+    s.body = "verdance";
+    const g = new Game(s);
+    g.sys.transit.park();
+    const planet = g.place.planet!;
+    const grove = g.place.grove!;
+    grove.density = 1;
+    expect(g.place.biome?.scatter.some((row) => row.forage)).toBe(true);
+
+    const site = planet.sites.find((x) => !g.place.ports.some((p) => {
+      const at = new Vector3(x.dir.x, x.dir.y, x.dir.z).multiplyScalar(planet.radius);
+      return p.pos.distanceTo(at) < 500;
+    })) ?? planet.sites[0]!;
+    const origin = ground(g, new Vector3(site.dir.x, site.dir.y, site.dir.z));
+    g.ship.pos.copy(origin);
+    g.ship.landed = true;
+    g.crew.mode = "foot";
+    g.crew.tool = "cutter";
+    g.state.pilot.carried = {};
+    g.sys.forage.enter();
+
+    let growthId = "";
+    let regrow = 70;
+    let gathered = false;
+    const look = { x: origin.x / origin.length(), y: origin.y / origin.length(), z: origin.z / origin.length() };
+    for (const cell of cellsAround(planet.radius, look, 3)) {
+      for (const far of [false, true] as const) {
+        for (const growth of grove.cell(cell, far).items) {
+          if (!growth.edible) continue;
+          const forage = g.place.biome!.scatter[growth.def]!.forage!;
+          const pos = new Vector3(growth.dir.x, growth.dir.y, growth.dir.z).multiplyScalar(planet.radius + growth.h);
+          const up = pos.clone().normalize();
+          const east = new Vector3().crossVectors(up, Math.abs(up.y) > 0.9 ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0)).normalize();
+          g.crew.pos.copy(ground(g, pos.clone().addScaledVector(east, 2.2)));
+          g.place.up(g.crew.pos, g.up);
+          g.crew.facing.copy(east.clone().negate());
+          g.crew.pitch = 0;
+          {
+            const eye = g.eye();
+            const to = pos.clone().sub(eye.pos).normalize();
+            g.crew.facing.copy(to).addScaledVector(g.up, -to.dot(g.up)).normalize();
+            g.crew.pitch = Math.asin(Math.max(-1, Math.min(1, to.dot(g.up))));
+          }
+          g.controls.fire = true;
+          for (let i = 0; i < Math.ceil(forage.gather / DT) + 8; i++) {
+            g.sys.forage.update(DT);
+            g.sys.mining.update(DT);
+          }
+          g.controls.fire = false;
+          if (Object.keys(g.state.pilot.carried).length === 0) continue;
+          gathered = true;
+          growthId = growth.id;
+          regrow = forage.regrow;
+          expect(g.sys.forage.depleted().has(growth.id)).toBe(true);
+          expect(g.state.facts).toContain("hunted");
+          break;
+        }
+        if (gathered) break;
+      }
+      if (gathered) break;
+    }
+    expect(gathered).toBe(true);
+    for (let t = 0; t < regrow + 0.2; t += DT) g.sys.forage.update(DT);
+    expect(g.sys.forage.depleted().has(growthId)).toBe(false);
   });
 
   it("places every animal's hit spheres on its model", () => {

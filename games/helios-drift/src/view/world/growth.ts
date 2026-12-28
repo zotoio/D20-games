@@ -49,6 +49,8 @@ export class Growths {
   /** Instances are placed from a spot nearby, as metres from the core would be too coarse. */
   private readonly base = { near: new THREE.Vector3(), far: new THREE.Vector3() };
   private at = { near: "", far: "" };
+  /** Harvested forage ids; skipped when filling instance buffers. */
+  gone: ReadonlySet<string> = new Set();
 
   constructor(place: Place, stage: Stage) {
     this.place = place;
@@ -77,6 +79,11 @@ export class Growths {
       });
       return { far: d.far ?? false, casts, lite: lite ?? Number.POSITIVE_INFINITY, shapes };
     });
+  }
+
+  /** Forces the next update to rebuild near and far rings (after forage depletes or regrows). */
+  invalidate(): void {
+    this.at = { near: "", far: "" };
   }
 
   /** Grows missing cells for up to `ms`, and only shows a new ring once it is whole. */
@@ -118,6 +125,7 @@ export class Growths {
         }
     for (const c of cells) {
       for (const g of grove.cell(c, far).items) {
+        if (g.edible && this.gone.has(g.id)) continue;
         const { shapes } = this.rows[g.def]!;
         const shape = shapes[Math.floor(g.turn * 97) % shapes.length]!;
         if (shape.count * 16 >= shape.all.length) continue;

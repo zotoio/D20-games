@@ -8,6 +8,7 @@ import { Encounters } from "./encounters.ts";
 import { Enemies } from "./enemies.ts";
 import { FaunaSystem } from "./fauna.ts";
 import { Flight } from "./flight.ts";
+import { ForageSystem } from "./forage.ts";
 import { Guide } from "./guide.ts";
 import { HoldSystem } from "./hold.ts";
 import { Lanes } from "./lanes.ts";
@@ -30,6 +31,7 @@ const make = {
   flight: (g: Game) => new Flight(g),
   docking: (g: Game) => new Docking(g),
   veins: (g: Game) => new Veins(g),
+  forage: (g: Game) => new ForageSystem(g),
   mining: (g: Game) => new Mining(g),
   hold: (g: Game) => new HoldSystem(g),
   scanner: (g: Game) => new Scanner(g),

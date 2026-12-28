@@ -34,6 +34,7 @@ export interface GameEvents {
   undocked: StationId;
   scanned: { body: BodyId; fresh: number };
   mined: { item: CommodityId; units: number };
+  foraged: { id: string };
   sold: { item: CommodityId; units: number; credits: number };
   killed: { enemy: EnemyId; pos: V3 };
   fault: SubsystemId;

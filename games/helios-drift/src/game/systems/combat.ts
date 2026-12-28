@@ -103,6 +103,7 @@ export class Combat implements System {
         crew.tool = crew.tool === "cutter" ? "pulse" : "cutter";
         this.game.say(crew.tool === "cutter" ? "Cutter set to beam." : "Cutter set to pulse. It will hurt things now.");
         bus.emit("sound", { name: "switch" });
+        if (crew.tool === "pulse" && this.game.place.planet) bus.emit("fact", "hunted");
       }
     }
     if (!controls.fire || this.cool > 0) return;

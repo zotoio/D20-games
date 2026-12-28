@@ -20,7 +20,7 @@ A file may import from its own folder and from lines above it. `render`, `audio`
 
 `App.frame` reads input, then hands time to `FixedLoop`, which calls `Game.update(1/60)` a clamped number of times. Each step runs every system once, in the order of `src/game/systems/index.ts`:
 
-`clock` · `transit` · `boarding` · `rover` · `walking` · `flight` · `docking` · `veins` · `mining` · `hold` · `scanner` · `enemies` · `fauna` · `combat` · `damage` · `life` · `encounters` · `lanes` · `trade` · `guide`
+`clock` · `transit` · `boarding` · `rover` · `walking` · `flight` · `docking` · `veins` · `forage` · `mining` · `hold` · `scanner` · `enemies` · `fauna` · `combat` · `damage` · `life` · `encounters` · `lanes` · `trade` · `guide`
 
 Then `View.frame` places the camera and draws, and `Hearing` sets the mix. A crossing changes how much ship time one step is worth (`clock.rate`). It never changes the step.
 
@@ -55,9 +55,10 @@ After any of these, run `pnpm --filter helios-drift typecheck` and `test`. A for
 | **Fixture** | A row in `src/content/fixtures.ts` and a builder in `src/render/models/fixtures/` | A new `use` also needs a line in `uses` (`systems/boarding.ts`) |
 | **World** | A row in `src/content/bodies.ts` | Nothing, if it uses an existing biome |
 | **Biome** | A row file in `src/content/biomes/` and a height function in `src/world/terrain/` | A line in each `index.ts` |
-| **Plant or ruin** | A builder in `src/render/models/scatter/index.ts` | A `scatter` row in a biome. If it is heavy, give it a lighter build and a distance in `LITE` in `src/view/world/growth.ts` |
+| **Plant or ruin** | A builder in `src/render/models/scatter/index.ts` | A `scatter` row in a biome. If it is heavy, give it a lighter build and a distance in `LITE` in `src/view/world/growth.ts`. Optional `forage` on the row makes some instances edible |
 | **Enemy** | A row in `src/content/enemies.ts` and a model in `src/render/models/enemies/` | A brain in `src/game/enemies/brains/` if none fits. Name it in a biome's `guards` or an encounter |
 | **Animal** | A kind in `src/content/biomes/types.ts`, a row in `HUNTING` in `src/content/fauna.ts` and a model in `src/render/models/fauna.ts` | Add it to a biome's `fauna`. `src/game/systems/fauna.ts` simulates it and `src/view/actors/fauna.ts` draws it |
+| **Forage** | A `forage` field on a biome `scatter` row | `src/game/systems/forage.ts` depletes and regrows; `src/world/forage.ts` aims; Growths skip depleted ids |
 | **Encounter** | A row in `src/content/travel.ts` and a file in `src/game/encounters/` | A line in that folder's `index.ts` |
 | **Page** | A file in `src/ui/screens/` | A line in `index.ts`. If a rule opens it, add its id to `ScreenId` in `events.ts` |
 | **System** | A class in `src/game/systems/` | A line in `systems/index.ts`, placed where it should run |

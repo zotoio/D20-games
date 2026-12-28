@@ -1,0 +1,875 @@
+import { hz, subOf } from "@demos/audio";
+import { DropRig, HarmonicEngine, LoopVoice } from "@demos/audio/tone";
+import * as Tone from "tone";
+import type { MooKind, OptionalAssetManifest } from "../content/assets.ts";
+import type { HighlandActionId } from "../content/audio.ts";
+import { type HighlandMood, HighlandScore, type HighlandStep, type MusicalState } from "./score.ts";
+
+interface MooFormantProfile {
+  readonly durationSec: number;
+  readonly pitchStartHz: number;
+  readonly pitchPeakHz: number;
+  readonly pitchPeakAt: number;
+  readonly pitchEndHz: number;
+  readonly vibratoHz: number;
+  readonly vibratoDepthHz: number;
+  readonly breathGain: number;
+  readonly drive: number;
+  readonly gain: number;
+  readonly f1: readonly [number, number, number, number]; // [start, peak, end, Q]
+  readonly f2: readonly [number, number, number, number];
+  readonly f3: readonly [number, number, number, number];
+}
+
+const MOO_PROFILES: Record<MooKind, MooFormantProfile> = {
+  // Warm contented rising-then-relaxing Highland "Mmmm-oooooh~" when brushed/befriended
+  happy: {
+    durationSec: 0.82,
+    pitchStartHz: 112,
+    pitchPeakHz: 148,
+    pitchPeakAt: 0.28,
+    pitchEndHz: 102,
+    vibratoHz: 5.4,
+    vibratoDepthHz: 3.2,
+    breathGain: 0.08,
+    drive: 1.4,
+    gain: 0.34,
+    f1: [265, 435, 290, 4.4],
+    f2: [640, 990, 690, 5.2],
+    f3: [1720, 2120, 1780, 6.0],
+  },
+  // Short nasal grumpy huff-moo "Mrr-uhh!" when tangled, snorting, or nudged
+  grumpy: {
+    durationSec: 0.42,
+    pitchStartHz: 110,
+    pitchPeakHz: 102,
+    pitchPeakAt: 0.22,
+    pitchEndHz: 82,
+    vibratoHz: 7.2,
+    vibratoDepthHz: 2.5,
+    breathGain: 0.22,
+    drive: 2.2,
+    gain: 0.32,
+    f1: [235, 345, 220, 5.0],
+    f2: [570, 770, 520, 5.8],
+    f3: [1520, 1820, 1460, 6.2],
+  },
+  // Deep furious Highland Rage Charge bellow "MRRROOOOOAAAR!!" on mower/rival slams
+  charge: {
+    durationSec: 0.92,
+    pitchStartHz: 94,
+    pitchPeakHz: 144,
+    pitchPeakAt: 0.3,
+    pitchEndHz: 72,
+    vibratoHz: 6.4,
+    vibratoDepthHz: 4.8,
+    breathGain: 0.26,
+    drive: 3.6,
+    gain: 0.4,
+    f1: [305, 545, 295, 3.8],
+    f2: [780, 1240, 710, 4.6],
+    f3: [1940, 2460, 1820, 5.6],
+  },
+  // Adorable high-pitched sweet calf "Mee-uuuh!" for Gen 2/3 lineage calves
+  calf: {
+    durationSec: 0.56,
+    pitchStartHz: 248,
+    pitchPeakHz: 326,
+    pitchPeakAt: 0.32,
+    pitchEndHz: 230,
+    vibratoHz: 6.8,
+    vibratoDepthHz: 5.5,
+    breathGain: 0.06,
+    drive: 1.2,
+    gain: 0.31,
+    f1: [420, 650, 445, 4.5],
+    f2: [1060, 1580, 1120, 5.4],
+    f3: [2520, 3120, 2600, 6.0],
+  },
+};
+
+function makeSoftClipCurve(drive: number): Float32Array<ArrayBuffer> {
+  const n = 256;
+  const curve = new Float32Array(new ArrayBuffer(n * 4));
+  for (let i = 0; i < n; i++) {
+    const x = (i * 2) / (n - 1) - 1;
+    curve[i] = Math.tanh(x * drive);
+  }
+  return curve;
+}
+
+const INITIAL_MOOD: HighlandMood = {
+  scene: "title",
+  danger: 0,
+  anger: 0,
+  tideLevel: 0,
+  calming: false,
+  raging: false,
+  telegraphing: false,
+  grooming: false,
+  victorious: false,
+};
+
+/**
+ * Live Tone.js 5-state adaptive coastal-folk soundtrack + tactile foley + expressive Highland Cow Moo
+ * system for Highland Fury (ZERO human spoken voice / TTS dialogue, ZERO Stable Audio 3 sounds).
+ *
+ * States:
+ *  1. `croft`    — windswept sea-mist bed & sparse Mixolydian coastal plucks
+ *  2. `grooming` — warm offbeat folk-weird grooming groove when brushing/feeding
+ *  3. `raid`     — urgent weathered-tin clatter & chord-locked mower bass tension
+ *  4. `rage`     — live 2-bar `LoopVoice` + `DropRig` ultra-bass drop on Highland Rage Charge
+ *  5. `fanfare`  — Seaside Fair Golden Bell victory fanfare
+ *
+ * Highland Cow Moos (`happy`, `grumpy`, `charge`, `calf`):
+ *  - Plays optional recorded `../assets/audio/moos/moo_*.ogg` samples when present in `manifest.json`
+ *  - Seamlessly falls back to a lush multi-formant procedural WebAudio vocal-tract moo synthesizer
+ */
+export class HighlandAudio {
+  readonly score: HighlandScore;
+  private mood: HighlandMood = INITIAL_MOOD;
+  private muted = false;
+  private started = false;
+  private step = 0;
+  private transportId: number | null = null;
+  private latestTime = 0;
+  private lastBrushTime = 0;
+  private lastBlastTime = 0;
+  private lastPunchTime = 0;
+  private lastTinTime = 0;
+  private lastMooMs = 0;
+  private mooSeed = 17;
+
+  private readonly nodes: Tone.ToneAudioNode[] = [];
+  private readonly mooBuffers = new Map<MooKind, AudioBuffer>();
+  private readonly activeMooSources = new Set<AudioScheduledSourceNode>();
+  private readonly pendingMooTimers = new Set<ReturnType<typeof setTimeout>>();
+  private mooNoiseBuffer: AudioBuffer | null = null;
+  private master: Tone.Gain | null = null;
+  private shade: Tone.Filter | null = null;
+  private windNoise: Tone.Noise | null = null;
+  private windGain: Tone.Gain | null = null;
+  private windFilter: Tone.Filter | null = null;
+  private bass: Tone.MonoSynth | null = null;
+  private pluck: Tone.PolySynth<Tone.Synth> | null = null;
+  private fanfareVoice: Tone.PolySynth<Tone.Synth> | null = null;
+  private drone: Tone.PolySynth<Tone.Synth> | null = null;
+  private sfx: Tone.PolySynth<Tone.Synth> | null = null;
+  private sfxPunch: Tone.MembraneSynth | null = null;
+  private brushSwish: Tone.NoiseSynth | null = null;
+  private tinClatter: Tone.MetalSynth | null = null;
+  private kick: Tone.MembraneSynth | null = null;
+  private snare: Tone.NoiseSynth | null = null;
+  private hat: Tone.NoiseSynth | null = null;
+  private blast: Tone.NoiseSynth | null = null;
+  private engineVoice: HarmonicEngine | null = null;
+  private loopVoice: LoopVoice | null = null;
+  private dropRig: DropRig | null = null;
+
+  constructor(seed: number, muted = false) {
+    this.score = new HighlandScore(seed);
+    this.muted = muted;
+  }
+
+  get isMuted(): boolean {
+    return this.muted;
+  }
+
+  get isRunning(): boolean {
+    return this.started && !this.muted;
+  }
+
+  get diagnostics(): {
+    bpm: number;
+    state: MusicalState;
+    groove: number;
+    drop: number;
+    occupiedSteps: number;
+    mooSamplesLoaded: number;
+    muted: boolean;
+  } {
+    return {
+      bpm: this.score.tune.bpm,
+      state: this.score.lastState,
+      groove: Number(this.score.session.looper.grooveQuality.toFixed(2)),
+      drop: Number(this.score.session.drop.drop.toFixed(2)),
+      occupiedSteps: this.score.session.looper.shape.occupiedSteps.length,
+      mooSamplesLoaded: this.mooBuffers.size,
+      muted: this.muted,
+    };
+  }
+
+  /**
+   * Optional Highland cow moo sample loader (`../assets/audio/moos/moo_*.ogg`).
+   * Only fetches entries present in the Zod-validated `manifest.moos` map (zero 404s when absent).
+   */
+  async loadOptionalMoos(manifest: OptionalAssetManifest): Promise<void> {
+    if (typeof fetch !== "function") return;
+    const entries = Object.entries(manifest.moos).filter(
+      (entry): entry is [MooKind, string] => typeof entry[1] === "string" && entry[1].length > 0,
+    );
+    if (entries.length === 0) return;
+
+    const rawCtx = Tone.getContext().rawContext as AudioContext | undefined;
+    if (!rawCtx || typeof rawCtx.decodeAudioData !== "function") return;
+
+    await Promise.all(
+      entries.map(async ([kind, url]) => {
+        try {
+          const res = await fetch(url, { cache: "no-cache" });
+          if (!res.ok) return;
+          const bytes = await res.arrayBuffer();
+          const decoded = await rawCtx.decodeAudioData(bytes.slice(0));
+          this.mooBuffers.set(kind, decoded);
+        } catch {
+          // Optional moo sample unavailable — procedural formant-filtered cow moo synth takes over seamlessly.
+        }
+      }),
+    );
+  }
+
+  /**
+   * Plays an expressive Highland cow moo (`happy`, `grumpy`, `charge`, or `calf`):
+   * - Uses loaded `moo_*.ogg` buffer when available (with organic pitch variation)
+   * - Otherwise synthesizes a lush multi-formant procedural WebAudio bovine vocalization
+   */
+  playMoo(kind: MooKind, cooldownMs = 650, delayMs = 0): void {
+    if (!this.started || this.muted) return;
+    const nowMs = Date.now();
+    if (delayMs === 0 && nowMs - this.lastMooMs < cooldownMs) return;
+    if (delayMs === 0) this.lastMooMs = nowMs;
+
+    if (delayMs > 0) {
+      const timer = setTimeout(() => {
+        this.pendingMooTimers.delete(timer);
+        this.playMoo(kind, 0, 0);
+      }, delayMs);
+      this.pendingMooTimers.add(timer);
+      return;
+    }
+
+    // Subtle organic per-moo pitch variation (±6.5%) so every cow feels individually alive
+    this.mooSeed = (this.mooSeed * 1664525 + 1013904223) >>> 0;
+    const pitchJitter = 0.935 + ((this.mooSeed % 1000) / 1000) * 0.13;
+
+    const buffer = this.mooBuffers.get(kind);
+    if (buffer) {
+      this.playMooBuffer(buffer, kind, pitchJitter);
+    } else {
+      this.playProceduralMoo(kind, pitchJitter);
+    }
+  }
+
+  private playMooBuffer(buffer: AudioBuffer, kind: MooKind, pitchJitter: number): void {
+    try {
+      const rawCtx = Tone.getContext().rawContext as AudioContext;
+      const src = rawCtx.createBufferSource();
+      const gain = rawCtx.createGain();
+      gain.gain.value = kind === "charge" ? 0.85 : 0.72;
+      src.buffer = buffer;
+      src.playbackRate.value = pitchJitter;
+      src.connect(gain);
+      gain.connect(rawCtx.destination);
+      this.activeMooSources.add(src);
+      src.onended = () => {
+        this.activeMooSources.delete(src);
+        try {
+          src.disconnect();
+          gain.disconnect();
+        } catch {
+          // Already disconnected.
+        }
+      };
+      src.start();
+    } catch {
+      // Ignore Web Audio sample playback issues in headless tabs.
+    }
+  }
+
+  private playProceduralMoo(kind: MooKind, pitchJitter: number): void {
+    try {
+      const rawCtx = Tone.getContext().rawContext as AudioContext | undefined;
+      if (!rawCtx || typeof rawCtx.createOscillator !== "function") return;
+
+      const prof = MOO_PROFILES[kind];
+      const t0 = rawCtx.currentTime + 0.01;
+      const dur = prof.durationSec;
+      const tPeak = t0 + dur * prof.pitchPeakAt;
+      const tEnd = t0 + dur;
+
+      // 1. Dual slightly detuned glottal vocal-cord oscillators + chest sub-harmonic + natural vibrato
+      const oscA = rawCtx.createOscillator();
+      const oscB = rawCtx.createOscillator();
+      const subOsc = rawCtx.createOscillator();
+      const lfo = rawCtx.createOscillator();
+      const lfoGain = rawCtx.createGain();
+
+      oscA.type = "sawtooth";
+      oscB.type = "sawtooth";
+      subOsc.type = "triangle";
+      oscB.detune.value = kind === "charge" ? 11 : 6.5;
+
+      const fStart = prof.pitchStartHz * pitchJitter;
+      const fPeak = prof.pitchPeakHz * pitchJitter;
+      const fEnd = prof.pitchEndHz * pitchJitter;
+
+      for (const osc of [oscA, oscB]) {
+        osc.frequency.setValueAtTime(fStart, t0);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(30, fPeak), tPeak);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(30, fEnd), tEnd);
+      }
+      subOsc.frequency.setValueAtTime(fStart * 0.5, t0);
+      subOsc.frequency.exponentialRampToValueAtTime(Math.max(20, fPeak * 0.5), tPeak);
+      subOsc.frequency.exponentialRampToValueAtTime(Math.max(20, fEnd * 0.5), tEnd);
+
+      lfo.type = "sine";
+      lfo.frequency.value = prof.vibratoHz;
+      lfoGain.gain.setValueAtTime(0.4, t0);
+      lfoGain.gain.linearRampToValueAtTime(prof.vibratoDepthHz, tPeak);
+      lfoGain.gain.linearRampToValueAtTime(1.0, tEnd);
+      lfo.connect(lfoGain);
+      lfoGain.connect(oscA.frequency);
+      lfoGain.connect(oscB.frequency);
+
+      // 2. Breathy nasal aspiration burst (makes grumpy snort-moos & charge bellows sound genuinely organic)
+      if (!this.mooNoiseBuffer) {
+        const len = Math.max(1, Math.floor(rawCtx.sampleRate * 1.1));
+        const buf = rawCtx.createBuffer(1, len, rawCtx.sampleRate);
+        const ch = buf.getChannelData(0);
+        let b0 = 0;
+        let b1 = 0;
+        for (let i = 0; i < len; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.96 * b0 + white * 0.04;
+          b1 = 0.85 * b1 + white * 0.15;
+          ch[i] = (b0 + b1) * 1.4;
+        }
+        this.mooNoiseBuffer = buf;
+      }
+      const breathSrc = rawCtx.createBufferSource();
+      breathSrc.buffer = this.mooNoiseBuffer;
+      const breathFilter = rawCtx.createBiquadFilter();
+      breathFilter.type = "bandpass";
+      breathFilter.frequency.value = kind === "calf" ? 1350 : 840;
+      breathFilter.Q.value = 1.3;
+      const breathGain = rawCtx.createGain();
+      breathGain.gain.setValueAtTime(0.001, t0);
+      breathGain.gain.linearRampToValueAtTime(prof.breathGain, t0 + 0.06);
+      breathGain.gain.exponentialRampToValueAtTime(0.001, tEnd);
+      breathSrc.connect(breathFilter);
+      breathFilter.connect(breathGain);
+
+      // 3. Soft vocal-cord waveshaper -> 3-band resonant vocal-tract formant filter bank ("Mmm-ooooh")
+      const glottalMix = rawCtx.createGain();
+      const oscAGain = rawCtx.createGain();
+      const oscBGain = rawCtx.createGain();
+      const subGain = rawCtx.createGain();
+      oscAGain.gain.value = 0.55;
+      oscBGain.gain.value = 0.42;
+      subGain.gain.value = kind === "calf" ? 0.18 : 0.34;
+      oscA.connect(oscAGain);
+      oscB.connect(oscBGain);
+      subOsc.connect(subGain);
+      oscAGain.connect(glottalMix);
+      oscBGain.connect(glottalMix);
+      subGain.connect(glottalMix);
+
+      const shaper = rawCtx.createWaveShaper();
+      shaper.curve = makeSoftClipCurve(prof.drive);
+      glottalMix.connect(shaper);
+
+      const formantSum = rawCtx.createGain();
+      breathGain.connect(formantSum);
+
+      const formantSpecs: readonly [readonly [number, number, number, number], number][] = [
+        [prof.f1, 1.0],
+        [prof.f2, 0.56],
+        [prof.f3, 0.18],
+      ];
+      const formantNodes: AudioNode[] = [];
+      for (const [[s, pk, e, q], level] of formantSpecs) {
+        const filt = rawCtx.createBiquadFilter();
+        filt.type = "bandpass";
+        filt.Q.value = q;
+        filt.frequency.setValueAtTime(s, t0);
+        filt.frequency.exponentialRampToValueAtTime(pk, tPeak);
+        filt.frequency.exponentialRampToValueAtTime(e, tEnd);
+        const fg = rawCtx.createGain();
+        fg.gain.value = level;
+        shaper.connect(filt);
+        filt.connect(fg);
+        fg.connect(formantSum);
+        formantNodes.push(filt, fg);
+      }
+
+      // Warm nasal lowpass rolloff + organic amplitude envelope
+      const warmth = rawCtx.createBiquadFilter();
+      warmth.type = "lowpass";
+      warmth.frequency.value = kind === "calf" ? 3200 : kind === "charge" ? 2600 : 1900;
+      const env = rawCtx.createGain();
+      env.gain.setValueAtTime(0.0001, t0);
+      env.gain.linearRampToValueAtTime(prof.gain, t0 + (kind === "grumpy" ? 0.04 : 0.09));
+      env.gain.setValueAtTime(prof.gain * 0.92, tPeak + dur * 0.25);
+      env.gain.exponentialRampToValueAtTime(0.0001, tEnd);
+
+      formantSum.connect(warmth);
+      warmth.connect(env);
+      env.connect(rawCtx.destination);
+
+      const sources: AudioScheduledSourceNode[] = [oscA, oscB, subOsc, lfo, breathSrc];
+      for (const s of sources) {
+        this.activeMooSources.add(s);
+        s.start(t0);
+        s.stop(tEnd + 0.03);
+      }
+      oscA.onended = () => {
+        for (const s of sources) this.activeMooSources.delete(s);
+        const all: AudioNode[] = [
+          ...sources,
+          lfoGain,
+          breathFilter,
+          breathGain,
+          oscAGain,
+          oscBGain,
+          subGain,
+          glottalMix,
+          shaper,
+          formantSum,
+          ...formantNodes,
+          warmth,
+          env,
+        ];
+        for (const n of all) {
+          try {
+            n.disconnect();
+          } catch {
+            // Already disconnected.
+          }
+        }
+      };
+    } catch {
+      // Ignore procedural moo synthesis issues in headless tabs without Web Audio.
+    }
+  }
+
+  async unlock(): Promise<void> {
+    if (this.started) {
+      if (!this.muted) {
+        try {
+          await Tone.start();
+        } catch {
+          // Headless / blocked AudioContext: stay silent without failing.
+        }
+      }
+      return;
+    }
+    try {
+      await Tone.start();
+      this.buildGraph();
+      this.started = true;
+      this.applyMute();
+    } catch {
+      // Headless environment without audio hardware.
+    }
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    this.applyMute();
+  }
+
+  toggleMute(): boolean {
+    this.setMuted(!this.muted);
+    return this.muted;
+  }
+
+  update(dt: number, mood: HighlandMood): void {
+    this.mood = mood;
+    const beats = this.beats;
+    this.score.update(dt, beats, mood);
+    if (!this.started) return;
+
+    try {
+      if (this.shade) {
+        const targetHz = this.muted
+          ? 180
+          : Math.max(
+              380,
+              950 +
+                mood.danger * 4200 +
+                mood.anger * 2600 +
+                mood.tideLevel * 600 +
+                (mood.grooming ? 650 : 0) +
+                (mood.victorious ? 1400 : 0) -
+                (mood.calming ? 450 : 0),
+            );
+        this.shade.frequency.rampTo(targetHz, 0.16);
+      }
+      if (this.windGain && this.windFilter) {
+        const windAmp = mood.victorious ? 0.025 : 0.045 + mood.tideLevel * 0.045;
+        this.windGain.gain.rampTo(this.muted ? 0 : windAmp, 0.35);
+        this.windFilter.frequency.rampTo(420 + mood.tideLevel * 520, 0.4);
+      }
+      if (this.dropRig) {
+        this.dropRig.wind(this.score.session.drop.build * 0.55, this.score.tune.root + 12);
+      }
+    } catch {
+      // Ignore Web Audio ramp jitter in throttled tabs.
+    }
+  }
+
+  trigger(id: HighlandActionId, strength = 1, lift = 0): void {
+    const plan = this.score.trigger(id, this.beats, strength, lift);
+    if (id === "rageCharge") {
+      this.score.session.unleash();
+    }
+    if (!this.started || this.muted || !this.sfx) return;
+
+    try {
+      const now = Tone.immediate() + 0.012 + plan.delay;
+
+      if (id === "brush" && this.brushSwish) {
+        const t = Math.max(now, this.lastBrushTime + 0.04);
+        this.lastBrushTime = t;
+        this.brushSwish.triggerAttackRelease("16n", t, 0.55 * plan.strength);
+      }
+
+      if (id === "snort" && this.sfxPunch && this.brushSwish) {
+        const t = Math.max(now, this.lastPunchTime + 0.04);
+        this.lastPunchTime = t;
+        this.sfxPunch.triggerAttackRelease(hz(this.score.tune.root + 3), "16n", t, 0.52);
+        this.brushSwish.triggerAttackRelease("32n", t + 0.04, 0.35);
+        return;
+      }
+
+      if (id === "rageCharge" && this.dropRig) {
+        this.dropRig.hit(now, subOf(this.score.tune.root), 0.94);
+      }
+
+      if (id === "shotgunBlast" && this.blast && this.sfxPunch) {
+        const t = Math.max(now, this.lastBlastTime + 0.035, this.lastPunchTime + 0.035);
+        this.lastBlastTime = t;
+        this.lastPunchTime = t;
+        this.blast.triggerAttackRelease("16n", t, 0.8 * plan.strength);
+        this.sfxPunch.triggerAttackRelease(hz(plan.notes[0] ?? this.score.tune.root), "8n", t, 0.88);
+        return;
+      }
+
+      if ((id === "mowerBonk" || id === "rivalCrash") && this.tinClatter) {
+        const tt = Math.max(now, this.lastTinTime + 0.04);
+        this.lastTinTime = tt;
+        this.tinClatter.triggerAttackRelease("32n", tt, 0.45 * plan.strength);
+      }
+
+      if ((id === "hurt" || id === "mowerBonk" || id === "rivalCrash") && this.sfxPunch) {
+        const t = Math.max(now, this.lastPunchTime + 0.035);
+        this.lastPunchTime = t;
+        this.sfxPunch.triggerAttackRelease(hz(plan.notes[0] ?? this.score.tune.root), "8n", t, 0.82);
+      }
+
+      const dur = id === "win" || id === "gateOpen" ? "4n" : id === "shotgunWarn" ? "16n" : "8n";
+      for (const [idx, midi] of plan.notes.entries()) {
+        this.sfx.triggerAttackRelease(hz(midi), dur, now + idx * 0.032, 0.42 * plan.strength);
+      }
+    } catch {
+      // Never allow audio scheduling jitter to disrupt simulation.
+    }
+  }
+
+  dispose(): void {
+    for (const timer of this.pendingMooTimers) clearTimeout(timer);
+    this.pendingMooTimers.clear();
+    for (const src of this.activeMooSources) {
+      try {
+        src.stop();
+        src.disconnect();
+      } catch {
+        // Already stopped.
+      }
+    }
+    this.activeMooSources.clear();
+    this.mooBuffers.clear();
+    this.mooNoiseBuffer = null;
+
+    if (this.transportId !== null) {
+      try {
+        const transport = Tone.getTransport();
+        transport.clear(this.transportId);
+        transport.stop();
+      } catch {
+        // Ignore teardown issues when AudioContext was never initialized.
+      }
+      this.transportId = null;
+    }
+    try {
+      this.windNoise?.stop();
+    } catch {
+      // Ignore already-stopped noise source.
+    }
+    this.engineVoice?.dispose();
+    this.loopVoice?.dispose();
+    this.dropRig?.dispose();
+    for (const node of this.nodes) {
+      try {
+        node.dispose();
+      } catch {
+        // Ignore already-disposed nodes.
+      }
+    }
+    this.nodes.length = 0;
+    this.engineVoice = null;
+    this.loopVoice = null;
+    this.dropRig = null;
+    this.master = null;
+    this.shade = null;
+    this.windNoise = null;
+    this.windGain = null;
+    this.windFilter = null;
+    this.bass = null;
+    this.pluck = null;
+    this.fanfareVoice = null;
+    this.drone = null;
+    this.sfx = null;
+    this.sfxPunch = null;
+    this.brushSwish = null;
+    this.tinClatter = null;
+    this.kick = null;
+    this.snare = null;
+    this.hat = null;
+    this.blast = null;
+    this.started = false;
+  }
+
+  private get beats(): number {
+    if (!this.started) return 0;
+    try {
+      const transport = Tone.getTransport();
+      return transport.state === "started" ? Math.max(0, transport.getTicksAtTime(Tone.immediate()) / transport.PPQ) : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  private applyMute(): void {
+    if (!this.master) return;
+    this.master.gain.rampTo(this.muted ? 0 : 0.72, 0.06);
+  }
+
+  private buildGraph(): void {
+    const keep = <T extends Tone.ToneAudioNode>(node: T): T => {
+      this.nodes.push(node);
+      return node;
+    };
+    const limiter = keep(new Tone.Limiter(-2).toDestination());
+    this.master = keep(new Tone.Gain(this.muted ? 0 : 0.72).connect(limiter));
+    this.shade = keep(new Tone.Filter(1800, "lowpass", -12).connect(this.master));
+    const echo = keep(new Tone.FeedbackDelay({ delayTime: "8n.", feedback: 0.24, wet: 0.24 }).connect(this.master));
+
+    // Organic coastal sea-mist wind bed
+    this.windFilter = keep(new Tone.Filter(520, "bandpass", -12).connect(this.master));
+    this.windFilter.Q.value = 0.85;
+    this.windGain = keep(new Tone.Gain(this.muted ? 0 : 0.05).connect(this.windFilter));
+    this.windNoise = keep(new Tone.Noise("pink").connect(this.windGain));
+    this.windNoise.start();
+
+    this.bass = keep(
+      new Tone.MonoSynth({
+        oscillator: { type: "triangle" },
+        filter: { type: "lowpass", rolloff: -12, Q: 2.0 },
+        envelope: { attack: 0.01, decay: 0.2, sustain: 0.35, release: 0.14 },
+        filterEnvelope: { attack: 0.008, decay: 0.16, sustain: 0.22, release: 0.1, baseFrequency: 160, octaves: 2.0 },
+        volume: -10,
+      }).connect(this.shade),
+    );
+
+    this.pluck = keep(
+      new Tone.PolySynth({
+        voice: Tone.Synth,
+        maxPolyphony: 8,
+        options: {
+          oscillator: { type: "triangle8" },
+          envelope: { attack: 0.006, decay: 0.18, sustain: 0.06, release: 0.24 },
+        },
+      }).connect(this.shade),
+    );
+    this.pluck.volume.value = -13;
+    this.pluck.connect(echo);
+
+    this.fanfareVoice = keep(
+      new Tone.PolySynth({
+        voice: Tone.Synth,
+        maxPolyphony: 6,
+        options: {
+          oscillator: { type: "sawtooth4" },
+          envelope: { attack: 0.012, decay: 0.24, sustain: 0.22, release: 0.36 },
+        },
+      }).connect(this.shade),
+    );
+    this.fanfareVoice.volume.value = -12;
+    this.fanfareVoice.connect(echo);
+
+    this.drone = keep(
+      new Tone.PolySynth({
+        voice: Tone.Synth,
+        maxPolyphony: 6,
+        options: {
+          oscillator: { type: "sine" },
+          envelope: { attack: 0.45, decay: 0.6, sustain: 0.52, release: 1.3 },
+        },
+      }).connect(this.shade),
+    );
+    this.drone.volume.value = -21;
+
+    this.sfx = keep(
+      new Tone.PolySynth({
+        voice: Tone.Synth,
+        maxPolyphony: 8,
+        options: {
+          oscillator: { type: "triangle" },
+          envelope: { attack: 0.004, decay: 0.15, sustain: 0.05, release: 0.18 },
+        },
+      }).connect(this.master),
+    );
+    this.sfx.volume.value = -8;
+    this.sfx.connect(echo);
+
+    this.sfxPunch = keep(
+      new Tone.MembraneSynth({
+        pitchDecay: 0.035,
+        octaves: 3.5,
+        envelope: { attack: 0.002, decay: 0.2, sustain: 0, release: 0.05 },
+        volume: -9,
+      }).connect(this.master),
+    );
+
+    const brushBand = keep(new Tone.Filter(1450, "bandpass", -12).connect(this.master));
+    brushBand.Q.value = 1.4;
+    this.brushSwish = keep(
+      new Tone.NoiseSynth({
+        noise: { type: "pink" },
+        envelope: { attack: 0.015, decay: 0.13, sustain: 0 },
+        volume: -10,
+      }).connect(brushBand),
+    );
+
+    const tinBand = keep(new Tone.Filter(2100, "bandpass", -12).connect(this.master));
+    tinBand.Q.value = 2.0;
+    this.tinClatter = keep(
+      new Tone.MetalSynth({
+        envelope: { attack: 0.001, decay: 0.085, release: 0.03 },
+        harmonicity: 5.2,
+        modulationIndex: 22,
+        resonance: 1800,
+        octaves: 1.2,
+        volume: -16,
+      }).connect(tinBand),
+    );
+
+    this.kick = keep(
+      new Tone.MembraneSynth({
+        pitchDecay: 0.03,
+        octaves: 4,
+        envelope: { attack: 0.001, decay: 0.22, sustain: 0, release: 0.04 },
+        volume: -9,
+      }).connect(this.master),
+    );
+    const snareBand = keep(new Tone.Filter(1650, "bandpass", -12).connect(this.master));
+    this.snare = keep(
+      new Tone.NoiseSynth({
+        noise: { type: "white" },
+        envelope: { attack: 0.001, decay: 0.11, sustain: 0 },
+        volume: -15,
+      }).connect(snareBand),
+    );
+    const hatHigh = keep(new Tone.Filter(6800, "highpass", -12).connect(this.master));
+    this.hat = keep(
+      new Tone.NoiseSynth({
+        noise: { type: "white" },
+        envelope: { attack: 0.001, decay: 0.04, sustain: 0 },
+        volume: -20,
+      }).connect(hatHigh),
+    );
+    const blastLow = keep(new Tone.Filter(880, "lowpass", -12).connect(this.master));
+    this.blast = keep(
+      new Tone.NoiseSynth({
+        noise: { type: "brown" },
+        envelope: { attack: 0.002, decay: 0.18, sustain: 0 },
+        volume: -7,
+      }).connect(blastLow),
+    );
+
+    this.engineVoice = new HarmonicEngine(
+      this.score.tune,
+      {
+        envelope: { attack: 0.008, decay: 0.16, sustain: 0.38, release: 0.1 },
+        filterEnvelope: { decay: 0.14, octaves: 1.8 },
+        distortion: 0.28,
+      },
+      this.shade,
+      [echo],
+    );
+    this.loopVoice = new LoopVoice(this.shade, echo);
+    this.dropRig = new DropRig(this.score.tune, this.master, this.shade);
+
+    const transport = Tone.getTransport();
+    transport.stop().cancel(0);
+    transport.bpm.value = this.score.tune.bpm;
+    transport.position = 0;
+    this.step = 0;
+    this.latestTime = 0;
+    this.transportId = transport.scheduleRepeat(
+      (due) => {
+        const time = Math.max(due, Tone.immediate() + 0.005);
+        if (time <= this.latestTime) return;
+        this.latestTime = time;
+        const stepData = this.score.at(this.step++, this.mood);
+        this.playStep(stepData, time);
+      },
+      "16n",
+      0,
+    );
+    transport.start("+0.05");
+  }
+
+  private playStep(s: HighlandStep, time: number): void {
+    if (this.muted) return;
+    const beat = 60 / this.score.tune.bpm;
+    const sixteenth = beat * 0.25;
+    if (s.kick > 0 && this.kick) {
+      this.kick.triggerAttackRelease(hz(this.score.tune.root), 0.16, time, s.kick);
+    }
+    if (s.snare > 0 && this.snare) {
+      this.snare.triggerAttackRelease(0.1, time, s.snare);
+    }
+    if (s.hat > 0 && this.hat) {
+      this.hat.triggerAttackRelease(0.035, time, s.hat);
+    }
+    if (s.tinClatter > 0 && this.tinClatter) {
+      const tt = Math.max(time, this.lastTinTime + 0.04);
+      this.lastTinTime = tt;
+      this.tinClatter.triggerAttackRelease("32n", tt, s.tinClatter * 0.35);
+    }
+    if (s.bass && this.bass) {
+      this.bass.filterEnvelope.baseFrequency = Math.min(2600, s.cutoffHz * 0.45);
+      this.bass.triggerAttackRelease(hz(s.bass.midi), beat * 0.36, time, s.bass.strength);
+    }
+    if (s.pluck && this.pluck) {
+      this.pluck.triggerAttackRelease(hz(s.pluck.midi), beat * 0.26, time, s.pluck.strength);
+    }
+    if (s.fanfare && this.fanfareVoice) {
+      this.fanfareVoice.triggerAttackRelease(hz(s.fanfare.midi), beat * 0.42, time, s.fanfare.strength);
+    }
+    if (s.drone && this.drone) {
+      this.drone.triggerAttackRelease(s.drone.map(hz), beat * 3.6, time, 0.52);
+    }
+    if (s.engine && this.engineVoice) {
+      this.engineVoice.play(s.engine, time, sixteenth);
+    }
+    if (s.groove?.loop && this.loopVoice) {
+      this.loopVoice.play(s.groove.loop, time, beat);
+    }
+    if (s.groove?.sub && this.dropRig) {
+      this.dropRig.play(s.groove.sub, time, beat);
+    }
+  }
+}

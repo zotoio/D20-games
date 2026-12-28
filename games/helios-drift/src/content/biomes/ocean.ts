@@ -15,7 +15,7 @@ export const ocean: BiomeDef = {
   sound: { bed: "wind", root: 0, dark: 0.3 },
   scatter: [
     { kind: "spike", count: 16, scale: [0.6, 3.2], color: 0xc6dbe2, far: true, solid: 0.5 },
-    { kind: "slab", count: 12, scale: [0.6, 2.6], color: 0xb9d2da, glow: 0x2fb7b0, lean: true },
+    { kind: "slab", count: 12, scale: [0.6, 2.6], color: 0xb9d2da, glow: 0x2fb7b0, lean: true, forage: { chance: 0.16, drops: [{ item: "organics", units: 1 }], gather: 1.5, regrow: 100 } },
     { kind: "rock", count: 8, scale: [0.3, 1.2], color: 0xa5bcc4, lean: true },
   ],
   fauna: [

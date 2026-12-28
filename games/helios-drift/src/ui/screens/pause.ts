@@ -70,7 +70,13 @@ export class PauseScreen extends Screen {
       ];
     },
     settings: () => settingRows(this.host, () => this.draw()),
-    keys: () => [keyList()],
+    keys: () => [
+      keyList(),
+      el("h3", {}, "Foraging"),
+      el("p", { class: "note" }, `Edible plants glow faintly on planetary surfaces. On foot with the cutter beam, hold the left mouse button on one to gather provisions or organics into your suit. They regrow after a while. If your suit is full, the plant stays and you must walk aboard to stow cargo first.`),
+      el("h3", {}, "Hunting"),
+      el("p", { class: "note" }, `Wildlife grazes, glides or wanders on habitable worlds. On foot, press ${KEYS.mode.show} to switch the cutter to pulse and hunt or defend; ship guns also work in flight. Walk over dropped resources and provisions to collect them. Eat provisions from the manifest (${KEYS.cargo.show}) to restore health and ship supplies. Crouching (${KEYS.down.show}) makes you harder to notice. You are safe aboard your ship and at surface stations.`),
+    ],
   };
 
   private async load(f: HTMLInputElement): Promise<void> {

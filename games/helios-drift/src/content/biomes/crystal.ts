@@ -15,7 +15,7 @@ export const crystal: BiomeDef = {
   sound: { bed: "glass", root: 5, dark: 0.1 },
   scatter: [
     { kind: "shard", count: 11, scale: [0.7, 4.2], color: 0xa9c8da, glow: 0x8f7fd6, far: true, solid: 0.8, slope: 0.7 },
-    { kind: "rock", count: 16, scale: [0.3, 1.6], color: 0xa9bac4, lean: true },
+    { kind: "rock", count: 16, scale: [0.3, 1.6], color: 0xa9bac4, lean: true, forage: { chance: 0.08, drops: [{ item: "organics", units: 1 }], gather: 1.55, regrow: 140 } },
     { kind: "spike", count: 14, scale: [0.4, 1.4], color: 0xcfe0e8, solid: 0.35 },
   ],
   fauna: [

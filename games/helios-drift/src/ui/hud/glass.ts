@@ -5,6 +5,7 @@ import { css, SIGNAL } from "../../content/palette.ts";
 import { STATIONS } from "../../content/stations.ts";
 import type { Foe } from "../../game/enemies/foe.ts";
 import type { Game } from "../../game/game.ts";
+import type { Animal } from "../../game/systems/fauna.ts";
 import { metres } from "../../view/screens/format.ts";
 import { MONO, SANS } from "../../view/screens/pen.ts";
 import type { Stage } from "../../view/stage.ts";
@@ -69,12 +70,14 @@ export class Glass {
     if (sys.transit.moving) return;
     this.places();
     this.foes();
+    this.wildlife();
     if (crew.mode === "seat") {
       if (!ship.landed) this.sight();
       if (ship.mode === "mining") this.vein();
     } else {
       this.echoes();
       this.vein();
+      this.plant();
       this.crosshair();
     }
   }
@@ -230,6 +233,35 @@ export class Glass {
     }
   }
 
+  private wildlife(): void {
+    const { sys, crew, ship, place } = this.game;
+    if (!sys.fauna.active) return;
+    let aimed: Animal | null = null;
+    if (crew.mode === "foot" || (crew.mode === "seat" && !ship.landed && ship.mode === "guns")) {
+      const eye = crew.mode === "foot" ? this.game.eye() : { pos: ship.pos, dir: ship.forward };
+      const end = eye.pos.clone().addScaledVector(eye.dir, 140);
+      const hit = sys.fauna.trace(eye.pos, end);
+      if (hit) {
+        const at = eye.pos.clone().lerp(end, hit.t);
+        const steps = Math.max(1, Math.ceil(eye.pos.distanceTo(at) / 2));
+        let clear = true;
+        for (let i = 1; i <= steps && clear; i++) {
+          if (place.altitude(w.lerpVectors(eye.pos, at, i / steps)) < 0) clear = false;
+        }
+        if (clear) aimed = hit.animal;
+      }
+    }
+    for (const a of sys.fauna.list) {
+      if (!a.visible || a.mood === "dead") continue;
+      const attacking = a.mood === "attack";
+      if (a !== aimed && !attacking) continue;
+      const drops = a.hunt.drops.map((d) => `${d.units} ${COMMODITIES[d.item].name.toLowerCase()}`).join(", ");
+      const status = sys.fauna.status(a);
+      const label = a === aimed ? `${a.hunt.name} ${Math.ceil(a.hp)}/${a.hunt.hp} · ${status} · ${drops}` : `${a.hunt.name} ${status}`;
+      this.mark(sys.fauna.heart(a), { color: attacking ? RED : GREEN, shape: "bracket", label, size: 16, plain: true });
+    }
+  }
+
   private health(f: Foe, s: Spot, r: number): void {
     const { g } = this;
     const bar = (y: number, share: number, color: string) => {
@@ -320,6 +352,20 @@ export class Glass {
     if (progress > 0) this.path(css(c.color), (g) => g.arc(s.x, s.y, r, -Math.PI / 2, -Math.PI / 2 + Math.min(1, progress) * Math.PI * 2), 3.5);
     this.text(c.name, s.x + r * 0.75 + 10, s.y - r * 0.7, TEXT, { weight: 600, size: 15 });
     this.text(`${target.left} of ${target.units}`, s.x + r * 0.75 + 10, s.y - r * 0.7 + 17, css(c.color), { mono: true, size: 11 });
+  }
+
+  private plant(): void {
+    const { target, progress } = this.game.sys.forage;
+    if (!target) return;
+    const s = this.at(target.pos);
+    if (!s.seen) return;
+    const item = target.forage.drops[0]!.item;
+    const c = COMMODITIES[item];
+    const r = clamp((0.7 / Math.max(1, s.far)) * this.h * 0.62, 14, 90);
+    this.path(css(c.color, 0.45), (g) => g.arc(s.x, s.y, r, 0, Math.PI * 2));
+    if (progress > 0) this.path(css(c.color), (g) => g.arc(s.x, s.y, r, -Math.PI / 2, -Math.PI / 2 + Math.min(1, progress) * Math.PI * 2), 3.5);
+    this.text("Forage", s.x + r * 0.75 + 10, s.y - r * 0.7, TEXT, { weight: 600, size: 15 });
+    this.text(c.name, s.x + r * 0.75 + 10, s.y - r * 0.7 + 17, css(c.color), { mono: true, size: 11 });
   }
 
   // ---- On foot -------------------------------------------------------------

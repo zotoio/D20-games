@@ -16,7 +16,7 @@ export const twilight: BiomeDef = {
   scatter: [
     { kind: "spire", count: 6, scale: [0.5, 2.6], color: 0x6a4a3c, far: true, solid: 1.3, slope: 0.6 },
     { kind: "shard", count: 6, scale: [0.4, 1.9], color: 0xc8b49a, glow: 0xffb070, solid: 0.8 },
-    { kind: "rock", count: 28, scale: [0.3, 1.9], color: 0x6b4a3b, lean: true },
+    { kind: "rock", count: 28, scale: [0.3, 1.9], color: 0x6b4a3b, lean: true, forage: { chance: 0.1, drops: [{ item: "food", units: 1 }], gather: 1.4, regrow: 110 } },
     { kind: "dune", count: 7, scale: [0.7, 1.9], color: 0x86604a, lean: true },
   ],
   fauna: [

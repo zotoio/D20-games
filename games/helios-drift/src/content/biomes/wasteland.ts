@@ -16,7 +16,7 @@ export const wasteland: BiomeDef = {
   scatter: [
     { kind: "tower", count: 6, scale: [0.65, 2.4], color: 0x888072, far: true, solid: 6.5, slope: 0.4 },
     { kind: "rebar", count: 18, scale: [0.65, 1.85], color: 0x867c6a, solid: 0.8 },
-    { kind: "slab", count: 26, scale: [0.45, 2.25], color: 0x928978, lean: true },
+    { kind: "slab", count: 26, scale: [0.45, 2.25], color: 0x928978, lean: true, forage: { chance: 0.08, drops: [{ item: "food", units: 1 }], gather: 1.5, regrow: 125 } },
     { kind: "rock", count: 14, scale: [0.35, 1.35], color: 0x7a705e, lean: true },
   ],
   fauna: [

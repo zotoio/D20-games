@@ -8,9 +8,16 @@ import { crystal, dim } from "./forms.ts";
 /** Shared across simultaneous terrestrial fauna rigs; freed when the last rig releases. */
 const faunaShadows = new SharedContactShadow(0.42);
 
+/** Segment / ring budgets. Full is for close-up; lite keeps web frames light past ~50 m. */
+function seg(lite: boolean, full: number, far: number): number {
+  return lite ? far : full;
+}
+
 /** Shared geometry blueprint for one biome wildlife species. */
 export interface FaunaSpecies {
   kind: FaunaKind;
+  /** True when this is the distant low-detail build. */
+  lite: boolean;
   body: THREE.BufferGeometry;
   eyes: THREE.BufferGeometry;
   /** Articulated wings (left/right inner & outer panels) for aerial sky-rays. */
@@ -53,43 +60,51 @@ export interface FaunaRig {
 }
 
 /** Graceful undulating bioluminescent Sky-Ray / Manta Glider (~3.8m wingspan). */
-function skyray(def: FaunaDef): FaunaSpecies {
+function skyray(def: FaunaDef, lite: boolean): FaunaSpecies {
   const { color, accent, glow } = def;
   const dark = dim(color, 0.52);
   const body = new Kit();
   const eyes = new Kit();
+  const b = (n: number, f: number) => seg(lite, n, f);
+  const p = (n: number, f: number) => seg(lite, n, f);
 
-  // Streamlined hydrodynamic dorsal carapace & tapered ventral keel facing -z.
   body.of("chitin").loft(
     [
-      { z: -1.15, pts: octagon(-0.1, 0.1, -0.05, 0.08, 0.04) },
-      { z: -0.68, pts: octagon(-0.34, 0.34, -0.14, 0.22, 0.1) },
-      { z: 0.05, pts: octagon(-0.46, 0.46, -0.18, 0.28, 0.13) },
+      { z: -1.18, pts: octagon(-0.08, 0.08, -0.04, 0.07, 0.03) },
+      { z: -0.92, pts: octagon(-0.22, 0.22, -0.1, 0.16, 0.07) },
+      { z: -0.58, pts: octagon(-0.36, 0.36, -0.15, 0.24, 0.11) },
+      { z: -0.12, pts: octagon(-0.46, 0.46, -0.18, 0.29, 0.13) },
+      { z: 0.28, pts: octagon(-0.44, 0.44, -0.17, 0.27, 0.12) },
       { z: 0.72, pts: octagon(-0.3, 0.3, -0.12, 0.19, 0.09) },
-      { z: 1.25, pts: octagon(-0.08, 0.08, -0.05, 0.08, 0.03) },
+      { z: 1.05, pts: octagon(-0.16, 0.16, -0.07, 0.12, 0.05) },
+      { z: 1.28, pts: octagon(-0.06, 0.06, -0.04, 0.07, 0.025) },
     ],
     color,
   );
-  // Sculpted dorsal armored spine ridge & cephalic sensory lobes.
-  for (let i = 0; i < 6; i++) {
-    const z = -0.58 + i * 0.28;
-    const w = 0.16 - Math.abs(i - 2.2) * 0.022;
-    body.of("chitin").box(w, 0.07, 0.2, accent, [0, 0.27 - Math.abs(i - 2) * 0.022, z], [-0.08, 0, 0], 0.025);
-    body.of("lit", 3.6).box(w * 0.55, 0.02, 0.11, glow, [0, 0.31 - Math.abs(i - 2) * 0.022, z], undefined, 0);
+  const ridge = lite ? 4 : 8;
+  for (let i = 0; i < ridge; i++) {
+    const z = -0.62 + i * (1.2 / Math.max(1, ridge - 1));
+    const w = 0.17 - Math.abs(i - ridge * 0.4) * 0.018;
+    body.of("chitin").box(w, 0.065, 0.16, accent, [0, 0.275 - Math.abs(i - ridge * 0.4) * 0.018, z], [-0.07, 0, 0], 0.02);
+    body.of("lit", 3.8).box(w * 0.5, 0.018, 0.09, glow, [0, 0.315 - Math.abs(i - ridge * 0.4) * 0.018, z], undefined, 0);
+  }
+  if (!lite) {
+    for (let i = 0; i < 5; i++) {
+      const z = -0.5 + i * 0.28;
+      body.of("chitin").box(0.52, 0.012, 0.028, dim(accent, 0.75), [0, 0.2, z], undefined, 0.004);
+    }
   }
   body.both((s) => {
-    // Swept cephalic horns / sensor fins framing the nose.
-    body.of("chitin").slab([[0, 0], [0.16, 0.04], [0.22, 0.44], [0.06, 0.38]], 0.05, accent, [s * 0.18, 0.04, -1.05], [Math.PI / 2, 0, s > 0 ? -0.35 : 0.35], 0.014);
-    body.of("lit", 3.2).box(0.03, 0.02, 0.42, glow, [s * 0.24, -0.12, -0.2], [0, s * 0.15, 0], 0);
-    // Reflective jewel-like biological eye domes on anterior brow.
-    eyes.of("crystal").ball(0.065, 0x0b1f30, [s * 0.22, 0.11, -0.82], [0.85, 0.72, 1.15], 16);
+    body.of("chitin").slab([[0, 0], [0.17, 0.04], [0.24, 0.48], [0.05, 0.4]], 0.045, accent, [s * 0.18, 0.04, -1.08], [Math.PI / 2, 0, s > 0 ? -0.35 : 0.35], 0.012);
+    body.of("lit", 3.4).box(0.028, 0.018, 0.48, glow, [s * 0.25, -0.12, -0.18], [0, s * 0.15, 0], 0);
+    if (!lite) body.of("chitin").pipe([[s * 0.12, 0.08, -0.9], [s * 0.2, 0.14, -0.7], [s * 0.16, 0.1, -0.4]], 0.012, dim(accent, 0.85), p(8, 5));
+    eyes.of("crystal").ball(0.068, 0x0b1f30, [s * 0.22, 0.12, -0.84], [0.85, 0.72, 1.15], b(22, 12));
+    body.of("lit", 2.8).ball(0.018, glow, [s * 0.22, 0.12, -0.9], undefined, b(10, 6));
   });
 
-  // Articulated left & right 2-segment cambered manta wings lofted along span for smooth organic aerodynamics.
   const makeWing = (side: 1 | -1) => {
     const inner = new Kit();
     const outer = new Kit();
-    // Helper: cambered airfoil cross-section in local (x=chord, y=thickness) lofted along local z, then rotated so span runs along x.
     const airfoil = (lead: number, trail: number, thick: number, camber: number): [number, number][] => {
       const mid = (lead + trail) * 0.45;
       return [
@@ -104,51 +119,62 @@ function skyray(def: FaunaDef): FaunaSpecies {
       ];
     };
     inner.at([0, 0, 0], [0, side > 0 ? Math.PI / 2 : -Math.PI / 2, 0], () => {
-      inner.of("chitin").loft(
-        [
-          { z: 0.0, pts: airfoil(-0.62 * side, 0.68 * side, 0.095, 0.03) },
-          { z: 0.34, pts: airfoil(-0.56 * side, 0.62 * side, 0.082, 0.04) },
-          { z: 0.68, pts: airfoil(-0.48 * side, 0.52 * side, 0.066, 0.036) },
-          { z: 1.02, pts: airfoil(-0.38 * side, 0.42 * side, 0.048, 0.026) },
-        ],
-        color,
-      );
+      const rings = lite
+        ? [
+            { z: 0.0, pts: airfoil(-0.62 * side, 0.68 * side, 0.095, 0.03) },
+            { z: 0.5, pts: airfoil(-0.5 * side, 0.55 * side, 0.07, 0.036) },
+            { z: 1.02, pts: airfoil(-0.38 * side, 0.42 * side, 0.048, 0.026) },
+          ]
+        : [
+            { z: 0.0, pts: airfoil(-0.62 * side, 0.68 * side, 0.095, 0.03) },
+            { z: 0.26, pts: airfoil(-0.58 * side, 0.64 * side, 0.088, 0.038) },
+            { z: 0.52, pts: airfoil(-0.52 * side, 0.58 * side, 0.076, 0.04) },
+            { z: 0.78, pts: airfoil(-0.44 * side, 0.48 * side, 0.058, 0.032) },
+            { z: 1.02, pts: airfoil(-0.38 * side, 0.42 * side, 0.048, 0.026) },
+          ];
+      inner.of("chitin").loft(rings, color);
     });
-    // Leading-edge curved muscle spar & flush dorsal bioluminescent rib veins strictly inside the chord.
-    inner.of("chitin").pipe([[0, 0.02, -0.58], [side * 0.52, 0.038, -0.49], [side * 1.0, 0.02, -0.37]], 0.032, accent, 8);
-    for (let i = 0; i < 3; i++) {
-      const z0 = -0.26 + i * 0.22;
-      const z1 = -0.14 + i * 0.16;
-      inner.of("lit", 2.0).pipe([[side * 0.10, 0.072, z0], [side * 0.52, 0.072, (z0 + z1) * 0.5], [side * 0.92, 0.046, z1]], 0.011, glow, 6);
+    inner.of("chitin").pipe([[0, 0.02, -0.58], [side * 0.52, 0.038, -0.49], [side * 1.0, 0.02, -0.37]], 0.032, accent, p(10, 6));
+    const veins = lite ? 2 : 5;
+    for (let i = 0; i < veins; i++) {
+      const z0 = -0.3 + i * 0.14;
+      const z1 = -0.16 + i * 0.12;
+      inner.of("lit", 2.2).pipe([[side * 0.08, 0.074, z0], [side * 0.5, 0.074, (z0 + z1) * 0.5], [side * 0.92, 0.048, z1]], 0.01, glow, p(7, 5));
     }
     outer.at([0, 0, 0], [0, side > 0 ? Math.PI / 2 : -Math.PI / 2, 0], () => {
-      outer.of("chitin").loft(
-        [
-          { z: 0.0, pts: airfoil(-0.36 * side, 0.41 * side, 0.046, 0.024) },
-          { z: 0.36, pts: airfoil(-0.18 * side, 0.44 * side, 0.034, 0.018) },
-          { z: 0.72, pts: airfoil(0.02 * side, 0.46 * side, 0.022, 0.012) },
-          { z: 1.02, pts: airfoil(0.22 * side, 0.44 * side, 0.010, 0.006) },
-        ],
-        accent,
-      );
+      const rings = lite
+        ? [
+            { z: 0.0, pts: airfoil(-0.36 * side, 0.41 * side, 0.046, 0.024) },
+            { z: 0.5, pts: airfoil(-0.08 * side, 0.45 * side, 0.028, 0.014) },
+            { z: 1.02, pts: airfoil(0.22 * side, 0.44 * side, 0.01, 0.006) },
+          ]
+        : [
+            { z: 0.0, pts: airfoil(-0.36 * side, 0.41 * side, 0.046, 0.024) },
+            { z: 0.28, pts: airfoil(-0.22 * side, 0.43 * side, 0.038, 0.02) },
+            { z: 0.56, pts: airfoil(-0.06 * side, 0.45 * side, 0.028, 0.014) },
+            { z: 0.8, pts: airfoil(0.1 * side, 0.45 * side, 0.018, 0.01) },
+            { z: 1.02, pts: airfoil(0.22 * side, 0.44 * side, 0.01, 0.006) },
+          ];
+      outer.of("chitin").loft(rings, accent);
     });
-    outer.of("chitin").pipe([[0, 0.015, -0.34], [side * 0.48, 0.018, -0.12], [side * 0.96, 0.006, 0.22]], 0.02, dark, 8);
-    outer.of("lit", 2.2).pipe([[side * 0.06, 0.042, 0.02], [side * 0.42, 0.034, 0.14], [side * 0.76, 0.020, 0.28]], 0.009, glow, 6);
+    outer.of("chitin").pipe([[0, 0.015, -0.34], [side * 0.48, 0.018, -0.12], [side * 0.96, 0.006, 0.22]], 0.02, dark, p(10, 6));
+    outer.of("lit", 2.4).pipe([[side * 0.06, 0.042, 0.02], [side * 0.42, 0.034, 0.14], [side * 0.76, 0.02, 0.28]], 0.009, glow, p(7, 5));
     return { inner: inner.build(), outer: outer.build() };
   };
   const left = makeWing(-1);
   const right = makeWing(1);
 
-  // Twin undulating trailing tail ribbons with glowing spine bead tips.
   const tail = new Kit();
-  tail.of("chitin").rod([0, 0.02, 0], [0, 0, 1.35], 0.042, dark, 8, 0.012);
+  tail.of("chitin").rod([0, 0.02, 0], [0, 0, 1.4], 0.04, dark, p(12, 7), 0.012);
   tail.both((s) => {
-    tail.of("chitin").pipe([[s * 0.04, 0, 0], [s * 0.14, 0.03, 0.58], [s * 0.08, -0.02, 1.25]], 0.018, accent, 6);
-    tail.of("lit", 4.0).ball(0.032, glow, [s * 0.08, -0.02, 1.28], undefined, 8);
+    tail.of("chitin").pipe([[s * 0.04, 0, 0], [s * 0.15, 0.03, 0.55], [s * 0.09, -0.02, 1.28]], 0.016, accent, p(8, 5));
+    tail.of("lit", 4.2).ball(0.034, glow, [s * 0.09, -0.02, 1.3], undefined, b(12, 7));
+    if (!lite) tail.of("lit", 2.2).ball(0.016, glow, [s * 0.12, 0.02, 0.7], undefined, b(8, 5));
   });
 
   return {
     kind: "skyray",
+    lite,
     body: body.build(),
     eyes: eyes.build(),
     wings: {
@@ -165,63 +191,74 @@ function skyray(def: FaunaDef): FaunaSpecies {
 }
 
 /** Faceted iridescent 6-legged Crystalline Crawler with dorsal prism crystal cluster & glowing ocelli. */
-function crawler(def: FaunaDef): FaunaSpecies {
+function crawler(def: FaunaDef, lite: boolean): FaunaSpecies {
   const { color, accent, glow } = def;
   const dark = dim(color, 0.55);
   const body = new Kit();
   const eyes = new Kit();
+  const b = (n: number, f: number) => seg(lite, n, f);
+  const p = (n: number, f: number) => seg(lite, n, f);
 
-  // Faceted hexagonal armored cephalothorax + segmented tail abdomen elevated at y ~ 0.48m.
   body.of("chitin").loft(
     [
-      { z: -0.68, pts: octagon(-0.18, 0.18, 0.34, 0.56, 0.08) },
-      { z: -0.22, pts: octagon(-0.38, 0.38, 0.30, 0.68, 0.14) },
-      { z: 0.34, pts: octagon(-0.42, 0.42, 0.32, 0.72, 0.15) },
-      { z: 0.78, pts: octagon(-0.24, 0.24, 0.36, 0.60, 0.10) },
+      { z: -0.72, pts: octagon(-0.14, 0.14, 0.36, 0.54, 0.06) },
+      { z: -0.48, pts: octagon(-0.28, 0.28, 0.32, 0.62, 0.11) },
+      { z: -0.18, pts: octagon(-0.4, 0.4, 0.3, 0.7, 0.14) },
+      { z: 0.14, pts: octagon(-0.43, 0.43, 0.31, 0.72, 0.15) },
+      { z: 0.46, pts: octagon(-0.36, 0.36, 0.34, 0.66, 0.13) },
+      { z: 0.82, pts: octagon(-0.2, 0.2, 0.38, 0.58, 0.08) },
     ],
     color,
   );
-  // Overlapping translucent-sheen crystal dorsal spires growing organically from the carapace!
   body.of("crystal");
-  crystal(body, [0, 0.66, 0.08], [0.18, 0.2, 0.05], 0.12, 0.52, 6, accent);
-  crystal(body, [-0.17, 0.62, 0.26], [0.34, -0.4, 0.38], 0.085, 0.38, 5, accent);
-  crystal(body, [0.18, 0.62, 0.24], [0.32, 0.5, -0.36], 0.085, 0.40, 5, accent);
-  crystal(body, [0, 0.58, -0.24], [-0.26, 0.1, 0], 0.08, 0.32, 5, color);
-  // Bioluminescent energy core seams between carapace plates.
-  for (const z of [-0.28, 0.04, 0.36]) {
-    body.of("lit", 3.4).box(0.56, 0.03, 0.035, glow, [0, 0.50, z], undefined, 0);
+  crystal(body, [0, 0.68, 0.08], [0.18, 0.2, 0.05], 0.12, 0.55, lite ? 5 : 7, accent);
+  crystal(body, [-0.17, 0.64, 0.26], [0.34, -0.4, 0.38], 0.085, 0.4, lite ? 4 : 6, accent);
+  crystal(body, [0.18, 0.64, 0.24], [0.32, 0.5, -0.36], 0.085, 0.42, lite ? 4 : 6, accent);
+  if (!lite) {
+    crystal(body, [-0.08, 0.6, -0.12], [-0.2, 0.35, 0.15], 0.06, 0.28, 5, color);
+    crystal(body, [0.1, 0.58, 0.42], [0.15, -0.2, 0.1], 0.055, 0.24, 5, accent);
   }
-  // Curved sensory mandibles & 4 glossy reflective sapphire ocelli eyes!
+  for (const z of lite ? [-0.2, 0.28] : [-0.36, -0.08, 0.2, 0.44]) {
+    body.of("lit", 3.6).box(0.58, 0.028, 0.032, glow, [0, 0.5, z], undefined, 0);
+  }
+  if (!lite) {
+    for (let i = 0; i < 4; i++) {
+      body.of("chitin").box(0.62, 0.01, 0.02, dim(accent, 0.7), [0, 0.42, -0.4 + i * 0.28], undefined, 0.002);
+    }
+  }
   body.both((s) => {
-    body.of("chitin").pipe([[s * 0.14, 0.42, -0.62], [s * 0.28, 0.38, -0.88], [s * 0.16, 0.35, -1.04]], 0.032, dark, 8);
+    body.of("chitin").pipe([[s * 0.14, 0.42, -0.64], [s * 0.3, 0.38, -0.9], [s * 0.16, 0.34, -1.08]], 0.03, dark, p(10, 6));
+    if (!lite) body.of("chitin").pipe([[s * 0.1, 0.48, -0.58], [s * 0.22, 0.52, -0.78]], 0.016, accent, p(7, 5));
     eyes.of("crystal")
-      .ball(0.058, 0x0b2238, [s * 0.13, 0.50, -0.68], [1, 1, 0.85], 16)
-      .ball(0.036, 0x0b2238, [s * 0.22, 0.48, -0.62], [1, 1, 0.85], 12);
-    body.of("lit", 3.2).ball(0.022, glow, [s * 0.13, 0.50, -0.73], undefined, 8);
+      .ball(0.06, 0x0b2238, [s * 0.13, 0.52, -0.7], [1, 1, 0.85], b(20, 12))
+      .ball(0.038, 0x0b2238, [s * 0.23, 0.5, -0.64], [1, 1, 0.85], b(16, 10));
+    body.of("lit", 3.4).ball(0.024, glow, [s * 0.13, 0.52, -0.75], undefined, b(10, 6));
   });
 
-  // Articulated 2-segment faceted crystalline legs (3 per side).
   const upper = new Kit();
-  upper.of("chitin").ball(0.075, dark, [0, 0, 0], undefined, 10);
-  upper.of("chitin").rod([0, 0, 0], [0, -0.34, 0], 0.055, color, 6, 0.04);
-  upper.of("crystal").box(0.08, 0.22, 0.09, accent, [0, -0.17, -0.02], undefined, 0.02);
+  upper.of("chitin").ball(0.078, dark, [0, 0, 0], undefined, b(14, 8));
+  upper.of("chitin").rod([0, 0, 0], [0, -0.34, 0], 0.055, color, p(10, 6), 0.04);
+  upper.of("crystal").box(0.085, 0.24, 0.095, accent, [0, -0.17, -0.02], undefined, 0.018);
+  if (!lite) upper.of("lit", 2.0).box(0.04, 0.16, 0.02, glow, [0.04, -0.17, -0.05], undefined, 0);
   const lower = new Kit();
-  lower.of("chitin").ball(0.05, dark, [0, 0, 0], undefined, 10);
-  lower.of("crystal").rod([0, 0, 0], [0, -0.44, 0], 0.042, accent, 6, 0.016);
-  lower.of("lit", 2.8).ball(0.024, glow, [0, -0.43, 0], undefined, 8);
+  lower.of("chitin").ball(0.052, dark, [0, 0, 0], undefined, b(12, 8));
+  lower.of("crystal").rod([0, 0, 0], [0, -0.44, 0], 0.042, accent, p(10, 6), 0.016);
+  lower.of("lit", 3.0).ball(0.026, glow, [0, -0.43, 0], undefined, b(10, 6));
 
   const tail = new Kit();
   tail.of("chitin").loft(
     [
       { z: 0, pts: octagon(-0.18, 0.18, -0.08, 0.1, 0.06) },
-      { z: 0.42, pts: octagon(-0.1, 0.1, -0.05, 0.07, 0.03) },
+      { z: 0.22, pts: octagon(-0.14, 0.14, -0.06, 0.08, 0.045) },
+      { z: 0.45, pts: octagon(-0.08, 0.08, -0.04, 0.06, 0.025) },
     ],
     dark,
   );
-  tail.of("lit", 3.8).ball(0.05, glow, [0, 0.02, 0.45], undefined, 10);
+  tail.of("lit", 4.0).ball(0.052, glow, [0, 0.02, 0.48], undefined, b(14, 8));
 
   return {
     kind: "crawler",
+    lite,
     body: body.build(),
     eyes: eyes.build(),
     legs: {
@@ -242,61 +279,72 @@ function crawler(def: FaunaDef): FaunaSpecies {
 }
 
 /** Heavy armored 6-legged Thermal-Vent Carapace Beetle with glowing molten core & curved rhino horn. */
-function beetle(def: FaunaDef): FaunaSpecies {
+function beetle(def: FaunaDef, lite: boolean): FaunaSpecies {
   const { color, accent, glow } = def;
   const dark = dim(color, 0.55);
   const body = new Kit();
   const eyes = new Kit();
+  const b = (n: number, f: number) => seg(lite, n, f);
+  const p = (n: number, f: number) => seg(lite, n, f);
 
-  // Heavy domed dark chassis + twin parted iridescent elytra armor wing-cases over glowing thermal core!
   body.of("dark").loft(
     [
-      { z: -0.78, pts: octagon(-0.24, 0.24, 0.28, 0.56, 0.10) },
-      { z: -0.34, pts: octagon(-0.46, 0.46, 0.24, 0.72, 0.16) },
-      { z: 0.38, pts: octagon(-0.54, 0.54, 0.24, 0.80, 0.18) },
-      { z: 0.88, pts: octagon(-0.30, 0.30, 0.30, 0.62, 0.12) },
+      { z: -0.82, pts: octagon(-0.2, 0.2, 0.3, 0.54, 0.08) },
+      { z: -0.55, pts: octagon(-0.36, 0.36, 0.26, 0.66, 0.13) },
+      { z: -0.22, pts: octagon(-0.48, 0.48, 0.24, 0.74, 0.16) },
+      { z: 0.18, pts: octagon(-0.54, 0.54, 0.24, 0.8, 0.18) },
+      { z: 0.55, pts: octagon(-0.46, 0.46, 0.26, 0.74, 0.15) },
+      { z: 0.92, pts: octagon(-0.26, 0.26, 0.32, 0.6, 0.1) },
     ],
     dark,
   );
-  // Glowing dorsal thermal fissure exposed along spine between parted armored elytra shells!
-  body.of("lit", 4.5).box(0.11, 0.10, 0.96, glow, [0, 0.74, 0.18], undefined, 0.02);
-  body.both((s) => {
-    // Parted armored iridescent elytra carapace domes.
-    body.of("chitin").ball(0.42, color, [s * 0.25, 0.62, 0.20], [0.76, 0.64, 1.48], 20);
-    body.of("chitin").box(0.18, 0.08, 0.78, accent, [s * 0.46, 0.52, 0.18], [0, 0, -s * 0.38], 0.025);
-    // Glowing ventral thermal-vent gill slits.
-    for (let i = 0; i < 3; i++) {
-      body.of("lit", 3.2).box(0.03, 0.04, 0.14, glow, [s * 0.51, 0.38, -0.1 + i * 0.26], undefined, 0);
+  body.of("lit", 4.8).box(0.1, 0.1, 1.02, glow, [0, 0.76, 0.16], undefined, 0.02);
+  if (!lite) {
+    for (let i = 0; i < 6; i++) {
+      body.of("chitin").box(0.04, 0.03, 0.12, accent, [0, 0.7, -0.35 + i * 0.18], undefined, 0.008);
     }
-    // Articulated pincer mandibles + glossy compound eyes.
-    body.of("chitin").pipe([[s * 0.16, 0.36, -0.74], [s * 0.30, 0.34, -0.96], [s * 0.12, 0.36, -1.12]], 0.04, accent, 8);
-    eyes.of("crystal").ball(0.068, 0x0c1824, [s * 0.22, 0.48, -0.72], [0.9, 0.85, 1.0], 16);
+  }
+  body.both((s) => {
+    body.of("chitin").ball(0.42, color, [s * 0.25, 0.62, 0.2], [0.76, 0.64, 1.48], b(28, 14));
+    body.of("chitin").box(0.18, 0.08, 0.78, accent, [s * 0.46, 0.52, 0.18], [0, 0, -s * 0.38], 0.022);
+    if (!lite) {
+      body.of("chitin").box(0.06, 0.04, 0.5, dim(accent, 0.8), [s * 0.38, 0.72, 0.15], [0, 0, -s * 0.2], 0.01);
+      for (let i = 0; i < 4; i++) body.of("lit", 2.6).box(0.02, 0.015, 0.08, glow, [s * 0.4, 0.78, -0.15 + i * 0.2], undefined, 0);
+    }
+    for (let i = 0; i < (lite ? 2 : 4); i++) {
+      body.of("lit", 3.4).box(0.028, 0.038, 0.12, glow, [s * 0.52, 0.38, -0.15 + i * 0.22], undefined, 0);
+    }
+    body.of("chitin").pipe([[s * 0.16, 0.36, -0.74], [s * 0.32, 0.34, -0.98], [s * 0.12, 0.36, -1.14]], 0.038, accent, p(10, 6));
+    eyes.of("crystal").ball(0.07, 0x0c1824, [s * 0.22, 0.5, -0.74], [0.9, 0.85, 1.0], b(22, 12));
+    if (!lite) eyes.of("crystal").ball(0.035, 0x0c1824, [s * 0.3, 0.46, -0.68], [0.9, 0.85, 1], b(14, 8));
   });
-  // Armored pronotum head shield & swept dorsal rhinoceros crest horn.
-  body.of("chitin").ball(0.32, accent, [0, 0.52, -0.52], [1.18, 0.76, 0.92], 18);
-  body.of("chitin").pipe([[0, 0.58, -0.64], [0, 0.70, -0.94], [0, 0.90, -1.06]], 0.048, accent, 8);
-  body.of("lit", 3.6).ball(0.036, glow, [0, 0.92, -1.06], undefined, 10);
+  body.of("chitin").ball(0.32, accent, [0, 0.52, -0.52], [1.18, 0.76, 0.92], b(24, 14));
+  body.of("chitin").pipe([[0, 0.58, -0.64], [0, 0.72, -0.96], [0, 0.94, -1.1]], 0.046, accent, p(12, 7));
+  body.of("lit", 3.8).ball(0.038, glow, [0, 0.96, -1.1], undefined, b(14, 8));
+  if (!lite) body.of("chitin").box(0.28, 0.06, 0.12, dim(accent, 0.85), [0, 0.42, -0.7], undefined, 0.015);
 
-  // Heavy 2-segment armored beetle legs.
   const upper = new Kit();
-  upper.of("chitin").ball(0.08, dark, [0, 0, 0], undefined, 10).box(0.11, 0.34, 0.11, accent, [0, -0.17, 0], undefined, 0.03);
+  upper.of("chitin").ball(0.082, dark, [0, 0, 0], undefined, b(14, 8)).box(0.115, 0.36, 0.115, accent, [0, -0.18, 0], undefined, 0.028);
+  if (!lite) upper.of("lit", 2.2).box(0.04, 0.2, 0.02, glow, [0.05, -0.18, 0.04], undefined, 0);
   const lower = new Kit();
-  lower.of("chitin").ball(0.065, dark, [0, 0, 0], undefined, 10).rod([0, 0, 0], [0, -0.40, 0], 0.055, color, 8, 0.024);
+  lower.of("chitin").ball(0.068, dark, [0, 0, 0], undefined, b(12, 8)).rod([0, 0, 0], [0, -0.42, 0], 0.052, color, p(12, 7), 0.022);
+  lower.of("chitin").box(0.06, 0.04, 0.08, accent, [0, -0.42, 0.02], undefined, 0.01);
 
   return {
     kind: "beetle",
+    lite,
     body: body.build(),
     eyes: eyes.build(),
     legs: {
       upper: upper.build(),
       lower: lower.build(),
       hips: [
-        [-0.44, 0.40, -0.42, -1, -0.5],
-        [0.44, 0.40, -0.42, 1, 0.5],
-        [-0.50, 0.40, 0.04, -1, 0],
-        [0.50, 0.40, 0.04, 1, 0],
-        [-0.44, 0.40, 0.48, -1, 0.5],
-        [0.44, 0.40, 0.48, 1, -0.5],
+        [-0.44, 0.4, -0.42, -1, -0.5],
+        [0.44, 0.4, -0.42, 1, 0.5],
+        [-0.5, 0.4, 0.04, -1, 0],
+        [0.5, 0.4, 0.04, 1, 0],
+        [-0.44, 0.4, 0.48, -1, 0.5],
+        [0.44, 0.4, 0.48, 1, -0.5],
       ],
       thigh: 0.34,
     },
@@ -304,79 +352,107 @@ function beetle(def: FaunaDef): FaunaSpecies {
 }
 
 /** Graceful vaulted 4-legged Bioluminescent Canopy/Dusk Strider (~2.2m tall). */
-function strider(def: FaunaDef): FaunaSpecies {
+function strider(def: FaunaDef, lite: boolean): FaunaSpecies {
   const { color, accent, glow } = def;
   const dark = dim(color, 0.52);
   const body = new Kit();
   const eyes = new Kit();
+  const b = (n: number, f: number) => seg(lite, n, f);
+  const p = (n: number, f: number) => seg(lite, n, f);
 
-  // Sleek 7-station contoured quadruped torso: deep tapered chest keel, slim waist, arched muscular hindquarters.
-  body.of("chitin").loft(
-    [
-      { z: -0.82, pts: octagon(-0.15, 0.15, 1.12, 1.44, 0.08) },
-      { z: -0.52, pts: octagon(-0.29, 0.29, 0.94, 1.56, 0.13) },
-      { z: -0.14, pts: octagon(-0.30, 0.30, 0.96, 1.52, 0.13) },
-      { z: 0.22, pts: octagon(-0.23, 0.23, 1.04, 1.46, 0.11) },
-      { z: 0.56, pts: octagon(-0.28, 0.28, 1.00, 1.52, 0.12) },
-      { z: 0.84, pts: octagon(-0.20, 0.20, 1.06, 1.44, 0.09) },
-      { z: 1.02, pts: octagon(-0.09, 0.09, 1.14, 1.34, 0.04) },
-    ],
-    color,
-  );
-  // Sculpted organic dorsal spine ridge + sweeping bioluminescent lateral flank stripes (no boxy bricks).
-  body.of("chitin").pipe([[0, 1.54, -0.58], [0, 1.60, -0.20], [0, 1.50, 0.22], [0, 1.55, 0.58], [0, 1.38, 0.92]], 0.052, accent, 10);
+  const rings = lite
+    ? [
+        { z: -0.82, pts: octagon(-0.15, 0.15, 1.12, 1.44, 0.08) },
+        { z: -0.3, pts: octagon(-0.3, 0.3, 0.96, 1.54, 0.13) },
+        { z: 0.3, pts: octagon(-0.26, 0.26, 1.02, 1.48, 0.12) },
+        { z: 0.84, pts: octagon(-0.2, 0.2, 1.06, 1.44, 0.09) },
+        { z: 1.02, pts: octagon(-0.09, 0.09, 1.14, 1.34, 0.04) },
+      ]
+    : [
+        { z: -0.84, pts: octagon(-0.12, 0.12, 1.14, 1.42, 0.06) },
+        { z: -0.62, pts: octagon(-0.24, 0.24, 1.0, 1.52, 0.11) },
+        { z: -0.36, pts: octagon(-0.3, 0.3, 0.94, 1.56, 0.13) },
+        { z: -0.08, pts: octagon(-0.3, 0.3, 0.96, 1.52, 0.13) },
+        { z: 0.2, pts: octagon(-0.24, 0.24, 1.04, 1.46, 0.11) },
+        { z: 0.48, pts: octagon(-0.28, 0.28, 1.0, 1.52, 0.12) },
+        { z: 0.74, pts: octagon(-0.22, 0.22, 1.05, 1.46, 0.1) },
+        { z: 0.94, pts: octagon(-0.14, 0.14, 1.1, 1.38, 0.06) },
+        { z: 1.06, pts: octagon(-0.07, 0.07, 1.16, 1.32, 0.03) },
+      ];
+  body.of("chitin").loft(rings, color);
+  body.of("chitin").pipe([[0, 1.54, -0.58], [0, 1.62, -0.2], [0, 1.52, 0.22], [0, 1.56, 0.58], [0, 1.4, 0.94]], 0.05, accent, p(14, 8));
+  if (!lite) {
+    for (let i = 0; i < 6; i++) {
+      const z = -0.55 + i * 0.28;
+      body.of("chitin").box(0.48, 0.012, 0.025, dim(accent, 0.7), [0, 1.22, z], undefined, 0.003);
+    }
+  }
   body.both((s) => {
-    body.of("chitin").ball(0.21, color, [s * 0.20, 1.16, -0.44], [0.76, 1.12, 1.18], 16);
-    body.of("chitin").ball(0.22, color, [s * 0.19, 1.18, 0.54], [0.78, 1.15, 1.24], 16);
-    body.of("lit", 2.6).pipe(
-      [[s * 0.26, 1.36, -0.50], [s * 0.28, 1.32, -0.10], [s * 0.23, 1.30, 0.30], [s * 0.24, 1.34, 0.66]],
-      0.016,
+    body.of("chitin").ball(0.22, color, [s * 0.2, 1.16, -0.44], [0.76, 1.12, 1.18], b(22, 12));
+    body.of("chitin").ball(0.23, color, [s * 0.19, 1.18, 0.54], [0.78, 1.15, 1.24], b(22, 12));
+    body.of("lit", 2.8).pipe(
+      [[s * 0.26, 1.38, -0.52], [s * 0.3, 1.34, -0.1], [s * 0.24, 1.32, 0.3], [s * 0.26, 1.36, 0.68]],
+      0.015,
       glow,
-      6,
+      p(8, 5),
     );
+    if (!lite) {
+      body.of("lit", 2.0).pipe([[s * 0.22, 1.28, -0.4], [s * 0.24, 1.26, 0.1], [s * 0.2, 1.28, 0.5]], 0.008, glow, p(6, 5));
+      body.of("chitin").box(0.08, 0.14, 0.22, accent, [s * 0.28, 1.08, -0.2], [0, 0, s * 0.15], 0.015);
+    }
   });
 
-  // Graceful S-curved swan neck, sculpted stag head with swept bioluminescent antler tines & jewel eyes.
   const head = new Kit();
   const hEyes = new Kit();
-  head.of("chitin").pipe([[0, -0.04, 0.04], [0, 0.22, -0.16], [0, 0.50, -0.24], [0, 0.72, -0.34]], 0.095, color, 14);
-  head.of("chitin").pipe([[0, 0.02, 0.09], [0, 0.30, -0.08], [0, 0.60, -0.18]], 0.046, accent, 10);
-  // Tapered elongated cranial snout + refined jawline.
+  head.of("chitin").pipe([[0, -0.04, 0.04], [0, 0.22, -0.16], [0, 0.5, -0.24], [0, 0.74, -0.36]], 0.09, color, p(16, 10));
+  head.of("chitin").pipe([[0, 0.02, 0.09], [0, 0.3, -0.08], [0, 0.6, -0.18]], 0.044, accent, p(12, 8));
   head.of("chitin").loft(
-    [
-      { z: -0.26, pts: octagon(-0.13, 0.13, 0.62, 0.84, 0.06) },
-      { z: -0.44, pts: octagon(-0.14, 0.14, 0.60, 0.82, 0.06) },
-      { z: -0.66, pts: octagon(-0.08, 0.08, 0.60, 0.74, 0.04) },
-      { z: -0.78, pts: octagon(-0.045, 0.045, 0.61, 0.69, 0.02) },
-    ],
+    lite
+      ? [
+          { z: -0.26, pts: octagon(-0.13, 0.13, 0.62, 0.84, 0.06) },
+          { z: -0.55, pts: octagon(-0.1, 0.1, 0.6, 0.78, 0.05) },
+          { z: -0.78, pts: octagon(-0.045, 0.045, 0.61, 0.69, 0.02) },
+        ]
+      : [
+          { z: -0.24, pts: octagon(-0.12, 0.12, 0.64, 0.84, 0.05) },
+          { z: -0.4, pts: octagon(-0.14, 0.14, 0.6, 0.83, 0.06) },
+          { z: -0.56, pts: octagon(-0.1, 0.1, 0.6, 0.78, 0.045) },
+          { z: -0.7, pts: octagon(-0.06, 0.06, 0.6, 0.72, 0.03) },
+          { z: -0.8, pts: octagon(-0.04, 0.04, 0.61, 0.68, 0.018) },
+        ],
     color,
   );
   head.both((s) => {
-    // Sweeping bifurcated bioluminescent antlers + delicate swept ear-fins.
-    head.of("chitin").pipe([[s * 0.07, 0.82, -0.34], [s * 0.19, 1.04, -0.20], [s * 0.30, 1.24, -0.02], [s * 0.26, 1.38, 0.12]], 0.022, accent, 8);
-    head.of("chitin").pipe([[s * 0.19, 1.04, -0.20], [s * 0.32, 1.12, -0.26], [s * 0.38, 1.22, -0.18]], 0.014, accent, 6);
-    head.of("lit", 3.2).ball(0.030, glow, [s * 0.26, 1.40, 0.13], undefined, 10);
-    head.of("lit", 2.8).ball(0.022, glow, [s * 0.39, 1.23, -0.18], undefined, 8);
-    head.of("chitin").pipe([[s * 0.10, 0.78, -0.30], [s * 0.22, 0.86, -0.18]], 0.024, dark, 6);
-    hEyes.of("crystal").ball(0.046, 0x0b2234, [s * 0.125, 0.73, -0.49], [0.82, 0.9, 1.1], 16);
+    head.of("chitin").pipe([[s * 0.07, 0.82, -0.34], [s * 0.2, 1.06, -0.18], [s * 0.32, 1.28, 0], [s * 0.28, 1.42, 0.14]], 0.02, accent, p(10, 6));
+    head.of("chitin").pipe([[s * 0.2, 1.06, -0.18], [s * 0.34, 1.14, -0.28], [s * 0.4, 1.26, -0.16]], 0.013, accent, p(8, 5));
+    if (!lite) head.of("chitin").pipe([[s * 0.28, 1.28, 0], [s * 0.36, 1.34, 0.08], [s * 0.34, 1.4, 0.18]], 0.01, accent, p(6, 5));
+    head.of("lit", 3.4).ball(0.032, glow, [s * 0.28, 1.44, 0.15], undefined, b(12, 7));
+    head.of("lit", 3.0).ball(0.024, glow, [s * 0.41, 1.27, -0.16], undefined, b(10, 6));
+    head.of("chitin").pipe([[s * 0.1, 0.78, -0.3], [s * 0.24, 0.88, -0.16]], 0.022, dark, p(8, 5));
+    hEyes.of("crystal").ball(0.048, 0x0b2234, [s * 0.125, 0.74, -0.5], [0.82, 0.9, 1.1], b(20, 12));
+    if (!lite) hEyes.of("crystal").ball(0.022, 0x0b2234, [s * 0.16, 0.7, -0.56], [0.9, 0.9, 1], b(12, 8));
   });
 
-  // Counter-balancing tapered plumed tail.
   const tail = new Kit();
-  tail.of("chitin").pipe([[0, 0, 0], [0, -0.08, 0.38], [0, -0.04, 0.76], [0, 0.06, 1.08]], 0.044, dark, 10);
-  tail.of("chitin").ball(0.068, accent, [0, 0.06, 1.06], [0.65, 0.9, 1.8], 12);
-  tail.of("lit", 3.0).ball(0.036, glow, [0, 0.07, 1.14], undefined, 10);
+  tail.of("chitin").pipe([[0, 0, 0], [0, -0.08, 0.38], [0, -0.04, 0.78], [0, 0.08, 1.12]], 0.042, dark, p(14, 8));
+  tail.of("chitin").ball(0.07, accent, [0, 0.08, 1.1], [0.65, 0.9, 1.8], b(16, 10));
+  tail.of("lit", 3.2).ball(0.038, glow, [0, 0.09, 1.18], undefined, b(12, 7));
+  if (!lite) {
+    tail.both((s) => tail.of("chitin").pipe([[s * 0.02, 0.02, 0.5], [s * 0.06, 0.04, 0.9], [s * 0.04, 0.06, 1.08]], 0.012, accent, p(7, 5)));
+  }
 
-  // 4 sculpted athletic digitigrade legs reaching cleanly from y=1.10 to y=0 with muscular thigh, hock & cloven hoof.
   const upper = new Kit();
-  upper.of("chitin").ball(0.115, color, [0, 0, 0], [0.88, 1.05, 1.15], 14).pipe([[0, 0, 0], [0, -0.26, 0.04], [0, -0.52, -0.02]], 0.062, color, 10);
-  upper.of("chitin").ball(0.056, accent, [0, -0.52, -0.02], undefined, 10);
+  upper.of("chitin").ball(0.12, color, [0, 0, 0], [0.88, 1.05, 1.15], b(18, 12)).pipe([[0, 0, 0], [0, -0.26, 0.04], [0, -0.52, -0.02]], 0.06, color, p(14, 8));
+  upper.of("chitin").ball(0.058, accent, [0, -0.52, -0.02], undefined, b(14, 8));
+  if (!lite) upper.of("chitin").box(0.08, 0.2, 0.1, dim(accent, 0.85), [0.02, -0.22, 0.02], undefined, 0.012);
   const lower = new Kit();
-  lower.of("chitin").pipe([[0, 0, -0.02], [0, -0.28, 0.03], [0, -0.54, -0.01]], 0.036, dark, 10);
-  lower.of("chitin").cyl(0.028, 0.056, 0.075, accent, [0, -0.56, -0.02], undefined, 12);
+  lower.of("chitin").pipe([[0, 0, -0.02], [0, -0.28, 0.03], [0, -0.56, -0.01]], 0.034, dark, p(14, 8));
+  lower.of("chitin").cyl(0.028, 0.058, 0.08, accent, [0, -0.58, -0.02], undefined, b(16, 10));
+  if (!lite) lower.of("chitin").box(0.05, 0.03, 0.07, accent, [0, -0.6, 0.02], undefined, 0.008);
 
   return {
     kind: "strider",
+    lite,
     body: body.build(),
     eyes: eyes.build(),
     head: { geo: head.build(), eyes: hEyes.build(), pos: [0, 1.34, -0.74] },
@@ -395,16 +471,16 @@ function strider(def: FaunaDef): FaunaSpecies {
   };
 }
 
-export function buildFaunaSpecies(def: FaunaDef): FaunaSpecies {
+export function buildFaunaSpecies(def: FaunaDef, lite = false): FaunaSpecies {
   switch (def.kind) {
     case "skyray":
-      return skyray(def);
+      return skyray(def, lite);
     case "crawler":
-      return crawler(def);
+      return crawler(def, lite);
     case "beetle":
-      return beetle(def);
+      return beetle(def, lite);
     case "strider":
-      return strider(def);
+      return strider(def, lite);
   }
 }
 
@@ -412,7 +488,7 @@ export function rigFauna(species: FaunaSpecies, lib: Library): FaunaRig {
   const group = new THREE.Group();
   const add = (g: THREE.BufferGeometry, to: THREE.Object3D, mat: THREE.Material = lib.fauna) => {
     const m = new THREE.Mesh(g, mat);
-    m.castShadow = m.receiveShadow = mat === lib.fauna;
+    m.castShadow = m.receiveShadow = mat === lib.fauna && !species.lite;
     to.add(m);
     return m;
   };
@@ -480,13 +556,14 @@ export function rigFauna(species: FaunaSpecies, lib: Library): FaunaRig {
       group.add(hip);
       return { hip, knee, side, baseYaw: yaw, phase: (i % 2) * Math.PI + Math.floor(i / 2) * 1.1 };
     });
-    // Soft ambient occlusion ground contact shadow grounds terrestrial wildlife firmly on alien terrain.
-    const rx = species.kind === "strider" ? 0.65 : 0.72;
-    const rz = species.kind === "strider" ? 1.08 : 0.96;
-    const sh = faunaShadows.retain();
-    const shadow = createContactShadowMesh(sh.geo, sh.mat, rx, rz, 0.03);
-    group.add(shadow);
-    releaseShadow = () => faunaShadows.release();
+    if (!species.lite) {
+      const rx = species.kind === "strider" ? 0.65 : 0.72;
+      const rz = species.kind === "strider" ? 1.08 : 0.96;
+      const sh = faunaShadows.retain();
+      const shadow = createContactShadowMesh(sh.geo, sh.mat, rx, rz, 0.03);
+      group.add(shadow);
+      releaseShadow = () => faunaShadows.release();
+    }
   }
 
   let disposed = false;

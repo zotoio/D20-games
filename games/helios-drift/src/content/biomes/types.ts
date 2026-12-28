@@ -42,6 +42,17 @@ export interface Hazards {
   scramble: number;
 }
 
+export interface ForageDef {
+  /** Chance each instance is edible this session, 0 to 1. */
+  chance: number;
+  /** What the cutter gathers from one plant. Keep lean so hunting stays worth it. */
+  drops: readonly { item: CommodityId; units: number }[];
+  /** Seconds of cutter beam to gather one plant. */
+  gather: number;
+  /** Seconds until a gathered plant regrows in place. */
+  regrow: number;
+}
+
 export interface ScatterDef {
   kind: ScatterKind;
   /** Copies in one 180 m cell of open ground. */
@@ -58,6 +69,8 @@ export interface ScatterDef {
   slope?: number;
   /** Follows the terrain normal instead of standing upright. */
   lean?: boolean;
+  /** Surface forage. Omit on barren or purely mineral scatter. */
+  forage?: ForageDef;
 }
 
 export type BedId = "wind" | "life" | "lava" | "glass" | "static";

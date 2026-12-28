@@ -4,6 +4,7 @@ import { WEAPONS, type WeaponDef, type WeaponId } from "../../content/weapons.ts
 import type { Foe } from "../enemies/foe.ts";
 import { boost, shipStats } from "../stats.ts";
 import type { Game } from "../game.ts";
+import { segmentHit } from "./fauna.ts";
 import type { System } from "./system.ts";
 
 export interface Bolt {
@@ -19,6 +20,8 @@ export interface Bolt {
 const a = new Vector3();
 const b = new Vector3();
 const spin = new Quaternion();
+const impact = new Vector3();
+const probe = new Vector3();
 /** Guns turn this far off the nose by themselves. */
 const GIMBAL = 0.1;
 
@@ -100,6 +103,7 @@ export class Combat implements System {
         crew.tool = crew.tool === "cutter" ? "pulse" : "cutter";
         this.game.say(crew.tool === "cutter" ? "Cutter set to beam." : "Cutter set to pulse. It will hurt things now.");
         bus.emit("sound", { name: "switch" });
+        if (crew.tool === "pulse" && this.game.place.planet) bus.emit("fact", "hunted");
       }
     }
     if (!controls.fire || this.cool > 0) return;
@@ -156,11 +160,42 @@ export class Combat implements System {
           done = true;
         }
       } else if (!done) {
-        for (const f of sys.enemies.list) {
-          if (f.dead || near(a, o.pos, sys.enemies.heart(f)) > f.def.radius) continue;
-          sys.enemies.hurt(f, o.damage, o.pos.clone());
-          done = true;
-          break;
+        const wild = sys.fauna.trace(a, o.pos);
+        let blocked = false;
+        if (wild) {
+          for (const f of sys.enemies.list) {
+            if (f.dead) continue;
+            const t = segmentHit(a, o.pos, sys.enemies.heart(f), f.def.radius);
+            if (t !== null && t < wild.t) blocked = true;
+          }
+          for (const r of place.rocks) {
+            const t = segmentHit(a, o.pos, r.pos, r.r * 0.92);
+            if (t !== null && t < wild.t) blocked = true;
+          }
+          impact.lerpVectors(a, o.pos, wild.t);
+          if (place.planet && !blocked) {
+            // Check the path up to the animal so a bolt cannot pass through a rise in the ground.
+            const steps = Math.max(1, Math.ceil(a.distanceTo(impact) / 2));
+            for (let s = 1; s <= steps; s++) {
+              probe.lerpVectors(a, impact, s / steps);
+              if (place.altitude(probe) < 0) {
+                blocked = true;
+                break;
+              }
+            }
+          }
+          if (!blocked) {
+            sys.fauna.hurt(wild.animal, o.damage, impact.clone());
+            done = true;
+          }
+        }
+        if (!done) {
+          for (const f of sys.enemies.list) {
+            if (f.dead || near(a, o.pos, sys.enemies.heart(f)) > f.def.radius) continue;
+            sys.enemies.hurt(f, o.damage, o.pos.clone());
+            done = true;
+            break;
+          }
         }
       }
       if (!done && place.planet && place.altitude(o.pos) < 0) {

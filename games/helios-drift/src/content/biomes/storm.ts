@@ -15,7 +15,7 @@ export const storm: BiomeDef = {
   sound: { bed: "wind", root: -4, dark: 0.6 },
   scatter: [
     { kind: "spire", count: 5, scale: [0.8, 3.4], color: 0x7d6a4c, glow: 0x9fc4ff, far: true, solid: 1.3, slope: 0.6 },
-    { kind: "rock", count: 26, scale: [0.3, 1.9], color: 0x7a674a, lean: true },
+    { kind: "rock", count: 26, scale: [0.3, 1.9], color: 0x7a674a, lean: true, forage: { chance: 0.09, drops: [{ item: "food", units: 1 }], gather: 1.45, regrow: 120 } },
     { kind: "dune", count: 9, scale: [0.7, 1.8], color: 0x9a855c, lean: true },
   ],
   fauna: [

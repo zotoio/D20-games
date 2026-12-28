@@ -38,6 +38,8 @@ interface Row {
   readonly casts: boolean;
   readonly lite: number;
   readonly shapes: readonly Shape[];
+  /** Edible forage variants with soft glow marks; same length/order as `shapes`. */
+  readonly ripe: readonly Shape[] | null;
 }
 
 /** Plants, rocks and ruins round the player. */
@@ -49,6 +51,8 @@ export class Growths {
   /** Instances are placed from a spot nearby, as metres from the core would be too coarse. */
   private readonly base = { near: new THREE.Vector3(), far: new THREE.Vector3() };
   private at = { near: "", far: "" };
+  /** Harvested forage ids; skipped when filling instance buffers. */
+  gone: ReadonlySet<string> = new Set();
 
   constructor(place: Place, stage: Stage) {
     this.place = place;
@@ -56,12 +60,14 @@ export class Growths {
     this.rows = place.biome!.scatter.map((d, i) => {
       const cells = d.far ? (FAR * 2 + 1) ** 2 : (NEAR * 2 + 1) ** 2;
       const room = Math.ceil(d.count * 1.3 * cells);
+      const ripeRoom = d.forage ? Math.ceil(room * Math.min(1, d.forage.chance * 1.4 + 0.08)) : 0;
       const seed = place.planet!.seed + i;
       const casts = (d.scale[1] ?? 1) > 0.5;
       const lite = LITE[d.kind];
       const light = lite ? growthShapes(d, seed, true) : null;
-      const mesh = (g: THREE.BufferGeometry, shadow: boolean) => {
-        const mesh = new THREE.InstancedMesh(g, stage.lib.stone, room);
+      const ripeLight = d.forage && lite ? growthShapes(d, seed, true, true) : null;
+      const mesh = (g: THREE.BufferGeometry, shadow: boolean, slots: number) => {
+        const mesh = new THREE.InstancedMesh(g, stage.lib.stone, slots);
         mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         mesh.count = 0;
         mesh.castShadow = shadow;
@@ -70,13 +76,21 @@ export class Growths {
         this.group.add(mesh);
         return mesh;
       };
-      const shapes = growthShapes(d, seed).map((g, k) => {
-        g.computeBoundingSphere();
-        const ball = g.boundingSphere!;
-        return { all: new Float32Array(room * 16), count: 0, radius: ball.center.length() + ball.radius, caster: mesh(g, true), plain: mesh(g, false), lite: light && mesh(light[k]!, false) };
-      });
-      return { far: d.far ?? false, casts, lite: lite ?? Number.POSITIVE_INFINITY, shapes };
+      const make = (geos: THREE.BufferGeometry[], farGeos: THREE.BufferGeometry[] | null, slots: number): Shape[] =>
+        geos.map((g, k) => {
+          g.computeBoundingSphere();
+          const ball = g.boundingSphere!;
+          return { all: new Float32Array(slots * 16), count: 0, radius: ball.center.length() + ball.radius, caster: mesh(g, true, slots), plain: mesh(g, false, slots), lite: farGeos && mesh(farGeos[k]!, false, slots) };
+        });
+      const shapes = make(growthShapes(d, seed), light, room);
+      const ripe = d.forage ? make(growthShapes(d, seed, false, true), ripeLight, Math.max(8, ripeRoom)) : null;
+      return { far: d.far ?? false, casts, lite: lite ?? Number.POSITIVE_INFINITY, shapes, ripe };
     });
+  }
+
+  /** Forces the next update to rebuild near and far rings (after forage depletes or regrows). */
+  invalidate(): void {
+    this.at = { near: "", far: "" };
   }
 
   /** Grows missing cells for up to `ms`, and only shows a new ring once it is whole. */
@@ -112,14 +126,16 @@ export class Growths {
     const base = this.base[far ? "far" : "near"].copy(eye).setLength(radius);
     for (const row of this.rows)
       if (row.far === far)
-        for (const shape of row.shapes) {
+        for (const shape of [...row.shapes, ...(row.ripe ?? [])]) {
           shape.count = 0;
           for (const mesh of [shape.caster, shape.plain, shape.lite]) mesh?.position.copy(base);
         }
     for (const c of cells) {
       for (const g of grove.cell(c, far).items) {
-        const { shapes } = this.rows[g.def]!;
-        const shape = shapes[Math.floor(g.turn * 97) % shapes.length]!;
+        if (g.edible && this.gone.has(g.id)) continue;
+        const row = this.rows[g.def]!;
+        const bank = g.edible && row.ripe ? row.ripe : row.shapes;
+        const shape = bank[Math.floor(g.turn * 97) % bank.length]!;
         if (shape.count * 16 >= shape.all.length) continue;
         up.set(g.up.x, g.up.y, g.up.z);
         p.set(g.dir.x, g.dir.y, g.dir.z).multiplyScalar(radius + g.h).sub(base);
@@ -143,7 +159,7 @@ export class Growths {
       frustum.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(new THREE.Matrix4().makeTranslation(base)));
       eye.copy(camera.position).sub(base);
       focus.copy(sun.target.position).sub(base);
-      for (const row of this.rows) if (row.far === far) for (const shape of row.shapes) this.sort(row, shape, row.casts ? reach : -1, depth);
+      for (const row of this.rows) if (row.far === far) for (const shape of [...row.shapes, ...(row.ripe ?? [])]) this.sort(row, shape, row.casts ? reach : -1, depth);
     }
   }
 
@@ -181,9 +197,9 @@ export class Growths {
   }
 
   dispose(): void {
-    for (const { shapes } of this.rows)
-      for (const { caster, plain, lite } of shapes)
-        for (const mesh of [caster, plain, lite]) {
+    for (const row of this.rows)
+      for (const shape of [...row.shapes, ...(row.ripe ?? [])])
+        for (const mesh of [shape.caster, shape.plain, shape.lite]) {
           mesh?.geometry.dispose();
           mesh?.dispose();
         }

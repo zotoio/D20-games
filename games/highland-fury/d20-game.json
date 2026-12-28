@@ -1,10 +1,10 @@
 {
   "slug": "highland-fury",
   "title": "Highland Fury",
-  "tagline": "Organic, high-quality weird first-person coastal pasture contest: brush shaggy horned Highland cows, build family lineage value, and smash robotic mowers for the Golden Bell.",
-  "summary": "One unified 3D first-person game combining the best of Beach Cows and Fury Fluff under Andrew's 'Organic, hq wierd' creative direction. Start with a playable farmyard-to-coast intro, then brush shaggy Highland cows to part their long eye fringe, boost friendliness and cross-generation family lineage value, feed them kelp and hay while dodging cheeky seagulls and competing shotgun farmers, plant golden seed pods to restore mower-scarred coastal meadow patches, unleash Anger-fueled Highland Rage Charges, and lure the furious rival bull straight into robotic mowers before leading your herd through the north gate for the Seaside Fair Golden Bell.",
+  "tagline": "Organic, high-quality weird stop-motion coastal pasture contest: brush shaggy wool-felt Highland cows across a Gen 1->2->3 lineage and smash weathered-tin robotic mowers for the Golden Bell.",
+  "summary": "One unified 3D first-person game combining the best of Beach Cows and Fury Fluff in the approved handcrafted wool-felt / stop-motion aesthetic (zero glossy plastic). Start with a playable croft-to-coast intro, brush shaggy Highland cows to part their long eye fringe and unlock Gen 1 -> Gen 2 -> Gen 3 lineage perks (Salt-Whisperer, Fog-Browed, Moss-Horned, Tide-Staring, Wool-Titan), plant golden seed pods on scarred coastal turf, smash boxy weathered-tin mowers with Anger-fueled Highland Rage Charges, lure Rival Bull Barnacle into mowers, and celebrate at the Seaside Fair Golden Bell Award Ceremony before high tide.",
   "genre": "3D First-Person Coastal Pasture Action",
-  "status": "prototype",
+  "status": "playable",
   "released": "2026-12-28",
   "order": 4,
   "accent": "5YR 5.4/8",
@@ -12,32 +12,31 @@
   "multiplayer": false,
   "studioVersion": "D20 v1.2.0",
   "highlights": [
-    "Wool-Felt Stop-Motion Coastal Aesthetic (Zero Glossy Plastic)",
-    "Animatable Shaggy Highland Cows with Horns & Brushable Eye Fringe",
-    "Brushing & Cross-Generation Family Lineage / Pedigree Value",
-    "Playable Farmyard -> Coastal Path -> Beach Pasture Intro",
-    "Weathered-Tin Mowers, Meadow Restoration & Highland Rage Charge",
-    "Taunt & Lure Furious Rival Bull into Robotic Mowers",
-    "Adaptive Organic Coastal Soundtrack via @demos/audio + Tone.js"
+    "Approved Wool-Felt / Stop-Motion Coastal Craft (Zero Glossy Plastic)",
+    "Gen 1 -> Gen 2 -> Gen 3 Highland Lineage Tree with Gameplay-Perk Traits",
+    "Brushable 11-Lock Eye Fringe, Flying Wool Tufts & Mower Bolt Impacts",
+    "5-State Adaptive @demos/audio + Tone.js Soundtrack",
+    "Seaside Fair Golden Bell Award Ceremony with Coat-Grade Judging Ledger",
+    "Optional Runtime Asset Hooks (GLBs, PBR Maps, Voice Quips, Intro MP4)"
   ],
   "controls": [
     { "keys": "Mouse", "action": "First-person look (click to pointer-lock; drag / edge-turn fallback)" },
     { "keys": "W A S D / Arrows", "action": "Move through farmyard, coastal path, and beach pasture" },
-    { "keys": "B / Right Click", "action": "Brush nearby Highland cow to part eye fringe, raise friendliness & lineage value" },
-    { "keys": "E", "action": "Feed carried seaweed/hay to cow ahead, or plant a golden seed pod on scarred earth" },
+    { "keys": "B / Right Click", "action": "Brush nearby Highland cow (parts eye fringe, spawns wool tufts, raises coat grade & G1->G3 pedigree)" },
+    { "keys": "E", "action": "Feed carried seaweed/hay to cow ahead, or plant a golden seed pod on scarred turf" },
     { "keys": "Space", "action": "Dodge-dash (close dodge builds Anger)" },
-    { "keys": "F / Left Click", "action": "Unleash Highland Rage Charge (blasts mowers, breaks crates, scatters gulls; drops held seeds)" },
-    { "keys": "Q", "action": "Angry Bellow taunt (lures Rival Bull Barnacle into telegraphed charges toward mowers)" },
-    { "keys": "Shift", "action": "Deep Breath calm focus (cools Anger quickly & widens seed/feed pickup)" },
-    { "keys": "L", "action": "Toggle detailed Highland Lineage & Pedigree panel" },
+    { "keys": "F / Left Click", "action": "Unleash Highland Rage Charge (blasts mowers with tin bolts, breaks crates, scatters gulls; drops held seeds)" },
+    { "keys": "Q", "action": "Angry Bellow taunt (lures Rival Bull Barnacle along his red charge lane into mowers)" },
+    { "keys": "Shift", "action": "Deep Breath calm focus (cools Anger faster & widens pickup aura via brushed lineage perks)" },
+    { "keys": "L", "action": "Toggle Gen 1 -> Gen 2 -> Gen 3 Highland Lineage & Pedigree tree" },
     { "keys": "P / Esc · M · R", "action": "Pause / Resume · Mute adaptive audio · Instant restart" }
   ],
   "starterPrompts": [
     {
       "id": "highland-fury-unified",
-      "title": "Organic weird Highland cow brushing, lineage & mower-rage fair",
+      "title": "Wool-felt stop-motion Highland cow brushing, Gen 3 lineage & mower-rage fair",
       "target": "3D first-person coastal pasture action · browser",
-      "prompt": "/D20-inception\n\nI want one unified, organic, high-quality weird first-person 3D coastal game where I care for a shaggy Highland herd preparing for the Seaside Fair Golden Bell. Every adult cow and calf has curved horns and long hair over their eyes ready to be brushed aside to boost friendliness and family lineage value across generations. Mood: windswept salt-bleached coast, tactile earthy materials, deadpan eccentric charm. Goal: play through a quick farmyard-to-beach intro, balance brushing and feeding cows against replanting mower-scarred meadow patches, unleash Anger-fueled Rage Charges (which scatter held seeds if you don't calm down first), lure rivals into robotic mowers, and escort the herd through the north gate before high tide."
+      "prompt": "/D20-inception\n\nI want one unified, organic, high-quality weird first-person 3D coastal game in a handcrafted wool-felt stop-motion aesthetic where I care for a shaggy Highland herd preparing for the Seaside Fair Golden Bell. Every cow and calf across three generations has curved horns and long hair over their eyes ready to be brushed aside to boost coat grades, unlock quirk perks, and cascade family lineage value. Mood: windswept salt-bleached coast, tactile matte craft materials, deadpan eccentric charm. Goal: play through a quick farmyard-to-beach intro, balance brushing and feeding cows against replanting mower-scarred meadow patches, unleash Anger-fueled Rage Charges (which scatter held seeds if you don't calm down first), lure rivals into boxy weathered-tin mowers, and escort the herd through the north gate for the Golden Bell Award Ceremony before high tide."
     }
   ],
   "prompts": [
@@ -54,28 +53,40 @@
       "model": "Open Game Studio (zotoio/D20 v1.2.0)",
       "kind": "verbatim",
       "text": "Organic, hq wierd"
+    },
+    {
+      "label": "Max-polish mandate",
+      "date": "2026-12-28",
+      "model": "Open Game Studio (zotoio/D20 v1.2.0)",
+      "kind": "verbatim",
+      "text": "Community testing has rave reviews. Build to max!"
     }
   ],
   "videos": [],
   "screenshots": [
     {
       "src": "artifacts/qa/highland-cow-closeup.png",
-      "alt": "Close-up of a shaggy Highland cow with curved horns, layered wool coat, and brushable hair hanging over her eyes on the misty coastal pasture",
-      "caption": "Animatable Highland cow silhouette: curved horns, matte wool grain, and eye fringe parting as you brush."
+      "alt": "Close-up of a shaggy wool-felt Highland cow with curved horns, blush muzzle, wide white eyes, and brushable hair hanging over her eyes on the coastal croft",
+      "caption": "Wool-felt Highland cow silhouette: curved ivory-to-charcoal horns, blush muzzle, wide eyes, and shaggy fringe ready for the wooden brush."
     },
     {
       "src": "artifacts/qa/brushing-lineage-ui.png",
-      "alt": "First-person brushing of a Highland cow with the Lineage and Pedigree panel open showing Gen 1 parents and Gen 2 calves inheriting friendliness and value",
-      "caption": "Driftwood curry-brush grooming and live cross-generation Lineage & Pedigree value multiplier."
+      "alt": "First-person brushing of Mairi with flying wool tufts, snort puffs, parted eye fringe, and the expanded Gen 1 -> Gen 2 -> Gen 3 Highland Lineage & Pedigree panel",
+      "caption": "Wooden bristle brushing with flying wool tufts, coat-grade tags, and cascading Gen 1 -> Gen 2 -> Gen 3 lineage perks."
     },
     {
       "src": "artifacts/qa/mower-meadow-action.png",
-      "alt": "Coastal pasture action with robotic mowers shredding meadow patches, Rival Bull Barnacle telegraphing a red charge lane, competing farmers, and the Highland herd",
-      "caption": "Beach pasture scramble: robotic mowers, rival charge telegraph, scarred patches, and Highland Rage Charge."
+      "alt": "Coastal pasture action with a weathered galvanized-tin mower bursting bolts, knit-sweater rival farmers, Barnacle's red charge lane, cairns, and the Highland herd",
+      "caption": "Beach pasture scramble: weathered-tin mower with glowing red LED eyes, tin-bolt impact burst, Barnacle lure lane, and wildflower meadow restoration."
+    },
+    {
+      "src": "artifacts/qa/golden-bell-ceremony.png",
+      "alt": "Seaside Fair Golden Bell Award Ceremony victory screen showing Herd Fair Value, mowers smashed, and per-cow Gen 1 to Gen 3 coat grades and pedigree multipliers",
+      "caption": "Seaside Fair Golden Bell Award Ceremony judging every cow's brushed coat grade and cascading pedigree multiplier."
     }
   ],
-  "photosensitivityNote": "Uses grounded organic lighting with zero harsh full-screen flashes. Respects prefers-reduced-motion automatically and includes an in-HUD Reduced Motion toggle.",
-  "showcaseStory": "Highland Fury merges the first-person Seaside Fair coastal contest from Beach Cows with the calm-vs-anger mower restoration and rival-baiting combat of Fury Fluff, elevating both with brushable Highland cow eye-fringe physics, cross-generation family lineage value, procedural matte coastal textures, and an organic Tone.js adaptive score. The zoto-rendered intro MP4 will be produced after playtesting.",
+  "photosensitivityNote": "Uses grounded matte overcast lighting with zero harsh full-screen flashes. Respects prefers-reduced-motion automatically and includes an in-HUD Motion: Calm toggle that disables hit-stop and micro-shake.",
+  "showcaseStory": "Highland Fury merges the first-person Seaside Fair coastal contest from Beach Cows with the calm-vs-anger mower restoration and rival-baiting combat of Fury Fluff, pushed to full D20 polish in Andrew's approved wool-felt / stop-motion aesthetic: Gen 1 -> Gen 2 -> Gen 3 Highland lineage perks, tactile stop-motion particle bursts, 5-state adaptive @demos/audio soundtrack, Seaside Fair Golden Bell Award Ceremony, and zero-404 optional runtime hooks for zoto-rendered Blender GLBs, ComfyUI PBR maps, Qwen3-TTS voice lines, and intro MP4.",
   "showcaseToolIds": [
     "d20-plugin",
     "zoto-spec-system",

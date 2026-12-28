@@ -1,6 +1,13 @@
 import { clamp, clamp01, SeededRng } from "@demos/core";
-import { COWS, type CowKind } from "../content/cows.ts";
+import { COW_KINDS, COWS, type CowKind } from "../content/cows.ts";
 import { FOODS, type FoodKind } from "../content/foods.ts";
+import {
+  breedCalfRecord,
+  computeCowValue,
+  LINEAGE_TRAITS,
+  type LineageRecord,
+  type LineageTraitId,
+} from "../content/lineage.ts";
 import { RIVALS, type RivalKind } from "../content/rivals.ts";
 import { RULES } from "../content/rules.ts";
 import type { Chapter } from "../content/story.ts";
@@ -10,6 +17,8 @@ import type { LoseReason, SimEvent } from "./events.ts";
 export interface SimOptions {
   /** Skip the farmyard intro and start on the beach contest (used by bots/tests). */
   readonly skipIntro?: boolean;
+  /** Optional saved lineage carried forward from previous rounds (validated via Zod). */
+  readonly savedLineage?: readonly LineageRecord[];
 }
 
 export interface SimInput {
@@ -21,6 +30,8 @@ export interface SimInput {
   dash?: boolean;
   /** Trigger toss-feed to a nearby cow. */
   feed?: boolean;
+  /** Trigger brush stroke on the cow in front of the player. */
+  brush?: boolean;
 }
 
 export interface PlayerState {
@@ -36,6 +47,8 @@ export interface PlayerState {
   dashCooldown: number;
   dashDirX: number;
   dashDirZ: number;
+  brushCooldown: number;
+  brushStrokeTimer: number;
   invulnTimer: number;
   knockVx: number;
   knockVz: number;
@@ -52,19 +65,35 @@ export interface FoodItem {
 }
 
 export interface CowState {
+  /** Unique lineage id shared with the family tree (`founder-0`, `gen2-calf-1`, etc.). */
+  id: string;
+  /** Base template row in `COWS` (for movement/hunger defaults). */
   kind: CowKind;
+  name: string;
+  generation: number;
+  parentIds: [string, string] | null;
+  trait: LineageTraitId;
+  coatColor: number;
+  patchColor: number;
+  isCalf: boolean;
   x: number;
   z: number;
   yaw: number;
   hunger: number;
+  friendship: number;
+  gloss: number;
+  value: number;
+  baseValue: number;
   state: "graze" | "chasing" | "departed" | "escort";
   grazeTargetX: number;
   grazeTargetZ: number;
   grazeWait: number;
   chasingGullId: number | null;
   happyTimer: number;
+  brushSparkleTimer: number;
   bobPhase: number;
   playerFeeds: number;
+  brushCount: number;
 }
 
 export interface SeagullState {
@@ -105,6 +134,7 @@ export interface BeachSim {
   readonly seed: number;
   readonly player: PlayerState;
   readonly cows: CowState[];
+  readonly lineage: LineageRecord[];
   readonly foods: FoodItem[];
   readonly seagulls: SeagullState[];
   readonly rivals: RivalState[];
@@ -118,6 +148,9 @@ export interface BeachSim {
   loseReason: LoseReason;
   score: number;
   rivalScore: number;
+  herdValue: number;
+  brushStrokes: number;
+  calvesBorn: number;
   hits: number;
   elapsed: number;
   timeLeft: number;
@@ -134,6 +167,7 @@ export interface BeachSim {
   objectivesMet: boolean;
   step(dt: number, input: SimInput): void;
   drainEvents(): SimEvent[];
+  exportLineage(): LineageRecord[];
 }
 
 function wrapAngle(a: number): number {
@@ -161,31 +195,114 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
     foods.push({ id: nextFoodId++, kind, x, z, age: 0, targetedByGullId: null });
   };
 
-  const startCows = skipIntro ? layout.cows : layout.farmCows;
   if (skipIntro) {
     for (const f of layout.initialFood) pushFood(f.kind, f.x, f.z);
   } else {
     for (const f of layout.farmFood) pushFood(f.kind, f.x, f.z);
   }
 
-  const cows: CowState[] = startCows.map((c) => {
-    const def = COWS[c.kind];
+  // Rehydrate saved lineage (if any) and seed the 3 founder slots + any grown Gen 2+ heir slots.
+  const savedList = options.savedLineage ? options.savedLineage.slice(0, 24) : [];
+  const savedById = new Map<string, LineageRecord>();
+  for (const rec of savedList) savedById.set(rec.id, rec);
+
+  const lineage: LineageRecord[] = [];
+  const startSpawns = skipIntro ? layout.cows : layout.farmCows;
+
+  // Always include the 3 Gen-1 founders in the lineage tree (preserving carried-over friendship/gloss).
+  const founderRecords: LineageRecord[] = COW_KINDS.map((kind, idx) => {
+    const def = COWS[kind];
+    const id = `founder-${idx}`;
+    const saved = savedById.get(id);
+    const friendship = saved ? clamp(Math.round(Math.max(def.startFriendship, saved.friendship * 0.65 + 12)), 0, 100) : def.startFriendship;
+    const gloss = saved ? clamp(Number(Math.max(def.startGloss, saved.gloss * 0.6).toFixed(2)), 0, 1) : def.startGloss;
+    const value = computeCowValue({
+      baseValue: def.baseValue,
+      friendship,
+      gloss,
+      generation: 1,
+      trait: def.founderTrait,
+    });
     return {
-      kind: c.kind,
-      x: c.x,
-      z: c.z,
+      id,
+      name: def.name,
+      generation: 1,
+      parentIds: null,
+      trait: def.founderTrait,
+      coatColor: def.coatColor,
+      patchColor: def.patchColor,
+      friendship,
+      gloss,
+      value,
+      isCalf: false,
+    };
+  });
+  lineage.push(...founderRecords);
+
+  // Append saved Gen 2+ descendants to the family tree so bloodlines persist across rounds.
+  const savedDescendants = savedList.filter((r) => r.generation >= 2 && !founderRecords.some((f) => f.id === r.id));
+  for (const desc of savedDescendants) {
+    lineage.push({ ...desc, isCalf: false });
+  }
+
+  // Pick the 3 active starting herd members: founders by default, or up to 2 prized grown heirs from saved lineage!
+  const heirs = savedDescendants
+    .slice()
+    .sort((a, b) => b.value - a.value || b.generation - a.generation)
+    .slice(0, 2);
+
+  const activeRecords: LineageRecord[] = [
+    founderRecords[0]!,
+    heirs[0] ?? founderRecords[1]!,
+    heirs[1] ?? founderRecords[2]!,
+  ];
+
+  const cows: CowState[] = startSpawns.map((spawn, idx) => {
+    const def = COWS[spawn.kind];
+    const rec = activeRecords[idx] ?? founderRecords[idx]!;
+    const baseValue = rec.generation > 1 ? RULES.calfBaseValue : def.baseValue;
+    const startFriendship = clamp(Math.round(rec.friendship), 0, 100);
+    const startGloss = clamp(rec.gloss, 0, 1);
+    const value = computeCowValue({
+      baseValue,
+      friendship: startFriendship,
+      gloss: startGloss,
+      generation: rec.generation,
+      trait: rec.trait,
+    });
+    return {
+      id: rec.id,
+      kind: spawn.kind,
+      name: rec.name,
+      generation: rec.generation,
+      parentIds: rec.parentIds,
+      trait: rec.trait,
+      coatColor: rec.coatColor,
+      patchColor: rec.patchColor,
+      isCalf: false,
+      x: spawn.x,
+      z: spawn.z,
       yaw: rng.range(-Math.PI, Math.PI),
       hunger: def.startHunger,
+      friendship: startFriendship,
+      gloss: startGloss,
+      value,
+      baseValue,
       state: "graze",
-      grazeTargetX: c.x,
-      grazeTargetZ: c.z,
+      grazeTargetX: spawn.x,
+      grazeTargetZ: spawn.z,
       grazeWait: rng.range(0.8, 2.5),
       chasingGullId: null,
       happyTimer: 0,
+      brushSparkleTimer: 0,
       bobPhase: rng.range(0, Math.PI * 2),
       playerFeeds: 0,
+      brushCount: 0,
     };
   });
+
+  const bredPairs = new Set<string>();
+  let calfCounter = savedDescendants.length + 1;
 
   const seagulls: SeagullState[] = Array.from({ length: RULES.seagullCount }, (_, idx) => {
     const angle = (idx / RULES.seagullCount) * Math.PI * 2 + rng.range(-0.3, 0.3);
@@ -229,7 +346,7 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
     z: skipIntro ? -1.2 : -29.5,
     vx: 0,
     vz: 0,
-    yaw: skipIntro ? 0 : Math.PI, // Intro faces south toward the open gate / coast.
+    yaw: skipIntro ? 0 : Math.PI,
     pitch: 0,
     hearts: RULES.playerMaxHearts,
     carrying: [],
@@ -237,6 +354,8 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
     dashCooldown: 0,
     dashDirX: 0,
     dashDirZ: 1,
+    brushCooldown: 0,
+    brushStrokeTimer: 0,
     invulnTimer: 0,
     knockVx: 0,
     knockVz: 0,
@@ -249,11 +368,39 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
   let beachFoodSpawned = false;
   let introFeeds = 0;
 
+  function computeHerdValue(): number {
+    let total = 0;
+    for (const cow of cows) {
+      if (cow.state !== "departed") total += cow.value;
+    }
+    return total;
+  }
+
+  function syncLineageRecord(cow: CowState): void {
+    const idx = lineage.findIndex((r) => r.id === cow.id);
+    const updated: LineageRecord = {
+      id: cow.id,
+      name: cow.name,
+      generation: cow.generation,
+      parentIds: cow.parentIds,
+      trait: cow.trait,
+      coatColor: cow.coatColor,
+      patchColor: cow.patchColor,
+      friendship: Math.round(cow.friendship),
+      gloss: Number(cow.gloss.toFixed(2)),
+      value: cow.value,
+      isCalf: cow.isCalf,
+    };
+    if (idx >= 0) lineage[idx] = updated;
+    else if (lineage.length < 24) lineage.push(updated);
+  }
+
   const sim: BeachSim = {
     layout,
     seed,
     player,
     cows,
+    lineage,
     foods,
     seagulls,
     rivals,
@@ -267,6 +414,9 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
     loseReason: "",
     score: 0,
     rivalScore: 0,
+    herdValue: computeHerdValue(),
+    brushStrokes: 0,
+    calvesBorn: 0,
     hits: 0,
     elapsed: 0,
     timeLeft: skipIntro ? RULES.roundSeconds : 0,
@@ -289,6 +439,11 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
       return copy;
     },
 
+    exportLineage(): LineageRecord[] {
+      for (const cow of sim.cows) syncLineageRecord(cow);
+      return sim.lineage.slice(0, 24).map((r) => ({ ...r }));
+    },
+
     step(dt: number, input: SimInput): void {
       if (sim.over) return;
       const stepDt = Math.min(Math.max(dt, 0), 0.1);
@@ -301,6 +456,7 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
         if (sim.endingTimer >= RULES.endingSeconds) {
           const kept = sim.cows.filter((c) => c.state !== "departed").length;
           sim.score += kept * RULES.cowKeptEndBonus + player.hearts * RULES.heartEndBonus + RULES.gateEscapeBonus;
+          sim.herdValue = computeHerdValue();
           endRound("win", "");
         }
         return;
@@ -330,7 +486,9 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
       updatePlayer(stepDt, input);
       if (sim.chapter === "gull_raid" || onBeach) updateSeagulls(stepDt);
       updateCows(stepDt);
+      tryBreedCalf();
       if (sim.chapter === "beach_play" || sim.chapter === "gate_open") updateRivals(stepDt);
+      sim.herdValue = computeHerdValue();
       updateDanger();
       advanceChapters();
       checkLoseWin();
@@ -352,16 +510,19 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
 
   function endRound(result: "win" | "lose", reason: LoseReason): void {
     if (sim.over) return;
+    for (const cow of sim.cows) syncLineageRecord(cow);
+    sim.herdValue = computeHerdValue();
     sim.over = result;
     sim.loseReason = reason;
-    sim.events.push({ type: "roundEnd", result, score: sim.score, reason });
+    sim.events.push({ type: "roundEnd", result, score: sim.score, herdValue: sim.herdValue, reason });
   }
 
   function objectivesReady(): boolean {
     if (sim.playerFeeds < RULES.minFeedsToWin) return false;
     if (sim.score <= sim.rivalScore) return false;
-    // Every cow (including ones that later wander off) must have been fed enough times by the player.
+    // The 3 core herd cows must each have been fed at least minFeedsPerCow times.
     for (const cow of sim.cows) {
+      if (cow.isCalf) continue;
       if (cow.playerFeeds < RULES.minFeedsPerCow) return false;
     }
     return true;
@@ -375,10 +536,102 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
     return Math.hypot(player.x - RULES.gateX, player.z - RULES.gateZ) <= RULES.gatePlayerRadius;
   }
 
+  function tryBreedCalf(): void {
+    if (sim.cows.length >= RULES.maxActiveCows) return;
+    if (sim.chapter !== "beach_play" && sim.chapter !== "gate_open" && sim.chapter !== "farm_feed") return;
+
+    const eligible = sim.cows.filter(
+      (c) =>
+        !c.isCalf &&
+        c.state !== "departed" &&
+        c.friendship >= RULES.calfFriendshipThreshold &&
+        c.hunger >= RULES.calfHungerThreshold,
+    );
+    if (eligible.length < 2) return;
+
+    for (let i = 0; i < eligible.length; i++) {
+      for (let j = i + 1; j < eligible.length; j++) {
+        const a = eligible[i]!;
+        const b = eligible[j]!;
+        const pairKey = a.id < b.id ? `${a.id}|${b.id}` : `${b.id}|${a.id}`;
+        if (bredPairs.has(pairKey)) continue;
+        bredPairs.add(pairKey);
+
+        syncLineageRecord(a);
+        syncLineageRecord(b);
+        const recA = sim.lineage.find((r) => r.id === a.id)!;
+        const recB = sim.lineage.find((r) => r.id === b.id)!;
+        const existingNames = new Set(sim.lineage.map((r) => r.name));
+        const calfRec = breedCalfRecord({
+          rng,
+          parentA: recA,
+          parentB: recB,
+          existingNames,
+          baseValue: RULES.calfBaseValue,
+          calfIndex: calfCounter++,
+        });
+
+        const cx = clamp((a.x + b.x) * 0.5 + rng.range(-1.1, 1.1), -RULES.beachHalfX + 2.5, RULES.beachHalfX - 2.5);
+        const cz = clamp(
+          (a.z + b.z) * 0.5 + rng.range(-0.8, 0.8),
+          sim.chapter === "farm_feed" ? RULES.farmMinZ + 3 : RULES.duneMaxZ + 0.8,
+          sim.chapter === "farm_feed" ? RULES.farmMaxZ - 1.5 : RULES.dryMaxZ - 0.8,
+        );
+
+        const calfState: CowState = {
+          id: calfRec.id,
+          kind: a.kind,
+          name: calfRec.name,
+          generation: calfRec.generation,
+          parentIds: calfRec.parentIds,
+          trait: calfRec.trait,
+          coatColor: calfRec.coatColor,
+          patchColor: calfRec.patchColor,
+          isCalf: true,
+          x: cx,
+          z: cz,
+          yaw: a.yaw,
+          hunger: 88,
+          friendship: calfRec.friendship,
+          gloss: calfRec.gloss,
+          value: calfRec.value,
+          baseValue: RULES.calfBaseValue,
+          state: sim.chapter === "gate_open" ? "escort" : "graze",
+          grazeTargetX: cx,
+          grazeTargetZ: cz,
+          grazeWait: 1.2,
+          chasingGullId: null,
+          happyTimer: 1.6,
+          brushSparkleTimer: 2.0,
+          bobPhase: 0,
+          playerFeeds: 0,
+          brushCount: 0,
+        };
+
+        sim.cows.push(calfState);
+        syncLineageRecord(calfState);
+        sim.calvesBorn++;
+        sim.score += RULES.calfBornScoreBonus;
+        sim.herdValue = computeHerdValue();
+        sim.events.push({
+          type: "calfBorn",
+          calfId: calfState.id,
+          calfName: calfState.name,
+          generation: calfState.generation,
+          parentNames: [a.name, b.name],
+          trait: calfState.trait,
+          value: calfState.value,
+          x: cx,
+          z: cz,
+        });
+        return;
+      }
+    }
+  }
+
   function advanceChapters(): void {
     if (sim.chapter === "farm_feed") {
       if (introFeeds >= 1 || sim.chapterTimer >= RULES.introFarmSoftSeconds) {
-        // Trigger gull raid: awake seagulls over farm food.
         for (const gull of sim.seagulls) {
           gull.cooldown = 0.2;
           gull.z = RULES.farmMinZ + rng.range(2, 6);
@@ -397,7 +650,6 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
           pathFoodSpawned = true;
           for (const f of layout.pathFood) pushFood(f.kind, f.x, f.z);
         }
-        // Steer cows down the coastal path.
         for (const cow of sim.cows) {
           if (cow.state === "departed") continue;
           cow.grazeTargetX = COWS[cow.kind].homeX * 0.35;
@@ -413,21 +665,19 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
       const nearBeach = player.z > RULES.duneMinZ - 2.5;
       const cowsNear = sim.cows.filter((c) => c.z > RULES.duneMinZ - 3).length;
       if ((nearBeach && cowsNear >= 1) || sim.chapterTimer >= RULES.introPathSeconds) {
-        // Place cows on beach homes and reveal rivals.
         for (const cow of sim.cows) {
           if (cow.state === "departed") continue;
           const beach = layout.cows.find((c) => c.kind === cow.kind);
           if (beach) {
-            cow.x = beach.x;
-            cow.z = beach.z;
-            cow.grazeTargetX = beach.x;
-            cow.grazeTargetZ = beach.z;
+            cow.x = beach.x + (cow.isCalf ? 1.5 : 0);
+            cow.z = beach.z + (cow.isCalf ? 1.0 : 0);
+            cow.grazeTargetX = cow.x;
+            cow.grazeTargetZ = cow.z;
           }
           cow.state = "graze";
         }
         if (!beachFoodSpawned) {
           beachFoodSpawned = true;
-          // Clear leftover path/farm food and stock the beach.
           sim.foods.length = 0;
           for (const f of layout.initialFood) pushFood(f.kind, f.x, f.z);
         }
@@ -474,7 +724,6 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
     if (sim.chapter === "gate_open") {
       if (playerAtGate() && cowsAtGate() >= RULES.minCowsAtGateToWin) {
         setChapter("ending");
-        // Cue a seagull trying to steal the Golden Bell; nearest cow chases it.
         const thief = sim.seagulls[0];
         if (thief) {
           thief.x = RULES.gateX + 1.5;
@@ -494,12 +743,12 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
 
   function checkLoseWin(): void {
     if (sim.chapter === "ending" || sim.over) return;
-    const departedCount = sim.cows.filter((c) => c.state === "departed").length;
+    const departedCore = sim.cows.filter((c) => !c.isCalf && c.state === "departed").length;
     if (player.hearts <= 0) {
       endRound("lose", "shotgun-knockout");
       return;
     }
-    if (departedCount >= RULES.maxCowsLostBeforeLose) {
+    if (departedCore >= RULES.maxCowsLostBeforeLose) {
       endRound("lose", "cows-wandered");
       return;
     }
@@ -541,7 +790,6 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
   }
 
   function updateEnding(dt: number): void {
-    // Short playful vignette: cow chases the sneaky seagull away from the Golden Bell.
     for (const cow of sim.cows) {
       if (cow.state === "departed") continue;
       cow.bobPhase += dt * 10;
@@ -603,11 +851,23 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
     return { minZ: RULES.duneMinZ + RULES.playerRadius, maxZ: maxZ - RULES.playerRadius };
   }
 
+  function refreshCowValue(cow: CowState): void {
+    cow.value = computeCowValue({
+      baseValue: cow.baseValue,
+      friendship: cow.friendship,
+      gloss: cow.gloss,
+      generation: cow.generation,
+      trait: cow.trait,
+    });
+    syncLineageRecord(cow);
+  }
+
   function updatePlayer(dt: number, input: SimInput): void {
     if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
     if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
+    if (player.brushCooldown > 0) player.brushCooldown = Math.max(0, player.brushCooldown - dt);
+    if (player.brushStrokeTimer > 0) player.brushStrokeTimer = Math.max(0, player.brushStrokeTimer - dt);
 
-    // First-person movement: W/S along look yaw, A/D strafe.
     const forwardX = Math.sin(player.yaw);
     const forwardZ = Math.cos(player.yaw);
     const rightX = Math.cos(player.yaw);
@@ -654,6 +914,52 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
     const speed = Math.hypot(player.vx, player.vz);
     if (speed > 0.25) player.hopPhase += dt * (player.dashTimer > 0 ? 18 : 11);
 
+    // Brushing mechanic (F or Left-Click near a cow): raises friendship, coat gloss, and Fair Gold value!
+    if (input.brush && player.brushCooldown <= 0) {
+      let bestCow: CowState | null = null;
+      let bestRank = Number.POSITIVE_INFINITY;
+      for (const cow of sim.cows) {
+        if (cow.state === "departed") continue;
+        const dx = cow.x - player.x;
+        const dz = cow.z - player.z;
+        const d = Math.hypot(dx, dz);
+        if (d > RULES.brushRadius) continue;
+        const ang = Math.abs(wrapAngle(Math.atan2(dx, dz) - player.yaw));
+        const rank = d * 2 + (ang <= RULES.brushAimHalfAngle ? ang * 3 : ang * 14);
+        if (rank < bestRank) {
+          bestRank = rank;
+          bestCow = cow;
+        }
+      }
+      if (bestCow) {
+        player.brushCooldown = RULES.brushCooldownSeconds;
+        player.brushStrokeTimer = RULES.brushStrokeSeconds;
+        const trait = LINEAGE_TRAITS[bestCow.trait];
+        bestCow.friendship = clamp(bestCow.friendship + RULES.brushFriendshipGain * trait.friendshipGainFactor, 0, 100);
+        bestCow.gloss = clamp(bestCow.gloss + RULES.brushGlossGain * trait.glossGainFactor, 0, 1);
+        bestCow.happyTimer = 1.05;
+        bestCow.brushSparkleTimer = 1.6;
+        bestCow.brushCount++;
+        refreshCowValue(bestCow);
+        sim.brushStrokes++;
+        sim.score += Math.round(RULES.brushScorePoints * (1 + bestCow.gloss * 0.5));
+        sim.events.push({
+          type: "brush",
+          cowId: bestCow.id,
+          cowName: bestCow.name,
+          friendship: Math.round(bestCow.friendship),
+          gloss: Number(bestCow.gloss.toFixed(2)),
+          value: bestCow.value,
+          x: bestCow.x,
+          z: bestCow.z,
+        });
+      } else {
+        // Still show a gentle brush swish even if slightly out of reach so the input feels responsive.
+        player.brushCooldown = RULES.brushCooldownSeconds * 0.6;
+        player.brushStrokeTimer = RULES.brushStrokeSeconds * 0.7;
+      }
+    }
+
     if (player.carrying.length < RULES.playerCarryLimit) {
       for (let i = sim.foods.length - 1; i >= 0; i--) {
         if (player.carrying.length >= RULES.playerCarryLimit) break;
@@ -688,10 +994,14 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
       if (targetCow) {
         const foodKind = player.carrying.shift()!;
         const food = FOODS[foodKind];
+        const trait = LINEAGE_TRAITS[targetCow.trait];
         const rescue = targetCow.hunger < RULES.hungryRescueThreshold;
         targetCow.hunger = Math.min(100, targetCow.hunger + food.nutrition);
+        targetCow.friendship = clamp(targetCow.friendship + RULES.feedFriendshipGain * trait.friendshipGainFactor, 0, 100);
         targetCow.happyTimer = 1.1;
-        const points = food.points + (rescue ? RULES.hungryRescueBonus : 0);
+        refreshCowValue(targetCow);
+        const friendBonus = 1 + (targetCow.friendship / 100) * 0.55;
+        const points = Math.round((food.points + (rescue ? RULES.hungryRescueBonus : 0)) * friendBonus * trait.feedScoreFactor);
         sim.score += points;
         sim.playerFeeds++;
         targetCow.playerFeeds++;
@@ -699,6 +1009,7 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
         sim.events.push({
           type: "feed",
           cow: targetCow.kind,
+          cowName: targetCow.name,
           food: foodKind,
           points,
           rescue,
@@ -818,7 +1129,9 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
     const intro = sim.chapter === "farm_feed" || sim.chapter === "gull_raid" || sim.chapter === "coast_path";
     for (const cow of sim.cows) {
       const def = COWS[cow.kind];
+      const trait = LINEAGE_TRAITS[cow.trait];
       if (cow.happyTimer > 0) cow.happyTimer = Math.max(0, cow.happyTimer - dt);
+      if (cow.brushSparkleTimer > 0) cow.brushSparkleTimer = Math.max(0, cow.brushSparkleTimer - dt);
 
       if (cow.state === "departed") {
         cow.z -= 3.2 * dt;
@@ -827,22 +1140,25 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
         continue;
       }
 
-      const drain = def.drainPerSecond * (intro ? def.introDrainFactor : 1);
-      // No hunger drain during arrival announcement or ending.
+      if (cow.gloss > 0.14 && cow.brushSparkleTimer <= 0 && !intro) {
+        cow.gloss = Math.max(0.14, cow.gloss - RULES.glossDecayPerSecond * dt);
+        refreshCowValue(cow);
+      }
+
+      const drain = def.drainPerSecond * (intro ? def.introDrainFactor : cow.isCalf ? 0.55 : 1);
       if (sim.chapter !== "beach_arrive" && sim.chapter !== "ending") {
         cow.hunger = Math.max(0, cow.hunger - drain * dt);
       }
       if (cow.hunger <= 0 && !intro) {
         cow.state = "departed";
         cow.chasingGullId = null;
-        sim.events.push({ type: "cowLost", cow: cow.kind, x: cow.x, z: cow.z });
+        sim.events.push({ type: "cowLost", cow: cow.kind, cowName: cow.name, x: cow.x, z: cow.z });
         continue;
       }
 
-      // Escort toward open gate during gate_open.
       if (cow.state === "escort" || (sim.chapter === "gate_open" && cow.state === "graze")) {
         cow.state = "escort";
-        const tx = RULES.gateX + Math.sign(def.homeX || 0) * 1.2;
+        const tx = RULES.gateX + Math.sign(def.homeX || 0) * (cow.isCalf ? 0.6 : 1.2);
         const tz = RULES.gateZ;
         const dx = tx - cow.x;
         const dz = tz - cow.z;
@@ -854,7 +1170,6 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
           cow.yaw = Math.atan2(dx, dz);
           cow.bobPhase += dt * 8;
         }
-        // Still allow chasing gulls while escorting.
       }
 
       let targetGull: SeagullState | null = null;
@@ -867,7 +1182,7 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
         }
       }
       if (!targetGull && (sim.chapter === "gull_raid" || sim.chapter === "beach_play" || sim.chapter === "gate_open")) {
-        let bestDist: number = def.gullDetectRadius;
+        let bestDist: number = def.gullDetectRadius * trait.chaseRangeFactor;
         for (const gull of sim.seagulls) {
           if (gull.state !== "swoop" && gull.state !== "grab" && !(sim.chapter === "gull_raid" && gull.carriedFood)) continue;
           const d = Math.hypot(gull.x - cow.x, gull.z - cow.z);
@@ -900,10 +1215,8 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
           cow.state = sim.chapter === "gate_open" ? "escort" : "graze";
           cow.happyTimer = 0.8;
           sim.cowChases++;
-          if (!intro) {
-            sim.score += RULES.cowChaseBonus;
-          }
-          sim.events.push({ type: "cowChase", cow: cow.kind, x: cow.x, z: cow.z });
+          if (!intro) sim.score += RULES.cowChaseBonus;
+          sim.events.push({ type: "cowChase", cow: cow.kind, cowName: cow.name, x: cow.x, z: cow.z });
         }
         continue;
       }
@@ -1043,6 +1356,7 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
             type: "rivalFeed",
             rival: rival.kind,
             cow: nearest.kind,
+            cowName: nearest.name,
             food: foodKind,
             x: nearest.x,
             z: nearest.z,

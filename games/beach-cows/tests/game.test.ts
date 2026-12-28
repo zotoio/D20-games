@@ -156,7 +156,51 @@ describe("Beach Cows simulation", () => {
     expect(sim.over).toBe("win");
   });
 
-  it("persists best score through the Zod save schema", () => {
+  it("brushing a cow increases friendship, coat gloss, and value", () => {
+    const sim = createSim(21, { skipIntro: true });
+    const cow = sim.cows[0]!;
+    const startFriend = cow.friendship;
+    const startGloss = cow.gloss;
+    const startValue = cow.value;
+    sim.player.x = cow.x;
+    sim.player.z = cow.z + 2.0;
+    sim.player.yaw = 0; // looking -z toward the cow
+
+    sim.step(DT, { x: 0, z: 0, dash: false, feed: false, brush: true });
+    const events = sim.drainEvents();
+    expect(events.some((e) => e.type === "brush")).toBe(true);
+    expect(cow.friendship).toBeGreaterThan(startFriend);
+    expect(cow.gloss).toBeGreaterThan(startGloss);
+    expect(cow.value).toBeGreaterThan(startValue);
+    expect(sim.brushStrokes).toBe(1);
+    expect(sim.player.brushStrokeTimer).toBeGreaterThan(0);
+  });
+
+  it("breeds a higher-generation calf when two cows are friendly and fed, and persists lineage via Zod", () => {
+    const sim = createSim(23, { skipIntro: true });
+    sim.cows[0]!.friendship = 82;
+    sim.cows[0]!.gloss = 0.78;
+    sim.cows[0]!.hunger = 80;
+    sim.cows[1]!.friendship = 79;
+    sim.cows[1]!.gloss = 0.74;
+    sim.cows[1]!.hunger = 80;
+    sim.player.x = sim.cows[0]!.x;
+    sim.player.z = sim.cows[0]!.z + 1.8;
+    sim.player.yaw = 0;
+
+    let calfEvent = false;
+    for (let i = 0; i < 120; i++) {
+      sim.step(DT, { x: 0, z: 0, dash: false, feed: false, brush: i === 0 });
+      if (sim.drainEvents().some((e) => e.type === "calfBorn")) {
+        calfEvent = true;
+        break;
+      }
+    }
+    expect(calfEvent).toBe(true);
+    expect(sim.calvesBorn).toBeGreaterThanOrEqual(1);
+    expect(sim.cows.some((c) => c.generation === 2 && c.isCalf)).toBe(true);
+
+    // Persist and reload across rounds via strict Zod storage.
     const bag = new Map<string, string>();
     const storage = {
       getItem: (k: string) => bag.get(k) ?? null,
@@ -164,7 +208,15 @@ describe("Beach Cows simulation", () => {
         bag.set(k, v);
       },
     };
-    writeSave({ ...DEFAULT_SAVE, bestScore: 321 }, storage);
-    expect(loadSave(storage).bestScore).toBe(321);
+    const exported = sim.exportLineage();
+    writeSave({ ...DEFAULT_SAVE, bestScore: 321, bestHerdValue: sim.herdValue, lineage: exported }, storage);
+    const loaded = loadSave(storage);
+    expect(loaded.bestScore).toBe(321);
+    expect(loaded.lineage.length).toBeGreaterThanOrEqual(4);
+
+    // Next round rehydrates the Gen 2 descendant into the active herd!
+    const nextRound = createSim(24, { skipIntro: true, savedLineage: loaded.lineage });
+    expect(nextRound.cows.some((c) => c.generation === 2)).toBe(true);
+    expect(nextRound.herdValue).toBeGreaterThan(0);
   });
 });

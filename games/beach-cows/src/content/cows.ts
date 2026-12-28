@@ -1,4 +1,5 @@
 import { idsOf } from "@demos/core";
+import type { LineageTraitId } from "./lineage.ts";
 
 export interface CowDef {
   readonly name: string;
@@ -20,13 +21,21 @@ export interface CowDef {
   readonly chaseSpeed: number;
   /** Radius within which the cow spots a food-stealing seagull, in metres. */
   readonly gullDetectRadius: number;
-  /** Grey-box coat base colour (hex). */
+  /** Base coat colour (hex). */
   readonly coatColor: number;
-  /** Grey-box patch colour (hex). */
+  /** Base patch colour (hex). */
   readonly patchColor: number;
+  /** Founder lineage base value (Gold) before friendship, gloss, and generation multipliers. */
+  readonly baseValue: number;
+  /** Founder starting friendship (0..100). */
+  readonly startFriendship: number;
+  /** Founder starting coat gloss (0..1). */
+  readonly startGloss: number;
+  /** Founder inheritable lineage trait. */
+  readonly founderTrait: LineageTraitId;
 }
 
-/** Three cows: farm breakfast above the coast, then the Seaside Fair beach contest. */
+/** Three founder cows: farm breakfast above the coast, then the Seaside Fair beach contest. */
 export const COWS = {
   buttercup: {
     name: "Buttercup",
@@ -35,13 +44,17 @@ export const COWS = {
     homeX: -8.5,
     homeZ: -2.2,
     startHunger: 78,
-    drainPerSecond: 2.15,
+    drainPerSecond: 2.1,
     introDrainFactor: 0.35,
     grazeSpeed: 2.4,
     chaseSpeed: 9.2,
     gullDetectRadius: 10.5,
     coatColor: 0xf4efe6,
     patchColor: 0x3a3430,
+    baseValue: 120,
+    startFriendship: 26,
+    startGloss: 0.16,
+    founderTrait: "silkyCoat",
   },
   clover: {
     name: "Clover",
@@ -50,13 +63,17 @@ export const COWS = {
     homeX: 0,
     homeZ: -4.2,
     startHunger: 84,
-    drainPerSecond: 2.05,
+    drainPerSecond: 2.0,
     introDrainFactor: 0.35,
     grazeSpeed: 2.3,
     chaseSpeed: 9.0,
     gullDetectRadius: 10.5,
     coatColor: 0xeee4d3,
     patchColor: 0x7c5030,
+    baseValue: 120,
+    startFriendship: 32,
+    startGloss: 0.2,
+    founderTrait: "warmHeart",
   },
   barnaby: {
     name: "Barnaby",
@@ -65,13 +82,17 @@ export const COWS = {
     homeX: 8.5,
     homeZ: -2.0,
     startHunger: 80,
-    drainPerSecond: 2.1,
+    drainPerSecond: 2.05,
     introDrainFactor: 0.35,
     grazeSpeed: 2.5,
     chaseSpeed: 9.4,
     gullDetectRadius: 10.5,
     coatColor: 0xeae7e0,
     patchColor: 0x4c4c48,
+    baseValue: 120,
+    startFriendship: 24,
+    startGloss: 0.15,
+    founderTrait: "boldChaser",
   },
 } as const satisfies Record<string, CowDef>;
 

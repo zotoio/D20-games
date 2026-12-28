@@ -25,27 +25,28 @@ Built from Andrew's unified direction (28 Dec 2026, verbatim):
 > **"Community testing has rave reviews. Build to max!"**
 >
 > **"Demo and gameplay must be this level."**
+>
+> **"Get the look and low fps stop motion vibes, but at 60fps to accentuate things not usually possible with stop motion such as tera close high fps detail down to microseconds."**
+>
+> **"go nuts and make realistic. don't use voice, but do use moo." · "Needs comfy quality."**
 
-### Handcrafted Miniature Coastal Diorama Art Direction (`org1.jpg`)
+### Hybrid Stop-Motion Puppet Cadence + Photorealistic 60 fps Macro Craft (`org1.jpg`)
 
-- **Contoured Pasture-to-Beach Diorama Environment:** Sculpted continuous terrain (`terrainHeight` + `terrainZoneWeights`) sloping organically from the mossy highland croft down through rolling meadow mounds and golden sandy dunes into shallow turquoise coastal surf — framed by misty sculpted sea-cliff headlands, gabled shingle-roofed coastal croft huts, crooked weathered driftwood post-and-rail fences, and **1,350+ instanced 3D swaying sea-grass tufts, lumpy fuzzy moss cushions, tiny buttercups/daisies, and scattered beach pebbles**.
-- **Animated Rolling Whitecap Ocean Surf & Coastal Sky:** Custom GLSL coastal water shader with multi-wave swell displacement, shallow-turquoise-to-slate coastal water shading, and curling whitecap surf crests driven by the tide timer — lit by warm golden coastal sunlight (`PCFSoftShadowMap`), a painted coastal sky dome with PMREM environment reflections, warm wool rim backlight, and a motion-safe miniature tilt-shift macro-lens pass.
-- **Tactile Wool-Felt `MeshPhysicalMaterial` & Glossy Catchlight Eyes:** High-roughness needle-felted wool sheen (`roughness: 0.92`, `metalness: 0.0`, `sheen: 0.85`, `sheenRoughness: 0.88`) across all 5 Highland coats (`Mairi`, `Torquil`, `Bramble`, `Peatling`, Gen 3 `Heather`), velvety pink-tan sculpted snouts, banded curved horns, dark cloven hooves, **glossy expressive eyes with crisp clearcoat catchlights ONLY on the cows' eyes** (`roughness: 0.08`, `clearcoat: 1.0`) peeking under a 13-lock brushable eye fringe, and riveted weathered-tin robotic mowers (`metalness: 0.65`, `roughness: 0.62`, emissive red LED eyes).
-- **Tactile Combat & Stop-Motion Game Feel:** Crisp hit-stop & subtle damped micro-shake (automatically suppressed when `Motion: Calm` / `prefers-reduced-motion` is on; zero bright flashes), flying tin hex-bolts & sparks on mower impacts, sand/moss hoof dust trails during Rage Charge & Barnacle charges, fluttering white seagull feather bursts when shooed, wood splinters on mulch crate smash, and clear shotgun telegraphing from knit-sweater rivals `Jed` & `Mae`.
-- **5-State Adaptive `@demos/audio` + Tone.js Soundtrack:**
-  1. `croft` — windswept pink-noise sea-mist bed & sparse Mixolydian coastal plucks
-  2. `grooming` — warm offbeat folk-weird grooming groove triggered when brushing/feeding
-  3. `raid` — urgent weathered-tin clatter percussion & chord-locked `HarmonicEngine` mower tension
-  4. `rage` — live 2-bar `LoopVoice` + `DropRig` ultra-bass drop on Highland Rage Charge
-  5. `fanfare` — triumphant Seaside Fair Golden Bell victory fanfare
+- **Stepped ~12–14 Hz Stop-Motion Puppet Cadence inside Locked 60 fps Simulation:** Character walk/trot cycles, Highland cow head bobs, ear flicks, tail swishes, rival farmer & Barnacle stances, seagull wing flaps, and robo-mower chassis wobbles quantize onto tactile stop-motion ticks (`12–14 Hz`, including `DioramaGlbInstance.updateStepped` for rigged GLBs) while physics, movement, hit detection, and controls stay locked at silky 60 Hz.
+- **Locked 60 fps Hyper-Close Micro-Detail & 0.18x Slow-Mo Rage Charge Slams:** Smooth 60 fps spring-damped `Cow_Fringe_Brushable` & 13-lock curved wool-fringe parting with floating wool-fluff micro-fibers & sunlit warm sheen glints, 60 fps drifting coastal dust motes & sea-spray mist, 12-tap golden-angle circular macro tilt-shift DOF focus pulls, and brief (~0.42s, reduced-motion safe) `0.18x` bullet-time Rage Charge impact close-ups bursting with velocity-stretched sparks, tumbling weathered-tin gears/bolts, and expanding wool shockwave rings.
+- **Photorealistic Macro Miniature Diorama Environment:** Sculpted continuous terrain (`terrainHeight` + `terrainZoneWeights`) with tangent-space soil/sand normal maps, golden-hour coastal sky dome & PMREM HDRI, raking `PCFSoftShadowMap` sunlight + warm wool rim backlight, soft radial ground contact AO under hooves/huts/mowers, capillary rolling whitecap GLSL ocean surf, mossy-stone & 4-pane lantern-lit shingled croft huts, **2,100 instanced 3D AO-rooted swaying coastal grass tufts, 240 velvety normal-mapped moss cushions, 320 5-petal wildflowers, and 440 water-worn beach pebbles**.
+- **Normal-Mapped Needle-Felted Wool, Wet Catchlight Eyes & Scratched Weathered Tin:** High-roughness normal-mapped wool micro-fuzz (`roughness: 0.96`, `sheen: 0.94`, `normalMap`), warm chestnut-iris wet clearcoat cow eyes (`clearcoat: 1.0`, `clearcoatRoughness: 0.02`), keratin-ridged curved horns, oiled-oak boar-bristle first-person brush, and scratched/riveted weathered-tin robotic mowers with spatially-varying rust/zinc roughness maps and glowing red LED eyes.
+- **Expressive Highland Cow Moos (Zero Human Spoken Voice) + 5-State Adaptive `@demos/audio` Soundtrack:**
+  - **Highland Cow Moo System:** Optional recorded `moo_*.ogg` samples (`happy`, `grumpy`, `charge`, `calf`) backed by a lush procedural 3-formant WebAudio vocal-tract cow moo synthesizer (contented happy moos, grumpy nasal snort-moos, deep Rage Charge bellows, and high-pitched Gen 2/3 calf moos) — strictly **ZERO human spoken voice / TTS dialogue** and **ZERO Stable Audio 3 sounds**.
+  - **5-State Adaptive Soundtrack:** `croft` (windswept coastal intro) → `grooming` (folk-weird brushing groove) → `raid` (weathered-tin clatter + `HarmonicEngine`) → `rage` (live 2-bar `LoopVoice` + `DropRig` ultra-bass drop) → `fanfare` (Seaside Fair Golden Bell victory).
 
 ## Optional Rigged Diorama GLB & `zoto` Asset Hooks (`public/assets/manifest.json`)
 
-Highland Fury ships 100% self-contained and deterministic with tactile procedural wool-felt meshes and `@demos/audio` foley, while providing strict Zod-validated runtime hooks in `public/assets/manifest.json` (zero 404s when empty):
+Highland Fury ships 100% self-contained and deterministic with photorealistic procedural macro craft meshes and `@demos/audio` foley/moos, while providing strict Zod-validated runtime hooks in `public/assets/manifest.json` (zero 404s when empty):
 
-- `public/assets/models/*.glb` — Incoming rigged/animated ComfyUI (+ LoRA) → TRELLIS.2 → Blender 5.2.1 → SkinTokens diorama hero GLBs (`highland-cow.glb`, `farmer.glb`, `robo-mower.glb`, `seagull.glb`, `coastal-hut.glb`, `farmer-brush.glb`). Loaded via `GLTFLoader` + `SkeletonUtils.clone` with `THREE.AnimationMixer` playback (`idle`, `walk`, `charge`, `brush`, `flap`), automatic `Cow_Fringe_Brushable` bone/node binding for brushing, and automatic PBR preservation + wool-felt sheen / glossy eye clearcoat / weathered-tin enhancement.
+- `public/assets/models/*.glb` — Incoming rigged/animated ComfyUI (+ LoRA) → TRELLIS.2 → Blender 5.2.1 → SkinTokens diorama hero GLBs (`highland-cow.glb`, `farmer.glb`, `robo-mower.glb`, `seagull.glb`, `coastal-hut.glb`, `farmer-brush.glb`). Loaded via `GLTFLoader` + `SkeletonUtils.clone` with stepped 12–14 Hz `THREE.AnimationMixer` playback (`idle`, `walk`, `charge`, `brush`, `flap`), 60 fps spring-damped `Cow_Fringe_Brushable` bone/node binding, and automatic wool-felt sheen / wet eye clearcoat / weathered-tin enhancement.
 - `public/assets/textures/*.webp` — Optional ComfyUI matte wool-felt, driftwood, and galvanized-tin PBR maps (`woolFeltAlbedo`, `woolFeltBump`, `driftwoodAlbedo`, `galvanizedTinAlbedo`).
-- `public/assets/audio/voices/*.ogg` — Optional deadpan Qwen3-TTS humour quips (`introWelcome`, `brushQuip`, `mowerBonk`, `barnacleLure`, `finalWave`, `gateOpen`, `winFanfare`).
+- `public/assets/audio/moos/moo_*.ogg` — Optional recorded Highland cow moo samples (`happy`, `grumpy`, `charge`, `calf`), falling back seamlessly to the procedural multi-formant moo synthesizer.
 - `public/media/intro.mp4` — Optional `zoto`-rendered stop-motion intro film.
 
 ## Gen 1 → Gen 2 → Gen 3 Highland Lineage & Perks Guide
@@ -112,6 +113,6 @@ pnpm --filter highland-fury build && pnpm --filter highland-fury start # product
 
 ## Screenshots
 
-| Close-up Highland Cow | Brushing & G1→G2→G3 Lineage | Mower & Meadow Action | Sandy Beach & Rolling Surf | Golden Bell Award Ceremony |
-| --- | --- | --- | --- | --- |
-| ![Highland cow close-up](artifacts/qa/highland-cow-closeup.png) | ![Brushing and lineage UI](artifacts/qa/brushing-lineage-ui.png) | ![Mower and meadow action](artifacts/qa/mower-meadow-action.png) | ![Coastal beach and rolling surf](artifacts/qa/coastal-beach-surf.png) | ![Seaside Fair Golden Bell Award Ceremony](artifacts/qa/golden-bell-ceremony.png) |
+| Close-up Highland Cow | Brushing Micro-Detail & Lineage | 0.18x Slow-Mo Rage Impact | Mower & Meadow Action | Sandy Beach & Rolling Surf | Golden Bell Ceremony |
+| --- | --- | --- | --- | --- | --- |
+| ![Highland cow close-up](artifacts/qa/highland-cow-closeup.png) | ![Brushing and lineage UI](artifacts/qa/brushing-lineage-ui.png) | ![Rage Charge slow-mo impact](artifacts/qa/rage-impact-slowmo.png) | ![Mower and meadow action](artifacts/qa/mower-meadow-action.png) | ![Coastal beach and rolling surf](artifacts/qa/coastal-beach-surf.png) | ![Seaside Fair Golden Bell Award Ceremony](artifacts/qa/golden-bell-ceremony.png) |

@@ -34,21 +34,36 @@ import {
   updateHighlandCowRig,
   type HighlandCowRig,
 } from "./highland-cow.ts";
+import { MicroDetailSystem } from "./micro-detail.ts";
 import {
   type DioramaGlbInstance,
   instantiateDioramaGlb,
   type LoadedOptionalAssets,
 } from "./optional-assets.ts";
 import {
+  computeTiltShiftProfile,
+  quantizeAngle,
+  quantizePhase,
+  quantizeStopMotion,
+  stepDampedSpring,
+  STOP_MOTION,
+} from "./stop-motion.ts";
+import {
+  createContactAoTexture,
+  createDriftwoodNormalTexture,
   createDriftwoodTexture,
   createFairSignTexture,
   createKnitTexture,
   createScarredPeatTexture,
+  createShingleNormalTexture,
   createShingleTexture,
   createTagTexture,
+  createTinNormalTexture,
+  createTinRoughnessTexture,
   createTinTexture,
   createTurfTexture,
   createWoolBumpTexture,
+  createWoolNormalTexture,
   createWoolTexture,
 } from "./textures.ts";
 
@@ -57,6 +72,8 @@ export type BurstKind = "wool" | "bolts" | "dust" | "feathers" | "splinters" | "
 /** Read-only frame snapshot rendered by the wool-felt / stop-motion 3D diorama stage. */
 export interface StageSnapshot {
   readonly elapsed: number;
+  /** Unscaled 60 fps wall-clock render time (keeps camera, springs, wool-fringe & atmosphere silky at 60 fps even during slow-mo!). */
+  readonly renderTime: number;
   readonly chapter: Chapter;
   readonly gateOpen: boolean;
   readonly tideZ: number;
@@ -65,6 +82,15 @@ export interface StageSnapshot {
   readonly reducedMotion: boolean;
   /** Damped micro-shake amplitude (metres) triggered on heavy impacts; ignored when reducedMotion is true. */
   readonly shakeIntensity: number;
+  /** Active bullet-time scale (`1.0` normal, dips to `~0.18` on Rage Charge slam); renders at locked 60 fps. */
+  readonly slowMoTimeScale: number;
+  /** Optional world-space focus point for subtle 60 fps macro camera lean-in during a slow-mo impact burst. */
+  readonly slowMoFocus: {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    readonly intensity: number;
+  } | null;
   readonly player: {
     readonly x: number;
     readonly z: number;
@@ -242,11 +268,27 @@ export class HighlandStage {
   private readonly sunTarget = new THREE.Object3D();
   private readonly ocean: OceanHandle;
   private readonly foliage: FoliageHandle;
+  private readonly microDetail: MicroDetailSystem;
   private readonly tiltShift: MiniatureTiltShiftPass | null;
   private readonly particles: ParticleSlot[] = [];
   private particleCursor = 0;
   private lastRenderElapsed = 0;
   private lastSceneCalls = 0;
+  private lastSlowMoScale = 1;
+  private brushSpringPos = 0;
+  private brushSpringVel = 0;
+  private macroFocusStrength = 0;
+  private hasCamHistory = false;
+  private lastCamX = 0;
+  private lastCamZ = 0;
+  private lastCamYaw = 0;
+  private lastCamPitch = 0;
+  private lastCamFov = 66;
+  private sweepEnergy = 0;
+  private zoomEnergy = 0;
+  private tiltShiftFocusY = 0.46;
+  private tiltShiftStrength = 1.55;
+  private tiltShiftBandHalfWidth = 0.18;
 
   private driftMatRef: THREE.MeshStandardMaterial | null = null;
   private optionalAssetsRef: LoadedOptionalAssets | null = null;
@@ -291,9 +333,9 @@ export class HighlandStage {
     // 1. Atmospheric coastal sky dome + PMREM environment map (`org1.jpg` sunlit marine sky!)
     setupCoastalSkyAndEnv(renderer, this.scene, layout.seed, this.owned);
 
-    // 2. Warm golden coastal directional sunlight (`PCFSoftShadowMap`) + cool sky hemisphere + warm wool rim light
-    this.sunLight = new THREE.DirectionalLight(0xfff0d0, 2.05);
-    this.sunLight.position.set(18, 26, -14);
+    // 2. Photographic golden-hour coastal directional sunlight (`PCFSoftShadowMap`) + cool marine sky fill + warm wool rim backlight
+    this.sunLight = new THREE.DirectionalLight(0xffe4b2, 2.45);
+    this.sunLight.position.set(22, 19, -15);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(2048, 2048);
     this.sunLight.shadow.camera.near = 2;
@@ -303,24 +345,30 @@ export class HighlandStage {
     this.sunLight.shadow.camera.top = 24;
     this.sunLight.shadow.camera.bottom = -24;
     this.sunLight.shadow.bias = -0.0005;
-    this.sunLight.shadow.normalBias = 0.035;
+    this.sunLight.shadow.normalBias = 0.032;
     this.sunLight.target = this.sunTarget;
 
-    const hemi = new THREE.HemisphereLight(0x9ec0d8, 0x5c533c, 1.08);
-    const rim = new THREE.DirectionalLight(0xffdfb2, 0.78);
-    rim.position.set(-18, 12, 26);
+    const hemi = new THREE.HemisphereLight(0x82accb, 0x483f2d, 0.94);
+    const rim = new THREE.DirectionalLight(0xffd796, 0.92);
+    rim.position.set(-20, 11, 24);
     this.scene.add(this.sunLight, this.sunTarget, hemi, rim);
 
-    // 3. Shared handcrafted matte textures
+    // 3. Shared handcrafted PBR textures & tangent-space normal/roughness/AO maps
     const turfTex = this.keep(createTurfTexture(PALETTE.turfHex, layout.seed + 11, 7));
     const scarTex = this.keep(createScarredPeatTexture(PALETTE.scarredEarthHex, layout.seed + 41));
     const driftwoodTex = this.keep(createDriftwoodTexture(PALETTE.driftwoodHex, layout.seed + 53));
+    const driftwoodNormalTex = this.keep(createDriftwoodNormalTexture(layout.seed + 54));
     const shackWoodTex = this.keep(createDriftwoodTexture(PALETTE.shackWoodHex, layout.seed + 59));
     const shingleTex = this.keep(createShingleTexture(PALETTE.shingleHex, layout.seed + 61));
+    const shingleNormalTex = this.keep(createShingleNormalTexture(layout.seed + 62));
     const knitOatTex = this.keep(createKnitTexture(PALETTE.knitOatHex, layout.seed + 67));
     const tinTex = this.keep(createTinTexture(PALETTE.mowerTinHex, layout.seed + 71));
     const heavyTinTex = this.keep(createTinTexture(PALETTE.mowerHeavyTinHex, layout.seed + 73));
+    const tinNormalTex = this.keep(createTinNormalTexture(layout.seed + 74));
+    const tinRoughnessTex = this.keep(createTinRoughnessTexture(layout.seed + 75));
     const woolBumpTex = this.keep(createWoolBumpTexture(layout.seed + 83));
+    const woolNormalTex = this.keep(createWoolNormalTexture(layout.seed + 84, 2));
+    const contactAoTex = this.keep(createContactAoTexture());
 
     // 4. Sculpted Contoured Coastal Terrain + Rolling Whitecap Ocean Surf + Misty Coastal Sea-Cliff Headlands
     const terrain = buildDioramaTerrain(layout.seed, this.owned);
@@ -376,22 +424,42 @@ export class HighlandStage {
 
     // 7. Handcrafted Coastal Props (Gabled Shingle Croft Huts, Driftwood Fences, Cairns, Signposts, Standing Stones, Seaside Fair Sign, North Gate & Truck)
     const driftMat = this.keep(
-      new THREE.MeshStandardMaterial({ map: driftwoodTex, bumpMap: woolBumpTex, bumpScale: 0.025, roughness: 0.93, metalness: 0 }),
+      new THREE.MeshStandardMaterial({
+        map: driftwoodTex,
+        normalMap: driftwoodNormalTex,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        roughness: 0.92,
+        metalness: 0,
+      }),
     );
     this.driftMatRef = driftMat;
     const shackMat = this.keep(
-      new THREE.MeshStandardMaterial({ map: shackWoodTex, bumpMap: woolBumpTex, bumpScale: 0.025, roughness: 0.92, metalness: 0 }),
+      new THREE.MeshStandardMaterial({
+        map: shackWoodTex,
+        normalMap: driftwoodNormalTex,
+        normalScale: new THREE.Vector2(0.9, 0.9),
+        roughness: 0.91,
+        metalness: 0,
+      }),
     );
     const shingleMat = this.keep(
-      new THREE.MeshStandardMaterial({ map: shingleTex, bumpMap: woolBumpTex, bumpScale: 0.03, roughness: 0.9, metalness: 0 }),
+      new THREE.MeshStandardMaterial({
+        map: shingleTex,
+        normalMap: shingleNormalTex,
+        normalScale: new THREE.Vector2(0.95, 0.95),
+        roughness: 0.88,
+        metalness: 0.04,
+      }),
     );
     const stoneMat = this.keep(
       new THREE.MeshStandardMaterial({
         color: PALETTE.mossStoneHex,
+        normalMap: woolNormalTex,
+        normalScale: new THREE.Vector2(0.7, 0.7),
         bumpMap: woolBumpTex,
-        bumpScale: 0.045,
-        roughness: 0.94,
-        metalness: 0,
+        bumpScale: 0.035,
+        roughness: 0.92,
+        metalness: 0.02,
       }),
     );
     const hayMat = this.keep(
@@ -691,23 +759,25 @@ export class HighlandStage {
       this.patchPool.push({ root, scarMesh, bloomGroup });
     }
 
-    // 11. Pre-allocate Riveted Weathered-Tin Robotic Mower Pool (`metalness: 0.65`, `roughness: 0.62`, emissive red LED eyes — `org1.jpg`!)
+    // 11. Pre-allocate Riveted Weathered-Tin Robotic Mower Pool (normal-mapped rivets/scratches + rust/zinc roughness map — `org1.jpg`!)
     const tinMat = this.keep(
       new THREE.MeshStandardMaterial({
         map: tinTex,
-        bumpMap: woolBumpTex,
-        bumpScale: 0.015,
-        roughness: 0.62,
-        metalness: 0.65,
+        normalMap: tinNormalTex,
+        normalScale: new THREE.Vector2(0.95, 0.95),
+        roughnessMap: tinRoughnessTex,
+        roughness: 0.92,
+        metalness: 0.72,
       }),
     );
     const heavyTinMat = this.keep(
       new THREE.MeshStandardMaterial({
         map: heavyTinTex,
-        bumpMap: woolBumpTex,
-        bumpScale: 0.018,
-        roughness: 0.62,
-        metalness: 0.65,
+        normalMap: tinNormalTex,
+        normalScale: new THREE.Vector2(1.05, 1.05),
+        roughnessMap: tinRoughnessTex,
+        roughness: 0.9,
+        metalness: 0.74,
       }),
     );
     const rustWheelMat = this.keep(
@@ -820,11 +890,11 @@ export class HighlandStage {
       }
 
       const mowerShadow = new THREE.Mesh(
-        this.keep(new THREE.CircleGeometry(0.76, 14)),
-        this.keep(new THREE.MeshBasicMaterial({ color: 0x181c18, transparent: true, opacity: 0.22, depthWrite: false })),
+        this.keep(new THREE.PlaneGeometry(1.85, 2.05)),
+        this.keep(new THREE.MeshBasicMaterial({ map: contactAoTex, transparent: true, opacity: 0.85, depthWrite: false })),
       );
       mowerShadow.rotation.x = -Math.PI * 0.5;
-      mowerShadow.position.y = 0.03;
+      mowerShadow.position.y = 0.032;
       root.add(mowerShadow);
 
       this.scene.add(root);
@@ -889,11 +959,11 @@ export class HighlandStage {
       const root = new THREE.Group();
       root.visible = false;
       const farmerShadow = new THREE.Mesh(
-        this.keep(new THREE.CircleGeometry(0.46, 12)),
-        this.keep(new THREE.MeshBasicMaterial({ color: 0x181c18, transparent: true, opacity: 0.22, depthWrite: false })),
+        this.keep(new THREE.PlaneGeometry(1.3, 1.3)),
+        this.keep(new THREE.MeshBasicMaterial({ map: contactAoTex, transparent: true, opacity: 0.8, depthWrite: false })),
       );
       farmerShadow.rotation.x = -Math.PI * 0.5;
-      farmerShadow.position.y = 0.03;
+      farmerShadow.position.y = 0.032;
       root.add(farmerShadow);
       const bodyGroup = new THREE.Group();
       root.add(bodyGroup);
@@ -1227,17 +1297,30 @@ export class HighlandStage {
       }),
     );
     const brushWoodMat = this.keep(
-      new THREE.MeshStandardMaterial({ map: driftwoodTex, color: PALETTE.brushWoodHex, roughness: 0.86, metalness: 0 }),
+      new THREE.MeshStandardMaterial({
+        map: driftwoodTex,
+        normalMap: driftwoodNormalTex,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        color: PALETTE.brushWoodHex,
+        roughness: 0.72,
+        metalness: 0.03,
+      }),
+    );
+    const leatherStrapMat = this.keep(
+      new THREE.MeshStandardMaterial({ color: 0x4b2a17, roughness: 0.68, metalness: 0.06 }),
     );
     const bristleMat = this.keep(
       new THREE.MeshPhysicalMaterial({
         color: PALETTE.brushBristleHex,
+        normalMap: woolNormalTex,
+        normalScale: new THREE.Vector2(0.95, 0.95),
         bumpMap: woolBumpTex,
-        bumpScale: 0.06,
+        bumpScale: 0.055,
         roughness: 0.95,
         metalness: 0,
-        sheen: 0.6,
-        sheenRoughness: 0.9,
+        sheen: 0.75,
+        sheenRoughness: 0.85,
+        sheenColor: new THREE.Color(0xf6e2bc),
       }),
     );
 
@@ -1276,14 +1359,29 @@ export class HighlandStage {
     this.brushMeshGroup = new THREE.Group();
     this.brushMeshGroup.position.set(-0.02, 0.03, -0.14);
     this.brushMeshGroup.rotation.set(0.35, 0.28, 0.15);
-    const brushHandle = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.02, 0.026, 0.22, 8)), brushWoodMat);
+    const brushHandle = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.018, 0.025, 0.24, 12)), brushWoodMat);
     brushHandle.rotation.x = Math.PI * 0.5;
-    brushHandle.position.set(0, 0, -0.06);
-    const brushHead = new THREE.Mesh(this.keep(new THREE.BoxGeometry(0.095, 0.042, 0.13)), brushWoodMat);
-    brushHead.position.set(0, 0.01, -0.2);
-    const bristles = new THREE.Mesh(this.keep(new THREE.BoxGeometry(0.09, 0.065, 0.12)), bristleMat);
-    bristles.position.set(0, -0.04, -0.2);
-    this.brushMeshGroup.add(brushHandle, brushHead, bristles);
+    brushHandle.position.set(0, 0, -0.05);
+    const brushFerrule = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.024, 0.024, 0.032, 10)), leatherStrapMat);
+    brushFerrule.rotation.x = Math.PI * 0.5;
+    brushFerrule.position.set(0, 0.003, -0.13);
+    const brushHead = new THREE.Mesh(this.keep(new THREE.CapsuleGeometry(0.044, 0.075, 6, 12)), brushWoodMat);
+    brushHead.rotation.x = Math.PI * 0.5;
+    brushHead.scale.set(1.12, 1.0, 0.56);
+    brushHead.position.set(0, 0.012, -0.205);
+    const bristleBed = new THREE.Mesh(this.keep(new THREE.BoxGeometry(0.084, 0.045, 0.115)), bristleMat);
+    bristleBed.position.set(0, -0.028, -0.205);
+    this.brushMeshGroup.add(brushHandle, brushFerrule, brushHead, bristleBed);
+    // Individual tactile boar-bristle tuft clusters along the brush bottom for macro close-up craft!
+    const bristleTuftGeo = this.keep(new THREE.CylinderGeometry(0.009, 0.013, 0.048, 6));
+    for (let bx = -1; bx <= 1; bx++) {
+      for (let bz = -2; bz <= 2; bz++) {
+        const tuft = new THREE.Mesh(bristleTuftGeo, bristleMat);
+        tuft.position.set(bx * 0.026, -0.048, -0.205 + bz * 0.023);
+        tuft.rotation.z = bx * 0.09;
+        this.brushMeshGroup.add(tuft);
+      }
+    }
     this.brushPivot.add(rightSleeve, rightHand, this.brushMeshGroup);
     this.handsGroup.add(this.brushPivot);
 
@@ -1318,6 +1416,10 @@ export class HighlandStage {
         baseScale: 1,
       });
     }
+
+    // 17b. Pooled 60 fps Hyper-Detail Micro-Motion System (sunlit dust motes, sea-spray mist,
+    // fine brushing wool-fluff fibers & warm sheen glints, and Rage Charge sparks/gears/shockwaves)
+    this.microDetail = this.keep(new MicroDetailSystem(this.scene, layout.seed + 511));
 
     // 18. Miniature Diorama Tilt-Shift Depth-of-Field Pass (graceful fallback if unsupported)
     let tiltShift: MiniatureTiltShiftPass | null = null;
@@ -1528,6 +1630,21 @@ export class HighlandStage {
     }
   }
 
+  /** Emits fine 60 fps floating wool-fluff micro-fibers & sunlit warm sheen glints when brushing a cow up close. */
+  spawnBrushMicroFibers(x: number, yOffset: number, z: number, coatHex: number, count = 36): void {
+    this.microDetail.spawnBrushMicroFibers(x, yOffset, z, coatHex, count);
+  }
+
+  /** Emits a high-fps microsecond-feel Rage Charge impact burst (stretched sparks, tumbling tin bolts/gears, wool shockwave ring). */
+  spawnRageImpactMicroBurst(x: number, yOffset: number, z: number, heavy = false): void {
+    this.microDetail.spawnRageImpactMicroBurst(x, yOffset, z, heavy);
+  }
+
+  /** Steps the pooled 60 fps coastal atmosphere & micro-detail buffers (separating real-time wind from slow-mo impacts). */
+  stepMicroDetail(realDt: number, effectDt: number, elapsed: number, reducedMotion: boolean): void {
+    this.microDetail.step(realDt, effectDt, elapsed, reducedMotion);
+  }
+
   /** Advances the pooled stop-motion particle bursts smoothly. */
   stepParticles(dt: number): void {
     for (const p of this.particles) {
@@ -1564,36 +1681,203 @@ export class HighlandStage {
   render(snap: StageSnapshot): void {
     const p = snap.player;
     const motion = snap.reducedMotion ? 0.18 : 1.0;
-    const dt = Math.max(0, Math.min(0.1, snap.elapsed - this.lastRenderElapsed));
-    this.lastRenderElapsed = snap.elapsed;
+    const renderTime = snap.renderTime;
+    const dt = Math.max(0, Math.min(0.1, renderTime - this.lastRenderElapsed));
+    this.lastRenderElapsed = renderTime;
+    this.lastSlowMoScale = snap.slowMoTimeScale;
 
-    // First-person camera grounded to sculpted coastal terrain height (`terrainHeight`)
+    // Detect close-up cow proximity (for crisp macro portrait focus on wet eyes & brushable wool fringe)
+    // and nearest forward subject distance (to dial up miniature tilt-shift on wide coastal vistas!).
+    const lookX = Math.sin(p.yaw);
+    const lookZ = Math.cos(p.yaw);
+    let cowMacroTarget = 0;
+    let nearestForwardSubjectDist = 14.0;
+    for (const cow of snap.cows) {
+      if (cow.state === "lost" || cow.state === "departed") continue;
+      const dx = cow.x - p.x;
+      const dz = cow.z - p.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.05) {
+        const facing = (dx * lookX + dz * lookZ) / dist;
+        if (facing > 0.34 && dist < nearestForwardSubjectDist) {
+          nearestForwardSubjectDist = dist;
+        }
+        if (dist < 4.2 && facing > 0.45) {
+          const proximity = 1 - Math.min(1, (dist - 1.1) / 3.1);
+          const brushBoost = p.brushSwingTimer > 0 ? 0.35 : 0;
+          cowMacroTarget = Math.max(cowMacroTarget, Math.min(1, proximity * 0.85 + brushBoost));
+        }
+      }
+    }
+    for (const m of snap.mowers) {
+      const dx = m.x - p.x;
+      const dz = m.z - p.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.05) {
+        const facing = (dx * lookX + dz * lookZ) / dist;
+        if (facing > 0.38 && dist < nearestForwardSubjectDist) {
+          nearestForwardSubjectDist = dist;
+        }
+      }
+    }
+    for (const f of snap.rivalFarmers) {
+      if (f.state === "hidden") continue;
+      const dx = f.x - p.x;
+      const dz = f.z - p.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.05) {
+        const facing = (dx * lookX + dz * lookZ) / dist;
+        if (facing > 0.38 && dist < nearestForwardSubjectDist) {
+          nearestForwardSubjectDist = dist;
+        }
+      }
+    }
+    if (snap.rivalBull.state !== "hidden") {
+      const dx = snap.rivalBull.x - p.x;
+      const dz = snap.rivalBull.z - p.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.05) {
+        const facing = (dx * lookX + dz * lookZ) / dist;
+        if (facing > 0.38 && dist < nearestForwardSubjectDist) {
+          nearestForwardSubjectDist = dist;
+        }
+      }
+    }
+
+    // Slow-mo Rage Charge macro lean-in toward the smashed tin mower / rival crash!
+    const slowMoFocus = !snap.reducedMotion ? snap.slowMoFocus : null;
+    const slowMoIntensity = slowMoFocus ? Math.max(0, Math.min(1, slowMoFocus.intensity)) : 0;
+    const macroTarget = Math.max(cowMacroTarget, slowMoIntensity);
+    if (dt > 0) {
+      this.macroFocusStrength += (macroTarget - this.macroFocusStrength) * Math.min(1, dt * 8.5);
+    } else {
+      this.macroFocusStrength = macroTarget;
+    }
+
+    // Silky 60 fps first-person camera grounded to sculpted coastal terrain height (`terrainHeight`)
     const groundY = terrainHeight(p.x, p.z);
     const walkBob = Math.sin(p.hopPhase) * 0.045 * motion;
-    const rageShake = p.rageTimer > 0 ? Math.sin(snap.elapsed * 44) * 0.055 * motion : 0;
-    const impactShakeX = snap.reducedMotion ? 0 : Math.sin(snap.elapsed * 95) * snap.shakeIntensity;
-    const impactShakeY = snap.reducedMotion ? 0 : Math.cos(snap.elapsed * 82) * snap.shakeIntensity * 0.7;
-    this.camera.position.set(p.x + rageShake + impactShakeX, groundY + RULES.eyeHeight + walkBob + impactShakeY, p.z);
+    const rageShake = p.rageTimer > 0 ? Math.sin(renderTime * 44) * 0.055 * motion : 0;
+    const impactShakeX = snap.reducedMotion ? 0 : Math.sin(renderTime * 95) * snap.shakeIntensity;
+    const impactShakeY = snap.reducedMotion ? 0 : Math.cos(renderTime * 82) * snap.shakeIntensity * 0.7;
+
+    let leanX = 0;
+    let leanY = 0;
+    let leanZ = 0;
+    if (slowMoFocus && slowMoIntensity > 0.01) {
+      const lx = slowMoFocus.x - p.x;
+      const lz = slowMoFocus.z - p.z;
+      const dist = Math.hypot(lx, lz);
+      if (dist > 0.4) {
+        const pull = Math.min(0.62, dist * 0.22) * slowMoIntensity;
+        leanX = (lx / dist) * pull;
+        leanZ = (lz / dist) * pull;
+        leanY = -0.09 * slowMoIntensity;
+      }
+    } else if (cowMacroTarget > 0.05 && p.brushSwingTimer > 0 && !snap.reducedMotion) {
+      const brushLean = Math.sin((p.brushSwingTimer / 0.42) * Math.PI) * 0.14 * cowMacroTarget;
+      leanX = lookX * brushLean;
+      leanZ = lookZ * brushLean;
+      leanY = -0.04 * cowMacroTarget;
+    }
+
+    this.camera.position.set(
+      p.x + leanX + rageShake + impactShakeX,
+      groundY + RULES.eyeHeight + walkBob + leanY + impactShakeY,
+      p.z + leanZ,
+    );
     this.camera.rotation.y = p.yaw + Math.PI;
     this.camera.rotation.x = p.pitch;
-    this.camera.rotation.z = p.rageTimer > 0 ? Math.sin(snap.elapsed * 22) * 0.028 * motion : 0;
+    this.camera.rotation.z =
+      (p.rageTimer > 0 ? Math.sin(renderTime * 22) * 0.028 * motion : 0) +
+      (slowMoIntensity > 0 ? Math.sin(renderTime * 16) * 0.022 * slowMoIntensity : 0);
 
-    // Keep shadow frustum centered around the active player region so shadows stay razor-soft in croft & beach!
+    // Keep shadow frustum centered around the active player region so golden-hour raking shadows stay crisp!
     this.sunTarget.position.set(p.x, groundY, p.z + 4);
-    this.sunLight.position.set(p.x + 18, groundY + 26, p.z - 12);
+    this.sunLight.position.set(p.x + 22, groundY + 19, p.z - 15);
     this.sunTarget.updateMatrixWorld();
 
-    // Dynamic FOV punch during Highland Rage Charge (respects reduced motion!)
-    const targetFov = p.rageTimer > 0 ? 66 + 8 * motion : p.calm ? 64 : 66;
-    if (Math.abs(this.camera.fov - targetFov) > 0.15) {
-      this.camera.fov += (targetFov - this.camera.fov) * 0.25;
+    // Dynamic 60 fps FOV punch during Highland Rage Charge + macro tighten during slow-mo impact / close brushing!
+    const baseFov = p.rageTimer > 0 ? 66 + 8 * motion : p.calm ? 64 : 66;
+    const macroFovPull = slowMoIntensity * 7.5 + cowMacroTarget * 3.2;
+    const targetFov = Math.max(54, baseFov - macroFovPull * motion);
+    if (Math.abs(this.camera.fov - targetFov) > 0.12) {
+      this.camera.fov += (targetFov - this.camera.fov) * (dt > 0 ? Math.min(1, dt * 11) : 1);
       this.camera.updateProjectionMatrix();
     }
 
-    // Animate first-person wooden bristle brush sweep & carried items
-    const swing = p.brushSwingTimer > 0 ? Math.sin((p.brushSwingTimer / 0.42) * Math.PI) : 0;
-    this.brushPivot.position.set(0.36 - swing * 0.24, -0.3 + swing * 0.11, -0.46 - swing * 0.18);
-    this.brushPivot.rotation.set(swing * 0.42, swing * 0.55, swing * 0.35);
+    // Track 60 fps camera sweep (yaw/pitch pan & fast dolly) and zoom energy (FOV sweeps, Rage punch, slow-mo zoom)
+    // so MiniatureTiltShiftPass dials up strongly on wide coastal vistas, sweeps, and zooms while keeping cow close-ups crisp!
+    let instantSweep = 0;
+    let instantZoom = Math.max(slowMoIntensity * 0.95, p.rageTimer > 0 ? 0.72 : 0);
+    if (this.hasCamHistory && dt > 0.0005) {
+      const dYaw = Math.atan2(Math.sin(p.yaw - this.lastCamYaw), Math.cos(p.yaw - this.lastCamYaw));
+      const angRate = (Math.abs(dYaw) + Math.abs(p.pitch - this.lastCamPitch)) / dt;
+      const moveSpeed = Math.hypot(p.x - this.lastCamX, p.z - this.lastCamZ) / dt;
+      const panSig = Math.max(0, Math.min(1, (angRate - 0.36) / 1.4));
+      const dollySig = Math.max(0, Math.min(1, (moveSpeed - 5.2) / 4.8));
+      instantSweep = Math.max(panSig, dollySig * 0.75);
+
+      const fovRate = Math.abs(this.camera.fov - this.lastCamFov) / dt;
+      const fovDelta = Math.abs(this.camera.fov - 66);
+      const fovZoomSig = Math.max(
+        Math.max(0, Math.min(1, (fovRate - 2.0) / 14.0)),
+        cowMacroTarget < 0.25 ? Math.max(0, Math.min(1, (fovDelta - 1.2) / 6.5)) : 0,
+      );
+      instantZoom = Math.max(instantZoom, fovZoomSig);
+    }
+    if (dt > 0) {
+      const sweepRate = instantSweep > this.sweepEnergy ? 11.0 : 3.6;
+      const zoomRate = instantZoom > this.zoomEnergy ? 11.0 : 3.6;
+      this.sweepEnergy += (instantSweep - this.sweepEnergy) * Math.min(1, dt * sweepRate);
+      this.zoomEnergy += (instantZoom - this.zoomEnergy) * Math.min(1, dt * zoomRate);
+    } else {
+      this.sweepEnergy = instantSweep;
+      this.zoomEnergy = instantZoom;
+    }
+    this.lastCamX = p.x;
+    this.lastCamZ = p.z;
+    this.lastCamYaw = p.yaw;
+    this.lastCamPitch = p.pitch;
+    this.lastCamFov = this.camera.fov;
+    this.hasCamHistory = true;
+
+    const tiltProfile = computeTiltShiftProfile({
+      nearestForwardSubjectDist,
+      cowCloseUp: cowMacroTarget,
+      sweepEnergy: this.sweepEnergy,
+      zoomEnergy: this.zoomEnergy,
+      pitchRad: p.pitch,
+    });
+    if (dt > 0) {
+      const blend = Math.min(1, dt * 7.5);
+      this.tiltShiftFocusY += (tiltProfile.focusY - this.tiltShiftFocusY) * blend;
+      this.tiltShiftStrength += (tiltProfile.blurStrength - this.tiltShiftStrength) * blend;
+      this.tiltShiftBandHalfWidth += (tiltProfile.bandHalfWidth - this.tiltShiftBandHalfWidth) * blend;
+    } else {
+      this.tiltShiftFocusY = tiltProfile.focusY;
+      this.tiltShiftStrength = tiltProfile.blurStrength;
+      this.tiltShiftBandHalfWidth = tiltProfile.bandHalfWidth;
+    }
+
+    // Silky 60 fps spring-damped first-person wooden bristle brush stroke & carried items
+    const targetSwing = p.brushSwingTimer > 0 ? Math.sin((p.brushSwingTimer / 0.42) * Math.PI) : 0;
+    if (dt > 0) {
+      const spring = stepDampedSpring(this.brushSpringPos, this.brushSpringVel, targetSwing, 130, 14, dt);
+      this.brushSpringPos = spring.pos;
+      this.brushSpringVel = spring.vel;
+    } else {
+      this.brushSpringPos = targetSwing;
+      this.brushSpringVel = 0;
+    }
+    const swing = this.brushSpringPos;
+    const idleBreath = Math.sin(renderTime * 2.4) * 0.009 * motion;
+    this.brushPivot.position.set(
+      0.36 - swing * 0.25,
+      -0.3 + swing * 0.12 + idleBreath,
+      -0.46 - swing * 0.2,
+    );
+    this.brushPivot.rotation.set(swing * 0.44, swing * 0.58, swing * 0.36 + idleBreath * 1.4);
 
     for (let i = 0; i < this.handFoodMeshes.length; i++) {
       const m = this.handFoodMeshes[i]!;
@@ -1605,32 +1889,42 @@ export class HighlandStage {
       this.handSeedMeshes[i]!.visible = i < p.carryingSeeds;
     }
 
-    // Animate rolling whitecap coastal ocean surf & instanced coastal grass wind sway!
-    this.ocean.uniforms.uTime.value = snap.elapsed;
+    // Silky 60 fps rolling whitecap coastal ocean surf & instanced coastal grass wind sway!
+    this.ocean.uniforms.uTime.value = renderTime;
     this.ocean.uniforms.uTideZ.value = snap.tideZ;
     this.ocean.uniforms.uMotion.value = motion;
     this.ocean.mesh.position.z = snap.tideZ + 41;
-    this.foliage.windUniforms.uWindTime.value = snap.elapsed;
+    this.foliage.windUniforms.uWindTime.value = renderTime;
     this.foliage.windUniforms.uWindAmp.value = motion;
 
     // Central Coastal Pasture vitality
     const hpScale = Math.max(0.2, snap.centralHp / RULES.centralMaxHp);
     this.centralFlowers.scale.setScalar(0.55 + hpScale * 0.45);
 
-    // North Gate Banner, Fair Truck & Golden Bell
+    // North Gate Banner, Fair Truck & Golden Bell (stepped 12 Hz prop swing!)
     this.gateBanner.visible = snap.gateOpen;
     this.truckGroup.visible = snap.gateOpen || snap.chapter === "ending";
     this.goldenBell.visible = snap.gateOpen || snap.chapter === "ending";
     if (this.goldenBell.visible) {
-      this.goldenBell.rotation.z = Math.sin(snap.elapsed * 3.8) * 0.14;
+      const bellT = quantizeStopMotion(snap.elapsed, STOP_MOTION.cowHz);
+      this.goldenBell.rotation.z = Math.sin(bellT * 3.8) * 0.14 * motion;
     }
 
-    // Update Highland Cows (including physical eye-fringe parting & optional GLB AnimationMixer!)
+    // Update Highland Cows (12 Hz stepped stop-motion puppet poses + 60 fps spring-damped `Cow_Fringe_Brushable`!)
     for (let i = 0; i < this.cowRigs.length; i++) {
       const cow = snap.cows[i];
       const rig = this.cowRigs[i];
       if (!cow || !rig) continue;
-      updateHighlandCowRig(rig, COWS[cow.kind], cow, this.camera.position, snap.elapsed, this.owned);
+      updateHighlandCowRig(
+        rig,
+        COWS[cow.kind],
+        cow,
+        this.camera.position,
+        snap.elapsed,
+        this.owned,
+        snap.reducedMotion,
+        renderTime,
+      );
     }
 
     // Update Obstacles
@@ -1666,7 +1960,8 @@ export class HighlandStage {
         continue;
       }
       slot.group.visible = true;
-      slot.group.position.set(f.x, terrainHeight(f.x, f.z) + Math.sin(snap.elapsed * 2.5 + f.id) * 0.04, f.z);
+      const propT = quantizeStopMotion(snap.elapsed, STOP_MOTION.cowHz, f.id * 0.09);
+      slot.group.position.set(f.x, terrainHeight(f.x, f.z) + Math.sin(propT * 2.5 + f.id) * 0.04 * motion, f.z);
       slot.mat.color.setHex(FOODS[f.kind].baseHex);
     }
     for (let i = 0; i < this.seedPool.length; i++) {
@@ -1677,11 +1972,12 @@ export class HighlandStage {
         continue;
       }
       g.visible = true;
-      g.position.set(s.x, terrainHeight(s.x, s.z) + Math.sin(snap.elapsed * 3.2 + s.id) * 0.08, s.z);
-      g.rotation.y = snap.elapsed * 1.6 + s.id;
+      const seedT = quantizeStopMotion(snap.elapsed, STOP_MOTION.mowerHz, s.id * 0.07);
+      g.position.set(s.x, terrainHeight(s.x, s.z) + Math.sin(seedT * 3.2 + s.id) * 0.08 * motion, s.z);
+      g.rotation.y = seedT * 1.6 + s.id;
     }
 
-    // Update Riveted Weathered-Tin Robotic Mowers
+    // Update Riveted Weathered-Tin Robotic Mowers (14 Hz stepped stop-motion chassis wobble, wheels & GLB mixer!)
     for (let i = 0; i < this.mowerPool.length; i++) {
       const rig = this.mowerPool[i]!;
       const m = snap.mowers[i];
@@ -1691,27 +1987,30 @@ export class HighlandStage {
       }
       const def = MOWERS[m.kind];
       rig.root.visible = true;
-      const bounce = Math.abs(Math.sin(m.spinPhase * 0.45)) * 0.04;
+      const steppedSpin = quantizePhase(m.spinPhase, 2.3, i * 0.13);
+      const bounce = Math.abs(Math.sin(steppedSpin * 0.45)) * 0.045 * motion;
       rig.root.position.set(m.x, terrainHeight(m.x, m.z) + bounce, m.z);
-      rig.root.rotation.y = m.yaw + (m.knockTimer > 0 ? m.knockTimer * 18 : 0);
+      rig.root.rotation.y = quantizeAngle(m.yaw + (m.knockTimer > 0 ? m.knockTimer * 18 : 0), 0.08);
       rig.root.scale.setScalar(def.isHeavy ? 1.38 : 0.96);
       if (rig.glbInstance) {
         rig.glbInstance.playClip(def.isHeavy ? "charge" : "walk", 1.15);
-        rig.glbInstance.update(dt);
+        rig.glbInstance.updateStepped(dt, STOP_MOTION.mowerHz);
       } else {
         rig.bodyMat.color.setHex(def.bodyHex);
         rig.beacon.visible = def.isHeavy;
-        rig.blade.rotation.y = m.spinPhase;
-        for (const w of rig.wheels) w.rotation.x = m.spinPhase * 0.6;
+        rig.proceduralGroup.rotation.z = Math.sin(steppedSpin * 0.65) * 0.048 * motion;
+        rig.proceduralGroup.rotation.x = Math.cos(steppedSpin * 0.5) * 0.025 * motion;
+        rig.blade.rotation.y = steppedSpin;
+        for (const w of rig.wheels) w.rotation.x = steppedSpin * 0.6;
         for (let d = 0; d < rig.dustPuffs.length; d++) {
           const puff = rig.dustPuffs[d]!;
-          const s = 0.55 + Math.abs(Math.sin(m.spinPhase * 0.4 + d * 2)) * 0.65;
+          const s = 0.55 + Math.abs(Math.sin(steppedSpin * 0.4 + d * 2)) * 0.65;
           puff.scale.setScalar(s);
         }
       }
     }
 
-    // Update Handcrafted Competing Farmers (`Jed` & `Mae`)
+    // Update Handcrafted Competing Farmers (`Jed` & `Mae` — 12 Hz stepped stop-motion puppet poses!)
     for (let i = 0; i < this.farmerRigs.length; i++) {
       const rig = this.farmerRigs[i]!;
       const f = snap.rivalFarmers[i];
@@ -1720,11 +2019,13 @@ export class HighlandStage {
         continue;
       }
       rig.root.visible = true;
-      rig.root.position.set(f.x, terrainHeight(f.x, f.z) + Math.abs(Math.sin(f.bobPhase)) * 0.05, f.z);
-      rig.bodyGroup.rotation.y = f.yaw;
+      const steppedBob = quantizePhase(f.bobPhase, 2.5, i * 0.21);
+      rig.root.position.set(f.x, terrainHeight(f.x, f.z) + Math.abs(Math.sin(steppedBob)) * 0.055 * motion, f.z);
+      rig.bodyGroup.rotation.y = quantizeAngle(f.yaw, 0.085);
+      rig.proceduralGroup.rotation.z = Math.sin(steppedBob) * 0.055 * motion;
       if (rig.glbInstance) {
         rig.glbInstance.playClip(f.state === "forage" ? "walk" : "idle", 1.0);
-        rig.glbInstance.update(dt);
+        rig.glbInstance.updateStepped(dt, STOP_MOTION.farmerHz);
       }
 
       const aiming = f.state === "aim";
@@ -1738,24 +2039,26 @@ export class HighlandStage {
       if (rig.blastGroup.visible) rig.blastGroup.rotation.y = f.blastYaw;
     }
 
-    // Update Grumpy Rival Bull (`Barnacle`) & Red Dashed Charge Lane
+    // Update Grumpy Rival Bull (`Barnacle` — 12 Hz stepped stop-motion puppet poses!) & Red Dashed Charge Lane
     const b = snap.rivalBull;
     if (b.state === "hidden") {
       this.bullRoot.visible = false;
       this.bullTelegraphGroup.visible = false;
     } else {
       const bullY = terrainHeight(b.x, b.z);
+      const steppedBullBob = quantizePhase(b.bobPhase, 2.5, 0.07);
+      const steppedBullT = quantizeStopMotion(snap.elapsed, STOP_MOTION.bullHz, 0.05);
       this.bullRoot.visible = true;
-      this.bullRoot.position.set(b.x, bullY + Math.abs(Math.sin(b.bobPhase)) * 0.07, b.z);
-      this.bullRoot.rotation.y = b.yaw;
-      this.bullHead.rotation.x = b.state === "telegraph" || b.state === "charge" ? 0.38 : 0;
-      const stride = Math.sin(b.bobPhase) * 0.48;
+      this.bullRoot.position.set(b.x, bullY + Math.abs(Math.sin(steppedBullBob)) * 0.075 * motion, b.z);
+      this.bullRoot.rotation.y = quantizeAngle(b.yaw, 0.08);
+      this.bullHead.rotation.x = b.state === "telegraph" || b.state === "charge" ? 0.38 : Math.sin(steppedBullT * 2.0) * 0.05 * motion;
+      const stride = Math.sin(steppedBullBob) * 0.48 * motion;
       this.bullLegs[0]!.rotation.x = stride;
       this.bullLegs[1]!.rotation.x = -stride;
       this.bullLegs[2]!.rotation.x = -stride;
       this.bullLegs[3]!.rotation.x = stride;
       this.bullDizzyGroup.visible = b.state === "dizzy";
-      if (this.bullDizzyGroup.visible) this.bullDizzyGroup.rotation.y = snap.elapsed * 5.5;
+      if (this.bullDizzyGroup.visible) this.bullDizzyGroup.rotation.y = steppedBullT * 5.5;
 
       const showLane = b.state === "telegraph" || b.state === "charge";
       this.bullTelegraphGroup.visible = showLane;
@@ -1767,38 +2070,62 @@ export class HighlandStage {
       }
     }
 
-    // Update White Seagulls (with optional rigged GLB `flap` animation!)
+    // Update White Seagulls (14 Hz stepped stop-motion wing flaps & optional rigged GLB `flap` animation!)
     for (let i = 0; i < this.gullRigs.length; i++) {
       const rig = this.gullRigs[i]!;
       const g = snap.seagulls[i];
       if (!g) continue;
+      const steppedWing = quantizePhase(g.wingPhase, 2.2, i * 0.17);
       rig.root.position.set(g.x, terrainHeight(g.x, g.z) + g.y, g.z);
-      rig.root.rotation.y = g.yaw;
+      rig.root.rotation.y = quantizeAngle(g.yaw, 0.09);
       if (rig.glbInstance) {
         rig.glbInstance.playClip("flap", g.state === "flee" ? 1.4 : 1.0);
-        rig.glbInstance.update(dt);
+        rig.glbInstance.updateStepped(dt, STOP_MOTION.gullHz);
       } else {
-        const flap = Math.sin(g.wingPhase) * 0.55;
+        const flap = Math.sin(steppedWing) * 0.56 * motion;
         rig.leftWing.rotation.z = flap;
         rig.rightWing.rotation.z = -flap;
       }
       rig.grassTuft.visible = Boolean(g.carriedFood);
     }
 
-    // Render with subtle miniature diorama tilt-shift DOF pass (automatically disabled under reducedMotion)
+    // Render with dynamic miniature diorama tilt-shift DOF pass (strong on wide shots, sweeps & zooms;
+    // razor-crisp on hero Highland cow close-ups; bypassed under reducedMotion)
     if (this.tiltShift) {
-      this.lastSceneCalls = this.tiltShift.render(this.renderer, this.scene, this.camera, !snap.reducedMotion);
+      this.lastSceneCalls = this.tiltShift.render(
+        this.renderer,
+        this.scene,
+        this.camera,
+        !snap.reducedMotion,
+        this.tiltShiftFocusY,
+        this.tiltShiftStrength,
+        this.tiltShiftBandHalfWidth,
+      );
     } else {
       this.renderer.render(this.scene, this.camera);
       this.lastSceneCalls = this.renderer.info.render.calls;
     }
   }
 
-  getDiagnostics(): { calls: number; geometries: number; textures: number } {
+  getDiagnostics(): {
+    calls: number;
+    geometries: number;
+    textures: number;
+    stopMotionHz: number;
+    slowMoTimeScale: number;
+    macroFocus: number;
+    tiltShiftStrength: number;
+    microParticles: number;
+  } {
     return {
       calls: this.lastSceneCalls || this.renderer.info.render.calls,
       geometries: this.renderer.info.memory.geometries,
       textures: this.renderer.info.memory.textures,
+      stopMotionHz: STOP_MOTION.cowHz,
+      slowMoTimeScale: Number(this.lastSlowMoScale.toFixed(2)),
+      macroFocus: Number(this.macroFocusStrength.toFixed(2)),
+      tiltShiftStrength: Number(this.tiltShiftStrength.toFixed(2)),
+      microParticles: this.microDetail.activeCount,
     };
   }
 

@@ -12,12 +12,12 @@
   "multiplayer": false,
   "studioVersion": "D20 v1.2.0",
   "highlights": [
-    "Approved Wool-Felt / Stop-Motion Coastal Craft (Zero Glossy Plastic)",
+    "Hybrid 12-14 Hz Stepped Stop-Motion Puppets Inside Locked 60 fps Hyper-Detail",
+    "Macro Miniature Craft: PBR Wool Normals, Wet Catchlight Eyes & Contact AO",
+    "60 fps Wool-Fringe Parting, Micro-Fibers & 0.18x Slow-Mo Rage Impact Slams",
     "Gen 1 -> Gen 2 -> Gen 3 Highland Lineage Tree with Gameplay-Perk Traits",
-    "Brushable 11-Lock Eye Fringe, Flying Wool Tufts & Mower Bolt Impacts",
-    "5-State Adaptive @demos/audio + Tone.js Soundtrack",
-    "Seaside Fair Golden Bell Award Ceremony with Coat-Grade Judging Ledger",
-    "Optional Runtime Asset Hooks (GLBs, PBR Maps, Voice Quips, Intro MP4)"
+    "Expressive Multi-Formant Cow Moos (No Human Voice) & 5-State Adaptive Audio",
+    "Zero-404 Runtime Asset Hooks (Rigged GLBs, PBR Maps, Cow Moos, Intro MP4)"
   ],
   "controls": [
     { "keys": "Mouse", "action": "First-person look (click to pointer-lock; drag / edge-turn fallback)" },
@@ -67,29 +67,41 @@
       "model": "Open Game Studio (zotoio/D20 v1.2.0)",
       "kind": "verbatim",
       "text": "Demo and gameplay must be this level."
+    },
+    {
+      "label": "Hybrid 60fps stop-motion & moo-only realism",
+      "date": "2026-12-28",
+      "model": "Open Game Studio (zotoio/D20 v1.2.0)",
+      "kind": "verbatim",
+      "text": "Get the look and low fps stop motion vibes, but at 60fps to accentuate things not usually possible with stop motion such as tera close high fps detail down to microseconds. go nuts and make realistic. don't use voice, but do use moo. Needs comfy quality."
     }
   ],
   "videos": [],
   "screenshots": [
     {
       "src": "artifacts/qa/highland-cow-closeup.png",
-      "alt": "Close-up of a shaggy wool-felt Highland cow with banded horns, velvety snout, glossy catchlight eyes, cloven hooves, and brushable eye fringe on the coastal croft",
-      "caption": "Needle-felted wool-sheen Highland cow: banded horns, velvety pink-tan snout, glossy catchlight eyes, cloven hooves, and shaggy brushable fringe."
+      "alt": "Macro close-up of a needle-felted Highland cow with normal-mapped wool curls, chestnut-iris wet eyes, banded horns, and grounded contact AO on the coastal croft",
+      "caption": "Photorealistic macro miniature craft: normal-mapped wool micro-fuzz, chestnut-iris clearcoat wet eyes, curved shaggy fringe locks, oiled-oak brush, and grounded contact AO."
     },
     {
       "src": "artifacts/qa/brushing-lineage-ui.png",
-      "alt": "First-person brushing of Mairi with flying wool tufts, snort puffs, parted eye fringe, and the expanded Gen 1 -> Gen 2 -> Gen 3 Highland Lineage & Pedigree panel",
-      "caption": "Wooden bristle brushing with flying wool tufts, coat-grade tags, and cascading Gen 1 -> Gen 2 -> Gen 3 lineage perks."
+      "alt": "First-person brushing of Mairi parting her wool fringe at 60 fps with floating wool-fluff micro-fibers, golden glints, macro tilt-shift bokeh, and the G1-G3 Lineage panel",
+      "caption": "60 fps spring-damped wool-fringe parting, floating wool-fluff micro-fibers & warm sheen glints contrasting against 12 Hz stop-motion puppet poses."
+    },
+    {
+      "src": "artifacts/qa/rage-impact-slowmo.png",
+      "alt": "0.18x slow-motion Highland Rage Charge slam into a scratched riveted tin Robo-Trimmer bursting with 60 fps sparks, tumbling bolts, and an expanding wool shockwave ring",
+      "caption": "Microsecond-feel 0.18x bullet-time Rage Charge slam at locked 60 fps: macro lean-in, velocity-stretched sparks, tumbling tin gears, and wool shockwave ring."
     },
     {
       "src": "artifacts/qa/mower-meadow-action.png",
       "alt": "Coastal pasture action with a riveted weathered-tin mower bursting bolts, knit-sweater rival farmers, Barnacle's red charge lane, swaying coastal grass, and the Highland herd",
-      "caption": "Miniature coastal meadow scramble: riveted weathered-tin mower with emissive red LED eyes, tin-bolt impact burst, Barnacle lure lane, and swaying instanced foliage."
+      "caption": "Miniature coastal meadow scramble: scratched riveted galvanized-tin mower with glowing red LED eyes, Barnacle lure lane, and 2,100 AO-rooted swaying grass tufts."
     },
     {
       "src": "artifacts/qa/coastal-beach-surf.png",
-      "alt": "Highland herd grazing along golden sandy dunes framed by beachside shingled croft huts, scattered pebbles, a swooping seagull, sea-cliffs, and rolling ocean surf",
-      "caption": "Contoured pasture-to-beach coastal diorama: golden sandy dunes, beachside shingled croft huts, pebbles, and animated rolling whitecap ocean surf."
+      "alt": "Highland herd grazing along golden sandy dunes framed by driftwood logs, beach pebbles, a swooping seagull, sea-cliffs, and capillary rolling ocean surf",
+      "caption": "Contoured pasture-to-beach coastal diorama: golden dunes, damp shoreline sand, water-worn pebbles, marram grass, and rolling whitecap ocean surf."
     },
     {
       "src": "artifacts/qa/golden-bell-ceremony.png",
@@ -97,8 +109,8 @@
       "caption": "Seaside Fair Golden Bell Award Ceremony judging every cow's brushed coat grade and cascading pedigree multiplier."
     }
   ],
-  "photosensitivityNote": "Uses grounded matte overcast lighting with zero harsh full-screen flashes. Respects prefers-reduced-motion automatically and includes an in-HUD Motion: Calm toggle that disables hit-stop and micro-shake.",
-  "showcaseStory": "Highland Fury merges the first-person Seaside Fair coastal contest from Beach Cows with the calm-vs-anger mower restoration and rival-baiting combat of Fury Fluff, pushed to full D20 polish in Andrew's approved wool-felt / stop-motion aesthetic: Gen 1 -> Gen 2 -> Gen 3 Highland lineage perks, tactile stop-motion particle bursts, 5-state adaptive @demos/audio soundtrack, Seaside Fair Golden Bell Award Ceremony, and zero-404 optional runtime hooks for zoto-rendered Blender GLBs, ComfyUI PBR maps, Qwen3-TTS voice lines, and intro MP4.",
+  "photosensitivityNote": "Uses warm golden-hour coastal lighting with zero harsh full-screen flashes. Respects prefers-reduced-motion automatically and includes an in-HUD Motion: Calm toggle that disables tilt-shift blur, slow-mo bullet-time, hit-stop, and micro-shake.",
+  "showcaseStory": "Highland Fury merges the first-person Seaside Fair coastal contest from Beach Cows with the calm-vs-anger mower restoration and rival-baiting combat of Fury Fluff, pushed to photorealistic macro stop-motion craft at locked 60 fps: stepped 12-14 Hz puppet animation contrasted with 60 fps wool-fringe brush parting, sunlit micro-fibers, and 0.18x slow-motion Rage Charge spark bursts, expressive multi-formant Highland cow moos (zero human spoken voice), Gen 1 -> Gen 2 -> Gen 3 lineage perks, 5-state adaptive @demos/audio soundtrack, and zero-404 optional runtime hooks for rigged diorama GLBs, PBR maps, cow moo samples, and intro MP4.",
   "showcaseToolIds": [
     "d20-plugin",
     "zoto-spec-system",

@@ -132,7 +132,9 @@ const afterBrush = await page.evaluate(() => {
   sim.player.pitch = -0.13;
   sim.player.brushSwingTimer = 0.22;
   h.app.stage.spawnBurst("wool", cow.x, 1.1, cow.z + 0.35, 0xb85826);
+  h.app.stage.spawnBrushMicroFibers(cow.x + 0.15, 1.05, cow.z + 0.45, 0xb85826, 48);
   h.app.stage.stepParticles(0.08);
+  h.app.stage.stepMicroDetail(0.06, 0.06, 1.2, false);
   h.setShowLineage(true);
   h.app.renderFrame();
   return { fairBefore, ...h.getDiagnostics() };
@@ -141,6 +143,15 @@ check("brushing raises herd Fair Value and opens Lineage panel", afterBrush.herd
   fairBefore: afterBrush.fairBefore,
   fairAfter: afterBrush.herdFairValue,
   totalBrushes: afterBrush.totalBrushes,
+  stopMotionHz: afterBrush.stopMotionHz,
+  macroFocus: afterBrush.macroFocus,
+  microParticles: afterBrush.microParticles,
+});
+check("hybrid stop-motion cadence & crisp close-up hero cow portrait active", afterBrush.stopMotionHz === 12 && afterBrush.macroFocus > 0.25 && afterBrush.tiltShiftStrength < 0.75 && afterBrush.microParticles > 220, {
+  stopMotionHz: afterBrush.stopMotionHz,
+  macroFocus: afterBrush.macroFocus,
+  tiltShiftStrength: afterBrush.tiltShiftStrength,
+  microParticles: afterBrush.microParticles,
 });
 const brushUiPath = path.join(shotDir, "brushing-lineage-ui.png");
 await page.screenshot({ path: brushUiPath });
@@ -216,17 +227,65 @@ const actionPath = path.join(shotDir, "mower-meadow-action.png");
 await page.screenshot({ path: actionPath });
 check("captured mower & meadow action screenshot", true, { path: actionPath });
 
-// 5b. Screenshot #4: Sandy Beach Dunes & Animated Rolling Whitecap Ocean Surf (`org1.jpg` panel 4!)
-await page.evaluate(() => {
+// 5a. Screenshot #3b: Microsecond-Feel 0.18x Slow-Mo Rage Charge Impact Close-Up (sparks, tin bolts/gears & wool shockwave ring!)
+const slowMoDiag = await page.evaluate(() => {
   const h = window.__GAME_TEST_HOOKS__;
   const sim = h.app.sim;
-  // Position the Highland herd across the golden sandy beach facing the camera with rolling turquoise surf & beach huts behind!
+  const mower = sim.mowers[0];
+  mower.x = -1.6;
+  mower.z = -5.0;
+  mower.yaw = 2.65;
+  mower.knockTimer = 0.28;
+  // Keep rival farmers cleanly to the flanks so the smashed weathered-tin mower & sparks own center frame!
+  if (sim.rivalFarmers[0]) {
+    sim.rivalFarmers[0].state = "forage";
+    sim.rivalFarmers[0].x = -6.2;
+    sim.rivalFarmers[0].z = -2.2;
+    sim.rivalFarmers[0].yaw = 2.3;
+  }
+  if (sim.rivalFarmers[1]) {
+    sim.rivalFarmers[1].state = "forage";
+    sim.rivalFarmers[1].x = 4.6;
+    sim.rivalFarmers[1].z = -1.4;
+    sim.rivalFarmers[1].yaw = -2.6;
+  }
+  sim.player.rageTimer = 1.15;
+  sim.player.anger = 84;
+  sim.player.x = -1.1;
+  sim.player.z = -8.4;
+  sim.player.yaw = Math.atan2(mower.x - sim.player.x, mower.z - sim.player.z);
+  sim.player.pitch = -0.18;
+  h.triggerSlowMoPreview(mower.x, mower.z, true, 0.11);
+  return h.getDiagnostics();
+});
+check("Rage Charge slow-mo zoom triggers ~0.18x dilation, tilt-shift & 60fps micro-burst", slowMoDiag.slowMoTimeScale <= 0.25 && slowMoDiag.macroFocus > 0.5 && slowMoDiag.tiltShiftStrength >= 2.2 && slowMoDiag.microParticles > 260, {
+  slowMoTimeScale: slowMoDiag.slowMoTimeScale,
+  macroFocus: slowMoDiag.macroFocus,
+  tiltShiftStrength: slowMoDiag.tiltShiftStrength,
+  microParticles: slowMoDiag.microParticles,
+});
+const slowMoPath = path.join(shotDir, "rage-impact-slowmo.png");
+await page.screenshot({ path: slowMoPath });
+check("captured Rage Charge slow-mo impact close-up screenshot", true, { path: slowMoPath });
+
+// Reset slow-mo state cleanly before framing the wide sunny coastal establishing shot
+await page.evaluate(() => {
+  const h = window.__GAME_TEST_HOOKS__;
+  h.app.sim.player.rageTimer = 0;
+  h.step(0.6, false);
+});
+
+// 5b. Screenshot #4: Wide Establishing Sandy Beach Dunes & Rolling Whitecap Ocean Surf (`org1.jpg` panel 4!)
+const wideBeachDiag = await page.evaluate(() => {
+  const h = window.__GAME_TEST_HOOKS__;
+  const sim = h.app.sim;
+  // Position the Highland herd across the golden sandy beach in a wide coastal establishing vista so tilt-shift blooms cleanly!
   const beachLineup = [
-    [-4.2, 6.8, -2.55],
-    [-1.4, 6.5, -2.85],
-    [1.3, 6.9, 2.85],
-    [3.8, 7.2, 2.55],
-    [0.0, 5.5, 3.05],
+    [-4.8, 7.6, -2.55],
+    [-1.7, 7.2, -2.85],
+    [1.5, 7.5, 2.85],
+    [4.4, 7.9, 2.55],
+    [0.0, 6.6, 3.05],
   ];
   for (let i = 0; i < sim.cows.length && i < beachLineup.length; i++) {
     const [cx, cz, cyaw] = beachLineup[i];
@@ -237,17 +296,21 @@ await page.evaluate(() => {
   }
   if (sim.seagulls[0]) {
     sim.seagulls[0].x = 0.2;
-    sim.seagulls[0].y = 3.1;
-    sim.seagulls[0].z = 7.4;
+    sim.seagulls[0].y = 3.2;
+    sim.seagulls[0].z = 7.8;
     sim.seagulls[0].yaw = 1.1;
     sim.seagulls[0].carriedFood = "clover";
   }
   sim.player.x = -0.15;
-  sim.player.z = 1.05;
+  sim.player.z = -1.75;
   sim.player.yaw = 0.02;
-  sim.player.pitch = -0.1;
+  sim.player.pitch = -0.12;
   h.setShowLineage(false);
   h.app.renderFrame();
+  return h.getDiagnostics();
+});
+check("wide coastal establishing shot dials up miniature tilt-shift DOF", wideBeachDiag.tiltShiftStrength >= 2.4, {
+  tiltShiftStrength: wideBeachDiag.tiltShiftStrength,
 });
 const beachSurfPath = path.join(shotDir, "coastal-beach-surf.png");
 await page.screenshot({ path: beachSurfPath });

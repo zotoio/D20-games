@@ -9,6 +9,7 @@ import type { SimEvent } from "../game/events.ts";
 import { HighlandFurySim, type SimInput } from "../game/sim.ts";
 import { loadOptionalAssets } from "../render/optional-assets.ts";
 import { HighlandStage, type StageSnapshot } from "../render/stage.ts";
+import { computeSlowMoTimeScale, STOP_MOTION } from "../render/stop-motion.ts";
 import { HighlandHud } from "../ui/hud.ts";
 import { LookControls } from "./look.ts";
 import { loadSave, type SaveData, writeSave } from "./storage.ts";
@@ -44,6 +45,9 @@ export class HighlandFuryApp {
   private toastTimer = 0;
   private seedCounter: number;
   private hitStopTimer = 0;
+  private slowMoTimer = 0;
+  private slowMoImpactPos: { x: number; y: number; z: number } | null = null;
+  private realElapsed = 0;
   private shakeIntensity = 0;
   private dustTrailCooldown = 0;
   private introVideoUrl: string | null = null;
@@ -103,7 +107,7 @@ export class HighlandFuryApp {
     }
     this.stage.applyOptionalAssets(loaded);
     this.introVideoUrl = loaded.introVideoUrl;
-    void this.audio.loadOptionalVoices(loaded.manifest);
+    void this.audio.loadOptionalMoos(loaded.manifest);
     this.syncHud();
   }
 
@@ -111,7 +115,8 @@ export class HighlandFuryApp {
     this.screen = "play";
     this.look.setEngaged(true);
     void this.audio.unlock().then(() => {
-      this.audio.playVoice("introWelcome", 4000);
+      this.audio.playMoo("happy", 1200);
+      this.audio.playMoo("calf", 0, 320);
     });
     this.syncHud();
   }
@@ -142,6 +147,8 @@ export class HighlandFuryApp {
     this.save = { ...this.save, reducedMotion: !this.save.reducedMotion };
     if (this.save.reducedMotion) {
       this.hitStopTimer = 0;
+      this.slowMoTimer = 0;
+      this.slowMoImpactPos = null;
       this.shakeIntensity = 0;
     }
     writeSave(this.save);
@@ -161,6 +168,9 @@ export class HighlandFuryApp {
     this.toastText = "";
     this.toastTimer = 0;
     this.hitStopTimer = 0;
+    this.slowMoTimer = 0;
+    this.slowMoImpactPos = null;
+    this.realElapsed = 0;
     this.shakeIntensity = 0;
     this.dustTrailCooldown = 0;
     this.look.setEngaged(true);
@@ -194,13 +204,32 @@ export class HighlandFuryApp {
     const steps = Math.max(0, Math.round(seconds / RULES.dt));
     const bot = bots[name];
     for (let i = 0; i < steps && !this.sim.over; i++) {
+      this.realElapsed += RULES.dt;
       this.sim.step(RULES.dt, bot(this.sim));
       this.processEvents(this.sim.drainEvents());
       this.stage.stepParticles(RULES.dt);
+      this.stage.stepMicroDetail(RULES.dt, RULES.dt, this.realElapsed, this.save.reducedMotion);
       this.updateAudioMood(RULES.dt);
     }
     if (this.sim.over) this.onRoundOver();
     if (render) this.renderFrame();
+    this.syncHud();
+  }
+
+  /** Deterministically stages a Rage Charge slow-mo micro-detail impact burst for QA inspection & screenshots. */
+  triggerSlowMoPreview(x: number, z: number, heavy = true, advanceSec = 0.08): void {
+    this.slowMoTimer = STOP_MOTION.slowMoDurationSec * 0.84;
+    this.slowMoImpactPos = { x, y: 0.65, z };
+    this.shakeIntensity = 0.035;
+    this.stage.spawnBurst("bolts", x, 0.58, z);
+    this.stage.spawnRageImpactMicroBurst(x, 0.65, z, heavy);
+    const steps = Math.max(1, Math.round(advanceSec / RULES.dt));
+    for (let i = 0; i < steps; i++) {
+      this.realElapsed += RULES.dt;
+      this.stage.stepParticles(RULES.dt * 0.35);
+      this.stage.stepMicroDetail(RULES.dt, RULES.dt * 0.38, this.realElapsed, this.save.reducedMotion);
+    }
+    this.renderFrame();
     this.syncHud();
   }
 
@@ -331,26 +360,57 @@ export class HighlandFuryApp {
       }
       const dt = this.lastRafMs > 0 ? Math.min(0.08, (nowMs - this.lastRafMs) / 1000) : RULES.dt;
       this.lastRafMs = nowMs;
+      this.realElapsed += dt;
 
       if (this.screen === "play") {
-        // Brief tactile hit-stop on heavy mower impacts (suppressed when reducedMotion is enabled).
+        // Brief tactile hit-stop on heavy impacts (suppressed when reducedMotion is enabled).
         if (this.hitStopTimer > 0 && !this.save.reducedMotion) {
           this.hitStopTimer = Math.max(0, this.hitStopTimer - dt);
           this.stage.stepParticles(dt * 0.25);
+          this.stage.stepMicroDetail(dt, dt * 0.25, this.realElapsed, this.save.reducedMotion);
           this.renderFrame();
           return;
         }
-        this.fixed.advance(dt, (stepDt) => this.tick(stepDt));
+
+        // Microsecond-feel bullet-time slow-mo on Rage Charge impacts: dips simulation timeScale to ~0.18x
+        // while rendering locked 60 fps macro lean-in, sparks, tin gears & wool shockwave ring!
+        if (this.slowMoTimer > 0 && !this.save.reducedMotion) {
+          const timeScale = computeSlowMoTimeScale(
+            this.slowMoTimer,
+            STOP_MOTION.slowMoDurationSec,
+            STOP_MOTION.slowMoMinScale,
+          );
+          this.slowMoTimer = Math.max(0, this.slowMoTimer - dt);
+          if (this.slowMoTimer <= 0) this.slowMoImpactPos = null;
+          this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 0.42);
+          this.fixed.advance(dt * timeScale, (stepDt) => this.tick(stepDt, false));
+          const effectDt = dt * Math.max(0.28, timeScale);
+          this.stage.stepParticles(effectDt);
+          this.stage.stepMicroDetail(dt, effectDt, this.realElapsed, this.save.reducedMotion);
+          this.renderFrame();
+          this.syncHud();
+          return;
+        }
+
+        this.fixed.advance(dt, (stepDt) => this.tick(stepDt, true));
         this.renderFrame();
         this.syncHud();
       } else {
+        this.stage.stepMicroDetail(dt, dt, this.realElapsed, this.save.reducedMotion);
         this.updateAudioMood(dt);
       }
     };
     this.rafId = requestAnimationFrame(loop);
   }
 
-  private tick(dt: number): void {
+  private tick(dt: number, stepVisuals = true): void {
+    if (this.manualMode) {
+      this.realElapsed += dt;
+      if (this.slowMoTimer > 0) {
+        this.slowMoTimer = Math.max(0, this.slowMoTimer - dt);
+        if (this.slowMoTimer <= 0) this.slowMoImpactPos = null;
+      }
+    }
     if (this.toastTimer > 0) {
       this.toastTimer = Math.max(0, this.toastTimer - dt);
       if (this.toastTimer === 0) this.toastText = "";
@@ -376,7 +436,10 @@ export class HighlandFuryApp {
       }
     }
 
-    this.stage.stepParticles(dt);
+    if (stepVisuals) {
+      this.stage.stepParticles(dt);
+      this.stage.stepMicroDetail(dt, dt, this.realElapsed, this.save.reducedMotion);
+    }
     this.updateAudioMood(dt);
 
     if (this.sim.over) {
@@ -390,6 +453,13 @@ export class HighlandFuryApp {
       this.hitStopTimer = Math.max(this.hitStopTimer, hitStopSec);
     }
     this.shakeIntensity = Math.max(this.shakeIntensity, shakeAmp);
+  }
+
+  private triggerSlowMoImpact(x: number, z: number, heavy: boolean): void {
+    this.stage.spawnRageImpactMicroBurst(x, 0.65, z, heavy);
+    if (this.save.reducedMotion || this.manualMode) return;
+    this.slowMoTimer = Math.max(this.slowMoTimer, STOP_MOTION.slowMoDurationSec);
+    this.slowMoImpactPos = { x, y: 0.65, z };
   }
 
   private readPlayerInput(dt: number): SimInput {
@@ -427,8 +497,9 @@ export class HighlandFuryApp {
       switch (ev.type) {
         case "brush":
           this.audio.trigger("brush", 0.9);
-          this.audio.playVoice("brushQuip", 5500);
+          this.audio.playMoo(ev.groomed < 0.35 ? "grumpy" : ev.isCalf ? "calf" : "happy", 700);
           this.stage.spawnBurst("wool", ev.x, 1.05, ev.z, ev.coatHex);
+          this.stage.spawnBrushMicroFibers(ev.x, 1.02, ev.z, ev.coatHex, 38);
           this.setToast(`Brushed ${ev.cowName} (${Math.round(ev.groomed * 100)}%) — Worth £${ev.value}!`);
           break;
         case "snort":
@@ -436,6 +507,7 @@ export class HighlandFuryApp {
           break;
         case "feed":
           this.audio.trigger("feed", 1);
+          this.audio.playMoo(ev.isCalf ? "calf" : "happy", 650);
           this.stage.spawnBurst("petals", ev.x, 0.85, ev.z);
           this.setToast(`Fed ${ev.cowName} (+£${ev.bonus} Fair Value)`);
           break;
@@ -458,12 +530,13 @@ export class HighlandFuryApp {
         case "taunt":
           this.audio.trigger("taunt", ev.provoked ? 1 : 0.7);
           if (ev.provoked) {
-            this.audio.playVoice("barnacleLure", 4000);
+            this.audio.playMoo("grumpy", 900);
             this.setToast("Barnacle provoked! Sidestep so he hits a mower!");
           }
           break;
         case "rageCharge":
           this.audio.trigger("rageCharge", 1);
+          this.audio.playMoo("charge", 600);
           this.stage.spawnBurst("dust", ev.x, 0.22, ev.z, PALETTE.farmDirtHex);
           this.setToast(
             ev.droppedSeeds > 0
@@ -475,17 +548,22 @@ export class HighlandFuryApp {
           this.audio.trigger("mowerBonk", ev.heavy ? 1 : 0.85);
           this.stage.spawnBurst("bolts", ev.x, 0.55, ev.z);
           this.stage.spawnBurst("dust", ev.x, 0.22, ev.z, PALETTE.drySandHex);
-          this.triggerImpactFeel(ev.destroyed || ev.heavy ? 0.062 : 0.042, ev.destroyed || ev.heavy ? 0.12 : 0.075);
+          if (ev.destroyed || ev.heavy || this.sim.player.rageTimer > 0) {
+            this.triggerSlowMoImpact(ev.x, ev.z, ev.heavy);
+          }
+          this.triggerImpactFeel(ev.destroyed || ev.heavy ? 0.052 : 0.036, ev.destroyed || ev.heavy ? 0.12 : 0.075);
           if (ev.destroyed) {
-            this.audio.playVoice("mowerBonk", 4200);
+            this.audio.playMoo("charge", 900);
             this.setToast(ev.heavy ? "Mega-Mulcher smashed!" : "Robo-Trimmer sent spinning!");
           }
           break;
         case "rivalCrash":
           this.audio.trigger("rivalCrash", 1);
+          this.audio.playMoo("charge", 700);
           this.stage.spawnBurst("bolts", ev.x, 0.65, ev.z);
           this.stage.spawnBurst("dust", ev.x, 0.26, ev.z, PALETTE.drySandHex);
-          this.triggerImpactFeel(0.065, 0.13);
+          this.triggerSlowMoImpact(ev.x, ev.z, true);
+          this.triggerImpactFeel(0.055, 0.13);
           this.setToast(`Barnacle crashed straight into a mower! (+${ev.bonus} pts)`);
           break;
         case "crateBreak":
@@ -507,21 +585,24 @@ export class HighlandFuryApp {
           break;
         case "finalWave":
           this.audio.trigger("finalWave", 1);
-          this.audio.playVoice("finalWave", 2000);
+          this.audio.playMoo("grumpy", 800);
           this.setToast("FINAL WAVE: Mega-Mulcher rolling onto the pasture!");
           break;
         case "gateOpen":
           this.audio.trigger("gateOpen", 1);
-          this.audio.playVoice("gateOpen", 2000);
+          this.audio.playMoo("happy", 800);
+          this.audio.playMoo("calf", 0, 260);
           this.setToast("NORTH GATE OPEN! Lead your Highland herd to the Fair Truck!");
           break;
         case "hurt":
           this.audio.trigger("hurt", 1);
+          this.audio.playMoo("grumpy", 700);
           this.triggerImpactFeel(0.038, 0.1);
           break;
         case "win":
           this.audio.trigger("win", 1);
-          this.audio.playVoice("winFanfare", 1500);
+          this.audio.playMoo("happy", 500);
+          this.audio.playMoo("calf", 0, 240);
           break;
         case "lose":
           this.audio.trigger("lose", 1);
@@ -590,8 +671,23 @@ export class HighlandFuryApp {
   }
 
   private buildSnapshot(): StageSnapshot {
+    const slowMoTimeScale =
+      this.slowMoTimer > 0 && !this.save.reducedMotion
+        ? computeSlowMoTimeScale(this.slowMoTimer, STOP_MOTION.slowMoDurationSec, STOP_MOTION.slowMoMinScale)
+        : 1;
+    const slowMoFocus =
+      this.slowMoImpactPos && slowMoTimeScale < 0.99
+        ? {
+            x: this.slowMoImpactPos.x,
+            y: this.slowMoImpactPos.y,
+            z: this.slowMoImpactPos.z,
+            intensity: Math.min(1, (1 - slowMoTimeScale) / (1 - STOP_MOTION.slowMoMinScale)),
+          }
+        : null;
+
     return {
       elapsed: this.sim.elapsed,
+      renderTime: this.realElapsed,
       chapter: this.sim.chapter,
       gateOpen: this.sim.gateOpen,
       tideZ: this.sim.tideZ,
@@ -599,6 +695,8 @@ export class HighlandFuryApp {
       centralHp: this.sim.centralHp,
       reducedMotion: this.save.reducedMotion,
       shakeIntensity: this.shakeIntensity,
+      slowMoTimeScale,
+      slowMoFocus,
       player: this.sim.player,
       cows: this.sim.cows,
       foods: this.sim.foods,

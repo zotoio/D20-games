@@ -10,6 +10,7 @@ export interface GameTestHooks {
   playBot(name: BotName, seconds: number, render?: boolean): void;
   skipToBeach(): void;
   setShowLineage(on: boolean): void;
+  triggerSlowMoPreview(x: number, z: number, heavy?: boolean, advanceSec?: number): void;
   getDiagnostics(): Record<string, unknown>;
 }
 
@@ -31,6 +32,8 @@ export function installTestHooks(app: HighlandFuryApp): void {
       app.showLineage = on;
       app.stepSeconds(0, true);
     },
+    triggerSlowMoPreview: (x, z, heavy = true, advanceSec = 0.08) =>
+      app.triggerSlowMoPreview(x, z, heavy, advanceSec),
     getDiagnostics: () => app.getDiagnostics(),
   };
 }

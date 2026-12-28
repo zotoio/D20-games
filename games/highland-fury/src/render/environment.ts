@@ -4,9 +4,12 @@ import { RULES } from "../content/rules.ts";
 import { terrainHeight, terrainZoneWeights } from "../world/terrain.ts";
 import {
   createCoastalSkyTexture,
+  createContactAoTexture,
   createTerrainBumpTexture,
   createTerrainDetailTexture,
+  createTerrainNormalTexture,
   createWoolBumpTexture,
+  createWoolNormalTexture,
 } from "./textures.ts";
 
 export interface OceanHandle {
@@ -59,7 +62,7 @@ export function setupCoastalSkyAndEnv(
     const envRt = pmrem.fromEquirectangular(skyTex);
     owned.push(envRt);
     scene.environment = envRt.texture;
-    scene.environmentIntensity = 0.72;
+    scene.environmentIntensity = 0.84;
     pmrem.dispose();
   } catch {
     // Graceful fallback if PMREM shader compilation is unavailable in an exotic software context.
@@ -87,13 +90,13 @@ export function buildDioramaTerrain(
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const colors = new Float32Array(pos.count * 3);
 
-  // Tactile Munsell-harmonised diorama terrain palette (`org1.jpg`!)
-  const colTurf = new THREE.Color(0x566f3a); // rich mossy coastal pasture green
-  const colTurfDeep = new THREE.Color(0x3f562c); // shadowed moss nook
-  const colHeather = new THREE.Color(0x9b864c); // warm dry coastal straw & autumn heather
-  const colSand = new THREE.Color(0xd2b88c); // warm sunlit golden-oat coastal sand
-  const colWetSand = new THREE.Color(0x887458); // damp tide-line sand
-  const colSoil = new THREE.Color(0x6e563e); // earthy croft yard & worn coastal lane
+  // Tactile photographic Munsell-harmonised diorama terrain palette (`org1.jpg`!)
+  const colTurf = new THREE.Color(0x4c6632); // rich mossy coastal pasture green
+  const colTurfDeep = new THREE.Color(0x314621); // deeply shadowed moss nook
+  const colHeather = new THREE.Color(0x967e43); // warm dry coastal straw & heather
+  const colSand = new THREE.Color(0xd5ba8c); // warm sunlit golden-oat coastal sand
+  const colWetSand = new THREE.Color(0x6d5b44); // rich damp dark tide-line sand
+  const colSoil = new THREE.Color(0x5b4632); // rich damp croft earth & worn coastal lane
   const c = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
@@ -105,22 +108,24 @@ export function buildDioramaTerrain(
     const w = terrainZoneWeights(x, z);
     const mottle =
       0.5 +
-      0.3 * Math.sin(x * 0.43 + z * 0.37) +
-      0.2 * Math.cos(x * 0.91 - z * 0.77);
+      0.26 * Math.sin(x * 0.43 + z * 0.37) +
+      0.16 * Math.cos(x * 0.91 - z * 0.77) +
+      0.08 * Math.sin(x * 1.9 + z * 2.1);
 
-    // Slight rich moss variation across the pasture
-    const turfR = colTurf.r * (0.76 + mottle * 0.24) + colTurfDeep.r * (0.24 - mottle * 0.24);
-    const turfG = colTurf.g * (0.76 + mottle * 0.24) + colTurfDeep.g * (0.24 - mottle * 0.24);
-    const turfB = colTurf.b * (0.76 + mottle * 0.24) + colTurfDeep.b * (0.24 - mottle * 0.24);
+    // Rich moss & peat micro-variation across croft & pasture
+    const turfR = colTurf.r * (0.7 + mottle * 0.3) + colTurfDeep.r * (0.3 - mottle * 0.3);
+    const turfG = colTurf.g * (0.7 + mottle * 0.3) + colTurfDeep.g * (0.3 - mottle * 0.3);
+    const turfB = colTurf.b * (0.7 + mottle * 0.3) + colTurfDeep.b * (0.3 - mottle * 0.3);
+    const soilMottle = 0.86 + mottle * 0.28;
 
     c.setRGB(
-      turfR * w.turf + colHeather.r * w.heather + colSand.r * w.sand + colWetSand.r * w.wetSand + colSoil.r * w.soil,
-      turfG * w.turf + colHeather.g * w.heather + colSand.g * w.sand + colWetSand.g * w.wetSand + colSoil.g * w.soil,
-      turfB * w.turf + colHeather.b * w.heather + colSand.b * w.sand + colWetSand.b * w.wetSand + colSoil.b * w.soil,
+      turfR * w.turf + colHeather.r * w.heather + colSand.r * w.sand + colWetSand.r * w.wetSand + colSoil.r * soilMottle * w.soil,
+      turfG * w.turf + colHeather.g * w.heather + colSand.g * w.sand + colWetSand.g * w.wetSand + colSoil.g * soilMottle * w.soil,
+      turfB * w.turf + colHeather.b * w.heather + colSand.b * w.sand + colWetSand.b * w.wetSand + colSoil.b * soilMottle * w.soil,
     );
 
-    // Subtle organic darkness in shallow dips for miniature diorama contact depth
-    const ao = 0.93 + Math.min(0.1, Math.max(-0.06, y * 0.06));
+    // Organic grounded ambient occlusion in hollows & dips for true miniature diorama depth
+    const ao = 0.9 + Math.min(0.12, Math.max(-0.08, y * 0.065));
     colors[i * 3] = Math.min(1, c.r * ao);
     colors[i * 3 + 1] = Math.min(1, c.g * ao);
     colors[i * 3 + 2] = Math.min(1, c.b * ao);
@@ -129,18 +134,21 @@ export function buildDioramaTerrain(
   geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
 
-  const detailTex = createTerrainDetailTexture(seed + 101, 22);
-  const bumpTex = createTerrainBumpTexture(seed + 107, 22);
+  const detailTex = createTerrainDetailTexture(seed + 101, 24);
+  const bumpTex = createTerrainBumpTexture(seed + 107, 24);
+  const normalTex = createTerrainNormalTexture(seed + 113, 24);
   const mat = new THREE.MeshStandardMaterial({
     vertexColors: true,
     map: detailTex,
+    normalMap: normalTex,
+    normalScale: new THREE.Vector2(0.85, 0.85),
     bumpMap: bumpTex,
-    bumpScale: 0.065,
-    roughness: 0.94,
+    bumpScale: 0.045,
+    roughness: 0.93,
     metalness: 0.0,
   });
 
-  owned.push(geo, detailTex, bumpTex, mat);
+  owned.push(geo, detailTex, bumpTex, normalTex, mat);
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   return mesh;
@@ -244,21 +252,23 @@ export function buildRollingOcean(owned: { dispose(): void }[]): OceanHandle {
         vec3 waterCol = mix(shallowCol, midCol, smoothstep(0.0, 0.32, depthT));
         waterCol = mix(waterCol, deepCol, smoothstep(0.28, 1.0, depthT));
 
-        // Subtle surface ripple normal approximation for coastal sky Fresnel & soft sun shimmer
+        // Subtle multi-octave capillary ripple normal approximation for coastal sky Fresnel & warm golden sun shimmer
         vec3 viewDir = normalize(cameraPosition - vWorldPos);
-        float n1 = noise(vec2(vWorldPos.x * 0.9 + t * 0.4, vWorldPos.z * 1.2 - t * 1.1));
-        float n2 = noise(vec2(vWorldPos.x * 2.1 - t * 0.5, vWorldPos.z * 2.4 - t * 1.6));
-        vec3 normal = normalize(vec3((n1 - 0.5) * 0.28, 1.0, (n2 - 0.5) * 0.32));
+        float n1 = noise(vec2(vWorldPos.x * 0.95 + t * 0.42, vWorldPos.z * 1.25 - t * 1.15));
+        float n2 = noise(vec2(vWorldPos.x * 2.4 - t * 0.55, vWorldPos.z * 2.8 - t * 1.7));
+        float n3 = noise(vec2(vWorldPos.x * 5.2 + t * 0.85, vWorldPos.z * 5.6 - t * 2.4));
+        vec3 normal = normalize(vec3((n1 - 0.5) * 0.24 + (n3 - 0.5) * 0.14, 1.0, (n2 - 0.5) * 0.28 + (n3 - 0.5) * 0.12));
 
         float fresnel = pow(1.0 - max(dot(viewDir, normal), 0.0), 3.0);
-        waterCol = mix(waterCol, skyCol, fresnel * 0.35);
+        waterCol = mix(waterCol, skyCol, fresnel * 0.42);
 
         vec3 halfDir = normalize(uSunDir + viewDir);
-        float sunGlint = pow(max(dot(normal, halfDir), 0.0), 26.0) * 0.42;
-        waterCol += vec3(1.0, 0.96, 0.84) * sunGlint;
+        float sunGlint = pow(max(dot(normal, halfDir), 0.0), 38.0) * 0.62 + pow(max(dot(normal, halfDir), 0.0), 9.0) * 0.12;
+        waterCol += vec3(1.0, 0.92, 0.74) * sunGlint;
 
-        // Animated lacy shoreline surf foam & secondary breaking roller crests!
-        float lace = noise(vec2(vWorldPos.x * 1.7, vWorldPos.z * 1.5 - t * 1.8));
+        // Animated lacy cellular shoreline surf foam & secondary breaking roller crests!
+        float lace = noise(vec2(vWorldPos.x * 1.85, vWorldPos.z * 1.65 - t * 1.85)) * 0.65
+                   + noise(vec2(vWorldPos.x * 4.2 - t * 0.6, vWorldPos.z * 3.8 - t * 2.2)) * 0.35;
         float shoreLine = exp(-pow((sd - 0.45) / 0.95, 2.0)) * (0.78 + 0.42 * lace);
         float rollerWave = sin(sd * 1.25 - t * 2.6 + lace * 1.8);
         float breakingBand = smoothstep(0.45, 0.88, rollerWave) * exp(-max(0.0, sd - 2.6) * 0.11) * smoothstep(0.0, 1.1, sd);
@@ -415,12 +425,40 @@ function createGrassTuftGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
+/** Creates a delicate 5-petal radial coastal wildflower blossom geometry (zero flat boxes/spheres). */
+function createWildflowerGeometry(): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const petals = 5;
+  for (let p = 0; p < petals; p++) {
+    const a0 = (p / petals) * Math.PI * 2;
+    const aMid = a0 + Math.PI / petals;
+    const a1 = ((p + 1) / petals) * Math.PI * 2;
+    const rOuter = 0.068;
+    const rMid = 0.044;
+    const lift = 0.014;
+    positions.push(
+      0, 0.004, 0,
+      Math.cos(a0) * rMid, lift * 0.7, Math.sin(a0) * rMid,
+      Math.cos(aMid) * rOuter, lift, Math.sin(aMid) * rOuter,
+      0, 0.004, 0,
+      Math.cos(aMid) * rOuter, lift, Math.sin(aMid) * rOuter,
+      Math.cos(a1) * rMid, lift * 0.7, Math.sin(a1) * rMid,
+    );
+    for (let k = 0; k < 6; k++) normals.push(0, 1, 0);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+  return geo;
+}
+
 /**
  * High-density instanced 3D miniature coastal diorama ground dressing (`org1.jpg`):
- * - 760 curved multi-blade swaying coastal grass & marram reed tufts
- * - 160 fuzzy felted moss cushions around pasture edges & croft
- * - 240 delicate miniature buttercups & coastal daisies tucked into the turf
- * - 300 scattered rounded beach pebbles & stones along the beach, tide line, and croft path
+ * - 2,100 curved multi-blade swaying coastal grass & marram reed tufts with grounded root-to-tip AO
+ * - 240 velvety normal-mapped felted moss cushions around pasture edges, huts & croft
+ * - 320 delicate 5-petal miniature buttercups & coastal daisies tucked into the turf
+ * - 440 smooth water-worn rounded beach pebbles & stones along the beach, tide line, and croft path
  */
 export function buildInstancedCoastalFoliage(
   scene: THREE.Scene,
@@ -431,7 +469,7 @@ export function buildInstancedCoastalFoliage(
   const dummy = new THREE.Object3D();
   const col = new THREE.Color();
 
-  // 1. Swaying 3D Curved Coastal Grass & Dry Marram Reed Tufts (760 instances, 1 draw call!)
+  // 1. Swaying 3D Curved Coastal Grass & Dry Marram Reed Tufts (2,100 instances, 1 draw call, grounded root AO!)
   const windUniforms = {
     uWindTime: { value: 0 },
     uWindAmp: { value: 1 },
@@ -439,7 +477,7 @@ export function buildInstancedCoastalFoliage(
   const tuftGeo = createGrassTuftGeometry();
   const tuftMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    roughness: 0.93,
+    roughness: 0.92,
     metalness: 0.0,
     side: THREE.DoubleSide,
   });
@@ -451,7 +489,8 @@ export function buildInstancedCoastalFoliage(
         "#include <common>",
         `#include <common>
         uniform float uWindTime;
-        uniform float uWindAmp;`,
+        uniform float uWindAmp;
+        varying float vRootAo;`,
       )
       .replace(
         "#include <begin_vertex>",
@@ -462,55 +501,67 @@ export function buildInstancedCoastalFoliage(
           vec3 instPos = vec3(0.0);
         #endif
         float tipWeight = clamp(position.y * 2.2, 0.0, 1.0);
-        float gust = sin(uWindTime * 2.1 + instPos.x * 0.42 + instPos.z * 0.35) * 0.085 * uWindAmp;
-        float flutter = cos(uWindTime * 3.7 + instPos.x * 0.9 - instPos.z * 0.7) * 0.025 * uWindAmp;
+        vRootAo = mix(0.48, 1.12, smoothstep(0.0, 0.85, tipWeight));
+        float gust = sin(uWindTime * 2.1 + instPos.x * 0.42 + instPos.z * 0.35) * 0.088 * uWindAmp;
+        float flutter = cos(uWindTime * 3.8 + instPos.x * 0.9 - instPos.z * 0.7) * 0.026 * uWindAmp;
         transformed.x += (gust + flutter) * tipWeight * tipWeight;
         transformed.z += (gust * 0.45) * tipWeight * tipWeight;`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+        varying float vRootAo;`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+        diffuseColor.rgb *= vRootAo;`,
       );
   };
   owned.push(tuftGeo, tuftMat);
 
-  const grassCount = 1350;
+  const grassCount = 2100;
   const grassMesh = new THREE.InstancedMesh(tuftGeo, tuftMat, grassCount);
   grassMesh.castShadow = false;
   grassMesh.receiveShadow = true;
 
-  const grassGreens = [0x5e7236, 0x6c7c3d, 0x4f642f, 0x817d42];
-  const dryStraws = [0xb4995c, 0xa28b50, 0xc1a86c, 0x8c7d46];
+  const grassGreens = [0x4c642b, 0x5d7232, 0x3e5424, 0x737439];
+  const dryStraws = [0xb69857, 0xa0864a, 0xc4a969, 0x8a7740];
   let gIdx = 0;
 
   for (let i = 0; i < grassCount * 2 && gIdx < grassCount; i++) {
     const zoneRoll = rng.next();
     let x: number;
     let z: number;
-    if (zoneRoll < 0.24) {
-      // Croft perimeter & foreground grass clumps (`org1.jpg` panel 2!)
-      x = rng.range(-16.5, 16.5);
-      z = rng.range(-38.5, -26.5);
-      if (Math.abs(x) < 3.4 && z > -35.0 && z < -31.0 && rng.next() < 0.55) continue;
-    } else if (zoneRoll < 0.36) {
+    if (zoneRoll < 0.27) {
+      // Croft perimeter & rich foreground grass clumps (`org1.jpg` panel 2!)
+      x = rng.range(-17.5, 17.5);
+      z = rng.range(-39.0, -26.2);
+      if (Math.abs(x) < 2.6 && z > -34.2 && z < -31.5 && rng.next() < 0.45) continue;
+    } else if (zoneRoll < 0.39) {
       // Coastal lane mossy banks
       const side = rng.next() < 0.5 ? -1 : 1;
-      x = side * rng.range(3.6, 15.5);
+      x = side * rng.range(3.2, 16.0);
       z = rng.range(-27.0, -14.0);
     } else if (zoneRoll < 0.78) {
       // Rolling coastal pasture meadow
       x = rng.range(-22.5, 22.5);
       z = rng.range(-14.2, 4.2);
-      if (Math.hypot(x - RULES.centralX, z - RULES.centralZ) < RULES.centralRadius + 0.45) continue;
+      if (Math.hypot(x - RULES.centralX, z - RULES.centralZ) < RULES.centralRadius + 0.42) continue;
     } else {
       // Sandy dune marram-grass fringe (`org1.jpg` panels 1 & 4!)
-      x = rng.range(-21.0, 21.0);
-      z = rng.range(3.0, 7.6);
+      x = rng.range(-21.5, 21.5);
+      z = rng.range(2.8, 7.8);
     }
 
     const y = terrainHeight(x, z);
-    const isDry = z > 1.8 || Math.abs(x) > 13.5 || rng.next() < 0.42;
-    const scale = isDry ? rng.range(0.9, 1.75) : rng.range(0.7, 1.45);
+    const isDry = z > 1.8 || Math.abs(x) > 13.5 || rng.next() < 0.44;
+    const scale = isDry ? rng.range(0.88, 1.82) : rng.range(0.68, 1.52);
 
-    dummy.position.set(x, y - 0.02, z);
-    dummy.rotation.set(rng.range(-0.08, 0.08), rng.range(0, Math.PI * 2), rng.range(-0.08, 0.08));
-    dummy.scale.set(scale * rng.range(0.85, 1.25), scale, scale * rng.range(0.85, 1.25));
+    dummy.position.set(x, y - 0.03, z);
+    dummy.rotation.set(rng.range(-0.09, 0.09), rng.range(0, Math.PI * 2), rng.range(-0.09, 0.09));
+    dummy.scale.set(scale * rng.range(0.85, 1.28), scale, scale * rng.range(0.85, 1.28));
     dummy.updateMatrix();
     grassMesh.setMatrixAt(gIdx, dummy.matrix);
 
@@ -525,54 +576,62 @@ export function buildInstancedCoastalFoliage(
   if (grassMesh.instanceColor) grassMesh.instanceColor.needsUpdate = true;
   scene.add(grassMesh);
 
-  // 2. Sculpted Lumpy Fuzzy Wool-Felt Moss Cushions (`org1.jpg` panel 1 foreground!)
-  const mossGeo = new THREE.IcosahedronGeometry(0.28, 2);
+  // 2. Sculpted Velvety Organic Wool-Felt Moss Cushions (`org1.jpg` panel 1 foreground!)
+  const mossGeo = new THREE.SphereGeometry(0.3, 12, 9);
   const mossPos = mossGeo.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < mossPos.count; i++) {
     const vx = mossPos.getX(i);
     const vy = mossPos.getY(i);
     const vz = mossPos.getZ(i);
-    const lump = 1 + 0.22 * Math.sin(vx * 18 + vy * 14) * Math.cos(vz * 17 - vx * 11);
-    mossPos.setXYZ(i, vx * lump, vy * lump, vz * lump);
+    const lump =
+      1 +
+      0.18 * Math.sin(vx * 14 + vy * 12) * Math.cos(vz * 13 - vx * 9) +
+      0.08 * Math.cos(vx * 24 + vz * 22);
+    // Flatten underside softly so cushions hug the earth naturally
+    const fy = vy < 0 ? vy * 0.35 : vy;
+    mossPos.setXYZ(i, vx * lump, fy * lump, vz * lump);
   }
   mossGeo.computeVertexNormals();
   const mossBumpTex = createWoolBumpTexture(seed + 899);
+  const mossNormalTex = createWoolNormalTexture(seed + 907, 2);
   const mossMat = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
+    normalMap: mossNormalTex,
+    normalScale: new THREE.Vector2(0.85, 0.85),
     bumpMap: mossBumpTex,
-    bumpScale: 0.065,
+    bumpScale: 0.04,
     roughness: 0.96,
     metalness: 0.0,
-    sheen: 0.78,
-    sheenRoughness: 0.92,
-    sheenColor: new THREE.Color(0x7c8e46),
+    sheen: 0.9,
+    sheenRoughness: 0.82,
+    sheenColor: new THREE.Color(0x8fa34c),
   });
-  owned.push(mossGeo, mossBumpTex, mossMat);
+  owned.push(mossGeo, mossBumpTex, mossNormalTex, mossMat);
 
-  const mossCount = 190;
+  const mossCount = 240;
   const mossMesh = new THREE.InstancedMesh(mossGeo, mossMat, mossCount);
   mossMesh.receiveShadow = true;
   mossMesh.castShadow = true;
-  const mossCols = [0x3d5125, 0x4b5f2c, 0x354720, 0x566430];
+  const mossCols = [0x374c1f, 0x455a27, 0x2e411a, 0x52612b];
   let mIdx = 0;
 
   for (let i = 0; i < mossCount * 2 && mIdx < mossCount; i++) {
-    const inCroft = rng.next() < 0.28;
-    const x = inCroft ? rng.range(-15.5, 15.5) : rng.range(-21.0, 21.0);
-    const z = inCroft ? rng.range(-38.0, -27.5) : rng.range(-24.0, 3.8);
-    if (Math.hypot(x - RULES.centralX, z - RULES.centralZ) < RULES.centralRadius + 0.6) continue;
+    const inCroft = rng.next() < 0.3;
+    const x = inCroft ? rng.range(-16.0, 16.0) : rng.range(-21.0, 21.0);
+    const z = inCroft ? rng.range(-38.5, -27.2) : rng.range(-24.0, 3.8);
+    if (Math.hypot(x - RULES.centralX, z - RULES.centralZ) < RULES.centralRadius + 0.55) continue;
 
     const y = terrainHeight(x, z);
-    const sx = rng.range(0.65, 1.65);
-    const sy = rng.range(0.24, 0.52);
-    const sz = rng.range(0.65, 1.55);
-    dummy.position.set(x, y + sy * 0.05, z);
-    dummy.rotation.set(rng.range(-0.1, 0.1), rng.range(0, Math.PI * 2), rng.range(-0.1, 0.1));
+    const sx = rng.range(0.65, 1.75);
+    const sy = rng.range(0.28, 0.58);
+    const sz = rng.range(0.65, 1.65);
+    dummy.position.set(x, y + sy * 0.02, z);
+    dummy.rotation.set(rng.range(-0.08, 0.08), rng.range(0, Math.PI * 2), rng.range(-0.08, 0.08));
     dummy.scale.set(sx, sy, sz);
     dummy.updateMatrix();
     mossMesh.setMatrixAt(mIdx, dummy.matrix);
     col.setHex(mossCols[Math.floor(rng.next() * mossCols.length)]!);
-    col.offsetHSL(0, rng.range(-0.04, 0.04), rng.range(-0.04, 0.05));
+    col.offsetHSL(0, rng.range(-0.04, 0.04), rng.range(-0.05, 0.05));
     mossMesh.setColorAt(mIdx, col);
     mIdx++;
   }
@@ -581,33 +640,34 @@ export function buildInstancedCoastalFoliage(
   if (mossMesh.instanceColor) mossMesh.instanceColor.needsUpdate = true;
   scene.add(mossMesh);
 
-  // 3. Delicate Miniature Coastal Wildflowers (tiny yellow buttercups & white daisies like `org1.jpg` panel 1!)
-  const flowerGeo = new THREE.SphereGeometry(0.058, 6, 5);
+  // 3. Delicate 5-Petal Miniature Coastal Wildflowers (buttercups, white daisies & sea thrift like `org1.jpg`!)
+  const flowerGeo = createWildflowerGeometry();
   const flowerMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    roughness: 0.86,
+    roughness: 0.82,
     metalness: 0.0,
+    side: THREE.DoubleSide,
   });
   owned.push(flowerGeo, flowerMat);
 
-  const flowerCount = 240;
+  const flowerCount = 320;
   const flowerMesh = new THREE.InstancedMesh(flowerGeo, flowerMat, flowerCount);
   let fIdx = 0;
   for (let i = 0; i < flowerCount * 2 && fIdx < flowerCount; i++) {
-    const inCroft = rng.next() < 0.25;
-    const x = inCroft ? rng.range(-13.5, 13.5) : rng.range(-18.5, 18.5);
-    const z = inCroft ? rng.range(-37.5, -28.0) : rng.range(-14.0, 3.8);
+    const inCroft = rng.next() < 0.28;
+    const x = inCroft ? rng.range(-14.0, 14.0) : rng.range(-18.5, 18.5);
+    const z = inCroft ? rng.range(-37.8, -27.5) : rng.range(-14.0, 3.8);
     const y = terrainHeight(x, z);
-    const s = rng.range(0.65, 1.35);
-    dummy.position.set(x, y + rng.range(0.08, 0.22), z);
-    dummy.rotation.set(0, rng.range(0, Math.PI * 2), 0);
-    dummy.scale.set(s * 1.15, s * 0.45, s * 1.15);
+    const s = rng.range(0.75, 1.45);
+    dummy.position.set(x, y + rng.range(0.06, 0.2), z);
+    dummy.rotation.set(rng.range(-0.22, 0.22), rng.range(0, Math.PI * 2), rng.range(-0.22, 0.22));
+    dummy.scale.setScalar(s);
     dummy.updateMatrix();
     flowerMesh.setMatrixAt(fIdx, dummy.matrix);
 
-    // 55% soft cream coastal daisies, 40% warm buttercups, 5% muted heather pink
+    // 52% soft cream coastal daisies, 38% warm buttercups, 10% Hebridean heather pink
     const r = rng.next();
-    col.setHex(r < 0.55 ? 0xf6f2e2 : r < 0.95 ? 0xebcb54 : 0xd6969e);
+    col.setHex(r < 0.52 ? 0xf6f2e2 : r < 0.9 ? 0xebcb4d : 0xd8919e);
     flowerMesh.setColorAt(fIdx, col);
     fIdx++;
   }
@@ -616,36 +676,48 @@ export function buildInstancedCoastalFoliage(
   if (flowerMesh.instanceColor) flowerMesh.instanceColor.needsUpdate = true;
   scene.add(flowerMesh);
 
-  // 4. Scattered Smooth Beach Pebbles & Coastal Stones (`org1.jpg` panel 4!)
-  const pebbleGeo = new THREE.DodecahedronGeometry(0.14, 1);
+  // 4. Smooth Water-Worn Beach Pebbles & Coastal Stones (`org1.jpg` panel 4!)
+  const pebbleGeo = new THREE.SphereGeometry(0.14, 9, 7);
+  const pebPos = pebbleGeo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pebPos.count; i++) {
+    const vx = pebPos.getX(i);
+    const vy = pebPos.getY(i);
+    const vz = pebPos.getZ(i);
+    const wobble = 1 + 0.1 * Math.sin(vx * 18 + vz * 15);
+    pebPos.setXYZ(i, vx * wobble, vy * 0.62, vz * wobble);
+  }
+  pebbleGeo.computeVertexNormals();
   const pebbleMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    roughness: 0.88,
-    metalness: 0.02,
+    roughness: 0.72,
+    metalness: 0.04,
   });
   owned.push(pebbleGeo, pebbleMat);
 
-  const pebbleCount = 300;
+  const pebbleCount = 440;
   const pebbleMesh = new THREE.InstancedMesh(pebbleGeo, pebbleMat, pebbleCount);
   pebbleMesh.receiveShadow = true;
-  const pebbleCols = [0x787670, 0x8f887d, 0x626564, 0xa89b86, 0x555650];
+  pebbleMesh.castShadow = true;
+  const pebbleCols = [0x6e6c66, 0x8b8275, 0x575b5c, 0xa89b84, 0x4b4c47, 0x7e6b58];
   let pIdx = 0;
 
   for (let i = 0; i < pebbleCount; i++) {
     const onBeach = rng.next() < 0.72;
-    const x = onBeach ? rng.range(-20.5, 20.5) : rng.range(-6.5, 6.5);
-    const z = onBeach ? rng.range(3.6, 12.6) : rng.range(-36.0, -14.5);
+    const x = onBeach ? rng.range(-21.0, 21.0) : rng.range(-8.0, 8.0);
+    const z = onBeach ? rng.range(3.2, 13.0) : rng.range(-36.5, -14.0);
     const y = terrainHeight(x, z);
-    const sx = rng.range(0.45, 2.1);
-    const sy = rng.range(0.28, 0.78);
-    const sz = rng.range(0.45, 1.85);
-    dummy.position.set(x, y + sy * 0.04, z);
-    dummy.rotation.set(rng.range(-0.3, 0.3), rng.range(0, Math.PI * 2), rng.range(-0.3, 0.3));
+    const sx = rng.range(0.45, 2.15);
+    const sy = rng.range(0.35, 0.92);
+    const sz = rng.range(0.45, 1.9);
+    dummy.position.set(x, y + sy * 0.025, z);
+    dummy.rotation.set(rng.range(-0.22, 0.22), rng.range(0, Math.PI * 2), rng.range(-0.22, 0.22));
     dummy.scale.set(sx, sy, sz);
     dummy.updateMatrix();
     pebbleMesh.setMatrixAt(pIdx, dummy.matrix);
     col.setHex(pebbleCols[Math.floor(rng.next() * pebbleCols.length)]!);
-    col.offsetHSL(0, 0, rng.range(-0.06, 0.06));
+    // Damp darker stones right along the wet tide line!
+    const wetDarken = z > 8.8 ? -0.1 : 0;
+    col.offsetHSL(0, 0, rng.range(-0.06, 0.06) + wetDarken);
     pebbleMesh.setColorAt(pIdx, col);
     pIdx++;
   }
@@ -681,11 +753,21 @@ export function buildCoastalCroftHut(
   const wallH = height * 0.62;
   const roofH = height * 0.48;
 
-  // Stone foundation plinth so the hut settles naturally into contoured diorama slopes
-  const plinth = new THREE.Mesh(keep(new THREE.BoxGeometry(width + 0.25, 0.42, depth + 0.25)), stoneMat);
+  // Stone foundation plinth + soft radial ground contact AO skirt so the hut sits deeply rooted!
+  const plinth = new THREE.Mesh(keep(new THREE.BoxGeometry(width + 0.28, 0.44, depth + 0.28)), stoneMat);
   plinth.position.y = 0.06;
   plinth.receiveShadow = true;
+  plinth.castShadow = true;
   hut.add(plinth);
+
+  const aoTex = keep(createContactAoTexture());
+  const aoSkirt = new THREE.Mesh(
+    keep(new THREE.PlaneGeometry(width + 2.4, depth + 2.4)),
+    keep(new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, opacity: 0.75, depthWrite: false })),
+  );
+  aoSkirt.rotation.x = -Math.PI * 0.5;
+  aoSkirt.position.y = 0.04;
+  hut.add(aoSkirt);
 
   // Weathered timber plank walls
   const walls = new THREE.Mesh(keep(new THREE.BoxGeometry(width, wallH, depth)), shackMat);
@@ -766,7 +848,11 @@ export function buildCoastalCroftHut(
   winFrame.position.set(width * 0.28, 0.24 + wallH * 0.54, depth * 0.5 + 0.03);
   const winGlass = new THREE.Mesh(keep(new THREE.BoxGeometry(0.58, 0.54, 0.14)), winGlowMat);
   winGlass.position.set(width * 0.28, 0.24 + wallH * 0.54, depth * 0.5 + 0.04);
-  hut.add(winFrame, winGlass);
+  const mullionV = new THREE.Mesh(keep(new THREE.BoxGeometry(0.06, 0.58, 0.17)), driftMat);
+  mullionV.position.set(width * 0.28, 0.24 + wallH * 0.54, depth * 0.5 + 0.05);
+  const mullionH = new THREE.Mesh(keep(new THREE.BoxGeometry(0.62, 0.06, 0.17)), driftMat);
+  mullionH.position.set(width * 0.28, 0.24 + wallH * 0.54, depth * 0.5 + 0.05);
+  hut.add(winFrame, winGlass, mullionV, mullionH);
 
   return hut;
 }
@@ -802,6 +888,7 @@ export class MiniatureTiltShiftPass {
         uTexel: { value: this.texelSize },
         uFocusY: { value: 0.46 },
         uBlurStrength: { value: 1.55 },
+        uBandHalfWidth: { value: 0.18 },
       },
       depthTest: false,
       depthWrite: false,
@@ -817,32 +904,45 @@ export class MiniatureTiltShiftPass {
         uniform vec2 uTexel;
         uniform float uFocusY;
         uniform float uBlurStrength;
+        uniform float uBandHalfWidth;
         varying vec2 vUv;
 
         void main() {
-          // Gentle macro-lens tilt-shift band: center 46% is crisp; far top/bottom get subtle miniature bokeh
+          // Authentic 12-tap golden-angle circular macro tilt-shift bokeh (dialed up on wide shots, sweeps & zooms;
+          // opened to a crisp wide focal window on hero Highland cow close-ups so wet eyes & wool fringe stay razor sharp)
           float distFromFocus = abs(vUv.y - uFocusY);
-          float coc = smoothstep(0.24, 0.54, distFromFocus) * uBlurStrength;
+          float bandOuter = min(0.58, uBandHalfWidth + 0.27);
+          float coc = smoothstep(uBandHalfWidth, bandOuter, distFromFocus) * uBlurStrength;
 
           vec4 col;
-          if (coc < 0.02) {
+          if (coc < 0.03) {
             col = texture2D(tDiffuse, vUv);
           } else {
             vec2 off = uTexel * coc;
-            col = texture2D(tDiffuse, vUv) * 0.28;
-            col += texture2D(tDiffuse, vUv + vec2( off.x * 1.4,  off.y * 0.9)) * 0.12;
-            col += texture2D(tDiffuse, vUv + vec2(-off.x * 1.4,  off.y * 0.9)) * 0.12;
-            col += texture2D(tDiffuse, vUv + vec2( off.x * 1.4, -off.y * 0.9)) * 0.12;
-            col += texture2D(tDiffuse, vUv + vec2(-off.x * 1.4, -off.y * 0.9)) * 0.12;
-            col += texture2D(tDiffuse, vUv + vec2( 0.0,  off.y * 2.1)) * 0.12;
-            col += texture2D(tDiffuse, vUv + vec2( 0.0, -off.y * 2.1)) * 0.12;
+            col = texture2D(tDiffuse, vUv) * 0.16;
+            // Inner bokeh ring (6 taps)
+            col += texture2D(tDiffuse, vUv + vec2( off.x * 1.25,  off.y * 0.72)) * 0.076;
+            col += texture2D(tDiffuse, vUv + vec2(-off.x * 1.25,  off.y * 0.72)) * 0.076;
+            col += texture2D(tDiffuse, vUv + vec2( off.x * 1.25, -off.y * 0.72)) * 0.076;
+            col += texture2D(tDiffuse, vUv + vec2(-off.x * 1.25, -off.y * 0.72)) * 0.076;
+            col += texture2D(tDiffuse, vUv + vec2( 0.0,  off.y * 1.45)) * 0.076;
+            col += texture2D(tDiffuse, vUv + vec2( 0.0, -off.y * 1.45)) * 0.076;
+            // Outer circular miniature bokeh ring (6 taps)
+            col += texture2D(tDiffuse, vUv + vec2( off.x * 2.65,  0.0)) * 0.064;
+            col += texture2D(tDiffuse, vUv + vec2(-off.x * 2.65,  0.0)) * 0.064;
+            col += texture2D(tDiffuse, vUv + vec2( off.x * 1.6,  off.y * 2.45)) * 0.064;
+            col += texture2D(tDiffuse, vUv + vec2(-off.x * 1.6,  off.y * 2.45)) * 0.064;
+            col += texture2D(tDiffuse, vUv + vec2( off.x * 1.6, -off.y * 2.45)) * 0.064;
+            col += texture2D(tDiffuse, vUv + vec2(-off.x * 1.6, -off.y * 2.45)) * 0.064;
           }
 
-          // Very soft warm stop-motion camera lens edge vignette (never darkens HUD or center)
+          // Subtle photographic filmic S-curve micro-contrast & warm golden-hour macro lens vignette
+          vec3 graded = col.rgb;
+          graded = mix(graded, graded * graded * (3.0 - 2.0 * graded), 0.14);
           vec2 centred = vUv - vec2(0.5);
-          float vig = 1.0 - dot(centred, centred) * 0.18;
-          col.rgb *= clamp(vig, 0.86, 1.0);
-          gl_FragColor = col;
+          float vig = 1.0 - dot(centred, centred) * 0.24;
+          graded *= clamp(vig, 0.82, 1.0);
+          gl_FragColor = vec4(graded, col.a);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }
@@ -859,12 +959,23 @@ export class MiniatureTiltShiftPass {
     this.texelSize.set(1 / w, 1 / h);
   }
 
-  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, enabled: boolean): number {
+  render(
+    renderer: THREE.WebGLRenderer,
+    scene: THREE.Scene,
+    camera: THREE.Camera,
+    enabled: boolean,
+    focusY = 0.46,
+    blurStrength = 1.55,
+    bandHalfWidth = 0.18,
+  ): number {
     if (!enabled) {
       renderer.setRenderTarget(null);
       renderer.render(scene, camera);
       return renderer.info.render.calls;
     }
+    this.quadMat.uniforms.uFocusY!.value = focusY;
+    this.quadMat.uniforms.uBlurStrength!.value = blurStrength;
+    this.quadMat.uniforms.uBandHalfWidth!.value = bandHalfWidth;
     renderer.setRenderTarget(this.rt);
     renderer.render(scene, camera);
     const sceneCalls = renderer.info.render.calls;

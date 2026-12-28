@@ -22,6 +22,8 @@ export interface DioramaGlbInstance {
   currentClip: DioramaClipName | null;
   playClip(clip: DioramaClipName, timeScale?: number): void;
   update(dt: number): void;
+  /** Advances the GLB AnimationMixer on discrete stop-motion ticks (~12–15 Hz) while rendering at 60 fps. */
+  updateStepped(dt: number, hz: number): void;
   dispose(): void;
 }
 
@@ -37,7 +39,7 @@ const EMPTY_MANIFEST: OptionalAssetManifest = {
   version: 1,
   models: {},
   textures: {},
-  voices: {},
+  moos: {},
 };
 
 const EYE_NAME_RE = /eye|cornea|sclera|pupil|iris|lens/i;
@@ -221,6 +223,7 @@ export function instantiateDioramaGlb(
   const fringeNode = findBrushableFringeNode(root);
   const fringeBasePos = fringeNode ? fringeNode.position.clone() : new THREE.Vector3();
   const fringeBaseRot = fringeNode ? fringeNode.rotation.clone() : new THREE.Euler();
+  let stepAccumulator = 0;
 
   const instance: DioramaGlbInstance = {
     root,
@@ -245,6 +248,17 @@ export function instantiateDioramaGlb(
     },
     update(dt: number) {
       if (mixer) mixer.update(dt);
+    },
+    updateStepped(dt: number, hz: number) {
+      if (!mixer) return;
+      const step = 1 / Math.max(1, hz);
+      stepAccumulator += Math.max(0, dt);
+      if (stepAccumulator >= step) {
+        const chunks = Math.floor(stepAccumulator / step);
+        const advance = chunks * step;
+        stepAccumulator -= advance;
+        mixer.update(advance);
+      }
     },
     dispose() {
       if (mixer) {

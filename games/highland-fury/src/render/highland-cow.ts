@@ -8,9 +8,19 @@ import {
   type LoadedGlbAsset,
 } from "./optional-assets.ts";
 import {
+  quantizeAngle,
+  quantizePhase,
+  quantizeStopMotion,
+  stepDampedSpring,
+  STOP_MOTION,
+} from "./stop-motion.ts";
+import {
+  createContactAoTexture,
   createHornBumpTexture,
+  createHornNormalTexture,
   createTagTexture,
   createWoolBumpTexture,
+  createWoolNormalTexture,
   createWoolTexture,
 } from "./textures.ts";
 
@@ -50,7 +60,12 @@ export interface HighlandCowRig {
   readonly tagSprite: THREE.Sprite;
   readonly tagMat: THREE.SpriteMaterial;
   readonly sheenHex: number;
+  readonly puppetPhaseOffset: number;
   glbInstance: DioramaGlbInstance | null;
+  fringeSpringPos: number;
+  fringeSpringVel: number;
+  fringeBrushImpulse: number;
+  lastGroomed: number;
   lastX: number;
   lastZ: number;
   lastElapsed: number;
@@ -145,14 +160,45 @@ function createCurvedHornGeometry(
   return geo;
 }
 
+/** Builds a softly curved, organically tapered shaggy wool-felt fringe lock (replaces straight cones). */
+function createCurvedWoolLockGeometry(length: number, owned: { dispose(): void }[]): THREE.BufferGeometry {
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, length * 0.5, 0),
+    new THREE.Vector3(0, length * 0.14, 0.032),
+    new THREE.Vector3(0, -length * 0.24, 0.048),
+    new THREE.Vector3(0, -length * 0.52, 0.022),
+  ]);
+  const segs = 10;
+  const radial = 8;
+  const geo = new THREE.TubeGeometry(curve, segs, 0.052, radial, false);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const center = curve.getPointAt(t);
+    // Plump root, gentle shaggy swell, fine wispy needle-felted tip
+    const radiusScale = Math.max(0.12, Math.sin(t * Math.PI * 0.82 + 0.35) * (1 - t * 0.62));
+    for (let j = 0; j <= radial; j++) {
+      const idx = i * (radial + 1) + j;
+      if (idx >= pos.count) continue;
+      const vx = pos.getX(idx) - center.x;
+      const vy = pos.getY(idx) - center.y;
+      const vz = pos.getZ(idx) - center.z;
+      pos.setXYZ(idx, center.x + vx * radiusScale, center.y + vy * radiusScale, center.z + vz * radiusScale);
+    }
+  }
+  geo.computeVertexNormals();
+  owned.push(geo);
+  return geo;
+}
+
 /**
  * Builds an articulated, needle-felted stop-motion Highland Cow rig matching Andrew's approved `org1.jpg` aesthetic:
- * - `MeshPhysicalMaterial` needle-felted wool sheen (`roughness: 0.92`, `sheen: 0.85`, `sheenRoughness: 0.88`)
+ * - `MeshPhysicalMaterial` needle-felted wool sheen + tangent-space wool micro-fiber normal map (`roughness: 0.96`, `sheen: 0.94`)
  * - Chunky woolly barrel body with layered shaggy fleece clumps & hanging wool locks
- * - Natural banded weathered curved horns (ivory -> charcoal tips)
- * - Velvety pink-tan matte sculpted snout with recessed nostrils & lower lip
- * - Glossy expressive eyes with crisp catchlights (`roughness: 0.08`, `clearcoat: 1.0`) peeking under a shaggy 13-lock brushable fringe
- * - Dark cloven hooves (two distinct sculpted toes per leg)
+ * - Natural banded weathered curved horns with keratin normal ridges (ivory -> charcoal tips)
+ * - Velvety pink-tan matte sculpted snout with glossy damp nostrils & lower lip
+ * - Glossy wet clearcoat eyes with chestnut iris ring & crisp catchlights peeking under a 13-lock curved brushable fringe
+ * - Soft radial ground Ambient Occlusion contact shadow & dark cloven hooves
  */
 export function buildHighlandCowRig(
   def: CowDef,
@@ -166,83 +212,109 @@ export function buildHighlandCowRig(
 
   const woolTex = keep(createWoolTexture(def.coatHex, def.woolAccentHex, seed));
   const bumpTex = keep(createWoolBumpTexture(seed + 91));
+  const woolNormalTex = keep(createWoolNormalTexture(seed + 131, 2));
   const accentTex = keep(createWoolTexture(def.woolAccentHex, def.coatHex, seed + 17));
   const hornBumpTex = keep(createHornBumpTexture(seed + 43));
+  const hornNormalTex = keep(createHornNormalTexture(seed + 47));
+  const aoTex = keep(createContactAoTexture());
 
   // Warm ginger / honey / cream needle-felted wool sheen colour
-  const sheenColor = new THREE.Color(def.woolAccentHex).lerp(new THREE.Color(0xf6d5a4), 0.45);
+  const sheenColor = new THREE.Color(def.woolAccentHex).lerp(new THREE.Color(0xffe2b4), 0.48);
   const sheenHex = sheenColor.getHex();
 
-  // Tactile needle-felted wool `MeshPhysicalMaterial` (high roughness + soft fibre sheen, zero plastic!)
+  // Tactile photorealistic needle-felted wool `MeshPhysicalMaterial` (normal-mapped micro-fuzz + velvety sheen!)
   const woolMat = keep(
     new THREE.MeshPhysicalMaterial({
       map: woolTex,
+      normalMap: woolNormalTex,
+      normalScale: new THREE.Vector2(0.88, 0.88),
       bumpMap: bumpTex,
-      bumpScale: 0.068,
-      roughness: 0.92,
+      bumpScale: 0.045,
+      roughness: 0.96,
       metalness: 0.0,
-      sheen: 0.85,
-      sheenRoughness: 0.88,
+      sheen: 0.94,
+      sheenRoughness: 0.78,
       sheenColor,
     }),
   );
   const fringeMat = keep(
     new THREE.MeshPhysicalMaterial({
       map: accentTex,
+      normalMap: woolNormalTex,
+      normalScale: new THREE.Vector2(0.92, 0.92),
       bumpMap: bumpTex,
-      bumpScale: 0.072,
-      roughness: 0.92,
+      bumpScale: 0.05,
+      roughness: 0.95,
       metalness: 0.0,
-      sheen: 0.88,
-      sheenRoughness: 0.86,
-      sheenColor: sheenColor.clone().lerp(new THREE.Color(0xfff0d4), 0.25),
+      sheen: 0.96,
+      sheenRoughness: 0.76,
+      sheenColor: sheenColor.clone().lerp(new THREE.Color(0xfff4da), 0.28),
     }),
   );
 
-  // Velvety pink-tan matte sculpted snout (`org1.jpg` panel 1!)
+  // Velvety pink-tan matte sculpted snout (`org1.jpg` panel 1!) with subtle damp nose leather sheen
   const muzzleMat = keep(
     new THREE.MeshPhysicalMaterial({
-      color: 0xe4b8a6,
-      bumpMap: bumpTex,
-      bumpScale: 0.018,
-      roughness: 0.91,
+      color: 0xe2b3a0,
+      normalMap: woolNormalTex,
+      normalScale: new THREE.Vector2(0.28, 0.28),
+      roughness: 0.88,
       metalness: 0.0,
-      sheen: 0.42,
-      sheenRoughness: 0.92,
-      sheenColor: new THREE.Color(0xf7ddd0),
+      sheen: 0.48,
+      sheenRoughness: 0.88,
+      sheenColor: new THREE.Color(0xf8dfd3),
     }),
   );
-  const nostrilMat = keep(new THREE.MeshStandardMaterial({ color: 0x35211b, roughness: 0.94, metalness: 0 }));
+  const nostrilMat = keep(
+    new THREE.MeshPhysicalMaterial({
+      color: 0x2c1a14,
+      roughness: 0.36,
+      metalness: 0,
+      clearcoat: 0.48,
+      clearcoatRoughness: 0.22,
+    }),
+  );
 
-  // GLOSSY expressive catchlight eyes ONLY on the cow's eyes (`roughness: 0.08`, `clearcoat: 1.0`)!
+  // GLOSSY wet expressive catchlight eyes ONLY on the cow's eyes (`roughness: 0.05`, `clearcoat: 1.0`)!
   const eyeWhiteMat = keep(
     new THREE.MeshPhysicalMaterial({
-      color: 0xfbfaf6,
-      roughness: 0.08,
+      color: 0xfbf9f3,
+      roughness: 0.06,
       metalness: 0.0,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.05,
+      clearcoatRoughness: 0.02,
+    }),
+  );
+  const irisMat = keep(
+    new THREE.MeshPhysicalMaterial({
+      color: 0x5c341a,
+      roughness: 0.05,
+      metalness: 0.0,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.02,
     }),
   );
   const pupilMat = keep(
     new THREE.MeshPhysicalMaterial({
-      color: 0x0b0b0d,
-      roughness: 0.06,
+      color: 0x09090b,
+      roughness: 0.04,
       metalness: 0.0,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.04,
+      clearcoatRoughness: 0.015,
     }),
   );
   const catchlightMat = keep(new THREE.MeshBasicMaterial({ color: 0xffffff }));
-  const lidRimMat = keep(new THREE.MeshStandardMaterial({ color: 0x3a2014, roughness: 0.94, metalness: 0 }));
+  const lidRimMat = keep(new THREE.MeshStandardMaterial({ color: 0x351c11, roughness: 0.94, metalness: 0 }));
 
   const hornMat = keep(
     new THREE.MeshStandardMaterial({
       vertexColors: true,
+      normalMap: hornNormalTex,
+      normalScale: new THREE.Vector2(0.75, 0.75),
       bumpMap: hornBumpTex,
-      bumpScale: 0.022,
-      roughness: 0.78,
-      metalness: 0.02,
+      bumpScale: 0.018,
+      roughness: 0.72,
+      metalness: 0.03,
     }),
   );
   const hoofMat = keep(
@@ -259,19 +331,18 @@ export function buildHighlandCowRig(
   );
 
   const root = new THREE.Group();
-  const shadowGeo = keep(new THREE.CircleGeometry(0.76 * def.scale, 16));
+  const shadowGeo = keep(new THREE.PlaneGeometry(1.95 * def.scale, 2.55 * def.scale));
   const shadowMat = keep(
     new THREE.MeshBasicMaterial({
-      color: 0x1a1e1a,
+      map: aoTex,
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.88,
       depthWrite: false,
     }),
   );
   const contactShadow = new THREE.Mesh(shadowGeo, shadowMat);
   contactShadow.rotation.x = -Math.PI * 0.5;
-  contactShadow.scale.set(0.88, 1.24, 1);
-  contactShadow.position.y = 0.03;
+  contactShadow.position.y = 0.032;
   root.add(contactShadow);
 
   const scaleGroup = new THREE.Group();
@@ -431,25 +502,28 @@ export function buildHighlandCowRig(
     headGroup.add(nos);
   }
 
-  // Wide GLOSSY expressive white eyes with deep black pupils & crisp catchlights peeking out under the fringe!
-  const eyeGeo = keep(new THREE.SphereGeometry(0.092, 14, 12));
-  const lidGeo = keep(new THREE.TorusGeometry(0.092, 0.013, 6, 14));
-  const pupilGeo = keep(new THREE.SphereGeometry(0.046, 12, 10));
-  const glintGeo = keep(new THREE.SphereGeometry(0.016, 7, 7));
-  const subGlintGeo = keep(new THREE.SphereGeometry(0.008, 6, 6));
+  // Wide GLOSSY wet expressive eyes with warm chestnut iris ring, deep black pupil & crisp dual catchlights!
+  const eyeGeo = keep(new THREE.SphereGeometry(0.092, 16, 12));
+  const lidGeo = keep(new THREE.TorusGeometry(0.092, 0.013, 6, 16));
+  const irisGeo = keep(new THREE.SphereGeometry(0.06, 14, 10));
+  const pupilGeo = keep(new THREE.SphereGeometry(0.044, 12, 10));
+  const glintGeo = keep(new THREE.SphereGeometry(0.017, 7, 7));
+  const subGlintGeo = keep(new THREE.SphereGeometry(0.0085, 6, 6));
   for (const side of [-1, 1]) {
     const eye = new THREE.Mesh(eyeGeo, eyeWhiteMat);
     eye.position.set(side * 0.168, 0.058, 0.312);
     const lid = new THREE.Mesh(lidGeo, lidRimMat);
     lid.position.set(side * 0.168, 0.06, 0.316);
     lid.rotation.y = side * 0.25;
+    const iris = new THREE.Mesh(irisGeo, irisMat);
+    iris.position.set(side * 0.172, 0.054, 0.366);
     const pupil = new THREE.Mesh(pupilGeo, pupilMat);
-    pupil.position.set(side * 0.174, 0.052, 0.386);
+    pupil.position.set(side * 0.174, 0.052, 0.388);
     const glint = new THREE.Mesh(glintGeo, catchlightMat);
-    glint.position.set(side * 0.156, 0.08, 0.422);
+    glint.position.set(side * 0.156, 0.08, 0.424);
     const subGlint = new THREE.Mesh(subGlintGeo, catchlightMat);
-    subGlint.position.set(side * 0.19, 0.036, 0.42);
-    headGroup.add(eye, lid, pupil, glint, subGlint);
+    subGlint.position.set(side * 0.19, 0.036, 0.422);
+    headGroup.add(eye, lid, iris, pupil, glint, subGlint);
   }
 
   // Curved natural banded Highland horns (ivory -> charcoal tips)
@@ -492,8 +566,7 @@ export function buildHighlandCowRig(
   crown.castShadow = true;
   headGroup.add(crown);
 
-  const lockGeo = keep(new THREE.ConeGeometry(0.05, 0.36 * def.fringeLength, 7));
-  lockGeo.rotateX(Math.PI);
+  const lockGeo = createCurvedWoolLockGeometry(0.38 * def.fringeLength, owned);
   const fringeLocks: FringeLock[] = [];
   const lockSpecs: readonly [number, number, number, number, number][] = [
     [-0.27, 0.21, -1, 0.1, 0.2],
@@ -598,7 +671,12 @@ export function buildHighlandCowRig(
     tagSprite,
     tagMat,
     sheenHex,
+    puppetPhaseOffset: ((seed * 17) % 100) * 0.0041,
     glbInstance: null,
+    fringeSpringPos: 0.08,
+    fringeSpringVel: 0,
+    fringeBrushImpulse: 0,
+    lastGroomed: 0.08,
     lastX: def.farmHomeX,
     lastZ: def.farmHomeZ,
     lastElapsed: 0,
@@ -629,7 +707,12 @@ export function attachOptionalCowGlb(
   rig.glbInstance = instance;
 }
 
-/** Animates the needle-felted Highland cow rig, including terrain grounding, GLB mixer, and physical eye-fringe parting! */
+/**
+ * Animates the needle-felted Highland cow rig using the hybrid signature cadence:
+ * - Stepped ~12 Hz stop-motion puppet poses for trot bounce, legs, head tilts, ears, tail & GLB mixer
+ * - Locked silky 60 fps spring-damped wool-fringe parting (`Cow_Fringe_Brushable` + 13 locks)
+ *   with bristle impulse ripples & sunlit warm wool sheen glint!
+ */
 export function updateHighlandCowRig(
   rig: HighlandCowRig,
   def: CowDef,
@@ -637,30 +720,63 @@ export function updateHighlandCowRig(
   cameraPos: THREE.Vector3,
   elapsed: number,
   owned: { dispose(): void }[],
+  reducedMotion = false,
+  renderTime = elapsed,
 ): void {
   const visible = state.state !== "lost" && state.state !== "departed";
   rig.root.visible = visible;
   if (!visible) return;
 
-  const dt = Math.max(0, Math.min(0.1, elapsed - rig.lastElapsed));
+  const dt = Math.max(0, Math.min(0.1, renderTime - rig.lastElapsed));
   const movedDist = Math.hypot(state.x - rig.lastX, state.z - rig.lastZ);
   rig.lastX = state.x;
   rig.lastZ = state.z;
-  rig.lastElapsed = elapsed;
+  rig.lastElapsed = renderTime;
+
+  // Detect fresh brush contact to trigger a 60 fps micro-bristle parting ripple & warm golden wool sheen glint
+  if (state.groomed > rig.lastGroomed + 0.01) {
+    rig.fringeBrushImpulse = 1.0;
+    rig.fringeSpringVel += 2.6;
+  }
+  rig.lastGroomed = state.groomed;
+
+  // Step silky 60 fps spring-damped wool fringe parting (even when body is quantized at 12 Hz!)
+  if (dt > 0) {
+    const spring = stepDampedSpring(rig.fringeSpringPos, rig.fringeSpringVel, state.groomed, 88, 12.5, dt);
+    rig.fringeSpringPos = Math.max(0, Math.min(1.18, spring.pos));
+    rig.fringeSpringVel = spring.vel;
+    rig.fringeBrushImpulse = Math.max(0, rig.fringeBrushImpulse - dt * 2.4);
+  } else {
+    // Immediate snap when QA frames a static snapshot with dt = 0
+    rig.fringeSpringPos = state.groomed;
+  }
+
+  // Subtle sunlit warm sheen boost on the fringe & wool coat when freshly brushed
+  const glintBoost = rig.fringeBrushImpulse * 0.14;
+  rig.fringeMat.sheen = Math.min(1.0, 0.88 + glintBoost);
+  rig.woolMat.sheen = Math.min(1.0, 0.85 + glintBoost * 0.65);
+
+  // --- STEPPED STOP-MOTION PUPPET CADENCE (~12 Hz on twos, per-cow phase offset!) ---
+  const motionScale = reducedMotion ? 0.35 : 1.0;
+  const puppetT = quantizeStopMotion(elapsed, STOP_MOTION.cowHz, rig.puppetPhaseOffset);
+  const steppedBob = quantizePhase(state.bobPhase, 2.6, rig.puppetPhaseOffset);
+  const steppedYaw = quantizeAngle(state.yaw, 0.08);
+  const steppedSnort = quantizeStopMotion(state.snortTimer, STOP_MOTION.cowHz, 0);
 
   // Ground cleanly onto the sculpted miniature coastal terrain heightfield (`terrainHeight`)!
   const groundY = terrainHeight(state.x, state.z);
-  const stepBounce = Math.abs(Math.sin(state.bobPhase)) * 0.058;
-  const happyHop = state.happyTimer > 0 ? Math.abs(Math.sin(elapsed * 11)) * 0.095 : 0;
+  const stepBounce = Math.abs(Math.sin(steppedBob)) * 0.062 * motionScale;
+  const happyHop = state.happyTimer > 0 ? Math.abs(Math.sin(puppetT * 11)) * 0.095 * motionScale : 0;
   const liftY = stepBounce + happyHop;
   rig.root.position.set(state.x, groundY + liftY, state.z);
-  rig.root.rotation.y = state.yaw;
+  rig.root.rotation.y = steppedYaw;
   rig.contactShadow.position.y = Math.max(0.025, 0.035 - liftY);
-  rig.contactShadow.scale.set(0.88 * (1 - liftY * 0.45), 1.24 * (1 - liftY * 0.45), 1);
+  rig.contactShadow.scale.set(1 - liftY * 0.45, 1 - liftY * 0.45, 1);
 
-  const part = state.groomed;
+  const part = rig.fringeSpringPos;
+  const bristleRipple = rig.fringeBrushImpulse * Math.sin(renderTime * 26 + state.x) * 0.11 * motionScale;
 
-  // Drive incoming rigged TRELLIS.2 + Blender 5.2.1 GLB animations & `Cow_Fringe_Brushable` bone/node when loaded!
+  // Drive incoming rigged TRELLIS.2 + Blender 5.2.1 GLB animations (stepped at 12 Hz) + 60 fps `Cow_Fringe_Brushable`!
   if (rig.glbInstance) {
     const clip =
       state.snortTimer > 0.05
@@ -671,56 +787,61 @@ export function updateHighlandCowRig(
             ? "walk"
             : "idle";
     rig.glbInstance.playClip(clip, clip === "charge" ? 1.35 : 1.0);
-    rig.glbInstance.update(dt);
+    rig.glbInstance.updateStepped(dt, STOP_MOTION.cowHz);
 
     if (rig.glbInstance.fringeNode) {
-      const breeze = Math.sin(elapsed * 2.5 + state.x) * (0.06 - part * 0.025);
+      // Silky 60 fps spring-damped parting + coastal sea-breeze micro-flutter on `Cow_Fringe_Brushable`
+      const breeze = Math.sin(renderTime * 2.8 + state.x) * (0.065 - Math.min(1, part) * 0.025) * motionScale;
       rig.glbInstance.fringeNode.rotation.set(
-        rig.glbInstance.fringeBaseRot.x - part * 0.65,
-        rig.glbInstance.fringeBaseRot.y,
-        rig.glbInstance.fringeBaseRot.z + breeze,
+        rig.glbInstance.fringeBaseRot.x - part * 0.68 - rig.fringeBrushImpulse * 0.14,
+        rig.glbInstance.fringeBaseRot.y + bristleRipple * 0.4,
+        rig.glbInstance.fringeBaseRot.z + breeze + bristleRipple,
       );
       rig.glbInstance.fringeNode.position.set(
         rig.glbInstance.fringeBasePos.x,
-        rig.glbInstance.fringeBasePos.y + part * 0.08,
+        rig.glbInstance.fringeBasePos.y + part * 0.085 + rig.fringeBrushImpulse * 0.025,
         rig.glbInstance.fringeBasePos.z - part * 0.05,
       );
     }
   } else {
-    // Procedural needle-felted wool rig animation
-    const stride = Math.sin(state.bobPhase) * 0.42;
+    // 12 Hz Stepped Stop-Motion procedural puppet body/leg/head/ear/tail poses
+    const stride = Math.sin(steppedBob) * 0.44 * motionScale;
     rig.legs[0]!.rotation.x = stride;
     rig.legs[1]!.rotation.x = -stride;
     rig.legs[2]!.rotation.x = -stride;
     rig.legs[3]!.rotation.x = stride;
 
-    const snortPitch = state.snortTimer > 0 ? -Math.sin((state.snortTimer / 0.85) * Math.PI) * 0.34 : 0;
+    const snortPitch = steppedSnort > 0 ? -Math.sin((steppedSnort / 0.85) * Math.PI) * 0.34 : 0;
     const chaseLower = state.state === "chasing" ? 0.28 : 0;
-    rig.headGroup.rotation.x = snortPitch + chaseLower + Math.sin(elapsed * 1.4 + state.x) * 0.035;
-    rig.headGroup.rotation.z = state.headTilt;
+    rig.headGroup.rotation.x = snortPitch + chaseLower + Math.sin(puppetT * 1.45 + state.x) * 0.04 * motionScale;
+    rig.headGroup.rotation.z = quantizeAngle(state.headTilt, 0.05);
 
-    const earPerk = state.snortTimer > 0 ? 0.22 : 0;
-    rig.leftEar.rotation.z = -0.18 + earPerk + Math.sin(elapsed * 3.1 + state.z) * 0.08;
-    rig.rightEar.rotation.z = 0.18 - earPerk - Math.sin(elapsed * 2.7 + state.x) * 0.08;
+    const earPerk = steppedSnort > 0 ? 0.24 : 0;
+    rig.leftEar.rotation.z = -0.18 + earPerk + Math.sin(puppetT * 3.1 + state.z) * 0.09 * motionScale;
+    rig.rightEar.rotation.z = 0.18 - earPerk - Math.sin(puppetT * 2.7 + state.x) * 0.09 * motionScale;
     const tailSpeed = 2.6 + (state.friendliness / 100) * 5.2;
-    rig.tailGroup.rotation.z = Math.sin(elapsed * tailSpeed) * (0.2 + (state.friendliness / 100) * 0.28);
+    rig.tailGroup.rotation.z = Math.sin(puppetT * tailSpeed) * (0.2 + (state.friendliness / 100) * 0.28) * motionScale;
 
-    // KEY MECHANIC: Shaggy Eye Fringe physically parts outward as `groomed` rises 0 -> 1, revealing both glossy eyes!
+    // HYPER-CLOSE 60 FPS WOOL-FRINGE PARTING: silky spring-damped separation + continuous breeze micro-flutter!
     for (const lock of rig.fringeLocks) {
-      const breeze = Math.sin(elapsed * 2.6 + lock.phase) * (0.09 - part * 0.035);
+      const breeze = Math.sin(renderTime * 3.0 + lock.phase) * (0.095 - Math.min(1, part) * 0.032) * motionScale;
+      const microFlutter = Math.cos(renderTime * 6.4 + lock.phase * 1.7) * 0.022 * motionScale;
       const sideDir = lock.side === 0 ? (lock.phase > 3.0 ? 0.58 : -0.58) : lock.side;
-      lock.mesh.position.x = lock.baseX + sideDir * part * 0.165;
-      lock.mesh.position.y = lock.baseY + part * 0.095;
-      lock.mesh.rotation.z = lock.baseRotZ + sideDir * part * 0.84 + breeze;
-      lock.mesh.rotation.x = lock.baseRotX + part * 0.32;
+      const brushSpread = rig.fringeBrushImpulse * 0.055 * sideDir;
+      lock.mesh.position.x = lock.baseX + sideDir * part * 0.17 + brushSpread;
+      lock.mesh.position.y = lock.baseY + part * 0.098 + rig.fringeBrushImpulse * 0.028;
+      lock.mesh.rotation.z = lock.baseRotZ + sideDir * part * 0.86 + breeze + microFlutter + bristleRipple * sideDir;
+      lock.mesh.rotation.x = lock.baseRotX + part * 0.34 + rig.fringeBrushImpulse * 0.14;
     }
 
+    // Flank wool skirts sway on the 12 Hz puppet beat
     for (let i = 0; i < rig.woolSkirts.length; i++) {
       const s = rig.woolSkirts[i]!;
       const side = i < 5 ? -1 : 1;
-      s.rotation.z = side * (0.16 - part * 0.06) + Math.sin(state.bobPhase + i * 0.8) * 0.06;
+      s.rotation.z = side * (0.16 - Math.min(1, part) * 0.06) + Math.sin(steppedBob + i * 0.8) * 0.06 * motionScale;
     }
 
+    // Snort steam puffs drift smoothly at 60 fps!
     for (let i = 0; i < rig.snortPuffs.length; i++) {
       const puff = rig.snortPuffs[i]!;
       if (state.snortTimer > 0.05) {

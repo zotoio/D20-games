@@ -28,12 +28,10 @@ export function createBookedFloor(_rng: SeededRng, _state: NarrativeState): Scen
     step(dt: number, input: SceneInput, emitFoley: (cue: FoleyCue) => void) {
       clock += dt;
       if (input.clicked) {
-        const gx = Math.floor((input.clickX - 0.14) / 0.18);
-        const gy = Math.floor((input.clickY - 0.22) / 0.2);
-        if (gx >= 0 && gx < cols && gy >= 0 && gy < rows) {
-          cursor = gy * cols + gx;
-          toggle(cursor, emitFoley);
-        }
+        const gx = clamp(Math.floor((input.clickX - 0.12) / 0.19), 0, cols - 1);
+        const gy = clamp(Math.floor((input.clickY - 0.2) / 0.21), 0, rows - 1);
+        cursor = gy * cols + gx;
+        toggle(cursor, emitFoley);
       }
       if (input.moveX !== 0 && Math.floor(clock * 8) !== Math.floor((clock - dt) * 8)) {
         cursor = (cursor + (input.moveX > 0 ? 1 : cols * rows - 1)) % (cols * rows);
@@ -127,6 +125,8 @@ export function createBookedFloor(_rng: SeededRng, _state: NarrativeState): Scen
         liveDialogue: SCENE_NARRATIVE.booked_floor.dialogue,
         primitives,
         bloomFocus: [0.14 + (cursor % cols) * 0.18 + 0.08, 0.22 + Math.floor(cursor / cols) * 0.2 + 0.08],
+        targetHint: [0.14 + (cursor % cols) * 0.18 + 0.08, 0.22 + Math.floor(cursor / cols) * 0.2 + 0.08],
+        interactionKind: "tap",
       };
     },
   };
@@ -144,11 +144,11 @@ export function createSplitShift(_rng: SeededRng, _state: NarrativeState): Scene
   let reunited = false;
 
   const checkTasks = (emitFoley: (cue: FoleyCue) => void) => {
-    if (!voiceDone && Math.hypot(voiceX - 0.26, voiceY - 0.34) < 0.11) {
+    if (!voiceDone && Math.hypot(voiceX - 0.26, voiceY - 0.34) < 0.15) {
       voiceDone = true;
       emitFoley("brass");
     }
-    if (!handsDone && Math.hypot(handsX - 0.74, handsY - 0.34) < 0.11) {
+    if (!handsDone && Math.hypot(handsX - 0.74, handsY - 0.34) < 0.15) {
       handsDone = true;
       emitFoley("press");
     }
@@ -295,6 +295,8 @@ export function createSplitShift(_rng: SeededRng, _state: NarrativeState): Scene
         liveDialogue: SCENE_NARRATIVE.split_shift.dialogue,
         primitives,
         bloomFocus: reunited ? [0.5, 0.5] : activeHalf === "voice" ? [voiceX, voiceY] : [handsX, handsY],
+        targetHint: reunited ? [0.5, 0.5] : !voiceDone ? [0.26, 0.34] : !handsDone ? [0.74, 0.34] : [0.5, 0.5],
+        interactionKind: "tap",
       };
     },
   };
@@ -326,8 +328,8 @@ export function createDriftingStop(_rng: SeededRng, _state: NarrativeState): Sce
     step(dt: number, input: SceneInput, emitFoley: (cue: FoleyCue) => void) {
       clock += dt;
       if (input.clicked) {
-        if (input.clickX < 0.45) shiftBoard(5, emitFoley);
-        else if (input.clickX > 0.55) shiftBoard(-5, emitFoley);
+        if (input.clickX < 0.5) shiftBoard(5, emitFoley);
+        else shiftBoard(-5, emitFoley);
       }
       if (input.moveX !== 0 && Math.floor(clock * 5) !== Math.floor((clock - dt) * 5)) {
         shiftBoard(input.moveX > 0 ? 5 : -5, emitFoley);
@@ -386,6 +388,8 @@ export function createDriftingStop(_rng: SeededRng, _state: NarrativeState): Sce
         liveDialogue: SCENE_NARRATIVE.drifting_stop.dialogue,
         primitives,
         bloomFocus: [stopX, 0.5],
+        targetHint: [stopX, 0.5],
+        interactionKind: "dial",
       };
     },
   };
@@ -413,7 +417,7 @@ export function createChoirOfMachines(rng: SeededRng, _state: NarrativeState): S
   const triggerLane = (lane: number, emitFoley: (cue: FoleyCue) => void) => {
     lastFlashLane = lane;
     flashTimer = 0.2;
-    const candidate = notes.find((n) => !n.hit && !n.missed && n.lane === lane && Math.abs(n.y - 0.74) < 0.12);
+    const candidate = notes.find((n) => !n.hit && !n.missed && n.lane === lane && Math.abs(n.y - 0.74) < 0.18);
     if (candidate) {
       candidate.hit = true;
       hits += 1;
@@ -444,8 +448,8 @@ export function createChoirOfMachines(rng: SeededRng, _state: NarrativeState): S
         const nearest = notes.find((n) => !n.hit && !n.missed && n.y > 0.55);
         triggerLane(nearest ? nearest.lane : 0, emitFoley);
       } else if (input.clicked) {
-        const lane = Math.floor((input.clickX - 0.14) / 0.18);
-        if (lane >= 0 && lane < 4) triggerLane(lane, emitFoley);
+        const lane = clamp(Math.floor((input.clickX - 0.12) / 0.19), 0, 3);
+        triggerLane(lane, emitFoley);
       }
     },
     invokeAction(actionId: string, emitFoley: (cue: FoleyCue) => void) {
@@ -550,6 +554,12 @@ export function createChoirOfMachines(rng: SeededRng, _state: NarrativeState): S
         liveDialogue: SCENE_NARRATIVE.choir_of_machines.dialogue,
         primitives,
         bloomFocus: [0.5, 0.56],
+        targetHint: [
+          0.215 +
+            (notes.find((n) => !n.hit && !n.missed && n.y > 0.25)?.lane ?? 1) * 0.18,
+          0.74,
+        ],
+        interactionKind: "tap",
         audioHints: {
           strayVoices: strayInstruments,
         },

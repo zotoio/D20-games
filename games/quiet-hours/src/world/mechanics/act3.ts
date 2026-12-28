@@ -26,16 +26,18 @@ export function createSwitchboardCity(_rng: SeededRng, _state: NarrativeState): 
     id: "switchboard_city",
     step(_dt: number, input: SceneInput, emitFoley: (cue: FoleyCue) => void) {
       if (input.clicked) {
-        if (input.clickX < 0.54) {
-          const col = Math.floor((input.clickX - 0.1) / 0.1);
-          if (col >= 0 && col < 4) {
-            if (input.clickY < 0.45) {
-              selectedTop = col;
-              emitFoley("brass");
-            } else if (selectedTop !== null) {
-              plug(selectedTop, col, emitFoley);
-            }
+        if (input.clickX < 0.56) {
+          const col = clamp(Math.floor((input.clickX - 0.09) / 0.11), 0, 3);
+          if (input.clickY < 0.48) {
+            selectedTop = col;
+            emitFoley("brass");
+          } else {
+            plug(selectedTop ?? col, col, emitFoley);
           }
+        } else {
+          // Clicking the window pane gently straightens the next mismatched cord
+          const nextMismatch = pairs.findIndex((p, i) => p !== i);
+          if (nextMismatch >= 0) plug(nextMismatch, nextMismatch, emitFoley);
         }
       }
       if (input.primaryPressed) {
@@ -119,6 +121,8 @@ export function createSwitchboardCity(_rng: SeededRng, _state: NarrativeState): 
         liveDialogue: SCENE_NARRATIVE.switchboard_city.dialogue,
         primitives,
         bloomFocus: [0.74, 0.48],
+        targetHint: [0.14 + (selectedTop ?? 0) * 0.1, selectedTop === null ? 0.3 : 0.68],
+        interactionKind: "tap",
         audioHints: {
           crossPatchedCount: 4 - aligned,
         },
@@ -146,15 +150,15 @@ export function createYouAreTheSmell(_rng: SeededRng, _state: NarrativeState): S
       dogX = 0.62 + Math.cos(clock * 1.1) * 0.14;
 
       if (input.pointerDown) {
-        sx += clamp(input.pointerX - sx, -0.02, 0.02);
-        sy += clamp(input.pointerY - sy, -0.02, 0.02);
+        sx += clamp(input.pointerX - sx, -0.028, 0.028);
+        sy += clamp(input.pointerY - sy, -0.028, 0.028);
       } else {
         sx = clamp(sx + input.moveX * dt * 0.34, 0.08, 0.9);
         sy = clamp(sy + input.moveY * dt * 0.34, 0.18, 0.82);
       }
 
-      const clingingCoat = Math.hypot(sx - coatX, sy - 0.58) < 0.11;
-      const clingingDog = Math.hypot(sx - dogX, sy - 0.64) < 0.11;
+      const clingingCoat = Math.hypot(sx - coatX, sy - 0.58) < 0.15;
+      const clingingDog = Math.hypot(sx - dogX, sy - 0.64) < 0.15;
       const inRain = Math.abs(sx - 0.5) < 0.07 && sy < 0.56 && !clingingCoat && !clingingDog;
 
       if (clingingCoat || clingingDog) {
@@ -233,6 +237,8 @@ export function createYouAreTheSmell(_rng: SeededRng, _state: NarrativeState): S
         liveDialogue: SCENE_NARRATIVE.you_are_the_smell.dialogue,
         primitives,
         bloomFocus: [sx, sy],
+        targetHint: reachedKitchen ? [0.85, 0.55] : [dogX, 0.64],
+        interactionKind: "drag",
         rainOverride: 0.38,
       };
     },
@@ -288,14 +294,12 @@ export function createInkGround(_rng: SeededRng, _state: NarrativeState): SceneS
         eraseMode = !eraseMode;
         emitFoley("brush");
       }
-      if (input.pointerDown) {
-        const gx = Math.floor((input.pointerX - 0.1) / 0.08);
-        const gy = Math.floor((input.pointerY - 0.2) / 0.1);
-        if (gx >= 0 && gx < cols && gy >= 0 && gy < rows) {
-          px = gx + 0.5;
-          py = gy + 0.5;
-          paintCell(gx, gy, emitFoley);
-        }
+      if (input.pointerDown || input.clicked) {
+        const gx = clamp(Math.floor(((input.clicked ? input.clickX : input.pointerX) - 0.1) / 0.08), 0, cols - 1);
+        const gy = clamp(Math.floor(((input.clicked ? input.clickY : input.pointerY) - 0.2) / 0.1), 0, rows - 1);
+        px = gx + 0.5;
+        py = gy + 0.5;
+        paintCell(gx, gy, emitFoley);
       } else if (input.moveX !== 0 || input.moveY !== 0) {
         const nx = clamp(px + input.moveX * dt * 4.2, 0.4, cols - 0.4);
         const ny = clamp(py + input.moveY * dt * 4.2, 0.4, rows - 0.4);
@@ -379,6 +383,8 @@ export function createInkGround(_rng: SeededRng, _state: NarrativeState): SceneS
         liveDialogue: SCENE_NARRATIVE.ink_ground.dialogue,
         primitives,
         bloomFocus: [0.1 + px * 0.08, 0.2 + py * 0.1],
+        targetHint: reachedStudy ? [0.78, 0.45] : [Math.min(0.86, 0.1 + (px + 1.5) * 0.08), 0.2 + py * 0.1],
+        interactionKind: "trace",
       };
     },
   };
@@ -482,6 +488,8 @@ export function createSymmetryThief(_rng: SeededRng, _state: NarrativeState): Sc
         liveDialogue: SCENE_NARRATIVE.symmetry_thief.dialogue,
         primitives,
         bloomFocus: [0.5, 0.5],
+        targetHint: [0.5, 0.5],
+        interactionKind: "tap",
         mirrorSplit: 0.5,
         audioHints: {
           mirrorStolenCount: stolenCount,

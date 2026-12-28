@@ -30,8 +30,8 @@ export function createMisheardStreet(_rng: SeededRng, _state: NarrativeState): S
     step(dt: number, input: SceneInput, emitFoley: (cue: FoleyCue) => void) {
       rippleAge = Math.min(1, rippleAge + dt * 1.4);
       if (input.clicked) {
-        const idx = Math.floor((input.clickY - 0.16) / 0.16);
-        if (idx >= 0 && idx < 3) flip(idx, emitFoley);
+        const idx = clamp(Math.floor((input.clickY - 0.12) / 0.17), 0, 2);
+        flip(idx, emitFoley);
       }
       if (input.digitPressed >= 1 && input.digitPressed <= 3) flip(input.digitPressed - 1, emitFoley);
       if (input.primaryPressed) flip(selected, emitFoley);
@@ -111,6 +111,8 @@ export function createMisheardStreet(_rng: SeededRng, _state: NarrativeState): S
         liveDialogue: SCENE_NARRATIVE.misheard_street.dialogue,
         primitives,
         bloomFocus: [0.5, 0.72],
+        targetHint: [0.5, 0.22 + selected * 0.15],
+        interactionKind: "tap",
       };
     },
   };
@@ -139,8 +141,8 @@ export function createWrongLyricWeather(_rng: SeededRng, _state: NarrativeState)
     id: "wrong_lyric_weather",
     step(dt: number, input: SceneInput, emitFoley: (cue: FoleyCue) => void) {
       if (input.clicked) {
-        const idx = Math.floor((input.clickY - 0.16) / 0.15);
-        if (idx >= 0 && idx < 3) cycle(idx, emitFoley);
+        const idx = clamp(Math.floor((input.clickY - 0.12) / 0.16), 0, 2);
+        cycle(idx, emitFoley);
       }
       if (input.primaryPressed) cycle(changes % 3, emitFoley);
       const stormScore = chorus.reduce((sum, v) => sum + v, 0) / 6;
@@ -235,6 +237,8 @@ export function createWrongLyricWeather(_rng: SeededRng, _state: NarrativeState)
         liveDialogue: SCENE_NARRATIVE.wrong_lyric_weather.dialogue,
         primitives,
         bloomFocus: [0.72, waterY],
+        targetHint: [0.5, 0.36],
+        interactionKind: "tap",
         rainOverride: floodLevel,
       };
     },
@@ -275,8 +279,8 @@ export function createPeeledNumber(_rng: SeededRng, _state: NarrativeState): Sce
     id: "peeled_number",
     step(_dt: number, input: SceneInput, emitFoley: (cue: FoleyCue) => void) {
       if (input.clicked) {
-        const idx = Math.floor((input.clickX - 0.1) / 0.27);
-        if (idx >= 0 && idx < 3) clickDoor(idx, emitFoley);
+        const idx = clamp(Math.floor((input.clickX - 0.08) / 0.28), 0, 2);
+        clickDoor(idx, emitFoley);
       }
       if (input.digitPressed >= 1 && input.digitPressed <= 3) clickDoor(input.digitPressed - 1, emitFoley);
       if (input.primaryPressed) clickDoor(heldIndex === null ? 0 : (heldIndex + 1) % 3, emitFoley);
@@ -360,6 +364,8 @@ export function createPeeledNumber(_rng: SeededRng, _state: NarrativeState): Sce
         liveDialogue: SCENE_NARRATIVE.peeled_number.dialogue,
         primitives,
         bloomFocus: [0.22 + (heldIndex ?? 0) * 0.27, 0.5],
+        targetHint: [0.22 + (heldIndex === null ? 0 : (heldIndex + 1) % 3) * 0.27, 0.52],
+        interactionKind: "tap",
       };
     },
   };
@@ -383,8 +389,8 @@ export function createOneDigit(_rng: SeededRng, _state: NarrativeState): SceneSi
     id: "one_digit",
     step(_dt: number, input: SceneInput, emitFoley: (cue: FoleyCue) => void) {
       if (input.clicked) {
-        const idx = Math.floor((input.clickX - 0.18) / 0.16);
-        if (idx >= 0 && idx < 4) bump(idx, input.clickY < 0.36 ? 1 : -1, emitFoley);
+        const idx = clamp(Math.floor((input.clickX - 0.14) / 0.18), 0, 3);
+        bump(idx, input.clickY < 0.38 ? 1 : -1, emitFoley);
       }
       if (input.primaryPressed) bump(selected, 1, emitFoley);
       if (input.secondaryPressed) selected = (selected + 1) % 4;
@@ -471,6 +477,8 @@ export function createOneDigit(_rng: SeededRng, _state: NarrativeState): SceneSi
         liveDialogue: SCENE_NARRATIVE.one_digit.dialogue,
         primitives,
         bloomFocus: [houseX, 0.58],
+        targetHint: [0.245 + selected * 0.16, 0.3],
+        interactionKind: "dial",
       };
     },
   };
@@ -487,7 +495,7 @@ export function createMissingStair(_rng: SeededRng, _state: NarrativeState): Sce
   const tryCreak = (emitFoley: (cue: FoleyCue) => void) => {
     creakPulse = 1;
     emitFoley("creak");
-    if (Math.abs(walkerT - 0.52) < 0.16) {
+    if (Math.abs(walkerT - 0.52) < 0.26) {
       caughtWho = walkerKind;
       emitFoley("bloom");
     }
@@ -597,6 +605,8 @@ export function createMissingStair(_rng: SeededRng, _state: NarrativeState): Sce
         liveDialogue: SCENE_NARRATIVE.missing_stair.dialogue,
         primitives,
         bloomFocus: [0.49, 0.54],
+        targetHint: [0.49, 0.5],
+        interactionKind: "tap",
       };
     },
   };

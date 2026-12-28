@@ -27,6 +27,12 @@ uniform float u_warmth;
 uniform float u_mirror;
 uniform float u_reduced;
 uniform float u_quality;
+uniform float u_audioBass;
+uniform float u_audioMid;
+uniform float u_audioHigh;
+uniform float u_audioShimmer;
+uniform vec2 u_pointer;
+uniform float u_pageMode;
 
 float hash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -47,7 +53,7 @@ float fbm(vec2 p) {
   float v = 0.0;
   float a = 0.5;
   mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < 4; i++) {
     v += a * noise(p);
     p = rot * p * 2.02 + vec2(13.1, 7.7);
     a *= 0.5;
@@ -59,77 +65,101 @@ void main() {
   float aspect = u_res.x / max(1.0, u_res.y);
   float t = u_time * (1.0 - u_reduced * 0.85);
 
-  // Subtle living paper breathing on Ultra/High when motion is enabled
-  vec2 breathe = vec2(sin(t * 0.35), cos(t * 0.27)) * 0.0022 * (1.0 - u_reduced) * step(0.5, u_quality);
+  // Subtle living paper breathing synced softly to audio bass energy on Ultra/High
+  float motionOn = (1.0 - u_reduced) * step(0.5, u_quality);
+  vec2 breathe = vec2(sin(t * 0.35), cos(t * 0.27)) * (0.0018 + u_audioBass * 0.0028) * motionOn;
   vec2 uv = v_uv + breathe;
 
   // Layered cold-press cotton-paper tooth, laid horizontal fibres & subtle deckle grain
   float toothFine = noise(uv * vec2(320.0 * aspect, 320.0)) * 0.036;
   float toothCoarse = noise(uv * vec2(95.0 * aspect, 95.0)) * 0.022;
   float laidFibres = noise(vec2(uv.x * 38.0 * aspect, uv.y * 230.0)) * 0.020;
-  float warmMottle = (fbm(uv * 2.4) - 0.5) * 0.035;
+  float warmMottle = (fbm(uv * 2.4) - 0.5) * 0.038;
   vec3 col = u_paper - vec3(toothFine + toothCoarse + laidFibres) + vec3(warmMottle);
 
-  // Ultra domain-warped Munsell gouache/watercolour bloom with wet-edge pigment pooling
+  // Subtle ambient warm sky-to-sea wash gradient for full-bleed Title & Ending horizons
+  if (u_pageMode > 0.5) {
+    float horizon = u_pageMode > 1.5 ? 0.36 : 0.42;
+    float above = smoothstep(horizon - 0.04, horizon + 0.36, uv.y);
+    float below = smoothstep(horizon + 0.04, horizon - 0.38, uv.y);
+    vec3 skyTint = u_pageMode > 1.5
+      ? mix(u_paper, vec3(0.98, 0.88, 0.72), 0.28 + u_audioShimmer * 0.14)
+      : mix(u_paper, u_wash1, 0.22);
+    vec3 seaTint = mix(u_wash1, u_ink, u_pageMode > 1.5 ? 0.18 : 0.34);
+    col = mix(col, skyTint, above * 0.55);
+    col = mix(col, seaTint, below * 0.38);
+  }
+
+  // Ultra domain-warped Munsell gouache/watercolour bloom with audio-reactive wet-edge pooling
   vec2 fUv = vec2(u_focus.x, 1.0 - u_focus.y);
   vec2 d = (uv - fUv) * vec2(aspect, 1.0);
   vec2 warp = u_quality > 1.5
     ? vec2(fbm(uv * 3.8 + vec2(t * 0.04, -t * 0.03)), fbm(uv * 3.8 + vec2(-t * 0.03, t * 0.05) + 4.2))
     : vec2(noise(uv * 4.0 + t * 0.04), 0.5);
   float wobble = fbm(uv * 4.2 + (warp - 0.5) * 1.15);
-  float dist = length(d) + (wobble - 0.5) * 0.32;
-  float washBody = smoothstep(0.72, 0.10, dist);
-  // Characteristic dark watercolour wet-edge cauliflowers where pigment dries at the rim
-  float wetEdge = smoothstep(0.60, 0.49, dist) * smoothstep(0.36, 0.50, dist) * (0.65 + 0.7 * wobble);
-  col = mix(col, u_wash1, washBody * 0.27);
-  col = mix(col, mix(u_wash1, u_ink, 0.38), wetEdge * (0.15 + u_quality * 0.04));
+  float audioExpand = (u_audioBass * 0.075 + u_audioMid * 0.055) * motionOn;
+  float dist = length(d) + (wobble - 0.5) * 0.32 - audioExpand;
+  float washBody = smoothstep(0.76, 0.10, dist);
+  float wetEdge = smoothstep(0.62, 0.50, dist) * smoothstep(0.36, 0.52, dist) * (0.65 + 0.7 * wobble);
+  col = mix(col, u_wash1, washBody * (0.25 + u_audioMid * 0.08));
+  col = mix(col, mix(u_wash1, u_ink, 0.36), wetEdge * (0.14 + u_quality * 0.035));
 
-  // Counter-corner secondary gouache wash with organic bleed
+  // Counter-corner secondary gouache wash with organic bleed & warm lantern aura
   float w2 = fbm(uv * 2.9 - vec2(t * 0.03, t * 0.025) + warp * 0.45);
-  float d2 = length((uv - vec2(0.84, 0.20)) * vec2(aspect, 1.0)) + (w2 - 0.5) * 0.38;
+  float d2 = length((uv - vec2(0.84, 0.20)) * vec2(aspect, 1.0)) + (w2 - 0.5) * 0.38 - u_audioBass * 0.04 * motionOn;
   float cornerBody = smoothstep(0.96, 0.14, d2);
   float cornerEdge = smoothstep(0.72, 0.58, d2) * smoothstep(0.45, 0.60, d2);
-  col = mix(col, u_wash2, cornerBody * (0.21 + u_warmth * 0.18));
-  col = mix(col, mix(u_wash2, u_ink, 0.32), cornerEdge * 0.11);
+  col = mix(col, u_wash2, cornerBody * (0.21 + u_warmth * 0.20));
+  col = mix(col, mix(u_wash2, u_ink, 0.30), cornerEdge * 0.10);
 
-  // Layered parallax coastal sea-fog drift (Dissociated & Harbour acts)
+  // Soft warm lantern light radiating gently from active interaction focus & audio breath
+  float focusGlow = smoothstep(0.56 + u_audioBass * 0.12, 0.0, length((uv - fUv) * vec2(aspect * 0.9, 1.0)));
+  col += vec3(0.068, 0.048, 0.022) * focusGlow * (0.45 + u_warmth * 0.55 + u_audioMid * 0.45);
+
+  // Gentle candle-warm paper halo tracking pointer/touch across the sketchbook
+  vec2 pUv = vec2(u_pointer.x, 1.0 - u_pointer.y);
+  float ptrGlow = smoothstep(0.32, 0.0, length((uv - pUv) * vec2(aspect, 1.0)));
+  col += vec3(0.048, 0.036, 0.018) * ptrGlow * (0.55 + u_audioHigh * 0.35);
+
+  // Layered parallax coastal sea-fog drift breathing gently with audio mid warmth
   if (u_fog > 0.01) {
     float fogNear = fbm(vec2(uv.x * 2.6 + t * 0.045, uv.y * 2.0 + sin(t * 0.15) * 0.08));
-    float fogFar = fbm(vec2(uv.x * 4.4 - t * 0.028, uv.y * 3.1));
-    float fogBlend = fogNear * 0.62 + fogFar * 0.38;
-    vec3 mistTint = mix(u_paper, vec3(0.85, 0.90, 0.90), 0.55);
-    col = mix(col, mistTint, smoothstep(0.28, 0.85, fogBlend) * u_fog * 0.42);
+    float fogBlend = fogNear * 0.68 + warp.y * 0.32;
+    vec3 mistTint = mix(u_paper, vec3(0.88, 0.91, 0.91), 0.58);
+    col = mix(col, mistTint, smoothstep(0.28, 0.85, fogBlend) * (u_fog * 0.40 + u_audioMid * 0.06));
   }
 
-  // Unspoken storm diagonal iron-indigo & muted ochre rain wash + fine spray
+  // Unspoken storm diagonal iron-indigo & muted ochre rain wash + fine shimmer synced to highs
   if (u_rain > 0.02) {
     vec2 ruv1 = vec2(uv.x * 32.0 * aspect + uv.y * 10.5, uv.y * 7.0 - t * 2.7);
     vec2 ruv2 = vec2(uv.x * 58.0 * aspect + uv.y * 18.0, uv.y * 11.0 - t * 3.9);
     float streak1 = smoothstep(0.76, 0.96, noise(ruv1));
     float streak2 = smoothstep(0.82, 0.98, noise(ruv2)) * step(0.5, u_quality);
-    vec3 rainCol = mix(u_ink, u_wash2, 0.36);
-    col = mix(col, rainCol, (streak1 * 0.24 + streak2 * 0.14) * u_rain);
+    vec3 rainCol = mix(u_ink, u_wash2, 0.38 + u_audioHigh * 0.25);
+    col = mix(col, rainCol, (streak1 * 0.22 + streak2 * 0.15) * (u_rain * (1.0 + u_audioHigh * 0.32)));
   }
 
-  // Grounded sunlit parchment radiance & warm paper bloom
-  if (u_warmth > 0.05) {
-    float sun = smoothstep(0.92, 0.04, length((uv - vec2(0.5, 0.72)) * vec2(aspect * 0.68, 1.0)));
-    col += vec3(0.072, 0.054, 0.026) * sun * u_warmth;
+  // Grounded sunlit parchment radiance & warm dawn bloom
+  if (u_warmth > 0.05 || u_pageMode > 1.5) {
+    float wStrength = max(u_warmth, u_pageMode > 1.5 ? 0.75 : 0.0);
+    float sun = smoothstep(0.95, 0.02, length((uv - vec2(0.5, 0.68)) * vec2(aspect * 0.64, 1.0)));
+    col += vec3(0.082, 0.060, 0.028) * sun * wStrength * (1.0 + u_audioShimmer * 0.28);
   }
 
   // Symmetry Thief reflective harbour water ripples below waterline
   if (u_mirror > 0.01 && uv.y < u_mirror) {
     float depth = clamp((u_mirror - uv.y) / max(0.01, u_mirror), 0.0, 1.0);
-    float rip1 = sin(uv.y * 150.0 + t * 2.6 + wobble * 5.0) * 0.5 + 0.5;
+    float rip1 = sin(uv.y * 150.0 + t * 2.6 + wobble * 5.0 + u_audioBass * 2.2) * 0.5 + 0.5;
     float rip2 = sin(uv.x * 45.0 * aspect - t * 1.4 + uv.y * 80.0) * 0.5 + 0.5;
     float sheen = smoothstep(0.65, 0.98, rip1 * 0.65 + rip2 * 0.35) * (1.0 - depth * 0.5);
     col = mix(col, u_wash1, 0.20 + depth * 0.12);
-    col += vec3(0.045, 0.05, 0.052) * sheen;
+    col += vec3(0.052, 0.055, 0.056) * sheen * (1.0 + u_audioHigh * 0.5);
   }
 
-  // Subtle hand-deckled dark charcoal margin & adaptive vignette
-  float edge = length((uv - 0.5) * vec2(1.16, 1.12));
-  float vig = smoothstep(0.36, 0.98, edge) * u_vignette * 0.44;
+  // Soft smudged charcoal deckle margin (organic noise edge, zero hard border)
+  float edgeNoise = (fbm(uv * 5.2 + 1.7) - 0.5) * 0.14;
+  float edge = length((uv - 0.5) * vec2(1.14, 1.10)) + edgeNoise;
+  float vig = smoothstep(0.38, 1.02, edge) * (u_vignette * 0.44);
   col = mix(col, u_ink, vig);
 
   // Linear -> sRGB gamma
@@ -238,6 +268,12 @@ export class PaperGlRenderer {
       "u_mirror",
       "u_reduced",
       "u_quality",
+      "u_audioBass",
+      "u_audioMid",
+      "u_audioHigh",
+      "u_audioShimmer",
+      "u_pointer",
+      "u_pageMode",
     ];
     for (const n of names) {
       this.uniforms[n] = gl.getUniformLocation(prog, n);
@@ -262,6 +298,9 @@ export class PaperGlRenderer {
     mirrorSplit: number | undefined,
     reducedMotion: boolean,
     quality: GraphicsQuality,
+    audio: { bass: number; mid: number; high: number; shimmer: number },
+    pointer: readonly [number, number],
+    pageMode: number,
   ): void {
     if (this.disposed || !this.gl || !this.program || !this.buffer) return;
     const gl = this.gl;
@@ -286,6 +325,12 @@ export class PaperGlRenderer {
     gl.uniform1f(this.uniforms.u_mirror ?? null, mirrorSplit ?? 0);
     gl.uniform1f(this.uniforms.u_reduced ?? null, reducedMotion ? 1 : 0);
     gl.uniform1f(this.uniforms.u_quality ?? null, qLevel);
+    gl.uniform1f(this.uniforms.u_audioBass ?? null, audio.bass);
+    gl.uniform1f(this.uniforms.u_audioMid ?? null, audio.mid);
+    gl.uniform1f(this.uniforms.u_audioHigh ?? null, audio.high);
+    gl.uniform1f(this.uniforms.u_audioShimmer ?? null, audio.shimmer);
+    gl.uniform2f(this.uniforms.u_pointer ?? null, pointer[0], pointer[1]);
+    gl.uniform1f(this.uniforms.u_pageMode ?? null, pageMode);
 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }

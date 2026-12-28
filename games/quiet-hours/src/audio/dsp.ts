@@ -116,6 +116,23 @@ export function buildClickNoiseBuffer(ctx: AudioContext): AudioBuffer {
   return buf;
 }
 
+/** Soft 32ms wool-felt hammer transient for intimate upright felt-piano notes. */
+export function buildFeltHammerBuffer(ctx: AudioContext): AudioBuffer {
+  const len = Math.max(1, Math.floor(ctx.sampleRate * 0.036));
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  const prng = { seed: 91827364 };
+  let lp = 0;
+  for (let i = 0; i < len; i++) {
+    const t = i / len;
+    const attack = Math.min(1, t / 0.14);
+    const decay = Math.pow(1 - t, 2.8);
+    lp = lp * 0.82 + nextRand(prng) * 0.18;
+    data[i] = lp * attack * decay * 1.4;
+  }
+  return buf;
+}
+
 /**
  * Genuine time-reversed pocket-watch bell buffer:
  * Synthesizes a multi-partial metallic chime and stores it backwards so the sound

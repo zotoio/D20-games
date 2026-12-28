@@ -156,6 +156,8 @@ export interface SceneAudioHints {
   readonly orbits?: readonly OrbitAudioBody[];
 }
 
+export type InteractionKind = "tap" | "drag" | "trace" | "hold" | "dial";
+
 export interface SceneSnapshot {
   readonly id: MechanicId;
   readonly progress: number; // 0..1
@@ -168,6 +170,10 @@ export interface SceneSnapshot {
   readonly liveDialogue: readonly DialogueLine[];
   readonly primitives: readonly DrawPrimitive[];
   readonly bloomFocus: readonly [number, number];
+  /** Primary live interaction target in normalized [0..1] scene coordinates for beckoning cues & guiding filaments. */
+  readonly targetHint?: readonly [number, number];
+  /** Subtle diegetic cue flavor so visuals communicate tap/drag/trace/hold/dial without walls of text. */
+  readonly interactionKind?: InteractionKind;
   readonly rainOverride?: number;
   readonly mirrorSplit?: number;
   readonly audioHints?: SceneAudioHints;

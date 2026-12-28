@@ -13,6 +13,7 @@ export {
 } from "./springs.ts";
 export {
   CINEMATIC_GRADE_GLSL,
+  SharedContactShadow,
   createContactShadowMaterial,
   createContactShadowMesh,
   nanSafeBloomHighPass,

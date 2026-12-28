@@ -30,6 +30,7 @@ Scored by the author from the frames in `qa/` and `media/`, on D20's 0 to 3 scal
 
 ## Decisions
 
+- Shared pilot and terrestrial-fauna contact shadows use `SharedContactShadow` retain/release. Module globals without teardown (PR #19) leaked GPU geometry/materials across view dispose; the last release frees the pair (`docs/PR19-FOLLOWUPS.md`).
 - Planets are built at about 1:100. Distances between them are real, and so are transit times. A crossing runs at an hour a second, or twelve asleep.
 - A crossing is solved once, at launch, as burn, coast, flip and burn to where the target will be. The three profiles differ only in how much of it is under thrust.
 - Trouble in a lane is rolled at launch from the career's seed and the lane's risk, so reloading does not change it.

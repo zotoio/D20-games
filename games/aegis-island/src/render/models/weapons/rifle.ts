@@ -8,9 +8,13 @@ const B = PAL.bone;
 const T = PAL.humanDeep;
 const C = 0x262b30;
 
+/** Local Y of the holographic reticle and the ADS eye joint — keep these equal. */
+export const RIFLE_ADS_Y = 0.105;
+
 export const rifle: WeaponModel = {
   muzzle: [0, 0.014, -0.55],
-  sight: [0, 0.116, 0.16],
+  // Must match the holographic reticle local Y so ADS lifts the optic onto the camera firing axis.
+  sight: [0, RIFLE_ADS_Y, 0.16],
   support: [0, -0.035, -0.2],
   grip: 0.058,
   build(w, { add, display, mag, slide, turn }) {
@@ -146,7 +150,7 @@ export const rifle: WeaponModel = {
 
     // 8. AR-coated physical reflex glass lens + curved rangefinder lens + protective display glass.
     add(w.holoLens, "lens", (k) => {
-      k.box(0.036, 0.035, 0.0024, 0xffffff, [0, 0.105, -0.004], undefined, 0.0005)
+      k.box(0.036, 0.035, 0.0024, 0xffffff, [0, RIFLE_ADS_Y, -0.004], undefined, 0.0005)
         .ball(0.0068, 0xffffff, [-0.04, 0.022, -0.275], [1, 1, 0.35], 14)
         .box(0.035, 0.018, 0.0015, 0xffffff, [0, 0.079, 0.05], [-0.22, 0, 0]);
     });
@@ -157,11 +161,11 @@ export const rifle: WeaponModel = {
         k.box(0.0026, 0.0042, 0.14, 0xffffff, [s * 0.03, 0.014, -0.16])
           .box(0.0022, 0.003, 0.04, 0xffffff, [s * 0.0295, 0.03, 0.04]);
       }
-      k.box(0.0022, 0.0022, 0.001, 0xffffff, [0, 0.105, -0.003])
-        .box(0.0065, 0.0012, 0.001, 0xffffff, [-0.008, 0.105, -0.003])
-        .box(0.0065, 0.0012, 0.001, 0xffffff, [0.008, 0.105, -0.003])
-        .box(0.0012, 0.0065, 0.001, 0xffffff, [0, 0.113, -0.003])
-        .box(0.0012, 0.0065, 0.001, 0xffffff, [0, 0.097, -0.003]);
+      k.box(0.0022, 0.0022, 0.001, 0xffffff, [0, RIFLE_ADS_Y, -0.003])
+        .box(0.0065, 0.0012, 0.001, 0xffffff, [-0.008, RIFLE_ADS_Y, -0.003])
+        .box(0.0065, 0.0012, 0.001, 0xffffff, [0.008, RIFLE_ADS_Y, -0.003])
+        .box(0.0012, 0.0065, 0.001, 0xffffff, [0, RIFLE_ADS_Y + 0.008, -0.003])
+        .box(0.0012, 0.0065, 0.001, 0xffffff, [0, RIFLE_ADS_Y - 0.008, -0.003]);
     });
 
     display([0, 0.079, 0.049], [-0.22, 0, 0], 0.033, 0.017, "#5df2e0");

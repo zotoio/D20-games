@@ -100,10 +100,21 @@ a:hover {
 
 .header-inner {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 10px 16px;
   padding: 12px 0;
+}
+
+.header-inner .brand,
+.header-inner .header-launch {
+  max-width: 100%;
+}
+
+.header-inner .brand-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .brand {
@@ -145,8 +156,10 @@ a:hover {
 
 .header-nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 18px;
+  gap: 8px 18px;
+  max-width: 100%;
 }
 
 .header-nav a {
@@ -167,6 +180,7 @@ a:hover {
 
 .header-launch {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   flex: 0 0 auto;
@@ -2346,6 +2360,14 @@ a:hover {
 }
 
 /* Responsive */
+/* Keep anchor targets below the header where it may wrap onto two rows. */
+@media (min-width: 761px) and (max-width: 1240px) {
+  .section,
+  .hero-examples {
+    scroll-margin-top: 108px;
+  }
+}
+
 @media (max-width: 1120px) {
   .header-launch {
     display: none;

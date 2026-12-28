@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "bots": "node scripts/bots.mjs",
-    "qa": "node scripts/qa.mjs"
+    "qa": "node scripts/qa.mjs",
+    "film": "node scripts/pitch-video.mjs"
   },
   "dependencies": {
     "@demos/audio": "workspace:*",

@@ -5,6 +5,7 @@ import { PALETTE } from "../content/palette.ts";
 import { RULES } from "../content/rules.ts";
 import { CHAPTER_COPY } from "../content/story.ts";
 import {
+  BRUSH_KINDS,
   BRUSHES,
   JUDGE_BOSS,
   MUTATIONS,
@@ -22,6 +23,7 @@ import { type LoadedOptionalAssets, loadOptionalAssets } from "../render/optiona
 import { HighlandStage, type StageSnapshot } from "../render/stage.ts";
 import { computeSlowMoTimeScale, STOP_MOTION } from "../render/stop-motion.ts";
 import { HighlandHud } from "../ui/hud.ts";
+import { HighlandTouchControls } from "../ui/touch.ts";
 import { LookControls } from "./look.ts";
 import { loadSave, recordRunInSave, type SaveData, writeSave } from "./storage.ts";
 
@@ -38,6 +40,7 @@ export class HighlandFuryApp {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly look: LookControls;
   private readonly hud: HighlandHud;
+  private readonly touch: HighlandTouchControls;
   private readonly fixed = new FixedLoop();
   private readonly keys = new Set<string>();
   private readonly abort = new AbortController();
@@ -47,6 +50,10 @@ export class HighlandFuryApp {
   private manualMode = false;
   private rafId: number | null = null;
   private lastRafMs = 0;
+  private touchForward = 0;
+  private touchStrafe = 0;
+  private touchYawDelta = 0;
+  private touchPitchDelta = 0;
   private queuedBrush = false;
   private queuedInteract = false;
   private queuedDash = false;
@@ -120,6 +127,60 @@ export class HighlandFuryApp {
       onSelectBrush: (kind) => this.selectBrush(kind),
       onTriggerMooShockwave: () => this.triggerMooShockwave(),
     });
+
+    this.touch = new HighlandTouchControls(canvas, {
+      onAudioUnlock: () => {
+        void this.audio.unlock();
+      },
+      onMove: (forward, strafe) => {
+        this.touchForward = forward;
+        this.touchStrafe = strafe;
+      },
+      onLookDelta: (yawDelta, pitchDelta) => {
+        this.touchYawDelta += yawDelta;
+        this.touchPitchDelta += pitchDelta;
+      },
+      onDirectBrushAtNdc: (ndcX, ndcY) => {
+        if (this.screen !== "play") return false;
+        const cowId = this.stage.pickCowAtNdc(ndcX, ndcY, this.sim.cows);
+        if (cowId === null) return false;
+        const brushed = this.sim.brushCowById(cowId);
+        if (brushed) {
+          this.processEvents(this.sim.drainEvents());
+          this.syncHud();
+        }
+        return brushed;
+      },
+      onBrush: () => {
+        this.queuedBrush = true;
+      },
+      onFeed: () => {
+        this.queuedInteract = true;
+      },
+      onMooShockwave: () => {
+        this.queuedMooShockwave = true;
+      },
+      onDash: () => {
+        this.queuedDash = true;
+      },
+      onCharge: () => {
+        this.queuedCharge = true;
+      },
+      onRecenterCamera: () => {
+        this.sim.player.pitch = 0;
+      },
+      onSelectBrushSlot: (slot) => {
+        this.queuedBrushSlot = slot;
+      },
+      onTogglePause: () => {
+        this.setPaused(this.screen === "play");
+      },
+      onToggleLineage: () => {
+        this.showLineage = !this.showLineage;
+        this.syncHud();
+      },
+    });
+    uiRoot.appendChild(this.touch.root);
 
     this.bindEvents();
     this.handleResize();
@@ -398,6 +459,7 @@ export class HighlandFuryApp {
     if (this.rafId !== null) cancelAnimationFrame(this.rafId);
     this.abort.abort();
     this.look.dispose();
+    this.touch.dispose();
     this.stage.dispose();
     this.optionalAssets?.dispose();
     this.optionalAssets = null;
@@ -594,19 +656,25 @@ export class HighlandFuryApp {
   }
 
   private readPlayerInput(dt: number): SimInput {
-    const fwd =
+    const keyFwd =
       (this.keys.has("KeyW") || this.keys.has("ArrowUp") ? 1 : 0) -
       (this.keys.has("KeyS") || this.keys.has("ArrowDown") ? 1 : 0);
-    const str =
+    const keyStr =
       (this.keys.has("KeyD") || this.keys.has("ArrowRight") ? 1 : 0) -
       (this.keys.has("KeyA") || this.keys.has("ArrowLeft") ? 1 : 0);
+    const fwd = Math.max(-1, Math.min(1, keyFwd + this.touchForward));
+    const str = Math.max(-1, Math.min(1, keyStr + this.touchStrafe));
     const lookDelta = this.look.takeLook(dt);
+    const tYaw = this.touchYawDelta;
+    const tPitch = this.touchPitchDelta;
+    this.touchYawDelta = 0;
+    this.touchPitchDelta = 0;
 
     const input: SimInput = {
       forward: fwd,
       strafe: str,
-      yawDelta: -lookDelta.x * 0.0024,
-      pitchDelta: -lookDelta.y * 0.0021,
+      yawDelta: -lookDelta.x * 0.0024 - tYaw,
+      pitchDelta: -lookDelta.y * 0.0021 - tPitch,
       calm: this.keys.has("ShiftLeft") || this.keys.has("ShiftRight"),
       brush: this.queuedBrush,
       interact: this.queuedInteract,
@@ -631,11 +699,15 @@ export class HighlandFuryApp {
     for (const ev of events) {
       switch (ev.type) {
         case "brush":
-          this.audio.trigger("brush", 0.9);
+          this.audio.trigger("brush", 0.95, Math.max(0, ev.combo - 1));
           this.audio.playMoo(ev.groomed < 0.35 ? "grumpy" : ev.isCalf ? "calf" : "happy", 700);
           this.stage.spawnBurst("wool", ev.x, 1.05, ev.z, ev.coatHex);
-          this.stage.spawnBrushMicroFibers(ev.x, 1.02, ev.z, ev.coatHex, 38);
-          this.setToast(`Brushed ${ev.cowName} (${Math.round(ev.groomed * 100)}%) — Worth £${ev.value}!`);
+          this.stage.spawnBrushMicroFibers(ev.x, 1.02, ev.z, ev.coatHex, 38, ev.combo);
+          this.setToast(
+            ev.combo >= 2
+              ? `Brushed ${ev.cowName} (${Math.round(ev.groomed * 100)}%) · ${ev.combo}× FLUFF COMBO — £${ev.value}!`
+              : `Brushed ${ev.cowName} (${Math.round(ev.groomed * 100)}%) — Worth £${ev.value}!`,
+          );
           break;
         case "snort":
           this.audio.trigger("snort", 0.8);
@@ -780,6 +852,7 @@ export class HighlandFuryApp {
           break;
         case "bossSpringBreak": {
           this.audio.playBossSpringSnap();
+          this.audio.playTrumpetToot();
           this.stage.spawnBurst("bolts", ev.x, 0.95, ev.z);
           this.triggerSlowMoImpact(ev.x, ev.z, true);
           this.triggerImpactFeel(0.055, 0.13);
@@ -877,6 +950,11 @@ export class HighlandFuryApp {
       toastText: this.toastText,
       introVideoUrl: this.introVideoUrl,
     });
+    this.touch.sync(
+      this.screen === "play",
+      this.sim.mooShockwaveReady,
+      Math.max(0, BRUSH_KINDS.indexOf(this.sim.player.activeBrush)),
+    );
   }
 
   private buildSnapshot(): StageSnapshot {

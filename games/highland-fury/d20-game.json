@@ -60,14 +60,21 @@
       "model": "Open Game Studio (zotoio/D20 v1.2.0)",
       "kind": "verbatim",
       "text": "Community testing has rave reviews. Build to max!"
+    },
+    {
+      "label": "Miniature diorama fidelity mandate",
+      "date": "2026-12-28",
+      "model": "Open Game Studio (zotoio/D20 v1.2.0)",
+      "kind": "verbatim",
+      "text": "Demo and gameplay must be this level."
     }
   ],
   "videos": [],
   "screenshots": [
     {
       "src": "artifacts/qa/highland-cow-closeup.png",
-      "alt": "Close-up of a shaggy wool-felt Highland cow with curved horns, blush muzzle, wide white eyes, and brushable hair hanging over her eyes on the coastal croft",
-      "caption": "Wool-felt Highland cow silhouette: curved ivory-to-charcoal horns, blush muzzle, wide eyes, and shaggy fringe ready for the wooden brush."
+      "alt": "Close-up of a shaggy wool-felt Highland cow with banded horns, velvety snout, glossy catchlight eyes, cloven hooves, and brushable eye fringe on the coastal croft",
+      "caption": "Needle-felted wool-sheen Highland cow: banded horns, velvety pink-tan snout, glossy catchlight eyes, cloven hooves, and shaggy brushable fringe."
     },
     {
       "src": "artifacts/qa/brushing-lineage-ui.png",
@@ -76,8 +83,13 @@
     },
     {
       "src": "artifacts/qa/mower-meadow-action.png",
-      "alt": "Coastal pasture action with a weathered galvanized-tin mower bursting bolts, knit-sweater rival farmers, Barnacle's red charge lane, cairns, and the Highland herd",
-      "caption": "Beach pasture scramble: weathered-tin mower with glowing red LED eyes, tin-bolt impact burst, Barnacle lure lane, and wildflower meadow restoration."
+      "alt": "Coastal pasture action with a riveted weathered-tin mower bursting bolts, knit-sweater rival farmers, Barnacle's red charge lane, swaying coastal grass, and the Highland herd",
+      "caption": "Miniature coastal meadow scramble: riveted weathered-tin mower with emissive red LED eyes, tin-bolt impact burst, Barnacle lure lane, and swaying instanced foliage."
+    },
+    {
+      "src": "artifacts/qa/coastal-beach-surf.png",
+      "alt": "Highland herd grazing along golden sandy dunes framed by beachside shingled croft huts, scattered pebbles, a swooping seagull, sea-cliffs, and rolling ocean surf",
+      "caption": "Contoured pasture-to-beach coastal diorama: golden sandy dunes, beachside shingled croft huts, pebbles, and animated rolling whitecap ocean surf."
     },
     {
       "src": "artifacts/qa/golden-bell-ceremony.png",

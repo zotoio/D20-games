@@ -1,0 +1,712 @@
+import { FixedLoop } from "@demos/core";
+import * as THREE from "three";
+import { HighlandAudio } from "../audio/sound.ts";
+import { PALETTE } from "../content/palette.ts";
+import { RULES } from "../content/rules.ts";
+import { CHAPTER_COPY } from "../content/story.ts";
+import { bots, type BotName } from "../game/bots.ts";
+import type { SimEvent } from "../game/events.ts";
+import { HighlandFurySim, type SimInput } from "../game/sim.ts";
+import { loadOptionalAssets } from "../render/optional-assets.ts";
+import { HighlandStage, type StageSnapshot } from "../render/stage.ts";
+import { computeSlowMoTimeScale, STOP_MOTION } from "../render/stop-motion.ts";
+import { HighlandHud } from "../ui/hud.ts";
+import { LookControls } from "./look.ts";
+import { loadSave, type SaveData, writeSave } from "./storage.ts";
+
+export type ScreenMode = "title" | "play" | "paused" | "over";
+
+export class HighlandFuryApp {
+  sim: HighlandFurySim;
+  stage: HighlandStage;
+  audio: HighlandAudio;
+  screen: ScreenMode = "title";
+  showLineage = false;
+
+  private readonly canvas: HTMLCanvasElement;
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly look: LookControls;
+  private readonly hud: HighlandHud;
+  private readonly fixed = new FixedLoop();
+  private readonly keys = new Set<string>();
+  private readonly abort = new AbortController();
+
+  private save: SaveData;
+  private manualMode = false;
+  private rafId: number | null = null;
+  private lastRafMs = 0;
+  private queuedBrush = false;
+  private queuedInteract = false;
+  private queuedDash = false;
+  private queuedCharge = false;
+  private queuedTaunt = false;
+  private overrideInput: SimInput | null = null;
+  private toastText = "";
+  private toastTimer = 0;
+  private seedCounter: number;
+  private hitStopTimer = 0;
+  private slowMoTimer = 0;
+  private slowMoImpactPos: { x: number; y: number; z: number } | null = null;
+  private realElapsed = 0;
+  private shakeIntensity = 0;
+  private dustTrailCooldown = 0;
+  private introVideoUrl: string | null = null;
+  private disposed = false;
+
+  constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, initialSeed: number) {
+    this.canvas = canvas;
+    this.seedCounter = initialSeed;
+    this.save = loadSave();
+
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReduced && !this.save.reducedMotion) {
+      this.save = { ...this.save, reducedMotion: true };
+    }
+
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "default" });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    this.sim = new HighlandFurySim(initialSeed);
+    this.stage = new HighlandStage(this.renderer, this.sim.layout);
+    this.audio = new HighlandAudio(initialSeed, this.save.muted);
+    this.look = new LookControls(canvas);
+
+    this.hud = new HighlandHud(uiRoot, {
+      onPlay: () => this.startPlay(),
+      onSkipIntro: () => this.skipToBeach(),
+      onRestart: () => this.restart(),
+      onResume: () => this.setPaused(false),
+      onToggleMute: () => this.toggleMute(),
+      onToggleReducedMotion: () => this.toggleReducedMotion(),
+      onToggleLineage: () => {
+        this.showLineage = !this.showLineage;
+        this.syncHud();
+      },
+    });
+
+    this.bindEvents();
+    this.handleResize();
+    this.renderFrame();
+    this.syncHud();
+    this.startLoop();
+    void this.hydrateOptionalAssets();
+  }
+
+  private async hydrateOptionalAssets(): Promise<void> {
+    const loaded = await loadOptionalAssets();
+    if (this.disposed) {
+      loaded.dispose();
+      return;
+    }
+    this.stage.applyOptionalAssets(loaded);
+    this.introVideoUrl = loaded.introVideoUrl;
+    void this.audio.loadOptionalMoos(loaded.manifest);
+    this.syncHud();
+  }
+
+  startPlay(): void {
+    this.screen = "play";
+    this.look.setEngaged(true);
+    void this.audio.unlock().then(() => {
+      this.audio.playMoo("happy", 1200);
+      this.audio.playMoo("calf", 0, 320);
+    });
+    this.syncHud();
+  }
+
+  skipToBeach(): void {
+    this.sim.skipToBeach();
+    if (this.screen === "title") this.startPlay();
+    this.setToast("Arrived at the Coastal Beach Pasture!");
+    this.renderFrame();
+    this.syncHud();
+  }
+
+  setPaused(paused: boolean): void {
+    if (this.screen === "title" || this.screen === "over") return;
+    this.screen = paused ? "paused" : "play";
+    this.look.setEngaged(!paused);
+    this.syncHud();
+  }
+
+  toggleMute(): void {
+    const muted = this.audio.toggleMute();
+    this.save = { ...this.save, muted };
+    writeSave(this.save);
+    this.syncHud();
+  }
+
+  toggleReducedMotion(): void {
+    this.save = { ...this.save, reducedMotion: !this.save.reducedMotion };
+    if (this.save.reducedMotion) {
+      this.hitStopTimer = 0;
+      this.slowMoTimer = 0;
+      this.slowMoImpactPos = null;
+      this.shakeIntensity = 0;
+    }
+    writeSave(this.save);
+    this.syncHud();
+  }
+
+  restart(seed?: number): void {
+    const nextSeed = seed ?? ++this.seedCounter;
+    this.stage.dispose();
+    this.audio.dispose();
+
+    this.sim = new HighlandFurySim(nextSeed);
+    this.stage = new HighlandStage(this.renderer, this.sim.layout);
+    this.stage.resize(window.innerWidth, window.innerHeight);
+    this.audio = new HighlandAudio(nextSeed, this.save.muted);
+    this.screen = "play";
+    this.toastText = "";
+    this.toastTimer = 0;
+    this.hitStopTimer = 0;
+    this.slowMoTimer = 0;
+    this.slowMoImpactPos = null;
+    this.realElapsed = 0;
+    this.shakeIntensity = 0;
+    this.dustTrailCooldown = 0;
+    this.look.setEngaged(true);
+    void this.audio.unlock();
+    void this.hydrateOptionalAssets();
+    this.renderFrame();
+    this.syncHud();
+  }
+
+  setManual(on: boolean): void {
+    this.manualMode = on;
+  }
+
+  setInputOverride(input: SimInput | null): void {
+    this.overrideInput = input;
+  }
+
+  /** Steps simulation deterministically by `seconds` (used by QA hooks). */
+  stepSeconds(seconds: number, render = true): void {
+    const steps = Math.max(0, Math.round(seconds / RULES.dt));
+    for (let i = 0; i < steps; i++) {
+      this.tick(RULES.dt);
+    }
+    if (render) this.renderFrame();
+    this.syncHud();
+  }
+
+  /** Drives one of the built-in D20 bots for `seconds` (used by QA scripts). */
+  playBot(name: BotName, seconds: number, render = true): void {
+    if (this.screen === "title") this.screen = "play";
+    const steps = Math.max(0, Math.round(seconds / RULES.dt));
+    const bot = bots[name];
+    for (let i = 0; i < steps && !this.sim.over; i++) {
+      this.realElapsed += RULES.dt;
+      this.sim.step(RULES.dt, bot(this.sim));
+      this.processEvents(this.sim.drainEvents());
+      this.stage.stepParticles(RULES.dt);
+      this.stage.stepMicroDetail(RULES.dt, RULES.dt, this.realElapsed, this.save.reducedMotion);
+      this.updateAudioMood(RULES.dt);
+    }
+    if (this.sim.over) this.onRoundOver();
+    if (render) this.renderFrame();
+    this.syncHud();
+  }
+
+  /** Deterministically stages a Rage Charge slow-mo micro-detail impact burst for QA inspection & screenshots. */
+  triggerSlowMoPreview(x: number, z: number, heavy = true, advanceSec = 0.08): void {
+    this.slowMoTimer = STOP_MOTION.slowMoDurationSec * 0.84;
+    this.slowMoImpactPos = { x, y: 0.65, z };
+    this.shakeIntensity = 0.035;
+    this.stage.spawnBurst("bolts", x, 0.58, z);
+    this.stage.spawnRageImpactMicroBurst(x, 0.65, z, heavy);
+    const steps = Math.max(1, Math.round(advanceSec / RULES.dt));
+    for (let i = 0; i < steps; i++) {
+      this.realElapsed += RULES.dt;
+      this.stage.stepParticles(RULES.dt * 0.35);
+      this.stage.stepMicroDetail(RULES.dt, RULES.dt * 0.38, this.realElapsed, this.save.reducedMotion);
+    }
+    this.renderFrame();
+    this.syncHud();
+  }
+
+  renderFrame(): void {
+    this.stage.render(this.buildSnapshot());
+  }
+
+  getDiagnostics(): Record<string, unknown> {
+    const gpu = this.stage.getDiagnostics();
+    return {
+      screen: this.screen,
+      chapter: this.sim.chapter,
+      over: this.sim.over,
+      loseReason: this.sim.loseReason,
+      elapsed: Number(this.sim.elapsed.toFixed(2)),
+      playerX: Number(this.sim.player.x.toFixed(2)),
+      playerZ: Number(this.sim.player.z.toFixed(2)),
+      hearts: this.sim.player.hearts,
+      anger: Math.round(this.sim.player.anger),
+      centralHp: Math.round(this.sim.centralHp),
+      patchesRestored: this.sim.patchesRestored,
+      herdFairValue: this.sim.herdFairValue,
+      rivalScore: this.sim.rivalScore,
+      score: this.sim.score,
+      totalBrushes: this.sim.totalBrushes,
+      totalFeeds: this.sim.totalFeeds,
+      mowersBonked: this.sim.mowersBonked,
+      rivalCrashes: this.sim.rivalCrashes,
+      cowsAlive: this.sim.aliveCowsCount,
+      brushedCows: this.sim.brushedCowsCount,
+      activeCalmRadiusBonus: this.sim.activeCalmRadiusBonus,
+      gateOpen: this.sim.gateOpen,
+      showLineage: this.showLineage,
+      introVideoAvailable: Boolean(this.introVideoUrl),
+      audio: this.audio.diagnostics,
+      ...gpu,
+    };
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    if (this.rafId !== null) cancelAnimationFrame(this.rafId);
+    this.abort.abort();
+    this.look.dispose();
+    this.stage.dispose();
+    this.audio.dispose();
+    this.renderer.dispose();
+  }
+
+  private bindEvents(): void {
+    const o = { signal: this.abort.signal };
+    window.addEventListener("resize", () => this.handleResize(), o);
+
+    window.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.code === "KeyM") {
+          this.toggleMute();
+          return;
+        }
+        if (e.code === "KeyL" && this.screen !== "title") {
+          this.showLineage = !this.showLineage;
+          this.syncHud();
+          return;
+        }
+        if (e.code === "KeyR" && this.screen !== "title") {
+          this.restart();
+          return;
+        }
+        if (e.code === "KeyP" || e.code === "Escape") {
+          if (this.screen === "play") this.setPaused(true);
+          else if (this.screen === "paused") this.setPaused(false);
+          return;
+        }
+        if (this.screen !== "play") return;
+
+        this.keys.add(e.code);
+        if (e.code === "KeyB") this.queuedBrush = true;
+        if (e.code === "KeyE") this.queuedInteract = true;
+        if (e.code === "Space") {
+          e.preventDefault();
+          this.queuedDash = true;
+        }
+        if (e.code === "KeyF" || e.code === "Enter") this.queuedCharge = true;
+        if (e.code === "KeyQ") this.queuedTaunt = true;
+      },
+      o,
+    );
+
+    window.addEventListener(
+      "keyup",
+      (e) => {
+        this.keys.delete(e.code);
+      },
+      o,
+    );
+
+    this.canvas.addEventListener("contextmenu", (e) => e.preventDefault(), o);
+    this.canvas.addEventListener(
+      "mousedown",
+      (e) => {
+        if (this.screen !== "play") return;
+        void this.audio.unlock();
+        if (e.button === 2) {
+          this.queuedBrush = true;
+        } else if (e.button === 0 && this.look.locked) {
+          if (this.sim.player.anger >= RULES.rageChargeCost) {
+            this.queuedCharge = true;
+          } else {
+            this.queuedBrush = true;
+          }
+        }
+      },
+      o,
+    );
+  }
+
+  private handleResize(): void {
+    this.stage.resize(window.innerWidth, window.innerHeight);
+  }
+
+  private startLoop(): void {
+    const loop = (nowMs: number) => {
+      this.rafId = requestAnimationFrame(loop);
+      if (this.manualMode) {
+        this.lastRafMs = nowMs;
+        return;
+      }
+      const dt = this.lastRafMs > 0 ? Math.min(0.08, (nowMs - this.lastRafMs) / 1000) : RULES.dt;
+      this.lastRafMs = nowMs;
+      this.realElapsed += dt;
+
+      if (this.screen === "play") {
+        // Brief tactile hit-stop on heavy impacts (suppressed when reducedMotion is enabled).
+        if (this.hitStopTimer > 0 && !this.save.reducedMotion) {
+          this.hitStopTimer = Math.max(0, this.hitStopTimer - dt);
+          this.stage.stepParticles(dt * 0.25);
+          this.stage.stepMicroDetail(dt, dt * 0.25, this.realElapsed, this.save.reducedMotion);
+          this.renderFrame();
+          return;
+        }
+
+        // Microsecond-feel bullet-time slow-mo on Rage Charge impacts: dips simulation timeScale to ~0.18x
+        // while rendering locked 60 fps macro lean-in, sparks, tin gears & wool shockwave ring!
+        if (this.slowMoTimer > 0 && !this.save.reducedMotion) {
+          const timeScale = computeSlowMoTimeScale(
+            this.slowMoTimer,
+            STOP_MOTION.slowMoDurationSec,
+            STOP_MOTION.slowMoMinScale,
+          );
+          this.slowMoTimer = Math.max(0, this.slowMoTimer - dt);
+          if (this.slowMoTimer <= 0) this.slowMoImpactPos = null;
+          this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 0.42);
+          this.fixed.advance(dt * timeScale, (stepDt) => this.tick(stepDt, false));
+          const effectDt = dt * Math.max(0.28, timeScale);
+          this.stage.stepParticles(effectDt);
+          this.stage.stepMicroDetail(dt, effectDt, this.realElapsed, this.save.reducedMotion);
+          this.renderFrame();
+          this.syncHud();
+          return;
+        }
+
+        this.fixed.advance(dt, (stepDt) => this.tick(stepDt, true));
+        this.renderFrame();
+        this.syncHud();
+      } else {
+        this.stage.stepMicroDetail(dt, dt, this.realElapsed, this.save.reducedMotion);
+        this.updateAudioMood(dt);
+      }
+    };
+    this.rafId = requestAnimationFrame(loop);
+  }
+
+  private tick(dt: number, stepVisuals = true): void {
+    if (this.manualMode) {
+      this.realElapsed += dt;
+      if (this.slowMoTimer > 0) {
+        this.slowMoTimer = Math.max(0, this.slowMoTimer - dt);
+        if (this.slowMoTimer <= 0) this.slowMoImpactPos = null;
+      }
+    }
+    if (this.toastTimer > 0) {
+      this.toastTimer = Math.max(0, this.toastTimer - dt);
+      if (this.toastTimer === 0) this.toastText = "";
+    }
+    this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 0.48);
+    this.dustTrailCooldown = Math.max(0, this.dustTrailCooldown - dt);
+
+    if (this.screen !== "play") return;
+
+    const input = this.overrideInput ?? this.readPlayerInput(dt);
+    this.sim.step(dt, input);
+    this.processEvents(this.sim.drainEvents());
+
+    // Emit periodic hoof dust puffs during Highland Rage Charge & Barnacle charge!
+    if (this.dustTrailCooldown <= 0) {
+      if (this.sim.player.rageTimer > 0) {
+        const dustColor = this.sim.player.z > RULES.pastureMaxZ ? PALETTE.drySandHex : PALETTE.farmDirtHex;
+        this.stage.spawnBurst("dust", this.sim.player.x, 0.14, this.sim.player.z, dustColor);
+        this.dustTrailCooldown = 0.09;
+      } else if (this.sim.rivalBull.state === "charge") {
+        this.stage.spawnBurst("dust", this.sim.rivalBull.x, 0.18, this.sim.rivalBull.z, PALETTE.drySandHex);
+        this.dustTrailCooldown = 0.11;
+      }
+    }
+
+    if (stepVisuals) {
+      this.stage.stepParticles(dt);
+      this.stage.stepMicroDetail(dt, dt, this.realElapsed, this.save.reducedMotion);
+    }
+    this.updateAudioMood(dt);
+
+    if (this.sim.over) {
+      this.onRoundOver();
+    }
+  }
+
+  private triggerImpactFeel(hitStopSec: number, shakeAmp: number): void {
+    if (this.save.reducedMotion) return;
+    if (!this.manualMode) {
+      this.hitStopTimer = Math.max(this.hitStopTimer, hitStopSec);
+    }
+    this.shakeIntensity = Math.max(this.shakeIntensity, shakeAmp);
+  }
+
+  private triggerSlowMoImpact(x: number, z: number, heavy: boolean): void {
+    this.stage.spawnRageImpactMicroBurst(x, 0.65, z, heavy);
+    if (this.save.reducedMotion || this.manualMode) return;
+    this.slowMoTimer = Math.max(this.slowMoTimer, STOP_MOTION.slowMoDurationSec);
+    this.slowMoImpactPos = { x, y: 0.65, z };
+  }
+
+  private readPlayerInput(dt: number): SimInput {
+    const fwd =
+      (this.keys.has("KeyW") || this.keys.has("ArrowUp") ? 1 : 0) -
+      (this.keys.has("KeyS") || this.keys.has("ArrowDown") ? 1 : 0);
+    const str =
+      (this.keys.has("KeyD") || this.keys.has("ArrowRight") ? 1 : 0) -
+      (this.keys.has("KeyA") || this.keys.has("ArrowLeft") ? 1 : 0);
+    const lookDelta = this.look.takeLook(dt);
+
+    const input: SimInput = {
+      forward: fwd,
+      strafe: str,
+      yawDelta: -lookDelta.x * 0.0024,
+      pitchDelta: -lookDelta.y * 0.0021,
+      calm: this.keys.has("ShiftLeft") || this.keys.has("ShiftRight"),
+      brush: this.queuedBrush,
+      interact: this.queuedInteract,
+      dash: this.queuedDash,
+      charge: this.queuedCharge,
+      taunt: this.queuedTaunt,
+    };
+
+    this.queuedBrush = false;
+    this.queuedInteract = false;
+    this.queuedDash = false;
+    this.queuedCharge = false;
+    this.queuedTaunt = false;
+    return input;
+  }
+
+  private processEvents(events: readonly SimEvent[]): void {
+    for (const ev of events) {
+      switch (ev.type) {
+        case "brush":
+          this.audio.trigger("brush", 0.9);
+          this.audio.playMoo(ev.groomed < 0.35 ? "grumpy" : ev.isCalf ? "calf" : "happy", 700);
+          this.stage.spawnBurst("wool", ev.x, 1.05, ev.z, ev.coatHex);
+          this.stage.spawnBrushMicroFibers(ev.x, 1.02, ev.z, ev.coatHex, 38);
+          this.setToast(`Brushed ${ev.cowName} (${Math.round(ev.groomed * 100)}%) — Worth £${ev.value}!`);
+          break;
+        case "snort":
+          this.audio.trigger("snort", 0.8);
+          break;
+        case "feed":
+          this.audio.trigger("feed", 1);
+          this.audio.playMoo(ev.isCalf ? "calf" : "happy", 650);
+          this.stage.spawnBurst("petals", ev.x, 0.85, ev.z);
+          this.setToast(`Fed ${ev.cowName} (+£${ev.bonus} Fair Value)`);
+          break;
+        case "pickupFood":
+          this.audio.trigger("pickupFood", 0.8);
+          break;
+        case "pickupSeed":
+          this.audio.trigger("pickupSeed", 0.9);
+          break;
+        case "plant":
+          this.audio.trigger("plant", 1);
+          this.stage.spawnBurst("petals", ev.x, 0.3, ev.z);
+          this.setToast(`Meadow patch restored! (${ev.restored}/${ev.goal})`);
+          break;
+        case "dodge":
+          this.audio.trigger("dodge", ev.close ? 1 : 0.7);
+          this.stage.spawnBurst("dust", ev.x, 0.16, ev.z, PALETTE.drySandHex);
+          if (ev.close) this.setToast("Close dodge! +Anger");
+          break;
+        case "taunt":
+          this.audio.trigger("taunt", ev.provoked ? 1 : 0.7);
+          if (ev.provoked) {
+            this.audio.playMoo("grumpy", 900);
+            this.setToast("Barnacle provoked! Sidestep so he hits a mower!");
+          }
+          break;
+        case "rageCharge":
+          this.audio.trigger("rageCharge", 1);
+          this.audio.playMoo("charge", 600);
+          this.stage.spawnBurst("dust", ev.x, 0.22, ev.z, PALETTE.farmDirtHex);
+          this.setToast(
+            ev.droppedSeeds > 0
+              ? `HIGHLAND RAGE CHARGE! (${ev.droppedSeeds} seeds scattered)`
+              : "HIGHLAND RAGE CHARGE!",
+          );
+          break;
+        case "mowerBonk":
+          this.audio.trigger("mowerBonk", ev.heavy ? 1 : 0.85);
+          this.stage.spawnBurst("bolts", ev.x, 0.55, ev.z);
+          this.stage.spawnBurst("dust", ev.x, 0.22, ev.z, PALETTE.drySandHex);
+          if (ev.destroyed || ev.heavy || this.sim.player.rageTimer > 0) {
+            this.triggerSlowMoImpact(ev.x, ev.z, ev.heavy);
+          }
+          this.triggerImpactFeel(ev.destroyed || ev.heavy ? 0.052 : 0.036, ev.destroyed || ev.heavy ? 0.12 : 0.075);
+          if (ev.destroyed) {
+            this.audio.playMoo("charge", 900);
+            this.setToast(ev.heavy ? "Mega-Mulcher smashed!" : "Robo-Trimmer sent spinning!");
+          }
+          break;
+        case "rivalCrash":
+          this.audio.trigger("rivalCrash", 1);
+          this.audio.playMoo("charge", 700);
+          this.stage.spawnBurst("bolts", ev.x, 0.65, ev.z);
+          this.stage.spawnBurst("dust", ev.x, 0.26, ev.z, PALETTE.drySandHex);
+          this.triggerSlowMoImpact(ev.x, ev.z, true);
+          this.triggerImpactFeel(0.055, 0.13);
+          this.setToast(`Barnacle crashed straight into a mower! (+${ev.bonus} pts)`);
+          break;
+        case "crateBreak":
+          this.audio.trigger("crateBreak", 0.9);
+          this.stage.spawnBurst("splinters", ev.x, 0.48, ev.z);
+          this.triggerImpactFeel(0.032, 0.06);
+          break;
+        case "shotgunWarn":
+          this.audio.trigger("shotgunWarn", 0.8);
+          break;
+        case "shotgunBlast":
+          this.audio.trigger("shotgunBlast", 1);
+          this.stage.spawnBurst("dust", ev.x + Math.sin(ev.yaw) * 0.9, 1.05, ev.z + Math.cos(ev.yaw) * 0.9, 0xd8cfc0);
+          this.triggerImpactFeel(0, 0.055);
+          break;
+        case "gullChase":
+          this.audio.trigger("gullChase", 0.85);
+          this.stage.spawnBurst("feathers", ev.x, ev.y, ev.z);
+          break;
+        case "finalWave":
+          this.audio.trigger("finalWave", 1);
+          this.audio.playMoo("grumpy", 800);
+          this.setToast("FINAL WAVE: Mega-Mulcher rolling onto the pasture!");
+          break;
+        case "gateOpen":
+          this.audio.trigger("gateOpen", 1);
+          this.audio.playMoo("happy", 800);
+          this.audio.playMoo("calf", 0, 260);
+          this.setToast("NORTH GATE OPEN! Lead your Highland herd to the Fair Truck!");
+          break;
+        case "hurt":
+          this.audio.trigger("hurt", 1);
+          this.audio.playMoo("grumpy", 700);
+          this.triggerImpactFeel(0.038, 0.1);
+          break;
+        case "win":
+          this.audio.trigger("win", 1);
+          this.audio.playMoo("happy", 500);
+          this.audio.playMoo("calf", 0, 240);
+          break;
+        case "lose":
+          this.audio.trigger("lose", 1);
+          break;
+        case "chapter":
+          break;
+      }
+    }
+  }
+
+  private onRoundOver(): void {
+    this.screen = "over";
+    this.look.setEngaged(false);
+    if (this.sim.herdFairValue > this.save.bestFairValue || this.sim.score > this.save.bestScore) {
+      this.save = {
+        ...this.save,
+        bestFairValue: Math.max(this.save.bestFairValue, this.sim.herdFairValue),
+        bestScore: Math.max(this.save.bestScore, this.sim.score),
+      };
+      writeSave(this.save);
+    }
+  }
+
+  private setToast(text: string): void {
+    this.toastText = text;
+    this.toastTimer = 2.4;
+  }
+
+  private updateAudioMood(dt: number): void {
+    const scene =
+      this.screen === "title"
+        ? "title"
+        : this.sim.over
+          ? "over"
+          : CHAPTER_COPY[this.sim.chapter].isIntro
+            ? "intro"
+            : "play";
+
+    this.audio.update(dt, {
+      scene,
+      danger: this.sim.dangerLevel,
+      anger: this.sim.player.anger / RULES.maxAnger,
+      tideLevel: this.sim.tideLevel,
+      calming: this.sim.player.calm || this.sim.player.brushSwingTimer > 0,
+      raging: this.sim.player.rageTimer > 0,
+      telegraphing:
+        this.sim.rivalFarmers.some((r) => r.state === "aim") || this.sim.rivalBull.state === "telegraph",
+      grooming: this.sim.groomingGrooveTimer > 0,
+      victorious: this.sim.over === "win" || this.sim.gateOpen,
+    });
+  }
+
+  private syncHud(): void {
+    this.hud.update({
+      screen: this.screen,
+      sim: this.sim,
+      muted: this.audio.isMuted,
+      reducedMotion: this.save.reducedMotion,
+      showLineage: this.showLineage,
+      pointerLocked: this.look.locked,
+      bestFairValue: this.save.bestFairValue,
+      bestScore: this.save.bestScore,
+      toastText: this.toastText,
+      introVideoUrl: this.introVideoUrl,
+    });
+  }
+
+  private buildSnapshot(): StageSnapshot {
+    const slowMoTimeScale =
+      this.slowMoTimer > 0 && !this.save.reducedMotion
+        ? computeSlowMoTimeScale(this.slowMoTimer, STOP_MOTION.slowMoDurationSec, STOP_MOTION.slowMoMinScale)
+        : 1;
+    const slowMoFocus =
+      this.slowMoImpactPos && slowMoTimeScale < 0.99
+        ? {
+            x: this.slowMoImpactPos.x,
+            y: this.slowMoImpactPos.y,
+            z: this.slowMoImpactPos.z,
+            intensity: Math.min(1, (1 - slowMoTimeScale) / (1 - STOP_MOTION.slowMoMinScale)),
+          }
+        : null;
+
+    return {
+      elapsed: this.sim.elapsed,
+      renderTime: this.realElapsed,
+      chapter: this.sim.chapter,
+      gateOpen: this.sim.gateOpen,
+      tideZ: this.sim.tideZ,
+      tideRising: this.sim.tideRising,
+      centralHp: this.sim.centralHp,
+      reducedMotion: this.save.reducedMotion,
+      shakeIntensity: this.shakeIntensity,
+      slowMoTimeScale,
+      slowMoFocus,
+      player: this.sim.player,
+      cows: this.sim.cows,
+      foods: this.sim.foods,
+      seeds: this.sim.seeds,
+      patches: this.sim.patches,
+      obstacles: this.sim.obstacles,
+      mowers: this.sim.mowers,
+      seagulls: this.sim.seagulls,
+      rivalFarmers: this.sim.rivalFarmers,
+      rivalBull: this.sim.rivalBull,
+    };
+  }
+}

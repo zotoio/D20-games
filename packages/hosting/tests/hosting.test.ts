@@ -116,15 +116,20 @@ describe("game discovery and catalog generation", () => {
   it("discovers all monorepo games with valid manifests and media", async () => {
     const games = await discoverGames(REPO_ROOT);
     const slugs = games.map((g) => g.slug);
-    expect(slugs).toEqual(["aegis-island", "helios-drift", "prism-overdrive", "quiet-hours"]);
+    expect(slugs).toEqual(["aegis-island", "helios-drift", "prism-overdrive", "highland-fury", "quiet-hours"]);
 
     const { catalog, mediaFiles } = await buildPublicCatalog(games, "d20.zoto.io");
-    expect(catalog.games).toHaveLength(4);
+    expect(catalog.games).toHaveLength(5);
     expect(catalog.games[0]?.landingUrl).toBe("https://aegis-island.d20.zoto.io/");
     expect(catalog.games[0]?.playUrl).toBe("https://aegis-island.d20.zoto.io/play/");
     expect(catalog.games[0]?.multiplayer).toBe(true);
     expect(catalog.games[1]?.videos).toHaveLength(2);
     expect(catalog.games[2]?.prompts[0]?.text).toContain("psychedelic racing game");
+    expect(catalog.games[3]?.landingUrl).toBe("https://highland-fury.d20.zoto.io/");
+    expect(catalog.games[3]?.playUrl).toBe("https://highland-fury.d20.zoto.io/play/");
+    expect(catalog.games[3]?.starterPrompts[0]?.prompt).not.toMatch(/\bThree\.js\b/);
+    expect(catalog.games[4]?.landingUrl).toBe("https://quiet-hours.d20.zoto.io/");
+    expect(catalog.games[4]?.playUrl).toBe("https://quiet-hours.d20.zoto.io/play/");
     expect(catalog.games[0]?.starterPrompts[0]?.prompt).toContain("/D20-inception");
     expect(catalog.games[0]?.starterPrompts[0]?.prompt).not.toMatch(/\bThree\.js\b/);
     expect(catalog.games[2]?.starterPrompts[0]?.title).toMatch(/hover racing/i);

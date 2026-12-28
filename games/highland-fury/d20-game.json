@@ -1,0 +1,121 @@
+{
+  "slug": "highland-fury",
+  "title": "Highland Fury",
+  "tagline": "Organic, high-quality weird stop-motion coastal pasture contest: brush shaggy wool-felt Highland cows across a Gen 1->2->3 lineage and smash weathered-tin robotic mowers for the Golden Bell.",
+  "summary": "One unified 3D first-person game combining the best of Beach Cows and Fury Fluff in the approved handcrafted wool-felt / stop-motion aesthetic (zero glossy plastic). Start with a playable croft-to-coast intro, brush shaggy Highland cows to part their long eye fringe and unlock Gen 1 -> Gen 2 -> Gen 3 lineage perks (Salt-Whisperer, Fog-Browed, Moss-Horned, Tide-Staring, Wool-Titan), plant golden seed pods on scarred coastal turf, smash boxy weathered-tin mowers with Anger-fueled Highland Rage Charges, lure Rival Bull Barnacle into mowers, and celebrate at the Seaside Fair Golden Bell Award Ceremony before high tide.",
+  "genre": "3D First-Person Coastal Pasture Action",
+  "status": "playable",
+  "released": "2026-12-28",
+  "order": 4,
+  "accent": "5YR 5.4/8",
+  "accentSecondary": "5GY 5.8/6",
+  "multiplayer": false,
+  "studioVersion": "D20 v1.2.0",
+  "highlights": [
+    "Hybrid 12-14 Hz Stepped Stop-Motion Puppets Inside Locked 60 fps Hyper-Detail",
+    "Macro Miniature Craft: PBR Wool Normals, Wet Catchlight Eyes & Contact AO",
+    "60 fps Wool-Fringe Parting, Micro-Fibers & 0.18x Slow-Mo Rage Impact Slams",
+    "Gen 1 -> Gen 2 -> Gen 3 Highland Lineage Tree with Gameplay-Perk Traits",
+    "Expressive Multi-Formant Cow Moos (No Human Voice) & 5-State Adaptive Audio",
+    "Zero-404 Runtime Asset Hooks (Rigged GLBs, PBR Maps, Cow Moos, Intro MP4)"
+  ],
+  "controls": [
+    { "keys": "Mouse", "action": "First-person look (click to pointer-lock; drag / edge-turn fallback)" },
+    { "keys": "W A S D / Arrows", "action": "Move through farmyard, coastal path, and beach pasture" },
+    { "keys": "B / Right Click", "action": "Brush nearby Highland cow (parts eye fringe, spawns wool tufts, raises coat grade & G1->G3 pedigree)" },
+    { "keys": "E", "action": "Feed carried seaweed/hay to cow ahead, or plant a golden seed pod on scarred turf" },
+    { "keys": "Space", "action": "Dodge-dash (close dodge builds Anger)" },
+    { "keys": "F / Left Click", "action": "Unleash Highland Rage Charge (blasts mowers with tin bolts, breaks crates, scatters gulls; drops held seeds)" },
+    { "keys": "Q", "action": "Angry Bellow taunt (lures Rival Bull Barnacle along his red charge lane into mowers)" },
+    { "keys": "Shift", "action": "Deep Breath calm focus (cools Anger faster & widens pickup aura via brushed lineage perks)" },
+    { "keys": "L", "action": "Toggle Gen 1 -> Gen 2 -> Gen 3 Highland Lineage & Pedigree tree" },
+    { "keys": "P / Esc · M · R", "action": "Pause / Resume · Mute adaptive audio · Instant restart" }
+  ],
+  "starterPrompts": [
+    {
+      "id": "highland-fury-unified",
+      "title": "Wool-felt stop-motion Highland cow brushing, Gen 3 lineage & mower-rage fair",
+      "target": "3D first-person coastal pasture action · browser",
+      "prompt": "/D20-inception\n\nI want one unified, organic, high-quality weird first-person 3D coastal game in a handcrafted wool-felt stop-motion aesthetic where I care for a shaggy Highland herd preparing for the Seaside Fair Golden Bell. Every cow and calf across three generations has curved horns and long hair over their eyes ready to be brushed aside to boost coat grades, unlock quirk perks, and cascade family lineage value. Mood: windswept salt-bleached coast, tactile matte craft materials, deadpan eccentric charm. Goal: play through a quick farmyard-to-beach intro, balance brushing and feeding cows against replanting mower-scarred meadow patches, unleash Anger-fueled Rage Charges (which scatter held seeds if you don't calm down first), lure rivals into boxy weathered-tin mowers, and escort the herd through the north gate for the Golden Bell Award Ceremony before high tide."
+    }
+  ],
+  "prompts": [
+    {
+      "label": "Unified direction",
+      "date": "2026-12-28",
+      "model": "Open Game Studio (zotoio/D20 v1.2.0)",
+      "kind": "verbatim",
+      "text": "Merge them. 1 game. Beast of each. Another key mechanic is brushing cows to make them more friendly and therefore much more valuable. And for their lineage. Also, all cows must have highland style shape including horns and hair over eyes ready for brushing. Make it animatable and not glossy vapour ware."
+    },
+    {
+      "label": "Creative tone update",
+      "date": "2026-12-28",
+      "model": "Open Game Studio (zotoio/D20 v1.2.0)",
+      "kind": "verbatim",
+      "text": "Organic, hq wierd"
+    },
+    {
+      "label": "Max-polish mandate",
+      "date": "2026-12-28",
+      "model": "Open Game Studio (zotoio/D20 v1.2.0)",
+      "kind": "verbatim",
+      "text": "Community testing has rave reviews. Build to max!"
+    },
+    {
+      "label": "Miniature diorama fidelity mandate",
+      "date": "2026-12-28",
+      "model": "Open Game Studio (zotoio/D20 v1.2.0)",
+      "kind": "verbatim",
+      "text": "Demo and gameplay must be this level."
+    },
+    {
+      "label": "Hybrid 60fps stop-motion & moo-only realism",
+      "date": "2026-12-28",
+      "model": "Open Game Studio (zotoio/D20 v1.2.0)",
+      "kind": "verbatim",
+      "text": "Get the look and low fps stop motion vibes, but at 60fps to accentuate things not usually possible with stop motion such as tera close high fps detail down to microseconds. go nuts and make realistic. don't use voice, but do use moo. Needs comfy quality."
+    }
+  ],
+  "videos": [],
+  "screenshots": [
+    {
+      "src": "artifacts/qa/highland-cow-closeup.png",
+      "alt": "Macro close-up of a needle-felted Highland cow with normal-mapped wool curls, chestnut-iris wet eyes, banded horns, and grounded contact AO on the coastal croft",
+      "caption": "Photorealistic macro miniature craft: normal-mapped wool micro-fuzz, chestnut-iris clearcoat wet eyes, curved shaggy fringe locks, oiled-oak brush, and grounded contact AO."
+    },
+    {
+      "src": "artifacts/qa/brushing-lineage-ui.png",
+      "alt": "First-person brushing of Mairi parting her wool fringe at 60 fps with floating wool-fluff micro-fibers, golden glints, macro tilt-shift bokeh, and the G1-G3 Lineage panel",
+      "caption": "60 fps spring-damped wool-fringe parting, floating wool-fluff micro-fibers & warm sheen glints contrasting against 12 Hz stop-motion puppet poses."
+    },
+    {
+      "src": "artifacts/qa/rage-impact-slowmo.png",
+      "alt": "0.18x slow-motion Highland Rage Charge slam into a scratched riveted tin Robo-Trimmer bursting with 60 fps sparks, tumbling bolts, and an expanding wool shockwave ring",
+      "caption": "Microsecond-feel 0.18x bullet-time Rage Charge slam at locked 60 fps: macro lean-in, velocity-stretched sparks, tumbling tin gears, and wool shockwave ring."
+    },
+    {
+      "src": "artifacts/qa/mower-meadow-action.png",
+      "alt": "Coastal pasture action with a riveted weathered-tin mower bursting bolts, knit-sweater rival farmers, Barnacle's red charge lane, swaying coastal grass, and the Highland herd",
+      "caption": "Miniature coastal meadow scramble: scratched riveted galvanized-tin mower with glowing red LED eyes, Barnacle lure lane, and 2,100 AO-rooted swaying grass tufts."
+    },
+    {
+      "src": "artifacts/qa/coastal-beach-surf.png",
+      "alt": "Highland herd grazing along golden sandy dunes framed by driftwood logs, beach pebbles, a swooping seagull, sea-cliffs, and capillary rolling ocean surf",
+      "caption": "Contoured pasture-to-beach coastal diorama: golden dunes, damp shoreline sand, water-worn pebbles, marram grass, and rolling whitecap ocean surf."
+    },
+    {
+      "src": "artifacts/qa/golden-bell-ceremony.png",
+      "alt": "Seaside Fair Golden Bell Award Ceremony victory screen showing Herd Fair Value, mowers smashed, and per-cow Gen 1 to Gen 3 coat grades and pedigree multipliers",
+      "caption": "Seaside Fair Golden Bell Award Ceremony judging every cow's brushed coat grade and cascading pedigree multiplier."
+    }
+  ],
+  "photosensitivityNote": "Uses warm golden-hour coastal lighting with zero harsh full-screen flashes. Respects prefers-reduced-motion automatically and includes an in-HUD Motion: Calm toggle that disables tilt-shift blur, slow-mo bullet-time, hit-stop, and micro-shake.",
+  "showcaseStory": "Highland Fury merges the first-person Seaside Fair coastal contest from Beach Cows with the calm-vs-anger mower restoration and rival-baiting combat of Fury Fluff, pushed to photorealistic macro stop-motion craft at locked 60 fps: stepped 12-14 Hz puppet animation contrasted with 60 fps wool-fringe brush parting, sunlit micro-fibers, and 0.18x slow-motion Rage Charge spark bursts, expressive multi-formant Highland cow moos (zero human spoken voice), Gen 1 -> Gen 2 -> Gen 3 lineage perks, 5-state adaptive @demos/audio soundtrack, and zero-404 optional runtime hooks for rigged diorama GLBs, PBR maps, cow moo samples, and intro MP4.",
+  "showcaseToolIds": [
+    "d20-plugin",
+    "zoto-spec-system",
+    "three",
+    "tone",
+    "playwright"
+  ]
+}

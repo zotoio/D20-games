@@ -1,0 +1,24 @@
+---
+id: "d20hf03"
+title: "Highland Fury unified game design, wool-felt art direction, and verification"
+description: "Unified Beach Cows + Fury Fluff game in games/highland-fury (ports 5210/5211) pushed to max polish: approved wool-felt stop-motion organic-weird aesthetic, Gen 1->2->3 lineage perks, stop-motion particle & impact feel, 5-state adaptive audio, Golden Bell Award Ceremony, and optional zero-404 zoto asset hooks."
+type: "learning"
+strength: 2
+created: 2026-12-28
+modified: 2026-12-28
+source: "highland-fury-max-polish"
+tags: [highland-fury, art-direction, wool-felt, stop-motion, lineage, brushing, threejs, tonejs, balance]
+---
+
+## Unified Game Scope (`games/highland-fury`)
+
+- Merged the strongest systems from the Beach Cows and Fury Fluff prototypes into one playable 3D Three.js game (`games/highland-fury`, dev port `5210`, preview port `5211`) without modifying existing games.
+- **Gen 1 → Gen 2 → Gen 3 Brushing, Lineage & Gameplay Perks:** Founders `Mairi` (*Salt-Whisperer*) × `Torquil` (*Fog-Browed*) → Gen 2 calves `Bramble` (*Moss-Horned*) & `Peatling` (*Tide-Staring*) → Gen 3 grand-calf `Heather` (*Wool-Titan*). All share articulated wool-felt Highland cow silhouettes (curved ivory-to-charcoal horns, blush-beige muzzles, stubby charcoal hooves, wide white eyes beneath 11 shaggy eye-fringe locks). Brushing (`B` / Right-Click) physically parts the eye fringe, spawns flying wool tufts, advances Coat Grade (`Tangled` → `Combed` → `Show-Fluffed` → `Golden Fleece`), unlocks Calm-aura radius perks, and cascades inherited pedigree multipliers down Gen 1 → Gen 2 → Gen 3, culminating in the **Seaside Fair Golden Bell Award Ceremony** judging ledger.
+- **Hybrid 12–14 Hz Stop-Motion Puppet Cadence + Locked 60 fps Hyper-Detail (`src/render/stop-motion.ts`, `src/render/micro-detail.ts`):** Character & prop poses (cows, farmers, Barnacle, mowers, gulls, GLB `updateStepped` mixers) quantize onto discrete ~12–14 Hz stop-motion frames while simulation, camera, dynamic 12-tap circular miniature tilt-shift bokeh DOF (`computeTiltShiftProfile` — strong top/bottom blur band on very wide coastal establishing shots, sweeping pans & zooms; wide razor-crisp portrait band on hero Highland cow close-ups so wet eyes & brushable wool fringe stay sharp), spring-damped brush & `Cow_Fringe_Brushable` / 13 curved organic wool-fringe locks, pooled `InstancedMesh` floating wool-fluff micro-fibers, coastal dust motes, sea-spray mist, and brief `0.18x` slow-mo Rage Charge impact close-ups (velocity-stretched sparks, tumbling tin gears/bolts, wool shockwave ring) run at locked 60 fps.
+- **Photorealistic "Comfy Quality" Macro Miniature Craft (`org1.jpg`):** Sculpted pasture-to-beach heightfield (`src/world/terrain.ts`) with Sobel tangent-space PBR normal/roughness maps (`woolNormal`, `hornNormal`, `terrainNormal`, `tinNormal`, `tinRoughness`, `driftwoodNormal`, `shingleNormal`), soft radial ground contact AO (`createContactAoTexture`), golden-hour coastal sky dome + PMREM HDRI + warm rim backlight, capillary GLSL rolling whitecap ocean surf tied to `tideZ`, 4-pane lantern-lit shingled croft huts, 2,100 AO-rooted swaying coastal grass tufts, 240 velvety normal-mapped moss cushions, 320 5-petal wildflowers, and 440 water-worn pebbles. Cow eyes use chestnut-amber iris rings + wet `clearcoat: 1.0`.
+- **Audio — ZERO Human Spoken Voice, Expressive Highland Cow Moos + 5-State Adaptive Soundtrack (`@demos/audio` + Tone.js):** `croft`, `grooming`, `raid`, `rage`, and `fanfare` states + optional `manifest.moos` (`happy`, `grumpy`, `charge`, `calf` loading `../assets/audio/moos/moo_*.ogg`) backed by a procedural 3-formant WebAudio bovine vocal-tract moo synthesizer (strictly NO human spoken voice/TTS and NO Stable Audio 3).
+- **Zero-404 Rigged Diorama GLB Loader (`public/assets/manifest.json`):** Strictly Zod-validated manifest (`OptionalAssetManifestSchema`, stripping legacy empty `voices`) supporting incoming ComfyUI (+ LoRA) → TRELLIS.2 → Blender 5.2.1 → SkinTokens GLBs (`highland-cow.glb`, `farmer.glb`, `robo-mower.glb`, `seagull.glb`, `coastal-hut.glb`, `farmer-brush.glb`), ComfyUI PBR maps, recorded cow moos, and `public/media/intro.mp4`.
+
+## Verification Baseline
+
+- Verified with `pnpm --filter highland-fury test` (4 files, 26 tests: architecture/safety, Gen 1->3 lineage/brushing/rage, 5-state audio & moo manifest schema, terrain heightfield, rigged GLB loader, and hybrid stop-motion/spring/slow-mo/dynamic-tilt-shift math), `pnpm --filter highland-fury bots` (6/6 40-seed D20 gates: `idle` 0/40, `careful` 40/40, `greedy` 23/40, 0 timeouts, 100% deterministic), `pnpm --filter highland-fury qa` (17/17 Playwright WebGL checks + 6 macro screenshots including crisp cow brushing close-ups, 0.18x slow-mo zoom & wide coastal establishing tilt-shift + GPU restart leak check + 0 console errors), `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm scan:public`, and `pnpm audit` (0 vulnerabilities).

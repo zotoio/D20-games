@@ -109,45 +109,13 @@ Parent agents may pass a `context_manifest` stanza in the spawn prompt to tell a
 
 A pnpm workspace of browser games following [zotoio/D20](https://github.com/zotoio/D20). [ARCHITECTURE.md](ARCHITECTURE.md) explains the layout and layers, and `games/aegis-island/ARCHITECTURE.md` has a recipe for each kind of addition. Read a game's `design/game-brief.md` before changing how it plays, and `artifacts/game-progress.md` for decisions already made.
 
-## Required User-Level Plugins
+## User-Level Plugins & CRUX Memories
 
-Three repositories make up the D20 setup:
+`zotoio/D20` is the plugin source (OSS tools + Hugging Face/local-GPU models), `zotoio/zoto-agents` publishes the user-level plugins, and `zotoio/D20-games` is the example-games monorepo — **never vendor plugins into `.cursor/`**.
 
-- **[`zotoio/D20`](https://github.com/zotoio/D20)** — canonical upstream plugin source aggregating 44 reviewed OSS tools and optional local-GPU / Hugging Face model pipelines.
-- **[`zotoio/zoto-agents`](https://github.com/zotoio/zoto-agents)** — public marketplace distributing the user-level plugins below for Cursor, Claude Code, and Codex.
-- **`zotoio/D20-games`** (this repo) — public monorepo of example games and the `d20.zoto.io` showcase; **do not vendor or duplicate plugins into `.cursor/`**.
-
-Before doing substantial work in this repo, check that these **user-level** plugins are installed from `zotoio/zoto-agents` (pinned versions in `.zoto/plugins.json`):
-
-| Plugin | Min version | Marketplace path | Provides |
-| --- | --- | --- | --- |
-| `open-game-studio` | `1.2.0` | `plugins/open-game-studio` | 19 D20 game-dev skills, security/session/post-edit hooks, `d20-open-game-studio` stdio MCP, `/D20-inception` |
-| `crux-compress` | `2.11.8` | `plugins/crux-compress` | CRUX compression, memory commands/agents/skills, user-level memory hooks |
-| `zoto-spec-system` | `0.10.0` | `plugins/zoto-spec-system` | `/z-spec-*` spec creation, judging, execution, and `/D20-inception` handoff |
-
-Check your machine and repo scaffolding:
-
-```bash
-pnpm check:plugins                    # validates repo config + reports user-level plugins
-pnpm check:plugins --require-installed # fails if any user-level plugin is missing/outdated
-```
-
-If any plugin is missing or outdated, install or update it at **user level** from `zotoio/zoto-agents`:
-
-- **Cursor**: add marketplace `zotoio/zoto-agents`, install `open-game-studio`, `crux-compress`, and `zoto-spec-system`, and keep Cursor Hooks enabled (requires `python3` and `node >= 22.18` on `PATH`).
-- **Claude Code**: `/plugin marketplace add zotoio/zoto-agents`, then `/plugin install open-game-studio@zoto-agents`, `crux-compress@zoto-agents`, and `zoto-spec-system@zoto-agents`.
-- **Codex**: `codex plugin marketplace add zotoio/zoto-agents`, then install all three from `/plugins`.
-- **Other Agent Plugins v1.1.0 clients**: install `zotoio/D20` via `pnpm dlx plugins add` or `pnpm dlx skills add`.
-
-See [docs/AGENT-PLUGINS.md](docs/AGENT-PLUGINS.md) for full setup, user-level CRUX hook verification, MCP env-var configuration, updating, and security guards. Keep D20's security hooks intact and never auto-enable editor MCPs without user approval.
-
-## Repository Memories (CRUX)
-
-CRUX memories are **enabled** in `.crux/crux-memories.json` and indexed at `.crux/memory-index.yml` (see `memories/README.md`).
-
-1. **Recall early** — At the start of work, skim `.crux/memory-index.yml` (or run `/crux-recall` / user-level `crux-memories` MCP search) and read matching `memories/**/*.memory.md` files. Annotate statements influenced by a memory inline as `[memory:{title}]` so user-level CRUX hooks track references.
-2. **Record as you go** — Capture durable **decisions**, **what changed**, **security scan results**, and **unresolved issues** with `/crux-remember` (or `/crux-dream` after `/z-spec-execute`). Update existing topics in place instead of duplicating, and rebuild `.crux/memory-index.yml`.
-3. **Public repo safety** — Never store secrets, tokens, personal data, or private machine paths in memories or trackers.
+- **Install / update / verify** `open-game-studio` (>= 1.2.0), `crux-compress` (>= 2.11.8), and `zoto-spec-system` (>= 0.10.0) at user level via `zotoio/zoto-agents` `scripts/user-plugins.mjs` (`install`, optionally `--install-crux-mcp`; then `node ~/.local/share/zoto-agents/user-plugins.mjs update --ref main` and `verify`), and run `pnpm check:plugins`. See [docs/AGENT-PLUGINS.md](docs/AGENT-PLUGINS.md).
+- **Recall CRUX memories early**: check **both** project `.crux/memory-index.yml` (`/crux-recall` or `crux-memories` MCP) and user-level `~/.crux/memory-index.yml` (inside a CRUX-enabled repo, `crux-memories` MCP returns only project memories). Cite memories inline as `[memory:{title}]`.
+- **Save durable context as you go**: record decisions, changes, security scan results, and unresolved issues via `/crux-remember` or `/crux-dream`, updating existing topics in place and rebuilding `.crux/memory-index.yml`. Never store secrets, personal data, or private paths in memories.
 
 ## Rules
 

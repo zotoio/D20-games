@@ -10,9 +10,7 @@ export interface PluginPin {
   marketplacePath: string;
   upstreamRepo: string;
   upstreamUrl: string;
-  releaseTag: string;
-  releaseCommit: string;
-  inspectedMainCommit: string;
+  syncedCommit?: string;
   license: string;
   envOverride: string;
   provides: {
@@ -31,8 +29,10 @@ export interface PluginPinsManifest {
     name: string;
     repo: string;
     url: string;
-    pinnedCommit: string;
-    marketplaceVersion: string;
+    ref: string;
+    installerScript: string;
+    installedHelper: string;
+    installerDocs: string;
   };
   repositories: Record<string, { repo: string; url: string; role: string }>;
   plugins: PluginPin[];
@@ -113,8 +113,8 @@ export function loadPluginPins(repoRoot: string): PluginPinsManifest {
   if (raw.schemaVersion !== 1 || raw.installMode !== "user-level") {
     throw new Error("Invalid .zoto/plugins.json: expected schemaVersion=1 and installMode='user-level'");
   }
-  if (!raw.marketplace?.repo || !SHA40_RE.test(raw.marketplace.pinnedCommit ?? "")) {
-    throw new Error("Invalid .zoto/plugins.json: marketplace.pinnedCommit must be a 40-char commit SHA");
+  if (!raw.marketplace?.repo || !raw.marketplace?.installerScript || !raw.marketplace?.installedHelper) {
+    throw new Error("Invalid .zoto/plugins.json: marketplace must declare repo, installerScript, and installedHelper");
   }
   if (!Array.isArray(raw.plugins) || raw.plugins.length === 0) {
     throw new Error("Invalid .zoto/plugins.json: plugins must be a non-empty array");
@@ -123,8 +123,8 @@ export function loadPluginPins(repoRoot: string): PluginPinsManifest {
     if (!parseSemver(p.minVersion)) {
       throw new Error(`Invalid minVersion for plugin ${p.name}: ${p.minVersion}`);
     }
-    if (!SHA40_RE.test(p.releaseCommit) || !SHA40_RE.test(p.inspectedMainCommit)) {
-      throw new Error(`Invalid commit SHA pin for plugin ${p.name}`);
+    if (p.syncedCommit !== undefined && !SHA40_RE.test(p.syncedCommit)) {
+      throw new Error(`Invalid syncedCommit SHA for plugin ${p.name}`);
     }
   }
   return raw;
@@ -179,27 +179,37 @@ export function checkRepoScaffolding(repoRoot: string, pins: PluginPinsManifest)
   const warnings: string[] = [];
 
   const cruxPin = pins.plugins.find((p) => p.name === "crux-compress");
-  const expectedCruxVersion = cruxPin?.minVersion ?? "2.11.8";
+  const minCruxVersion = cruxPin?.minVersion ?? "2.11.8";
 
-  // 1. CRUX.md + .crux/crux.json
+  // 1. CRUX.md + .crux/crux.json (must match each other and satisfy >= minVersion)
   const cruxSpecPath = path.join(repoRoot, "CRUX.md");
+  const cruxJsonPath = path.join(repoRoot, ".crux", "crux.json");
+  let specVersion: string | null = null;
+  let jsonVersion: string | null = null;
+
   if (!existsSync(cruxSpecPath)) {
-    errors.push("Missing CRUX.md at repo root (run /z-crux-init or restore from crux-compress)");
+    errors.push("Missing CRUX.md at repo root (run init-crux or /z-crux-init)");
   } else {
     const specText = readFileSync(cruxSpecPath, "utf8");
-    if (!specText.includes(`version: ${expectedCruxVersion}`)) {
-      errors.push(`CRUX.md version does not match pinned crux-compress version ${expectedCruxVersion}`);
+    const m = /^version:\s*([0-9]+\.[0-9]+\.[0-9]+[^\s]*)/m.exec(specText);
+    specVersion = m?.[1] ?? null;
+    if (!specVersion || !semverGte(specVersion, minCruxVersion)) {
+      errors.push(`CRUX.md version (${specVersion ?? "missing"}) must be >= ${minCruxVersion}`);
     }
   }
 
-  const cruxJsonPath = path.join(repoRoot, ".crux", "crux.json");
   if (!existsSync(cruxJsonPath)) {
     errors.push("Missing .crux/crux.json");
   } else {
     const cruxJson = JSON.parse(readFileSync(cruxJsonPath, "utf8")) as { version?: string };
-    if (cruxJson.version !== expectedCruxVersion) {
-      errors.push(`.crux/crux.json version (${cruxJson.version ?? "missing"}) !== ${expectedCruxVersion}`);
+    jsonVersion = cruxJson.version ?? null;
+    if (!jsonVersion || !semverGte(jsonVersion, minCruxVersion)) {
+      errors.push(`.crux/crux.json version (${jsonVersion ?? "missing"}) must be >= ${minCruxVersion}`);
     }
+  }
+
+  if (specVersion && jsonVersion && specVersion !== jsonVersion) {
+    errors.push(`CRUX.md (${specVersion}) and .crux/crux.json (${jsonVersion}) versions do not match`);
   }
 
   // 2. .crux/crux-memories.json
@@ -276,21 +286,23 @@ export function checkRepoScaffolding(repoRoot: string, pins: PluginPinsManifest)
     }
   }
 
-  // 5. Agent hint files (AGENTS.md, CLAUDE.md, docs/AGENT-PLUGINS.md)
+  // 5. Agent hint files (AGENTS.md, CLAUDE.md, docs/AGENT-PLUGINS.md, memories/README.md)
   const agentsPath = path.join(repoRoot, "AGENTS.md");
   if (!existsSync(agentsPath)) {
     errors.push("Missing AGENTS.md");
   } else {
     const agentsText = readFileSync(agentsPath, "utf8");
     if (!agentsText.includes('<CRUX agents="always">') || !agentsText.includes("</CRUX>")) {
-      errors.push("AGENTS.md missing <CRUX agents=\"always\">...</CRUX> block");
+      errors.push('AGENTS.md missing <CRUX agents="always">...</CRUX> block');
     }
     for (const needle of [
       "zotoio/zoto-agents",
       "open-game-studio",
       "crux-compress",
       "zoto-spec-system",
+      "user-plugins.mjs",
       ".crux/memory-index.yml",
+      "~/.crux",
       "[memory:{title}]",
       "docs/AGENT-PLUGINS.md",
     ]) {
@@ -307,7 +319,10 @@ export function checkRepoScaffolding(repoRoot: string, pins: PluginPinsManifest)
     } else {
       const text = readFileSync(full, "utf8");
       if (!text.includes("zotoio/zoto-agents")) {
-        errors.push(`${rel} should reference zotoio/zoto-agents marketplace`);
+        errors.push(`${rel} should reference zotoio/zoto-agents`);
+      }
+      if (/curl\b[^\n]*\|\s*(?:python3?|sh|bash)\b/.test(text)) {
+        errors.push(`${rel} must not recommend curl piped to an interpreter (blocked by D20 security guard)`);
       }
     }
   }
@@ -395,8 +410,8 @@ export function defaultUserPluginRoots(env: NodeJS.ProcessEnv = process.env, hom
     env.D20_PLUGIN_ROOT,
     env.CRUX_PLUGIN_ROOT,
     env.ZOTO_SPEC_PLUGIN_ROOT,
-    path.join(homeDir, ".cursor", "plugins", "cache"),
     path.join(homeDir, ".cursor", "plugins", "local"),
+    path.join(homeDir, ".cursor", "plugins", "cache"),
     path.join(homeDir, ".cursor", "plugins"),
     path.join(homeDir, ".claude", "plugins"),
     path.join(codexHome, "plugins", "local"),

@@ -1,6 +1,6 @@
 # D20-games Repository Memories (CRUX Compress)
 
-Project-local **CRUX Compress v2.11.8** memory scaffolding for this public monorepo. Durable, public-safe notes for humans and AI assistants working across `D20-games`.
+Project-local **CRUX Compress** memory scaffolding for this public monorepo. Durable, public-safe notes for humans and AI assistants working across `D20-games`.
 
 | Path | Purpose |
 | --- | --- |
@@ -8,13 +8,13 @@ Project-local **CRUX Compress v2.11.8** memory scaffolding for this public monor
 | `.crux/crux-memories.json` | Memory feature flags and storage paths (`enableMemories` is `"true"`) |
 | `.crux/memory-index.yml` | Generated priority index — check here first at session start |
 | `.crux/reference-tracking/` | Reference counts updated by the user-level CRUX `afterAgentResponse` hook |
-| `CRUX.md` | Read-only CRUX v2.11.8 specification |
+| `CRUX.md` | Read-only CRUX specification |
 
-All CRUX commands, skills, agents, rules, and hooks come from the **user-level** `crux-compress` plugin in [zotoio/zoto-agents](https://github.com/zotoio/zoto-agents/tree/main/plugins/crux-compress) — do **not** vendor them into `.cursor/`. See [docs/AGENT-PLUGINS.md](../docs/AGENT-PLUGINS.md).
+All CRUX commands, skills, agents, rules, and hooks come from the **user-level** `crux-compress` plugin installed via [zotoio/zoto-agents](https://github.com/zotoio/zoto-agents/blob/main/docs/user-level-install.md) — do **not** vendor them into `.cursor/`. See [docs/AGENT-PLUGINS.md](../docs/AGENT-PLUGINS.md).
 
 ## Recall (Start of Work)
 
-1. Skim `.crux/memory-index.yml` (or run `/crux-recall`, or query the optional user-level `crux-memories` MCP server) for memories matching your task.
+1. Check **both** project memories (`.crux/memory-index.yml`, `/crux-recall`, or the `crux-memories` MCP server) **and** user-level `~/.crux/memory-index.yml` when cross-repo context applies — inside a CRUX-enabled repo, `crux-memories` MCP returns only project memories and does not merge `~/.crux/memories`.
 2. Read the matching `memories/{type}/{slug}.memory.md` file(s).
 3. Cite memories that influenced your work inline as `[memory:{title}]` so the user-level CRUX `afterAgentResponse` hook tracks references automatically.
 

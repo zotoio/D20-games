@@ -1,14 +1,5 @@
 # Claude Code Guide
 
-Follow [AGENTS.md](AGENTS.md) for all workspace conventions, CRUX memory recall/recording rules, and verification commands.
+Follow [AGENTS.md](AGENTS.md) for workspace rules, CRUX memory recall (both project `.crux/memory-index.yml` and user-level `~/.crux/memory-index.yml`), and verification.
 
-Install the three required **user-level** plugins from the public [zotoio/zoto-agents](https://github.com/zotoio/zoto-agents) marketplace (do not vendor plugins into this repo):
-
-```text
-/plugin marketplace add zotoio/zoto-agents
-/plugin install open-game-studio@zoto-agents
-/plugin install crux-compress@zoto-agents
-/plugin install zoto-spec-system@zoto-agents
-```
-
-Then run `pnpm check:plugins` and read [docs/AGENT-PLUGINS.md](docs/AGENT-PLUGINS.md) and `.crux/memory-index.yml`.
+Install or update `open-game-studio`, `crux-compress`, and `zoto-spec-system` at **user level** from [zotoio/zoto-agents](https://github.com/zotoio/zoto-agents) (never vendor plugins into `.cursor/`): see [docs/AGENT-PLUGINS.md](docs/AGENT-PLUGINS.md) and the [zoto-agents install guide](https://github.com/zotoio/zoto-agents/blob/main/docs/user-level-install.md).

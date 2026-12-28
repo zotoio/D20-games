@@ -59,7 +59,7 @@ const payload = {
 if (jsonOut) {
   console.log(JSON.stringify(payload, null, 2));
 } else {
-  console.log(`D20-games plugin check (marketplace: ${pins.marketplace.repo} @ ${pins.marketplace.pinnedCommit.slice(0, 12)})`);
+  console.log(`D20-games plugin check (source: ${pins.marketplace.repo}#${pins.marketplace.ref})`);
   console.log(`Repo scaffolding: ${repo.ok ? "OK" : "FAILED"} (${repo.memoriesFound.length} CRUX memories indexed)`);
   for (const err of repo.errors) console.error(`  ERROR: ${err}`);
   for (const warn of repo.warnings) console.warn(`  WARN: ${warn}`);
@@ -72,10 +72,10 @@ if (jsonOut) {
   }
 
   if (missingOrOutdated.length > 0) {
-    console.log("\nInstall or update missing/outdated user-level plugins from zotoio/zoto-agents:");
-    console.log("  Cursor:      Settings -> Plugins -> add marketplace zotoio/zoto-agents, install open-game-studio, crux-compress, zoto-spec-system");
-    console.log("  Claude Code: /plugin marketplace add zotoio/zoto-agents && /plugin install open-game-studio@zoto-agents crux-compress@zoto-agents zoto-spec-system@zoto-agents");
-    console.log("  Codex:       codex plugin marketplace add zotoio/zoto-agents (then install via /plugins)");
+    console.log("\nInstall or update user-level plugins via zotoio/zoto-agents:");
+    console.log("  First install: git clone --depth 1 https://github.com/zotoio/zoto-agents.git /tmp/zoto-agents-install && node /tmp/zoto-agents-install/scripts/user-plugins.mjs install --install-crux-mcp");
+    console.log(`  Update/verify: node ${pins.marketplace.installedHelper} update --ref ${pins.marketplace.ref} && node ${pins.marketplace.installedHelper} verify`);
+    console.log(`  Docs:          ${pins.marketplace.installerDocs}`);
   }
 
   if (mcpResult) {

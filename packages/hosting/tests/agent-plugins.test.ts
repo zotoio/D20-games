@@ -28,8 +28,10 @@ const PluginPinsSchema = z
         name: z.literal("zoto-agents"),
         repo: z.literal("zotoio/zoto-agents"),
         url: z.literal("https://github.com/zotoio/zoto-agents"),
-        pinnedCommit: Sha40,
-        marketplaceVersion: Semver,
+        ref: z.string().min(1),
+        installerScript: z.literal("scripts/user-plugins.mjs"),
+        installedHelper: z.literal("~/.local/share/zoto-agents/user-plugins.mjs"),
+        installerDocs: z.string().url(),
       })
       .strict(),
     repositories: z
@@ -49,9 +51,7 @@ const PluginPinsSchema = z
             marketplacePath: z.string().regex(/^plugins\/[a-z0-9-]+$/),
             upstreamRepo: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/),
             upstreamUrl: z.string().url(),
-            releaseTag: z.string().min(1),
-            releaseCommit: Sha40,
-            inspectedMainCommit: Sha40,
+            syncedCommit: Sha40.optional(),
             license: z.literal("MIT"),
             envOverride: z.string().regex(/^[A-Z0-9_]+$/),
             provides: z
@@ -94,10 +94,15 @@ describe("D20-games user-level plugin hints and CRUX memory scaffolding", () => 
     const rawPins = JSON.parse(await readFile(path.join(REPO_ROOT, ".zoto/plugins.json"), "utf8"));
     const pins = PluginPinsSchema.parse(rawPins);
     expect(pins.plugins.map((p) => p.name)).toEqual(["open-game-studio", "crux-compress", "zoto-spec-system"]);
+    expect(pins.plugins.find((p) => p.name === "open-game-studio")?.syncedCommit).toBe(
+      "8ca7ccacaf8e4da6ecaa47adb0a230a0c61b97fd",
+    );
+    expect(pins.plugins.find((p) => p.name === "zoto-spec-system")?.minVersion).toBe("0.10.0");
 
     const rawCrux = JSON.parse(await readFile(path.join(REPO_ROOT, ".crux/crux.json"), "utf8"));
     const crux = CruxVersionSchema.parse(rawCrux);
-    expect(crux.version).toBe(pins.plugins.find((p) => p.name === "crux-compress")?.minVersion);
+    const cruxMin = pins.plugins.find((p) => p.name === "crux-compress")?.minVersion ?? "0.0.0";
+    expect(semverGte(crux.version, cruxMin)).toBe(true);
 
     const rawMem = JSON.parse(await readFile(path.join(REPO_ROOT, ".crux/crux-memories.json"), "utf8"));
     const mem = CruxMemoriesConfigSchema.parse(rawMem);
@@ -115,15 +120,26 @@ describe("D20-games user-level plugin hints and CRUX memory scaffolding", () => 
     expect(result.memoriesFound).toContain("memories/core/d20-games-workspace-conventions.memory.md");
   });
 
-  it("keeps existing AGENTS.md rules intact alongside user-plugin hints and CRUX block", async () => {
+  it("keeps existing AGENTS.md rules intact alongside concise user-plugin hints, dual memory recall, and safe installer docs", async () => {
     const agents = await readFile(path.join(REPO_ROOT, "AGENTS.md"), "utf8");
     expect(agents).toContain('<CRUX agents="always">');
     expect(agents).toContain("zotoio/D20");
     expect(agents).toContain("zotoio/zoto-agents");
+    expect(agents).toContain("user-plugins.mjs");
+    expect(agents).toContain("~/.crux");
     expect(agents).toContain("pnpm check:plugins");
     expect(agents).toContain("Use pnpm, never npm.");
     expect(agents).toContain("Simulation runs at a fixed 1/60 s step.");
     expect(agents).toContain("pnpm check && pnpm qa");
+
+    const guide = await readFile(path.join(REPO_ROOT, "docs/AGENT-PLUGINS.md"), "utf8");
+    expect(guide).toContain("scripts/user-plugins.mjs install");
+    expect(guide).toContain("--install-crux-mcp");
+    expect(guide).toContain("~/.local/share/zoto-agents/user-plugins.mjs update --ref main");
+    expect(guide).toContain("8ca7ccacaf8e4da6ecaa47adb0a230a0c61b97fd");
+    expect(guide).toContain("~/.crux/memory-index.yml");
+    expect(guide).not.toMatch(/curl[^\n]*\|\s*(?:python3?|sh|bash)\b/i);
+    expect(guide).not.toContain("0.9.1");
   });
 
   it("contains zero secrets, tokens, or private machine paths across plugin docs, configs, and memories", async () => {

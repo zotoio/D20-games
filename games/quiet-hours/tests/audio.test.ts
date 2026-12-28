@@ -2,25 +2,38 @@ import { SeededRng } from "@demos/core";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   QuietHoursAudio,
+  buildCharcoalGrainBuffer,
   buildClickNoiseBuffer,
+  buildFeltHammerBuffer,
+  buildPaperRustleBuffer,
+  buildPebbleTapBuffer,
   buildPinkNoiseBuffer,
   buildReverseChimeBuffer,
   buildSeaCaveImpulse,
   buildStoneHallImpulse,
+  buildWoodCreakBuffer,
+  buildWoodTapBuffer,
   computeChoirPolyrhythm,
+  computeDragFoleyPlan,
   computeEchoParameters,
   computeGroundedChimeBloom,
+  computeInteractionFoleyProfile,
+  computeMenuFoleyPlan,
   computeMirrorIntervals,
+  computeOffTargetNudgePlan,
   computeOrbitPartials,
+  computeOrganicVariation,
+  computeProximitySighPlan,
   computeRewindWeirdness,
   computeStemTargets,
+  computeTransitionGustPlan,
   createDefaultSceneContext,
   createStemWeights,
   extractAudioSceneContext,
   resolveHarmonicPalette,
   stepStemWeights,
 } from "../src/audio/index.ts";
-import { EMOTIONAL_STATES } from "../src/content/index.ts";
+import { EMOTIONAL_STATES, MECHANICS, SCENE_ORDER } from "../src/content/index.ts";
 import {
   type FoleyCue,
   MECHANIC_REGISTRY,
@@ -430,5 +443,222 @@ describe("QuietHoursAudio WebAudio lifecycle integration", () => {
     const pEnd = resolveHarmonicPalette("act5", "shared_harbour");
     expect(p1.id).not.toBe(p5.id);
     expect(pEnd.id).toBeTruthy();
+  });
+});
+
+describe("organic interaction foley palette & true silence guarantees", () => {
+  const originalWindow = globalThis.window;
+
+  afterEach(() => {
+    Object.defineProperty(globalThis, "window", { value: originalWindow, configurable: true, writable: true });
+  });
+
+  it("synthesizes non-zero organic DSP buffers (paper rustle, charcoal grain, wood tap, pebble, creak)", () => {
+    const mockCtx = new MockAudioContext() as unknown as AudioContext;
+    const buffers = [
+      buildFeltHammerBuffer(mockCtx),
+      buildWoodTapBuffer(mockCtx),
+      buildPaperRustleBuffer(mockCtx),
+      buildCharcoalGrainBuffer(mockCtx),
+      buildPebbleTapBuffer(mockCtx),
+      buildWoodCreakBuffer(mockCtx),
+    ];
+    for (const buf of buffers) {
+      expect(buf.length).toBeGreaterThan(0);
+      const data = buf.getChannelData(0);
+      let energy = 0;
+      for (let i = 0; i < data.length; i++) energy += Math.abs(data[i]!);
+      expect(energy).toBeGreaterThan(0.5);
+    }
+    expect(buffers[3]!.numberOfChannels).toBe(2); // stereo charcoal grain
+  });
+
+  it("produces non-repeating micro-variation within ±6–14 cents and ±8–15% filter cutoff across 12 booth taps", () => {
+    const seenCents = new Set<number>();
+    const seenFilters = new Set<number>();
+    for (let i = 1; i <= 12; i++) {
+      const v = computeOrganicVariation(4182 + i * 7919);
+      const absCents = Math.abs(v.pitchCents);
+      expect(absCents).toBeGreaterThanOrEqual(6);
+      expect(absCents).toBeLessThanOrEqual(14);
+      const absFiltDelta = Math.abs(v.filterScale - 1);
+      expect(absFiltDelta).toBeGreaterThanOrEqual(0.08);
+      expect(absFiltDelta).toBeLessThanOrEqual(0.1501);
+      expect(v.attackScale).toBeGreaterThanOrEqual(0.84);
+      expect(v.attackScale).toBeLessThanOrEqual(1.22);
+      expect(v.decayScale).toBeGreaterThanOrEqual(0.86);
+      expect(v.decayScale).toBeLessThanOrEqual(1.18);
+      seenCents.add(v.pitchCents);
+      seenFilters.add(v.filterScale);
+    }
+    expect(seenCents.size).toBeGreaterThanOrEqual(10);
+    expect(seenFilters.size).toBeGreaterThanOrEqual(10);
+  });
+
+  it("scales velocity-reactive charcoal/breeze drag foley and hits exact 0.0 on stillness, mute, or ambientIntensity === 0", () => {
+    const still = computeDragFoleyPlan(0, 0.5, true, "trace", 0.8, false);
+    const muted = computeDragFoleyPlan(0.9, 0.8, true, "trace", 0.8, true);
+    const zeroAmb = computeDragFoleyPlan(0.9, 0.8, true, "drag", 0, false);
+    expect(still.masterGain).toBe(0);
+    expect(muted.masterGain).toBe(0);
+    expect(zeroAmb.masterGain).toBe(0);
+    expect(still.active).toBe(false);
+    expect(muted.active).toBe(false);
+    expect(zeroAmb.active).toBe(false);
+
+    const slowHover = computeDragFoleyPlan(0.2, 0.2, false, "drag", 0.8, false);
+    const fastTrace = computeDragFoleyPlan(0.9, 0.85, true, "trace", 0.8, false);
+    expect(fastTrace.masterGain).toBeGreaterThan(slowHover.masterGain);
+    expect(fastTrace.charcoalGain).toBeGreaterThan(slowHover.charcoalGain);
+    expect(fastTrace.formantHz).toBeGreaterThanOrEqual(450);
+    expect(fastTrace.formantHz).toBeLessThanOrEqual(1600);
+    expect(slowHover.pan).toBeLessThan(0);
+    expect(fastTrace.pan).toBeGreaterThan(0);
+  });
+
+  it("maps every single one of the 19 mechanics to an organic wood/paper/felt/glass/pebble profile", () => {
+    const state = createInitialNarrativeState(1984);
+    const v = computeOrganicVariation(12345);
+    const seenLayers = new Set<string>();
+
+    for (const id of SCENE_ORDER) {
+      const sim = MECHANIC_REGISTRY[id](new SeededRng(7), state);
+      const snap = sim.snapshot();
+      const kind = snap.interactionKind ?? "tap";
+      const actId = MECHANICS[id].actId;
+      for (const cue of ["brush", "brass", "plug", "rain", "water", "creak", "echo", "press", "bloom"] as const) {
+        const p = computeInteractionFoleyProfile(cue, kind, id, actId, null, 0.5, v, 0.3);
+        expect(p.woodFreqHz).toBeGreaterThanOrEqual(260);
+        expect(p.woodFreqHz).toBeLessThanOrEqual(520);
+        expect(p.harmonicHz).toBeGreaterThan(60);
+        seenLayers.add(p.layer);
+      }
+    }
+
+    expect(seenLayers.has("paper_wood")).toBe(true);
+    expect(seenLayers.has("brass_detent")).toBe(true);
+    expect(seenLayers.has("glass_brass")).toBe(true);
+    expect(seenLayers.has("sea_pebble")).toBe(true);
+    expect(seenLayers.has("water_ripple")).toBe(true);
+    expect(seenLayers.has("wood_creak")).toBe(true);
+    expect(seenLayers.has("switch_plug")).toBe(true);
+    expect(seenLayers.has("print_block")).toBe(true);
+    expect(seenLayers.has("cave_ping")).toBe(true);
+    expect(seenLayers.has("felt_bloom")).toBe(true);
+  });
+
+  it("returns exact 0.0 for off-target nudges, proximity sighs, menu rustles, and transition gusts when muted or ambientIntensity === 0", () => {
+    const v = computeOrganicVariation(99);
+    for (const [amb, muted] of [
+      [0, false],
+      [0.8, true],
+      [0, true],
+    ] as const) {
+      const nudge = computeOffTargetNudgePlan(0.3, "act1", null, v, amb, muted);
+      expect(nudge.active).toBe(false);
+      expect(nudge.brushGain).toBe(0);
+      expect(nudge.knockGain).toBe(0);
+      expect(nudge.ghostGain).toBe(0);
+
+      const sigh = computeProximitySighPlan(0.9, 0.7, true, "act2", null, amb, muted);
+      expect(sigh.active).toBe(false);
+      expect(sigh.gain).toBe(0);
+      expect(sigh.airGain).toBe(0);
+
+      const menu = computeMenuFoleyPlan("open", v, amb, muted);
+      expect(menu.active).toBe(false);
+      expect(menu.rustleGain).toBe(0);
+      expect(menu.woodGain).toBe(0);
+
+      const gust = computeTransitionGustPlan(1, 0.8, true, amb, muted);
+      expect(gust.active).toBe(false);
+      expect(gust.breezeGain).toBe(0);
+      expect(gust.paperFlutterGain).toBe(0);
+      expect(gust.creakGain).toBe(0);
+      expect(gust.chordGain).toBe(0);
+    }
+
+    const activeGust = computeTransitionGustPlan(1, 0.8, true, 0.8, false);
+    expect(activeGust.playCreak).toBe(true);
+    expect(activeGust.playChord).toBe(true);
+    expect(activeGust.panStart).toBeLessThan(0);
+    expect(activeGust.panEnd).toBeGreaterThan(0);
+  });
+
+  it("drives organic interaction methods live and spawns zero interaction nodes when muted or ambientIntensity === 0", () => {
+    let lastCtx: MockAudioContext | null = null;
+    class TrackingMockAudioContext extends MockAudioContext {
+      constructor() {
+        super();
+        lastCtx = this;
+      }
+    }
+    Object.defineProperty(globalThis, "window", {
+      value: { AudioContext: TrackingMockAudioContext },
+      configurable: true,
+      writable: true,
+    });
+
+    const audio = new QuietHoursAudio();
+    const settings = defaultSettings(false);
+    audio.applySettings(settings);
+    audio.unlock();
+    expect(lastCtx).not.toBeNull();
+
+    // Repeated booth toggles produce varying pitch micro-deviations
+    const pitches = new Set<number>();
+    for (let i = 0; i < 8; i++) {
+      audio.playFoley(i % 2 === 0 ? "brass" : "brush", { screenX: 0.2 + i * 0.08, interactionKind: "tap" });
+      pitches.add(audio.getStateSummary().lastPitchCents);
+    }
+    expect(pitches.size).toBeGreaterThanOrEqual(6);
+
+    audio.updateDragFoley(0.75, 0.8, true, "trace");
+    expect(audio.getStateSummary().dragActive).toBe(true);
+    expect(audio.getStateSummary().dragGain).toBeGreaterThan(0);
+
+    audio.updateProximityResonance(0.85, 0.72, false);
+    expect(audio.getStateSummary().proxGain).toBeGreaterThan(0);
+
+    audio.playHoverSigh(0.72, "drag");
+    audio.playGentleNudge(0.18);
+    audio.playHarmonicLift(0.66, 2, "dial");
+    audio.playTransitionGust(1, 0.5, true);
+    audio.playMenuFoley("open");
+    audio.playMenuFoley("tab");
+    audio.playMenuFoley("close");
+
+    // Stillness drops drag gain cleanly to exact 0
+    audio.updateDragFoley(0, 0.8, false, "trace");
+    expect(audio.getStateSummary().dragActive).toBe(false);
+    expect(audio.getStateSummary().dragGain).toBe(0);
+
+    // ambientIntensity === 0 guarantees exact 0.0 across every interaction & ambient bus and zero spawned nodes
+    audio.applySettings({ ...settings, ambientIntensity: 0, muted: false });
+    const nodesAtZero = lastCtx!.createdNodes;
+    audio.updateDragFoley(0.95, 0.8, true, "trace");
+    audio.updateProximityResonance(1, 0.8, true);
+    audio.playHoverSigh(0.8, "tap");
+    audio.playFoley("brass", { screenX: 0.5, interactionKind: "dial" });
+    audio.playGentleNudge(0.3);
+    audio.playHarmonicLift(0.6, 1, "tap");
+    audio.playTransitionGust(1, 0.5, true);
+    audio.playMenuFoley("open");
+    expect(audio.getStateSummary().dragGain).toBe(0);
+    expect(audio.getStateSummary().proxGain).toBe(0);
+    expect(lastCtx!.createdNodes).toBe(nodesAtZero);
+
+    // muted === true guarantees exact 0.0 and zero spawned nodes
+    audio.applySettings({ ...settings, ambientIntensity: 0.9, muted: true });
+    const nodesAtMute = lastCtx!.createdNodes;
+    audio.playFoley("bloom", { screenX: 0.5, interactionKind: "hold" });
+    audio.playGentleNudge(0.2);
+    audio.playTransitionGust(1, -0.5, true);
+    audio.playMenuFoley("close");
+    expect(audio.getStateSummary().dragGain).toBe(0);
+    expect(audio.getStateSummary().proxGain).toBe(0);
+    expect(lastCtx!.createdNodes).toBe(nodesAtMute);
+
+    audio.dispose();
   });
 });

@@ -1,0 +1,40 @@
+# =============================================================================
+# Zoto Spec System — .zoto/spec-system/config.yml
+# =============================================================================
+# Scaffolded from zoto-spec-system (v0.10.0) init-config.yml.
+# Commented keys show internal defaults; uncomment to override.
+#
+# Schema: plugins/zoto-spec-system/templates/schema/config.schema.json (zotoio/zoto-agents)
+# =============================================================================
+
+# unitOfWork: spec
+# specsDir: specs
+# workDir: specs/current
+
+# spec:
+#   maxSubtasks: 99
+#   parallelLimit: 4
+#   adversarialVerification: true
+
+# subagents:
+#   default:
+#     tokenBudget: 200000
+
+# aggregator:
+#   enabled: true
+#   pollIntervalMs: 1500
+#   debounceMs: 250
+#   outputs:
+#     specStatusMd: status.md
+#     specStatusYml: status.yml
+
+# hooks:
+#   sessionStartNudge:
+#     enabled: true
+#     threshold: 20
+#     message: "You have ${count} unprocessed ${unitOfWork}s. Consider running /z-spec-create to organize."
+
+extensions:
+  memory:
+    enabled: true
+    plugin: crux-memories

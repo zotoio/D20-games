@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "installMode": "user-level",
+  "marketplace": {
+    "name": "zoto-agents",
+    "repo": "zotoio/zoto-agents",
+    "url": "https://github.com/zotoio/zoto-agents",
+    "pinnedCommit": "0e95f510a02a684d7b058b2233cf8a8514f72402",
+    "marketplaceVersion": "0.9.1"
+  },
+  "repositories": {
+    "pluginSource": {
+      "repo": "zotoio/D20",
+      "url": "https://github.com/zotoio/D20",
+      "role": "Canonical upstream D20 Open Game Studio plugin source aggregating 44 reviewed OSS tools and optional local-GPU / Hugging Face model pipelines."
+    },
+    "marketplace": {
+      "repo": "zotoio/zoto-agents",
+      "url": "https://github.com/zotoio/zoto-agents",
+      "role": "Public plugin marketplace distributing open-game-studio, crux-compress, and zoto-spec-system as user-level plugins for Cursor, Claude Code, and Codex."
+    },
+    "examplesMonorepo": {
+      "repo": "zotoio/D20-games",
+      "url": "https://github.com/zotoio/D20-games",
+      "role": "Public monorepo of playable example games and the d20.zoto.io showcase built by the D20 team; keeps only project-local hints and CRUX memories."
+    }
+  },
+  "plugins": [
+    {
+      "name": "open-game-studio",
+      "displayName": "Open Game Studio (D20)",
+      "minVersion": "1.2.0",
+      "marketplacePath": "plugins/open-game-studio",
+      "upstreamRepo": "zotoio/D20",
+      "upstreamUrl": "https://github.com/zotoio/D20",
+      "releaseTag": "v1.2.0",
+      "releaseCommit": "2409a08d05485460380e2f6936e24611a8c399d9",
+      "inspectedMainCommit": "8ca7ccacaf8e4da6ecaa47adb0a230a0c61b97fd",
+      "license": "MIT",
+      "envOverride": "D20_PLUGIN_ROOT",
+      "provides": {
+        "skills": 19,
+        "hooks": true,
+        "mcpServer": "d20-open-game-studio",
+        "commands": ["/D20-inception", "/z-d20-inception"]
+      }
+    },
+    {
+      "name": "crux-compress",
+      "displayName": "CRUX Compress",
+      "minVersion": "2.11.8",
+      "marketplacePath": "plugins/crux-compress",
+      "upstreamRepo": "zotoio/CRUX-Compress",
+      "upstreamUrl": "https://github.com/zotoio/CRUX-Compress",
+      "releaseTag": "v2.11.8",
+      "releaseCommit": "a60bf6c40600c8185735df9106ee7073cb78320c",
+      "inspectedMainCommit": "a5530ce1590a3ad26bbba46857d5b39c9c586944",
+      "license": "MIT",
+      "envOverride": "CRUX_PLUGIN_ROOT",
+      "provides": {
+        "hooks": true,
+        "mcpServerOptional": "crux-memories",
+        "commands": ["/crux-recall", "/crux-remember", "/crux-dream", "/crux-forget", "/crux-amnesia", "/crux-meditate", "/z-crux-init"]
+      }
+    },
+    {
+      "name": "zoto-spec-system",
+      "displayName": "Spec System",
+      "minVersion": "0.10.0",
+      "marketplacePath": "plugins/zoto-spec-system",
+      "upstreamRepo": "zotoio/zoto-agents",
+      "upstreamUrl": "https://github.com/zotoio/zoto-agents/tree/main/plugins/zoto-spec-system",
+      "releaseTag": "v0.10.0",
+      "releaseCommit": "0e95f510a02a684d7b058b2233cf8a8514f72402",
+      "inspectedMainCommit": "0e95f510a02a684d7b058b2233cf8a8514f72402",
+      "license": "MIT",
+      "envOverride": "ZOTO_SPEC_PLUGIN_ROOT",
+      "provides": {
+        "hooks": true,
+        "commands": ["/z-spec-init", "/z-spec-create", "/z-spec-judge", "/z-spec-execute", "/z-spec-inception"]
+      }
+    }
+  ]
+}

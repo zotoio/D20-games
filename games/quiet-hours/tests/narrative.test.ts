@@ -5,11 +5,14 @@ import {
   BANNED_CLICHE_PATTERNS,
   BORROWED_BEATS,
   ENDING_COPY,
+  SCENE_DENSITY_COPY,
+  SCENE_NARRATIVE,
   buildBorrowedContextLines,
   collectAllNarrativeStrings,
   getNoraBeatOpening,
   getNoraBeatReply,
   renderDialogueScriptMarkdown,
+  resolveBeatPresentation,
 } from "../src/narrative/index.ts";
 import {
   MECHANIC_REGISTRY,
@@ -131,12 +134,55 @@ describe("narrative & editorial craft", () => {
     expect(ENDING_COPY.quiet_fracture.closingLine).toMatch(/return stub|porch light/i);
     expect(ENDING_COPY.borrowed_loop.closingLine).toMatch(/ready|porch light/i);
   });
+
+  it("renders concise minimal captions, balanced excerpts, full prose, and preserves live Borrowed Hours dialogue", () => {
+    const booked = SCENE_NARRATIVE.booked_floor;
+    const minPres = resolveBeatPresentation("booked_floor", "minimal", true, booked.dialogue, false);
+    const balPres = resolveBeatPresentation("booked_floor", "balanced", true, booked.dialogue, false);
+    const fullPres = resolveBeatPresentation("booked_floor", "full", true, booked.dialogue, false);
+    const expandedMin = resolveBeatPresentation("booked_floor", "minimal", true, booked.dialogue, true);
+
+    expect(minPres.leadText).toBe(SCENE_DENSITY_COPY.booked_floor.minimalCaption);
+    expect(minPres.leadText.length).toBeLessThan(booked.opening.length);
+    expect(minPres.dialogue).toHaveLength(0);
+    expect(minPres.showChoiceDetail).toBe(false);
+    expect(minPres.canExpand).toBe(true);
+
+    expect(balPres.leadText).toBe(booked.opening);
+    expect(balPres.dialogue).toHaveLength(2);
+    expect(balPres.showChoiceDetail).toBe(false);
+
+    expect(fullPres.leadText).toBe(booked.opening);
+    expect(fullPres.dialogue).toHaveLength(booked.dialogue.length);
+    expect(fullPres.showChoiceDetail).toBe(true);
+    expect(fullPres.canExpand).toBe(false);
+
+    // Expanding Read More in minimal mode reveals the complete literary beat
+    expect(expandedMin.leadText).toBe(fullPres.leadText);
+    expect(expandedMin.dialogue).toHaveLength(booked.dialogue.length);
+    expect(expandedMin.showChoiceDetail).toBe(true);
+
+    // In Borrowed Hours, Nora's dynamic rewind dialogue still surfaces in minimal mode
+    const session = new QuietHoursSession(createInitialNarrativeState(1984));
+    session.jumpToScene("borrowed_hours");
+    session.invokeAction("rewind_15m", () => {});
+    const borrowedMin = resolveBeatPresentation(
+      "borrowed_hours",
+      "minimal",
+      true,
+      session.snapshot().liveDialogue,
+      false,
+    );
+    expect(borrowedMin.dialogue.length).toBeGreaterThan(0);
+    expect(borrowedMin.dialogue[0]!.speaker).toBe("nora");
+  });
 });
 
 describe("strict Zod storage validation", () => {
-  it("defaults graphics quality to ultra and ambientIntensity to 0.75, and rejects tampered/malformed settings", () => {
+  it("defaults graphics quality to ultra, textDensity to minimal, and ambientIntensity to 0.75, and rejects tampered settings", () => {
     const fresh = safeParseSettings(null, false);
     expect(fresh.graphicsQuality).toBe("ultra");
+    expect(fresh.textDensity).toBe("minimal");
     expect(fresh.ambientIntensity).toBe(0.75);
     expect(fresh.reducedMotion).toBe(false);
 
@@ -152,13 +198,24 @@ describe("strict Zod storage validation", () => {
       false,
     );
     expect(legacy.ambientIntensity).toBe(0.75);
+    expect(legacy.textDensity).toBe("minimal");
     expect(legacy.masterVolume).toBe(0.5);
+
+    // Round-trips every valid textDensity value cleanly
+    for (const density of ["minimal", "balanced", "full"] as const) {
+      const parsed = safeParseSettings(JSON.stringify({ ...fresh, textDensity: density }), false);
+      expect(parsed.textDensity).toBe(density);
+    }
 
     const reduced = safeParseSettings(null, true);
     expect(reduced.reducedMotion).toBe(true);
 
-    const tampered = safeParseSettings('{"graphicsQuality":"<script>","muted":"yes","ambientIntensity":99}', false);
+    const tampered = safeParseSettings(
+      '{"graphicsQuality":"<script>","textDensity":"verbose","muted":"yes","ambientIntensity":99}',
+      false,
+    );
     expect(tampered.graphicsQuality).toBe("ultra");
+    expect(tampered.textDensity).toBe("minimal");
     expect(tampered.ambientIntensity).toBe(0.75);
     expect(tampered.muted).toBe(false);
   });

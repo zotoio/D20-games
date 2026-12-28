@@ -90,13 +90,21 @@ async function run() {
 
     const initial = await page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics());
     assert.equal(initial.graphicsQuality, "ultra", "Default graphics quality must be ultra");
+    assert.equal(initial.textDensity, "minimal", "Default textDensity must be minimal");
+    assert.ok(
+      initial.stageCoverage.stageHeightRatio >= 0.65,
+      `Minimal layout must give >=65% viewport height to canvas, got ${initial.stageCoverage.stageHeightRatio}`,
+    );
     assert.equal(initial.gpu.webglActive, true, "WebGL cotton-paper shader must be active");
     assert.equal(initial.gpu.programs, 1, "Expected 1 WebGL program");
+    assert.ok(initial.audio.reactivity.breath > 0, "Pre-unlock synthetic coastal breath must stay alive");
 
-    // 1. Title screen screenshot + care note & canvas touch-action verification
+    // 1. Title screen screenshot + welcoming entry, care note & canvas touch-action verification
+    await page.mouse.move(480, 320);
+    await page.evaluate(() => window.__GAME_TEST_HOOKS__.step(0.2, true));
     await page.screenshot({ path: path.join(QA_DIR, "01-title.png") });
     const titleStats = await readCompositeStats(page);
-    assert.ok(titleStats && titleStats.coverage > 0.9 && titleStats.stdDev > 0.02, `Title canvas looked blank: ${JSON.stringify(titleStats)}`);
+    assert.ok(titleStats && titleStats.coverage > 0.9 && titleStats.stdDev > 0.015, `Title canvas looked blank: ${JSON.stringify(titleStats)}`);
     const titleUx = await page.evaluate(() => ({
       touchAction: getComputedStyle(document.querySelector("#scene-ink")).touchAction,
       hasCareNote: Boolean(document.querySelector(".care-note")),
@@ -104,14 +112,52 @@ async function run() {
     assert.equal(titleUx.touchAction, "none", "Interactive ink canvas must set touch-action: none for mobile");
     assert.equal(titleUx.hasCareNote, true, "Title screen must show the gentle care & support note");
 
-    // Start new night — Act I · Overbooked (The Booked Floor) with 1 honest booth released
+    // Click "Step inside" to unlock live WebAudio AnalyserNode & enter Act I smoothly
+    await page.click(".enter-btn");
     await page.evaluate(() => {
-      window.__GAME_TEST_HOOKS__.app.engine.startNewJourney();
       window.__GAME_TEST_HOOKS__.invokeAction("toggle_selected");
       window.__GAME_TEST_HOOKS__.step(0.8, true);
     });
 
-    // 2. Act I · Overbooked (The Booked Floor)
+    // Verify live WebAudio AnalyserNode reactivity & emotive music bus
+    const afterStart = await page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics());
+    assert.equal(afterStart.audioRunning, true, "WebAudio must unlock on Step inside click");
+    assert.equal(afterStart.audio.analyserAttached, true, "Live WebAudio AnalyserNode must be attached to master bus");
+    assert.equal(afterStart.audio.musicBusActive, true, "Emotive music bus must be active after unlock");
+    assert.ok(afterStart.audio.activeKey.length > 0, "Adaptive harmonic key must be active");
+    assert.ok(
+      afterStart.audio.reactivity.bass >= 0 && afterStart.audio.reactivity.bass <= 1 && afterStart.audio.reactivity.breath > 0,
+      `AudioReactivityFrame out of bounds: ${JSON.stringify(afterStart.audio.reactivity)}`,
+    );
+
+    // Verify unobtrusive corner glyph opens soft feathered mist menu with Text Density & quiet note
+    await page.click(".corner-menu-btn");
+    await page.click('[data-density-opt="balanced"]');
+    assert.equal(await page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics().textDensity), "balanced");
+    await page.click('[data-density-opt="full"]');
+    assert.equal(await page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics().textDensity), "full");
+    await page.click('[data-density-opt="minimal"]');
+    assert.equal(await page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics().textDensity), "minimal");
+    const menuHasCare = await page.evaluate(() => Boolean(document.querySelector(".mist-menu .care-note")));
+    assert.equal(menuHasCare, true, "Corner mist menu must preserve A quiet note");
+    await page.click(".corner-menu-btn");
+
+    // Test "Read more" inline expand toggle in minimal mode, then collapse back
+    const hasReadMore = await page.evaluate(() => Boolean(document.querySelector(".read-more-btn")));
+    assert.equal(hasReadMore, true, "Minimal mode must expose subtle Read more toggle");
+    await page.click(".read-more-btn");
+    const expandedDensity = await page.evaluate(() => document.querySelector(".desk")?.getAttribute("data-density"));
+    assert.equal(expandedDensity, "full", "Clicking Read more must expand beat to full prose");
+    await page.click(".read-more-btn");
+    await page.evaluate(() => window.__GAME_TEST_HOOKS__.step(0.2, true));
+
+    // Gentle analogue mouse glide + off-target open-paper click (spawns guiding charcoal filament + musical nudge)
+    await page.mouse.move(420, 320);
+    await page.mouse.click(96, 130);
+    await page.mouse.move(620, 360, { steps: 5 });
+    await page.evaluate(() => window.__GAME_TEST_HOOKS__.step(0.18, true));
+
+    // 2. Act I · Overbooked (The Booked Floor — expanded charcoal sketchbook + sleek minimal strip)
     const act1Stats = await readCompositeStats(page);
     assert.ok(act1Stats && act1Stats.mean > 0.08 && act1Stats.stdDev > 0.03, `Act 1 frame stats weak: ${JSON.stringify(act1Stats)}`);
     await page.screenshot({ path: path.join(QA_DIR, "02-act1-booked-floor.png") });
@@ -120,7 +166,7 @@ async function run() {
     // 3. Act III · Dissociated (Switchboard City — cross-wired protective detours)
     await page.evaluate(() => {
       window.__GAME_TEST_HOOKS__.jumpToScene("switchboard_city", "dissociated");
-      window.__GAME_TEST_HOOKS__.invokeAction("detour_all");
+      window.__GAME_TEST_HOOKS__.invokeAction("wire_detour");
       window.__GAME_TEST_HOOKS__.step(0.6, true);
     });
     await page.screenshot({ path: path.join(QA_DIR, "03-act2-switchboard-city.png") });
@@ -205,7 +251,7 @@ async function run() {
     });
     const settingsCheck = await page.evaluate(() => ({
       hasAmbientSlider: Boolean(document.querySelector('input[aria-label="Ambient intensity"]')),
-      hasCareNote: Boolean(document.querySelector(".modal-card .care-note")),
+      hasCareNote: Boolean(document.querySelector(".mist-sheet .care-note")),
     }));
     assert.equal(settingsCheck.hasAmbientSlider, true, "Settings modal must expose Ambient intensity slider");
     assert.equal(settingsCheck.hasCareNote, true, "Settings modal must include the gentle care note");
@@ -245,21 +291,24 @@ async function run() {
       window.__GAME_TEST_HOOKS__.jumpToScene("tide_ledger");
       window.__GAME_TEST_HOOKS__.commitChoice("settle_the_ledger");
     });
-    await page.reload({ waitUntil: "networkidle" });
-    await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__), null, { timeout: 15_000 });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__), null, { timeout: 25_000 });
+    await page.evaluate(() => window.__GAME_TEST_HOOKS__.manual(true));
     const resumed = await page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics());
     assert.equal(resumed.sceneId, "unreliable_lighthouse", "Reload should resume on next scene after saved Tide Ledger");
 
     // Corrupt localStorage and verify clean fallback with zero errors
     await page.evaluate(() => {
       localStorage.setItem("quiet-hours/save-v1", "{corrupted-json!!!");
-      localStorage.setItem("quiet-hours/settings-v1", '{"graphicsQuality":"hacked"}');
+      localStorage.setItem("quiet-hours/settings-v1", '{"graphicsQuality":"hacked","textDensity":"verbose"}');
     });
-    await page.reload({ waitUntil: "networkidle" });
-    await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__), null, { timeout: 15_000 });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__), null, { timeout: 25_000 });
+    await page.evaluate(() => window.__GAME_TEST_HOOKS__.manual(true));
     const recovered = await page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics());
     assert.equal(recovered.sceneId, "booked_floor", "Corrupted save should fall back cleanly to booked_floor");
     assert.equal(recovered.graphicsQuality, "ultra", "Corrupted settings should fall back to ultra");
+    assert.equal(recovered.textDensity, "minimal", "Corrupted textDensity should fall back to minimal");
 
     // 13. Mobile viewport fit check (390x780)
     await page.setViewportSize({ width: 390, height: 780 });

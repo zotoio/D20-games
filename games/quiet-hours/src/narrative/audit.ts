@@ -1,5 +1,6 @@
 import { ACT_IDS, ACTS, ENDING_IDS, MECHANICS, type MechanicId } from "../content/index.ts";
 import { BORROWED_BEATS } from "./borrowed-hours.ts";
+import { SCENE_DENSITY_COPY } from "./density.ts";
 import { ENDING_COPY } from "./endings.ts";
 import { SCENE_NARRATIVE } from "./scenes.ts";
 import { ACT_COPY, SPEAKERS } from "./voices.ts";
@@ -49,6 +50,12 @@ export function collectAllNarrativeStrings(): NarrativeEntry[] {
         entries.push({ source: `${id}.choice.${cid}.detail`, text: c.detail });
         entries.push({ source: `${id}.choice.${cid}.npcNote`, text: c.npcNote });
         entries.push({ source: `${id}.choice.${cid}.journalLine`, text: c.journalLine });
+      }
+      const d = SCENE_DENSITY_COPY[id];
+      entries.push({ source: `${id}.minimalCaption`, text: d.minimalCaption });
+      entries.push({ source: `${id}.marginWhisper`, text: d.marginWhisper });
+      for (const [cid, shortLabel] of Object.entries(d.shortChoices)) {
+        entries.push({ source: `${id}.shortChoice.${cid}`, text: shortLabel });
       }
     }
   }

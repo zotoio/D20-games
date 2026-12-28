@@ -456,13 +456,15 @@ export class FuryFluffBand {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    const transport = Tone.getTransport();
-    if (this.repeatId !== null) {
-      transport.clear(this.repeatId);
-      this.repeatId = null;
+    if (this.unlocked) {
+      const transport = Tone.getTransport();
+      if (this.repeatId !== null) {
+        transport.clear(this.repeatId);
+        this.repeatId = null;
+      }
+      transport.stop();
+      transport.cancel();
     }
-    transport.stop();
-    transport.cancel();
     this.engineVoice?.dispose();
     this.loopVoice?.dispose();
     this.dropRig?.dispose();

@@ -116,10 +116,11 @@ describe("game discovery and catalog generation", () => {
   it("discovers all monorepo games with valid manifests and media", async () => {
     const games = await discoverGames(REPO_ROOT);
     const slugs = games.map((g) => g.slug);
-    expect(slugs).toEqual(["aegis-island", "helios-drift", "prism-overdrive"]);
+    expect(slugs.slice(0, 3)).toEqual(["aegis-island", "helios-drift", "prism-overdrive"]);
+    expect(slugs).toContain("fury-fluff");
 
     const { catalog, mediaFiles } = await buildPublicCatalog(games, "d20.zoto.io");
-    expect(catalog.games).toHaveLength(3);
+    expect(catalog.games).toHaveLength(games.length);
     expect(catalog.games[0]?.landingUrl).toBe("https://aegis-island.d20.zoto.io/");
     expect(catalog.games[0]?.playUrl).toBe("https://aegis-island.d20.zoto.io/play/");
     expect(catalog.games[0]?.multiplayer).toBe(true);

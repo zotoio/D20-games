@@ -51,8 +51,8 @@ function pushOutOfCircle(
 }
 
 /**
- * Pure deterministic 60 Hz simulation for Fury Fluff.
- * Imports zero Three.js, zero DOM, and zero Math.random so D20's run_bots.mjs can execute it directly.
+ * Pure deterministic 60 Hz simulation for Fury Fluff (SeededRng only, no renderer/DOM)
+ * so D20's run_bots.mjs can execute it directly.
  */
 export function createSim(seed = 1984): FuryFluffSim {
   const rng = new SeededRng(seed).fork("sim");

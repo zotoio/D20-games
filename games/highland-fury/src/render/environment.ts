@@ -316,17 +316,17 @@ export function buildCoastalHeadlands(
   owned.push(cliffMat);
 
   const specs: readonly { x: number; z: number; rx: number; h: number; rz: number; rotY: number }[] = [
-    { x: -34, z: -12, rx: 16, h: 11.5, rz: 14, rotY: 0.3 },
-    { x: 35, z: -10, rx: 15, h: 10.5, rz: 13, rotY: -0.4 },
-    { x: -42, z: 16, rx: 22, h: 13.5, rz: 16, rotY: 0.6 },
-    { x: 45, z: 18, rx: 24, h: 14.5, rz: 18, rotY: -0.55 },
-    { x: -64, z: 42, rx: 32, h: 18.0, rz: 20, rotY: 0.2 },
-    { x: 66, z: 44, rx: 30, h: 17.0, rz: 22, rotY: -0.25 },
+    // Low, distant misty Scottish skerries & sea-stacks far beyond the beach horizon
+    // so wide coastal sweeps stay 100% open and unobstructed on left & right frame edges.
+    { x: -78, z: 58, rx: 22, h: 5.2, rz: 14, rotY: 0.35 },
+    { x: 82, z: 60, rx: 24, h: 5.6, rz: 15, rotY: -0.4 },
+    { x: -108, z: 76, rx: 28, h: 7.4, rz: 18, rotY: 0.2 },
+    { x: 112, z: 78, rx: 26, h: 7.0, rz: 18, rotY: -0.25 },
   ];
 
-  const colRock = new THREE.Color(0x4c5452);
-  const colRockDark = new THREE.Color(0x383f3e);
-  const colCap = new THREE.Color(0x5c6f46);
+  const colRock = new THREE.Color(0x6e7d82);
+  const colRockDark = new THREE.Color(0x57656b);
+  const colCap = new THREE.Color(0x6d7f63);
   const c = new THREE.Color();
 
   for (let sIdx = 0; sIdx < specs.length; sIdx++) {

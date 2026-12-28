@@ -4,6 +4,17 @@ import { HighlandAudio } from "../audio/sound.ts";
 import { PALETTE } from "../content/palette.ts";
 import { RULES } from "../content/rules.ts";
 import { CHAPTER_COPY } from "../content/story.ts";
+import {
+  BRUSHES,
+  JUDGE_BOSS,
+  MUTATIONS,
+  STAGE_IDS,
+  STAGES,
+  WEIRD_ANOMALIES,
+  type BrushKind,
+  type MutationKind,
+  type StageId,
+} from "../content/weird.ts";
 import { bots, type BotName } from "../game/bots.ts";
 import type { SimEvent } from "../game/events.ts";
 import { HighlandFurySim, type SimInput } from "../game/sim.ts";
@@ -12,7 +23,7 @@ import { HighlandStage, type StageSnapshot } from "../render/stage.ts";
 import { computeSlowMoTimeScale, STOP_MOTION } from "../render/stop-motion.ts";
 import { HighlandHud } from "../ui/hud.ts";
 import { LookControls } from "./look.ts";
-import { loadSave, type SaveData, writeSave } from "./storage.ts";
+import { loadSave, recordRunInSave, type SaveData, writeSave } from "./storage.ts";
 
 export type ScreenMode = "title" | "play" | "paused" | "over";
 
@@ -32,6 +43,7 @@ export class HighlandFuryApp {
   private readonly abort = new AbortController();
 
   private save: SaveData;
+  private selectedStageId: StageId = STAGE_IDS[0]!;
   private manualMode = false;
   private rafId: number | null = null;
   private lastRafMs = 0;
@@ -40,6 +52,8 @@ export class HighlandFuryApp {
   private queuedDash = false;
   private queuedCharge = false;
   private queuedTaunt = false;
+  private queuedMooShockwave = false;
+  private queuedBrushSlot: 1 | 2 | 3 | 0 = 0;
   private overrideInput: SimInput | null = null;
   private toastText = "";
   private toastTimer = 0;
@@ -51,6 +65,7 @@ export class HighlandFuryApp {
   private shakeIntensity = 0;
   private dustTrailCooldown = 0;
   private introVideoUrl: string | null = null;
+  private hydrateToken = 0;
   private disposed = false;
 
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, initialSeed: number) {
@@ -79,9 +94,21 @@ export class HighlandFuryApp {
     this.look = new LookControls(canvas);
 
     this.hud = new HighlandHud(uiRoot, {
-      onPlay: () => this.startPlay(),
+      onPlay: (stageId) => {
+        if (stageId && stageId !== this.sim.stageId) {
+          this.startStage(stageId);
+        } else {
+          this.startPlay();
+        }
+      },
+      onSelectStage: (stageId) => {
+        this.selectedStageId = stageId;
+        this.syncHud();
+      },
+      onUnlockAllStages: () => this.unlockAllStages(),
       onSkipIntro: () => this.skipToBeach(),
       onRestart: () => this.restart(),
+      onReturnTitle: () => this.returnToTitle(),
       onResume: () => this.setPaused(false),
       onToggleMute: () => this.toggleMute(),
       onToggleReducedMotion: () => this.toggleReducedMotion(),
@@ -89,6 +116,8 @@ export class HighlandFuryApp {
         this.showLineage = !this.showLineage;
         this.syncHud();
       },
+      onSelectBrush: (kind) => this.selectBrush(kind),
+      onTriggerMooShockwave: () => this.triggerMooShockwave(),
     });
 
     this.bindEvents();
@@ -100,8 +129,9 @@ export class HighlandFuryApp {
   }
 
   private async hydrateOptionalAssets(): Promise<void> {
+    const token = ++this.hydrateToken;
     const loaded = await loadOptionalAssets();
-    if (this.disposed) {
+    if (this.disposed || token !== this.hydrateToken) {
       loaded.dispose();
       return;
     }
@@ -155,12 +185,14 @@ export class HighlandFuryApp {
     this.syncHud();
   }
 
-  restart(seed?: number): void {
+  restart(seed?: number, stageId?: StageId): void {
     const nextSeed = seed ?? ++this.seedCounter;
+    const nextStage = stageId ?? this.sim.stageId;
+    this.selectedStageId = nextStage;
     this.stage.dispose();
     this.audio.dispose();
 
-    this.sim = new HighlandFurySim(nextSeed);
+    this.sim = new HighlandFurySim(nextSeed, nextStage);
     this.stage = new HighlandStage(this.renderer, this.sim.layout);
     this.stage.resize(window.innerWidth, window.innerHeight);
     this.audio = new HighlandAudio(nextSeed, this.save.muted);
@@ -176,8 +208,64 @@ export class HighlandFuryApp {
     this.look.setEngaged(true);
     void this.audio.unlock();
     void this.hydrateOptionalAssets();
+    if (!this.manualMode) this.renderFrame();
+    this.syncHud();
+  }
+
+  startStage(stageId: StageId, seed?: number): void {
+    this.restart(seed, stageId);
+    const sDef = STAGES[stageId];
+    this.setToast(`${sDef.numberLabel}: ${sDef.name} — ${sDef.subtitle}`);
+    this.syncHud();
+  }
+
+  returnToTitle(): void {
+    this.screen = "title";
+    this.look.setEngaged(false);
+    this.syncHud();
+  }
+
+  unlockAllStages(): void {
+    this.save = { ...this.save, unlockedStageIndex: STAGE_IDS.length - 1 };
+    writeSave(this.save);
+    this.setToast("All 5 Campaign Stages & Endless Weird Mode unlocked!");
+    this.syncHud();
+  }
+
+  selectBrush(kind: BrushKind): void {
+    if (this.sim.player.activeBrush === kind) return;
+    this.sim.selectBrush(kind);
+    this.processEvents(this.sim.drainEvents());
     this.renderFrame();
     this.syncHud();
+  }
+
+  triggerMooShockwave(): boolean {
+    const fired = this.sim.triggerMooShockwave();
+    if (fired) {
+      this.processEvents(this.sim.drainEvents());
+      this.renderFrame();
+      this.syncHud();
+    } else if (this.screen === "play") {
+      this.setToast(
+        this.sim.player.mooShockwaveCooldown > 0
+          ? `Moo Shockwave recharging (${Math.ceil(this.sim.player.mooShockwaveCooldown)}s)`
+          : `Brush ${RULES.mooShockwaveMinBrushed}+ cows first (${this.sim.brushedCowsCount}/${RULES.mooShockwaveMinBrushed})!`,
+      );
+      this.syncHud();
+    }
+    return fired;
+  }
+
+  /** Deterministically grants a weird mutation to a cow (used by QA showcase / verification scripts). */
+  grantMutation(cowIndex: number, mutation: MutationKind): boolean {
+    const cow = this.sim.cows[cowIndex];
+    if (!cow) return false;
+    const added = this.sim.grantMutation(cow, mutation);
+    this.processEvents(this.sim.drainEvents());
+    this.renderFrame();
+    this.syncHud();
+    return added;
   }
 
   setManual(on: boolean): void {
@@ -241,6 +329,7 @@ export class HighlandFuryApp {
     const gpu = this.stage.getDiagnostics();
     return {
       screen: this.screen,
+      stageId: this.sim.stageId,
       chapter: this.sim.chapter,
       over: this.sim.over,
       loseReason: this.sim.loseReason,
@@ -251,6 +340,7 @@ export class HighlandFuryApp {
       anger: Math.round(this.sim.player.anger),
       centralHp: Math.round(this.sim.centralHp),
       patchesRestored: this.sim.patchesRestored,
+      patchesGoal: this.sim.patchesGoal,
       herdFairValue: this.sim.herdFairValue,
       rivalScore: this.sim.rivalScore,
       score: this.sim.score,
@@ -260,6 +350,18 @@ export class HighlandFuryApp {
       rivalCrashes: this.sim.rivalCrashes,
       cowsAlive: this.sim.aliveCowsCount,
       brushedCows: this.sim.brushedCowsCount,
+      activeBrush: this.sim.player.activeBrush,
+      activeAnomaly: this.sim.activeAnomaly,
+      endlessWave: this.sim.endlessWave,
+      totalMutations: this.sim.uniqueMutations.length,
+      mooShockwavesFired: this.sim.mooShockwavesFired,
+      mooShockwaveReady: this.sim.mooShockwaveReady,
+      bossActive: this.sim.judgeBoss.active,
+      bossSpringsLeft: this.sim.judgeBoss.springs,
+      driftBuoys: this.sim.driftBuoys.length,
+      tapeRibbons: this.sim.tapeRibbons.length,
+      unlockedStageIndex: this.save.unlockedStageIndex,
+      hallOfFameCount: this.save.hallOfFame.length,
       activeCalmRadiusBonus: this.sim.activeCalmRadiusBonus,
       gateOpen: this.sim.gateOpen,
       showLineage: this.showLineage,
@@ -315,6 +417,10 @@ export class HighlandFuryApp {
         }
         if (e.code === "KeyF" || e.code === "Enter") this.queuedCharge = true;
         if (e.code === "KeyQ") this.queuedTaunt = true;
+        if (e.code === "KeyV") this.queuedMooShockwave = true;
+        if (e.code === "Digit1") this.queuedBrushSlot = 1;
+        if (e.code === "Digit2") this.queuedBrushSlot = 2;
+        if (e.code === "Digit3") this.queuedBrushSlot = 3;
       },
       o,
     );
@@ -482,6 +588,8 @@ export class HighlandFuryApp {
       dash: this.queuedDash,
       charge: this.queuedCharge,
       taunt: this.queuedTaunt,
+      mooShockwave: this.queuedMooShockwave,
+      brushSlot: this.queuedBrushSlot === 0 ? undefined : this.queuedBrushSlot,
     };
 
     this.queuedBrush = false;
@@ -489,6 +597,8 @@ export class HighlandFuryApp {
     this.queuedDash = false;
     this.queuedCharge = false;
     this.queuedTaunt = false;
+    this.queuedMooShockwave = false;
+    this.queuedBrushSlot = 0;
     return input;
   }
 
@@ -607,6 +717,66 @@ export class HighlandFuryApp {
         case "lose":
           this.audio.trigger("lose", 1);
           break;
+        case "mutation":
+          this.audio.playMutationChime();
+          this.audio.playMoo(ev.inherited ? "calf" : "happy", 500);
+          this.stage.spawnBurst("petals", ev.x, 1.1, ev.z, MUTATIONS[ev.mutation].accentHex);
+          this.setToast(
+            `${ev.cowName} ${ev.inherited ? "inherited" : "awakened"} ${MUTATIONS[ev.mutation].label}!`,
+          );
+          break;
+        case "calfBloom":
+          this.audio.playMutationChime();
+          this.audio.playMoo("calf", 0);
+          this.stage.spawnBurst("wool", ev.x, 0.9, ev.z, 0xf6d46b);
+          this.setToast(`LINEAGE BLOOM! ${ev.calfName} (calf of ${ev.parentName}) joined the herd!`);
+          break;
+        case "staticZap":
+          this.audio.playStaticZap();
+          this.stage.spawnStaticZapArc(ev.fromX, ev.fromZ, ev.toX, ev.toZ);
+          this.stage.spawnBurst("bolts", ev.toX, 0.52, ev.toZ);
+          break;
+        case "mooShockwave":
+          this.audio.playHerdMooChorus(ev.cowCount);
+          this.stage.spawnMooShockwaveBurst(ev.x, ev.z, ev.cowCount);
+          this.triggerSlowMoImpact(ev.x, ev.z, true);
+          this.triggerImpactFeel(0.048, 0.11);
+          this.setToast(
+            `SYNCHRONIZED MOO SHOCKWAVE! (${ev.cowCount} cows · ${ev.hits} hazards sent cartwheeling!)`,
+          );
+          break;
+        case "brushSwap":
+          this.audio.playBrushSwap();
+          this.setToast(`Swapped brush: ${BRUSHES[ev.brushKind].label}`);
+          break;
+        case "weirdAnomaly":
+          this.audio.trigger("finalWave", 0.9);
+          this.setToast(`WEIRD COASTAL EVENT: ${WEIRD_ANOMALIES[ev.anomaly].label}!`);
+          break;
+        case "bossSpringBreak": {
+          this.audio.playBossSpringSnap();
+          this.stage.spawnBurst("bolts", ev.x, 0.95, ev.z);
+          this.triggerSlowMoImpact(ev.x, ev.z, true);
+          this.triggerImpactFeel(0.055, 0.13);
+          const tauntIdx = Math.max(0, Math.min(JUDGE_BOSS.taunts.length - 1, ev.maxSprings - ev.springsLeft - 1));
+          const taunt = JUDGE_BOSS.taunts[tauntIdx] ?? "MY BRASS COILS!";
+          this.setToast(`Spring SNAPPED (${ev.springsLeft}/${ev.maxSprings}) — "${taunt}"`);
+          break;
+        }
+        case "bossDefeated":
+          this.audio.trigger("gateOpen", 1);
+          this.audio.playHerdMooChorus(5);
+          this.stage.spawnMooShockwaveBurst(ev.x, ev.z, 5);
+          this.stage.spawnBurst("bolts", ev.x, 1.1, ev.z);
+          this.triggerSlowMoImpact(ev.x, ev.z, true);
+          this.setToast("LORD ARCHIBALD'S JUDGE-O-MATIC SMASHED! Ring the Golden Bell at the North Gate!");
+          break;
+        case "bossRibbon":
+          this.audio.trigger("shotgunWarn", 0.8);
+          break;
+        case "woolTangled":
+          this.stage.spawnBurst("wool", ev.x, 1.0, ev.z);
+          break;
         case "chapter":
           break;
       }
@@ -616,14 +786,23 @@ export class HighlandFuryApp {
   private onRoundOver(): void {
     this.screen = "over";
     this.look.setEngaged(false);
-    if (this.sim.herdFairValue > this.save.bestFairValue || this.sim.score > this.save.bestScore) {
-      this.save = {
-        ...this.save,
-        bestFairValue: Math.max(this.save.bestFairValue, this.sim.herdFairValue),
-        bestScore: Math.max(this.save.bestScore, this.sim.score),
-      };
-      writeSave(this.save);
-    }
+    const stageDef = STAGES[this.sim.stageId];
+    this.save = recordRunInSave(
+      this.save,
+      {
+        stageId: this.sim.stageId,
+        stageName: stageDef.name,
+        fairValue: this.sim.herdFairValue,
+        score: this.sim.score,
+        wave: stageDef.isEndless ? this.sim.endlessWave : 1,
+        mutations: this.sim.uniqueMutations.map((m) => MUTATIONS[m].shortTag),
+        cowCount: this.sim.aliveCowsCount,
+        date: new Date().toISOString().slice(0, 10),
+      },
+      stageDef.index,
+      this.sim.over === "win",
+    );
+    writeSave(this.save);
   }
 
   private setToast(text: string): void {
@@ -659,6 +838,11 @@ export class HighlandFuryApp {
     this.hud.update({
       screen: this.screen,
       sim: this.sim,
+      selectedStageId: this.selectedStageId,
+      unlockedStageIndex: this.save.unlockedStageIndex,
+      clearedStages: this.save.clearedStages,
+      endlessBestWave: this.save.endlessBestWave,
+      hallOfFame: this.save.hallOfFame,
       muted: this.audio.isMuted,
       reducedMotion: this.save.reducedMotion,
       showLineage: this.showLineage,
@@ -693,6 +877,9 @@ export class HighlandFuryApp {
       tideZ: this.sim.tideZ,
       tideRising: this.sim.tideRising,
       centralHp: this.sim.centralHp,
+      activeBrush: this.sim.player.activeBrush,
+      activeAnomaly: this.sim.activeAnomaly,
+      endlessWave: this.sim.endlessWave,
       reducedMotion: this.save.reducedMotion,
       shakeIntensity: this.shakeIntensity,
       slowMoTimeScale,
@@ -704,6 +891,9 @@ export class HighlandFuryApp {
       patches: this.sim.patches,
       obstacles: this.sim.obstacles,
       mowers: this.sim.mowers,
+      driftBuoys: this.sim.driftBuoys,
+      tapeRibbons: this.sim.tapeRibbons,
+      judgeBoss: this.sim.judgeBoss,
       seagulls: this.sim.seagulls,
       rivalFarmers: this.sim.rivalFarmers,
       rivalBull: this.sim.rivalBull,

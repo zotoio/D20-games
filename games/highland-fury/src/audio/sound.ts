@@ -576,6 +576,107 @@ export class HighlandAudio {
     }
   }
 
+  /**
+   * Fires a resonant 3-part harmonic Highland cow MOO SHOCKWAVE chorus!
+   * Plays layered deep baritone (`charge`), warm alto (`happy`), and high soprano (`calf`) cow moos
+   * (using zoto's recorded `moo_*.ogg` samples when loaded, or our 3-formant vocal-tract synthesizer).
+   * Strictly ZERO human spoken voice.
+   */
+  playHerdMooChorus(cowCount = 3): void {
+    if (!this.started || this.muted) return;
+    // Bypass per-kind cooldown cleanly by staggering 3 distinct harmonic moo parts!
+    this.playMoo("charge", 0);
+    this.playMoo("happy", 65);
+    this.playMoo("calf", 130);
+    if (cowCount >= 5) {
+      this.playMoo("grumpy", 190);
+    }
+    try {
+      const now = Tone.immediate() + 0.02;
+      if (this.dropRig) {
+        this.dropRig.hit(now, subOf(this.score.tune.root), 0.78);
+      }
+      if (this.fanfareVoice) {
+        const root = this.score.tune.root + 12;
+        this.fanfareVoice.triggerAttackRelease([hz(root), hz(root + 7), hz(root + 12)], "4n", now + 0.04, 0.45);
+      }
+    } catch {
+      // Ignore Web Audio jitter.
+    }
+  }
+
+  /** Crisp 60 fps blue-gold Static Puffball wool-lightning zap crackle! */
+  playStaticZap(): void {
+    if (!this.started || this.muted) return;
+    try {
+      const now = Tone.immediate() + 0.01;
+      if (this.tinClatter) {
+        const t = Math.max(now, this.lastTinTime + 0.035);
+        this.lastTinTime = t;
+        this.tinClatter.triggerAttackRelease("64n", t, 0.5);
+      }
+      if (this.sfx) {
+        const r = this.score.tune.root + 24;
+        this.sfx.triggerAttackRelease(hz(r), "32n", now, 0.36);
+        this.sfx.triggerAttackRelease(hz(r + 7), "32n", now + 0.03, 0.32);
+      }
+    } catch {
+      // Ignore Web Audio jitter.
+    }
+  }
+
+  /** Bright organic-weird folk sparkle chime when a Highland cow awakens or inherits a mutation! */
+  playMutationChime(): void {
+    if (!this.started || this.muted || !this.pluck) return;
+    try {
+      const now = Tone.immediate() + 0.01;
+      const r = this.score.tune.root + 12;
+      const notes = [r, r + 4, r + 7, r + 14];
+      for (let i = 0; i < notes.length; i++) {
+        this.pluck.triggerAttackRelease(hz(notes[i]!), "8n", now + i * 0.055, 0.55);
+      }
+    } catch {
+      // Ignore Web Audio jitter.
+    }
+  }
+
+  /** Boinging brass coil spring snap when breaking Lord Archibald's Judge-o-Matic Carriage! */
+  playBossSpringSnap(): void {
+    if (!this.started || this.muted) return;
+    try {
+      const now = Tone.immediate() + 0.01;
+      if (this.tinClatter) {
+        const t = Math.max(now, this.lastTinTime + 0.04);
+        this.lastTinTime = t;
+        this.tinClatter.triggerAttackRelease("16n", t, 0.72);
+      }
+      if (this.sfxPunch) {
+        const t = Math.max(now, this.lastPunchTime + 0.04);
+        this.lastPunchTime = t;
+        this.sfxPunch.triggerAttackRelease(hz(this.score.tune.root - 5), "8n", t, 0.9);
+      }
+      if (this.sfx) {
+        const r = this.score.tune.root + 7;
+        this.sfx.triggerAttackRelease(hz(r), "16n", now, 0.55);
+        this.sfx.triggerAttackRelease(hz(r + 12), "8n", now + 0.05, 0.52);
+      }
+    } catch {
+      // Ignore Web Audio jitter.
+    }
+  }
+
+  /** Soft wooden click when swapping tactile brushes (`1` / `2` / `3`). */
+  playBrushSwap(): void {
+    if (!this.started || this.muted || !this.brushSwish) return;
+    try {
+      const now = Math.max(Tone.immediate() + 0.01, this.lastBrushTime + 0.04);
+      this.lastBrushTime = now;
+      this.brushSwish.triggerAttackRelease("32n", now, 0.35);
+    } catch {
+      // Ignore Web Audio jitter.
+    }
+  }
+
   dispose(): void {
     for (const timer of this.pendingMooTimers) clearTimeout(timer);
     this.pendingMooTimers.clear();

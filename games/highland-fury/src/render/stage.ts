@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { COWS, type CowKind } from "../content/cows.ts";
+import { COW_KINDS, COWS, type CowKind } from "../content/cows.ts";
 import { FOODS, type FoodKind } from "../content/foods.ts";
 import { PALETTE } from "../content/palette.ts";
 import { RULES } from "../content/rules.ts";
@@ -15,6 +15,14 @@ import {
   type RivalBullKind,
   type RivalFarmerKind,
 } from "../content/threats.ts";
+import {
+  BRUSHES,
+  JUDGE_BOSS,
+  WEIRD_ANOMALIES,
+  type BrushKind,
+  type MutationKind,
+  type WeirdAnomalyKind,
+} from "../content/weird.ts";
 import type { CoastLayout } from "../world/coast.ts";
 import { terrainHeight } from "../world/terrain.ts";
 import {
@@ -79,6 +87,9 @@ export interface StageSnapshot {
   readonly tideZ: number;
   readonly tideRising: boolean;
   readonly centralHp: number;
+  readonly activeBrush: BrushKind;
+  readonly activeAnomaly: WeirdAnomalyKind | null;
+  readonly endlessWave: number;
   readonly reducedMotion: boolean;
   /** Damped micro-shake amplitude (metres) triggered on heavy impacts; ignored when reducedMotion is true. */
   readonly shakeIntensity: number;
@@ -108,6 +119,7 @@ export interface StageSnapshot {
   };
   readonly cows: readonly {
     readonly kind: CowKind;
+    readonly displayName?: string;
     readonly x: number;
     readonly z: number;
     readonly yaw: number;
@@ -120,6 +132,10 @@ export interface StageSnapshot {
     readonly happyTimer: number;
     readonly headTilt: number;
     readonly bobPhase: number;
+    readonly mutations: readonly MutationKind[];
+    readonly staticChargeTimer: number;
+    readonly mooChorusTimer: number;
+    readonly hoverY: number;
   }[];
   readonly foods: readonly {
     readonly id: number;
@@ -157,14 +173,39 @@ export interface StageSnapshot {
     readonly hp: number;
     readonly spinPhase: number;
     readonly knockTimer: number;
+    readonly actionTimer: number;
   }[];
+  readonly driftBuoys: readonly {
+    readonly id: number;
+    readonly x: number;
+    readonly z: number;
+    readonly rollPhase: number;
+  }[];
+  readonly tapeRibbons: readonly {
+    readonly id: number;
+    readonly x: number;
+    readonly z: number;
+    readonly yaw: number;
+  }[];
+  readonly judgeBoss: {
+    readonly active: boolean;
+    readonly x: number;
+    readonly z: number;
+    readonly yaw: number;
+    readonly springs: number;
+    readonly maxSprings: number;
+    readonly spotlightYaw: number;
+    readonly dazzledTimer: number;
+    readonly hitFlashTimer: number;
+    readonly orbitPhase: number;
+  };
   readonly seagulls: readonly {
     readonly id: number;
     readonly x: number;
     readonly y: number;
     readonly z: number;
     readonly yaw: number;
-    readonly state: "patrol" | "swoop" | "flee";
+    readonly state: "patrol" | "swoop" | "flee" | "squadron";
     readonly wingPhase: number;
     readonly carriedFood: FoodKind | null;
   }[];
@@ -197,6 +238,11 @@ export interface StageSnapshot {
 interface MowerRig {
   readonly root: THREE.Group;
   readonly proceduralGroup: THREE.Group;
+  readonly leafBlowerGroup: THREE.Group;
+  readonly leafWindCone: THREE.Mesh;
+  readonly hedgeShearsGroup: THREE.Group;
+  readonly shearLeftBlade: THREE.Mesh;
+  readonly shearRightBlade: THREE.Mesh;
   readonly body: THREE.Mesh;
   readonly bodyMat: THREE.MeshStandardMaterial;
   readonly blade: THREE.Mesh;
@@ -295,6 +341,8 @@ export class HighlandStage {
   private readonly glbInstances: DioramaGlbInstance[] = [];
   private readonly hutContainers: { root: THREE.Group; procedural: THREE.Group; width: number }[] = [];
   private readonly brushMeshGroup: THREE.Group;
+  private readonly brushStaticGroup: THREE.Group;
+  private readonly brushKelpGroup: THREE.Group;
 
   private readonly centralRing: THREE.Mesh;
   private readonly centralFlowers: THREE.Group;
@@ -312,6 +360,17 @@ export class HighlandStage {
   private readonly seedPool: THREE.Group[] = [];
   private readonly patchPool: PatchRig[] = [];
   private readonly obstacleMeshes: THREE.Group[] = [];
+  private readonly driftBuoyPool: THREE.Group[] = [];
+  private readonly tapeRibbonPool: THREE.Group[] = [];
+
+  private readonly bossRoot: THREE.Group;
+  private readonly bossTurret: THREE.Group;
+  private readonly bossSprings: THREE.Mesh[] = [];
+  private readonly bossWheels: THREE.Mesh[] = [];
+  private readonly bossBrassMat: THREE.MeshStandardMaterial;
+  private readonly bossDazzleRing: THREE.Mesh;
+  private readonly baseFogColor = new THREE.Color(0xcfdad6);
+  private readonly tempFogColor = new THREE.Color();
 
   private readonly bullRoot: THREE.Group;
   private readonly bullHead: THREE.Group;
@@ -694,10 +753,13 @@ export class HighlandStage {
     this.goldenBell.visible = false;
     this.scene.add(this.goldenBell);
 
-    // 8. Build Needle-Felted Highland Cow Rigs (MeshPhysicalMaterial wool sheen + glossy catchlight eyes + brushable fringe!)
-    for (let i = 0; i < layout.farmCows.length; i++) {
-      const site = layout.farmCows[i]!;
-      const rig = buildHighlandCowRig(COWS[site.kind], layout.seed + 300 + i * 37, this.owned);
+    // 8. Build Needle-Felted Highland Cow Rigs (5 base herd + 2 pooled Gen 3 bloom-calf rigs up to RULES.maxHerdSize!)
+    const bloomCalfKind = COW_KINDS[COW_KINDS.length - 1]!;
+    for (let i = 0; i < RULES.maxHerdSize; i++) {
+      const site = layout.farmCows[i];
+      const cowKind = site ? site.kind : bloomCalfKind;
+      const rig = buildHighlandCowRig(COWS[cowKind], layout.seed + 300 + i * 37, this.owned);
+      if (!site) rig.root.visible = false;
       this.scene.add(rig.root);
       this.cowRigs.push(rig);
     }
@@ -808,8 +870,35 @@ export class HighlandStage {
     const mowerHandleBarGeo = this.keep(new THREE.CylinderGeometry(0.032, 0.032, 1.15, 6));
     const mowerBladeGeo = this.keep(new THREE.BoxGeometry(1.15, 0.05, 0.18));
     const dustGeo = this.keep(new THREE.SphereGeometry(0.14, 7, 6));
+    const brassContraptionMat = this.keep(
+      new THREE.MeshStandardMaterial({
+        color: 0xc89a3c,
+        normalMap: tinNormalTex,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        roughness: 0.36,
+        metalness: 0.78,
+      }),
+    );
+    const copperNozzleMat = this.keep(
+      new THREE.MeshStandardMaterial({ color: 0x9b5430, roughness: 0.44, metalness: 0.72 }),
+    );
+    const windConeMat = this.keep(
+      new THREE.MeshBasicMaterial({
+        color: 0xd9f2f7,
+        transparent: true,
+        opacity: 0.28,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    const shearBladeMat = this.keep(
+      new THREE.MeshStandardMaterial({ color: 0xd8dee2, roughness: 0.28, metalness: 0.88 }),
+    );
+    const shearCrimsonMat = this.keep(
+      new THREE.MeshStandardMaterial({ color: 0x9e322a, roughness: 0.55, metalness: 0.35 }),
+    );
 
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 8; i++) {
       const root = new THREE.Group();
       root.visible = false;
       const proceduralGroup = new THREE.Group();
@@ -889,6 +978,72 @@ export class HighlandStage {
         dustPuffs.push(p);
       }
 
+      // --- WEIRD ARCHETYPE B: ROGUE BRASS LEAF-BLOWER BUGGY (Stage 2+) ---
+      const leafBlowerGroup = new THREE.Group();
+      leafBlowerGroup.visible = false;
+      const blowerDrum = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.46, 0.48, 0.85, 14)), brassContraptionMat);
+      blowerDrum.rotation.z = Math.PI * 0.5;
+      blowerDrum.position.set(0, 0.68, -0.05);
+      blowerDrum.castShadow = true;
+      const blowerNozzle = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.32, 0.18, 0.92, 12)), copperNozzleMat);
+      blowerNozzle.rotation.x = Math.PI * 0.5;
+      blowerNozzle.position.set(0, 0.72, 0.66);
+      blowerNozzle.castShadow = true;
+      const blowerStack = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.11, 0.15, 0.55, 8)), brassContraptionMat);
+      blowerStack.position.set(0, 1.24, -0.2);
+      blowerStack.castShadow = true;
+      const leafWindCone = new THREE.Mesh(this.keep(new THREE.ConeGeometry(1.15, 3.6, 14, 1, true)), windConeMat);
+      leafWindCone.rotation.x = -Math.PI * 0.5;
+      leafWindCone.position.set(0, 0.72, 2.85);
+      leafBlowerGroup.add(blowerDrum, blowerNozzle, blowerStack, leafWindCone);
+      for (const [wx, wz] of [
+        [-0.56, 0.34],
+        [0.56, 0.34],
+        [-0.56, -0.34],
+        [0.56, -0.34],
+      ] as const) {
+        const bw = new THREE.Mesh(mowerWheelGeo, tireMat);
+        bw.rotation.z = Math.PI * 0.5;
+        bw.position.set(wx, 0.24, wz);
+        bw.castShadow = true;
+        leafBlowerGroup.add(bw);
+      }
+      root.add(leafBlowerGroup);
+
+      // --- WEIRD ARCHETYPE C: OVER-ENGINEERED HEDGE-SHEARS (Stage 2+) ---
+      const hedgeShearsGroup = new THREE.Group();
+      hedgeShearsGroup.visible = false;
+      const shearChassis = new THREE.Mesh(this.keep(new THREE.BoxGeometry(0.82, 0.58, 0.96)), shearCrimsonMat);
+      shearChassis.position.set(0, 0.5, -0.14);
+      shearChassis.castShadow = true;
+      const shearGear = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.28, 0.28, 0.12, 10)), brassContraptionMat);
+      shearGear.position.set(0, 0.86, -0.12);
+      shearGear.castShadow = true;
+      const shearBladeGeo = this.keep(new THREE.BoxGeometry(0.14, 0.08, 1.38));
+      shearBladeGeo.translate(0, 0, 0.56);
+      const shearLeftBlade = new THREE.Mesh(shearBladeGeo, shearBladeMat);
+      shearLeftBlade.position.set(-0.18, 0.62, 0.26);
+      shearLeftBlade.castShadow = true;
+      const shearRightBlade = new THREE.Mesh(shearBladeGeo, shearBladeMat);
+      shearRightBlade.position.set(0.18, 0.62, 0.26);
+      shearRightBlade.castShadow = true;
+      const shearEye = new THREE.Mesh(mowerLedGeo, ledMat);
+      shearEye.position.set(0, 0.72, 0.36);
+      hedgeShearsGroup.add(shearChassis, shearGear, shearLeftBlade, shearRightBlade, shearEye);
+      for (const [wx, wz] of [
+        [-0.48, 0.24],
+        [0.48, 0.24],
+        [-0.48, -0.44],
+        [0.48, -0.44],
+      ] as const) {
+        const sw = new THREE.Mesh(mowerWheelGeo, tireMat);
+        sw.rotation.z = Math.PI * 0.5;
+        sw.position.set(wx, 0.24, wz);
+        sw.castShadow = true;
+        hedgeShearsGroup.add(sw);
+      }
+      root.add(hedgeShearsGroup);
+
       const mowerShadow = new THREE.Mesh(
         this.keep(new THREE.PlaneGeometry(1.85, 2.05)),
         this.keep(new THREE.MeshBasicMaterial({ map: contactAoTex, transparent: true, opacity: 0.85, depthWrite: false })),
@@ -901,6 +1056,11 @@ export class HighlandStage {
       this.mowerPool.push({
         root,
         proceduralGroup,
+        leafBlowerGroup,
+        leafWindCone,
+        hedgeShearsGroup,
+        shearLeftBlade,
+        shearRightBlade,
         body,
         bodyMat,
         blade,
@@ -1202,8 +1362,9 @@ export class HighlandStage {
     const beakMat = this.keep(new THREE.MeshStandardMaterial({ color: PALETTE.gullBeakHex, roughness: 0.78, metalness: 0 }));
     const tuftMat = this.keep(new THREE.MeshStandardMaterial({ color: 0x6f9646, roughness: 0.94, metalness: 0 }));
 
-    for (let i = 0; i < RULES.gullCount; i++) {
+    for (let i = 0; i < 8; i++) {
       const root = new THREE.Group();
+      root.visible = i < RULES.gullCount;
       const proceduralGroup = new THREE.Group();
       root.add(proceduralGroup);
       const body = new THREE.Mesh(this.keep(new THREE.SphereGeometry(0.24, 9, 8)), gullBodyMat);
@@ -1228,6 +1389,214 @@ export class HighlandStage {
       this.scene.add(root);
       this.gullRigs.push({ root, proceduralGroup, leftWing, rightWing, grassTuft, glbInstance: null });
     }
+
+    // 14b. Rolling Coastal Drift-Buoy Pool (Stage 3 Weird Tide Events & Endless)
+    const buoyRedMat = this.keep(new THREE.MeshStandardMaterial({ color: 0xc94232, roughness: 0.52, metalness: 0.14 }));
+    const buoyCreamMat = this.keep(new THREE.MeshStandardMaterial({ color: 0xf4ead4, roughness: 0.62, metalness: 0.05 }));
+    const buoySphereGeo = this.keep(new THREE.SphereGeometry(0.62, 12, 10));
+    const buoyStripeGeo = this.keep(new THREE.TorusGeometry(0.61, 0.085, 8, 18));
+    for (let i = 0; i < 6; i++) {
+      const g = new THREE.Group();
+      g.visible = false;
+      const core = new THREE.Mesh(buoySphereGeo, buoyRedMat);
+      core.castShadow = true;
+      const stripe = new THREE.Mesh(buoyStripeGeo, buoyCreamMat);
+      stripe.rotation.x = Math.PI * 0.5;
+      const ring = new THREE.Mesh(this.keep(new THREE.TorusGeometry(0.22, 0.04, 6, 12)), brassContraptionMat);
+      ring.position.y = 0.66;
+      g.add(core, stripe, ring);
+      this.scene.add(g);
+      this.driftBuoyPool.push(g);
+    }
+
+    // 14c. Red Tape-Measure Disqualification Ribbon Pool (Stage 4 Judge-o-Matic Boss!)
+    const ribbonRedMat = this.keep(
+      new THREE.MeshStandardMaterial({
+        color: 0xd92c28,
+        emissive: 0x6b0d0b,
+        emissiveIntensity: 0.55,
+        roughness: 0.48,
+        metalness: 0.1,
+      }),
+    );
+    const ribbonTickMat = this.keep(new THREE.MeshBasicMaterial({ color: 0xffe488 }));
+    const ribbonGeo = this.keep(new THREE.BoxGeometry(0.42, 0.12, 1.8));
+    const tickGeo = this.keep(new THREE.BoxGeometry(0.46, 0.14, 0.12));
+    for (let i = 0; i < 8; i++) {
+      const g = new THREE.Group();
+      g.visible = false;
+      const strip = new THREE.Mesh(ribbonGeo, ribbonRedMat);
+      strip.castShadow = true;
+      g.add(strip);
+      for (const tz of [-0.6, 0, 0.6]) {
+        const tick = new THREE.Mesh(tickGeo, ribbonTickMat);
+        tick.position.z = tz;
+        g.add(tick);
+      }
+      this.scene.add(g);
+      this.tapeRibbonPool.push(g);
+    }
+
+    // 14d. LORD ARCHIBALD'S JUDGE-O-MATIC CARRIAGE (Stage 4 Boss: snooty brass-and-tartan contraption!)
+    this.bossRoot = new THREE.Group();
+    this.bossRoot.visible = false;
+    this.bossBrassMat = this.keep(
+      new THREE.MeshStandardMaterial({
+        color: 0xd8a93e,
+        normalMap: tinNormalTex,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        roughness: 0.32,
+        metalness: 0.82,
+      }),
+    );
+    const bossTartanMat = this.keep(
+      new THREE.MeshPhysicalMaterial({
+        color: 0x7a222a,
+        map: knitOatTex,
+        roughness: 0.9,
+        metalness: 0,
+        sheen: 0.8,
+        sheenColor: new THREE.Color(0xc97b52),
+      }),
+    );
+    const bossHatMat = this.keep(
+      new THREE.MeshPhysicalMaterial({
+        color: 0x1e2126,
+        roughness: 0.62,
+        metalness: 0.08,
+        sheen: 0.65,
+        sheenColor: new THREE.Color(0x525866),
+      }),
+    );
+    const bossShadow = new THREE.Mesh(
+      this.keep(new THREE.PlaneGeometry(5.8, 6.2)),
+      this.keep(new THREE.MeshBasicMaterial({ map: contactAoTex, transparent: true, opacity: 0.86, depthWrite: false })),
+    );
+    bossShadow.rotation.x = -Math.PI * 0.5;
+    bossShadow.position.y = 0.036;
+    this.bossRoot.add(bossShadow);
+
+    // Carriage deck & snooty tartan pavilion body
+    const deck = new THREE.Mesh(this.keep(new THREE.BoxGeometry(3.4, 0.42, 4.0)), this.bossBrassMat);
+    deck.position.set(0, 0.95, 0);
+    deck.castShadow = true;
+    deck.receiveShadow = true;
+    const cabin = new THREE.Mesh(this.keep(new THREE.BoxGeometry(2.75, 2.05, 2.95)), bossTartanMat);
+    cabin.position.set(0, 2.18, -0.15);
+    cabin.castShadow = true;
+    cabin.receiveShadow = true;
+    const roofTrim = new THREE.Mesh(this.keep(new THREE.BoxGeometry(3.05, 0.24, 3.25)), this.bossBrassMat);
+    roofTrim.position.set(0, 3.28, -0.15);
+    roofTrim.castShadow = true;
+    this.bossRoot.add(deck, cabin, roofTrim);
+
+    // Lord Archibald's snooty velvet Top Hat & curled wool-felt moustache on top of the carriage!
+    const hatBrim = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(1.15, 1.18, 0.14, 16)), bossHatMat);
+    hatBrim.position.set(0, 3.48, -0.1);
+    const hatCrown = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.76, 0.68, 1.18, 16)), bossHatMat);
+    hatCrown.position.set(0, 4.1, -0.1);
+    hatCrown.castShadow = true;
+    const hatRibbon = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.71, 0.71, 0.2, 16)), ribbonRedMat);
+    hatRibbon.position.set(0, 3.64, -0.1);
+    this.bossRoot.add(hatBrim, hatCrown, hatRibbon);
+
+    const stacheMat = this.keep(
+      new THREE.MeshPhysicalMaterial({ color: 0xf2ebe0, roughness: 0.92, metalness: 0, sheen: 0.85 }),
+    );
+    for (const side of [-1, 1]) {
+      const curl = new THREE.Mesh(this.keep(new THREE.CapsuleGeometry(0.14, 0.56, 6, 10)), stacheMat);
+      curl.rotation.z = Math.PI * 0.5 + side * 0.22;
+      curl.position.set(side * 0.48, 2.02, 1.38);
+      this.bossRoot.add(curl);
+    }
+
+    // 4 Giant Spoked Brass Carriage Wheels
+    const bossWheelGeo = this.keep(new THREE.CylinderGeometry(0.86, 0.86, 0.26, 16));
+    for (const [wx, wz] of [
+      [-1.82, 1.28],
+      [1.82, 1.28],
+      [-1.82, -1.28],
+      [1.82, -1.28],
+    ] as const) {
+      const w = new THREE.Mesh(bossWheelGeo, this.bossBrassMat);
+      w.rotation.z = Math.PI * 0.5;
+      w.position.set(wx, 0.86, wz);
+      w.castShadow = true;
+      this.bossRoot.add(w);
+      this.bossWheels.push(w);
+    }
+
+    // 6 Breakable Glowing Brass Coil Springs mounted around the lower carriage chassis!
+    const springGeo = this.keep(new THREE.TorusGeometry(0.24, 0.085, 8, 16));
+    const springMat = this.keep(
+      new THREE.MeshStandardMaterial({
+        color: 0xffd54f,
+        emissive: 0xa66a10,
+        emissiveIntensity: 0.72,
+        roughness: 0.26,
+        metalness: 0.88,
+      }),
+    );
+    const springCoords: readonly [number, number, number][] = [
+      [-1.45, 0.72, 1.88],
+      [0.0, 0.72, 2.05],
+      [1.45, 0.72, 1.88],
+      [-1.68, 1.22, 0.0],
+      [1.68, 1.22, 0.0],
+      [0.0, 0.72, -2.02],
+    ];
+    for (const [sx, sy, sz] of springCoords) {
+      const sp = new THREE.Mesh(springGeo, springMat);
+      sp.position.set(sx, sy, sz);
+      sp.rotation.x = Math.PI * 0.5;
+      sp.castShadow = true;
+      this.bossRoot.add(sp);
+      this.bossSprings.push(sp);
+    }
+
+    // Sweeping Golden Monocle Spotlight Turret + Translucent Spotlight Beam Cone!
+    this.bossTurret = new THREE.Group();
+    this.bossTurret.position.set(0, 2.55, 1.38);
+    const monocleRim = new THREE.Mesh(this.keep(new THREE.TorusGeometry(0.46, 0.075, 8, 18)), this.bossBrassMat);
+    const monocleLens = new THREE.Mesh(
+      this.keep(new THREE.CircleGeometry(0.42, 16)),
+      this.keep(new THREE.MeshBasicMaterial({ color: 0xfff5c0, side: THREE.DoubleSide })),
+    );
+    const spotCone = new THREE.Mesh(
+      this.keep(new THREE.ConeGeometry(2.6, JUDGE_BOSS.spotlightRange, 16, 1, true)),
+      this.keep(
+        new THREE.MeshBasicMaterial({
+          color: 0xffe488,
+          transparent: true,
+          opacity: 0.22,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        }),
+      ),
+    );
+    spotCone.rotation.x = -Math.PI * 0.5;
+    spotCone.position.set(0, -0.5, JUDGE_BOSS.spotlightRange * 0.52);
+    this.bossTurret.add(monocleRim, monocleLens, spotCone);
+    this.bossRoot.add(this.bossTurret);
+
+    // Dazzle Ring shown when Braided Show-Bangs cows dazzle Lord Archibald!
+    this.bossDazzleRing = new THREE.Mesh(
+      this.keep(new THREE.TorusGeometry(2.35, 0.09, 8, 28)),
+      this.keep(new THREE.MeshBasicMaterial({ color: 0xffdf78, transparent: true, opacity: 0.78, depthWrite: false })),
+    );
+    this.bossDazzleRing.rotation.x = Math.PI * 0.5;
+    this.bossDazzleRing.position.set(0, 3.65, 0);
+    this.bossDazzleRing.visible = false;
+    this.bossRoot.add(this.bossDazzleRing);
+
+    const bossTagTex = this.keep(
+      createTagTexture("JUDGE-O-MATIC CARRIAGE", "LORD ARCHIBALD · SMASH BRASS SPRINGS!", "rgba(96,24,28,0.92)", "#f6d46b"),
+    );
+    const bossTag = new THREE.Sprite(this.keep(new THREE.SpriteMaterial({ map: bossTagTex, transparent: true })));
+    bossTag.position.set(0, 5.25, 0);
+    bossTag.scale.set(4.6, 1.35, 1);
+    this.bossRoot.add(bossTag);
+    this.scene.add(this.bossRoot);
 
     // 15. Forage Food Pool & Golden Seed Pod Pool
     const foodGeo = this.keep(new THREE.DodecahedronGeometry(0.32, 0));
@@ -1382,7 +1751,71 @@ export class HighlandStage {
         this.brushMeshGroup.add(tuft);
       }
     }
-    this.brushPivot.add(rightSleeve, rightHand, this.brushMeshGroup);
+
+    // Swappable Brush [2]: AMBER STATIC COMB (translucent golden-amber teeth + blue-gold static coil!)
+    this.brushStaticGroup = new THREE.Group();
+    this.brushStaticGroup.position.set(-0.02, 0.03, -0.14);
+    this.brushStaticGroup.rotation.set(0.35, 0.28, 0.15);
+    this.brushStaticGroup.visible = false;
+    const amberMat = this.keep(
+      new THREE.MeshPhysicalMaterial({
+        color: 0xe6a12c,
+        emissive: 0x6b3a08,
+        emissiveIntensity: 0.42,
+        roughness: 0.22,
+        metalness: 0.08,
+        clearcoat: 0.9,
+      }),
+    );
+    const staticCoilMat = this.keep(
+      new THREE.MeshBasicMaterial({ color: 0x74c6ff }),
+    );
+    const combSpine = new THREE.Mesh(this.keep(new THREE.BoxGeometry(0.032, 0.034, 0.26)), amberMat);
+    combSpine.position.set(0, 0.015, -0.13);
+    const combCoil = new THREE.Mesh(this.keep(new THREE.TorusGeometry(0.024, 0.006, 6, 14)), staticCoilMat);
+    combCoil.position.set(0, 0.015, -0.06);
+    this.brushStaticGroup.add(combSpine, combCoil);
+    const toothGeo = this.keep(new THREE.CylinderGeometry(0.004, 0.006, 0.068, 6));
+    for (let t = 0; t < 8; t++) {
+      const tooth = new THREE.Mesh(toothGeo, amberMat);
+      tooth.position.set(0, -0.028, -0.23 + t * 0.024);
+      this.brushStaticGroup.add(tooth);
+    }
+
+    // Swappable Brush [3]: DRIFTWOOD KELP-WHISK (pale bleached driftwood + emerald sea-kelp whisk strands!)
+    this.brushKelpGroup = new THREE.Group();
+    this.brushKelpGroup.position.set(-0.02, 0.03, -0.14);
+    this.brushKelpGroup.rotation.set(0.35, 0.28, 0.15);
+    this.brushKelpGroup.visible = false;
+    const whiskHandle = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.016, 0.023, 0.22, 10)), driftMat);
+    whiskHandle.rotation.x = Math.PI * 0.5;
+    whiskHandle.position.set(0, 0, -0.05);
+    const kelpWhiskMat = this.keep(
+      new THREE.MeshStandardMaterial({
+        color: 0x2ba16a,
+        emissive: 0x0e462d,
+        emissiveIntensity: 0.48,
+        roughness: 0.7,
+        metalness: 0.05,
+      }),
+    );
+    const whiskPearl = new THREE.Mesh(
+      this.keep(new THREE.SphereGeometry(0.026, 8, 7)),
+      this.keep(new THREE.MeshBasicMaterial({ color: 0x8ef5cf })),
+    );
+    whiskPearl.position.set(0, 0.004, -0.14);
+    this.brushKelpGroup.add(whiskHandle, whiskPearl);
+    const strandGeo = this.keep(new THREE.ConeGeometry(0.016, 0.14, 6));
+    strandGeo.rotateX(-Math.PI * 0.5);
+    for (let s = 0; s < 7; s++) {
+      const ang = (s / 7) * Math.PI * 2;
+      const strand = new THREE.Mesh(strandGeo, kelpWhiskMat);
+      strand.position.set(Math.cos(ang) * 0.032, Math.sin(ang) * 0.028, -0.21);
+      strand.rotation.set(Math.sin(ang) * 0.26, -Math.cos(ang) * 0.26, 0);
+      this.brushKelpGroup.add(strand);
+    }
+
+    this.brushPivot.add(rightSleeve, rightHand, this.brushMeshGroup, this.brushStaticGroup, this.brushKelpGroup);
     this.handsGroup.add(this.brushPivot);
 
     // 17. Pre-allocated 96-slot Stop-Motion Particle Pool (wool tufts, mower bolts, hoof dust, gull feathers, petals)
@@ -1439,6 +1872,9 @@ export class HighlandStage {
    * and ComfyUI matte PBR textures from `public/assets/manifest.json` while keeping procedural fallbacks intact.
    */
   applyOptionalAssets(loaded: LoadedOptionalAssets): void {
+    if (this.optionalAssetsRef && this.optionalAssetsRef !== loaded) {
+      this.optionalAssetsRef.dispose();
+    }
     this.optionalAssetsRef = loaded;
 
     const woolAlbedo = loaded.textures.get("woolFeltAlbedo");
@@ -1640,6 +2076,16 @@ export class HighlandStage {
     this.microDetail.spawnRageImpactMicroBurst(x, yOffset, z, heavy);
   }
 
+  /** Emits a crackling 60 fps blue-gold Static Puffball wool-lightning zap arc between a cow and a threat! */
+  spawnStaticZapArc(fromX: number, fromZ: number, toX: number, toZ: number): void {
+    this.microDetail.spawnStaticZapArc(fromX, fromZ, toX, toZ);
+  }
+
+  /** Emits a 3-ring golden harmonic Synchronized Herd Moo Shockwave burst! */
+  spawnMooShockwaveBurst(x: number, z: number, cowCount: number): void {
+    this.microDetail.spawnMooShockwaveBurst(x, z, cowCount);
+  }
+
   /** Steps the pooled 60 fps coastal atmosphere & micro-detail buffers (separating real-time wind from slow-mo impacts). */
   stepMicroDetail(realDt: number, effectDt: number, elapsed: number, reducedMotion: boolean): void {
     this.microDetail.step(realDt, effectDt, elapsed, reducedMotion);
@@ -1739,6 +2185,17 @@ export class HighlandStage {
       if (dist > 0.05) {
         const facing = (dx * lookX + dz * lookZ) / dist;
         if (facing > 0.38 && dist < nearestForwardSubjectDist) {
+          nearestForwardSubjectDist = dist;
+        }
+      }
+    }
+    if (snap.judgeBoss.active) {
+      const dx = snap.judgeBoss.x - p.x;
+      const dz = snap.judgeBoss.z - p.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.05) {
+        const facing = (dx * lookX + dz * lookZ) / dist;
+        if (facing > 0.34 && dist < nearestForwardSubjectDist) {
           nearestForwardSubjectDist = dist;
         }
       }
@@ -1879,6 +2336,26 @@ export class HighlandStage {
     );
     this.brushPivot.rotation.set(swing * 0.44, swing * 0.58, swing * 0.36 + idleBreath * 1.4);
 
+    // Toggle active swappable tactile brush strictly via table fields (`1` Oak Boar, `2` Amber Static, `3` Kelp-Whisk)
+    const brushDef = BRUSHES[snap.activeBrush];
+    const isStaticBrush = brushDef.staticChargeBoost > 0;
+    const isKelpBrush = brushDef.wideSweepRadius > 0;
+    this.brushMeshGroup.visible = !isStaticBrush && !isKelpBrush;
+    this.brushStaticGroup.visible = isStaticBrush;
+    this.brushKelpGroup.visible = isKelpBrush;
+
+    // Subtle atmospheric fog tint during Weird Coastal Anomalies (Bioluminescent Kelp Surge, Static Wool Fog, etc.)
+    if (this.scene.fog instanceof THREE.FogExp2) {
+      if (snap.activeAnomaly) {
+        this.tempFogColor.setHex(WEIRD_ANOMALIES[snap.activeAnomaly].tintHex);
+        this.scene.fog.color.copy(this.baseFogColor).lerp(this.tempFogColor, 0.26);
+        this.scene.fog.density = 0.0086;
+      } else {
+        this.scene.fog.color.copy(this.baseFogColor);
+        this.scene.fog.density = 0.0068;
+      }
+    }
+
     for (let i = 0; i < this.handFoodMeshes.length; i++) {
       const m = this.handFoodMeshes[i]!;
       const kind = p.carryingFood[i];
@@ -1910,11 +2387,15 @@ export class HighlandStage {
       this.goldenBell.rotation.z = Math.sin(bellT * 3.8) * 0.14 * motion;
     }
 
-    // Update Highland Cows (12 Hz stepped stop-motion puppet poses + 60 fps spring-damped `Cow_Fringe_Brushable`!)
+    // Update Highland Cows (12 Hz stepped stop-motion puppet poses + 60 fps spring-damped `Cow_Fringe_Brushable` + 4 weird mutations!)
     for (let i = 0; i < this.cowRigs.length; i++) {
       const cow = snap.cows[i];
       const rig = this.cowRigs[i];
-      if (!cow || !rig) continue;
+      if (!rig) continue;
+      if (!cow) {
+        rig.root.visible = false;
+        continue;
+      }
       updateHighlandCowRig(
         rig,
         COWS[cow.kind],
@@ -1951,7 +2432,7 @@ export class HighlandStage {
       }
     }
 
-    // Update Forage Food & Golden Seed Pods
+    // Update Forage Food & Glowing Weird Coastal Treats
     for (let i = 0; i < this.foodPool.length; i++) {
       const slot = this.foodPool[i]!;
       const f = snap.foods[i];
@@ -1960,9 +2441,17 @@ export class HighlandStage {
         continue;
       }
       slot.group.visible = true;
+      const foodDef = FOODS[f.kind];
       const propT = quantizeStopMotion(snap.elapsed, STOP_MOTION.cowHz, f.id * 0.09);
       slot.group.position.set(f.x, terrainHeight(f.x, f.z) + Math.sin(propT * 2.5 + f.id) * 0.04 * motion, f.z);
-      slot.mat.color.setHex(FOODS[f.kind].baseHex);
+      slot.mat.color.setHex(foodDef.baseHex);
+      if (foodDef.glowing) {
+        slot.mat.emissive.setHex(foodDef.accentHex);
+        slot.mat.emissiveIntensity = 0.52 + Math.sin(renderTime * 4.5 + f.id) * 0.22;
+      } else {
+        slot.mat.emissive.setHex(0x000000);
+        slot.mat.emissiveIntensity = 0;
+      }
     }
     for (let i = 0; i < this.seedPool.length; i++) {
       const g = this.seedPool[i]!;
@@ -1977,7 +2466,7 @@ export class HighlandStage {
       g.rotation.y = seedT * 1.6 + s.id;
     }
 
-    // Update Riveted Weathered-Tin Robotic Mowers (14 Hz stepped stop-motion chassis wobble, wheels & GLB mixer!)
+    // Update Contraption Pool: Tin Mowers, Rogue Brass Leaf-Blower Buggies & Over-Engineered Hedge-Shears!
     for (let i = 0; i < this.mowerPool.length; i++) {
       const rig = this.mowerPool[i]!;
       const m = snap.mowers[i];
@@ -1991,22 +2480,106 @@ export class HighlandStage {
       const bounce = Math.abs(Math.sin(steppedSpin * 0.45)) * 0.045 * motion;
       rig.root.position.set(m.x, terrainHeight(m.x, m.z) + bounce, m.z);
       rig.root.rotation.y = quantizeAngle(m.yaw + (m.knockTimer > 0 ? m.knockTimer * 18 : 0), 0.08);
-      rig.root.scale.setScalar(def.isHeavy ? 1.38 : 0.96);
+      rig.root.scale.setScalar(def.isHeavy ? 1.38 : 1.0);
+
+      const isBlower = def.windPushRadius > 0;
+      const isShears = def.huntsBangs;
+      const isClassicMower = !isBlower && !isShears;
+      rig.leafBlowerGroup.visible = isBlower;
+      rig.hedgeShearsGroup.visible = isShears;
       if (rig.glbInstance) {
-        rig.glbInstance.playClip(def.isHeavy ? "charge" : "walk", 1.15);
-        rig.glbInstance.updateStepped(dt, STOP_MOTION.mowerHz);
-      } else {
-        rig.bodyMat.color.setHex(def.bodyHex);
-        rig.beacon.visible = def.isHeavy;
-        rig.proceduralGroup.rotation.z = Math.sin(steppedSpin * 0.65) * 0.048 * motion;
-        rig.proceduralGroup.rotation.x = Math.cos(steppedSpin * 0.5) * 0.025 * motion;
-        rig.blade.rotation.y = steppedSpin;
-        for (const w of rig.wheels) w.rotation.x = steppedSpin * 0.6;
-        for (let d = 0; d < rig.dustPuffs.length; d++) {
-          const puff = rig.dustPuffs[d]!;
-          const s = 0.55 + Math.abs(Math.sin(steppedSpin * 0.4 + d * 2)) * 0.65;
-          puff.scale.setScalar(s);
+        rig.glbInstance.root.visible = isClassicMower;
+        rig.proceduralGroup.visible = false;
+        if (isClassicMower) {
+          rig.glbInstance.playClip(def.isHeavy ? "charge" : "walk", 1.15);
+          rig.glbInstance.updateStepped(dt, STOP_MOTION.mowerHz);
         }
+      } else {
+        rig.proceduralGroup.visible = isClassicMower;
+        if (isClassicMower) {
+          rig.bodyMat.color.setHex(def.bodyHex);
+          rig.beacon.visible = def.isHeavy;
+          rig.proceduralGroup.rotation.z = Math.sin(steppedSpin * 0.65) * 0.048 * motion;
+          rig.proceduralGroup.rotation.x = Math.cos(steppedSpin * 0.5) * 0.025 * motion;
+          rig.blade.rotation.y = steppedSpin;
+          for (const w of rig.wheels) w.rotation.x = steppedSpin * 0.6;
+          for (let d = 0; d < rig.dustPuffs.length; d++) {
+            const puff = rig.dustPuffs[d]!;
+            const s = 0.55 + Math.abs(Math.sin(steppedSpin * 0.4 + d * 2)) * 0.65;
+            puff.scale.setScalar(s);
+          }
+        }
+      }
+
+      if (isBlower) {
+        rig.leafBlowerGroup.rotation.z = Math.sin(steppedSpin * 0.8) * 0.06 * motion;
+        rig.leafWindCone.rotation.y = renderTime * 9.5;
+        const windPulse = 0.92 + Math.sin(renderTime * 16 + i) * 0.14;
+        rig.leafWindCone.scale.set(windPulse, 1, windPulse);
+      } else if (isShears) {
+        // Clacking mechanical scissor pincers at 14 Hz stepped cadence!
+        const snip = Math.abs(Math.sin(steppedSpin * 1.4 + m.actionTimer * 6)) * 0.48;
+        rig.shearLeftBlade.rotation.y = 0.16 - snip;
+        rig.shearRightBlade.rotation.y = -0.16 + snip;
+      }
+    }
+
+    // Update Rolling Coastal Drift-Buoys (Stage 3 Weird Tide Events & Endless)
+    for (let i = 0; i < this.driftBuoyPool.length; i++) {
+      const g = this.driftBuoyPool[i]!;
+      const db = snap.driftBuoys[i];
+      if (!db) {
+        g.visible = false;
+        continue;
+      }
+      g.visible = true;
+      g.position.set(db.x, terrainHeight(db.x, db.z) + 0.62, db.z);
+      g.rotation.z = -db.rollPhase;
+    }
+
+    // Update Red Tape-Measure Disqualification Ribbons (Stage 4 Judge-o-Matic Boss!)
+    for (let i = 0; i < this.tapeRibbonPool.length; i++) {
+      const g = this.tapeRibbonPool[i]!;
+      const rb = snap.tapeRibbons[i];
+      if (!rb) {
+        g.visible = false;
+        continue;
+      }
+      g.visible = true;
+      g.position.set(rb.x, terrainHeight(rb.x, rb.z) + 0.85, rb.z);
+      g.rotation.y = rb.yaw;
+      g.scale.z = 1.0;
+    }
+
+    // Update Lord Archibald's Judge-o-Matic Carriage (Stage 4 Boss!)
+    const boss = snap.judgeBoss;
+    this.bossRoot.visible = boss.active;
+    if (boss.active) {
+      const bossY = terrainHeight(boss.x, boss.z);
+      const steppedBossBob = quantizePhase(boss.orbitPhase * 4.5, 2.4, 0.11);
+      this.bossRoot.position.set(boss.x, bossY + Math.abs(Math.sin(steppedBossBob)) * 0.08 * motion, boss.z);
+      this.bossRoot.rotation.y = quantizeAngle(boss.yaw, 0.06);
+      this.bossTurret.rotation.y = boss.spotlightYaw - boss.yaw;
+      for (const w of this.bossWheels) {
+        w.rotation.x = steppedBossBob * 0.7;
+      }
+      for (let i = 0; i < this.bossSprings.length; i++) {
+        const sp = this.bossSprings[i]!;
+        sp.visible = i < boss.springs;
+        if (sp.visible) {
+          sp.scale.setScalar(1 + Math.sin(renderTime * 8 + i) * 0.12);
+        }
+      }
+      this.bossDazzleRing.visible = boss.dazzledTimer > 0;
+      if (this.bossDazzleRing.visible) {
+        this.bossDazzleRing.rotation.z = renderTime * 4.5;
+      }
+      if (boss.hitFlashTimer > 0) {
+        this.bossBrassMat.emissive.setHex(0xff5226);
+        this.bossBrassMat.emissiveIntensity = Math.min(1, boss.hitFlashTimer * 2.4);
+      } else {
+        this.bossBrassMat.emissive.setHex(0x000000);
+        this.bossBrassMat.emissiveIntensity = 0;
       }
     }
 
@@ -2074,7 +2647,11 @@ export class HighlandStage {
     for (let i = 0; i < this.gullRigs.length; i++) {
       const rig = this.gullRigs[i]!;
       const g = snap.seagulls[i];
-      if (!g) continue;
+      if (!g) {
+        rig.root.visible = false;
+        continue;
+      }
+      rig.root.visible = true;
       const steppedWing = quantizePhase(g.wingPhase, 2.2, i * 0.17);
       rig.root.position.set(g.x, terrainHeight(g.x, g.z) + g.y, g.z);
       rig.root.rotation.y = quantizeAngle(g.yaw, 0.09);
@@ -2140,7 +2717,10 @@ export class HighlandStage {
     this.glbInstances.length = 0;
     this.optionalAssetsRef?.dispose();
     this.optionalAssetsRef = null;
+    const seen = new Set<{ dispose(): void }>();
     for (const item of this.owned) {
+      if (seen.has(item)) continue;
+      seen.add(item);
       try {
         item.dispose();
       } catch {

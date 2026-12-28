@@ -275,10 +275,10 @@ export class MicroDetailSystem {
     if (this.gearMesh.instanceColor) this.gearMesh.instanceColor.needsUpdate = true;
     scene.add(this.gearMesh);
 
-    // 5. Tactile Expanding Wool-Felt Impact Shockwave Rings (2 pooled rings!)
+    // 5. Tactile Expanding Wool-Felt & Harmonic Moo Shockwave Rings (4 pooled rings!)
     const ringGeo = this.keep(new THREE.TorusGeometry(0.6, 0.055, 8, 28));
     ringGeo.rotateX(Math.PI * 0.5);
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 4; i++) {
       const mat = this.keep(
         new THREE.MeshBasicMaterial({
           color: 0xf7e4b6,
@@ -433,10 +433,65 @@ export class MicroDetailSystem {
     sw.maxLife = heavy ? 0.56 : 0.44;
     sw.life = sw.maxLife;
     sw.maxRadius = heavy ? 4.2 : 3.1;
+    sw.mat.color.setHex(0xf7e4b6);
     sw.mesh.visible = true;
     sw.mesh.position.set(x, baseY + 0.08, z);
     sw.mesh.scale.set(0.35, 1, 0.35);
     sw.mat.opacity = 0.82;
+  }
+
+  /**
+   * Emits a crackling 60 fps blue-gold wool-lightning arc streaking from a Static Puffball cow
+   * into a zapped tin mower, brass leaf-blower, or hedge-shears!
+   */
+  spawnStaticZapArc(fromX: number, fromZ: number, toX: number, toZ: number): void {
+    const startY = terrainHeight(fromX, fromZ) + 1.15;
+    const endY = terrainHeight(toX, toZ) + 0.65;
+    const count = 28;
+    for (let i = 0; i < count; i++) {
+      const slot = this.sparks[this.sparkCursor]!;
+      const idx = this.sparkCursor;
+      this.sparkCursor = (this.sparkCursor + 1) % SPARK_COUNT;
+
+      const t = i / count;
+      const jitter = Math.sin(t * Math.PI) * 0.45;
+      slot.active = true;
+      slot.x = fromX + (toX - fromX) * t + this.spawnRng.range(-jitter, jitter);
+      slot.y = startY + (endY - startY) * t + this.spawnRng.range(-jitter * 0.5, jitter * 0.7);
+      slot.z = fromZ + (toZ - fromZ) * t + this.spawnRng.range(-jitter, jitter);
+      slot.vx = (toX - fromX) * 1.1 + this.spawnRng.range(-2.6, 2.6);
+      slot.vy = this.spawnRng.range(1.2, 4.4);
+      slot.vz = (toZ - fromZ) * 1.1 + this.spawnRng.range(-2.6, 2.6);
+      slot.maxLife = this.spawnRng.range(0.24, 0.52);
+      slot.life = slot.maxLife;
+      slot.length = this.spawnRng.range(1.2, 2.6);
+
+      this.tmpColor.setHex(i % 3 === 0 ? 0xffffff : i % 3 === 1 ? 0x74c6ff : 0xffe488);
+      this.sparkMesh.setColorAt(idx, this.tmpColor);
+    }
+    if (this.sparkMesh.instanceColor) this.sparkMesh.instanceColor.needsUpdate = true;
+  }
+
+  /**
+   * Emits a 3-ring golden-cream Synchronized Herd Moo Shockwave + radiant wool-fluff cloud at 60 fps!
+   */
+  spawnMooShockwaveBurst(x: number, z: number, cowCount: number): void {
+    const baseY = terrainHeight(x, z) + 0.42;
+    const ringColors = [0xffdf78, 0x90dcff, 0xf8ebd0];
+    for (let r = 0; r < 3; r++) {
+      const sw = this.shockwaves[this.shockwaveCursor]!;
+      this.shockwaveCursor = (this.shockwaveCursor + 1) % this.shockwaves.length;
+      sw.active = true;
+      sw.maxLife = 0.72 + r * 0.14;
+      sw.life = sw.maxLife;
+      sw.maxRadius = 11.5 + r * 3.2;
+      sw.mat.color.setHex(ringColors[r]!);
+      sw.mesh.visible = true;
+      sw.mesh.position.set(x, baseY + r * 0.24, z);
+      sw.mesh.scale.set(0.55, 1, 0.55);
+      sw.mat.opacity = 0.9;
+    }
+    this.spawnBrushMicroFibers(x, 1.1, z, 0xffdf78, Math.min(64, 24 + cowCount * 8));
   }
 
   /**

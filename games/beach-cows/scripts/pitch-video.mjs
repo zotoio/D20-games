@@ -248,9 +248,9 @@ for (let i = 0; i < s1; i++, f++) {
       h.app.frame(dt, true);
       window.__PITCH_OVERLAY__.setTitle(
         titleOp,
-        "SEASIDE FAIR · PITCH BUILD",
+        "SEASIDE FAIR · HIGHLAND RUNWAY EDITION",
         "BEACH COWS",
-        "HIGHLAND HERD · BRUSH · BREED · GOLDEN BELL",
+        "COMB THE BANGS · UNLOCK THE SHADES · CLAIM THE GOLDEN BELL",
       );
       window.__PITCH_OVERLAY__.setChyron(0, "", "");
       window.__PITCH_OVERLAY__.setFade(dip);
@@ -302,8 +302,8 @@ for (let i = 0; i < s2; i++, f++) {
       window.__PITCH_OVERLAY__.setTitle(0, "", "", "");
       window.__PITCH_OVERLAY__.setChyron(
         chyronOp,
-        "01 · SEASIDE FAIR CONTEST",
-        "FIRST-PERSON FARM-TO-SHORE SCRAMBLE",
+        "01 · SEASIDE FAIR RUNWAY",
+        "DASH UNDER THE MIRROR-BALL ARCH TO THE COAST",
       );
       window.__PITCH_OVERLAY__.setFade(dip);
     },
@@ -381,8 +381,8 @@ for (let i = 0; i < s3; i++, f++) {
       h.app.frame(dt, true);
       window.__PITCH_OVERLAY__.setChyron(
         chyronOp,
-        "02 · HIGHLAND GROOMING & PHOTO-GLOSS",
-        "BRUSH SHAGGY FRINGE & COAT FOR GLOSS AND FAIR VALUE",
+        "02 · HIGHLAND GLOW-UP & GROOM GROOVE",
+        "PART THE BANGS → POP ON SHADES → EARN THE SHOW CROWN",
       );
       window.__PITCH_OVERLAY__.setFade(dip);
     },
@@ -440,8 +440,8 @@ for (let i = 0; i < s4; i++, f++) {
       h.app.frame(dt, true);
       window.__PITCH_OVERLAY__.setChyron(
         chyronOp,
-        "03 · MULTI-GENERATION PEDIGREE",
-        "WELCOME HIGHLAND CALVES · INHERIT TRAITS & BLOODLINE",
+        "03 · TARTAN HEIRS & PEDIGREE LINEAGE",
+        "BREED HIGHLAND ROYALTY · INHERIT TRAITS & BLOODLINE",
       );
       window.__PITCH_OVERLAY__.setFade(dip);
     },
@@ -527,8 +527,8 @@ for (let i = 0; i < s5; i++, f++) {
       h.app.frame(dt, true);
       window.__PITCH_OVERLAY__.setChyron(
         chyronOp,
-        "04 · HIGH-STAKES COASTAL ACTION",
-        "FORAGE SEAWEED · DODGE RIVAL SHOTGUNS · BEAT THE TIDE",
+        "04 · COASTAL CHAOS",
+        "BANDIT GULLS · SHOTGUN RIVALS · SURGING HIGH TIDE",
       );
       window.__PITCH_OVERLAY__.setFade(dip);
     },
@@ -652,9 +652,9 @@ for (let i = 0; i < s7; i++, f++) {
       window.__PITCH_OVERLAY__.setChyron(0, "", "");
       window.__PITCH_OVERLAY__.setTitle(
         endCardOp,
-        "PLAYABLE NOW IN BROWSER · 60 HZ PBR · ZERO INSTALLS",
+        "PLAYABLE NOW IN BROWSER · 60 HZ PBR · ZERO CHILL",
         "BEACH COWS",
-        "HIGHLAND HERD · BRUSH · BREED · CLAIM THE GOLDEN BELL",
+        "SHADES ON · CROWN UP · RING THE GOLDEN BELL",
       );
       window.__PITCH_OVERLAY__.setFade(dip);
     },

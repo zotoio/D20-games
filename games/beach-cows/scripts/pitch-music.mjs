@@ -261,6 +261,53 @@ function playHat(bufL, bufR, startSec, gain, open, rng) {
   );
 }
 
+// Left-field essential: punchy disco-surf COWBELL (dual square partials through resonant bandpass)!
+function playCowbell(bufL, bufR, startSec, gain, pan = 0.24) {
+  const lp = new OnePoleLowpass();
+  addStereo(
+    bufL,
+    bufR,
+    Math.floor(startSec * RATE),
+    Math.floor(0.2 * RATE),
+    (k) => {
+      const t = k / RATE;
+      const sq1 = Math.sin(TAU * 560 * t) >= 0 ? 1 : -1;
+      const sq2 = Math.sin(TAU * 845 * t) >= 0 ? 1 : -1;
+      const env = Math.min(1, t / 0.002) * (0.45 * Math.exp(-t * 44) + 0.55 * Math.exp(-t * 14));
+      return lp.run((sq1 * 0.55 + sq2 * 0.45) * env * gain, 2100);
+    },
+    pan,
+  );
+}
+
+// Playful Scottish Highland chanter-reed / surf-brass grace-note riff!
+function playHighlandHook(dryL, dryR, fxL, fxR, startSec, durSec, midi, gain, pan = -0.14) {
+  const f = midiHz(midi);
+  const fGrace = midiHz(midi + 2);
+  const start = Math.floor(startSec * RATE);
+  const dur = Math.floor(durSec * RATE);
+  const lp = new OnePoleLowpass();
+  const gL = Math.cos(((pan + 1) * Math.PI) / 4);
+  const gR = Math.sin(((pan + 1) * Math.PI) / 4);
+  const end = Math.min(dryL.length, start + dur);
+  for (let i = Math.max(0, start); i < end; i++) {
+    const k = i - start;
+    const t = k / RATE;
+    const freq = t < 0.032 ? fGrace : f * (1 + Math.sin(TAU * 6.2 * t) * 0.0035);
+    const env = Math.min(1, t / 0.01) * Math.min(1, (dur - k) / (RATE * 0.05)) * Math.exp(-t * 1.4);
+    const reed =
+      Math.sin(TAU * freq * t) * 0.52 +
+      Math.sin(TAU * freq * 2 * t) * 0.34 +
+      Math.sin(TAU * freq * 3 * t) * 0.22 +
+      Math.sin(TAU * freq * 5 * t) * 0.1;
+    const s = lp.run(reed * env * gain, 2600);
+    dryL[i] += s * gL;
+    dryR[i] += s * gR;
+    fxL[i] += s * gL * 0.4;
+    fxR[i] += s * gR * 0.4;
+  }
+}
+
 // Synchronized diegetic brush stroke (soft bristle swish + shimmering gloss sparkle arpeggio!).
 function playBrushSfx(dryL, dryR, fxL, fxR, startSec, sparkleLift, rng) {
   const lp = new OnePoleLowpass();
@@ -404,19 +451,27 @@ export async function renderPitchMusic(outWavPath, events = {}) {
       }
     }
 
-    // 4. Uplifting brass-bell melodic lead.
+    // 4. Uplifting brass-bell melodic lead + playful Highland chanter-reed counter-hook!
     if (spec.lead > 0 && LEAD_PHRASES[spec.lead]) {
       for (const [beatOff, midi, durBeats] of LEAD_PHRASES[spec.lead]) {
-        playLeadNote(dryL, dryR, fxL, fxR, barStart + beatOff * BEAT_SEC, durBeats * BEAT_SEC, midi, 0.16);
+        if (spec.lead === 2 && bar % 2 === 1) {
+          playHighlandHook(dryL, dryR, fxL, fxR, barStart + beatOff * BEAT_SEC, durBeats * BEAT_SEC, midi, 0.15);
+        } else {
+          playLeadNote(dryL, dryR, fxL, fxR, barStart + beatOff * BEAT_SEC, durBeats * BEAT_SEC, midi, 0.16);
+        }
       }
     }
 
-    // 5. Punchy drums & risers.
+    // 5. Punchy drums, syncopated surf-disco cowbell & risers.
     if (spec.drums >= 1) {
       playKick(dryL, dryR, barStart, 0.42);
       if (spec.drums >= 3) {
         playKick(dryL, dryR, barStart + 2 * BEAT_SEC, 0.4);
         if (spec.drums >= 4) playKick(dryL, dryR, barStart + 2.75 * BEAT_SEC, 0.32);
+        // Syncopated coastal cowbell groove on the drop & scramble!
+        for (const cbBeat of spec.drums >= 4 ? [0.5, 1.5, 2.25, 3.5] : [0.5, 2.5, 3.5]) {
+          playCowbell(dryL, dryR, barStart + cbBeat * BEAT_SEC, 0.13);
+        }
       }
       if (spec.drums >= 2) {
         playSnare(dryL, dryR, barStart + 1 * BEAT_SEC, 0.28, rng);

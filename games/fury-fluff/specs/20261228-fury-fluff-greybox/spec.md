@@ -23,19 +23,19 @@ flowchart LR
 | # | Subtask | Deliverables | Status |
 | --- | --- | --- | --- |
 | 01 | Brief & Scaffold | `package.json` (ports 5208/5209), `vite.config.ts`, `tsconfig.json`, `index.html`, `play/index.html`, `design/game-brief.md`, `artifacts/game-progress.md`, `d20-game.json` | done |
-| 02 | Content & Seeded World | `src/content/tuning.ts`, `src/content/entities.ts`, `src/content/palette.ts`, `src/world/meadow.ts` (Three-free, DOM-free, `SeededRng`) | pending |
-| 03 | Deterministic Sim & Bots | `src/game/sim.ts`, `src/game/bots.ts`, `scripts/bots.mjs` passing all 6 D20 `run_bots.mjs` gates over 40 seeds | pending |
-| 04 | 3D Grey-Box Renderer & HUD | `src/render/stage.ts` (flat semantic shapes, fluff puff scale, mower beacons, dashed rival charge lanes, disposable GPU resources), `src/ui/hud.ts`, `src/ui/style.css` (tutorial, title/win/lose screens, restart, reduced motion) | pending |
-| 05 | Adaptive Audio Band | `src/audio/band.ts` using `@demos/audio` (`musicSeed`, `LiveSession`, `MusicalActionBus`, `EnginePart`, `HarmonicEngine`, `LoopVoice`, `DropRig`) with intro bed + musical gameplay SFX | pending |
-| 06 | App, QA Hooks & Browser Playtest | `src/app/app.ts`, `src/app/storage.ts` (Zod-validated), `src/qa/hooks.ts`, `src/main.ts`, `src/showcase/main.ts`, `scripts/qa.mjs`, browser screenshot | pending |
-| 07 | README, Manifest, Memory & Checks | `README.md` (verbatim prompt + pending `zoto` MP4 note), unit/architecture/bot tests, public-safe CRUX memory, `pnpm check` & `pnpm --filter fury-fluff qa` | pending |
+| 02 | Content & Seeded World | `src/content/tuning.ts`, `src/content/entities.ts`, `src/content/palette.ts`, `src/content/waves.ts`, `src/world/meadow.ts` (Three-free, DOM-free, `SeededRng`) | done |
+| 03 | Deterministic Sim & Bots | `src/game/types.ts`, `src/game/sim.ts`, `src/game/bots.ts`, `scripts/bots.mjs` passing all 6 D20 `run_bots.mjs` gates over 40 seeds | done |
+| 04 | 3D Grey-Box Renderer & HUD | `src/render/stage.ts`, `src/ui/hud.ts`, `src/ui/style.css` | done |
+| 05 | Adaptive Audio Band | `src/audio/actions.ts`, `src/audio/band.ts` using `@demos/audio` (`musicSeed`, `LiveSession`, `MusicalActionBus`, `EnginePart`, `HarmonicEngine`, `LoopVoice`, `DropRig`) | done |
+| 06 | App, QA Hooks & Browser Playtest | `src/app/app.ts`, `src/app/storage.ts`, `src/qa/hooks.ts`, `src/main.ts`, `src/showcase/main.ts`, `scripts/qa.mjs`, `artifacts/media/greybox-gameplay.png` | done |
+| 07 | README, Manifest, Memory & Checks | `README.md`, unit/architecture/bot tests, public-safe CRUX memory, `pnpm check` & `pnpm --filter fury-fluff qa` | done |
 
 ## Definition of Done
 
-- [ ] `games/fury-fluff` uses ports `5208`/`5209` and leaves Beach Cows and all existing games untouched.
-- [ ] Pure downward layer architecture verified by `tests/architecture.test.ts` (no cycles, no upward imports, no Three/DOM in `content`/`world`, no `Math.random` in `content`/`world`/`game`).
-- [ ] Complete 2–3 minute round playable start-to-finish with calm-vs-anger trade-off, seed planting, mower knocking, rival charge baiting, 3-step micro-tutorial, win/lose screens, and instant restart.
-- [ ] Adaptive `@demos/audio` soundtrack plays on intro and gameplay with action sounds harmonizing into the music.
-- [ ] D20 40-seed bot balance suite passes all 6 gates (`deterministic`, `no-endless-runs`, `idle-loses`, `careful-wins`, `risk-pays-sometimes`, `risk-costs-sometimes`).
-- [ ] Playwright QA script verifies rendering, controls, planting, charging, win/lose/restart without GPU leaks, clean console, and captures a screenshot.
-- [ ] `pnpm check` (`lint`, `typecheck`, `test`, `build`, `scan:public`) passes cleanly with zero secrets or private paths.
+- [x] `games/fury-fluff` uses ports `5208`/`5209` and leaves Beach Cows and all existing games untouched.
+- [x] Pure downward layer architecture verified by `tests/architecture.test.ts` (no cycles, no upward imports, no Three/DOM in `content`/`world`/`game`, no `Math.random` in `content`/`world`/`game`).
+- [x] Complete 2–3 minute round playable start-to-finish with calm-vs-anger trade-off, seed planting, mower knocking, rival charge baiting, 3-step micro-tutorial, win/lose screens, and instant restart.
+- [x] Adaptive `@demos/audio` soundtrack plays on intro and gameplay with action sounds harmonizing into the music.
+- [x] D20 40-seed bot balance suite passes all 6 gates (`deterministic`, `no-endless-runs`, `idle-loses`, `careful-wins`, `risk-pays-sometimes`, `risk-costs-sometimes`).
+- [x] Playwright QA script verifies rendering, controls, planting, charging, win/lose/restart without GPU leaks, clean console, and captures a screenshot.
+- [x] `pnpm check` (`lint`, `typecheck`, `test`, `build`, `scan:public`) passes cleanly with zero secrets or private paths.

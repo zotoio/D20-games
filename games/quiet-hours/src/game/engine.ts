@@ -1,5 +1,5 @@
 import { Emitter, FixedLoop } from "@demos/core";
-import { DEFAULT_SEED, type EmotionalState, type MechanicId } from "../content/index.ts";
+import { DEFAULT_SEED, type EmotionalState, MECHANICS, type MechanicId } from "../content/index.ts";
 import {
   type FoleyCue,
   type GameSettings,
@@ -14,9 +14,16 @@ import { clearSavedState, loadSavedState, loadSettings, persistSettings, persist
 export type PageId = "title" | "play" | "ending";
 export type ModalId = "none" | "journal" | "chapters" | "settings";
 
+export interface ChoiceCommitEvent {
+  readonly choiceId: string;
+  readonly honest: boolean;
+  readonly truthsSpoken: number;
+}
+
 export interface EngineEvents {
   foley: FoleyCue;
   emotion: EmotionalState;
+  choice: ChoiceCommitEvent;
   change: undefined;
 }
 
@@ -102,6 +109,9 @@ export class QuietHoursEngine {
   }
 
   commitChoice(choiceId: string): void {
+    const activeSceneId = this.session.state.currentSceneId;
+    const effect = MECHANICS[activeSceneId].effects.find((e) => e.id === choiceId) ?? MECHANICS[activeSceneId].effects[0]!;
+    const honest = effect.stance === "honest" || effect.stance === "reconciled";
     const next = this.session.commitChoice(choiceId);
     this.hasSave = true;
     persistState(next);
@@ -109,6 +119,7 @@ export class QuietHoursEngine {
       this.page = "ending";
     }
     this.bus.emit("emotion", next.emotionalState);
+    this.bus.emit("choice", { choiceId: effect.id, honest, truthsSpoken: next.truthsSpoken });
     this.bus.emit("foley", "bloom");
     this.bus.emit("change", undefined);
   }

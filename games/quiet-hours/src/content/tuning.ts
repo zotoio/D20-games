@@ -10,6 +10,7 @@ export const AUDIO_DEFAULTS = {
   masterVolume: 0.65,
   musicVolume: 0.62,
   foleyVolume: 0.78,
+  ambientIntensity: 0.75,
   crossfadeSeconds: 1.6,
 } as const;
 

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  AUDIO_DEFAULTS,
   EMOTIONAL_STATES,
   type EmotionalState,
   ENDING_IDS,
@@ -67,6 +68,7 @@ export type NarrativeState = z.infer<typeof NarrativeStateSchema>;
 export const SettingsSchema = z.strictObject({
   muted: z.boolean(),
   masterVolume: z.number().min(0).max(1),
+  ambientIntensity: z.number().min(0).max(1).default(AUDIO_DEFAULTS.ambientIntensity),
   graphicsQuality: z.enum(["ultra", "high", "standard"]).default("ultra"),
   dyslexiaFont: z.boolean(),
   highContrastInk: z.boolean(),
@@ -79,7 +81,8 @@ export type GraphicsQuality = GameSettings["graphicsQuality"];
 export function defaultSettings(prefersReducedMotion = false): GameSettings {
   return {
     muted: false,
-    masterVolume: 0.65,
+    masterVolume: AUDIO_DEFAULTS.masterVolume,
+    ambientIntensity: AUDIO_DEFAULTS.ambientIntensity,
     graphicsQuality: "ultra",
     dyslexiaFont: false,
     highContrastInk: false,

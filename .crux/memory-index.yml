@@ -34,3 +34,19 @@ memories:
   - hardware
   - security
   file: memories/core/d20-games-workspace-conventions.memory.md
+- id: d20qh03
+  slug: quiet-hours-architecture
+  title: Quiet Hours architecture, 19 surreal mechanics, and branching narrative state
+  description: "games/quiet-hours architectural decisions: 5-Act / 19-mechanic pure simulation registry, persistent narrative flags, Borrowed Hours NPC rewind memory, 4 distinct endings, Munsell charcoal/watercolour WebGL renderer, and procedural WebAudio."
+  type: core
+  strength: 1
+  references: 0
+  tags:
+  - quiet-hours
+  - narrative
+  - munsell
+  - webgl
+  - webaudio
+  - accessibility
+  - branching
+  file: memories/core/quiet-hours-architecture.memory.md

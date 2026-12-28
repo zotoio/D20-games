@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { BipedGait, ChassisSpring, CINEMATIC_GRADE_GLSL, nanSafeBloomHighPass, Spring1D, WeaponMotionSpring } from "../src/index.ts";
+import {
+  BipedGait,
+  ChassisSpring,
+  CINEMATIC_GRADE_GLSL,
+  SharedContactShadow,
+  nanSafeBloomHighPass,
+  Spring1D,
+  WeaponMotionSpring,
+} from "../src/index.ts";
 
 describe("@demos/render springs", () => {
   it("converges smoothly and stays bounded under large frame spikes", () => {
@@ -53,5 +61,41 @@ describe("@demos/render shaders", () => {
     expect(glsl).toContain("clamp(c, 0.0, 64.0)");
     expect(CINEMATIC_GRADE_GLSL).toContain("applyClarity");
     expect(CINEMATIC_GRADE_GLSL).toContain("cinematicToneBalance");
+  });
+});
+
+describe("@demos/render SharedContactShadow", () => {
+  it("retains GPU resources across simultaneous users and disposes only on the last release", () => {
+    const pool = new SharedContactShadow(0.42);
+    expect(pool.refCount).toBe(0);
+
+    const a = pool.retain();
+    const b = pool.retain();
+    expect(pool.refCount).toBe(2);
+    expect(a.geo).toBe(b.geo);
+    expect(a.mat).toBe(b.mat);
+    expect(a.geo.uuid).toBeTruthy();
+    expect(a.mat.uuid).toBeTruthy();
+
+    const geoUuid = a.geo.uuid;
+    const matUuid = a.mat.uuid;
+    pool.release();
+    expect(pool.refCount).toBe(1);
+    expect(b.geo.uuid).toBe(geoUuid);
+    expect(b.mat.uuid).toBe(matUuid);
+
+    pool.release();
+    expect(pool.refCount).toBe(0);
+
+    // Extra releases are no-ops — safe when dispose is called twice.
+    pool.release();
+    expect(pool.refCount).toBe(0);
+
+    const c = pool.retain();
+    expect(pool.refCount).toBe(1);
+    expect(c.geo.uuid).not.toBe(geoUuid);
+    expect(c.mat.uuid).not.toBe(matUuid);
+    pool.release();
+    expect(pool.refCount).toBe(0);
   });
 });

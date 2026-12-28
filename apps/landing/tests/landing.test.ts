@@ -508,6 +508,17 @@ const SAMPLE_CATALOG: SiteCatalog = {
   ],
 };
 
+describe("main guide header overflow breakpoints", () => {
+  it("hides launch pills by 1240px and primary nav by 900px so 768/810/1152 do not overflow", async () => {
+    const css = await readFile(new URL("../src/styles/main.css", import.meta.url), "utf8");
+    // 1152 must already have dropped launch pills; 768 and 810 must have dropped nav.
+    expect(css).toMatch(/@media\s*\(max-width:\s*1240px\)[\s\S]*?\.header-launch\s*\{[\s\S]*?display:\s*none/);
+    expect(css).toMatch(/@media\s*\(max-width:\s*900px\)[\s\S]*?\.header-nav\s*\{[\s\S]*?display:\s*none/);
+    expect(css).toContain(".header-inner");
+    expect(css).toMatch(/\.header-inner\s*\{[^}]*min-width:\s*0/);
+  });
+});
+
 describe("landing hero and theater video playback", () => {
   it("renders three inline hero previews with deferred video src, sound on play, and pauses siblings", () => {
     const prevDocument = globalThis.document;

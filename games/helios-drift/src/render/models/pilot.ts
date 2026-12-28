@@ -1,4 +1,4 @@
-import { cloneSkinnedGlb, createContactShadowMaterial, createContactShadowMesh, type MaterialTintMap, type SkinnedInstance } from "@demos/render";
+import { cloneSkinnedGlb, createContactShadowMesh, SharedContactShadow, type MaterialTintMap, type SkinnedInstance } from "@demos/render";
 import * as THREE from "three";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { PAINT, SIGNAL } from "../../content/palette.ts";
@@ -6,16 +6,8 @@ import { Kit, octagon } from "../kit.ts";
 import type { Library } from "../materials.ts";
 import { getPilotGlb, loadPilotGlb } from "./glb.ts";
 
-let pilotShadowGeo: THREE.PlaneGeometry | null = null;
-let pilotShadowMat: THREE.ShaderMaterial | null = null;
-function getPilotShadow(): { geo: THREE.PlaneGeometry; mat: THREE.ShaderMaterial } {
-  if (!pilotShadowGeo) {
-    pilotShadowGeo = new THREE.PlaneGeometry(1, 1);
-    pilotShadowGeo.rotateX(-Math.PI / 2);
-  }
-  if (!pilotShadowMat) pilotShadowMat = createContactShadowMaterial(0.42);
-  return { geo: pilotShadowGeo, mat: pilotShadowMat };
-}
+/** Shared across simultaneous player + station crew rigs; freed when the last rig disposes. */
+const pilotShadows = new SharedContactShadow(0.42);
 
 /** Lengths between joints, in metres. A leg reaches from the hip to the sole. */
 export const LIMB = { thigh: 0.44, shin: 0.48, upper: 0.29, fore: 0.27, shoulder: 0.45, neck: 0.55 } as const;
@@ -260,7 +252,7 @@ function pilotTints(theme: SuitTheme): MaterialTintMap {
 /** An articulated EVA suit (player or station NPC), feet at the origin, ready to pose. */
 export function rigPilot(lib: Library, theme: SuitTheme = PILOT_THEME): PilotRig {
   const group = new THREE.Group();
-  const psh = getPilotShadow();
+  const psh = pilotShadows.retain();
   const shadow = createContactShadowMesh(psh.geo, psh.mat, 0.48, 0.48, 0.024);
   group.add(shadow);
 
@@ -272,6 +264,9 @@ export function rigPilot(lib: Library, theme: SuitTheme = PILOT_THEME): PilotRig
   let lastEnv: THREE.Texture | null = null;
   const bodyMeshes: THREE.Mesh[] = [];
   const geos: THREE.BufferGeometry[] = [];
+  const releaseShadow = (): void => {
+    pilotShadows.release();
+  };
 
   const mountSkinned = (gltf: GLTF): SkinnedInstance => {
     const inst = cloneSkinnedGlb(gltf, pilotTints(theme));
@@ -347,8 +342,10 @@ export function rigPilot(lib: Library, theme: SuitTheme = PILOT_THEME): PilotRig
         });
       },
       dispose() {
+        if (disposed) return;
         disposed = true;
         skinned?.dispose();
+        releaseShadow();
       },
     };
     return rig;
@@ -441,9 +438,11 @@ export function rigPilot(lib: Library, theme: SuitTheme = PILOT_THEME): PilotRig
       }
     },
     dispose() {
+      if (disposed) return;
       disposed = true;
       rig.skinned?.dispose();
       for (const g of geos) g.dispose();
+      releaseShadow();
     },
   };
 

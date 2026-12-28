@@ -1,20 +1,12 @@
-import { createContactShadowMaterial, createContactShadowMesh } from "@demos/render";
+import { createContactShadowMesh, SharedContactShadow } from "@demos/render";
 import * as THREE from "three";
 import type { FaunaDef, FaunaKind } from "../../content/biomes/types.ts";
 import { Kit, octagon, type P3 } from "../kit.ts";
 import type { Library } from "../materials.ts";
 import { crystal, dim } from "./forms.ts";
 
-let faunaShadowGeo: THREE.PlaneGeometry | null = null;
-let faunaShadowMat: THREE.ShaderMaterial | null = null;
-function getFaunaShadow(): { geo: THREE.PlaneGeometry; mat: THREE.ShaderMaterial } {
-  if (!faunaShadowGeo) {
-    faunaShadowGeo = new THREE.PlaneGeometry(1, 1);
-    faunaShadowGeo.rotateX(-Math.PI / 2);
-  }
-  if (!faunaShadowMat) faunaShadowMat = createContactShadowMaterial(0.42);
-  return { geo: faunaShadowGeo, mat: faunaShadowMat };
-}
+/** Shared across simultaneous terrestrial fauna rigs; freed when the last rig releases. */
+const faunaShadows = new SharedContactShadow(0.42);
 
 /** Shared geometry blueprint for one biome wildlife species. */
 export interface FaunaSpecies {
@@ -56,6 +48,8 @@ export interface FaunaRig {
   legs?: { hip: THREE.Object3D; knee: THREE.Object3D; side: 1 | -1; baseYaw: number; phase: number }[];
   tail?: THREE.Object3D;
   head?: THREE.Object3D;
+  /** Releases a retained contact-shadow ref when this terrestrial rig goes away. */
+  dispose(): void;
 }
 
 /** Graceful undulating bioluminescent Sky-Ray / Manta Glider (~3.8m wingspan). */
@@ -470,6 +464,7 @@ export function rigFauna(species: FaunaSpecies, lib: Library): FaunaRig {
   }
 
   let legs: FaunaRig["legs"];
+  let releaseShadow: (() => void) | null = null;
   if (species.legs) {
     const lDef = species.legs;
     legs = lDef.hips.map(([x, y, z, side, yaw], i) => {
@@ -488,12 +483,26 @@ export function rigFauna(species: FaunaSpecies, lib: Library): FaunaRig {
     // Soft ambient occlusion ground contact shadow grounds terrestrial wildlife firmly on alien terrain.
     const rx = species.kind === "strider" ? 0.65 : 0.72;
     const rz = species.kind === "strider" ? 1.08 : 0.96;
-    const sh = getFaunaShadow();
+    const sh = faunaShadows.retain();
     const shadow = createContactShadowMesh(sh.geo, sh.mat, rx, rz, 0.03);
     group.add(shadow);
+    releaseShadow = () => faunaShadows.release();
   }
 
-  return { group, kind: species.kind, wings, legs, tail, head };
+  let disposed = false;
+  return {
+    group,
+    kind: species.kind,
+    wings,
+    legs,
+    tail,
+    head,
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      releaseShadow?.();
+    },
+  };
 }
 
 export function disposeFaunaSpecies(s: FaunaSpecies): void {

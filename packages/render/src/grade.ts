@@ -113,3 +113,40 @@ export function createContactShadowMesh(
   m.receiveShadow = false;
   return m;
 }
+
+/**
+ * Refcounted owner for a shared contact-shadow plane + material.
+ * Call `retain()` once per live mesh that uses the pair, and `release()` from that mesh's dispose path.
+ * GPU resources are freed only when the last retainer lets go, so simultaneous rigs stay safe.
+ */
+export class SharedContactShadow {
+  private geo: THREE.PlaneGeometry | null = null;
+  private mat: THREE.ShaderMaterial | null = null;
+  private refs = 0;
+
+  constructor(readonly opacity: number) {}
+
+  get refCount(): number {
+    return this.refs;
+  }
+
+  retain(): { geo: THREE.PlaneGeometry; mat: THREE.ShaderMaterial } {
+    if (!this.geo) {
+      this.geo = new THREE.PlaneGeometry(1, 1);
+      this.geo.rotateX(-Math.PI / 2);
+    }
+    if (!this.mat) this.mat = createContactShadowMaterial(this.opacity);
+    this.refs++;
+    return { geo: this.geo, mat: this.mat };
+  }
+
+  release(): void {
+    if (this.refs <= 0) return;
+    this.refs--;
+    if (this.refs > 0) return;
+    this.geo?.dispose();
+    this.mat?.dispose();
+    this.geo = null;
+    this.mat = null;
+  }
+}

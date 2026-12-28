@@ -219,6 +219,7 @@ export class Fauna {
   }
 
   dispose(): void {
+    for (const c of this.list) c.rig.dispose();
     for (const s of this.species) disposeFaunaSpecies(s);
     this.species.length = 0;
     this.list.length = 0;

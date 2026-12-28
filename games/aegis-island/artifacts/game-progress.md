@@ -32,6 +32,7 @@ Scored by the author from the frames in `qa/` and `media/`, on D20's 0 to 3 scal
 
 ## Decisions
 
+- Rifle ADS (`rifle.sight`) and the holographic reticle share `RIFLE_ADS_Y` (0.105 m). After PR #19 the reticle dropped to 0.105 while the ADS joint stayed at 0.116, so aimed shots read above the optic; keep those Y values equal (`docs/PR19-FOLLOWUPS.md`).
 - Content is data and behaviour is looked up by kind. `ARCHITECTURE.md` has the layers and a recipe for each kind of addition. A trial weapon, machine, species, weather, setting and system were added that way, played, and removed again.
 - The hub keeps its own relay list and weapon limits so it can run without the game's source. A contract test compares them with the content tables.
 - Time of day starts in the morning. A day lasts 15 minutes and a night 6. Online, the clock and weather come from wall time and the room seed so everyone sees the same sky.

@@ -95,4 +95,14 @@ export const RULES = {
 
   // Starting rival baseline so player must genuinely brush/feed/restore to beat them
   rivalStartingScore: 55,
+
+  // Weird Campaign, Herd Moo Shockwave & Lineage Bloom rules
+  mooShockwaveMinBrushed: 3,
+  mooShockwaveCooldown: 11.5,
+  mooShockwaveRadius: 15.5,
+  mooShockwaveVisualSec: 1.05,
+  maxHerdSize: 7,
+  endlessWaveDurationSec: 24,
+  tideAnomalyDurationSec: 18,
+  tideAnomalyCooldownSec: 12,
 } as const;

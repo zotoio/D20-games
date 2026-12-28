@@ -89,6 +89,9 @@ export interface CoastLayout {
 const LAND_POOL: readonly FoodKind[] = LAND_FOOD_KINDS.flatMap((k) =>
   Array<FoodKind>(FOODS[k].spawnWeight).fill(k),
 );
+const TIDE_POOL: readonly FoodKind[] = TIDE_FOOD_KINDS.flatMap((k) =>
+  Array<FoodKind>(FOODS[k].spawnWeight).fill(k),
+);
 
 function farEnough(pt: WorldPoint, list: readonly WorldPoint[], minDist: number): boolean {
   const m2 = minDist * minDist;
@@ -117,7 +120,7 @@ export function pickLandFoodKind(rng: SeededRng): FoodKind {
 }
 
 export function pickTideFoodKind(rng: SeededRng): FoodKind {
-  return rng.pick(TIDE_FOOD_KINDS);
+  return rng.pick(TIDE_POOL);
 }
 
 /**

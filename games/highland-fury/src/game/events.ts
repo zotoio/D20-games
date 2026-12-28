@@ -1,4 +1,5 @@
 import type { Chapter } from "../content/story.ts";
+import type { BrushKind, MutationKind, WeirdAnomalyKind } from "../content/weird.ts";
 
 export type LoseReason = "pasture" | "herd" | "hearts" | "tide";
 
@@ -7,6 +8,7 @@ export type SimEvent =
       readonly type: "brush";
       readonly cowName: string;
       readonly isCalf: boolean;
+      readonly brushKind: BrushKind;
       readonly groomed: number;
       readonly value: number;
       readonly x: number;
@@ -22,6 +24,59 @@ export type SimEvent =
       readonly x: number;
       readonly z: number;
     }
+  | {
+      readonly type: "mutation";
+      readonly cowName: string;
+      readonly mutation: MutationKind;
+      readonly inherited: boolean;
+      readonly x: number;
+      readonly z: number;
+    }
+  | {
+      readonly type: "calfBloom";
+      readonly calfName: string;
+      readonly parentName: string;
+      readonly x: number;
+      readonly z: number;
+    }
+  | {
+      readonly type: "staticZap";
+      readonly fromX: number;
+      readonly fromZ: number;
+      readonly toX: number;
+      readonly toZ: number;
+    }
+  | {
+      readonly type: "mooShockwave";
+      readonly cowCount: number;
+      readonly hits: number;
+      readonly x: number;
+      readonly z: number;
+    }
+  | {
+      readonly type: "brushSwap";
+      readonly brushKind: BrushKind;
+    }
+  | {
+      readonly type: "weirdAnomaly";
+      readonly anomaly: WeirdAnomalyKind;
+      readonly wave: number;
+    }
+  | {
+      readonly type: "bossSpringBreak";
+      readonly springsLeft: number;
+      readonly maxSprings: number;
+      readonly dazzled: boolean;
+      readonly x: number;
+      readonly z: number;
+    }
+  | {
+      readonly type: "bossDefeated";
+      readonly x: number;
+      readonly z: number;
+    }
+  | { readonly type: "bossRibbon"; readonly x: number; readonly z: number }
+  | { readonly type: "woolTangled"; readonly cowName: string; readonly x: number; readonly z: number }
   | { readonly type: "pickupFood" }
   | { readonly type: "pickupSeed" }
   | { readonly type: "plant"; readonly restored: number; readonly goal: number; readonly x: number; readonly z: number }

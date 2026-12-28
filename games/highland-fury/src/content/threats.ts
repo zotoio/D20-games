@@ -1,8 +1,11 @@
 import { idsOf, table } from "@demos/core";
 import { PALETTE } from "./palette.ts";
 
+export type MowerArchetype = "mower" | "leafBlower" | "hedgeShears";
+
 export interface MowerDef {
   readonly label: string;
+  readonly archetype: MowerArchetype;
   readonly radius: number;
   readonly speed: number;
   readonly maxHp: number;
@@ -12,11 +15,19 @@ export interface MowerDef {
   readonly bodyHex: number;
   readonly trimHex: number;
   readonly isHeavy: boolean;
+  /** Swirling wind cone push radius for Brass Leaf-Blower Buggies (0 if none). */
+  readonly windPushRadius: number;
+  readonly windPushForce: number;
+  /** True if this weird contraption re-tangles / snips Highland cow wool! */
+  readonly tanglesWool: boolean;
+  /** True if this contraption actively hunts the cow with the highest groomed bangs! */
+  readonly huntsBangs: boolean;
 }
 
 export const MOWERS = table({
   trimmer: {
     label: "Robo-Trimmer",
+    archetype: "mower" as const,
     radius: 0.78,
     speed: 3.1,
     maxHp: 1,
@@ -26,9 +37,14 @@ export const MOWERS = table({
     bodyHex: PALETTE.mowerTinHex,
     trimHex: PALETTE.mowerWheelRustHex,
     isHeavy: false,
+    windPushRadius: 0,
+    windPushForce: 0,
+    tanglesWool: false,
+    huntsBangs: false,
   },
   mulcher: {
     label: "Mega-Mulcher",
+    archetype: "mower" as const,
     radius: 1.12,
     speed: 2.35,
     maxHp: 2,
@@ -38,6 +54,44 @@ export const MOWERS = table({
     bodyHex: PALETTE.mowerHeavyTinHex,
     trimHex: PALETTE.mowerWheelRustHex,
     isHeavy: true,
+    windPushRadius: 0,
+    windPushForce: 0,
+    tanglesWool: false,
+    huntsBangs: false,
+  },
+  leafBlower: {
+    label: "Brass Leaf-Blower Buggy",
+    archetype: "leafBlower" as const,
+    radius: 0.92,
+    speed: 2.95,
+    maxHp: 2,
+    pastureDps: 3.4,
+    scoreValue: 38,
+    seedDrops: 1,
+    bodyHex: 0xc28f38,
+    trimHex: 0x6b4520,
+    isHeavy: false,
+    windPushRadius: 5.4,
+    windPushForce: 6.2,
+    tanglesWool: true,
+    huntsBangs: false,
+  },
+  hedgeShears: {
+    label: "Over-Engineered Hedge-Shears",
+    archetype: "hedgeShears" as const,
+    radius: 0.84,
+    speed: 3.6,
+    maxHp: 1,
+    pastureDps: 3.0,
+    scoreValue: 36,
+    seedDrops: 1,
+    bodyHex: 0x4b5359,
+    trimHex: 0xc94238,
+    isHeavy: false,
+    windPushRadius: 0,
+    windPushForce: 0,
+    tanglesWool: true,
+    huntsBangs: true,
   },
 });
 

@@ -48,11 +48,41 @@ const LED_NAME_RE = /led|beacon|lamp|glow|sensor/i;
 const FUR_NAME_RE = /wool|fur|felt|coat|fleece|knit|sweater|fringe|hair|mane|tail|cap|hat/i;
 const FRINGE_NODE_NAME = "cow_fringe_brushable";
 
+const TEXTURE_SLOTS = [
+  "map",
+  "normalMap",
+  "roughnessMap",
+  "metalnessMap",
+  "aoMap",
+  "bumpMap",
+  "emissiveMap",
+  "alphaMap",
+  "lightMap",
+  "envMap",
+  "clearcoatMap",
+  "clearcoatNormalMap",
+  "clearcoatRoughnessMap",
+  "sheenColorMap",
+  "sheenRoughnessMap",
+] as const;
+
+function collectMaterialResources(mat: THREE.Material, owned: { dispose(): void }[]): void {
+  owned.push(mat);
+  const rec = mat as unknown as Record<string, unknown>;
+  for (const key of TEXTURE_SLOTS) {
+    const val = rec[key];
+    if (val instanceof THREE.Texture) {
+      owned.push(val);
+    }
+  }
+}
+
 function upgradeToWoolPhysical(
   src: THREE.MeshStandardMaterial,
   sheenHex: number,
   owned: { dispose(): void }[],
 ): THREE.MeshPhysicalMaterial {
+  collectMaterialResources(src, owned);
   if (src instanceof THREE.MeshPhysicalMaterial) {
     src.roughness = Math.max(0.88, src.roughness);
     src.metalness = 0.0;
@@ -122,6 +152,7 @@ export function enhanceDioramaGlbMaterials(
       }
 
       if (EYE_NAME_RE.test(key)) {
+        collectMaterialResources(mat, owned);
         if (mat instanceof THREE.MeshPhysicalMaterial) {
           mat.roughness = 0.08;
           mat.metalness = 0.0;
@@ -314,7 +345,7 @@ export async function loadOptionalAssets(manifestUrl = "../assets/manifest.json"
           if (obj instanceof THREE.Mesh) {
             if (obj.geometry) owned.push(obj.geometry);
             const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-            for (const m of mats) owned.push(m);
+            for (const m of mats) collectMaterialResources(m, owned);
           }
         });
         models.set(slot, { scene: gltf.scene, animations: gltf.animations ?? [] });
@@ -348,7 +379,10 @@ export async function loadOptionalAssets(manifestUrl = "../assets/manifest.json"
     textures,
     introVideoUrl: manifest.introVideo ?? null,
     dispose() {
+      const seen = new Set<{ dispose(): void }>();
       for (const item of owned) {
+        if (seen.has(item)) continue;
+        seen.add(item);
         try {
           item.dispose();
         } catch {

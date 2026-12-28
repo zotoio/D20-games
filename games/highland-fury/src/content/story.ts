@@ -4,6 +4,8 @@ export type Chapter =
   | "coastal_path"
   | "beach_contest"
   | "final_wave"
+  | "boss_battle"
+  | "endless_wave"
   | "gate_open"
   | "ending";
 
@@ -18,7 +20,7 @@ export const CHAPTER_COPY: Readonly<Record<Chapter, ChapterCopy>> = {
   farm_groom: {
     banner: "Dawn at the Croft — Seaside Fair Morning",
     objective: "Brush [B / Right-Click] a shaggy Highland cow to part her eye fringe, and feed [E] her hay.",
-    hint: "Brushing reveals her eyes, boosts friendliness, and multiplies her family lineage value.",
+    hint: "Swap brushes [1/2/3] to awaken weird lineage mutations and multiply family Fair Value.",
     isIntro: true,
   },
   farm_raid: {
@@ -35,14 +37,26 @@ export const CHAPTER_COPY: Readonly<Record<Chapter, ChapterCopy>> = {
   },
   beach_contest: {
     banner: "Coastal Pasture — Golden Bell Contest",
-    objective: "Restore 8 meadow patches, brush & feed your herd past rival Fair Value, and fend off mowers!",
-    hint: "Close-dodge [Space] or taunt [Q] for Anger -> [F / Click] Highland Rage Charge (drops held seeds!).",
+    objective: "Restore meadow patches, mutate & brush your herd past rival Fair Value, and fend off weird contraptions!",
+    hint: "Brush 3+ cows for [Q / V] Synchronized Herd Moo Shockwave · [F / Click] Highland Rage Charge.",
     isIntro: false,
   },
   final_wave: {
     banner: "FINAL WAVE: Mega-Mulcher Assault!",
-    objective: "Clear the heavy Mega-Mulcher & Trimmers (Rage Charge [F] or lure Barnacle [Q] into them)!",
+    objective: "Clear the heavy Mega-Mulcher & contraptions (Rage Charge [F], Herd Moo Shockwave [Q], or lure Barnacle)!",
     hint: "Keep the Central Pasture alive — the Fair Truck is rolling toward the North Gate.",
+    isIntro: false,
+  },
+  boss_battle: {
+    banner: "BOSS: Lord Archibald's Judge-o-Matic Carriage!",
+    objective: "Dodge monocle spotlights & red tape ribbons — snap all 6 brass springs with Herd Moo Shockwaves [Q] & Rage Charges [F]!",
+    hint: "Braided Show-Bangs cows dazzle Lord Archibald for extra spring damage!",
+    isIntro: false,
+  },
+  endless_wave: {
+    banner: "ENDLESS WEIRD MODE — Coastal Anomalies!",
+    objective: "Survive escalating Static Wool Fog, Gull Eclipses, Kelp Surges & Turbo Brass Armadas for the Hall of Fame!",
+    hint: "Feed Glowing Barnacle Truffles to bloom bonus mutated calves and stack wave multipliers.",
     isIntro: false,
   },
   gate_open: {
@@ -53,8 +67,8 @@ export const CHAPTER_COPY: Readonly<Record<Chapter, ChapterCopy>> = {
   },
   ending: {
     banner: "Golden Bell Claimed!",
-    objective: "Your brushed Highland lineage took top honours at the Seaside Fair.",
-    hint: "Press [R] to play another seeded coastal morning.",
+    objective: "Your gloriously weird Highland lineage took top honours at the Seaside Fair.",
+    hint: "Advance to the next Stage or enter Endless Weird Mode!",
     isIntro: false,
   },
 };

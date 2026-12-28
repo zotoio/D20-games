@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadSave, writeSave } from "../src/app/storage.ts";
+import { loadSave, recordRunInSave, writeSave } from "../src/app/storage.ts";
 import { HighlandScore, resolveMusicalState } from "../src/audio/score.ts";
 import { DEFAULT_OPTIONAL_ASSETS, parseOptionalAssetManifest } from "../src/content/assets.ts";
 
@@ -111,10 +111,34 @@ describe("Zod-validated save storage & optional asset manifest", () => {
     };
 
     writeSave({ bestFairValue: 480, bestScore: 1420, muted: true, reducedMotion: true }, storage);
-    expect(loadSave(storage)).toEqual({ bestFairValue: 480, bestScore: 1420, muted: true, reducedMotion: true });
+    expect(loadSave(storage)).toMatchObject({ bestFairValue: 480, bestScore: 1420, muted: true, reducedMotion: true });
 
     mem.set("highland-fury.save.v1", '{"bestScore": -999, "extra": "bad"}');
-    expect(loadSave(storage)).toEqual({ bestFairValue: 0, bestScore: 0, muted: false, reducedMotion: false });
+    expect(loadSave(storage)).toMatchObject({ bestFairValue: 0, bestScore: 0, muted: false, reducedMotion: false });
+
+    // Verify Pedigree Hall of Fame & 5-stage campaign unlock progression
+    let save = loadSave(storage);
+    save = recordRunInSave(
+      save,
+      {
+        stageId: "croft_dawn",
+        stageName: "Croft Dawn",
+        fairValue: 520,
+        score: 2100,
+        wave: 1,
+        mutations: ["STATIC", "KELP"],
+        cowCount: 6,
+        date: "2026-12-28",
+      },
+      0,
+      true,
+    );
+    writeSave(save, storage);
+    const loaded = loadSave(storage);
+    expect(loaded.unlockedStageIndex).toBe(1);
+    expect(loaded.clearedStages).toContain("croft_dawn");
+    expect(loaded.hallOfFame).toHaveLength(1);
+    expect(loaded.hallOfFame[0]!.fairValue).toBe(520);
   });
 
   it("validates optional zoto asset manifests strictly (with expressive cow moos, zero human voices) and falls back on malformed input", () => {

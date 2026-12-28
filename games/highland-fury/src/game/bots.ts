@@ -100,6 +100,36 @@ function carefulBot(sim: HighlandFurySim): SimInput {
     return { worldMoveX: m.x, worldMoveZ: m.z, lookYaw: m.yaw, calm: true };
   }
 
+  // 2b. Stage 4 Boss (Lord Archibald's Judge-o-Matic Carriage): dodge red tape, fire Herd Moo Shockwave & Rage Charge!
+  if (sim.judgeBoss.active && !sim.judgeBoss.defeated) {
+    for (const r of sim.tapeRibbons) {
+      if (Math.hypot(r.x - p.x, r.z - p.z) < 3.6) {
+        const perpX = -r.vz;
+        const perpZ = r.vx;
+        const plen = Math.hypot(perpX, perpZ) || 1;
+        return { worldMoveX: perpX / plen, worldMoveZ: perpZ / plen, lookYaw: Math.atan2(perpX, perpZ), dash: true };
+      }
+    }
+    if (sim.mooShockwaveReady) {
+      return { mooShockwave: true };
+    }
+    const bm = moveToward(p.x, p.z, sim.judgeBoss.x, sim.judgeBoss.z);
+    if (p.anger >= RULES.rageChargeCost && bm.dist <= 7.4) {
+      return { worldMoveX: bm.x, worldMoveZ: bm.z, lookYaw: bm.yaw, charge: true };
+    }
+    if (sim.brushedCowsCount < RULES.mooShockwaveMinBrushed) {
+      const cow = sim.cows.find((c) => c.state !== "lost" && c.groomed < 0.55);
+      if (cow) {
+        const cm = moveToward(p.x, p.z, cow.x, cow.z);
+        return { worldMoveX: cm.x, worldMoveZ: cm.z, lookYaw: cm.yaw, brush: cm.dist <= RULES.brushRange - 0.3 };
+      }
+    }
+    if (p.anger < RULES.rageChargeCost) {
+      return { worldMoveX: bm.x, worldMoveZ: bm.z, lookYaw: bm.yaw, taunt: true, dash: bm.dist < 4.5 };
+    }
+    return { worldMoveX: bm.x, worldMoveZ: bm.z, lookYaw: bm.yaw };
+  }
+
   // 3. Defend Central Pasture & clear mowers (especially in Final Wave or when mowers approach Central Pasture).
   const nearestMower = closestBy(sim.mowers, RULES.centralX, RULES.centralZ);
   const mowerDistCentral = nearestMower

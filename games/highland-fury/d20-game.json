@@ -1,8 +1,8 @@
 {
   "slug": "highland-fury",
   "title": "Highland Fury",
-  "tagline": "Organic, high-quality weird stop-motion coastal pasture contest: brush shaggy wool-felt Highland cows across a Gen 1->2->3 lineage and smash weathered-tin robotic mowers for the Golden Bell.",
-  "summary": "One unified 3D first-person game combining the best of Beach Cows and Fury Fluff in the approved handcrafted wool-felt / stop-motion aesthetic (zero glossy plastic). Start with a playable croft-to-coast intro, brush shaggy Highland cows to part their long eye fringe and unlock Gen 1 -> Gen 2 -> Gen 3 lineage perks (Salt-Whisperer, Fog-Browed, Moss-Horned, Tide-Staring, Wool-Titan), plant golden seed pods on scarred coastal turf, smash boxy weathered-tin mowers with Anger-fueled Highland Rage Charges, lure Rival Bull Barnacle into mowers, and celebrate at the Seaside Fair Golden Bell Award Ceremony before high tide.",
+  "tagline": "5-stage weird stop-motion coastal pasture contest: mutate wool-felt Highland cows, fire Herd Moo Shockwaves, and smash Lord Archibald's Judge-o-Matic.",
+  "summary": "Full 5-stage weird coastal stop-motion campaign + Endless Weird Mode in approved handcrafted wool-felt miniature craft (zero glossy plastic). Brush shaggy Highland cows with 3 swappable tactile brushes (Oak Boar, Amber Static Comb, Driftwood Kelp-Whisk), awaken 4 heritable Gen 1 -> Gen 2 -> Gen 3 weird lineage mutations (Static-Charged Puffball, Sea-Kelp Crown, Braided Bangs of Destiny, Levitating Cloud-Fluff), feed weird coastal treats to sprout Gen 3 bloom calves, unleash Synchronized Herd Moo Shockwaves in 3-part bovine harmony, smash Rogue Brass Leaf-Blower Buggies and Over-Engineered Hedge-Shears through Weird Tide Events, and topple Lord Archibald's Judge-o-Matic Carriage for the Golden Bell and Pedigree Hall of Fame.",
   "genre": "3D First-Person Coastal Pasture Action",
   "status": "playable",
   "released": "2026-12-28",
@@ -12,23 +12,24 @@
   "multiplayer": false,
   "studioVersion": "D20 v1.2.0",
   "highlights": [
-    "Hybrid 12-14 Hz Stepped Stop-Motion Puppets Inside Locked 60 fps Hyper-Detail",
-    "Macro Miniature Craft: PBR Wool Normals, Wet Catchlight Eyes & Contact AO",
-    "60 fps Wool-Fringe Parting, Micro-Fibers & 0.18x Slow-Mo Rage Impact Slams",
-    "Gen 1 -> Gen 2 -> Gen 3 Highland Lineage Tree with Gameplay-Perk Traits",
-    "Expressive Multi-Formant Cow Moos (No Human Voice) & 5-State Adaptive Audio",
-    "Zero-404 Runtime Asset Hooks (Rigged GLBs, PBR Maps, Cow Moos, Intro MP4)"
+    "5-Stage Coastal Campaign + Endless Weird Mode & Persistent Hall of Fame",
+    "4 Heritable Weird Cow Mutations (Static, Kelp, Braided, Cloud-Fluff)",
+    "3 Swappable Brushes + Synchronized Herd Moo Shockwave (Bovine Choir)",
+    "Lord Archibald's Judge-o-Matic Boss, Leaf-Blower & Hedge-Shears Hazards",
+    "Hybrid 12-14 Hz Stop-Motion Puppets Inside Locked 60 fps Macro Craft",
+    "Expressive Multi-Formant Cow Moos (No Human Voice) & 5-State Audio"
   ],
   "controls": [
     { "keys": "Mouse", "action": "First-person look (click to pointer-lock; drag / edge-turn fallback)" },
     { "keys": "W A S D / Arrows", "action": "Move through farmyard, coastal path, and beach pasture" },
-    { "keys": "B / Right Click", "action": "Brush nearby Highland cow (parts eye fringe, spawns wool tufts, raises coat grade & G1->G3 pedigree)" },
-    { "keys": "E", "action": "Feed carried seaweed/hay to cow ahead, or plant a golden seed pod on scarred turf" },
+    { "keys": "1 · 2 · 3", "action": "Swap tactile brushes: Oak Boar, Amber Static Comb, or Driftwood Kelp-Whisk" },
+    { "keys": "B / Right Click", "action": "Brush nearby Highland cow (parts eye fringe, awakens weird mutations, raises G1->G3 pedigree)" },
+    { "keys": "E", "action": "Feed carried weird coastal treats (Kelp Bun, Heather Berry, Barnacle Truffle) or plant golden seed pods" },
     { "keys": "Space", "action": "Dodge-dash (close dodge builds Anger)" },
-    { "keys": "F / Left Click", "action": "Unleash Highland Rage Charge (blasts mowers with tin bolts, breaks crates, scatters gulls; drops held seeds)" },
-    { "keys": "Q", "action": "Angry Bellow taunt (lures Rival Bull Barnacle along his red charge lane into mowers)" },
+    { "keys": "F / Left Click", "action": "Highland Rage Charge (blasts mowers, brass contraptions & Judge-o-Matic springs; drops held seeds)" },
+    { "keys": "V / Q", "action": "Synchronized Herd Moo Shockwave (when 3+ cows brushed) · Angry Bellow taunt for Rival Bull Barnacle" },
     { "keys": "Shift", "action": "Deep Breath calm focus (cools Anger faster & widens pickup aura via brushed lineage perks)" },
-    { "keys": "L", "action": "Toggle Gen 1 -> Gen 2 -> Gen 3 Highland Lineage & Pedigree tree" },
+    { "keys": "L", "action": "Toggle Gen 1 -> Gen 2 -> Gen 3 Highland Lineage & Weird Mutations tree" },
     { "keys": "P / Esc · M · R", "action": "Pause / Resume · Mute adaptive audio · Instant restart" }
   ],
   "starterPrompts": [
@@ -74,43 +75,55 @@
       "model": "Open Game Studio (zotoio/D20 v1.2.0)",
       "kind": "verbatim",
       "text": "Get the look and low fps stop motion vibes, but at 60fps to accentuate things not usually possible with stop motion such as tera close high fps detail down to microseconds. go nuts and make realistic. don't use voice, but do use moo. Needs comfy quality."
+    },
+    {
+      "label": "Full weird game green light",
+      "date": "2026-12-28",
+      "model": "Open Game Studio (zotoio/D20 v1.2.0)",
+      "kind": "verbatim",
+      "text": "Ok make the full game, ensuring it is weird"
     }
   ],
   "videos": [],
   "screenshots": [
     {
-      "src": "artifacts/qa/highland-cow-closeup.png",
-      "alt": "Macro close-up of a needle-felted Highland cow with normal-mapped wool curls, chestnut-iris wet eyes, banded horns, and grounded contact AO on the coastal croft",
-      "caption": "Photorealistic macro miniature craft: normal-mapped wool micro-fuzz, chestnut-iris clearcoat wet eyes, curved shaggy fringe locks, oiled-oak brush, and grounded contact AO."
+      "src": "artifacts/qa/stage-select-title.png",
+      "alt": "Highland Fury 5-stage campaign select title screen with Stages 1 through 4, Endless Weird Mode, Unlock All Stages toggle, and persistent Pedigree Hall of Fame",
+      "caption": "Full 5-stage coastal weird campaign & Endless Weird Mode selector with persistent Pedigree Hall of Fame."
     },
     {
-      "src": "artifacts/qa/brushing-lineage-ui.png",
-      "alt": "First-person brushing of Mairi parting her wool fringe at 60 fps with floating wool-fluff micro-fibers, golden glints, macro tilt-shift bokeh, and the G1-G3 Lineage panel",
-      "caption": "60 fps spring-damped wool-fringe parting, floating wool-fluff micro-fibers & warm sheen glints contrasting against 12 Hz stop-motion puppet poses."
+      "src": "artifacts/qa/weird-mutated-cows.png",
+      "alt": "Highland herd with all 4 weird mutations: Static Puffball sparks, Sea-Kelp Crown, Braided Bangs, and Cloud-Fluff alongside the Amber Static Comb and Lineage panel",
+      "caption": "All 4 heritable weird mutations active on the Highland herd with Amber Static Comb [2] and Gen 1 -> Gen 3 Lineage panel."
     },
     {
-      "src": "artifacts/qa/rage-impact-slowmo.png",
-      "alt": "0.18x slow-motion Highland Rage Charge slam into a scratched riveted tin Robo-Trimmer bursting with 60 fps sparks, tumbling bolts, and an expanding wool shockwave ring",
-      "caption": "Microsecond-feel 0.18x bullet-time Rage Charge slam at locked 60 fps: macro lean-in, velocity-stretched sparks, tumbling tin gears, and wool shockwave ring."
+      "src": "artifacts/qa/weird-hazards-action.png",
+      "alt": "Stage 2 Coastal Pasture scramble with a Brass Leaf-Blower Buggy wind cone, Over-Engineered Hedge-Shears, Static Puffball lightning arc, and Driftwood Kelp-Whisk",
+      "caption": "Weird mechanical hazards: Rogue Brass Leaf-Blower Buggy, bang-hunting Over-Engineered Hedge-Shears, and Static Puffball zap arcs."
     },
     {
-      "src": "artifacts/qa/mower-meadow-action.png",
-      "alt": "Coastal pasture action with a riveted weathered-tin mower bursting bolts, knit-sweater rival farmers, Barnacle's red charge lane, swaying coastal grass, and the Highland herd",
-      "caption": "Miniature coastal meadow scramble: scratched riveted galvanized-tin mower with glowing red LED eyes, Barnacle lure lane, and 2,100 AO-rooted swaying grass tufts."
+      "src": "artifacts/qa/moo-shockwave-slapstick.png",
+      "alt": "0.18x slow-motion Synchronized Herd Moo Shockwave firing golden concentric harmonic rings and wool bursts that fling mowers and gulls skyward",
+      "caption": "Synchronized Herd Moo Shockwave (V / Q): 3-part harmonic bovine choir in 0.18x slow-mo flinging contraptions skyward."
+    },
+    {
+      "src": "artifacts/qa/judge-boss-battle.png",
+      "alt": "Stage 4 boss fight against Lord Archibald's Judge-o-Matic Carriage with 6 brass springs, velvet top hat, sweeping monocle beam, red tape ribbons, and Boss HP bar",
+      "caption": "Stage 4 Championship Boss: Lord Archibald's Judge-o-Matic Carriage — smash all 6 brass springs to claim the Golden Bell."
     },
     {
       "src": "artifacts/qa/coastal-beach-surf.png",
-      "alt": "Highland herd grazing along golden sandy dunes framed by driftwood logs, beach pebbles, a swooping seagull, sea-cliffs, and capillary rolling ocean surf",
-      "caption": "Contoured pasture-to-beach coastal diorama: golden dunes, damp shoreline sand, water-worn pebbles, marram grass, and rolling whitecap ocean surf."
+      "alt": "Wide coastal establishing shot of golden sandy dunes, driftwood logs, pebbles, rolling whitecap ocean surf, open ocean horizons, and miniature tilt-shift DOF",
+      "caption": "Trimmed-back open coastal horizons: golden dunes, driftwood, rolling whitecap surf, and miniature tilt-shift macro DOF."
     },
     {
       "src": "artifacts/qa/golden-bell-ceremony.png",
-      "alt": "Seaside Fair Golden Bell Award Ceremony victory screen showing Herd Fair Value, mowers smashed, and per-cow Gen 1 to Gen 3 coat grades and pedigree multipliers",
-      "caption": "Seaside Fair Golden Bell Award Ceremony judging every cow's brushed coat grade and cascading pedigree multiplier."
+      "alt": "Seaside Fair Golden Bell Award Ceremony victory screen showing Herd Fair Value, weird mutations, and per-cow Gen 1 to Gen 3 coat grades and pedigree multipliers",
+      "caption": "Seaside Fair Golden Bell Award Ceremony judging every cow's brushed coat grade, weird mutations, and pedigree multiplier."
     }
   ],
   "photosensitivityNote": "Uses warm golden-hour coastal lighting with zero harsh full-screen flashes. Respects prefers-reduced-motion automatically and includes an in-HUD Motion: Calm toggle that disables tilt-shift blur, slow-mo bullet-time, hit-stop, and micro-shake.",
-  "showcaseStory": "Highland Fury merges the first-person Seaside Fair coastal contest from Beach Cows with the calm-vs-anger mower restoration and rival-baiting combat of Fury Fluff, pushed to photorealistic macro stop-motion craft at locked 60 fps: stepped 12-14 Hz puppet animation contrasted with 60 fps wool-fringe brush parting, sunlit micro-fibers, and 0.18x slow-motion Rage Charge spark bursts, expressive multi-formant Highland cow moos (zero human spoken voice), Gen 1 -> Gen 2 -> Gen 3 lineage perks, 5-state adaptive @demos/audio soundtrack, and zero-404 optional runtime hooks for rigged diorama GLBs, PBR maps, cow moo samples, and intro MP4.",
+  "showcaseStory": "Highland Fury is a full 5-stage weird coastal stop-motion game plus Endless Weird Mode built in handcrafted wool-felt miniature craft at locked 60 fps: stepped 12-14 Hz puppet poses contrasted with 60 fps wool-fringe brushing, 4 heritable weird mutations, 3 swappable tactile brushes, Synchronized Herd Moo Shockwaves in 3-part bovine harmony (zero human voice), Brass Leaf-Blower & Hedge-Shears contraptions, Weird Tide Events, and Lord Archibald's Judge-o-Matic Carriage boss — complete with persistent Pedigree Hall of Fame and local RTX 4090 rigged GLB & moo assets.",
   "showcaseToolIds": [
     "d20-plugin",
     "zoto-spec-system",

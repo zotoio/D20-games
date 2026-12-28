@@ -1,4 +1,5 @@
 import type { HighlandFuryApp } from "../app/app.ts";
+import type { BrushKind, MutationKind, StageId } from "../content/weird.ts";
 import type { BotName } from "../game/bots.ts";
 import type { SimInput } from "../game/sim.ts";
 
@@ -9,6 +10,11 @@ export interface GameTestHooks {
   setInput(input: SimInput | null): void;
   playBot(name: BotName, seconds: number, render?: boolean): void;
   skipToBeach(): void;
+  startStage(stageId: StageId, seed?: number): void;
+  selectBrush(kind: BrushKind): void;
+  triggerMooShockwave(): boolean;
+  grantMutation(cowIndex: number, mutation: MutationKind): boolean;
+  unlockAllStages(): void;
   setShowLineage(on: boolean): void;
   triggerSlowMoPreview(x: number, z: number, heavy?: boolean, advanceSec?: number): void;
   getDiagnostics(): Record<string, unknown>;
@@ -28,6 +34,11 @@ export function installTestHooks(app: HighlandFuryApp): void {
     setInput: (input) => app.setInputOverride(input),
     playBot: (name, seconds, render = true) => app.playBot(name, seconds, render),
     skipToBeach: () => app.skipToBeach(),
+    startStage: (stageId, seed) => app.startStage(stageId, seed),
+    selectBrush: (kind) => app.selectBrush(kind),
+    triggerMooShockwave: () => app.triggerMooShockwave(),
+    grantMutation: (cowIndex, mutation) => app.grantMutation(cowIndex, mutation),
+    unlockAllStages: () => app.unlockAllStages(),
     setShowLineage: (on) => {
       app.showLineage = on;
       app.stepSeconds(0, true);

@@ -509,13 +509,45 @@ const SAMPLE_CATALOG: SiteCatalog = {
 };
 
 describe("main guide header overflow breakpoints", () => {
-  it("hides launch pills by 1240px and primary nav by 900px so 768/810/1152 do not overflow", async () => {
-    const css = await readFile(new URL("../src/styles/main.css", import.meta.url), "utf8");
-    // 1152 must already have dropped launch pills; 768 and 810 must have dropped nav.
-    expect(css).toMatch(/@media\s*\(max-width:\s*1240px\)[\s\S]*?\.header-launch\s*\{[\s\S]*?display:\s*none/);
-    expect(css).toMatch(/@media\s*\(max-width:\s*900px\)[\s\S]*?\.header-nav\s*\{[\s\S]*?display:\s*none/);
-    expect(css).toContain(".header-inner");
-    expect(css).toMatch(/\.header-inner\s*\{[^}]*min-width:\s*0/);
+  it.each([
+    "../../../packages/showcase-ui/src/styles/showcase.css",
+    "../src/styles/main.css",
+  ])("wraps the header and preserves navigation breakpoints in %s", async (file) => {
+    const css = (await readFile(new URL(file, import.meta.url), "utf8")).replace(/\/\*[\s\S]*?\*\//g, "");
+    const rule = (selector: string): string => {
+      const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return css.match(new RegExp(`(?:^|})\\s*${escaped}\\s*\\{([^}]*)\\}`))?.[1] ?? "";
+    };
+    expect(rule(".header-inner")).toMatch(/flex-wrap:\s*wrap/);
+    expect(rule(".header-nav")).toMatch(/flex-wrap:\s*wrap/);
+    expect(rule(".header-launch")).toMatch(/flex-wrap:\s*wrap/);
+    expect(rule(".brand")).toMatch(/flex:\s*0 0 auto/);
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (/\.brand/.test(m[1]!)) expect(m[2]).not.toMatch(/text-overflow|overflow:\s*hidden/);
+    }
+
+    const media: { query: string; body: string }[] = [];
+    for (const m of css.matchAll(/@media\s*([^{]+)\{/g)) {
+      const start = m.index! + m[0].length;
+      let depth = 1;
+      let end = start;
+      while (end < css.length && depth > 0) {
+        if (css[end] === "{") depth++;
+        if (css[end] === "}") depth--;
+        end++;
+      }
+      media.push({ query: m[1]!.trim(), body: css.slice(start, end - 1) });
+    }
+    const hiding = (selector: string) =>
+      media.filter(({ body }) => [...body.matchAll(/([^{}]+)\{([^{}]*)\}/g)].some((r) => r[1]!.split(",").map((s) => s.trim()).includes(selector) && /display:\s*none/.test(r[2]!))).map((m) => m.query);
+    expect(hiding(".header-launch")).toEqual(["(max-width: 1120px)"]);
+    expect(hiding(".header-nav")).toEqual(["(max-width: 760px)"]);
+
+    for (const selector of [".showcase-body", ".showcase-key", ".game-card-body", ".footer-grid", ".showcase-features", ".stages-grid", ".skills-grid", ".hooks-grid", ".install-grid"]) {
+      const queries = media.filter(({ body }) => [...body.matchAll(/([^{}]+)\{([^{}]*)\}/g)].some((r) => r[1]!.split(",").map((s) => s.trim()).includes(selector))).map((m) => m.query);
+      expect(queries, selector).toContain("(max-width: 1120px)");
+      expect(queries.every((q) => q === "(max-width: 1120px)" || q === "(max-width: 760px)"), selector).toBe(true);
+    }
   });
 });
 

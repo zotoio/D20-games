@@ -100,11 +100,21 @@ a:hover {
 
 .header-inner {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 10px 16px;
   padding: 12px 0;
+}
+
+.header-inner .brand,
+.header-inner .header-launch {
+  max-width: 100%;
+}
+
+.header-inner .brand-text {
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .brand {
@@ -113,8 +123,7 @@ a:hover {
   gap: 12px;
   color: var(--ink-primary);
   text-decoration: none;
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: 0 0 auto;
 }
 
 .brand:hover {
@@ -129,14 +138,6 @@ a:hover {
   display: flex;
   flex-direction: column;
   line-height: 1.15;
-  min-width: 0;
-}
-
-.brand-title,
-.brand-sub {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .brand-title {
@@ -155,10 +156,10 @@ a:hover {
 
 .header-nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
-  flex: 0 1 auto;
-  min-width: 0;
+  gap: 8px 18px;
+  max-width: 100%;
 }
 
 .header-nav a {
@@ -179,6 +180,7 @@ a:hover {
 
 .header-launch {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   flex: 0 0 auto;
@@ -2357,12 +2359,16 @@ a:hover {
   flex: 0 0 auto;
 }
 
-/* Responsive
- * Header breakpoints chosen so brand + nav (+ launch pills) never overflow at
- * reported widths 768, 810, and 1152 px. Launch pills drop first; primary nav
- * follows before the brand alone remains.
- */
-@media (max-width: 1240px) {
+/* Responsive */
+/* Keep anchor targets below the header where it may wrap onto two rows. */
+@media (min-width: 761px) and (max-width: 1240px) {
+  .section,
+  .hero-examples {
+    scroll-margin-top: 108px;
+  }
+}
+
+@media (max-width: 1120px) {
   .header-launch {
     display: none;
   }
@@ -2391,15 +2397,13 @@ a:hover {
   }
 }
 
-@media (max-width: 900px) {
-  .header-nav {
-    display: none;
-  }
-}
-
 @media (max-width: 760px) {
   .container {
     width: calc(100% - 28px);
+  }
+
+  .header-nav {
+    display: none;
   }
 
   .hero {

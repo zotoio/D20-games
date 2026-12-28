@@ -124,7 +124,11 @@ export class SharedContactShadow {
   private mat: THREE.ShaderMaterial | null = null;
   private refs = 0;
 
-  constructor(readonly opacity: number) {}
+  readonly opacity: number;
+
+  constructor(opacity: number) {
+    this.opacity = opacity;
+  }
 
   get refCount(): number {
     return this.refs;

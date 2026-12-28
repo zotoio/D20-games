@@ -18,7 +18,7 @@ Merged visual upgrade: https://github.com/zotoio/D20-games/pull/19 (`7c43165457c
 
 **Conclusion:** Valid. Module-global pilot and fauna shadow geometry/materials had no dispose path. `PilotRig.dispose()` and `Fauna.dispose()` freed other GPU objects but left those shared allocations on a still-live renderer.
 
-**Fix:** `SharedContactShadow` in `@demos/render` (`packages/render/src/grade.ts`) with retain/release refcounting. Pilot and terrestrial fauna each retain once per live rig and release on dispose; the last release frees the GPU pair. Regression: `packages/render/tests/render.test.ts`.
+**Fix:** `SharedContactShadow` in `@demos/render` (`packages/render/src/grade.ts`) with retain/release refcounting. Pilot and terrestrial fauna each retain once per live rig and release on dispose; the last release frees the GPU pair. Regression: `packages/render/tests/render.test.ts`. `SharedContactShadow` declares its readonly `opacity` field separately and assigns it in the constructor, so native Node can load the entry point. `games/helios-drift/tests/render-entry.test.ts` checks this with a separate Node process.
 
 ## Out of scope
 

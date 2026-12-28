@@ -16,6 +16,7 @@ const C = 0x262b30;
  */
 export function stalker(w: Workshop): Rig {
   const root = new THREE.Group();
+  w.contactShadow(root, 0.92, 1.25, 0.035);
   const body = w.joint(root, 0, 0.98, 0);
   const skin: THREE.Mesh[] = [];
 

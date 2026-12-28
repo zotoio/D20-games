@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { clamp, damp, lerp } from "@demos/core";
+import { WeaponMotionSpring } from "@demos/render";
 import { WEAPONS, WEAPON_IDS, damageScale, type LobShot, type Weapon, type WeaponId } from "../content/weapons.ts";
 import type { Rig } from "../render/models/index.ts";
 import type { Stage } from "../render/stage.ts";
@@ -39,16 +40,11 @@ export class WeaponView {
   private triggerHeld = false;
   private swap = 0;
   private pending: WeaponId | null = null;
-  private kick = 0;
-  private kickRot = 0;
   private bloom = 0;
-  private swayX = 0;
-  private swayY = 0;
+  private readonly motion = new WeaponMotionSpring();
   private bob = 0;
   private slide = 0;
-  private time = 0;
   private sprint = 0;
-  private kickRoll = 0;
 
   constructor(stage: Stage, combat: Combat, player: Player, inv: Inventory, ev: WeaponEvents) {
     this.stage = stage;
@@ -195,9 +191,7 @@ export class WeaponView {
     this.recoilPitch += k;
     this.recoilYaw += (Math.random() - 0.5) * k * 0.8;
     this.bloom = Math.min(0.03, this.bloom + d.recoil * 0.35);
-    this.kick = Math.min(1.4, this.kick + feel.kick);
-    this.kickRot = Math.min(1.4, this.kickRot + feel.kickTurn);
-    this.kickRoll = clamp(this.kickRoll + (Math.random() - 0.5) * feel.kick * 0.14, -0.09, 0.09);
+    this.motion.impulse(feel.kick * 0.085, feel.kickTurn * 0.14, (Math.random() - 0.5) * feel.kick * 0.16);
     this.slide = 1;
     this.ev.sound(`fire-${d.id}`, null);
     this.ev.shake(feel.shake);
@@ -207,16 +201,10 @@ export class WeaponView {
 
   /** Visual motion only, once per rendered frame. */
   animate(dt: number, lookX: number, lookY: number): void {
-    this.time += dt;
     const p = this.player;
     const rig = this.rigs.get(this.current)!;
     const { feel } = this.def;
-    this.kick = damp(this.kick, 0, 14, dt);
-    this.kickRot = damp(this.kickRot, 0, 11, dt);
-    this.kickRoll = damp(this.kickRoll, 0, 12, dt);
     this.slide = damp(this.slide, 0, feel.slide.close, dt);
-    this.swayX = damp(this.swayX, clamp(-lookX * 0.0011, -0.05, 0.05), 9, dt);
-    this.swayY = damp(this.swayY, clamp(lookY * 0.0011, -0.045, 0.045), 9, dt);
     this.bob = damp(this.bob, p.grounded ? clamp(p.speed / 6, 0, 1.4) : 0, 8, dt);
     this.sprint = damp(this.sprint, p.sprinting && p.speed > 5 && this.reloading <= 0 ? 1 : 0, 9, dt);
     const a = this.aim;
@@ -224,12 +212,20 @@ export class WeaponView {
     const phase = p.stride * Math.PI;
     const { hip } = feel;
     const ads = rig.joints.ads!.position;
-    // Organic figure-8 breathing idle blended down cleanly while ADSing.
-    const breathX = Math.sin(this.time * 0.95) * 0.0016 * (1 - a * 0.82) * this.combat.rules.weaponSway;
-    const breathY = Math.sin(this.time * 1.9) * 0.0022 * (1 - a * 0.82) * this.combat.rules.weaponSway;
-    const x = lerp(hip[0], 0, a) + this.swayX * free + Math.cos(phase) * 0.013 * this.bob * free + breathX;
-    const y = lerp(hip[1], -ads.y, a) + this.swayY * free - Math.abs(Math.sin(phase)) * 0.015 * this.bob * free + breathY - p.land * 0.055 - (p.grounded ? 0 : clamp(-p.vy * 0.003, -0.02, 0.03));
-    const z = lerp(hip[2], -ads.z - 0.14, a) + this.kick * lerp(0.058, 0.032, a);
+    const spr = this.motion.step({
+      dt,
+      lookX,
+      lookY,
+      aim: a,
+      speed: p.speed,
+      grounded: p.grounded,
+      vy: p.vy,
+      sprinting: this.sprint > 0.5,
+      swayScale: this.combat.rules.weaponSway,
+    });
+    const x = lerp(hip[0], 0, a) + spr.posX + Math.cos(phase) * 0.013 * this.bob * free;
+    const y = lerp(hip[1], -ads.y, a) + spr.posY - Math.abs(Math.sin(phase)) * 0.015 * this.bob * free - p.land * 0.04;
+    const z = lerp(hip[2], -ads.z - 0.14, a) + spr.posZ;
     // Multi-stage reload: tilt in, drop & seat mag with left hand, rack slide/bolt, settle.
     const total = this.def.reload;
     const r = this.reloading > 0 ? 1 - this.reloading / total : 0;
@@ -238,9 +234,9 @@ export class WeaponView {
     const rack = this.reloading > 0 ? Math.sin(clamp((r - 0.72) / 0.18, 0, 1) * Math.PI) : 0;
     this.holder.position.set(x + tilt * 0.022, y - this.swap * 0.34 - tilt * 0.036 - this.sprint * 0.032, z + this.sprint * 0.05 + rack * 0.016);
     this.holder.rotation.set(
-      this.kickRot * lerp(0.095, 0.024, a) - this.swap * 0.9 + tilt * 0.35 + this.swayY * 1.6 * free - this.sprint * 0.28 + rack * 0.06,
-      lerp(0.02, 0, a) + this.swayX * 1.8 * free + this.sprint * 0.62 + tilt * 0.12,
-      tilt * 0.42 + this.swayX * 1.4 * free + Math.cos(phase) * 0.013 * this.bob * free + this.sprint * 0.12 + this.kickRoll * (1 - a * 0.7),
+      spr.rotX - this.swap * 0.9 + tilt * 0.35 - this.sprint * 0.28 + rack * 0.06,
+      lerp(0.02, 0, a) + spr.rotY + this.sprint * 0.62 + tilt * 0.12,
+      tilt * 0.42 + spr.rotZ + Math.cos(phase) * 0.013 * this.bob * free + this.sprint * 0.12,
     );
     const { mag, left, slide, display } = rig.joints;
     mag!.position.set(-drop * 0.05, -drop * 0.26, drop * 0.08);

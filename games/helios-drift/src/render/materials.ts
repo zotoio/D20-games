@@ -342,23 +342,10 @@ export class Library {
         "#include <opaque_fragment>",
         /* glsl */ `#include <opaque_fragment>
         {
-          float ndv = max(dot(normalize(normal), normalize(vViewPosition)), 0.0);
-          float cFres = pow(max(1.0 - ndv, 0.0), 2.8);
-          // Subtle warm cockpit glow near centre + aerospace gold-cobalt Fresnel reflection across curved glazing.
-          gl_FragColor.rgb += mix(vec3(0.02, 0.035, 0.05), vec3(0.24, 0.28, 0.34), cFres) * (0.28 + 0.72 * cFres);
-        }`,
-      );
-    };
-    this.canopy.customProgramCacheKey = () => "canopy-glass-out";
-    this.canopy.onBeforeCompile = (sh) => {
-      sh.fragmentShader = sh.fragmentShader.replace(
-        "#include <opaque_fragment>",
-        /* glsl */ `#include <opaque_fragment>
-        {
           float ndv = abs(dot(normalize(normal), normalize(vViewPosition)));
-          float cFres = pow(max(1.0 - ndv, 0.0), 2.6);
-          gl_FragColor.rgb += mix(vec3(0.06, 0.13, 0.20), vec3(0.28, 0.22, 0.14), cFres * 0.55) * cFres;
-          gl_FragColor.a = clamp(mix(0.58, 0.95, cFres), 0.52, 0.96);
+          float cFres = pow(max(1.0 - ndv, 0.0), 2.7);
+          // Subtle warm cockpit glow near centre + aerospace gold-cobalt Fresnel reflection across curved glazing.
+          gl_FragColor.rgb += mix(vec3(0.03, 0.06, 0.10), vec3(0.28, 0.24, 0.18), cFres * 0.6) * (0.24 + 0.76 * cFres);
         }`,
       );
     };

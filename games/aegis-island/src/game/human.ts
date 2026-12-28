@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { clamp, clamp01, damp, lerp } from "@demos/core";
+import { BipedGait } from "@demos/render";
 import { poseLeg, type Rig } from "../render/models/index.ts";
 import type { Stage } from "../render/stage.ts";
 
@@ -18,12 +19,11 @@ export interface HumanPose {
   idle: boolean;
 }
 
-/** Procedural animation for any person: conversation partners, bots and other players. */
+/** Procedural spring-driven locomotion & weight transfer for NPCs, bots and other players. */
 export class HumanView {
   readonly rig: Rig;
-  private stride = 0;
-  private crouch = 0;
-  private time = Math.random() * 10;
+  private readonly gait = new BipedGait(Math.random() * 10);
+  private prevYaw: number | null = null;
   private flash = 0;
   private flinch = 0;
   private readonly armed: boolean;
@@ -44,7 +44,6 @@ export class HumanView {
 
   update(dt: number, p: HumanPose): void {
     const { root, joints: j, skin } = this.rig;
-    this.time += dt;
     this.flash -= dt;
     this.flinch = damp(this.flinch, 0, 11, dt);
     const m = this.stage.models;
@@ -56,18 +55,62 @@ export class HumanView {
     const cos = Math.cos(p.yaw);
     const fwd = -(p.vx * sin + p.vz * cos);
     const side = p.vx * cos - p.vz * sin;
-    const speed = Math.hypot(fwd, side);
-    const moving = clamp01(speed / 2.4);
-    this.crouch = damp(this.crouch, p.crouch ? 1 : 0, 10, dt);
-    this.stride += (speed * dt) / lerp(1.5, 2.5, clamp01((speed - 4) / 4));
-    const run = clamp01((speed - 4.5) / 3.5);
-    const amp = lerp(0.3, 0.52, run) * moving;
-    const c = this.stride * Math.PI;
-    const breathe = Math.sin(this.time * 1.7) * 0.006;
-    const hipY = p.seated ? 0.62 : 0.93 - this.crouch * 0.3 - Math.abs(Math.sin(c)) * 0.035 * moving + breathe * 0.4;
-    j.hips!.position.y = hipY;
-    j.hips!.rotation.x = p.seated ? 0 : -run * 0.12 - this.crouch * 0.25;
-    j.hips!.rotation.z = p.idle ? Math.sin(this.time * 0.42) * 0.025 : 0;
+    let turnRate = 0;
+    if (this.prevYaw !== null && dt > 1e-4) {
+      let dy = p.yaw - this.prevYaw;
+      while (dy > Math.PI) dy -= Math.PI * 2;
+      while (dy < -Math.PI) dy += Math.PI * 2;
+      turnRate = clamp(dy / dt, -6, 6);
+    }
+    this.prevYaw = p.yaw;
+
+    const g = this.gait.update({
+      dt,
+      fwd,
+      side,
+      turnRate,
+      crouch: p.crouch,
+      air: p.air,
+      seated: p.seated,
+      idle: p.idle,
+      flinch: this.flinch,
+    });
+
+    // When using the Blender-sculpted SkinnedMesh rig, drive smooth AnimationMixer crossfades
+    // + additive procedural Head look-at so motion feels natural and grounded.
+    if (this.rig.skinned) {
+      const speed = Math.hypot(p.vx, p.vz);
+      const clip = p.seated
+        ? "Seat"
+        : speed > 4.2
+          ? "Run"
+          : speed > 0.35
+            ? "Walk"
+            : this.armed && !p.idle
+              ? "Aim"
+              : "Idle";
+      const rate = clip === "Run" ? clamp(speed / 5.2, 0.78, 1.38) : clip === "Walk" ? clamp(speed / 2.2, 0.65, 1.45) : 1;
+      this.rig.skinned.play(clip, 0.2, rate);
+      this.rig.skinned.update(dt);
+      const headBone = this.rig.skinned.bones.get("Head");
+      if (headBone) {
+        const targetHeadYaw = clamp(this.headYaw + g.idleLookYaw, -0.95, 0.95);
+        headBone.rotation.y += targetHeadYaw * 0.75;
+        headBone.rotation.x += clamp(p.pitch * 0.38 + g.idleLookPitch, -0.5, 0.5);
+      }
+      const chestBone = this.rig.skinned.bones.get("Chest");
+      if (chestBone && this.flinch > 0.01) {
+        chestBone.rotation.x -= this.flinch * 0.22;
+      }
+      return;
+    }
+
+    const c = g.phase;
+    const amp = lerp(0.32, 0.56, g.run) * g.moving;
+    const hipY = p.seated ? 0.62 : 0.93 - g.crouch * 0.3 + g.hipBob;
+    j.hips!.position.set(g.hipShiftX, hipY, 0);
+    j.hips!.rotation.set(g.hipPitch, g.hipYaw, g.hipRoll);
+
     for (const [n, ph] of [["L", 0], ["R", 1]] as const) {
       const hip = j[`hip${n}`]!;
       const knee = j[`knee${n}`]!;
@@ -78,39 +121,48 @@ export class HumanView {
       }
       const a = c + ph * Math.PI;
       const dir = fwd < -0.3 ? -1 : 1;
-      const z = p.air ? (ph ? 0.12 : -0.28) : -Math.sin(a) * amp * dir + (this.crouch > 0.5 ? (ph ? 0.18 : -0.18) : 0);
-      const lift = p.air ? 0.28 : Math.max(0, Math.cos(a)) * lerp(0.14, 0.3, run) * moving;
+      const z = p.air ? (ph ? 0.14 : -0.3) : -Math.sin(a) * amp * dir + (g.crouch > 0.5 ? (ph ? 0.18 : -0.18) : 0);
+      const lift = p.air ? 0.28 : Math.max(0, Math.cos(a)) * lerp(0.15, 0.33, g.run) * g.moving;
       poseLeg(hip, knee, 0.43, 0.46, -(hipY - 0.1) + lift, z, 1);
-      hip.rotation.z = clamp(-side * 0.02, -0.12, 0.12);
+      hip.rotation.z = clamp(-side * 0.022 - g.hipRoll * 0.55, -0.14, 0.14);
     }
+
     const t = j.torso!;
-    t.rotation.y = Math.sin(c) * 0.095 * moving + this.flinch * 0.16;
-    t.rotation.x = -this.crouch * 0.18 + (this.armed ? p.pitch * 0.45 : 0) + breathe - this.flinch * 0.24;
-    t.rotation.z = clamp(-side * 0.022, -0.1, 0.1);
-    j.head!.rotation.y = damp(j.head!.rotation.y, clamp(this.headYaw, -1.1, 1.1), 5, dt);
-    j.head!.rotation.x = p.pitch * 0.45 + this.crouch * 0.3 + run * 0.1;
+    t.rotation.set(
+      g.torsoPitch + (this.armed ? p.pitch * 0.45 : 0),
+      g.torsoYaw,
+      g.torsoRoll,
+    );
+    const targetHeadYaw = clamp(this.headYaw + g.idleLookYaw, -1.1, 1.1);
+    j.head!.rotation.y = damp(j.head!.rotation.y, targetHeadYaw, 6, dt);
+    j.head!.rotation.x = damp(j.head!.rotation.x, p.pitch * 0.45 + g.crouch * 0.28 + g.run * 0.12 + g.idleLookPitch, 6, dt);
+    j.head!.rotation.z = damp(j.head!.rotation.z, -g.torsoRoll * 0.45, 7, dt);
+
     if (this.armed) {
-      const bob = Math.sin(c * 2) * 0.03 * moving;
+      const bob = Math.sin(c * 2) * 0.036 * g.moving + g.breath * 0.014;
       j.armR!.rotation.set(0.72 + bob, 0, -0.16);
       j.elbowR!.rotation.set(0.95, 0.35, 0);
       j.armL!.rotation.set(1.18 + bob, 0, 0.36);
       j.elbowL!.rotation.set(0.42, -0.45, 0);
-      j.gun!.rotation.x = p.pitch * 0.4;
+      j.gun!.rotation.x = p.pitch * 0.4 + g.breath * 0.015;
     } else {
       for (const [n, s] of [["L", 1], ["R", -1]] as const) {
-        j[`arm${n}`]!.rotation.set(Math.sin(c) * -s * 0.55 * moving + breathe * 2, 0, s * -0.09);
-        j[`elbow${n}`]!.rotation.x = 0.22 + run * 0.9;
+        const swing = Math.sin(c) * -s * lerp(0.52, 0.78, g.run) * g.moving;
+        j[`arm${n}`]!.rotation.set(swing + g.breath * 0.03, 0, s * (-0.09 - g.run * 0.04));
+        j[`elbow${n}`]!.rotation.x = 0.22 + Math.max(0, swing) * 0.42 + g.run * 0.85;
       }
       if (p.idle) {
-        // A slow conversational gesture with one hand.
-        const g = clamp01(Math.sin(this.time * 0.6) * 2 - 0.9);
-        j.armR!.rotation.x += g * 0.55;
-        j.elbowR!.rotation.x += g * (1.1 + Math.sin(this.time * 4) * 0.12);
+        // Natural conversational hand gesture with wrist-like follow-through.
+        const gest = clamp01(Math.sin(this.gait.time * 0.55) * 2 - 0.85);
+        j.armR!.rotation.x += gest * 0.52;
+        j.elbowR!.rotation.x += gest * (1.05 + Math.sin(this.gait.time * 3.8) * 0.14);
+        j.armL!.rotation.x += gest * 0.14;
       }
     }
   }
 
   dispose(): void {
+    this.rig.skinned?.dispose();
     this.rig.root.removeFromParent();
   }
 }

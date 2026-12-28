@@ -1,0 +1,91 @@
+{
+  "stage": "before",
+  "gpu": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
+  "shots": {
+    "01-cockpit-orbit": {
+      "calls": 174,
+      "triangles": 542177,
+      "geometries": 148,
+      "textures": 29,
+      "body": "vitrea"
+    },
+    "02-ship-vanguard-orbit": {
+      "calls": 196,
+      "triangles": 469021,
+      "geometries": 170,
+      "textures": 29,
+      "body": "vitrea"
+    },
+    "03-ship-horizon-interior": {
+      "calls": 244,
+      "triangles": 2021647,
+      "geometries": 217,
+      "textures": 32,
+      "body": "vitrea"
+    },
+    "04-verdance-fauna-pilot": {
+      "calls": 712,
+      "triangles": 2420083,
+      "geometries": 371,
+      "textures": 36,
+      "body": "verdance"
+    },
+    "05-keraunos-ringed-giant": {
+      "calls": 597,
+      "triangles": 1670665,
+      "geometries": 365,
+      "textures": 36,
+      "body": "keraunos"
+    },
+    "06-station-deck-crew": {
+      "calls": 142,
+      "triangles": 446353,
+      "geometries": 122,
+      "textures": 36,
+      "body": "vitrea"
+    },
+    "07-dogfight-firing": {
+      "calls": 134,
+      "triangles": 493997,
+      "geometries": 123,
+      "textures": 36,
+      "body": "vitrea"
+    },
+    "08-guardian-combat": {
+      "calls": 559,
+      "triangles": 1711929,
+      "geometries": 319,
+      "textures": 36,
+      "body": "carthage"
+    }
+  },
+  "perf": {
+    "high": {
+      "frames": 40,
+      "msPerFrame": 0.85,
+      "fps": 1173,
+      "calls": 235,
+      "triangles": 486253
+    },
+    "medium": {
+      "frames": 40,
+      "msPerFrame": 0.64,
+      "fps": 1568.6,
+      "calls": 186,
+      "triangles": 420397
+    },
+    "low": {
+      "frames": 40,
+      "msPerFrame": 0.47,
+      "fps": 2116.4,
+      "calls": 138,
+      "triangles": 271309
+    }
+  },
+  "dazzle": {
+    "white": 0,
+    "lit": 0.00137,
+    "seen": 0.00308
+  },
+  "errors": []
+}

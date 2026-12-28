@@ -1,6 +1,6 @@
 {
   "game": "aegis-island",
-  "url": "http://127.0.0.1:5191",
+  "url": "http://127.0.0.1:5391",
   "seed": 1977,
   "renderer": "SwiftShader (software)",
   "passed": 48,
@@ -44,32 +44,32 @@
     {
       "name": "coast renders",
       "pass": true,
-      "detail": "{\"biome\":\"coast\",\"calls\":402,\"triangles\":1641170,\"colours\":702}"
+      "detail": "{\"biome\":\"coast\",\"calls\":389,\"triangles\":1647026,\"colours\":661}"
     },
     {
       "name": "city renders",
       "pass": true,
-      "detail": "{\"biome\":\"city\",\"calls\":861,\"triangles\":1926464,\"colours\":546}"
+      "detail": "{\"biome\":\"city\",\"calls\":876,\"triangles\":1952282,\"colours\":622}"
     },
     {
       "name": "rainforest renders",
       "pass": true,
-      "detail": "{\"biome\":\"rainforest\",\"calls\":259,\"triangles\":1931286,\"colours\":705}"
+      "detail": "{\"biome\":\"rainforest\",\"calls\":237,\"triangles\":1976522,\"colours\":747}"
     },
     {
       "name": "caves renders",
       "pass": true,
-      "detail": "{\"biome\":\"caves\",\"calls\":796,\"triangles\":2026844,\"colours\":905}"
+      "detail": "{\"biome\":\"caves\",\"calls\":821,\"triangles\":2036600,\"colours\":910}"
     },
     {
       "name": "volcano renders",
       "pass": true,
-      "detail": "{\"biome\":\"volcano\",\"calls\":523,\"triangles\":1686204,\"colours\":650}"
+      "detail": "{\"biome\":\"volcano\",\"calls\":534,\"triangles\":1695290,\"colours\":727}"
     },
     {
       "name": "night is darker than noon, with dawn and dusk between",
       "pass": true,
-      "detail": "{\"dawn\":121.3,\"noon\":157.4,\"dusk\":128,\"night\":34}"
+      "detail": "{\"dawn\":117.1,\"noon\":170.2,\"dusk\":136.2,\"night\":41.8}"
     },
     {
       "name": "time passes through a night into the next day, and the moon moves on",
@@ -99,27 +99,27 @@
     {
       "name": "coast has at least five species, some by day and some by night",
       "pass": true,
-      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"sailwing\",\"reef-darter\",\"shellback\",\"strand-crab\"],\"night\":[\"tide-stalker\",\"strand-crab\",\"brine-lantern\"]}"
+      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"sailwing\",\"shellback\",\"strand-crab\",\"tide-stalker\",\"reef-darter\"],\"night\":[\"strand-crab\",\"tide-stalker\",\"reef-darter\"]}"
     },
     {
       "name": "city has at least five species, some by day and some by night",
       "pass": true,
-      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"slate-dove\",\"stilt-fox\",\"alley-hound\"],\"night\":[\"lamp-moth\",\"alley-hound\",\"wire-rat\",\"duct-roach\"]}"
+      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"slate-dove\",\"stilt-fox\",\"alley-hound\"],\"night\":[\"lamp-moth\",\"wire-rat\",\"duct-roach\",\"alley-hound\"]}"
     },
     {
       "name": "rainforest has at least five species, some by day and some by night",
       "pass": true,
-      "detail": "{\"species\":7,\"placed\":7,\"day\":[\"jade-mantis\",\"pond-leaper\",\"fernstrider\",\"moss-tapir\",\"thornback\",\"plume-glider\"],\"night\":[\"thornback\",\"vine-serpent\",\"pond-leaper\"]}"
+      "detail": "{\"species\":7,\"placed\":7,\"day\":[\"moss-tapir\",\"plume-glider\",\"thornback\",\"fernstrider\",\"pond-leaper\",\"jade-mantis\"],\"night\":[\"thornback\",\"pond-leaper\",\"vine-serpent\"]}"
     },
     {
       "name": "caves has at least five species, some by day and some by night",
       "pass": true,
-      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"hollow-bat\",\"drift-lantern\",\"blind-newt\"],\"night\":[\"shard-crawler\",\"drift-lantern\",\"blind-newt\",\"pale-weaver\",\"hollow-bat\"]}"
+      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"drift-lantern\",\"blind-newt\",\"shard-crawler\",\"hollow-bat\"],\"night\":[\"drift-lantern\",\"hollow-bat\",\"shard-crawler\",\"blind-newt\"]}"
     },
     {
       "name": "volcano has at least five species, some by day and some by night",
       "pass": true,
-      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"basalt-ox\",\"soot-hopper\"],\"night\":[\"basalt-ox\",\"soot-hopper\",\"magma-beetle\",\"cinder-wyrm\"]}"
+      "detail": "{\"species\":6,\"placed\":6,\"day\":[\"ash-vulture\",\"soot-hopper\",\"magma-beetle\",\"ember-skink\"],\"night\":[\"cinder-wyrm\",\"soot-hopper\",\"magma-beetle\",\"basalt-ox\"]}"
     },
     {
       "name": "every species draws visibly different variants",
@@ -129,7 +129,7 @@
     {
       "name": "a hunter attacks, can be shot, and is written into the field guide",
       "pass": true,
-      "detail": "{\"low\":95,\"dead\":true,\"guide\":[\"thornback-4\",\"magma-beetle-0\",\"shellback-4\",\"alley-hound-0\",\"pond-leaper-4\",\"cinder-wyrm-4\"]}"
+      "detail": "{\"low\":90,\"dead\":true,\"guide\":[\"stilt-fox-1\",\"ember-skink-2\",\"ember-skink-0\",\"slate-dove-2\",\"alley-hound-0\",\"pond-leaper-5\",\"cinder-wyrm-0\"]}"
     },
     {
       "name": "B opens the field guide with a portrait per species",
@@ -204,7 +204,7 @@
     {
       "name": "a reload resumes the saved run",
       "pass": true,
-      "detail": "{\"seed\":1977,\"relays\":[\"city\"],\"bytes\":1993}"
+      "detail": "{\"seed\":1977,\"relays\":[\"city\"],\"bytes\":2019}"
     },
     {
       "name": "a tampered save is refused",
@@ -214,7 +214,7 @@
     {
       "name": "restarting frees GPU memory",
       "pass": true,
-      "detail": "[[388,52],[389,52],[388,52]]"
+      "detail": "[[370,77],[373,77],[372,77]]"
     },
     {
       "name": "two clients share an island over WebSocket",
@@ -224,12 +224,12 @@
     {
       "name": "a room shares one clock and sky, and ignores private difficulty settings",
       "pass": true,
-      "detail": "{\"room\":{\"godMode\":false,\"weather\":\"dynamic\"},\"times\":[0.803,0.803]}"
+      "detail": "{\"room\":{\"godMode\":false,\"weather\":\"dynamic\"},\"times\":[0.441,0.441]}"
     },
     {
       "name": "gunfire hurts the other player",
       "pass": true,
-      "detail": "{\"before\":150,\"after\":66}"
+      "detail": "{\"before\":150,\"after\":67}"
     },
     {
       "name": "driven vehicles are shared",

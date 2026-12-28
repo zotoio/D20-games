@@ -121,6 +121,30 @@ function groundMaterial(lib: Library, biome: BiomeDef): THREE.MeshStandardMateri
               if (steep > 0.0) tri(tB, (vTex + warp * 0.8) * 0.058, w, mid * steep * dryLand, g, gShade, gRough);
             }
             if (far > 0.0) tri(tB, vTex * 0.0042, w, far * 0.58 * dryLand, g, gShade, gRough);
+            // High-altitude orbital geological relief: mountain chains, crater rings & tectonic rifts catching terminator light!
+            if (orbital > 0.01) {
+              vec3 ow = pow(abs(up), vec3(4.0));
+              ow /= ow.x + ow.y + ow.z;
+              vec3 u1 = up * 5.2;
+              vec4 o1 = texture2D(tNoise, u1.zy) * ow.x + texture2D(tNoise, u1.xz + 0.31) * ow.y + texture2D(tNoise, u1.xy + 0.67) * ow.z;
+              vec3 u2 = up * 16.5 + (o1.rgb - 0.5) * 0.75;
+              vec4 o2 = texture2D(tNoise, u2.zy) * ow.x + texture2D(tNoise, u2.xz + 0.19) * ow.y + texture2D(tNoise, u2.xy + 0.53) * ow.z;
+              vec3 u3 = up * 42.0 - (o2.gbr - 0.5) * 0.45;
+              vec4 o3 = texture2D(tNoise, u3.zy) * ow.x + texture2D(tNoise, u3.xz + 0.41) * ow.y + texture2D(tNoise, u3.xy + 0.79) * ow.z;
+              float ridge = 1.0 - abs(o2.r * 2.0 - 1.0);
+              float crater = smoothstep(0.68, 0.94, o3.g) - smoothstep(0.94, 1.0, o3.g) * 0.75;
+              float geoH = ridge * ridge * 0.55 + o1.g * 0.30 + crater * 0.25;
+              gShade *= mix(1.0, 0.78 + geoH * 0.52, orbital * 0.72 * dryLand);
+              gRough = clamp(gRough + (0.5 - ridge) * 0.16 * orbital, 0.12, 0.98);
+              // Tangential finite-difference normal perturbation gives razor-sharp orbital ridges along the terminator!
+              vec3 t1 = normalize(abs(up.y) < 0.9 ? cross(up, vec3(0.0, 1.0, 0.0)) : cross(up, vec3(1.0, 0.0, 0.0)));
+              vec3 t2 = cross(up, t1);
+              vec3 du1 = (up + t1 * 0.008) * 16.5 + (o1.rgb - 0.5) * 0.75;
+              vec3 du2 = (up + t2 * 0.008) * 16.5 + (o1.rgb - 0.5) * 0.75;
+              float rX = 1.0 - abs((texture2D(tNoise, du1.zy).r * ow.x + texture2D(tNoise, du1.xz + 0.19).r * ow.y + texture2D(tNoise, du1.xy + 0.53).r * ow.z) * 2.0 - 1.0);
+              float rY = 1.0 - abs((texture2D(tNoise, du2.zy).r * ow.x + texture2D(tNoise, du2.xz + 0.19).r * ow.y + texture2D(tNoise, du2.xy + 0.53).r * ow.z) * 2.0 - 1.0);
+              g += (t1 * (ridge - rX) + t2 * (ridge - rY)) * 1.45 * orbital * dryLand;
+            }
             // Geological elevation strata add realistic banding along cliffs and canyon walls.
             if (steep > 0.03 && mid > 0.01) {
               float stH = elev * 0.16 + mac.r * 2.2 + macFar.b * 4.0;
@@ -439,15 +463,15 @@ export function cloudDeck(lib: Library, radius: number, biome: BiomeDef): THREE.
         float c = dot(d, uSun);
         vec3 sun = sunThrough(uCloud.y, c) * uSunColor;
         bool under = length(cameraPosition) < length(vW);
-        float body = mix(1.04, under ? 0.34 : 0.54, smoothstep(0.08, 0.92, toward));
-        float rim = pow(max(dot(ray, uSun), 0.0), 10.0) * smoothstep(0.95, 0.14, a) * 1.9;
-        float dusk = smoothstep(-0.14, 0.08, c) * smoothstep(0.36, 0.05, c);
-        vec3 tint = mix(uCloudColor, uCloudColor * vec3(1.16, 0.86, 0.68), dusk * 0.55);
-        vec3 col = tint * (sun * (body * 0.96 * smoothstep(-0.12, 0.34, c + 0.10) + rim) + 0.055 * smoothstep(-0.28, 0.22, c));
+        float body = mix(1.22, under ? 0.30 : 0.44, smoothstep(0.06, 0.88, toward));
+        float rim = pow(max(dot(ray, uSun), 0.0), 8.0) * smoothstep(0.95, 0.12, a) * 2.3;
+        float dusk = smoothstep(-0.16, 0.08, c) * smoothstep(0.42, 0.04, c);
+        vec3 tint = mix(uCloudColor * 1.08, uCloudColor * vec3(1.28, 0.84, 0.62), dusk * 0.72);
+        vec3 col = tint * (sun * (body * 1.05 * smoothstep(-0.12, 0.32, c + 0.10) + rim) + 0.065 * smoothstep(-0.28, 0.22, c));
         vec3 through;
         vec3 l = airlight(cameraPosition, ray, far, 6, through);
         float near = smoothstep(60.0, 900.0, far);
-        gl_FragColor = vec4(col * through + l, a * 0.92 * near);
+        gl_FragColor = vec4(col * through + l, a * 0.96 * near);
       }`,
   });
   const m = new THREE.Mesh(new THREE.SphereGeometry(radius + c.height, 160, 100), mat);

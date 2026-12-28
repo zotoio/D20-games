@@ -1,7 +1,21 @@
+import { cloneSkinnedGlb, createContactShadowMaterial, createContactShadowMesh, type MaterialTintMap, type SkinnedInstance } from "@demos/render";
 import * as THREE from "three";
+import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { PAINT, SIGNAL } from "../../content/palette.ts";
 import { Kit, octagon } from "../kit.ts";
 import type { Library } from "../materials.ts";
+import { getPilotGlb, loadPilotGlb } from "./glb.ts";
+
+let pilotShadowGeo: THREE.PlaneGeometry | null = null;
+let pilotShadowMat: THREE.ShaderMaterial | null = null;
+function getPilotShadow(): { geo: THREE.PlaneGeometry; mat: THREE.ShaderMaterial } {
+  if (!pilotShadowGeo) {
+    pilotShadowGeo = new THREE.PlaneGeometry(1, 1);
+    pilotShadowGeo.rotateX(-Math.PI / 2);
+  }
+  if (!pilotShadowMat) pilotShadowMat = createContactShadowMaterial(0.42);
+  return { geo: pilotShadowGeo, mat: pilotShadowMat };
+}
 
 /** Lengths between joints, in metres. A leg reaches from the hip to the sole. */
 export const LIMB = { thigh: 0.44, shin: 0.48, upper: 0.29, fore: 0.27, shoulder: 0.45, neck: 0.55 } as const;
@@ -218,16 +232,132 @@ export interface PilotRig {
   /** Left, then right. */
   legs: { hip: THREE.Object3D; knee: THREE.Object3D }[];
   arms: { shoulder: THREE.Object3D; elbow: THREE.Object3D }[];
+  /** Attachment sockets for held tools/wands/datapads (tracks Hand.L / Hand.R bones when GLB is active). */
+  handL: THREE.Object3D;
+  handR: THREE.Object3D;
+  /** Ground ambient occlusion shadow disc, hidden while floating or seated. */
+  shadow: THREE.Mesh;
+  /** Blender SkinnedMesh + AnimationMixer instance once `eva-pilot.glb` is mounted. */
+  skinned: SkinnedInstance | null;
   /** Changes with the light the pilot stands in. */
   setMaterial(m: THREE.Material): void;
   dispose(): void;
 }
 
+function pilotTints(theme: SuitTheme): MaterialTintMap {
+  return {
+    suit_cloth: { color: theme.suit },
+    suit_armor: { color: theme.suit },
+    trim_clay: { color: theme.trim },
+    accent_pack: { color: theme.accent },
+    visor_gold:
+      theme.visor === "gold"
+        ? { color: 0xe6a832, metalness: 0.96, roughness: 0.05 }
+        : { color: 0x16283c, metalness: 0.92, roughness: 0.07 },
+  };
+}
+
 /** An articulated EVA suit (player or station NPC), feet at the origin, ready to pose. */
 export function rigPilot(lib: Library, theme: SuitTheme = PILOT_THEME): PilotRig {
-  const parts = makeParts(theme);
+  const group = new THREE.Group();
+  const psh = getPilotShadow();
+  const shadow = createContactShadowMesh(psh.geo, psh.mat, 0.48, 0.48, 0.024);
+  group.add(shadow);
+
+  const handL = new THREE.Group();
+  const handR = new THREE.Group();
+  let disposed = false;
+  let skinned: SkinnedInstance | null = null;
+  let fallbackGroup: THREE.Group | null = null;
+  let lastEnv: THREE.Texture | null = null;
   const bodyMeshes: THREE.Mesh[] = [];
   const geos: THREE.BufferGeometry[] = [];
+
+  const mountSkinned = (gltf: GLTF): SkinnedInstance => {
+    const inst = cloneSkinnedGlb(gltf, pilotTints(theme));
+    inst.root.traverse((o) => {
+      if (o instanceof THREE.Mesh) {
+        o.castShadow = true;
+        o.receiveShadow = true;
+      }
+    });
+    group.add(inst.root);
+    const bL = inst.bones.get("Hand.L");
+    const bR = inst.bones.get("Hand.R");
+    if (bL) {
+      handL.position.set(0, 0.04, 0.03);
+      handL.rotation.set(Math.PI * 0.5, 0, 0);
+      bL.add(handL);
+    }
+    if (bR) {
+      handR.position.set(0, 0.04, 0.03);
+      handR.rotation.set(Math.PI * 0.5, 0, 0);
+      bR.add(handR);
+    }
+    inst.play("Idle", 0, 1);
+    inst.update(0.01);
+    if (lastEnv) {
+      inst.root.traverse((o) => {
+        if (o instanceof THREE.Mesh) {
+          for (const mat of [o.material].flat()) {
+            if ("envMap" in mat) (mat as THREE.MeshStandardMaterial).envMap = lastEnv;
+          }
+        }
+      });
+    }
+    return inst;
+  };
+
+  // Fast path: Blender EVA Pilot GLB already preloaded!
+  const cached = getPilotGlb();
+  if (cached) {
+    skinned = mountSkinned(cached);
+    const dummy = () => new THREE.Object3D();
+    const rig: PilotRig = {
+      group,
+      hips: skinned.bones.get("Hips") ?? dummy(),
+      torso: skinned.bones.get("Chest") ?? dummy(),
+      head: skinned.bones.get("Head") ?? dummy(),
+      pack: dummy(),
+      legs: [
+        { hip: skinned.bones.get("Thigh.L") ?? dummy(), knee: skinned.bones.get("Shin.L") ?? dummy() },
+        { hip: skinned.bones.get("Thigh.R") ?? dummy(), knee: skinned.bones.get("Shin.R") ?? dummy() },
+      ],
+      arms: [
+        { shoulder: skinned.bones.get("UpperArm.L") ?? dummy(), elbow: skinned.bones.get("ForeArm.L") ?? dummy() },
+        { shoulder: skinned.bones.get("UpperArm.R") ?? dummy(), elbow: skinned.bones.get("ForeArm.R") ?? dummy() },
+      ],
+      handL,
+      handR,
+      shadow,
+      skinned,
+      setMaterial(m) {
+        const env = (m as THREE.MeshStandardMaterial).envMap ?? null;
+        if (env === lastEnv || !skinned) return;
+        lastEnv = env;
+        skinned.root.traverse((o) => {
+          if (o instanceof THREE.Mesh) {
+            for (const mat of [o.material].flat()) {
+              if ("envMap" in mat) {
+                (mat as THREE.MeshStandardMaterial).envMap = env;
+                (mat as THREE.MeshStandardMaterial).needsUpdate = true;
+              }
+            }
+          }
+        });
+      },
+      dispose() {
+        disposed = true;
+        skinned?.dispose();
+      },
+    };
+    return rig;
+  }
+
+  // Fallback path while GLB is still loading on initial page boot (hot-swaps cleanly once ready).
+  fallbackGroup = new THREE.Group();
+  group.add(fallbackGroup);
+  const parts = makeParts(theme);
   const shapes = new Map<Part, THREE.BufferGeometry>();
   const material = lib.prop;
 
@@ -251,20 +381,17 @@ export function rigPilot(lib: Library, theme: SuitTheme = PILOT_THEME): PilotRig
     return o;
   };
 
-  const group = new THREE.Group();
-  const hips = joint(group, 0, LIMB.thigh + LIMB.shin, "hips");
+  const hips = joint(fallbackGroup, 0, LIMB.thigh + LIMB.shin, "hips");
   const torso = joint(hips, 0, 0.06, "torso");
   const pack = joint(torso, 0, 0, "pack");
   const head = joint(torso, 0, LIMB.neck, "head");
 
-  // Physical gold or dark-cobalt reflective helmet visor dome.
   const visorGeo = buildVisorGeometry();
   geos.push(visorGeo);
   const visorMesh = new THREE.Mesh(visorGeo, theme.visor === "gold" ? lib.visor : lib.visorDark);
   visorMesh.castShadow = visorMesh.receiveShadow = true;
   head.add(visorMesh);
 
-  // Protective optical glass over chest DCM telemetry display & helmet floodlamps.
   const chestGlass = buildSuitGlassGeometry("torso");
   const headGlass = buildSuitGlassGeometry("head");
   geos.push(chestGlass, headGlass);
@@ -281,7 +408,12 @@ export function rigPilot(lib: Library, theme: SuitTheme = PILOT_THEME): PilotRig
     const shoulder = joint(torso, s * 0.265, LIMB.shoulder, "upper");
     return { shoulder, elbow: joint(shoulder, 0, -LIMB.upper, "fore") };
   });
-  return {
+  handL.position.set(0, -LIMB.fore, -0.05);
+  handR.position.set(0, -LIMB.fore, -0.05);
+  arms[0]!.elbow.add(handL);
+  arms[1]!.elbow.add(handR);
+
+  const rig: PilotRig = {
     group,
     hips,
     torso,
@@ -289,11 +421,44 @@ export function rigPilot(lib: Library, theme: SuitTheme = PILOT_THEME): PilotRig
     pack,
     legs,
     arms,
+    handL,
+    handR,
+    shadow,
+    skinned: null,
     setMaterial(m) {
-      if (bodyMeshes[0]!.material !== m) for (const mesh of bodyMeshes) mesh.material = m;
+      const env = (m as THREE.MeshStandardMaterial).envMap ?? null;
+      lastEnv = env;
+      if (rig.skinned) {
+        rig.skinned.root.traverse((o) => {
+          if (o instanceof THREE.Mesh) {
+            for (const mat of [o.material].flat()) {
+              if ("envMap" in mat) (mat as THREE.MeshStandardMaterial).envMap = env;
+            }
+          }
+        });
+      } else if (bodyMeshes[0] && bodyMeshes[0].material !== m) {
+        for (const mesh of bodyMeshes) mesh.material = m;
+      }
     },
     dispose() {
+      disposed = true;
+      rig.skinned?.dispose();
       for (const g of geos) g.dispose();
     },
   };
+
+  void loadPilotGlb().then((gltf) => {
+    if (disposed || !gltf) return;
+    const inst = mountSkinned(gltf);
+    rig.skinned = inst;
+    skinned = inst;
+    if (fallbackGroup) {
+      fallbackGroup.removeFromParent();
+      fallbackGroup = null;
+    }
+    for (const g of geos) g.dispose();
+    geos.length = 0;
+  });
+
+  return rig;
 }

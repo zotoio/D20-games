@@ -1,6 +1,24 @@
 import * as THREE from "three";
+import { cloneSkinnedGlb, loadGlb, publicAssetUrl, type MaterialTintMap } from "@demos/render";
+import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { PAL } from "../palette.ts";
 import type { Rig, Workshop } from "./workshop.ts";
+
+let humanGlbCache: GLTF | null = null;
+let humanGlbLoading: Promise<void> | null = null;
+
+/** Preloads the Blender-sculpted rigged resistance humanoid GLB so NPCs & bots use it on Frame 1. */
+export function preloadHumanGlb(): Promise<void> {
+  if (humanGlbCache) return Promise.resolve();
+  humanGlbLoading ??= loadGlb(publicAssetUrl("assets/models/resistance-human.glb"))
+    .then((g) => {
+      humanGlbCache = g;
+    })
+    .catch(() => {
+      humanGlbLoading = null;
+    });
+  return humanGlbLoading;
+}
 
 const D = PAL.graphite;
 const S = 0xd2dae2;
@@ -19,15 +37,107 @@ export interface Look {
   armed?: boolean;
 }
 
+function buildCarriedRifle(w: Workshop, accent: THREE.Material): THREE.Group {
+  const g = new THREE.Group();
+  g.add(
+    w.mesh("h-rifle-body", w.gun, (k) =>
+      k.box(0.052, 0.1, 0.52, D, [0, 0, 0], undefined, 0.014)
+        .box(0.038, 0.048, 0.08, D, [0, 0.106, -0.02], undefined, 0.008)
+        .box(0.034, 0.036, 0.092, D, [0, 0.015, -0.58], undefined, 0.006)
+        .box(0.042, 0.17, 0.072, G, [0, -0.115, -0.05], [0.2, 0, 0], 0.01),
+    ),
+    w.mesh("h-rifle-shroud", w.paint, (k) =>
+      k.box(0.06, 0.046, 0.31, B, [0, 0.058, -0.07], undefined, 0.01).box(0.05, 0.106, 0.22, G, [0, -0.02, 0.31], undefined, 0.015),
+    ),
+    w.mesh("h-rifle-steel", w.chrome, (k) =>
+      k.cyl(0.0155, 0.0155, 0.39, S, [0, 0.015, -0.42], [Math.PI / 2, 0, 0], 14)
+        .box(0.026, 0.014, 0.34, S, [0, 0.084, -0.09], undefined, 0.003),
+    ),
+    w.mesh("h-rifle-lens", w.holoLens, (k) => k.box(0.032, 0.036, 0.003, 0xffffff, [0, 0.106, -0.02]), false),
+    w.mesh("h-rifle-led", accent, (k) => k.box(0.005, 0.008, 0.16, 0xffffff, [0.031, 0.022, -0.12]).box(0.005, 0.008, 0.16, 0xffffff, [-0.031, 0.022, -0.12]), false),
+  );
+  return g;
+}
+
 /**
  * Multi-material articulated humanoid (resistance NPCs, Chaos Bots, remote players):
- * ballistic ripstop fabric undersuit & pouches, satin clearcoat ceramic armor plates,
- * 2x2 twill carbon-fiber holsters/straps, brushed chrome buckles/hardware, organic skin
- * & dual-lens reflective goggles for bare-headed characters, panoramic curved reflective
- * physical visor helmet for armored troopers, and multi-material carried pulse rifle.
+ * uses the Blender-sculpted 19-bone SkinnedMesh GLB with smooth AnimationMixer crossfades
+ * when preloaded, with automatic procedural fallback if offline/unloaded.
  */
 export function human(w: Workshop, id: string, suit: number, armor: number, accent: THREE.Material, look: Look = {}): Rig {
+  if (humanGlbCache) {
+    const root = new THREE.Group();
+    w.contactShadow(root, 0.5, 0.46);
+    const accentHex = (accent as THREE.MeshBasicMaterial).color?.getHex() ?? PAL.human;
+    const isBare = look.bare !== undefined;
+    const tints: MaterialTintMap = {
+      suit_cloth: { color: suit },
+      armor_plate: { color: armor },
+      accent_glow: { color: accentHex, emissive: accentHex, emissiveIntensity: 2.2 },
+    };
+    if (isBare) {
+      tints.skin_face = { color: look.bare };
+      tints.skin_lips = { color: new THREE.Color(look.bare).multiplyScalar(0.68).getHex() };
+      tints.visor_goggles = { color: 0xd49c44, roughness: 0.08, metalness: 0.78 };
+    } else {
+      // Armored combat helmet look for Chaos Bots and tactical troopers.
+      tints.skin_face = { color: 0x1b2026, roughness: 0.25, metalness: 0.55 };
+      tints.skin_lips = { color: 0x14181d, roughness: 0.3, metalness: 0.6 };
+      tints.hair_dark = { color: armor, roughness: 0.34, metalness: 0.25 };
+      tints.visor_goggles = { color: 0xdba958, roughness: 0.06, metalness: 0.92 };
+    }
+    const skinned = w.track(cloneSkinnedGlb(humanGlbCache, tints));
+    // Apply shadows & collect skin meshes for hit-flash feedback.
+    const skin: THREE.Mesh[] = [];
+    skinned.root.traverse((o) => {
+      if (o instanceof THREE.Mesh) {
+        o.castShadow = true;
+        o.receiveShadow = true;
+        o.userData.baseMat = o.material;
+        skin.push(o);
+      }
+    });
+    root.add(skinned.root);
+
+    // Mount carried multi-material pulse rifle directly onto the right-hand bone socket.
+    const handR = skinned.bones.get("Hand.R");
+    const chest = skinned.bones.get("Chest");
+    const head = skinned.bones.get("Head") ?? new THREE.Group();
+    const hips = skinned.bones.get("Hips") ?? new THREE.Group();
+    const torso = chest ?? new THREE.Group();
+    const joints: Rig["joints"] = {
+      hips,
+      torso,
+      head,
+      armL: skinned.bones.get("UpperArm.L") ?? new THREE.Group(),
+      armR: skinned.bones.get("UpperArm.R") ?? new THREE.Group(),
+      elbowL: skinned.bones.get("ForeArm.L") ?? new THREE.Group(),
+      elbowR: skinned.bones.get("ForeArm.R") ?? new THREE.Group(),
+      hipL: skinned.bones.get("Thigh.L") ?? new THREE.Group(),
+      hipR: skinned.bones.get("Thigh.R") ?? new THREE.Group(),
+      kneeL: skinned.bones.get("Shin.L") ?? new THREE.Group(),
+      kneeR: skinned.bones.get("Shin.R") ?? new THREE.Group(),
+    };
+    if (look.armed) {
+      const gun = buildCarriedRifle(w, accent);
+      if (handR) {
+        // Hand.R bone local -Z points forward along character aim line (bone +Y points down).
+        gun.position.set(-0.01, 0.08, -0.04);
+        gun.rotation.set(0.16, 0, 0);
+        handR.add(gun);
+      } else {
+        gun.position.set(0.14, 1.24, -0.32);
+        root.add(gun);
+      }
+      joints.gun = gun;
+    }
+    skinned.play(look.armed ? "Aim" : "Idle", 0, 1);
+    skinned.update(Math.random() * 1.5);
+    return { root, joints, skin, eyes: [], skinned };
+  }
+
   const root = new THREE.Group();
+  w.contactShadow(root, 0.48, 0.44);
   const hips = w.joint(root, 0, 0.94, 0);
   const skin: THREE.Mesh[] = [];
 
@@ -117,36 +227,56 @@ export function human(w: Workshop, id: string, suit: number, armor: number, acce
   const bare = look.bare;
   if (bare !== undefined) {
     const face = w.mesh(`h-face-${id}`, w.skinMat, (k) => {
-      // Anatomically contoured cranium, jawline, brow ridge, nose bridge, cheekbones & ears.
-      k.ball(0.104, bare, [0, 0.105, 0], [0.92, 1.16, 1.04], 20)
-        .box(0.088, 0.065, 0.085, bare, [0, 0.025, -0.035], [0.12, 0, 0], 0.032)
-        .box(0.028, 0.048, 0.042, bare, [0, 0.086, -0.108], undefined, 0.012)
-        .box(0.12, 0.024, 0.04, bare, [0, 0.138, -0.088], undefined, 0.01)
-        .ball(0.024, bare, [0.098, 0.095, 0.008], [0.55, 1.35, 0.9], 10)
-        .ball(0.024, bare, [-0.098, 0.095, 0.008], [0.55, 1.35, 0.9], 10);
+      // Anatomically sculpted cranium, tapered jawline, cheekbones, nose bridge/tip, chin, neck base & ears.
+      k.ball(0.102, bare, [0, 0.112, 0.004], [0.88, 1.12, 0.98], 22)
+        .box(0.076, 0.062, 0.076, bare, [0, 0.032, -0.026], [0.18, 0, 0], 0.03)
+        .ball(0.036, bare, [0, 0.004, -0.056], [0.95, 0.72, 0.85], 12)
+        .ball(0.04, bare, [0.056, 0.068, -0.052], [0.85, 0.75, 0.78], 12)
+        .ball(0.04, bare, [-0.056, 0.068, -0.052], [0.85, 0.75, 0.78], 12)
+        // Sculpted nose bridge + tip + subtle lips & brow ridge.
+        .box(0.021, 0.044, 0.036, bare, [0, 0.088, -0.098], [-0.14, 0, 0], 0.009)
+        .ball(0.014, bare, [0, 0.066, -0.108], [1.1, 0.78, 0.88], 10)
+        .box(0.038, 0.011, 0.016, 0x8e564a, [0, 0.036, -0.094], undefined, 0.005)
+        .box(0.108, 0.018, 0.034, bare, [0, 0.128, -0.082], undefined, 0.008)
+        .cyl(0.049, 0.055, 0.09, bare, [0, -0.018, 0.008], undefined, 16)
+        .ball(0.02, bare, [0.091, 0.092, 0.006], [0.45, 1.35, 0.85], 10)
+        .ball(0.02, bare, [-0.091, 0.092, 0.006], [0.45, 1.35, 0.85], 10);
     });
+    const eyesAndBrows = w.mesh(`h-eyes-${id}`, w.visor, (k) => {
+      // Anatomically proportioned recessed eyes (subtle off-white sclera + deep espresso iris) under brow ridge.
+      for (const s of [-1, 1]) {
+        k.ball(0.0115, 0xc8bfb4, [s * 0.032, 0.098, -0.088], [1.15, 0.62, 0.42], 12)
+          .ball(0.0078, 0x1a1512, [s * 0.032, 0.098, -0.092], [0.95, 0.92, 0.4], 10);
+      }
+    }, false);
     const hairAndScarf = w.mesh(`h-hair-${id}`, w.cloth, (k) => {
-      k.ball(0.112, DARK, [0, 0.144, 0.022], [0.96, 0.98, 1.02], 18)
-        .torus(0.096, 0.035, suit, [0, -0.028, 0], [Math.PI / 2, 0, 0], 18);
+      // Sculpted layered hair crown, swept side locks, low tactical bun/tail, contoured brows & shemagh wrap.
+      k.ball(0.11, 0x221b17, [0, 0.144, 0.016], [0.96, 0.96, 1.04], 20)
+        .box(0.076, 0.036, 0.072, 0x221b17, [-0.056, 0.156, -0.052], [0.22, 0.25, -0.18], 0.018)
+        .box(0.072, 0.034, 0.068, 0x221b17, [0.056, 0.154, -0.05], [0.22, -0.25, 0.18], 0.018)
+        .ball(0.056, 0x221b17, [0, 0.105, 0.118], [0.9, 1.15, 0.95], 14)
+        .box(0.034, 0.007, 0.012, 0x1e1714, [-0.032, 0.112, -0.092], [0, 0.15, 0.08], 0.003)
+        .box(0.034, 0.007, 0.012, 0x1e1714, [0.032, 0.112, -0.092], [0, -0.15, -0.08], 0.003)
+        .torus(0.094, 0.034, suit, [0, -0.03, 0], [Math.PI / 2, 0, 0], 18);
       if (look.hood) {
-        k.torus(0.138, 0.048, suit, [0, 0.105, 0.015], [0.18, 0, 0], 18)
-          .ball(0.168, suit, [0, 0.128, 0.054], [0.95, 1.05, 0.9], 18);
+        k.torus(0.136, 0.044, suit, [0, 0.106, 0.016], [0.18, 0, 0], 18)
+          .ball(0.162, suit, [0, 0.128, 0.052], [0.94, 1.04, 0.9], 18);
       }
     });
     const headset = w.mesh(`h-goggles-f-${id}`, w.carbon, (k) => {
-      // Tactical dual-lens goggle frame, brow strap & boom comms headset.
-      k.box(0.195, 0.054, 0.046, C, [0, 0.118, -0.092], undefined, 0.014)
-        .torus(0.108, 0.012, DARK, [0, 0.122, 0.0], [Math.PI / 2, 0, 0], 18)
-        .box(0.044, 0.072, 0.072, D, [0.106, 0.1, 0.01], undefined, 0.014)
-        .box(0.016, 0.014, 0.105, D, [0.086, 0.056, -0.068], [0.18, -0.45, 0], 0.005);
+      // Tactical goggles pushed UP onto the forehead so the character's face & eyes remain clearly readable!
+      k.box(0.168, 0.038, 0.034, C, [0, 0.168, -0.084], [-0.42, 0, 0], 0.012)
+        .torus(0.108, 0.01, DARK, [0, 0.148, 0.005], [Math.PI / 2 - 0.25, 0, 0], 18)
+        .box(0.036, 0.062, 0.06, D, [0.098, 0.098, 0.01], undefined, 0.012)
+        .box(0.012, 0.01, 0.095, D, [0.078, 0.052, -0.064], [0.18, -0.45, 0], 0.004);
     });
     const goggleLenses = w.mesh(`h-goggles-l-${id}`, w.visor, (k) => {
-      // Curved mirrored amber/tinted tactical goggle lenses catching real sky & sun reflections!
-      k.ball(0.044, 0xc89648, [-0.046, 0.118, -0.106], [1.05, 0.68, 0.55], 16)
-        .ball(0.044, 0xc89648, [0.046, 0.118, -0.106], [1.05, 0.68, 0.55], 16);
+      // Sleek curved amber tactical goggle lenses resting above the brow.
+      k.box(0.062, 0.026, 0.018, 0xd49c44, [-0.04, 0.172, -0.096], [-0.42, 0.12, 0], 0.008)
+        .box(0.062, 0.026, 0.018, 0xd49c44, [0.04, 0.172, -0.096], [-0.42, -0.12, 0], 0.008);
     });
-    const headsetPip = w.mesh(`h-headset-led-${id}`, accent, (k) => k.ball(0.009, 0xffffff, [0.128, 0.112, -0.012]), false);
-    head.add(face, hairAndScarf, headset, goggleLenses, headsetPip);
+    const headsetPip = w.mesh(`h-headset-led-${id}`, accent, (k) => k.ball(0.008, 0xffffff, [0.118, 0.108, -0.01]), false);
+    head.add(face, eyesAndBrows, hairAndScarf, headset, goggleLenses, headsetPip);
     skin.push(face, hairAndScarf);
   } else {
     const helmetShell = w.mesh(`h-helm-a-${id}`, w.armor, (k) => {

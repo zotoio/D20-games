@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { CINEMATIC_GRADE_GLSL, nanSafeBloomHighPass } from "@demos/render";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
@@ -6,18 +7,19 @@ import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 
 const Grade = {
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uHurt: { value: 0 }, uFade: { value: 0 }, uVisor: { value: 0 }, uStatic: { value: 0 }, uFrost: { value: 0 }, uAspect: { value: 1.7 }, uLids: { value: 1 }, uBlur: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uHurt: { value: 0 }, uFade: { value: 0 }, uVisor: { value: 0 }, uStatic: { value: 0 }, uFrost: { value: 0 }, uAspect: { value: 1.7 }, uTexel: { value: new THREE.Vector2(1 / 1280, 1 / 720) }, uLids: { value: 1 }, uBlur: { value: 0 } },
   vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse; uniform float uTime; uniform float uHurt; uniform float uFade; uniform float uVisor; uniform float uStatic; uniform float uFrost; uniform float uAspect; uniform float uLids; uniform float uBlur;
+    uniform sampler2D tDiffuse; uniform float uTime; uniform float uHurt; uniform float uFade; uniform float uVisor; uniform float uStatic; uniform float uFrost; uniform float uAspect; uniform vec2 uTexel; uniform float uLids; uniform float uBlur;
     varying vec2 vUv;
     float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    ${CINEMATIC_GRADE_GLSL}
     void main() {
       vec2 c = vUv - 0.5;
       float r2 = dot(c, c);
       vec2 uv = vUv;
       uv.x += uStatic * (h(vec2(floor(vUv.y * 120.0), floor(uTime * 20.0))) - 0.5) * 0.011;
-      vec2 ca = c * r2 * (0.0028 + uHurt * 0.026 + uStatic * 0.018 + uFrost * 0.026);
+      vec2 ca = c * r2 * (0.0024 + uHurt * 0.026 + uStatic * 0.018 + uFrost * 0.026);
       vec3 col = vec3(texture2D(tDiffuse, uv + ca).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - ca).b);
       if (uBlur > 0.001) {
         // Eyes that have not found their focus: a wide soft disc, and the two of them not quite together.
@@ -28,11 +30,11 @@ const Grade = {
           sum += texture2D(tDiffuse, uv + o + vec2(i % 2 == 0 ? 0.016 : -0.016, 0.0) * uBlur).rgb;
         }
         col = mix(col, sum / 28.0, smoothstep(0.0, 0.12, uBlur));
+      } else {
+        col = applyClarity(tDiffuse, uv, col, uTexel * 1.25, 0.22);
       }
+      col = cinematicToneBalance(col, 1.07, 1.03, vec3(-0.006, 0.001, 0.011), vec3(0.012, 0.004, -0.010), 0.15);
       float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      // Cool deep shadows, warm sunlit highlights, and a restrained S-curve for rich tonal separation.
-      col += mix(vec3(-0.005, 0.001, 0.009), vec3(0.010, 0.003, -0.009), smoothstep(0.06, 0.78, l));
-      col = mix(col, col * col * (3.0 - 2.0 * col), 0.12);
       float edge = length(c * vec2(uAspect * 0.62, 1.0));
       col *= mix(0.84, 1.0, smoothstep(0.92, 0.28, edge));
       // Refined helmet visor perimeter with crisp optical edge reflection.
@@ -64,18 +66,7 @@ const Grade = {
 const BRIGHTEST = 64;
 /** Past this a pixel is broken, or was averaged with one that is. */
 const BROKEN = 1000;
-/**
- * Picks out what glows. On some cards the stock filter turns a pixel that is not a number into the brightest one a
- * half float holds, and one of those whites out the picture. Here it lends nothing.
- */
-const GLOWS = /* glsl */ `
-  uniform sampler2D tDiffuse; uniform float luminosityThreshold; uniform float smoothWidth; varying vec2 vUv;
-  void main() {
-    vec3 c = texture2D(tDiffuse, vUv).rgb;
-    c = all(lessThan(abs(c), vec3(${BROKEN.toFixed(1)}))) ? clamp(c, 0.0, ${BRIGHTEST.toFixed(1)}) : vec3(0.0);
-    float a = smoothstep(luminosityThreshold, luminosityThreshold + smoothWidth, luminance(c));
-    gl_FragColor = vec4(c * a, a);
-  }`;
+const GLOWS = nanSafeBloomHighPass(BRIGHTEST, BROKEN);
 
 export interface PostState {
   time: number;
@@ -114,6 +105,7 @@ export class Post {
     this.composer.setSize(w, h);
     this.bloom.setSize((w * ratio) / 2, (h * ratio) / 2);
     this.grade.uniforms.uAspect!.value = w / h;
+    (this.grade.uniforms.uTexel!.value as THREE.Vector2).set(1 / Math.max(1, w * ratio), 1 / Math.max(1, h * ratio));
   }
 
   set glow(v: number) {

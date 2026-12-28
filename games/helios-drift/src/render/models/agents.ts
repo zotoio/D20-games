@@ -139,26 +139,26 @@ export function buildStationAgents(surface: boolean, lib: Library): StationAgent
     if (role === "marshaller") {
       const wg = wandGeo();
       extras.push(wg);
-      for (const a of rig.arms) {
+      for (const sock of [rig.handL, rig.handR]) {
         const w = new THREE.Mesh(wg, lib.prop);
-        w.position.set(0, -LIMB.fore - 0.02, -0.06);
+        w.position.set(0, -0.02, -0.02);
         w.rotation.x = -Math.PI / 2.2;
-        a.elbow.add(w);
+        sock.add(w);
       }
     } else if (role === "trader") {
       const dp = datapadGeo();
       extras.push(dp.body, dp.glass);
       const padMesh = new THREE.Mesh(dp.body, lib.prop);
       const glMesh = new THREE.Mesh(dp.glass, lib.mfdGlass);
-      padMesh.position.set(0.06, -LIMB.fore + 0.02, -0.14);
+      padMesh.position.set(0.06, 0.02, -0.09);
       glMesh.position.copy(padMesh.position);
-      rig.arms[0]!.elbow.add(padMesh, glMesh);
+      rig.handL.add(padMesh, glMesh);
     } else if (role === "engineer" || role === "evatech") {
       const sg = scannerToolGeo();
       extras.push(sg);
       const toolMesh = new THREE.Mesh(sg, lib.prop);
-      toolMesh.position.set(0, -LIMB.fore, -0.05);
-      rig.arms[1]!.elbow.add(toolMesh);
+      toolMesh.position.set(0, 0, -0.03);
+      rig.handR.add(toolMesh);
     }
     group.add(rig.group);
     entries.push({ rig, role, phase, baseY: pos[1], extras });
@@ -179,12 +179,38 @@ export function buildStationAgents(surface: boolean, lib: Library): StationAgent
     spawn("evatech", [10.8, -3.2, 181.5], 1.35, 2.8);
   }
 
+  let prevT = -1;
   return {
     group,
     update(t: number) {
+      const dt = prevT < 0 ? 0.016 : Math.min(0.1, Math.max(0, t - prevT));
+      prevT = t;
       for (const e of entries) {
         const { rig, role, phase, baseY } = e;
         const p = t + phase;
+        if (rig.skinned) {
+          const clip = role === "evatech" ? "Float" : "Work";
+          rig.skinned.play(clip, 0.25, role === "marshaller" ? 1.15 : 0.92);
+          rig.skinned.update(dt);
+          const headBone = rig.skinned.bones.get("Head");
+          const armL = rig.skinned.bones.get("UpperArm.L");
+          const armR = rig.skinned.bones.get("UpperArm.R");
+          if (role === "marshaller") {
+            const wave = Math.sin(p * 3.1);
+            if (armL) { armL.rotation.x -= 1.35 + wave * 0.42; armL.rotation.z -= 0.45 + wave * 0.2; }
+            if (armR) { armR.rotation.x -= 1.35 + wave * 0.42; armR.rotation.z += 0.45 + wave * 0.2; }
+            if (headBone) headBone.rotation.y += Math.sin(p * 0.9) * 0.18;
+          } else if (role === "trader") {
+            if (headBone) { headBone.rotation.x += 0.12 * Math.sin(p * 0.85); headBone.rotation.y += Math.sin(p * 0.65) * 0.24; }
+          } else if (role === "engineer") {
+            if (armR) armR.rotation.x -= 0.45 + Math.sin(p * 1.6) * 0.15;
+            if (headBone) headBone.rotation.y += Math.sin(p * 0.9) * 0.22;
+          } else {
+            rig.group.position.y = baseY + Math.sin(p * 0.85) * 0.35;
+            if (headBone) headBone.rotation.y += Math.sin(p * 0.75) * 0.22;
+          }
+          continue;
+        }
         if (role === "marshaller") {
           // Crisp rhythmic aircraft-carrier marshalling wave with both glowing wands.
           const wave = Math.sin(p * 3.1);

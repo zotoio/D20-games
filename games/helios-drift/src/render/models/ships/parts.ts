@@ -7,8 +7,8 @@ import type { Kit, P2, P3 } from "../../kit.ts";
 export const PANE = 0x101c28;
 export const pane = (k: Kit, glass?: Kit): Kit => (glass ? glass.of("crystal") : k.of("crystal", 0.35));
 
-/** Builds a ship's outside into `hull`, landing gear into `legs`, and multi-pane exterior canopy glazing into optional `glass`. */
-export type ShipShell = (hull: Kit, legs: Kit, def: ShipDef, glass?: Kit) => void;
+/** Builds a ship's outside into `hull`, landing gear into `legs`, exterior canopy glazing into `glass`, and exterior-only window mullions into `extFrame`. */
+export type ShipShell = (hull: Kit, legs: Kit, def: ShipDef, glass?: Kit, extFrame?: Kit) => void;
 
 /** A high-detail drive bell with concentric cooling ribs, chrome hydraulic gimbal actuators, brass coils & shroud, opening aft. */
 export function bell(k: Kit, x: number, y: number, z: number, r: number, shroud: number): void {

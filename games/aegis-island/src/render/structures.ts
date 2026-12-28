@@ -7,10 +7,10 @@ import { patch, triplanar, type MaterialLibrary } from "./materials.ts";
 import { PAL } from "./palette.ts";
 
 /**
- * AAA recessed glazed sci-fi facade:
- * - Architectural mullions, horizontal spandrel slabs & recessed reveal shadows
- * - Faux interior floor/blind/room lighting depth
- * - Grazing-angle Fresnel sky reflection on glass panes
+ * AAA recessed glazed sci-fi facade with view-ray 3D interior room parallax:
+ * - Architectural mullions, deep spandrel slabs & recessed reveal shadows
+ * - Parallax interior ceiling/floor/back-wall room depth as camera moves
+ * - Strong grazing-angle Fresnel sky reflections + varied warm/cool illuminated offices
  */
 const FACADE = /* glsl */ `
 float facadeLit = 0.0; float facadeGlass = 0.0; vec3 facadeCol = vec3(0.0); vec3 facadeRefl = vec3(0.0);
@@ -18,33 +18,40 @@ float facadeLit = 0.0; float facadeGlass = 0.0; vec3 facadeCol = vec3(0.0); vec3
   vec3 an = abs(normalize(vTNor));
   if (an.y < 0.5) {
     float hc = an.x > 0.5 ? vTPos.z : vTPos.x;
-    vec2 cell = vec2(hc / 2.3, vTPos.y / 3.4);
+    vec2 cell = vec2(hc / 2.35, vTPos.y / 3.4);
     vec2 id = floor(cell); vec2 f = fract(cell);
     float aa = fwidth(cell.x) + fwidth(cell.y);
-    float win = smoothstep(0.11 - aa, 0.11 + aa, f.x) * smoothstep(0.89 + aa, 0.89 - aa, f.x) * smoothstep(0.2 - aa, 0.2 + aa, f.y) * smoothstep(0.86 + aa, 0.86 - aa, f.y);
-    float mullV = smoothstep(0.032 + aa, 0.032, abs(f.x - 0.5));
-    float mullH = smoothstep(0.025 + aa, 0.025, abs(f.y - 0.56));
-    float reveal = (1.0 - win) * smoothstep(0.18, 0.11, min(min(f.x, 1.0 - f.x), min(f.y - 0.09, 0.94 - f.y)));
-    win *= (1.0 - mullV * 0.92) * (1.0 - mullH * 0.55);
+    float win = smoothstep(0.10 - aa, 0.10 + aa, f.x) * smoothstep(0.90 + aa, 0.90 - aa, f.x) * smoothstep(0.18 - aa, 0.18 + aa, f.y) * smoothstep(0.86 + aa, 0.86 - aa, f.y);
+    float mullV = smoothstep(0.028 + aa, 0.028, abs(f.x - 0.5));
+    float mullH = smoothstep(0.024 + aa, 0.024, abs(f.y - 0.58));
+    float reveal = (1.0 - win) * smoothstep(0.19, 0.10, min(min(f.x, 1.0 - f.x), min(f.y - 0.08, 0.94 - f.y)));
+    win *= (1.0 - mullV * 0.92) * (1.0 - mullH * 0.58);
     facadeGlass = win * smoothstep(1.5, 0.35, aa);
     float r = h21(id + floor(vRnd * 97.0));
     float band = h21(vec2(id.y, floor(vRnd * 31.0)));
-    float on = step(0.7 - band * 0.36, r);
-    // Faux interior blinds & floor depth gradient.
-    float blinds = 0.72 + 0.28 * step(0.45, fract(f.y * 9.0 + r * 3.0));
-    float roomDepth = mix(0.45, 1.08, smoothstep(0.2, 0.86, f.y)) * blinds;
-    facadeCol = mix(vec3(1.0, 0.72, 0.42), vec3(0.56, 0.88, 1.0), step(0.82, r));
-    facadeCol = mix(facadeCol, vec3(1.0, 0.2, 0.1), step(0.955, h21(id * 1.7 + 3.0)));
-    facadeLit = facadeGlass * on * (0.38 + 0.62 * h21(id + 5.0)) * roomDepth;
-    // Grazing Fresnel reflection of live sky zenith/horizon on glass.
+    float on = step(0.62 - band * 0.38, r);
+    // True 3D interior room parallax along the view ray inside each glazed bay!
     vec3 fView = normalize(cameraPosition - vWPos);
     vec3 wNor = normalize(vTNor);
-    float fFres = pow(1.0 - clamp(abs(dot(wNor, fView)), 0.0, 1.0), 3.4);
-    facadeRefl = mix(uSkyHorizon, uSkyZenith, 0.45) * (0.14 + fFres * 0.82) * facadeGlass * (1.0 - uUnder);
-    // Recessed concrete reveal shadow + dark tinted structural glazing.
-    diffuseColor.rgb *= 1.0 - reveal * 0.36;
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.018, 0.028, 0.036) + facadeRefl * 0.35, facadeGlass);
-    diffuseColor.rgb *= 1.0 - 0.28 * smoothstep(0.18, 0.0, f.y) * (1.0 - facadeGlass);
+    float viewH = an.x > 0.5 ? -fView.z : -fView.x;
+    float viewN = max(0.28, abs(dot(wNor, fView)));
+    vec2 pUv = clamp((f - 0.5) + vec2(viewH, -fView.y) * (0.42 / viewN), -0.5, 0.5) + 0.5;
+    float ceilLight = smoothstep(0.72, 0.95, pUv.y) * smoothstep(0.18, 0.42, pUv.x) * smoothstep(0.82, 0.58, pUv.x);
+    float floorDark = mix(0.32, 0.92, smoothstep(0.05, 0.78, pUv.y));
+    float blinds = 0.76 + 0.24 * step(0.42, fract(f.y * 8.0 + r * 3.0));
+    float roomDepth = (floorDark + ceilLight * 0.85) * blinds;
+    facadeCol = mix(vec3(1.0, 0.76, 0.46), vec3(0.54, 0.86, 1.0), step(0.78, r));
+    facadeCol = mix(facadeCol, vec3(1.0, 0.24, 0.12), step(0.95, h21(id * 1.7 + 3.0)));
+    facadeLit = facadeGlass * on * (0.45 + 0.65 * h21(id + 5.0)) * roomDepth;
+    // Grazing Fresnel reflection of live sky zenith/horizon + cloud sheen on architectural glass.
+    float fFres = pow(1.0 - clamp(abs(dot(wNor, fView)), 0.0, 1.0), 2.8);
+    vec3 reflRay = reflect(-fView, wNor);
+    vec3 skyR = mix(uSkyHorizon, uSkyZenith, pow(clamp(reflRay.y, 0.0, 1.0), 0.65));
+    facadeRefl = skyR * (0.24 + fFres * 1.05) * facadeGlass * (1.0 - uUnder);
+    // Horizontal concrete spandrel panel band + recessed shadow reveal + deep tinted structural glazing.
+    float spandrel = smoothstep(0.18, 0.02, f.y) * (1.0 - facadeGlass);
+    diffuseColor.rgb *= (1.0 - reveal * 0.42) * (1.0 - spandrel * 0.24);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.018, 0.032, 0.044) + facadeRefl * 0.42, facadeGlass);
   }
 }`;
 
@@ -122,6 +129,109 @@ export class Structures {
       mesh.computeBoundingSphere();
       this.group.add(mesh);
     }
+
+    // Batched 3D architectural relief on Citadel & outpost buildings (roof cornices, floor ledges,
+    // corner pilaster fins, rooftop penthouses/HVAC/comms masts, beacons, and ground-floor canopies).
+    const darkTrim: { m: THREE.Matrix4; c: number }[] = [];
+    const concreteTrim: { m: THREE.Matrix4; c: number }[] = [];
+    const metalTrim: { m: THREE.Matrix4; c: number }[] = [];
+    const beaconGlow: THREE.Matrix4[] = [];
+    const warmGlow: THREE.Matrix4[] = [];
+    const pushBox = (
+      arr: { m: THREE.Matrix4; c: number }[],
+      b: { x: number; y: number; z: number; yaw: number },
+      lx: number,
+      ly: number,
+      lz: number,
+      sx: number,
+      sy: number,
+      sz: number,
+      c: number,
+    ) => {
+      const cy = Math.cos(b.yaw);
+      const syw = Math.sin(b.yaw);
+      const wx = b.x + lx * cy + lz * syw;
+      const wz = b.z - lx * syw + lz * cy;
+      arr.push({
+        m: new THREE.Matrix4().compose(new THREE.Vector3(wx, b.y + ly, wz), new THREE.Quaternion().setFromAxisAngle(up, b.yaw), new THREE.Vector3(sx, sy, sz)),
+        c,
+      });
+    };
+    const pushGlow = (arr: THREE.Matrix4[], b: { x: number; y: number; z: number; yaw: number }, lx: number, ly: number, lz: number, sx: number, sy: number, sz: number) => {
+      const cy = Math.cos(b.yaw);
+      const syw = Math.sin(b.yaw);
+      arr.push(
+        new THREE.Matrix4().compose(
+          new THREE.Vector3(b.x + lx * cy + lz * syw, b.y + ly, b.z - lx * syw + lz * cy),
+          new THREE.Quaternion().setFromAxisAngle(up, b.yaw),
+          new THREE.Vector3(sx, sy, sz),
+        ),
+      );
+    };
+
+    const facadeBoxes = groups.get("facade") ?? [];
+    for (let idx = 0; idx < facadeBoxes.length; idx++) {
+      const b = facadeBoxes[idx]!;
+      if (b.h < 5.5 || b.w < 4 || b.d < 4) continue;
+      // 1) Overhanging architectural roof crown cornice + dark parapet cap
+      pushBox(concreteTrim, b, 0, b.h + 0.28, 0, b.w + 0.72, 0.56, b.d + 0.72, 0x8c9298);
+      pushBox(darkTrim, b, 0, b.h + 0.64, 0, b.w + 0.44, 0.2, b.d + 0.44, 0x3b424a);
+      // 2) Proud corner structural pilaster piers catching dramatic sunlight/shadow relief
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          pushBox(concreteTrim, b, sx * (b.w * 0.5 + 0.04), b.h * 0.5, sz * (b.d * 0.5 + 0.04), 0.58, b.h + 0.1, 0.58, 0x7a8086);
+        }
+      }
+      // 3) Protruding horizontal floor belt ledges every two stories
+      for (let fy = 3.6; fy < b.h - 2.2; fy += 6.8) {
+        pushBox(darkTrim, b, 0, fy, 0, b.w + 0.36, 0.28, b.d + 0.36, 0x454d56);
+      }
+      // 4) Ground-floor recessed storefront entrance canopy + warm street-level soffit strip
+      if (b.w >= 6 && b.d >= 6) {
+        const side = idx % 2 === 0 ? 1 : -1;
+        const cz = side * (b.d * 0.5 + 0.85);
+        pushBox(darkTrim, b, 0, 3.35, cz, Math.min(b.w * 0.58, 6.2), 0.24, 1.85, 0x343a42);
+        pushGlow(warmGlow, b, 0, 3.18, cz * 0.96, Math.min(b.w * 0.48, 5.2), 0.08, 0.18);
+      }
+      // 5) Rooftop mechanical penthouse, dual HVAC chiller units, steel comms mast & glowing red beacon
+      const pw = Math.min(b.w * 0.48, 6.5);
+      const pd = Math.min(b.d * 0.48, 5.5);
+      const ph = 1.8 + (idx % 3) * 0.65;
+      pushBox(concreteTrim, b, -b.w * 0.12, b.h + 0.65 + ph * 0.5, -b.d * 0.1, pw, ph, pd, 0x727880);
+      pushBox(metalTrim, b, b.w * 0.22, b.h + 1.15, b.d * 0.18, 1.4, 0.95, 1.2, 0x7e8790);
+      pushBox(metalTrim, b, b.w * 0.22, b.h + 1.15, -b.d * 0.14, 1.1, 0.82, 1.0, 0x6b747d);
+      if (b.h >= 12) {
+        const mastH = 4.2 + (idx % 3) * 1.6;
+        pushBox(metalTrim, b, -b.w * 0.12, b.h + 0.65 + ph + mastH * 0.5, -b.d * 0.1, 0.16, mastH, 0.16, 0x9aa4ae);
+        pushGlow(beaconGlow, b, -b.w * 0.12, b.h + 0.65 + ph + mastH + 0.18, -b.d * 0.1, 0.34, 0.34, 0.34);
+      }
+    }
+
+    const emitColored = (items: { m: THREE.Matrix4; c: number }[], mat: THREE.Material) => {
+      if (!items.length) return;
+      const im = new THREE.InstancedMesh(geo, mat, items.length);
+      items.forEach((it, i) => {
+        im.setMatrixAt(i, it.m);
+        im.setColorAt(i, new THREE.Color(it.c));
+      });
+      im.castShadow = true;
+      im.receiveShadow = true;
+      im.computeBoundingSphere();
+      this.group.add(im);
+    };
+    const emitGlow = (items: THREE.Matrix4[], mat: THREE.Material) => {
+      if (!items.length) return;
+      const im = new THREE.InstancedMesh(geo, mat, items.length);
+      items.forEach((mat4, i) => im.setMatrixAt(i, mat4));
+      im.computeBoundingSphere();
+      this.group.add(im);
+    };
+    emitColored(darkTrim, mats.dark);
+    emitColored(concreteTrim, mats.concrete);
+    emitColored(metalTrim, mats.metal);
+    emitGlow(beaconGlow, mats.glow);
+    emitGlow(warmGlow, mats.glowWarm);
+
     this.rockGroup = this.rocks(world, lib);
     this.group.add(this.rockGroup);
   }
@@ -322,17 +432,19 @@ export class CaveMesh {
       color: /* glsl */ `
         vec3 cn = normalize(vTNor);
         float strata = texture2D(tNoise, vec2(vWPos.y * 0.085, (vWPos.x + vWPos.z) * 0.008)).g;
-        float dampBand = smoothstep(0.35, 0.72, texture2D(tNoise, vWPos.xz * 0.015).r) * (0.4 + 0.6 * abs(cn.y));
-        // Soft natural cavern strata without harsh seam artifacts.
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.11, 0.13, 0.15) * (0.7 + 0.5 * strata), 0.36);
-        diffuseColor.rgb *= mix(vec3(1.05, 1.15, 1.3), vec3(1.65, 1.38, 1.15), smoothstep(0.36, 0.68, strata));
+        float floorPool = smoothstep(0.68, 0.96, cn.y) * smoothstep(0.46, 0.68, texture2D(tNoise, vWPos.xz * 0.045).r);
+        float dampBand = smoothstep(0.32, 0.7, texture2D(tNoise, vWPos.xz * 0.015).r) * (0.45 + 0.55 * abs(cn.y));
+        // Deep volcanic cavern slate & damp basalt with glossy groundwater seepage pools.
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.08, 0.105, 0.13) * (0.65 + 0.55 * strata), 0.42);
+        diffuseColor.rgb *= mix(vec3(0.95, 1.12, 1.32), vec3(1.48, 1.24, 1.05), smoothstep(0.36, 0.68, strata));
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.36 + vec3(0.01, 0.038, 0.045), floorPool);
         vec2 vuv = vWPos.xz * 0.022 + vWPos.y * 0.016;
         float veinA = texture2D(tNoise, vuv).r;
         vec2 vg = vec2(texture2D(tNoise, vuv + vec2(0.006, 0.0)).r, texture2D(tNoise, vuv + vec2(0.0, 0.006)).r) - veinA;
         float veinD = abs(veinA - 0.5) / max(length(vg) / 0.29, 0.02);
-        float vein = smoothstep(0.16, 0.02, veinD + (triAlb.a - 0.5) * 0.08) * smoothstep(0.48, 0.62, texture2D(tNoise, vWPos.zx * 0.012 + vWPos.y * 0.01).g);`,
-      rough: "roughnessFactor = mix(roughnessFactor * 0.78, 0.16, clamp(smoothstep(0.54, 0.74, strata) * 0.55 + dampBand * 0.35, 0.0, 1.0));",
-      emissive: "totalEmissiveRadiance += vec3(0.08, 0.88, 0.78) * vein * (0.78 + 0.32 * sin(uTime * 1.4 + vWPos.x * 0.2)) * 1.65;",
+        float vein = smoothstep(0.16, 0.02, veinD + (triAlb.a - 0.5) * 0.08) * smoothstep(0.46, 0.62, texture2D(tNoise, vWPos.zx * 0.012 + vWPos.y * 0.01).g);`,
+      rough: "roughnessFactor = mix(mix(roughnessFactor * 0.72, 0.14, clamp(smoothstep(0.52, 0.72, strata) * 0.55 + dampBand * 0.38, 0.0, 1.0)), 0.035, floorPool);",
+      emissive: "totalEmissiveRadiance += vec3(0.06, 0.96, 0.88) * vein * (0.82 + 0.32 * sin(uTime * 1.4 + vWPos.x * 0.2)) * 2.25;",
       extra: (s) => {
         s.uniforms.tNoise = { value: lib.noise };
         s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aSky; varying float vSky;").replace("#include <fog_vertex>", "#include <fog_vertex>");
@@ -373,11 +485,13 @@ export class CaveMesh {
       kit.add(g, 0xffffff, p, rot).add(tip, 0xffffff, p, rot);
     }
     const geo = kit.build();
-    const mat = patch(new THREE.MeshStandardMaterial({ roughness: 0.09, metalness: 0.16 }), "crystal", (s) => {
+    const mat = patch(new THREE.MeshPhysicalMaterial({ roughness: 0.06, metalness: 0.12, clearcoat: 1.0, clearcoatRoughness: 0.04, envMapIntensity: 2.2 }), "crystal", (s) => {
       s.fragmentShader = s.fragmentShader.replace(
         "#include <emissivemap_fragment>",
-        `float fr = pow(1.0 - max(dot(normalize(vNormal), normalize(vViewPosition)), 0.0), 1.9);
-         totalEmissiveRadiance += diffuseColor.rgb * (0.42 + fr * 2.2) * (0.85 + 0.15 * sin(uTime * 1.0 + vWPos.x * 0.3)) * 1.65;`,
+        `float ndv = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);
+         float fr = pow(1.0 - ndv, 2.2);
+         float core = pow(ndv, 3.0) * 0.65;
+         totalEmissiveRadiance += diffuseColor.rgb * (0.28 + core + fr * 3.1) * (0.85 + 0.15 * sin(uTime * 1.1 + vWPos.x * 0.3)) * 1.9;`,
       );
     });
     const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, world.crystals.length));

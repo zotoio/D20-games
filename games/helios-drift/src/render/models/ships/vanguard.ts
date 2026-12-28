@@ -3,7 +3,7 @@ import { octagon } from "../../kit.ts";
 import { AMBER, bell, clutter, jets, leg, PANE, pane, runningLights, sternFrame, stripe, type ShipShell } from "./parts.ts";
 
 /** A wedge with shoulders. Every face is turned a little away from whoever is shooting. */
-export const vanguard: ShipShell = (k, legs, def, glass) => {
+export const vanguard: ShipShell = (k, legs, def, glass, extFrame) => {
   const body = 0x5b6872;
   const plate = 0x46525c;
   k.of("paint").loft([
@@ -26,11 +26,24 @@ export const vanguard: ShipShell = (k, legs, def, glass) => {
   ], PANE, { fore: true, skip: [0, 2] });
   k.of("paint").slab([[-3.1, -1.5], [3.1, -1.5], [3.9, 2.4], [-3.9, 2.4]], 0.36, plate, [0, 2.62, -12.2], [-Math.PI / 2 + 0.12, 0, Math.PI], 0.1);
   k.of("chrome").rod([-2.95, 2.58, -13.65], [2.95, 2.58, -13.65], 0.036, PAINT.steel, 8);
-  k.of("dark");
-  // Even number of heavy armoured window mullions so none stands in the pilot's line of fire.
-  for (let i = 0; i < 4; i++) k.rod([-2.4 + i * 1.6, 0.85, -14.32], [-2.2 + i * 1.467, 1.82, -14.22], 0.075, PAINT.graphite, 8);
-  k.rod([-2.5, 0.88, -14.32], [2.5, 0.88, -14.32], 0.105, PAINT.graphite, 8).rod([-2.3, 1.78, -14.22], [2.3, 1.78, -14.22], 0.105, PAINT.graphite, 8);
-  k.both((s) => k.rod([s * 2.45, 0.88, -14.32], [s * 3.26, 0.94, -13], 0.105, PAINT.graphite, 8).rod([s * 2.25, 1.78, -14.22], [s * 3.05, 1.95, -13], 0.105, PAINT.graphite, 8));
+  const fm = extFrame ?? k;
+  fm.of("dark");
+  // Exterior armoured canopy framing — hidden when seated inside so only the clean interior cockpit mullions frame the vista.
+  for (const s of [-1, 1]) {
+    fm.rod([s * 2.46, 0.88, -14.26], [s * 2.26, 1.8, -14.22], 0.056, PAINT.graphite, 8);
+    fm.rod([s * 1.4, 0.88, -14.26], [s * 1.32, 1.8, -14.22], 0.046, PAINT.graphite, 8);
+    fm.rod([s * 2.46, 0.88, -14.26], [s * 3.26, 0.94, -13], 0.064, PAINT.graphite, 8);
+    fm.rod([s * 2.26, 1.8, -14.22], [s * 3.05, 1.95, -13], 0.064, PAINT.graphite, 8);
+  }
+  fm.rod([-2.48, 0.88, -14.26], [2.48, 0.88, -14.26], 0.064, PAINT.graphite, 8);
+  fm.rod([-2.28, 1.8, -14.22], [2.28, 1.8, -14.22], 0.064, PAINT.graphite, 8);
+  // Stern engineering cowlings, dorsal/ventral stabilizer vanes & recessed thruster collars for strong aft silhouette.
+  k.both((s) => {
+    k.of("dark").box(1.55, 0.36, 1.4, PAINT.graphite, [s * 3.6, 3.25, 12.6], [0, 0, -s * 0.24], 0.08);
+    k.of("chrome").rod([s * 3.4, 2.8, 13.35], [s * 4.5, 2.8, 13.35], 0.045, PAINT.steel, 8);
+    k.of("brass").rod([s * 2.6, 3.1, 13.3], [s * 4.2, 3.1, 13.3], 0.032, PAINT.brass, 8);
+    k.of("lit", 2.4).box(0.55, 0.06, 0.06, AMBER, [s * 3.5, 3.38, 13.34], undefined, 0);
+  });
   // Layered reactive-armour tile courses & chrome fasteners.
   k.both((s) => {
     for (let i = 0; i < 5; i++) {

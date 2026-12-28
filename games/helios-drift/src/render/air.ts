@@ -82,10 +82,10 @@ vec3 airlight(vec3 ro, vec3 rd, float tmax, int steps, out vec3 through) {
     sum += through * s * li * ds * 0.5 * (1.0 + k);
     through *= k;
   }
-  // Subtle Rayleigh Fresnel boost on grazing orbital limbs where rays skim the upper shell.
-  float orbital = smoothstep(uAirH * 2.5, uAirH * 7.0, max(0.0, length(ro) - uR));
-  float limbBoost = 1.0 + orbital * 0.22 * smoothstep(0.95, 0.2, dot(through, vec3(0.333)));
-  return sum * uSunColor * 1.32 * limbBoost;
+  // Luminous Rayleigh Fresnel atmospheric limb glow when viewing planets from orbit!
+  float orbital = smoothstep(uAirH * 2.2, uAirH * 6.5, max(0.0, length(ro) - uR));
+  float limbBoost = 1.0 + orbital * 0.58 * smoothstep(0.96, 0.15, dot(through, vec3(0.333)));
+  return sum * uSunColor * 1.38 * limbBoost;
 }`;
 
 /** The sky itself: a shell around the air, laid over the stars. */

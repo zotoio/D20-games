@@ -227,11 +227,11 @@ export class MaterialLibrary {
     return triplanar(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, envMapIntensity: 1.4, ...params }), `hard-${name}`, {
       pair: this.pair("titanium"),
       tile,
-      bump: 0.92,
+      bump: 0.44,
       color: "diffuseColor.rgb *= 1.32;",
       // Preserve metallic luster even on dark gunmetal/slate housings while keeping matte grime darker.
       metal: "float lum = dot(vColor.rgb, vec3(0.33)); metalnessFactor *= mix(0.68, 0.98, smoothstep(0.04, 0.42, lum));",
-      rough: "roughnessFactor = clamp(roughnessFactor * 0.92 + 0.04, 0.08, 0.92);",
+      rough: "roughnessFactor = clamp(roughnessFactor * 0.88 + 0.06, 0.12, 0.88);",
     });
   }
 
@@ -346,15 +346,15 @@ export class MaterialLibrary {
   /** Fine-grained automotive/marine Nappa cockpit & bolster leather with warm satin sheen. */
   leatherSurface(name: string, tile: number, params: THREE.MeshPhysicalMaterialParameters = {}): THREE.MeshPhysicalMaterial {
     return triplanar(
-      new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.95, metalness: 0.04, sheen: 0.24, sheenRoughness: 0.52, clearcoat: 0.16, clearcoatRoughness: 0.36, envMapIntensity: 0.95, ...params }),
+      new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.95, metalness: 0.02, sheen: 0.28, sheenRoughness: 0.56, clearcoat: 0.12, clearcoatRoughness: 0.42, envMapIntensity: 0.85, ...params }),
       `leather-${name}`,
       {
         pair: this.pair("leather"),
         tile,
-        bump: 0.46,
-        color: "diffuseColor.rgb *= 1.48;",
+        bump: 0.22,
+        color: "diffuseColor.rgb *= 1.42;",
         metal: "metalnessFactor = 0.02;",
-        rough: "roughnessFactor = clamp(triDet.b * 0.92 + 0.06, 0.34, 0.72);",
+        rough: "roughnessFactor = clamp(triDet.b * 0.86 + 0.14, 0.42, 0.78);",
       },
     );
   }

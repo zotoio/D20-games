@@ -79,13 +79,15 @@ export class Flames {
   }
 
   set(power: number): void {
-    this.group.visible = power > 0.01;
-    this.mat.uniforms.uPower!.value = 0.35 + power * 1.05;
+    // Keep a live pressurized ion-fusion throat glow even at idle/station-keeping, ramping to blazing Mach plumes under burn.
+    const p = Math.max(0, power);
+    this.group.visible = true;
+    this.mat.uniforms.uPower!.value = 0.28 + p * 1.18;
     for (const { mesh, core, r } of this.cones) {
-      const w = r * (0.56 + power * 0.22);
-      const l = r * (1.6 + power * 9.2);
+      const w = r * (0.48 + p * 0.28);
+      const l = r * (1.1 + p * 9.8);
       mesh.scale.set(w, w, l);
-      core.scale.set(w * 0.44, w * 0.44, l * 0.62);
+      core.scale.set(w * 0.48, w * 0.48, l * 0.68);
     }
   }
 

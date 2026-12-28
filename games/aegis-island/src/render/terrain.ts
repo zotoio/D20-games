@@ -138,11 +138,17 @@ const TERRAIN_MAP = /* glsl */ `
   }
   alb /= max(tot, 1e-4); det /= max(tot, 1e-4);
 
-  // Close-range micro-detail normal, roughness breakup and micro-AO.
+  // Close-range micro-detail normal, roughness breakup, micro-AO & drifting cloud shadows.
   float mFade = 1.0 - smoothstep(3.0, 48.0, dist);
   vec4 mic = texture2D(tMicro, p * 1.45);
-  diffuseColor.rgb = alb.rgb * mix(0.72, 1.28, big.r) * mix(0.88, 1.12, mid.b) * nm.b * 1.12 * mix(1.0, 0.86 + 0.2 * mic.a, mFade);
-  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.7, 0.99, 0.58), sa.r * big.b * 0.62);
+  float cShadowNoise = texture2D(tNoise, p * 0.0024 + uWind * uTime * 0.0018).r * 0.68
+                     + texture2D(tNoise, p * 0.0068 - uWind * uTime * 0.0026 + 0.31).g * 0.32;
+  float cloudShadow = 1.0 - smoothstep(0.56, 0.82, cShadowNoise) * 0.26 * (1.0 - uNight) * (1.0 - uUnder);
+  diffuseColor.rgb = alb.rgb * mix(0.68, 1.32, big.r) * mix(0.86, 1.14, mid.b) * nm.b * 1.12 * mix(1.0, 0.85 + 0.22 * mic.a, mFade) * cloudShadow;
+  // Richer meadow hue diversity: sunlit olive-gold flats, cool emerald hollows, darker volcanic basalt.
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.68, 1.02, 0.54), sa.r * big.b * 0.68);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.18, 1.05, 0.72), sa.r * smoothstep(0.55, 0.88, big.r) * 0.42);
+  diffuseColor.rgb *= mix(1.0, 0.62, clamp(w[2] + sb.g * 0.7, 0.0, 1.0));
   det.b = clamp(det.b + (mic.b - 0.5) * 0.14 * mFade, 0.05, 1.0);
 
   // Wet sand and seabed.
@@ -219,8 +225,8 @@ export class Terrain {
         .replace(
           "#include <emissivemap_fragment>",
           `float lavaPulse = 0.9 + 0.1 * sin(uTime * 1.4 + vWPos.x * 0.25 + vWPos.z * 0.19);
-           vec3 lavaCol = mix(vec3(0.95, 0.08, 0.008), vec3(1.0, 0.56, 0.14), smoothstep(0.15, 0.92, terLava));
-           totalEmissiveRadiance += lavaCol * terLava * 6.4 * lavaPulse;
+           vec3 lavaCol = mix(vec3(0.75, 0.04, 0.004), vec3(1.0, 0.38, 0.05), smoothstep(0.18, 0.94, terLava));
+           totalEmissiveRadiance += lavaCol * pow(max(0.0, terLava), 1.35) * 2.15 * lavaPulse;
            totalEmissiveRadiance += vec3(1.0, 0.3, 0.16) * terGlow * mix(0.55, 2.4, uNight) * mains();`,
         );
     });
@@ -417,31 +423,31 @@ export function createLavaLake(world: World, lib: MaterialLibrary): THREE.Mesh<T
         float aZ = texture2D(tNoise, lp + vec2(0.0, 0.012) + warp * 0.62 + uTime * vec2(0.0048, -0.0032)).g;
         float b = texture2D(tNoise, lp * 2.85 - warp * 0.85 - uTime * vec2(0.0065, 0.0042)).b;
         float fine = texture2D(tNoise, lp * 7.2 + uTime * 0.004).r;
-        // Cooling crust plates float over molten convection seams.
-        float seam = 1.0 - abs(a * 2.0 - 1.0) * 3.1;
-        float crack2 = 1.0 - abs(b * 2.0 - 1.0) * 3.8;
+        // Cooling dark obsidian-basalt crust plates (~78% coverage) broken by razor-sharp crimson-to-amber molten fissures.
+        float seam = smoothstep(0.76, 0.985, 1.0 - abs(a * 2.0 - 1.0) * 3.2);
+        float crack2 = smoothstep(0.82, 0.992, 1.0 - abs(b * 2.0 - 1.0) * 3.8);
         float rimDist = distance(vWPos.xz, uCaldera.xy) / max(uCaldera.z, 1.0);
-        float rimCool = 1.0 - smoothstep(0.74, 1.0, rimDist) * 0.72;
-        float bubble = pow(smoothstep(0.68, 0.94, fine * b * 1.4), 2.2) * 0.55;
-        float heat = clamp(max(seam, crack2 * 0.68), 0.0, 1.0) * 0.86 + smoothstep(0.64, 0.9, b) * 0.28 + bubble + 0.04;
-        heat *= rimCool * (0.9 + 0.1 * sin(uTime * 0.85 + a * 11.0));
-        lavaHeat = clamp(heat, 0.0, 1.25);
-        // Dark basalt crust gets crisp normal relief so cooling plates catch rim light.
-        float crust = 1.0 - smoothstep(0.28, 0.62, lavaHeat);
-        diffuseColor.rgb = mix(vec3(0.024, 0.015, 0.012), vec3(0.075, 0.068, 0.066) * (0.68 + 0.52 * fine), crust);
-        lavaN = normalize(vec3((a - aX) * 7.2 * crust, 1.0, (a - aZ) * 7.2 * crust));`,
+        float rimCool = 1.0 - smoothstep(0.72, 1.0, rimDist) * 0.78;
+        float bubble = pow(smoothstep(0.84, 0.985, fine * b * 1.38), 3.2) * 0.42;
+        float heat = clamp(max(seam * 1.05, crack2 * 0.76) + bubble, 0.0, 1.15);
+        heat *= rimCool * (0.92 + 0.08 * sin(uTime * 0.95 + a * 12.0));
+        lavaHeat = clamp(heat, 0.0, 1.15);
+        // Dark craggy volcanic obsidian plates with perturbed specular normals between glowing cracks.
+        float crust = 1.0 - smoothstep(0.06, 0.36, lavaHeat);
+        diffuseColor.rgb = mix(vec3(0.015, 0.004, 0.002), vec3(0.016, 0.015, 0.018) * (0.45 + 0.85 * fine), crust);
+        lavaN = normalize(vec3((a - aX) * 18.0 * crust, 1.0, (a - aZ) * 18.0 * crust));`,
       )
-      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(0.3, 0.88, 1.0 - smoothstep(0.26, 0.62, lavaHeat));")
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(0.28, 0.62, 1.0 - smoothstep(0.1, 0.42, lavaHeat));")
       .replace("#include <normal_fragment_maps>", "normal = normalize(mat3(viewMatrix) * lavaN);")
       .replace(
         "#include <emissivemap_fragment>",
         /* glsl */ `
-        vec3 deepRed = vec3(0.55, 0.022, 0.002);
-        vec3 brightOrange = vec3(1.0, 0.34, 0.035);
-        vec3 whiteHot = vec3(1.0, 0.76, 0.28);
-        vec3 magmaCol = mix(deepRed, brightOrange, smoothstep(0.12, 0.62, lavaHeat));
-        magmaCol = mix(magmaCol, whiteHot, smoothstep(0.76, 1.18, lavaHeat));
-        totalEmissiveRadiance += magmaCol * pow(max(0.0, lavaHeat - 0.12), 1.45) * 2.45;`,
+        vec3 deepRed = vec3(0.58, 0.012, 0.001);
+        vec3 brightOrange = vec3(0.98, 0.21, 0.008);
+        vec3 coreGold = vec3(1.0, 0.64, 0.14);
+        vec3 magmaCol = mix(deepRed, brightOrange, smoothstep(0.14, 0.65, lavaHeat));
+        magmaCol = mix(magmaCol, coreGold, smoothstep(0.74, 1.08, lavaHeat));
+        totalEmissiveRadiance += magmaCol * pow(max(0.0, lavaHeat - 0.07), 1.85) * 2.35;`,
       );
   });
   const mesh = new THREE.Mesh(new THREE.CircleGeometry(world.volcano.rim - 4, 72).rotateX(-Math.PI / 2), mat);

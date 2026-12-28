@@ -26,6 +26,24 @@ export function installHooks(app: App): void {
       toggleLineage: () => {
         app.toggleLineage();
       },
+      setCinematicCamera: (
+        cam: {
+          x: number;
+          y: number;
+          z: number;
+          lookX: number;
+          lookY: number;
+          lookZ: number;
+          fov?: number;
+          hideHands?: boolean;
+        } | null,
+      ) => {
+        app.stage.setCinematicCamera(cam);
+      },
+      setHudVisible: (visible: boolean) => {
+        const ui = document.querySelector<HTMLElement>("#ui");
+        if (ui) ui.style.opacity = visible ? "1" : "0";
+      },
       lookAt: (x: number, z: number, pitch = -0.1) => {
         const dx = x - app.sim.player.x;
         const dz = z - app.sim.player.z;

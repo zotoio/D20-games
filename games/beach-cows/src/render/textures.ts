@@ -16,47 +16,52 @@ function hash2d(x: number, y: number, seed: number): number {
   return n - Math.floor(n);
 }
 
-/** Organic spotted cow-hide albedo texture with fine hair-direction strokes for PBR clearcoat sheen. */
+/** Layered long-hair Highland cow coat texture with rich combed strands for PBR clearcoat sheen. */
 export function makeCowCoatTexture(coatColor: number, patchColor: number, seed: number): THREE.CanvasTexture {
   const { canvas, ctx } = makeCanvas(256, 256);
   if (ctx) {
+    // Rich warm base coat with subtle sunlit crown-to-belly shading.
     ctx.fillStyle = hexToCss(coatColor);
     ctx.fillRect(0, 0, 256, 256);
 
-    // Subtle creamy hide tonal variation.
     const grad = ctx.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0, "rgba(255,252,244,0.14)");
-    grad.addColorStop(0.55, "rgba(255,255,255,0)");
-    grad.addColorStop(1, "rgba(85,68,52,0.14)");
+    grad.addColorStop(0, "rgba(255,244,224,0.22)");
+    grad.addColorStop(0.5, "rgba(255,255,255,0)");
+    grad.addColorStop(1, "rgba(38,22,12,0.26)");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 256, 256);
 
-    // Organic rounded Holstein/Guernsey spots.
+    // Subtle organic Highland tonal shading patches (brindle / undercoat depth).
+    ctx.globalAlpha = 0.42;
     ctx.fillStyle = hexToCss(patchColor);
-    for (let i = 0; i < 11; i++) {
+    for (let i = 0; i < 14; i++) {
       const cx = hash2d(i, 1, seed) * 256;
       const cy = hash2d(i, 2, seed) * 256;
-      const rx = 20 + hash2d(i, 3, seed) * 38;
-      const ry = 16 + hash2d(i, 4, seed) * 32;
-      const rot = hash2d(i, 5, seed) * Math.PI;
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(rot);
+      const rx = 24 + hash2d(i, 3, seed) * 44;
+      const ry = 32 + hash2d(i, 4, seed) * 52;
       ctx.beginPath();
-      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy, rx, ry, (hash2d(i, 5, seed) - 0.5) * 0.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
     }
+    ctx.globalAlpha = 1;
 
-    // Fine directional hair-sheen strokes so specular highlights read like brushed fur.
-    ctx.strokeStyle = "rgba(255,255,255,0.06)";
-    ctx.lineWidth = 1;
-    for (let i = 0; i < 180; i++) {
+    // Layered long shaggy Highland hair locks & golden highlight strands.
+    for (let i = 0; i < 520; i++) {
       const x = hash2d(i, 7, seed) * 256;
       const y = hash2d(i, 8, seed) * 256;
+      const len = 18 + hash2d(i, 9, seed) * 26;
+      const drift = (hash2d(i, 10, seed) - 0.5) * 9;
+      const tone = hash2d(i, 11, seed);
+      ctx.strokeStyle =
+        tone > 0.66
+          ? "rgba(255,245,222,0.22)"
+          : tone > 0.3
+            ? hexToCss(patchColor)
+            : "rgba(30,18,10,0.24)";
+      ctx.lineWidth = tone > 0.66 ? 1.4 : 2.2;
       ctx.beginPath();
       ctx.moveTo(x, y);
-      ctx.lineTo(x + 12, y + 3);
+      ctx.quadraticCurveTo(x + drift * 0.6, y + len * 0.5, x + drift, y + len);
       ctx.stroke();
     }
   }

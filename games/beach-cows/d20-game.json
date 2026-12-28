@@ -60,9 +60,25 @@
       "model": "Open Game Studio (zotoio/D20 v1.2.0)",
       "kind": "verbatim",
       "text": "Make it pitch photo gloss and build. Another key mechanic is brushing cows to make them more friendly and therefore much more valuable. And for their lineage"
+    },
+    {
+      "label": "Highland cows",
+      "date": "2026-12-28",
+      "model": "Open Game Studio (zotoio/D20 v1.2.0)",
+      "kind": "verbatim",
+      "text": "Also, all cows must have highland style shape including horns and hair over eyes ready for brushing."
     }
   ],
-  "videos": [],
+  "videos": [
+    {
+      "id": "pitch-trailer",
+      "title": "Pitch Trailer",
+      "duration": "0:36",
+      "caption": "720p30 real-engine capture cut to a 120 BPM sequenced coastal soundtrack: red-barn farmyard intro, real-time cow brushing into gleaming PBR photo-gloss, Gen 2 calf birth & Family Tree, rival shotgun dodge, cattle truck gate escort, and the Golden Bell finale.",
+      "src": "videos/pitch-trailer.mp4",
+      "poster": "artifacts/media/trailer-poster.jpg"
+    }
+  ],
   "screenshots": [
     {
       "src": "artifacts/media/pitch-beach-gloss.png",

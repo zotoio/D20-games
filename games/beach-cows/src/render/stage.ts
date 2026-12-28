@@ -90,13 +90,36 @@ export interface StageSnapshot {
   }[];
 }
 
+interface FringeLock {
+  readonly mesh: THREE.Mesh;
+  readonly baseX: number;
+  readonly baseY: number;
+  readonly baseZ: number;
+  readonly side: number; // -1..+1 across forehead
+  readonly roughTiltZ: number;
+  readonly roughTiltX: number;
+}
+
+interface ShaggyLock {
+  readonly mesh: THREE.Mesh;
+  readonly side: -1 | 1;
+  readonly baseZ: number;
+  readonly roughSplay: number;
+}
+
 interface CowRig {
   readonly root: THREE.Group;
   readonly modelGroup: THREE.Group;
   readonly coatMat: THREE.MeshPhysicalMaterial;
+  readonly fringeMat: THREE.MeshPhysicalMaterial;
   coatTexture: THREE.CanvasTexture | null;
   assignedCowId: string;
   readonly headGroup: THREE.Group;
+  readonly adultHornsGroup: THREE.Group;
+  readonly calfHornsGroup: THREE.Group;
+  readonly fringeGroup: THREE.Group;
+  readonly fringeLocks: FringeLock[];
+  readonly shaggyLocks: ShaggyLock[];
   readonly tailGroup: THREE.Group;
   readonly legFL: THREE.Group;
   readonly legFR: THREE.Group;
@@ -165,6 +188,16 @@ export class Stage {
   private lastYaw = 0;
   private lastPitch = 0;
   private lastElapsed = 0;
+  private cinematicCam: {
+    x: number;
+    y: number;
+    z: number;
+    lookX: number;
+    lookY: number;
+    lookZ: number;
+    fov: number;
+    hideHands: boolean;
+  } | null = null;
 
   private readonly water: THREE.Mesh;
   private readonly waterNormalTex: THREE.CanvasTexture;
@@ -209,12 +242,12 @@ export class Stage {
     this.scene.add(skyDome);
     this.bakeSkyReflections(skyDome);
 
-    // Three-point coastal sunlight: warm low-angle sun + cool sea-sky bounce + subtle warm rim.
-    const hemi = new THREE.HemisphereLight(0xaad6f5, 0xc9a978, 0.72);
+    // Three-point golden-hour coastal sunlight: warm low-angle sun + cool sea-sky bounce + golden rim.
+    const hemi = new THREE.HemisphereLight(0xa6d2f5, 0xd4a46a, 0.76);
     this.scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xffe9c2, 2.15);
-    sun.position.set(28, 22, 16);
+    const sun = new THREE.DirectionalLight(0xffd79b, 2.45);
+    sun.position.set(32, 15, 18);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.camera.near = 4;
@@ -355,9 +388,9 @@ export class Stage {
     this.truckGroup.visible = false;
     this.scene.add(this.truckGroup);
 
-    // Sculpted Golden Bell brass award stand for the ending vignette.
+    // Sculpted Golden Bell brass award stand placed clearly in front of the gate for the ending vignette.
     this.goldenBellGroup = this.buildGoldenBell();
-    this.goldenBellGroup.position.set(RULES.gateX, 0, RULES.gateZ - 1.1);
+    this.goldenBellGroup.position.set(RULES.gateX, 0, RULES.gateZ + 2.4);
     this.goldenBellGroup.visible = false;
     this.scene.add(this.goldenBellGroup);
 
@@ -455,11 +488,26 @@ export class Stage {
     this.foam.scale.z = s.tideRising ? 1.35 + Math.sin(s.elapsed * 2.2) * 0.15 : 0.92;
     this.wetSand.position.z = (Math.min(RULES.tideHighZ, s.tideZ) + RULES.waterOuterZ) * 0.5;
 
-    // First-person camera with natural stride bob.
-    const bob = Math.abs(Math.sin(s.player.hopPhase)) * (s.player.dashTimer > 0 ? 0.075 : 0.036);
-    this.camera.position.set(s.player.x, RULES.eyeHeight + bob, s.player.z);
-    this.camera.rotation.y = s.player.yaw;
-    this.camera.rotation.x = s.player.pitch;
+    // First-person camera with natural stride bob (or optional cinematic dolly/orbit override for QA/trailers).
+    if (this.cinematicCam) {
+      this.camera.position.set(this.cinematicCam.x, this.cinematicCam.y, this.cinematicCam.z);
+      if (this.camera.fov !== this.cinematicCam.fov) {
+        this.camera.fov = this.cinematicCam.fov;
+        this.camera.updateProjectionMatrix();
+      }
+      this.camera.lookAt(this.cinematicCam.lookX, this.cinematicCam.lookY, this.cinematicCam.lookZ);
+      this.handsGroup.visible = !this.cinematicCam.hideHands;
+    } else {
+      if (this.camera.fov !== 68) {
+        this.camera.fov = 68;
+        this.camera.updateProjectionMatrix();
+      }
+      this.handsGroup.visible = true;
+      const bob = Math.abs(Math.sin(s.player.hopPhase)) * (s.player.dashTimer > 0 ? 0.075 : 0.036);
+      this.camera.position.set(s.player.x, RULES.eyeHeight + bob, s.player.z);
+      this.camera.rotation.y = s.player.yaw;
+      this.camera.rotation.x = s.player.pitch;
+    }
 
     // Smooth inertia for first-person hands & wooden cow brush (no harsh blinking!).
     const dYaw = s.player.yaw - this.lastYaw;
@@ -540,14 +588,59 @@ export class Stage {
         rig.coatTexture = makeCowCoatTexture(cow.coatColor, cow.patchColor, seed);
         rig.coatMat.map = rig.coatTexture;
         rig.coatMat.needsUpdate = true;
+        rig.fringeMat.map = rig.coatTexture;
+        rig.fringeMat.needsUpdate = true;
+
+        // Subtle deterministic lineage variation in curved Highland horn span & sweep!
+        const hornWidth = 0.88 + ((seed % 29) / 28) * 0.28 + Math.min(0.12, (cow.generation - 1) * 0.04);
+        const hornLift = 0.9 + (((seed >> 3) % 23) / 22) * 0.24;
+        rig.adultHornsGroup.scale.set(hornWidth, hornLift, 0.95 + ((seed % 11) / 10) * 0.14);
+        rig.calfHornsGroup.scale.set(0.92 + ((seed % 13) / 12) * 0.16, 0.95, 1.0);
       }
 
-      // Dynamic PBR photo-gloss: brushed cows visibly gleam with clearcoat sky reflections!
+      // Dynamic Highland grooming & PBR photo-gloss:
+      // Unbrushed => matte shaggy coat + tousled long fringe hanging over the eyes.
+      // Brushed   => fringe parts & combs neatly off the eyes, shaggy locks sleeken, clearcoat gleams!
       const g = clamp(cow.gloss, 0, 1);
       rig.coatMat.clearcoat = 0.06 + g * 0.94;
-      rig.coatMat.clearcoatRoughness = 0.42 - g * 0.35;
-      rig.coatMat.roughness = 0.84 - g * 0.62;
-      rig.coatMat.envMapIntensity = 0.55 + g * 1.25;
+      rig.coatMat.clearcoatRoughness = 0.44 - g * 0.37;
+      rig.coatMat.roughness = 0.88 - g * 0.68;
+      rig.coatMat.envMapIntensity = 0.52 + g * 1.38;
+
+      rig.fringeMat.clearcoat = 0.08 + g * 0.92;
+      rig.fringeMat.clearcoatRoughness = 0.42 - g * 0.36;
+      rig.fringeMat.roughness = 0.86 - g * 0.66;
+      rig.fringeMat.envMapIntensity = 0.55 + g * 1.35;
+
+      // Toggle full curved Highland horns (adults) vs cute small horn buds (calves).
+      rig.adultHornsGroup.visible = !cow.isCalf;
+      rig.calfHornsGroup.visible = cow.isCalf;
+
+      // Animate Highland eye-fringe grooming as gloss increases (0 = shaggy hair over eyes, 1 = combed & parted!).
+      const swish =
+        cow.brushSparkleTimer > 0
+          ? Math.sin(s.elapsed * 14) * 0.08
+          : Math.sin(s.elapsed * 2.2 + i) * 0.025;
+      rig.fringeGroup.rotation.x = 0.1 - g * 0.34;
+      for (const lock of rig.fringeLocks) {
+        const partOffset = lock.side * g * 0.11;
+        lock.mesh.position.set(
+          lock.baseX + partOffset,
+          lock.baseY + g * 0.055,
+          lock.baseZ - g * 0.025,
+        );
+        // Tousled hanging fringe when unbrushed -> neatly parted silky locks when brushed!
+        lock.mesh.rotation.z = lock.roughTiltZ * (1 - g) - lock.side * g * 0.42 + swish;
+        lock.mesh.rotation.x = lock.roughTiltX * (1 - g) - g * 0.18;
+        lock.mesh.scale.set(1.06 - g * 0.14, 1.0 - g * 0.1, 1.05 - g * 0.16);
+      }
+
+      // Animate shaggy Highland flank coat locks: puffy/tousled when unbrushed -> sleek & neatly combed when brushed!
+      for (const sl of rig.shaggyLocks) {
+        const sway = Math.sin(cow.bobPhase + sl.baseZ * 2.2) * 0.04;
+        sl.mesh.rotation.z = sl.side * (sl.roughSplay * (1 - g * 0.78) + 0.05) + sway;
+        sl.mesh.scale.set(1.08 - g * 0.16, 1.0, 1.04 - g * 0.08);
+      }
 
       const visible = cow.state !== "departed" || cow.z > RULES.farmMinZ - 6;
       rig.root.visible = visible;
@@ -718,6 +811,27 @@ export class Stage {
         rig.blastGroup.scale.setScalar(sc);
       }
     }
+  }
+
+  setCinematicCamera(
+    cam: {
+      x: number;
+      y: number;
+      z: number;
+      lookX: number;
+      lookY: number;
+      lookZ: number;
+      fov?: number;
+      hideHands?: boolean;
+    } | null,
+  ): void {
+    this.cinematicCam = cam
+      ? {
+          ...cam,
+          fov: cam.fov ?? 54,
+          hideHands: cam.hideHands ?? true,
+        }
+      : null;
   }
 
   resize(width: number, height: number): void {
@@ -1054,17 +1168,8 @@ export class Stage {
   private buildFirstPersonHands(): THREE.Group {
     const skinMat = this.track(new THREE.MeshStandardMaterial({ color: 0xe8be96, roughness: 0.72 }));
     const sleeveMat = this.track(new THREE.MeshStandardMaterial({ color: 0x3b6388, roughness: 0.85 }));
-    const walnutMat = this.track(
-      new THREE.MeshPhysicalMaterial({
-        color: 0x6f4324,
-        roughness: 0.24,
-        clearcoat: 0.9,
-        clearcoatRoughness: 0.12,
-        envMapIntensity: 1.3,
-      }),
-    );
-    const bristleMat = this.track(new THREE.MeshStandardMaterial({ color: 0xf0e1be, roughness: 0.92 }));
-    const strapMat = this.track(new THREE.MeshStandardMaterial({ color: 0x2c2017, roughness: 0.65 }));
+    const bristleMat = this.track(new THREE.MeshStandardMaterial({ color: 0xf4e3b8, roughness: 0.88 }));
+    const strapMat = this.track(new THREE.MeshStandardMaterial({ color: 0x6b4122, roughness: 0.6 }));
 
     // Left forearm (carries food).
     const armL = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.065, 0.08, 0.42, 10)), sleeveMat);
@@ -1088,19 +1193,30 @@ export class Stage {
       this.handCarryMats.push(mat);
     }
 
-    // Right hand + lacquered wooden natural-bristle grooming brush!
+    // Right hand + curved oval honey-oak natural-bristle cow grooming brush (unmistakably a brush!).
     const brushGroup = new THREE.Group();
-    const armR = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.065, 0.08, 0.4, 10)), sleeveMat);
+    const oakMat = this.track(
+      new THREE.MeshPhysicalMaterial({
+        color: 0xb5763a,
+        roughness: 0.22,
+        clearcoat: 0.92,
+        clearcoatRoughness: 0.1,
+        envMapIntensity: 1.35,
+      }),
+    );
+    const armR = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.062, 0.078, 0.4, 10)), sleeveMat);
     armR.rotation.x = Math.PI * 0.48;
     armR.position.set(0.04, -0.06, 0.14);
     const handR = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.082, 12, 10)), skinMat);
     handR.position.set(0, -0.01, -0.06);
-    const brushBack = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.15, 0.045, 0.24)), walnutMat);
-    brushBack.position.set(-0.02, 0.03, -0.18);
-    const brushStrap = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.16, 0.018, 0.06)), strapMat);
-    brushStrap.position.set(-0.02, 0.056, -0.18);
-    const brushBristles = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.135, 0.04, 0.22)), bristleMat);
-    brushBristles.position.set(-0.02, -0.01, -0.18);
+    const brushBack = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.095, 0.095, 0.042, 16)), oakMat);
+    brushBack.scale.set(0.88, 1.0, 1.38);
+    brushBack.position.set(-0.02, 0.025, -0.17);
+    const brushStrap = new THREE.Mesh(this.track(new THREE.TorusGeometry(0.075, 0.012, 8, 16, Math.PI)), strapMat);
+    brushStrap.position.set(-0.02, 0.042, -0.17);
+    const brushBristles = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.088, 0.092, 0.055, 16)), bristleMat);
+    brushBristles.scale.set(0.86, 1.0, 1.34);
+    brushBristles.position.set(-0.02, -0.022, -0.17);
     brushGroup.add(armR, handR, brushBack, brushStrap, brushBristles);
     brushGroup.position.set(0.34, -0.27, -0.56);
     this.handsGroup.add(brushGroup);
@@ -1115,123 +1231,233 @@ export class Stage {
     const coatMat = this.track(
       new THREE.MeshPhysicalMaterial({
         color: 0xffffff,
-        roughness: 0.72,
+        roughness: 0.84,
         metalness: 0.02,
-        clearcoat: 0.2,
-        clearcoatRoughness: 0.34,
-        envMapIntensity: 0.85,
+        clearcoat: 0.12,
+        clearcoatRoughness: 0.38,
+        envMapIntensity: 0.75,
+      }),
+    );
+    const fringeMat = this.track(
+      new THREE.MeshPhysicalMaterial({
+        color: 0xf7efe4,
+        roughness: 0.82,
+        metalness: 0.02,
+        clearcoat: 0.14,
+        clearcoatRoughness: 0.36,
+        envMapIntensity: 0.8,
       }),
     );
     const snoutMat = this.track(
-      new THREE.MeshPhysicalMaterial({ color: 0xebb6b2, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.25 }),
+      new THREE.MeshPhysicalMaterial({ color: 0x3b2c26, roughness: 0.34, clearcoat: 0.55, clearcoatRoughness: 0.18 }),
     );
-    const hornMat = this.track(new THREE.MeshStandardMaterial({ color: 0xe6d7b2, roughness: 0.45 }));
-    const hoofMat = this.track(new THREE.MeshStandardMaterial({ color: 0x2b2724, roughness: 0.6 }));
+    const hornMat = this.track(
+      new THREE.MeshPhysicalMaterial({ color: 0xeadbc0, roughness: 0.32, clearcoat: 0.42, clearcoatRoughness: 0.24 }),
+    );
+    const hornTipMat = this.track(new THREE.MeshStandardMaterial({ color: 0x2c2420, roughness: 0.35 }));
+    const hoofMat = this.track(new THREE.MeshStandardMaterial({ color: 0x28221e, roughness: 0.58 }));
     const eyeMat = this.track(
-      new THREE.MeshPhysicalMaterial({ color: 0x161414, roughness: 0.08, clearcoat: 1.0, clearcoatRoughness: 0.05 }),
+      new THREE.MeshPhysicalMaterial({ color: 0x141212, roughness: 0.06, clearcoat: 1.0, clearcoatRoughness: 0.04 }),
     );
     const bellMat = this.track(new THREE.MeshStandardMaterial({ color: 0xe8b941, metalness: 0.88, roughness: 0.24 }));
     const collarMat = this.track(new THREE.MeshStandardMaterial({ color: 0x7c3424, roughness: 0.75 }));
 
-    // Seamless rounded capsule barrel torso — zero UV seam so brushed clearcoat highlights glide smoothly!
-    const torso = new THREE.Mesh(this.track(new THREE.CapsuleGeometry(0.62, 1.36, 12, 24)), coatMat);
+    // Stocky, broad Highland capsule torso — zero UV seam so brushed clearcoat glides across the coat!
+    const torso = new THREE.Mesh(this.track(new THREE.CapsuleGeometry(0.64, 1.32, 12, 24)), coatMat);
     torso.rotation.x = Math.PI * 0.5;
-    torso.scale.set(0.98, 1.0, 1.08);
-    torso.position.set(0, 1.06, 0);
+    torso.scale.set(1.06, 1.02, 1.08);
+    torso.position.set(0, 1.04, 0);
     torso.castShadow = true;
     torso.receiveShadow = true;
 
-    const udder = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.24, 10, 8)), snoutMat);
-    udder.position.set(0, 0.54, -0.45);
+    // Layered Highland shoulder/chest ruff & haunch shaggy mantle (clean readable silhouette).
+    const chestRuff = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.56, 14, 10)), coatMat);
+    chestRuff.scale.set(1.05, 1.12, 0.82);
+    chestRuff.position.set(0, 0.96, 0.74);
+    chestRuff.castShadow = true;
 
-    // Leather neck collar & brass farm bell.
-    const collar = new THREE.Mesh(this.track(new THREE.TorusGeometry(0.42, 0.055, 8, 16)), collarMat);
-    collar.position.set(0, 1.24, 0.92);
-    collar.rotation.x = 0.4;
+    const shaggyLocks: ShaggyLock[] = [];
+    const flankLockGeo = this.track(new THREE.ConeGeometry(0.24, 0.72, 7));
+    // Invert cone so base sits smoothly on the upper flank and tapered shaggy tip hangs downward!
+    flankLockGeo.rotateX(Math.PI);
+    const flankZPositions = [-0.72, -0.36, 0.0, 0.36, 0.68];
+    for (const side of [-1, 1] as const) {
+      for (let k = 0; k < flankZPositions.length; k++) {
+        const z = flankZPositions[k]!;
+        const mesh = new THREE.Mesh(flankLockGeo, coatMat);
+        mesh.position.set(side * 0.6, 0.82 - (k % 2) * 0.05, z);
+        mesh.scale.set(0.76, 0.95 + (k % 2) * 0.14, 1.15);
+        mesh.castShadow = true;
+        modelGroup.add(mesh);
+        shaggyLocks.push({
+          mesh,
+          side,
+          baseZ: z,
+          roughSplay: 0.16 + (k % 3) * 0.05,
+        });
+      }
+    }
+
+    // Leather neck collar & brass farm bell tucked beneath the chest ruff.
+    const collar = new THREE.Mesh(this.track(new THREE.TorusGeometry(0.45, 0.055, 8, 16)), collarMat);
+    collar.position.set(0, 1.2, 0.88);
+    collar.rotation.x = 0.42;
     const cowBell = new THREE.Mesh(this.track(new THREE.ConeGeometry(0.11, 0.2, 8)), bellMat);
-    cowBell.position.set(0, 0.85, 1.06);
+    cowBell.position.set(0, 0.78, 1.06);
 
-    // Articulated neck + sculpted head + snout + ears + horns + glossy eyes.
+    // Articulated Highland head: broad shaggy skull, glossy eyes, fluffy ears, curved Highland horns & eye-covering fringe!
     const headGroup = new THREE.Group();
-    headGroup.position.set(0, 1.32, 0.92);
+    headGroup.position.set(0, 1.3, 0.88);
 
-    const neck = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.32, 0.44, 0.52, 12)), coatMat);
+    const neck = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.36, 0.48, 0.54, 12)), coatMat);
     neck.rotation.x = 0.55;
     neck.position.set(0, 0.02, 0.14);
     neck.castShadow = true;
 
-    const head = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.38, 14, 12)), coatMat);
-    head.scale.set(0.92, 0.92, 1.18);
+    const head = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.41, 14, 12)), coatMat);
+    head.scale.set(1.02, 0.96, 1.14);
     head.position.set(0, 0.12, 0.46);
     head.castShadow = true;
 
-    const muzzle = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.28, 12, 10)), snoutMat);
-    muzzle.scale.set(1.08, 0.78, 0.88);
-    muzzle.position.set(0, 0.0, 0.82);
+    // Warm velvety Highland muzzle + nostrils.
+    const muzzle = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.27, 12, 10)), snoutMat);
+    muzzle.scale.set(1.12, 0.76, 0.86);
+    muzzle.position.set(0, -0.02, 0.84);
 
-    const earGeo = this.track(new THREE.SphereGeometry(0.16, 10, 8));
+    // Fluffy low-set Highland ears peeking beneath the sweeping horns.
+    const earGeo = this.track(new THREE.SphereGeometry(0.17, 10, 8));
     const earL = new THREE.Mesh(earGeo, coatMat);
-    earL.scale.set(1.5, 0.45, 0.75);
-    earL.position.set(-0.42, 0.24, 0.34);
-    earL.rotation.z = 0.28;
+    earL.scale.set(1.55, 0.56, 0.82);
+    earL.position.set(-0.46, 0.16, 0.34);
+    earL.rotation.z = 0.22;
     const earR = new THREE.Mesh(earGeo, coatMat);
-    earR.scale.set(1.5, 0.45, 0.75);
-    earR.position.set(0.42, 0.24, 0.34);
-    earR.rotation.z = -0.28;
+    earR.scale.set(1.55, 0.56, 0.82);
+    earR.position.set(0.46, 0.16, 0.34);
+    earR.rotation.z = -0.22;
 
-    const hornGeo = this.track(new THREE.ConeGeometry(0.065, 0.34, 8));
-    const hornL = new THREE.Mesh(hornGeo, hornMat);
-    hornL.position.set(-0.24, 0.46, 0.34);
-    hornL.rotation.z = 0.52;
-    hornL.rotation.x = 0.2;
-    const hornR = new THREE.Mesh(hornGeo, hornMat);
-    hornR.position.set(0.24, 0.46, 0.34);
-    hornR.rotation.z = -0.52;
-    hornR.rotation.x = 0.2;
-
-    const eyeGeo = this.track(new THREE.SphereGeometry(0.055, 8, 8));
+    // Warm glossy dark eyes (partially veiled by the shaggy fringe until brushed!).
+    const eyeGeo = this.track(new THREE.SphereGeometry(0.062, 10, 8));
     const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
-    eyeL.position.set(-0.25, 0.18, 0.72);
+    eyeL.position.set(-0.24, 0.16, 0.76);
     const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
-    eyeR.position.set(0.25, 0.18, 0.72);
+    eyeR.position.set(0.24, 0.16, 0.76);
 
-    headGroup.add(neck, head, muzzle, earL, earR, hornL, hornR, eyeL, eyeR);
+    // Iconic wide sweeping curved Highland horns (adults)!
+    const adultHornsGroup = new THREE.Group();
+    adultHornsGroup.position.set(0, 0.36, 0.34);
+    for (const side of [-1, 1] as const) {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 0.22, 0.0, 0.0),
+        new THREE.Vector3(side * 0.54, -0.06, 0.1),
+        new THREE.Vector3(side * 0.82, 0.08, 0.26),
+        new THREE.Vector3(side * 0.96, 0.34, 0.42),
+      ]);
+      const hornTube = new THREE.Mesh(this.track(new THREE.TubeGeometry(curve, 14, 0.056, 8, false)), hornMat);
+      hornTube.castShadow = true;
+      const tip = new THREE.Mesh(this.track(new THREE.ConeGeometry(0.054, 0.22, 8)), hornTipMat);
+      tip.position.set(side * 1.0, 0.43, 0.47);
+      tip.rotation.z = -side * 0.42;
+      tip.rotation.x = 0.38;
+      adultHornsGroup.add(hornTube, tip);
+    }
 
-    // Articulated swishing tail.
+    // Adorable small curved Highland horn buds for calves!
+    const calfHornsGroup = new THREE.Group();
+    calfHornsGroup.position.set(0, 0.35, 0.36);
+    for (const side of [-1, 1] as const) {
+      const budCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 0.2, 0.0, 0.0),
+        new THREE.Vector3(side * 0.34, 0.02, 0.06),
+        new THREE.Vector3(side * 0.42, 0.14, 0.13),
+      ]);
+      const bud = new THREE.Mesh(this.track(new THREE.TubeGeometry(budCurve, 8, 0.044, 7, false)), hornMat);
+      const budTip = new THREE.Mesh(this.track(new THREE.ConeGeometry(0.042, 0.1, 7)), hornTipMat);
+      budTip.position.set(side * 0.44, 0.18, 0.15);
+      budTip.rotation.z = -side * 0.5;
+      calfHornsGroup.add(bud, budTip);
+    }
+    calfHornsGroup.visible = false;
+
+    // Long shaggy Highland hair / forelock fringe hanging over the eyes — ready for brushing!
+    const fringeGroup = new THREE.Group();
+    fringeGroup.position.set(0, 0.38, 0.62);
+    // Fluffy Highland crown tuft on top of the head.
+    const crownTuft = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.28, 12, 10)), fringeMat);
+    crownTuft.scale.set(1.25, 0.72, 1.05);
+    crownTuft.position.set(0, 0.08, -0.06);
+    fringeGroup.add(crownTuft);
+
+    const fringeLocks: FringeLock[] = [];
+    const lockGeo = this.track(new THREE.ConeGeometry(0.095, 0.44, 7));
+    // Pivot at the top of the lock so rotation swings cleanly from the brow!
+    lockGeo.rotateX(Math.PI);
+    lockGeo.translate(0, -0.2, 0);
+    const lockSpecs: readonly [number, number, number, number, number][] = [
+      [-0.28, -0.02, 0.11, 0.2, 0.16],
+      [-0.18, 0.01, 0.16, 0.12, 0.2],
+      [-0.08, 0.02, 0.19, -0.08, 0.22],
+      [0.0, 0.03, 0.2, 0.06, 0.24],
+      [0.08, 0.02, 0.19, 0.1, 0.22],
+      [0.18, 0.01, 0.16, -0.14, 0.2],
+      [0.28, -0.02, 0.11, -0.22, 0.16],
+    ];
+    for (const [bx, by, bz, rtz, rtx] of lockSpecs) {
+      const lockMesh = new THREE.Mesh(lockGeo, fringeMat);
+      lockMesh.position.set(bx, by, bz);
+      lockMesh.castShadow = true;
+      fringeGroup.add(lockMesh);
+      fringeLocks.push({
+        mesh: lockMesh,
+        baseX: bx,
+        baseY: by,
+        baseZ: bz,
+        side: Math.sign(bx),
+        roughTiltZ: rtz,
+        roughTiltX: rtx,
+      });
+    }
+
+    headGroup.add(neck, head, muzzle, earL, earR, eyeL, eyeR, adultHornsGroup, calfHornsGroup, fringeGroup);
+
+    // Articulated swishing shaggy Highland tail.
     const tailGroup = new THREE.Group();
-    tailGroup.position.set(0, 1.24, -1.24);
-    const tailShaft = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.04, 0.03, 0.68, 8)), coatMat);
+    tailGroup.position.set(0, 1.22, -1.24);
+    const tailShaft = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.055, 0.04, 0.68, 8)), coatMat);
     tailShaft.position.set(0, -0.34, -0.05);
-    const tailTuft = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.095, 8, 8)), hoofMat);
-    tailTuft.position.set(0, -0.7, -0.06);
+    const tailTuft = new THREE.Mesh(this.track(new THREE.ConeGeometry(0.12, 0.34, 8)), fringeMat);
+    tailTuft.rotation.x = Math.PI;
+    tailTuft.position.set(0, -0.74, -0.06);
     tailGroup.add(tailShaft, tailTuft);
 
-    // Four articulated legs with dark hooves.
+    // Four stocky articulated Highland legs with furry shaggy fetlock cuffs above dark hooves.
     const makeLeg = (lx: number, lz: number): THREE.Group => {
       const lg = new THREE.Group();
       lg.position.set(lx, 0.72, lz);
-      const upper = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.14, 0.11, 0.56, 10)), coatMat);
-      upper.position.y = -0.26;
+      const upper = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.17, 0.145, 0.54, 10)), coatMat);
+      upper.position.y = -0.25;
       upper.castShadow = true;
-      const hoof = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.11, 0.125, 0.18, 10)), hoofMat);
-      hoof.position.y = -0.62;
-      lg.add(upper, hoof);
+      const fetlock = new THREE.Mesh(this.track(new THREE.ConeGeometry(0.16, 0.24, 8)), coatMat);
+      fetlock.rotation.x = Math.PI;
+      fetlock.position.y = -0.48;
+      const hoof = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.115, 0.13, 0.16, 10)), hoofMat);
+      hoof.position.y = -0.63;
+      lg.add(upper, fetlock, hoof);
       return lg;
     };
-    const legFL = makeLeg(-0.36, 0.68);
-    const legFR = makeLeg(0.36, 0.68);
-    const legBL = makeLeg(-0.36, -0.68);
-    const legBR = makeLeg(0.36, -0.68);
+    const legFL = makeLeg(-0.38, 0.66);
+    const legFR = makeLeg(0.38, 0.66);
+    const legBL = makeLeg(-0.38, -0.66);
+    const legBR = makeLeg(0.38, -0.66);
 
-    modelGroup.add(torso, udder, collar, cowBell, headGroup, tailGroup, legFL, legFR, legBL, legBR);
+    modelGroup.add(torso, chestRuff, collar, cowBell, headGroup, tailGroup, legFL, legFR, legBL, legBR);
 
-    // Gentle warm golden sheen motes when brushed.
+    // Gentle warm golden sheen motes when brushed (clearly visible shimmering sparkles!).
     const sheenMotes: THREE.Mesh[] = [];
-    const moteGeo = this.track(new THREE.OctahedronGeometry(0.075, 0));
+    const moteGeo = this.track(new THREE.OctahedronGeometry(0.125, 0));
     const moteMat = this.track(
-      new THREE.MeshBasicMaterial({ color: 0xffe48f, transparent: true, opacity: 0.85 }),
+      new THREE.MeshBasicMaterial({ color: 0xffe074, transparent: true, opacity: 0.92 }),
     );
-    for (let m = 0; m < 6; m++) {
+    for (let m = 0; m < 8; m++) {
       const mote = new THREE.Mesh(moteGeo, moteMat);
       mote.visible = false;
       root.add(mote);
@@ -1240,7 +1466,7 @@ export class Stage {
 
     // Billboard nameplate + hunger bar above the cow.
     const barGroup = new THREE.Group();
-    barGroup.position.set(0, 2.32, 0);
+    barGroup.position.set(0, 2.38, 0);
     const barBg = new THREE.Mesh(
       this.track(new THREE.PlaneGeometry(1.76, 0.22)),
       this.track(new THREE.MeshBasicMaterial({ color: 0x162228, transparent: true, opacity: 0.82 })),
@@ -1277,9 +1503,15 @@ export class Stage {
       root,
       modelGroup,
       coatMat,
+      fringeMat,
       coatTexture: null,
       assignedCowId: "",
       headGroup,
+      adultHornsGroup,
+      calfHornsGroup,
+      fringeGroup,
+      fringeLocks,
+      shaggyLocks,
       tailGroup,
       legFL,
       legFR,

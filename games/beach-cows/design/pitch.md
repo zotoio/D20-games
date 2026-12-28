@@ -4,7 +4,9 @@
 **Platform:** Instant-play desktop browser (WebGL2 · Three.js · Tone.js · zero installs)  
 **Build Status:** Playable Pitch Photo-Gloss Build (deterministic 60 Hz simulation, 40-seed verified balance, browser QA passing)
 
-![Beach Cows — Photo-Gloss Coastal Gameplay](../artifacts/media/pitch-beach-gloss.png)
+[![Beach Cows — Official Pitch Trailer (0:36, Real-Engine Capture + 120 BPM Sequenced Score)](../artifacts/media/trailer-poster.jpg)](../videos/pitch-trailer.mp4)
+
+> **Pitch Trailer (`0:36`, 720p30 H.264/AAC):** [`videos/pitch-trailer.mp4`](../videos/pitch-trailer.mp4) — captured frame-by-frame from the live production build and cut on bar boundaries to a 120 BPM sequenced coastal soundtrack (`scripts/pitch-music.mjs`, `scripts/pitch-video.mjs`).
 
 ---
 
@@ -30,7 +32,7 @@ You and the neighboring farmers bring your herds to the annual **Seaside Fair** 
 
 | Pillar | Implementation in This Build |
 | --- | --- |
-| **Dynamic Clearcoat Cow Coats** | Seamless sculpted cow/calf rigs with organic procedural Holstein/Guernsey hide textures on `MeshPhysicalMaterial`. Brushing directly drives `clearcoat (0.06 → 1.0)`, `clearcoatRoughness (0.42 → 0.07)`, and `roughness (0.84 → 0.22)` so groomed cows visibly gleam with sky reflections and warm golden motes. |
+| **Highland Cows & Dynamic Clearcoat** | Every cow and calf has an unmistakable Scottish Highland silhouette—layered shaggy coat locks, wide sweeping curved Highland horns (smaller horn buds on calves, with lineage variation), and long hair hanging over the eyes. Brushing visibly combs & parts the eye fringe, sleekens the shaggy coat, and drives `MeshPhysicalMaterial` `clearcoat (0.06 → 1.0)` and `roughness (0.88 → 0.20)` with warm golden grooming sparkles. |
 | **Golden-Hour Coastal Lighting & PMREM** | `ACESFilmicToneMapping`, soft `PCFSoftShadowMap` shadows, three-point warm sun + sea-bounce lighting, procedural golden-hour sky dome, and one-shot startup `CubeCamera` + `PMREMGenerator` environment reflections. |
 | **Reflective Ocean & Wet Shoreline** | Scrolling procedural wave normal map on high-clearcoat cerulean water meeting a damp, glossy wet-sand strip (`roughness: 0.16`, `clearcoat: 0.72`) and warm matte rippled dry sand. |
 | **Detailed Farm-to-Beach World** | Clapboard red barn with gabled roof & cupola, post-and-rail cedar fences, golden straw bales, Seaside Fair carved timber archway, classic glossy blue-and-cream cattle truck, banking seagulls, sculpted rivals, and a first-person spring-damped wooden grooming brush. |

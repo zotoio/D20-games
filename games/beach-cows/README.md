@@ -2,9 +2,9 @@
 
 A playful **first-person** 3D coastal arcade game built in Three.js and Tone.js. Take your herd from the sunlit red-barn farmyard down to the annual **Seaside Fair** for the **Golden Bell**: feed your cows tide-washed seaweed, hay, and grass; **brush their coats** until they visibly gleam with photo-gloss sky reflections; build a **multi-generation cow family tree**; dodge rival farmers' telegraphed shotguns; and lead your herd through the north gate before high tide.
 
-![Beach Cows — Photo-Gloss Coastal Gameplay](artifacts/media/pitch-beach-gloss.png)
+[![Beach Cows — Pitch Trailer (0:36, Real-Engine Capture + 120 BPM Sequenced Score)](artifacts/media/trailer-poster.jpg)](videos/pitch-trailer.mp4)
 
-> See [design/pitch.md](design/pitch.md) for the full stakeholder pitch brief and live screenshots.
+> **Watch the 36-second Pitch Trailer:** [`videos/pitch-trailer.mp4`](videos/pitch-trailer.mp4) · Read the full stakeholder pitch brief in [design/pitch.md](design/pitch.md).
 
 ## Prompts
 
@@ -25,10 +25,13 @@ Built from Andrew's prompts (verbatim):
 > "So the mockup was pretty much like an overhead isometric view. Let's change it to be first person."
 >
 > "Make it pitch photo gloss and build. Another key mechanic is brushing cows to make them more friendly and therefore much more valuable. And for their lineage"
+>
+> "Also, all cows must have highland style shape including horns and hair over eyes ready for brushing."
 
 ## What's New in This Build
 
-- **Cow Brushing (`F` / Left-Click):** Sweep your lacquered wooden grooming brush across nearby cows to boost **Friendship (`0–100%`)**, visibly polish their PBR **Coat Gloss** (`MeshPhysicalMaterial` `clearcoat` + sky reflections + gentle golden sheen motes), and multiply their **Fair Gold Value (`$`)** and feed score bonuses.
+- **Highland Cows (Adults & Calves):** Every cow and calf has an unmistakable Scottish Highland silhouette—shaggy layered coat locks, wide curved sweeping Highland horns on adults (smaller curved horn buds on calves, with subtle lineage variation), and long fringe/hair hanging over the eyes ready for brushing.
+- **Cow Brushing (`F` / Left-Click):** Sweep your oval honey-oak grooming brush across nearby cows to visibly part and comb their eye fringe, sleeken their shaggy Highland coat, polish their PBR **Coat Gloss** (`MeshPhysicalMaterial` `clearcoat` + sky reflections + warm golden sparkles), boost **Friendship (`0–100%`)**, and multiply **Fair Gold Value (`$`)**.
 - **Multi-Generation Family Lineage (`L`):** Two friendly, well-fed cows welcome a **Gen N+1 calf** (up to 5 active cows) that inherits blended coat/patch markings, a pedigree trait (*Silky Coat*, *Warm Heart*, *Bold Chaser*, *Seaweed Gourmet*, or *Golden Pedigree*), starting friendship, gloss, and higher Fair Value. Bloodlines persist across rounds through strict Zod storage and can be inspected (or reset) in the **Family Tree (`L`)** overlay.
 - **Pitch-Ready Photo-Gloss PBR Visuals:** `ACESFilmicToneMapping`, soft shadows, procedural golden-hour sky dome with baked `PMREM` reflections, reflective animated cerulean ocean water, glossy wet shoreline sand, seamless sculpted cows and calves, clapboard red barn, post-and-rail fences, Seaside Fair carved timber archway, glossy blue-and-cream cattle truck, sculpted seagulls, detailed rival farmers with calm non-strobing shotgun cones, and a polished glassmorphic HUD.
 
@@ -52,6 +55,7 @@ pnpm --filter beach-cows build && pnpm --filter beach-cows start  # preview on h
 | `test` | Runs architecture, safety, brushing/lineage simulation, and `@demos/audio` unit tests |
 | `bots` | Runs the D20 40-seed 3-bot balance gate (`idle`, `careful`, `greedy`) headlessly |
 | `qa` | Plays the production build in headless Playwright Chromium, verifies zero GPU leaks, and captures pitch screenshots |
+| `film` | Captures the 36-second 720p30 real-engine pitch trailer (`videos/pitch-trailer.mp4`) cut to the 120 BPM sequenced score |
 | `build` | Typechecks and builds both the showcase (`dist/index.html`) and game (`dist/play/index.html`) |
 
 ## Controls

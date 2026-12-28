@@ -14,6 +14,7 @@ import { download, el } from "../ui/dom.ts";
 import { Film } from "../ui/film.ts";
 import { Hud } from "../ui/hud/index.ts";
 import { PAGES, type Host, type PageId, type Screen } from "../ui/screens/index.ts";
+import { TouchControls } from "../ui/touch.ts";
 import { Hearing } from "../view/hearing.ts";
 import { View } from "../view/index.ts";
 import { Stage } from "../view/stage.ts";
@@ -36,6 +37,7 @@ export class App implements Host {
   readonly stage: Stage;
   readonly input: Input;
   readonly audio = new Audio();
+  readonly touch: TouchControls;
   game: Game | null = null;
   view: View | null = null;
   hud: Hud | null = null;
@@ -66,6 +68,17 @@ export class App implements Host {
     void preloadHeliosGlbs();
     this.stage = new Stage(canvas, this.settings);
     this.input = new Input(canvas);
+    this.touch = new TouchControls({
+      enableTouch: () => this.input.enableTouch(),
+      setTouchStick: (x, y) => this.input.setTouchStick(x, y),
+      addTouchLook: (dx, dy) => this.input.addTouchLook(dx, dy),
+      setTouchFire: (on) => this.input.setTouchFire(on),
+      setTouchAction: (a, on) => this.input.setTouchAction(a, on),
+      tapTouchAction: (a) => this.input.tapTouchAction(a),
+      onMenuAction: (a) => this.menuAction(a),
+      onAudio: () => this.audio.start(),
+    });
+    this.ui.append(this.touch.root);
     const query = new URLSearchParams(location.search);
     const asked = Number(query.get("seed") ?? Number.NaN);
     this.suggested = Number.isInteger(asked) && asked >= 0 && asked <= 99999 ? asked : 1 + Math.floor(Math.random() * 99998);
@@ -90,6 +103,7 @@ export class App implements Host {
       if (this.playing && !this.page) this.input.engage();
     });
     window.addEventListener("pointerdown", () => this.audio.start());
+    window.addEventListener("touchstart", () => this.audio.start(), { passive: true });
     window.addEventListener("keydown", () => this.audio.start());
     window.addEventListener("pointermove", (e) => {
       this.mouse.x = 1 - (2 * e.clientX) / window.innerWidth;
@@ -141,8 +155,18 @@ export class App implements Host {
     return false;
   }
 
+  private menuAction(a: "pause" | "nav" | "cargo" | "camera"): void {
+    if (!this.playing || this.lost || this.page) return;
+    if (a === "camera") {
+      this.view!.rig.chase = !this.view!.rig.chase;
+      return;
+    }
+    this.open(a);
+  }
+
   open(id: PageId): void {
     this.close();
+    this.touch.release();
     this.input.disengage();
     this.pageId = id;
     this.page = PAGES[id](this);
@@ -383,6 +407,8 @@ export class App implements Host {
     } else if (this.pageId === "wreck") fade = 1;
     if (!covered) view.frame(dt, alpha, fade);
     this.hearing!.update(dt, held);
+    this.hud!.root.classList.toggle("touch-on", this.touch.active);
     this.hud!.update(held ? 0 : dt, this.settings.hints);
+    this.touch.update(game, this.playing && !this.page && !this.lost && !this.film);
   }
 }

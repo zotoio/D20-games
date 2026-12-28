@@ -1,20 +1,25 @@
+import { mapTouchLook, probeTouchEnvironment } from "@demos/core";
 import { ACTIONS, KEYS, type Action } from "../content/keys.ts";
 import type { Controls } from "../game/controls.ts";
 
 const CODES = new Map<string, Action>(ACTIONS.flatMap((a) => KEYS[a].codes.map((c): [string, Action] => [c, a])));
 /** Radians for one pixel of mouse travel at normal speed. */
 const RADIANS = 0.0021;
+/** Milliseconds after a touch event during which synthesized mouse events are ignored. */
+const TOUCH_MOUSE_GUARD_MS = 650;
 
 const typing = (t: EventTarget | null): boolean => (t instanceof HTMLInputElement && !["range", "checkbox", "radio"].includes(t.type)) || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement;
 
 /**
- * Turns real keys and a real mouse into `Controls`. Pointer lock is preferred. Where a browser refuses it, as some do
- * for embedded pages, looking works by moving the mouse over the view, and holding it near an edge keeps turning.
+ * Turns real keys, mouse, and touch into `Controls`. Pointer lock is preferred on desktop; on touch devices
+ * or embedded pages, steering and looking work smoothly without pointer lock.
  */
 export class Input {
-  /** True while the game, not a menu, owns the mouse. */
+  /** True while the game, not a menu, owns the mouse or touch pads. */
   engaged = false;
   locked = false;
+  /** True on coarse-pointer / touchscreen devices where pointer lock is bypassed. */
+  touchMode = probeTouchEnvironment();
   /** Asks a menu first. It returns true when it used the key. */
   onKey: (a: Action, e: KeyboardEvent) => boolean = () => false;
   onLockLost: () => void = () => undefined;
@@ -26,6 +31,7 @@ export class Input {
   private lastY = 0;
   private edgeX = 0;
   private edgeY = 0;
+  private lastTouchAt = -TOUCH_MOUSE_GUARD_MS;
   /** Set when the game itself lets go of the mouse, so the late event is not taken for the player pressing Escape. */
   private letting = false;
 
@@ -38,14 +44,15 @@ export class Input {
       if (a) this.controls?.lift(a);
     }, o);
     window.addEventListener("blur", () => this.controls?.release(), o);
+    window.addEventListener("touchstart", () => this.enableTouch(), { ...o, passive: true });
     canvas.addEventListener("mousedown", (e) => {
-      if (!this.engaged || !this.controls) return;
-      if (!this.locked) this.lock();
+      if (!this.engaged || !this.controls || this.ignoringMouse()) return;
+      if (!this.locked && !this.touchMode) this.lock();
       if (e.button === 0) this.controls.fire = true;
       if (e.button === 2) this.controls.alt = true;
     }, o);
     window.addEventListener("mouseup", (e) => {
-      if (!this.controls) return;
+      if (!this.controls || this.ignoringMouse()) return;
       if (e.button === 0) this.controls.fire = false;
       if (e.button === 2) this.controls.alt = false;
     }, o);
@@ -63,10 +70,57 @@ export class Input {
       if (!was || this.locked) return;
       const own = this.letting;
       this.letting = false;
-      if (!this.engaged) return;
+      if (!this.engaged || this.touchMode) return;
       if (own) this.lock();
       else this.onLockLost();
     }, o);
+  }
+
+  private ignoringMouse(): boolean {
+    return this.touchMode && performance.now() - this.lastTouchAt < TOUCH_MOUSE_GUARD_MS;
+  }
+
+  /** Switches into touch mode and bypasses pointer lock cleanly. */
+  enableTouch(): void {
+    this.touchMode = true;
+    this.lastTouchAt = performance.now();
+    this.lastX = null;
+    this.edgeX = this.edgeY = 0;
+    if (this.locked && typeof document !== "undefined") this.unlock();
+  }
+
+  setTouchStick(x: number, y: number): void {
+    this.enableTouch();
+    this.controls?.setStick(x, y);
+  }
+
+  addTouchLook(dx: number, dy: number, scale = 1.65): void {
+    this.enableTouch();
+    if (!this.engaged || !this.controls) return;
+    const d = mapTouchLook(dx, dy, scale);
+    const k = RADIANS * this.sensitivity;
+    this.controls.lookX += d.x * k;
+    this.controls.lookY += d.y * k;
+  }
+
+  setTouchFire(on: boolean): void {
+    this.enableTouch();
+    if (!this.controls) return;
+    this.controls.fire = on && this.engaged;
+  }
+
+  setTouchAction(a: Action, on: boolean): void {
+    this.enableTouch();
+    if (!this.controls) return;
+    if (on && this.engaged) this.controls.press(a);
+    else this.controls.lift(a);
+  }
+
+  tapTouchAction(a: Action): void {
+    this.enableTouch();
+    if (!this.engaged || !this.controls) return;
+    this.controls.press(a);
+    this.controls.lift(a);
   }
 
   attach(c: Controls | null): void {
@@ -91,7 +145,7 @@ export class Input {
   }
 
   private mouse(e: MouseEvent): void {
-    if (!this.engaged || !this.controls) return;
+    if (!this.engaged || !this.controls || this.ignoringMouse()) return;
     const k = RADIANS * this.sensitivity;
     if (this.locked) {
       // Some browsers send one huge movement right after locking.
@@ -114,12 +168,13 @@ export class Input {
 
   /** Keeps turning while an unlocked mouse rests at an edge. */
   update(dt: number): void {
-    if (!this.engaged || this.locked || !this.controls) return;
+    if (!this.engaged || this.locked || this.touchMode || !this.controls) return;
     this.controls.lookX += this.edgeX * dt * this.sensitivity;
     this.controls.lookY += this.edgeY * dt * this.sensitivity;
   }
 
   private lock(): void {
+    if (this.touchMode) return;
     try {
       const r = this.canvas.requestPointerLock() as Promise<void> | undefined;
       r?.catch(() => undefined);
@@ -137,7 +192,7 @@ export class Input {
     this.engaged = true;
     this.lastX = null;
     this.edgeX = this.edgeY = 0;
-    if (!this.locked) this.lock();
+    if (!this.locked && !this.touchMode) this.lock();
   }
 
   disengage(): void {

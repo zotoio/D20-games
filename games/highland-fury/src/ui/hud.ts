@@ -1,4 +1,4 @@
-import { COWS } from "../content/cows.ts";
+import { coatGradeOf, COWS } from "../content/cows.ts";
 import { FOODS } from "../content/foods.ts";
 import { RULES } from "../content/rules.ts";
 import { CHAPTER_COPY } from "../content/story.ts";
@@ -25,6 +25,8 @@ export interface HudState {
   readonly bestFairValue: number;
   readonly bestScore: number;
   readonly toastText: string;
+  /** Optional zoto-rendered intro MP4 URL when declared in `public/assets/manifest.json`. */
+  readonly introVideoUrl: string | null;
 }
 
 const LOSE_COPY: Readonly<Record<LoseReason, { title: string; body: string }>> = {
@@ -58,7 +60,8 @@ function el<K extends keyof HTMLElementTagNameMap>(
 }
 
 /**
- * Clean, textContent-only DOM HUD & Highland Lineage/Pedigree Panel for Highland Fury.
+ * Clean, textContent-only DOM HUD, Gen 1->2->3 Highland Lineage Panel,
+ * optional Intro Film modal, and Seaside Fair Golden Bell Award Ceremony screen.
  */
 export class HighlandHud {
   private readonly root: HTMLElement;
@@ -78,6 +81,7 @@ export class HighlandHud {
   private readonly chapterObj: HTMLElement;
 
   private readonly lineagePanel: HTMLElement;
+  private readonly lineagePerkBanner: HTMLElement;
   private readonly lineageBody: HTMLElement;
   private readonly lineageBtn: HTMLButtonElement;
   private readonly muteBtn: HTMLButtonElement;
@@ -92,9 +96,12 @@ export class HighlandHud {
   private readonly overlay: HTMLElement;
   private readonly card: HTMLElement;
   private lastOverlayKey = "";
+  private watchingIntroVideo = false;
+  private readonly callbacks: HudCallbacks;
 
   constructor(container: HTMLElement, callbacks: HudCallbacks) {
     this.root = container;
+    this.callbacks = callbacks;
     this.root.textContent = "";
 
     // Top telemetry strip
@@ -102,7 +109,7 @@ export class HighlandHud {
     const leftGroup = el("div", "hud-group");
     const rightGroup = el("div", "hud-group");
 
-    const mkStat = (label: string): { box: HTMLElement; val: HTMLElement; bar?: HTMLElement } => {
+    const mkStat = (label: string): { box: HTMLElement; val: HTMLElement } => {
       const box = el("div", "stat-pill");
       box.append(el("span", "stat-label", label));
       const val = el("strong", "stat-val", "—");
@@ -169,13 +176,14 @@ export class HighlandHud {
     this.chapterObj = el("div", "chapter-obj");
     this.chapterBanner.append(this.chapterTitle, this.chapterObj);
 
-    // Highland Lineage & Pedigree Panel (compact card + detailed pedigree tree when toggled [L])
+    // Gen 1 -> Gen 2 -> Gen 3 Highland Lineage & Pedigree Panel
     this.lineagePanel = el("aside", "lineage-panel");
     const lHeader = el("div", "lineage-head");
-    lHeader.append(el("span", "lineage-kicker", "HIGHLAND LINEAGE & PEDIGREE"));
-    lHeader.append(el("span", "lineage-hint", "[L] expand · Brush [B] to raise family worth"));
+    lHeader.append(el("span", "lineage-kicker", "HIGHLAND LINEAGE · G1 → G2 → G3"));
+    lHeader.append(el("span", "lineage-hint", "[L] expand tree · Brush [B] for cascading pedigree"));
+    this.lineagePerkBanner = el("div", "lineage-perks");
     this.lineageBody = el("div", "lineage-body");
-    this.lineagePanel.append(lHeader, this.lineageBody);
+    this.lineagePanel.append(lHeader, this.lineagePerkBanner, this.lineageBody);
 
     // Center crosshair & contextual action prompt
     this.crosshair = el("div", "crosshair");
@@ -183,7 +191,7 @@ export class HighlandHud {
     this.toastEl = el("div", "toast-pill");
     this.carryStrip = el("div", "carry-strip");
 
-    // Modal overlay (Title / Pause / Win / Lose)
+    // Modal overlay (Title / Intro Film / Pause / Golden Bell Ceremony / Lose)
     this.overlay = el("div", "overlay");
     this.card = el("div", "card");
     this.overlay.append(this.card);
@@ -198,11 +206,7 @@ export class HighlandHud {
       this.carryStrip,
       this.overlay,
     );
-
-    this.callbacks = callbacks;
   }
-
-  private readonly callbacks: HudCallbacks;
 
   update(state: HudState): void {
     const { sim } = state;
@@ -243,7 +247,7 @@ export class HighlandHud {
     this.chapterTitle.textContent = copy.banner;
     this.chapterObj.textContent = copy.objective;
 
-    // Render Highland Lineage & Pedigree panel (safe DOM nodes only)
+    // Render Gen 1 -> Gen 2 -> Gen 3 Highland Lineage & Pedigree panel
     this.lineagePanel.classList.toggle("expanded", state.showLineage);
     this.renderLineage(sim, state.showLineage);
 
@@ -252,7 +256,11 @@ export class HighlandHud {
       sim.player.carryingFood.length > 0
         ? sim.player.carryingFood.map((k) => FOODS[k].label).join(" · ")
         : "Empty";
-    const calmTag = sim.player.calm ? " · CALM FOCUS" : "";
+    const calmTag = sim.player.calm
+      ? sim.activeCalmRadiusBonus > 0
+        ? ` · CALM AURA (+${sim.activeCalmRadiusBonus.toFixed(1)}m)`
+        : " · CALM FOCUS"
+      : "";
     const lookHint = state.pointerLocked ? "" : " · Click view to look";
     this.carryStrip.textContent = `Forage (${sim.player.carryingFood.length}/${RULES.maxCarryFood}): ${foodLabels}   |   Golden Seeds: ${sim.player.carryingSeeds}/${RULES.maxCarrySeeds}${calmTag}${lookHint}`;
 
@@ -265,8 +273,8 @@ export class HighlandHud {
     this.toastEl.hidden = !playing || !state.toastText;
     this.toastEl.textContent = state.toastText;
 
-    // Modal overlay rendering (rebuilt only when state key changes so buttons stay clickable!)
-    const overlayKey = `${state.screen}:${sim.over ?? ""}:${sim.loseReason ?? ""}:${state.bestFairValue}:${state.bestScore}:${state.reducedMotion}`;
+    // Modal overlay rendering (rebuilt only when key changes so buttons stay responsive)
+    const overlayKey = `${state.screen}:${sim.over ?? ""}:${sim.loseReason ?? ""}:${state.bestFairValue}:${state.bestScore}:${state.reducedMotion}:${state.introVideoUrl ?? ""}:${this.watchingIntroVideo}`;
     this.overlay.hidden = playing;
     if (!playing && overlayKey !== this.lastOverlayKey) {
       this.lastOverlayKey = overlayKey;
@@ -277,76 +285,122 @@ export class HighlandHud {
   private renderLineage(sim: HighlandFurySim, expanded: boolean): void {
     this.lineageBody.textContent = "";
 
-    const gen1 = sim.cows.filter((c) => COWS[c.kind].generation === 1);
-    const gen2 = sim.cows.filter((c) => COWS[c.kind].generation === 2);
+    this.lineagePerkBanner.hidden = !expanded && sim.activeCalmRadiusBonus <= 0;
+    this.lineagePerkBanner.textContent =
+      sim.activeCalmRadiusBonus > 0
+        ? `Active Lineage Aura: +${sim.activeCalmRadiusBonus.toFixed(2)}m Calm pickup & cooling`
+        : "Brush cows to >=45% to unlock Calm aura & G1→G2→G3 Fair multipliers";
 
     const buildRow = (c: (typeof sim.cows)[number]): HTMLElement => {
       const def = COWS[c.kind];
-      const row = el("div", `cow-row ${c.state === "lost" ? "cow-lost" : ""}`);
+      const row = el("div", `cow-row gen-${def.generation} ${c.state === "lost" ? "cow-lost" : ""}`);
 
       const top = el("div", "cow-row-top");
       const nameWrap = el("span", "cow-name");
+      if (expanded && def.generation > 1) {
+        nameWrap.append(el("span", "tree-branch", def.generation === 3 ? "  └─ " : "└─ "));
+      }
       const swatch = el("span", "coat-dot");
       swatch.style.backgroundColor = `#${def.coatHex.toString(16).padStart(6, "0")}`;
-      nameWrap.append(swatch, document.createTextNode(`${def.name}`));
+      nameWrap.append(swatch, document.createTextNode(def.name));
       const badge = el("span", "gen-badge", `G${def.generation}`);
       const val = el("strong", "cow-val", c.state === "lost" ? "LOST" : `£${c.fairValue}`);
       top.append(nameWrap, badge, val);
       row.append(top);
 
+      const grade = coatGradeOf(c.groomed);
       const meta = el(
         "div",
         "cow-meta",
         c.state === "lost"
           ? "Wandered into the sea-mist"
-          : `Brush ${Math.round(c.groomed * 100)}% · Friendly ${Math.round(Math.min(100, c.friendliness + c.inheritedBonus))}% · Hunger ${Math.round(c.hunger)}%`,
+          : `${grade} ${Math.round(c.groomed * 100)}% · Friendly ${Math.round(Math.min(100, c.friendliness + c.inheritedBonus))}% · Hunger ${Math.round(c.hunger)}%`,
       );
       row.append(meta);
 
       if (expanded && c.state !== "lost") {
-        const quirkText =
+        const pedigreeNote =
           def.parents.length > 0
-            ? `${def.quirkTitle} · Pedigree x${c.lineageMultiplier.toFixed(2)} (+${c.inheritedBonus} inherited)`
-            : `${def.quirkTitle} — ${def.quirkNote}`;
-        row.append(el("div", "cow-quirk", quirkText));
+            ? `Pedigree x${c.lineageMultiplier.toFixed(2)} (+${c.inheritedBonus} inherited) · ${def.perkSummary}`
+            : def.perkSummary;
+        row.append(el("div", "cow-quirk", `${def.quirkTitle} — ${pedigreeNote}`));
       }
       return row;
     };
 
-    const g1Wrap = el("div", "gen-group");
-    if (expanded) g1Wrap.append(el("div", "gen-label", "GEN 1 FOUNDERS (Mairi × Torquil)"));
-    for (const c of gen1) g1Wrap.append(buildRow(c));
+    const groups: readonly [1 | 2 | 3, string][] = [
+      [1, "GEN 1 FOUNDERS (Mairi × Torquil)"],
+      [2, "GEN 2 CALVES (Bramble · Peatling)"],
+      [3, "GEN 3 GRAND-CALF (Wool-Titan Lineage)"],
+    ];
 
-    const g2Wrap = el("div", "gen-group");
-    if (expanded) g2Wrap.append(el("div", "gen-label", "GEN 2 CALVES (Inherit Parent Grooming)"));
-    for (const c of gen2) g2Wrap.append(buildRow(c));
-
-    this.lineageBody.append(g1Wrap, g2Wrap);
+    for (const [gen, heading] of groups) {
+      const members = sim.cows.filter((c) => COWS[c.kind].generation === gen);
+      if (members.length === 0) continue;
+      const wrap = el("div", "gen-group");
+      if (expanded) wrap.append(el("div", "gen-label", heading));
+      for (const c of members) wrap.append(buildRow(c));
+      this.lineageBody.append(wrap);
+    }
   }
 
   private renderOverlay(state: HudState): void {
     const { sim } = state;
     this.card.textContent = "";
+    this.card.classList.toggle("card-wide", state.screen === "over" && sim.over === "win");
 
     if (state.screen === "title") {
+      if (this.watchingIntroVideo && state.introVideoUrl) {
+        this.card.append(el("div", "card-kicker", "HIGHLAND FURY · INTRO FILM"));
+        this.card.append(el("h2", "card-title", "Dawn on the Wool-Felt Coast"));
+        const video = document.createElement("video");
+        video.className = "intro-video";
+        video.controls = true;
+        video.playsInline = true;
+        video.autoplay = true;
+        video.src = state.introVideoUrl;
+        video.addEventListener("ended", () => {
+          this.watchingIntroVideo = false;
+          this.callbacks.onPlay();
+        });
+        this.card.append(video);
+        const row = el("div", "btn-row");
+        const skipBtn = el("button", "btn-primary", "Enter Coastal Croft");
+        skipBtn.type = "button";
+        skipBtn.addEventListener("click", () => {
+          this.watchingIntroVideo = false;
+          this.callbacks.onPlay();
+        });
+        const backBtn = el("button", "btn-secondary", "Back to Title");
+        backBtn.type = "button";
+        backBtn.addEventListener("click", () => {
+          this.watchingIntroVideo = false;
+          this.lastOverlayKey = "";
+          this.update(state);
+        });
+        row.append(skipBtn, backBtn);
+        this.card.append(row);
+        return;
+      }
+
       this.card.append(el("div", "card-kicker", "OPEN GAME STUDIO · SEASIDE FAIR COASTAL CONTEST"));
       this.card.append(el("h1", "card-title", "HIGHLAND FURY"));
       this.card.append(
         el(
           "p",
           "card-lead",
-          "Brush tangled hair out of your shaggy horned Highland cows' eyes to grow their friendliness and cross-generation lineage value. Plant golden seed pods on mower-scarred coastal turf, unleash Highland Rage Charges, lure Rival Bull Barnacle into weathered-tin mowers, and escort your herd through the North Gate before high tide.",
+          "Brush tangled wool out of your shaggy horned Highland cows' eyes to grow their friendliness and cascading Gen 1 → Gen 2 → Gen 3 lineage perks. Restore mower-scarred coastal turf with Golden Seeds, smash weathered-tin mowers with Highland Rage Charges, lure Rival Bull Barnacle, and claim the Seaside Fair Golden Bell before high tide.",
         ),
       );
 
       const grid = el("div", "controls-grid");
       const items: readonly [string, string][] = [
         ["WASD + Mouse", "First-person walk & look"],
-        ["B / Right-Click", "Brush cow eye-fringe (+value & lineage)"],
+        ["B / Right-Click", "Brush eye-fringe (+coat grade & G1→G3 pedigree)"],
         ["E", "Feed kelp/hay or plant golden seed pod"],
         ["Space", "Dodge-dash (near-miss builds Anger)"],
         ["F / Left-Click", "Highland Rage Charge (blasts mowers; drops seeds)"],
-        ["Q · Shift · L", "Bellow lure · Calm focus · Pedigree panel"],
+        ["Q · Shift · L", "Bellow lure · Calm aura · Lineage tree"],
       ];
       for (const [k, v] of items) {
         const cell = el("div", "ctrl-cell");
@@ -372,8 +426,19 @@ export class HighlandHud {
         this.callbacks.onPlay();
         this.callbacks.onSkipIntro();
       });
-
       row.append(playBtn, beachBtn);
+
+      if (state.introVideoUrl) {
+        const filmBtn = el("button", "btn-secondary", "Watch Intro Film");
+        filmBtn.type = "button";
+        filmBtn.addEventListener("click", () => {
+          this.watchingIntroVideo = true;
+          this.lastOverlayKey = "";
+          this.update(state);
+        });
+        row.append(filmBtn);
+      }
+
       this.card.append(row);
       return;
     }
@@ -396,15 +461,18 @@ export class HighlandHud {
       return;
     }
 
-    // End card (Win or Lose)
+    // Victory: Seaside Fair Golden Bell Award Ceremony!
     const won = sim.over === "win";
-    this.card.append(el("div", "card-kicker", won ? "SEASIDE FAIR CHAMPION" : "ROUND ENDED"));
-    const heading = won ? "GOLDEN BELL CLAIMED!" : LOSE_COPY[sim.loseReason ?? "pasture"].title;
-    const body = won
-      ? `Your brushed Highland herd marched into the Fair Truck with £${sim.herdFairValue} lineage value (beating Rival Jed & Mae's £${sim.rivalScore}) and a restored coastal meadow!`
-      : LOSE_COPY[sim.loseReason ?? "pasture"].body;
-    this.card.append(el("h2", `card-title ${won ? "win-title" : "lose-title"}`, heading));
-    this.card.append(el("p", "card-lead", body));
+    if (won) {
+      this.renderAwardCeremony(sim);
+      return;
+    }
+
+    // Defeat Card
+    this.card.append(el("div", "card-kicker", "ROUND ENDED"));
+    const copy = LOSE_COPY[sim.loseReason ?? "pasture"];
+    this.card.append(el("h2", "card-title lose-title", copy.title));
+    this.card.append(el("p", "card-lead", copy.body));
 
     const stats = el("div", "end-stats");
     const pairs: readonly [string, string][] = [
@@ -424,6 +492,70 @@ export class HighlandHud {
 
     const row = el("div", "btn-row");
     const againBtn = el("button", "btn-primary", "Play Again [R]");
+    againBtn.type = "button";
+    againBtn.addEventListener("click", this.callbacks.onRestart);
+    row.append(againBtn);
+    this.card.append(row);
+  }
+
+  private renderAwardCeremony(sim: HighlandFurySim): void {
+    this.card.append(el("div", "card-kicker", "SEASIDE FAIR · GOLDEN BELL AWARD CEREMONY"));
+    this.card.append(el("h2", "card-title win-title", "GOLDEN BELL CHAMPION!"));
+    this.card.append(
+      el(
+        "p",
+        "card-lead",
+        `Your wool-felt Highland lineage marched into the Fair Truck with £${sim.herdFairValue} judged worth (beating Jed & Mae's £${sim.rivalScore}), ${sim.patchesRestored}/${RULES.patchesGoal} restored coastal patches, and ${sim.mowersBonked} weathered-tin mowers smashed!`,
+      ),
+    );
+
+    // Top-level trophy metrics
+    const stats = el("div", "end-stats end-stats-three");
+    const pairs: readonly [string, string][] = [
+      ["Herd Fair Value", `£${sim.herdFairValue}`],
+      ["Total Fair Score", `${sim.score}`],
+      ["Rival Margin", `+£${sim.herdFairValue - sim.rivalScore}`],
+      ["Mowers Smashed", `${sim.mowersBonked} (${sim.rivalCrashes} Barnacle lures)`],
+      ["Grooming & Forage", `${sim.totalBrushes} brushes · ${sim.totalFeeds} feeds`],
+      ["Tide Margin", `${Math.ceil(sim.tideRemainingSec)}s · ${Math.round(sim.centralHp)}% pasture`],
+    ];
+    for (const [label, val] of pairs) {
+      const box = el("div", "end-stat");
+      box.append(el("span", "stat-label", label), el("strong", "stat-val", val));
+      stats.append(box);
+    }
+    this.card.append(stats);
+
+    // Per-cow Seaside Fair Judging Ledger (Gen 1 -> Gen 2 -> Gen 3)
+    const ledger = el("div", "ceremony-ledger");
+    ledger.append(el("div", "ceremony-head", "HERD PEDIGREE & COAT-GRADE JUDGING LEDGER"));
+    for (const c of sim.cows) {
+      const def = COWS[c.kind];
+      const row = el("div", `ceremony-row ${c.state === "lost" ? "cow-lost" : ""}`);
+      const left = el("div", "ceremony-cow");
+      const dot = el("span", "coat-dot");
+      dot.style.backgroundColor = `#${def.coatHex.toString(16).padStart(6, "0")}`;
+      left.append(
+        dot,
+        el("strong", "", `${def.name}`),
+        el("span", "gen-badge", `G${def.generation}`),
+        el("span", "ceremony-trait", def.quirkTitle),
+      );
+      const mid = el(
+        "span",
+        "ceremony-grade",
+        c.state === "lost"
+          ? "Missed Ferry"
+          : `${coatGradeOf(c.groomed)} (${Math.round(c.groomed * 100)}%) · Pedigree x${c.lineageMultiplier.toFixed(2)}`,
+      );
+      const right = el("strong", "cow-val", c.state === "lost" ? "£0" : `£${c.fairValue}`);
+      row.append(left, mid, right);
+      ledger.append(row);
+    }
+    this.card.append(ledger);
+
+    const row = el("div", "btn-row");
+    const againBtn = el("button", "btn-primary", "Defend the Title [R]");
     againBtn.type = "button";
     againBtn.addEventListener("click", this.callbacks.onRestart);
     row.append(againBtn);

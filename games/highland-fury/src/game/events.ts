@@ -3,21 +3,29 @@ import type { Chapter } from "../content/story.ts";
 export type LoseReason = "pasture" | "herd" | "hearts" | "tide";
 
 export type SimEvent =
-  | { readonly type: "brush"; readonly cowName: string; readonly groomed: number; readonly value: number }
-  | { readonly type: "snort"; readonly cowName: string }
-  | { readonly type: "feed"; readonly cowName: string; readonly bonus: number }
+  | {
+      readonly type: "brush";
+      readonly cowName: string;
+      readonly groomed: number;
+      readonly value: number;
+      readonly x: number;
+      readonly z: number;
+      readonly coatHex: number;
+    }
+  | { readonly type: "snort"; readonly cowName: string; readonly x: number; readonly z: number }
+  | { readonly type: "feed"; readonly cowName: string; readonly bonus: number; readonly x: number; readonly z: number }
   | { readonly type: "pickupFood" }
   | { readonly type: "pickupSeed" }
-  | { readonly type: "plant"; readonly restored: number; readonly goal: number }
-  | { readonly type: "dodge"; readonly close: boolean }
+  | { readonly type: "plant"; readonly restored: number; readonly goal: number; readonly x: number; readonly z: number }
+  | { readonly type: "dodge"; readonly close: boolean; readonly x: number; readonly z: number }
   | { readonly type: "taunt"; readonly provoked: boolean }
-  | { readonly type: "rageCharge"; readonly droppedSeeds: number }
-  | { readonly type: "mowerBonk"; readonly destroyed: boolean; readonly heavy: boolean }
-  | { readonly type: "rivalCrash"; readonly bonus: number }
-  | { readonly type: "crateBreak" }
+  | { readonly type: "rageCharge"; readonly droppedSeeds: number; readonly x: number; readonly z: number }
+  | { readonly type: "mowerBonk"; readonly destroyed: boolean; readonly heavy: boolean; readonly x: number; readonly z: number }
+  | { readonly type: "rivalCrash"; readonly bonus: number; readonly x: number; readonly z: number }
+  | { readonly type: "crateBreak"; readonly x: number; readonly z: number }
   | { readonly type: "shotgunWarn"; readonly rivalName: string }
-  | { readonly type: "shotgunBlast" }
-  | { readonly type: "gullChase" }
+  | { readonly type: "shotgunBlast"; readonly x: number; readonly z: number; readonly yaw: number }
+  | { readonly type: "gullChase"; readonly x: number; readonly y: number; readonly z: number }
   | { readonly type: "chapter"; readonly chapter: Chapter }
   | { readonly type: "finalWave" }
   | { readonly type: "gateOpen" }

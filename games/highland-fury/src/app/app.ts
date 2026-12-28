@@ -1,11 +1,13 @@
 import { FixedLoop } from "@demos/core";
 import * as THREE from "three";
 import { HighlandAudio } from "../audio/sound.ts";
+import { PALETTE } from "../content/palette.ts";
 import { RULES } from "../content/rules.ts";
 import { CHAPTER_COPY } from "../content/story.ts";
 import { bots, type BotName } from "../game/bots.ts";
 import type { SimEvent } from "../game/events.ts";
 import { HighlandFurySim, type SimInput } from "../game/sim.ts";
+import { loadOptionalAssets } from "../render/optional-assets.ts";
 import { HighlandStage, type StageSnapshot } from "../render/stage.ts";
 import { HighlandHud } from "../ui/hud.ts";
 import { LookControls } from "./look.ts";
@@ -41,6 +43,11 @@ export class HighlandFuryApp {
   private toastText = "";
   private toastTimer = 0;
   private seedCounter: number;
+  private hitStopTimer = 0;
+  private shakeIntensity = 0;
+  private dustTrailCooldown = 0;
+  private introVideoUrl: string | null = null;
+  private disposed = false;
 
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, initialSeed: number) {
     this.canvas = canvas;
@@ -83,12 +90,27 @@ export class HighlandFuryApp {
     this.renderFrame();
     this.syncHud();
     this.startLoop();
+    void this.hydrateOptionalAssets();
+  }
+
+  private async hydrateOptionalAssets(): Promise<void> {
+    const loaded = await loadOptionalAssets();
+    if (this.disposed) {
+      loaded.dispose();
+      return;
+    }
+    this.stage.applyOptionalAssets(loaded);
+    this.introVideoUrl = loaded.introVideoUrl;
+    void this.audio.loadOptionalVoices(loaded.manifest);
+    this.syncHud();
   }
 
   startPlay(): void {
     this.screen = "play";
     this.look.setEngaged(true);
-    void this.audio.unlock();
+    void this.audio.unlock().then(() => {
+      this.audio.playVoice("introWelcome", 4000);
+    });
     this.syncHud();
   }
 
@@ -116,6 +138,10 @@ export class HighlandFuryApp {
 
   toggleReducedMotion(): void {
     this.save = { ...this.save, reducedMotion: !this.save.reducedMotion };
+    if (this.save.reducedMotion) {
+      this.hitStopTimer = 0;
+      this.shakeIntensity = 0;
+    }
     writeSave(this.save);
     this.syncHud();
   }
@@ -132,8 +158,12 @@ export class HighlandFuryApp {
     this.screen = "play";
     this.toastText = "";
     this.toastTimer = 0;
+    this.hitStopTimer = 0;
+    this.shakeIntensity = 0;
+    this.dustTrailCooldown = 0;
     this.look.setEngaged(true);
     void this.audio.unlock();
+    void this.hydrateOptionalAssets();
     this.renderFrame();
     this.syncHud();
   }
@@ -164,6 +194,7 @@ export class HighlandFuryApp {
     for (let i = 0; i < steps && !this.sim.over; i++) {
       this.sim.step(RULES.dt, bot(this.sim));
       this.processEvents(this.sim.drainEvents());
+      this.stage.stepParticles(RULES.dt);
       this.updateAudioMood(RULES.dt);
     }
     if (this.sim.over) this.onRoundOver();
@@ -198,14 +229,17 @@ export class HighlandFuryApp {
       rivalCrashes: this.sim.rivalCrashes,
       cowsAlive: this.sim.aliveCowsCount,
       brushedCows: this.sim.brushedCowsCount,
+      activeCalmRadiusBonus: this.sim.activeCalmRadiusBonus,
       gateOpen: this.sim.gateOpen,
       showLineage: this.showLineage,
+      introVideoAvailable: Boolean(this.introVideoUrl),
       audio: this.audio.diagnostics,
       ...gpu,
     };
   }
 
   dispose(): void {
+    this.disposed = true;
     if (this.rafId !== null) cancelAnimationFrame(this.rafId);
     this.abort.abort();
     this.look.dispose();
@@ -271,7 +305,6 @@ export class HighlandFuryApp {
         if (e.button === 2) {
           this.queuedBrush = true;
         } else if (e.button === 0 && this.look.locked) {
-          // Left-click unleashes Highland Rage Charge when Anger is ready, otherwise brushes if right beside a cow!
           if (this.sim.player.anger >= RULES.rageChargeCost) {
             this.queuedCharge = true;
           } else {
@@ -298,6 +331,13 @@ export class HighlandFuryApp {
       this.lastRafMs = nowMs;
 
       if (this.screen === "play") {
+        // Brief tactile hit-stop on heavy mower impacts (suppressed when reducedMotion is enabled).
+        if (this.hitStopTimer > 0 && !this.save.reducedMotion) {
+          this.hitStopTimer = Math.max(0, this.hitStopTimer - dt);
+          this.stage.stepParticles(dt * 0.25);
+          this.renderFrame();
+          return;
+        }
         this.fixed.advance(dt, (stepDt) => this.tick(stepDt));
         this.renderFrame();
         this.syncHud();
@@ -313,17 +353,41 @@ export class HighlandFuryApp {
       this.toastTimer = Math.max(0, this.toastTimer - dt);
       if (this.toastTimer === 0) this.toastText = "";
     }
+    this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 0.48);
+    this.dustTrailCooldown = Math.max(0, this.dustTrailCooldown - dt);
 
     if (this.screen !== "play") return;
 
     const input = this.overrideInput ?? this.readPlayerInput(dt);
     this.sim.step(dt, input);
     this.processEvents(this.sim.drainEvents());
+
+    // Emit periodic hoof dust puffs during Highland Rage Charge & Barnacle charge!
+    if (this.dustTrailCooldown <= 0) {
+      if (this.sim.player.rageTimer > 0) {
+        const dustColor = this.sim.player.z > RULES.pastureMaxZ ? PALETTE.drySandHex : PALETTE.farmDirtHex;
+        this.stage.spawnBurst("dust", this.sim.player.x, 0.14, this.sim.player.z, dustColor);
+        this.dustTrailCooldown = 0.09;
+      } else if (this.sim.rivalBull.state === "charge") {
+        this.stage.spawnBurst("dust", this.sim.rivalBull.x, 0.18, this.sim.rivalBull.z, PALETTE.drySandHex);
+        this.dustTrailCooldown = 0.11;
+      }
+    }
+
+    this.stage.stepParticles(dt);
     this.updateAudioMood(dt);
 
     if (this.sim.over) {
       this.onRoundOver();
     }
+  }
+
+  private triggerImpactFeel(hitStopSec: number, shakeAmp: number): void {
+    if (this.save.reducedMotion) return;
+    if (!this.manualMode) {
+      this.hitStopTimer = Math.max(this.hitStopTimer, hitStopSec);
+    }
+    this.shakeIntensity = Math.max(this.shakeIntensity, shakeAmp);
   }
 
   private readPlayerInput(dt: number): SimInput {
@@ -361,6 +425,8 @@ export class HighlandFuryApp {
       switch (ev.type) {
         case "brush":
           this.audio.trigger("brush", 0.9);
+          this.audio.playVoice("brushQuip", 5500);
+          this.stage.spawnBurst("wool", ev.x, 1.05, ev.z, ev.coatHex);
           this.setToast(`Brushed ${ev.cowName} (${Math.round(ev.groomed * 100)}%) — Worth £${ev.value}!`);
           break;
         case "snort":
@@ -368,6 +434,7 @@ export class HighlandFuryApp {
           break;
         case "feed":
           this.audio.trigger("feed", 1);
+          this.stage.spawnBurst("petals", ev.x, 0.85, ev.z);
           this.setToast(`Fed ${ev.cowName} (+£${ev.bonus} Fair Value)`);
           break;
         case "pickupFood":
@@ -378,18 +445,24 @@ export class HighlandFuryApp {
           break;
         case "plant":
           this.audio.trigger("plant", 1);
+          this.stage.spawnBurst("petals", ev.x, 0.3, ev.z);
           this.setToast(`Meadow patch restored! (${ev.restored}/${ev.goal})`);
           break;
         case "dodge":
           this.audio.trigger("dodge", ev.close ? 1 : 0.7);
+          this.stage.spawnBurst("dust", ev.x, 0.16, ev.z, PALETTE.drySandHex);
           if (ev.close) this.setToast("Close dodge! +Anger");
           break;
         case "taunt":
           this.audio.trigger("taunt", ev.provoked ? 1 : 0.7);
-          if (ev.provoked) this.setToast("Barnacle provoked! Sidestep so he hits a mower!");
+          if (ev.provoked) {
+            this.audio.playVoice("barnacleLure", 4000);
+            this.setToast("Barnacle provoked! Sidestep so he hits a mower!");
+          }
           break;
         case "rageCharge":
           this.audio.trigger("rageCharge", 1);
+          this.stage.spawnBurst("dust", ev.x, 0.22, ev.z, PALETTE.farmDirtHex);
           this.setToast(
             ev.droppedSeeds > 0
               ? `HIGHLAND RAGE CHARGE! (${ev.droppedSeeds} seeds scattered)`
@@ -398,37 +471,55 @@ export class HighlandFuryApp {
           break;
         case "mowerBonk":
           this.audio.trigger("mowerBonk", ev.heavy ? 1 : 0.85);
-          if (ev.destroyed) this.setToast(ev.heavy ? "Mega-Mulcher smashed!" : "Robo-Trimmer sent spinning!");
+          this.stage.spawnBurst("bolts", ev.x, 0.55, ev.z);
+          this.stage.spawnBurst("dust", ev.x, 0.22, ev.z, PALETTE.drySandHex);
+          this.triggerImpactFeel(ev.destroyed || ev.heavy ? 0.062 : 0.042, ev.destroyed || ev.heavy ? 0.12 : 0.075);
+          if (ev.destroyed) {
+            this.audio.playVoice("mowerBonk", 4200);
+            this.setToast(ev.heavy ? "Mega-Mulcher smashed!" : "Robo-Trimmer sent spinning!");
+          }
           break;
         case "rivalCrash":
           this.audio.trigger("rivalCrash", 1);
+          this.stage.spawnBurst("bolts", ev.x, 0.65, ev.z);
+          this.stage.spawnBurst("dust", ev.x, 0.26, ev.z, PALETTE.drySandHex);
+          this.triggerImpactFeel(0.065, 0.13);
           this.setToast(`Barnacle crashed straight into a mower! (+${ev.bonus} pts)`);
           break;
         case "crateBreak":
           this.audio.trigger("crateBreak", 0.9);
+          this.stage.spawnBurst("splinters", ev.x, 0.48, ev.z);
+          this.triggerImpactFeel(0.032, 0.06);
           break;
         case "shotgunWarn":
           this.audio.trigger("shotgunWarn", 0.8);
           break;
         case "shotgunBlast":
           this.audio.trigger("shotgunBlast", 1);
+          this.stage.spawnBurst("dust", ev.x + Math.sin(ev.yaw) * 0.9, 1.05, ev.z + Math.cos(ev.yaw) * 0.9, 0xd8cfc0);
+          this.triggerImpactFeel(0, 0.055);
           break;
         case "gullChase":
           this.audio.trigger("gullChase", 0.85);
+          this.stage.spawnBurst("feathers", ev.x, ev.y, ev.z);
           break;
         case "finalWave":
           this.audio.trigger("finalWave", 1);
+          this.audio.playVoice("finalWave", 2000);
           this.setToast("FINAL WAVE: Mega-Mulcher rolling onto the pasture!");
           break;
         case "gateOpen":
           this.audio.trigger("gateOpen", 1);
+          this.audio.playVoice("gateOpen", 2000);
           this.setToast("NORTH GATE OPEN! Lead your Highland herd to the Fair Truck!");
           break;
         case "hurt":
           this.audio.trigger("hurt", 1);
+          this.triggerImpactFeel(0.038, 0.1);
           break;
         case "win":
           this.audio.trigger("win", 1);
+          this.audio.playVoice("winFanfare", 1500);
           break;
         case "lose":
           this.audio.trigger("lose", 1);
@@ -476,6 +567,8 @@ export class HighlandFuryApp {
       raging: this.sim.player.rageTimer > 0,
       telegraphing:
         this.sim.rivalFarmers.some((r) => r.state === "aim") || this.sim.rivalBull.state === "telegraph",
+      grooming: this.sim.groomingGrooveTimer > 0,
+      victorious: this.sim.over === "win" || this.sim.gateOpen,
     });
   }
 
@@ -490,6 +583,7 @@ export class HighlandFuryApp {
       bestFairValue: this.save.bestFairValue,
       bestScore: this.save.bestScore,
       toastText: this.toastText,
+      introVideoUrl: this.introVideoUrl,
     });
   }
 
@@ -502,6 +596,7 @@ export class HighlandFuryApp {
       tideRising: this.sim.tideRising,
       centralHp: this.sim.centralHp,
       reducedMotion: this.save.reducedMotion,
+      shakeIntensity: this.shakeIntensity,
       player: this.sim.player,
       cows: this.sim.cows,
       foods: this.sim.foods,

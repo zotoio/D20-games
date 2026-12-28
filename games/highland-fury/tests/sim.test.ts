@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COWS } from "../src/content/cows.ts";
+import { coatGradeOf, COWS } from "../src/content/cows.ts";
 import { RULES } from "../src/content/rules.ts";
 import { bots } from "../src/game/bots.ts";
 import { HighlandFurySim } from "../src/game/sim.ts";
@@ -42,14 +42,23 @@ describe("Highland Fury deterministic simulation", () => {
     expect(sim.herdFairValue).toBeGreaterThan(sim.rivalScore);
   });
 
-  it("brushes Highland cows to part eye fringe, boost friendliness, and propagate lineage value to Gen 2 calves", () => {
+  it("brushes Highland cows to part eye fringe, unlock Calm aura perks, and cascade pedigree Gen 1 -> Gen 2 -> Gen 3", () => {
     const sim = new HighlandFurySim(12);
     const parent = sim.cows.find((c) => COWS[c.kind].generation === 1)!;
     const calf = sim.cows.find((c) => COWS[c.kind].generation === 2)!;
+    const grandCalf = sim.cows.find((c) => COWS[c.kind].generation === 3)!;
 
     const parentValBefore = parent.fairValue;
     const calfValBefore = calf.fairValue;
     const calfLineageBefore = calf.lineageMultiplier;
+    const grandValBefore = grandCalf.fairValue;
+    const grandLineageBefore = grandCalf.lineageMultiplier;
+    const calmAuraBefore = sim.activeCalmRadiusBonus;
+
+    expect(coatGradeOf(0.1)).toBe("Tangled");
+    expect(coatGradeOf(0.45)).toBe("Combed");
+    expect(coatGradeOf(0.75)).toBe("Show-Fluffed");
+    expect(coatGradeOf(0.95)).toBe("Golden Fleece");
 
     // Move next to Gen 1 parent and brush twice
     sim.player.x = parent.x;
@@ -57,8 +66,10 @@ describe("Highland Fury deterministic simulation", () => {
     sim.player.yaw = 0;
     sim.step(RULES.dt, { brush: true });
     const events = sim.drainEvents();
-    expect(events.some((e) => e.type === "brush")).toBe(true);
+    const brushEv = events.find((e) => e.type === "brush");
+    expect(brushEv).toBeDefined();
     expect(events.some((e) => e.type === "snort")).toBe(true);
+    expect(sim.groomingGrooveTimer).toBeGreaterThan(3);
 
     // Wait cooldown and brush again
     for (let i = 0; i < 32; i++) sim.step(RULES.dt, {});
@@ -66,9 +77,12 @@ describe("Highland Fury deterministic simulation", () => {
 
     expect(parent.groomed).toBeGreaterThan(0.7);
     expect(parent.fairValue).toBeGreaterThan(parentValBefore);
-    // Gen 2 calf automatically inherits higher lineage multiplier & Fair Value from parent brushing!
+    expect(sim.activeCalmRadiusBonus).toBeGreaterThan(calmAuraBefore);
+    // Gen 2 calf & Gen 3 grand-calf both cascade higher pedigree multiplier & Fair Value!
     expect(calf.lineageMultiplier).toBeGreaterThan(calfLineageBefore);
     expect(calf.fairValue).toBeGreaterThan(calfValBefore);
+    expect(grandCalf.lineageMultiplier).toBeGreaterThan(grandLineageBefore);
+    expect(grandCalf.fairValue).toBeGreaterThan(grandValBefore);
   });
 
   it("Highland Rage Charge smashes robotic mowers and scatters carried golden seed pods", () => {
@@ -83,10 +97,10 @@ describe("Highland Fury deterministic simulation", () => {
     const seedsOnFloorBefore = sim.seeds.length;
 
     sim.step(RULES.dt, { charge: true });
-    for (let i = 0; i < 16; i++) sim.step(RULES.dt, {});
-
     expect(sim.player.carryingSeeds).toBe(0);
     expect(sim.seeds.length).toBeGreaterThanOrEqual(seedsOnFloorBefore + 2);
+    for (let i = 0; i < 16; i++) sim.step(RULES.dt, {});
+
     expect(sim.mowersBonked).toBeGreaterThanOrEqual(1);
   });
 

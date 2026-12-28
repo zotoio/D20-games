@@ -233,6 +233,10 @@ export class HighlandFurySim {
   totalBrushes = 0;
   totalFeeds = 0;
   gullsChased = 0;
+  /** Seconds remaining in the warm folk-weird grooming groove after brushing or feeding a cow. */
+  groomingGrooveTimer = 0;
+  /** Live Calm-focus bonus radius earned from brushed Highland cows with Calm-aura lineage perks. */
+  activeCalmRadiusBonus = 0;
 
   tideZ: number = RULES.tideLowZ;
   tideLevel = 0;
@@ -502,6 +506,7 @@ export class HighlandFurySim {
     if (this.over) return;
 
     this.elapsed += dt;
+    this.groomingGrooveTimer = Math.max(0, this.groomingGrooveTimer - dt);
     if (!CHAPTER_COPY[this.chapter].isIntro) {
       this.beachElapsed += dt;
     }
@@ -559,9 +564,10 @@ export class HighlandFurySim {
     p.tauntCooldown = Math.max(0, p.tauntCooldown - dt);
     p.invulnTimer = Math.max(0, p.invulnTimer - dt);
 
-    // Calm cooling vs gentle passive decay.
+    // Calm cooling (enhanced by brushed cows' Calm-aura lineage perks!) vs gentle passive decay.
     if (p.rageTimer <= 0) {
-      const decay = p.calm ? RULES.calmAngerDecayPerSec : RULES.passiveAngerDecayPerSec;
+      const calmBoost = 1 + this.activeCalmRadiusBonus * 0.25;
+      const decay = p.calm ? RULES.calmAngerDecayPerSec * calmBoost : RULES.passiveAngerDecayPerSec;
       p.anger = Math.max(0, p.anger - decay * dt);
     }
 
@@ -600,7 +606,7 @@ export class HighlandFurySim {
         p.anger = Math.min(RULES.maxAnger, p.anger + RULES.closeDodgeAnger);
         this.actionScore += 6;
       }
-      this.emit({ type: "dodge", close });
+      this.emit({ type: "dodge", close, x: p.x, z: p.z });
     }
 
     // Highland Rage Charge (F / Left Click) — blasts mowers/crates/gulls, scatters held seeds!
@@ -631,7 +637,7 @@ export class HighlandFurySim {
           });
         }
       }
-      this.emit({ type: "rageCharge", droppedSeeds: dropped });
+      this.emit({ type: "rageCharge", droppedSeeds: dropped, x: p.x, z: p.z });
     }
 
     // Angry Bellow Taunt (Q) — provokes Rival Bull Barnacle & boosts Anger.
@@ -761,9 +767,18 @@ export class HighlandFurySim {
     if (this.chapter === "farm_groom") this.introBrushed++;
 
     this.actionScore += RULES.brushScoreBonus;
+    this.groomingGrooveTimer = 4.6;
     this.recomputeLineageAndValues();
-    this.emit({ type: "brush", cowName: def.name, groomed: cow.groomed, value: cow.fairValue });
-    this.emit({ type: "snort", cowName: def.name });
+    this.emit({
+      type: "brush",
+      cowName: def.name,
+      groomed: cow.groomed,
+      value: cow.fairValue,
+      x: cow.x,
+      z: cow.z,
+      coatHex: def.coatHex,
+    });
+    this.emit({ type: "snort", cowName: def.name, x: cow.x, z: cow.z });
     return true;
   }
 
@@ -787,9 +802,10 @@ export class HighlandFurySim {
     this.totalFeeds++;
     if (this.chapter === "farm_groom") this.introFed++;
     this.actionScore += bonus;
+    this.groomingGrooveTimer = Math.max(this.groomingGrooveTimer, 3.6);
 
     this.recomputeLineageAndValues();
-    this.emit({ type: "feed", cowName: cowDef.name, bonus });
+    this.emit({ type: "feed", cowName: cowDef.name, bonus, x: cow.x, z: cow.z });
     return true;
   }
 
@@ -834,7 +850,7 @@ export class HighlandFurySim {
       this.spawnNextScarredPatch();
     }
 
-    this.emit({ type: "plant", restored: this.patchesRestored, goal: RULES.patchesGoal });
+    this.emit({ type: "plant", restored: this.patchesRestored, goal: RULES.patchesGoal, x: target.x, z: target.z });
     return true;
   }
 
@@ -877,7 +893,7 @@ export class HighlandFurySim {
         }
         this.gullsChased++;
         this.actionScore += 8;
-        this.emit({ type: "gullChase" });
+        this.emit({ type: "gullChase", x: g.x, y: g.y, z: g.z });
       }
     }
   }
@@ -900,9 +916,9 @@ export class HighlandFurySim {
       for (let s = 0; s < def.seedDrops; s++) {
         this.spawnSeedAt(m.x + this.rng.range(-1.1, 1.1), m.z + this.rng.range(-1.1, 1.1));
       }
-      this.emit({ type: "mowerBonk", destroyed: true, heavy: def.isHeavy });
+      this.emit({ type: "mowerBonk", destroyed: true, heavy: def.isHeavy, x: m.x, z: m.z });
     } else {
-      this.emit({ type: "mowerBonk", destroyed: false, heavy: def.isHeavy });
+      this.emit({ type: "mowerBonk", destroyed: false, heavy: def.isHeavy, x: m.x, z: m.z });
     }
   }
 
@@ -924,7 +940,7 @@ export class HighlandFurySim {
         targetedByGullId: null,
       });
     }
-    this.emit({ type: "crateBreak" });
+    this.emit({ type: "crateBreak", x: obs.x, z: obs.z });
   }
 
   private spawnSeedAt(x: number, z: number): void {
@@ -1027,7 +1043,7 @@ export class HighlandFurySim {
 
   private updateForageAndSeeds(dt: number): void {
     const p = this.player;
-    const pickupR = RULES.pickupRadius + (p.calm ? RULES.calmPickupBonus : 0);
+    const pickupR = RULES.pickupRadius + (p.calm ? RULES.calmPickupBonus + this.activeCalmRadiusBonus : 0);
     const pickupR2 = pickupR * pickupR;
 
     // Update food items (pickup + tide wash away).
@@ -1172,7 +1188,7 @@ export class HighlandFurySim {
           chasedGull.targetFoodId = null;
           this.gullsChased++;
           this.actionScore += 10;
-          this.emit({ type: "gullChase" });
+          this.emit({ type: "gullChase", x: chasedGull.x, y: chasedGull.y, z: chasedGull.z });
         }
       } else {
         cow.state = "graze";
@@ -1393,7 +1409,7 @@ export class HighlandFurySim {
           r.shotCooldown = def.shotCooldown;
           r.blastFlashTimer = 0.28;
           r.blastYaw = r.aimYaw;
-          this.emit({ type: "shotgunBlast" });
+          this.emit({ type: "shotgunBlast", x: r.x, z: r.z, yaw: r.aimYaw });
 
           // Check stylized non-graphic knockback cone hit!
           const dx = p.x - r.x;
@@ -1524,7 +1540,7 @@ export class HighlandFurySim {
           }
           b.state = "dizzy";
           b.timer = def.dizzyTime;
-          this.emit({ type: "rivalCrash", bonus: def.crashBonusScore });
+          this.emit({ type: "rivalCrash", bonus: def.crashBonusScore, x: b.x, z: b.z });
           return;
         }
       }
@@ -1645,52 +1661,60 @@ export class HighlandFurySim {
     }
   }
 
-  /** Computes cross-generation Highland family lineage multipliers & Seaside Fair values. */
+  /** Computes cross-generation Gen 1 -> Gen 2 -> Gen 3 Highland lineage multipliers, perks & Fair values. */
   private recomputeLineageAndValues(): void {
     const byKind = new Map<CowKind, CowState>();
     for (const c of this.cows) byKind.set(c.kind, c);
 
-    // First pass: Gen 1 founders
     let totalFair = 0;
-    for (const c of this.cows) {
-      if (c.state === "lost") {
-        c.fairValue = 0;
-        continue;
-      }
-      const def = COWS[c.kind];
-      if (def.parents.length === 0) {
-        c.inheritedBonus = 0;
-        c.lineageMultiplier = 1;
-        const groomMult = 1 + c.groomed * 0.78 + (c.friendliness / 100) * 0.85;
-        c.fairValue = Math.round((def.baseValue + c.feedBonusValue) * groomMult);
-        totalFair += c.fairValue;
-      }
-    }
+    let calmBonus = 0;
 
-    // Second pass: Gen 2 calves inherit parent friendliness & lineage prestige!
-    for (const c of this.cows) {
-      if (c.state === "lost") continue;
-      const def = COWS[c.kind];
-      if (def.parents.length === 0) continue;
+    // Topological generation order (Gen 1 founders -> Gen 2 calves -> Gen 3 grand-calf)
+    for (const gen of [1, 2, 3] as const) {
+      for (const c of this.cows) {
+        const def = COWS[c.kind];
+        if (def.generation !== gen) continue;
+        if (c.state === "lost") {
+          c.inheritedBonus = 0;
+          c.lineageMultiplier = 1;
+          c.fairValue = 0;
+          continue;
+        }
 
-      let parentFriendSum = 0;
-      let parentCount = 0;
-      for (const pid of def.parents) {
-        const parent = byKind.get(pid as CowKind);
-        if (parent && parent.state !== "lost") {
-          parentFriendSum += parent.friendliness + parent.groomed * 28;
-          parentCount++;
+        if (c.groomed >= 0.45) {
+          calmBonus += def.calmRadiusBonus;
+        }
+
+        if (def.parents.length === 0) {
+          c.inheritedBonus = 0;
+          c.lineageMultiplier = Number(def.fairPerkMultiplier.toFixed(2));
+          const groomMult = 1 + c.groomed * 0.78 + (c.friendliness / 100) * 0.85;
+          c.fairValue = Math.round((def.baseValue + c.feedBonusValue) * groomMult * def.fairPerkMultiplier);
+          totalFair += c.fairValue;
+        } else {
+          let parentScoreSum = 0;
+          let parentCount = 0;
+          for (const pid of def.parents) {
+            const parent = byKind.get(pid as CowKind);
+            if (parent && parent.state !== "lost") {
+              // Include parent's own inheritedBonus so Gen 1 grooming cascades cleanly through Gen 2 into Gen 3!
+              parentScoreSum += Math.min(100, parent.friendliness + parent.inheritedBonus * 0.65) + parent.groomed * 28;
+              parentCount++;
+            }
+          }
+          const parentAvg = parentCount > 0 ? Math.min(100, parentScoreSum / parentCount) : 0;
+          c.inheritedBonus = Math.round(parentAvg * def.lineageInheritance * 0.46);
+          const rawMult = (1 + (parentAvg / 100) * def.lineageInheritance) * def.fairPerkMultiplier;
+          c.lineageMultiplier = Number(rawMult.toFixed(2));
+          const effectiveFriendliness = Math.min(100, c.friendliness + c.inheritedBonus);
+          const groomMult = 1 + c.groomed * 0.78 + (effectiveFriendliness / 100) * 0.85;
+          c.fairValue = Math.round((def.baseValue + c.feedBonusValue) * groomMult * c.lineageMultiplier);
+          totalFair += c.fairValue;
         }
       }
-      const parentAvg = parentCount > 0 ? Math.min(100, parentFriendSum / parentCount) : 0;
-      c.inheritedBonus = Math.round(parentAvg * def.lineageInheritance * 0.48);
-      c.lineageMultiplier = Number((1 + (parentAvg / 100) * def.lineageInheritance).toFixed(2));
-      const effectiveFriendliness = Math.min(100, c.friendliness + c.inheritedBonus);
-      const groomMult = 1 + c.groomed * 0.78 + (effectiveFriendliness / 100) * 0.85;
-      c.fairValue = Math.round((def.baseValue + c.feedBonusValue) * groomMult * c.lineageMultiplier);
-      totalFair += c.fairValue;
     }
 
+    this.activeCalmRadiusBonus = Number(calmBonus.toFixed(2));
     this.herdFairValue = totalFair;
   }
 

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { CowDef, HornStyle } from "../content/cows.ts";
+import { coatGradeOf, type CowDef, type HornStyle } from "../content/cows.ts";
 import { PALETTE } from "../content/palette.ts";
 import { createTagTexture, createWoolBumpTexture, createWoolTexture } from "./textures.ts";
 
@@ -17,6 +17,10 @@ export interface FringeLock {
 
 export interface HighlandCowRig {
   readonly root: THREE.Group;
+  readonly scaleGroup: THREE.Group;
+  readonly contactShadow: THREE.Mesh;
+  readonly woolMat: THREE.MeshStandardMaterial;
+  readonly fringeMat: THREE.MeshStandardMaterial;
   readonly bodyGroup: THREE.Group;
   readonly headGroup: THREE.Group;
   readonly legs: readonly THREE.Group[];
@@ -190,6 +194,21 @@ export function buildHighlandCowRig(
   );
 
   const root = new THREE.Group();
+  const shadowGeo = keep(new THREE.CircleGeometry(0.76 * def.scale, 16));
+  const shadowMat = keep(
+    new THREE.MeshBasicMaterial({
+      color: 0x1a1e1a,
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+    }),
+  );
+  const contactShadow = new THREE.Mesh(shadowGeo, shadowMat);
+  contactShadow.rotation.x = -Math.PI * 0.5;
+  contactShadow.scale.set(0.88, 1.24, 1);
+  contactShadow.position.y = 0.025;
+  root.add(contactShadow);
+
   const scaleGroup = new THREE.Group();
   scaleGroup.scale.setScalar(def.scale);
   root.add(scaleGroup);
@@ -432,6 +451,10 @@ export function buildHighlandCowRig(
 
   return {
     root,
+    scaleGroup,
+    contactShadow,
+    woolMat,
+    fringeMat,
     bodyGroup,
     headGroup,
     legs,
@@ -453,6 +476,18 @@ export function buildHighlandCowRig(
   };
 }
 
+/**
+ * Optional hook: attaches a Blender 5.2.1 hero GLB inside the cow's articulated container
+ * while keeping stop-motion bounce, contact shadow, and diegetic tags intact.
+ */
+export function attachOptionalCowGlb(rig: HighlandCowRig, template: THREE.Group): void {
+  rig.bodyGroup.visible = false;
+  for (const leg of rig.legs) leg.visible = false;
+  const clone = template.clone(true);
+  clone.name = "optional-hero-cow-glb";
+  rig.scaleGroup.add(clone);
+}
+
 /** Animates the needle-felted Highland cow rig, including physical eye-fringe parting as `groomed` increases! */
 export function updateHighlandCowRig(
   rig: HighlandCowRig,
@@ -466,11 +501,14 @@ export function updateHighlandCowRig(
   rig.root.visible = visible;
   if (!visible) return;
 
-  // Subtle stop-motion-friendly bounce!
-  const stepBounce = Math.abs(Math.sin(state.bobPhase)) * 0.055;
-  const happyHop = state.happyTimer > 0 ? Math.abs(Math.sin(elapsed * 11)) * 0.09 : 0;
-  rig.root.position.set(state.x, stepBounce + happyHop, state.z);
+  // Subtle stop-motion-friendly bounce with grounded contact shadow!
+  const stepBounce = Math.abs(Math.sin(state.bobPhase)) * 0.058;
+  const happyHop = state.happyTimer > 0 ? Math.abs(Math.sin(elapsed * 11)) * 0.095 : 0;
+  const liftY = stepBounce + happyHop;
+  rig.root.position.set(state.x, liftY, state.z);
   rig.root.rotation.y = state.yaw;
+  rig.contactShadow.position.y = Math.max(0.02, 0.025 - liftY);
+  rig.contactShadow.scale.set(0.88 * (1 - liftY * 0.45), 1.24 * (1 - liftY * 0.45), 1);
 
   // Alternating stout woolly leg stride
   const stride = Math.sin(state.bobPhase) * 0.42;
@@ -540,13 +578,15 @@ export function updateHighlandCowRig(
   rig.chaseBadge.visible = state.state === "chasing";
   if (rig.chaseBadge.visible) rig.chaseBadge.rotation.y = elapsed * 5;
 
-  const tagKey = `${def.name}|G${def.generation}|£${state.fairValue}|${Math.round(state.groomed * 100)}`;
+  const pct = Math.round(state.groomed * 100);
+  const grade = coatGradeOf(state.groomed);
+  const tagKey = `${def.name}|G${def.generation}|£${state.fairValue}|${pct}|${grade}`;
   if (tagKey !== rig.lastTagKey) {
     rig.lastTagKey = tagKey;
     const oldMap = rig.tagMat.map;
     const nextMap = createTagTexture(
       `${def.name} · Gen ${def.generation}`,
-      `£${state.fairValue} · ${Math.round(state.groomed * 100)}% brushed`,
+      `£${state.fairValue} · ${grade} (${pct}%)`,
       "rgba(32,26,22,0.88)",
       state.groomed >= 0.7 ? "#e2be58" : "#b89566",
     );

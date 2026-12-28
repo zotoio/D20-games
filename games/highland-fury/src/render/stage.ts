@@ -16,7 +16,13 @@ import {
   type RivalFarmerKind,
 } from "../content/threats.ts";
 import type { CoastLayout } from "../world/coast.ts";
-import { buildHighlandCowRig, updateHighlandCowRig, type HighlandCowRig } from "./highland-cow.ts";
+import {
+  attachOptionalCowGlb,
+  buildHighlandCowRig,
+  updateHighlandCowRig,
+  type HighlandCowRig,
+} from "./highland-cow.ts";
+import type { LoadedOptionalAssets } from "./optional-assets.ts";
 import {
   createDriftwoodTexture,
   createFairSignTexture,
@@ -31,6 +37,8 @@ import {
   createWoolTexture,
 } from "./textures.ts";
 
+export type BurstKind = "wool" | "bolts" | "dust" | "feathers" | "splinters" | "petals";
+
 /** Read-only frame snapshot rendered by the wool-felt / stop-motion 3D stage. */
 export interface StageSnapshot {
   readonly elapsed: number;
@@ -40,6 +48,8 @@ export interface StageSnapshot {
   readonly tideRising: boolean;
   readonly centralHp: number;
   readonly reducedMotion: boolean;
+  /** Damped micro-shake amplitude (metres) triggered on heavy impacts; ignored when reducedMotion is true. */
+  readonly shakeIntensity: number;
   readonly player: {
     readonly x: number;
     readonly z: number;
@@ -175,6 +185,22 @@ interface PatchRig {
   readonly bloomGroup: THREE.Group;
 }
 
+interface ParticleSlot {
+  readonly mesh: THREE.Mesh;
+  readonly mat: THREE.MeshStandardMaterial;
+  active: boolean;
+  vx: number;
+  vy: number;
+  vz: number;
+  spinX: number;
+  spinZ: number;
+  gravity: number;
+  drag: number;
+  life: number;
+  maxLife: number;
+  baseScale: number;
+}
+
 /**
  * Handcrafted wool-felt / stop-motion coastal 3D stage for Highland Fury (`org1.jpg` aesthetic).
  * Every geometry, material, and procedural texture is tracked in `owned` and freed in `dispose()`.
@@ -187,6 +213,12 @@ export class HighlandStage {
 
   private readonly water: THREE.Mesh;
   private readonly foam: THREE.Mesh;
+  private readonly foamCrest: THREE.Mesh;
+  private readonly seaGrassBlades: { mesh: THREE.Mesh; baseRotX: number; baseRotZ: number; phase: number }[] = [];
+  private readonly particles: ParticleSlot[] = [];
+  private particleCursor = 0;
+  private driftMatRef: THREE.MeshStandardMaterial | null = null;
+  private optionalAssetsRef: LoadedOptionalAssets | null = null;
   private readonly centralRing: THREE.Mesh;
   private readonly centralFlowers: THREE.Group;
   private readonly handsGroup: THREE.Group;
@@ -288,13 +320,19 @@ export class HighlandStage {
       this.scene.add(cliff);
     }
 
-    // Muted slate-blue ocean & foamy surf band
+    // Muted slate-blue ocean & layered foamy surf band that visibly surges with the tide timer
     const oceanMat = this.keep(
-      new THREE.MeshStandardMaterial({ color: PALETTE.oceanHex, roughness: 0.62, metalness: 0.05, transparent: true, opacity: 0.9 }),
+      new THREE.MeshStandardMaterial({ color: PALETTE.oceanHex, roughness: 0.68, metalness: 0.04, transparent: true, opacity: 0.9 }),
     );
     this.water = addPlane(140, 64, 0, 0.06, 44, oceanMat);
-    const foamMat = this.keep(new THREE.MeshStandardMaterial({ color: PALETTE.foamHex, roughness: 0.9, metalness: 0, transparent: true, opacity: 0.72 }));
-    this.foam = addPlane(72, 1.4, 0, 0.08, RULES.tideLowZ, foamMat);
+    const foamMat = this.keep(
+      new THREE.MeshStandardMaterial({ color: PALETTE.foamHex, roughness: 0.92, metalness: 0, transparent: true, opacity: 0.78 }),
+    );
+    this.foam = addPlane(74, 1.55, 0, 0.08, RULES.tideLowZ, foamMat);
+    const crestMat = this.keep(
+      new THREE.MeshStandardMaterial({ color: 0xf4f0e4, roughness: 0.94, metalness: 0, transparent: true, opacity: 0.55 }),
+    );
+    this.foamCrest = addPlane(70, 0.55, 0, 0.09, RULES.tideLowZ - 0.85, crestMat);
 
     // Central Coastal Pasture Heart (lush wildflower sanctuary circle)
     const centralGeo = this.keep(new THREE.CylinderGeometry(RULES.centralRadius, RULES.centralRadius + 0.35, 0.14, 24));
@@ -324,21 +362,27 @@ export class HighlandStage {
     }
     this.scene.add(this.centralFlowers);
 
-    // Scatter organic coastal grass & daisy tufts around pasture for rich stop-motion diorama feel
-    const tuftBladeGeo = this.keep(new THREE.ConeGeometry(0.09, 0.38, 5));
+    // Scatter windswept swaying coastal sea-grass & dune reed tufts across pasture, dunes, and path!
+    const tuftBladeGeo = this.keep(new THREE.ConeGeometry(0.085, 0.46, 5));
     const grassMat = this.keep(new THREE.MeshStandardMaterial({ color: 0x6c7c44, roughness: 0.95, metalness: 0 }));
-    for (let i = 0; i < 42; i++) {
-      const gx = -16 + ((i * 7.3) % 32);
-      const gz = -13.5 + ((i * 4.7) % 17);
-      if (Math.hypot(gx - RULES.centralX, gz - RULES.centralZ) < RULES.centralRadius + 0.8) continue;
-      const blade = new THREE.Mesh(tuftBladeGeo, grassMat);
-      blade.position.set(gx, 0.16, gz);
-      blade.rotation.set(0.12 * Math.sin(i), i * 1.1, 0.14 * Math.cos(i));
+    const reedMat = this.keep(new THREE.MeshStandardMaterial({ color: 0x9b8c58, roughness: 0.94, metalness: 0 }));
+    for (let i = 0; i < 64; i++) {
+      const isDune = i >= 44;
+      const gx = isDune ? -17 + ((i * 5.9) % 34) : -16 + ((i * 7.3) % 32);
+      const gz = isDune ? 3.2 + ((i * 2.1) % 5.2) : -13.5 + ((i * 4.7) % 17);
+      if (Math.hypot(gx - RULES.centralX, gz - RULES.centralZ) < RULES.centralRadius + 0.85) continue;
+      const blade = new THREE.Mesh(tuftBladeGeo, isDune || i % 3 === 0 ? reedMat : grassMat);
+      blade.position.set(gx, isDune ? 0.22 : 0.17, gz);
+      const baseRotX = 0.12 * Math.sin(i);
+      const baseRotZ = 0.14 * Math.cos(i);
+      blade.rotation.set(baseRotX, i * 1.1, baseRotZ);
       this.scene.add(blade);
+      this.seaGrassBlades.push({ mesh: blade, baseRotX, baseRotZ, phase: i * 0.73 });
     }
 
-    // --- Handcrafted Coastal Props (Shingle Shacks, Driftwood Fences, Standing Stones, Seaside Fair Sign, North Gate & Truck) ---
+    // --- Handcrafted Coastal Props (Shingle Shacks, Driftwood Fences, Cairns, Signposts, Standing Stones, Seaside Fair Sign, North Gate & Truck) ---
     const driftMat = this.keep(new THREE.MeshStandardMaterial({ map: driftwoodTex, roughness: 0.94, metalness: 0 }));
+    this.driftMatRef = driftMat;
     const shackMat = this.keep(new THREE.MeshStandardMaterial({ map: shackWoodTex, roughness: 0.93, metalness: 0 }));
     const shingleMat = this.keep(new THREE.MeshStandardMaterial({ map: shingleTex, roughness: 0.92, metalness: 0 }));
     const stoneMat = this.keep(new THREE.MeshStandardMaterial({ color: PALETTE.mossStoneHex, bumpMap: woolBumpTex, bumpScale: 0.04, roughness: 0.95, metalness: 0 }));
@@ -444,6 +488,46 @@ export class HighlandStage {
         log.position.set(prop.x, 0.22, prop.z);
         log.rotation.set(0.08, prop.rotY, Math.PI * 0.5);
         this.scene.add(log);
+      } else if (prop.kind === "cairn") {
+        // Hand-stacked coastal basalt cairn with a tiny moss tuft!
+        const cairn = new THREE.Group();
+        cairn.position.set(prop.x, 0, prop.z);
+        cairn.rotation.y = prop.rotY;
+        const tiers: readonly [number, number, number][] = [
+          [0.52, 0.34, 0.16],
+          [0.39, 0.3, 0.45],
+          [0.27, 0.25, 0.72],
+          [0.18, 0.2, 0.94],
+        ];
+        for (let t = 0; t < tiers.length; t++) {
+          const [rad, h, y] = tiers[t]!;
+          const pebble = new THREE.Mesh(this.keep(new THREE.DodecahedronGeometry(rad, 0)), stoneMat);
+          pebble.scale.set(1.15, h / rad, 1.0);
+          pebble.position.set((t % 2 === 0 ? 1 : -1) * 0.03 * t, y, 0);
+          pebble.rotation.set(0.05 * t, t * 1.1, -0.04 * t);
+          cairn.add(pebble);
+        }
+        const mossCap = new THREE.Mesh(this.keep(new THREE.SphereGeometry(0.14, 7, 6)), grassMat);
+        mossCap.scale.set(1.2, 0.55, 1.1);
+        mossCap.position.set(0.06, 1.08, 0.02);
+        cairn.add(mossCap);
+        this.scene.add(cairn);
+      } else if (prop.kind === "directionSign") {
+        // Crooked weathered driftwood direction signpost!
+        const sign = new THREE.Group();
+        sign.position.set(prop.x, 0, prop.z);
+        sign.rotation.y = prop.rotY;
+        const pole = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.09, 0.12, prop.height, 7)), driftMat);
+        pole.position.y = prop.height * 0.5;
+        pole.rotation.z = 0.05;
+        const plank = new THREE.Mesh(this.keep(new THREE.BoxGeometry(prop.width, 0.34, 0.11)), driftMat);
+        plank.position.set(0.22, prop.height * 0.78, 0);
+        plank.rotation.z = -0.08;
+        const arrowTip = new THREE.Mesh(this.keep(new THREE.ConeGeometry(0.19, 0.32, 4)), driftMat);
+        arrowTip.rotation.z = -Math.PI * 0.5 - 0.08;
+        arrowTip.position.set(0.22 + prop.width * 0.56, prop.height * 0.74, 0);
+        sign.add(pole, plank, arrowTip);
+        this.scene.add(sign);
       } else {
         // Mossy coastal path boulder
         const rock = new THREE.Mesh(this.keep(new THREE.DodecahedronGeometry(prop.width * 0.52, 0)), stoneMat);
@@ -614,6 +698,15 @@ export class HighlandStage {
         dustPuffs.push(p);
       }
 
+      // Soft contact shadow under each robotic mower
+      const mowerShadow = new THREE.Mesh(
+        this.keep(new THREE.CircleGeometry(0.76, 14)),
+        this.keep(new THREE.MeshBasicMaterial({ color: 0x181c18, transparent: true, opacity: 0.3, depthWrite: false })),
+      );
+      mowerShadow.rotation.x = -Math.PI * 0.5;
+      mowerShadow.position.y = 0.025;
+      root.add(mowerShadow);
+
       this.scene.add(root);
       this.mowerPool.push({ root, body, bodyMat, blade, wheels, dustPuffs, beacon });
     }
@@ -629,6 +722,13 @@ export class HighlandStage {
       const def = RIVAL_FARMERS[r.kind];
       const root = new THREE.Group();
       root.visible = false;
+      const farmerShadow = new THREE.Mesh(
+        this.keep(new THREE.CircleGeometry(0.46, 12)),
+        this.keep(new THREE.MeshBasicMaterial({ color: 0x181c18, transparent: true, opacity: 0.28, depthWrite: false })),
+      );
+      farmerShadow.rotation.x = -Math.PI * 0.5;
+      farmerShadow.position.y = 0.025;
+      root.add(farmerShadow);
       const bodyGroup = new THREE.Group();
       root.add(bodyGroup);
 
@@ -717,6 +817,15 @@ export class HighlandStage {
     const bullHornMat = this.keep(new THREE.MeshStandardMaterial({ color: PALETTE.hornBaseHex, roughness: 0.82, metalness: 0 }));
     this.bullRoot = new THREE.Group();
     this.bullRoot.visible = false;
+
+    const bullShadow = new THREE.Mesh(
+      this.keep(new THREE.CircleGeometry(0.92, 16)),
+      this.keep(new THREE.MeshBasicMaterial({ color: 0x181c18, transparent: true, opacity: 0.3, depthWrite: false })),
+    );
+    bullShadow.rotation.x = -Math.PI * 0.5;
+    bullShadow.scale.set(0.9, 1.25, 1);
+    bullShadow.position.y = 0.025;
+    this.bullRoot.add(bullShadow);
 
     const bullTorso = new THREE.Mesh(this.keep(new THREE.SphereGeometry(0.68, 14, 10)), bullMat);
     bullTorso.position.set(0, 0.96, 0);
@@ -902,6 +1011,186 @@ export class HighlandStage {
     brushGroup.add(brushHandle, brushHead, bristles);
     this.brushPivot.add(rightSleeve, rightHand, brushGroup);
     this.handsGroup.add(this.brushPivot);
+
+    // --- Pre-allocated 96-slot Stop-Motion Particle Pool (wool tufts, mower bolts, hoof dust, gull feathers, petals) ---
+    const particleGeo = this.keep(new THREE.DodecahedronGeometry(0.085, 0));
+    for (let i = 0; i < 96; i++) {
+      const mat = this.keep(
+        new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          roughness: 0.92,
+          metalness: 0.05,
+          transparent: true,
+          opacity: 0.92,
+        }),
+      );
+      const mesh = new THREE.Mesh(particleGeo, mat);
+      mesh.visible = false;
+      this.scene.add(mesh);
+      this.particles.push({
+        mesh,
+        mat,
+        active: false,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        spinX: 0,
+        spinZ: 0,
+        gravity: 6,
+        drag: 2.2,
+        life: 0,
+        maxLife: 0.6,
+        baseScale: 1,
+      });
+    }
+  }
+
+  /**
+   * Optional runtime asset hook: applies loaded Blender 5.2.1 hero GLBs and ComfyUI matte
+   * PBR textures from `public/assets/manifest.json` while keeping procedural fallbacks intact.
+   */
+  applyOptionalAssets(loaded: LoadedOptionalAssets): void {
+    this.optionalAssetsRef = loaded;
+
+    const woolAlbedo = loaded.textures.get("woolFeltAlbedo");
+    const woolBump = loaded.textures.get("woolFeltBump");
+    if (woolAlbedo || woolBump) {
+      for (const rig of this.cowRigs) {
+        if (woolAlbedo) {
+          rig.woolMat.map = woolAlbedo;
+          rig.woolMat.needsUpdate = true;
+        }
+        if (woolBump) {
+          rig.woolMat.bumpMap = woolBump;
+          rig.fringeMat.bumpMap = woolBump;
+          rig.woolMat.needsUpdate = true;
+          rig.fringeMat.needsUpdate = true;
+        }
+      }
+    }
+
+    const driftAlbedo = loaded.textures.get("driftwoodAlbedo");
+    if (driftAlbedo && this.driftMatRef) {
+      this.driftMatRef.map = driftAlbedo;
+      this.driftMatRef.needsUpdate = true;
+    }
+
+    const tinAlbedo = loaded.textures.get("galvanizedTinAlbedo");
+    if (tinAlbedo) {
+      for (const m of this.mowerPool) {
+        m.bodyMat.map = tinAlbedo;
+        m.bodyMat.needsUpdate = true;
+      }
+    }
+
+    const adultGlb = loaded.models.get("cowAdult");
+    const calfGlb = loaded.models.get("cowCalf");
+    if (adultGlb || calfGlb) {
+      for (let i = 0; i < this.cowRigs.length; i++) {
+        const rig = this.cowRigs[i]!;
+        const isAdult = rig.scaleGroup.scale.x >= 0.95;
+        const tpl = isAdult ? adultGlb : calfGlb;
+        if (tpl) attachOptionalCowGlb(rig, tpl);
+      }
+    }
+  }
+
+  /** Spawns a stop-motion tactile burst (wool tufts, mower bolts/sparks, hoof dust, gull feathers, splinters, petals). */
+  spawnBurst(kind: BurstKind, x: number, y: number, z: number, colorHex?: number): void {
+    const count =
+      kind === "bolts" ? 14 : kind === "wool" ? 10 : kind === "feathers" ? 10 : kind === "dust" ? 8 : 9;
+    for (let i = 0; i < count; i++) {
+      const slot = this.particles[this.particleCursor]!;
+      this.particleCursor = (this.particleCursor + 1) % this.particles.length;
+
+      const ang = (i / count) * Math.PI * 2 + (i % 3) * 0.41;
+      const spread = kind === "bolts" ? 4.4 : kind === "wool" ? 2.1 : kind === "feathers" ? 2.4 : 2.8;
+      const speed = spread * (0.55 + ((i * 37) % 10) * 0.06);
+
+      slot.active = true;
+      slot.mesh.visible = true;
+      slot.mesh.position.set(x + Math.cos(ang) * 0.18, y + (i % 3) * 0.1, z + Math.sin(ang) * 0.18);
+      slot.vx = Math.cos(ang) * speed;
+      slot.vz = Math.sin(ang) * speed;
+
+      if (kind === "wool") {
+        slot.vy = 1.6 + (i % 4) * 0.35;
+        slot.gravity = 2.8;
+        slot.drag = 3.2;
+        slot.maxLife = 0.85;
+        slot.baseScale = 0.95 + (i % 3) * 0.25;
+        slot.mat.color.setHex(colorHex ?? PALETTE.coatGingerHex);
+        slot.mesh.scale.set(slot.baseScale, slot.baseScale * 0.8, slot.baseScale);
+      } else if (kind === "bolts") {
+        slot.vy = 3.2 + (i % 4) * 0.75;
+        slot.gravity = 11.5;
+        slot.drag = 1.1;
+        slot.maxLife = 0.72;
+        slot.baseScale = i % 3 === 0 ? 0.55 : 0.82;
+        slot.mat.color.setHex(i % 3 === 0 ? PALETTE.goldenBellHex : i % 2 === 0 ? PALETTE.mowerWheelRustHex : 0x454b4f);
+        slot.mesh.scale.set(slot.baseScale, slot.baseScale * 0.65, slot.baseScale * 1.4);
+      } else if (kind === "feathers") {
+        slot.vy = 1.4 + (i % 3) * 0.4;
+        slot.gravity = 1.3;
+        slot.drag = 4.2;
+        slot.maxLife = 1.15;
+        slot.baseScale = 1.05;
+        slot.mat.color.setHex(PALETTE.gullWhiteHex);
+        slot.mesh.scale.set(1.5, 0.28, 0.65);
+      } else if (kind === "dust") {
+        slot.vy = 0.9 + (i % 3) * 0.35;
+        slot.gravity = 1.6;
+        slot.drag = 3.5;
+        slot.maxLife = 0.55;
+        slot.baseScale = 1.35 + (i % 3) * 0.25;
+        slot.mat.color.setHex(colorHex ?? PALETTE.drySandHex);
+        slot.mesh.scale.setScalar(slot.baseScale);
+      } else if (kind === "splinters") {
+        slot.vy = 2.8 + (i % 4) * 0.5;
+        slot.gravity = 10.2;
+        slot.drag = 1.5;
+        slot.maxLife = 0.75;
+        slot.baseScale = 1.1;
+        slot.mat.color.setHex(PALETTE.driftwoodHex);
+        slot.mesh.scale.set(0.45, 0.35, 1.9);
+      } else {
+        slot.vy = 2.1 + (i % 3) * 0.5;
+        slot.gravity = 3.6;
+        slot.drag = 2.6;
+        slot.maxLife = 0.85;
+        slot.baseScale = 0.9;
+        slot.mat.color.setHex(i % 2 === 0 ? PALETTE.goldenBellHex : 0xf4efe0);
+        slot.mesh.scale.set(1.1, 0.45, 1.1);
+      }
+      slot.life = slot.maxLife;
+      slot.spinX = (i % 2 === 0 ? 1 : -1) * 5.2;
+      slot.spinZ = (i % 3 === 0 ? 1 : -1) * 4.4;
+      slot.mat.opacity = 0.92;
+    }
+  }
+
+  /** Advances the pooled stop-motion particle bursts smoothly. */
+  stepParticles(dt: number): void {
+    for (const p of this.particles) {
+      if (!p.active) continue;
+      p.life -= dt;
+      if (p.life <= 0) {
+        p.active = false;
+        p.mesh.visible = false;
+        continue;
+      }
+      p.vy -= p.gravity * dt;
+      const damp = Math.max(0, 1 - p.drag * dt);
+      p.vx *= damp;
+      p.vz *= damp;
+      p.mesh.position.x += p.vx * dt;
+      p.mesh.position.y = Math.max(0.05, p.mesh.position.y + p.vy * dt);
+      p.mesh.position.z += p.vz * dt;
+      p.mesh.rotation.x += p.spinX * dt;
+      p.mesh.rotation.z += p.spinZ * dt;
+      const frac = Math.max(0, p.life / p.maxLife);
+      p.mat.opacity = Math.min(0.92, frac * 1.4);
+    }
   }
 
   resize(width: number, height: number): void {
@@ -916,11 +1205,13 @@ export class HighlandStage {
 
     // First-person camera placement (yaw = 0 faces +Z toward ocean/cows; yaw = PI faces -Z toward North Gate)
     const walkBob = Math.sin(p.hopPhase) * 0.045 * motion;
-    const rageShake = p.rageTimer > 0 ? Math.sin(snap.elapsed * 44) * 0.06 * motion : 0;
-    this.camera.position.set(p.x + rageShake, RULES.eyeHeight + walkBob, p.z);
+    const rageShake = p.rageTimer > 0 ? Math.sin(snap.elapsed * 44) * 0.055 * motion : 0;
+    const impactShakeX = snap.reducedMotion ? 0 : Math.sin(snap.elapsed * 95) * snap.shakeIntensity;
+    const impactShakeY = snap.reducedMotion ? 0 : Math.cos(snap.elapsed * 82) * snap.shakeIntensity * 0.7;
+    this.camera.position.set(p.x + rageShake + impactShakeX, RULES.eyeHeight + walkBob + impactShakeY, p.z);
     this.camera.rotation.y = p.yaw + Math.PI;
     this.camera.rotation.x = p.pitch;
-    this.camera.rotation.z = p.rageTimer > 0 ? Math.sin(snap.elapsed * 22) * 0.03 * motion : 0;
+    this.camera.rotation.z = p.rageTimer > 0 ? Math.sin(snap.elapsed * 22) * 0.028 * motion : 0;
 
     // Dynamic FOV punch during Highland Rage Charge (respects reduced motion!)
     const targetFov = p.rageTimer > 0 ? 70 + 8 * motion : p.calm ? 68 : 70;
@@ -944,9 +1235,16 @@ export class HighlandStage {
       this.handSeedMeshes[i]!.visible = i < p.carryingSeeds;
     }
 
-    // Animate ocean surf & surging tide line
+    // Animate ocean surf, surging tide foam crest & windswept coastal sea-grass tufts!
     this.water.position.z = snap.tideZ + 32;
-    this.foam.position.z = snap.tideZ + Math.sin(snap.elapsed * 2.4) * 0.22;
+    const surfLap = Math.sin(snap.elapsed * 2.4) * 0.24;
+    this.foam.position.z = snap.tideZ + surfLap;
+    this.foamCrest.position.z = snap.tideZ - 0.85 + Math.sin(snap.elapsed * 2.4 + 1.1) * 0.34;
+    for (const blade of this.seaGrassBlades) {
+      const sway = Math.sin(snap.elapsed * 2.1 + blade.phase) * 0.16 * motion;
+      blade.mesh.rotation.z = blade.baseRotZ + sway;
+      blade.mesh.rotation.x = blade.baseRotX + sway * 0.45;
+    }
 
     // Central Coastal Pasture vitality
     const hpScale = Math.max(0.2, snap.centralHp / RULES.centralMaxHp);
@@ -1117,6 +1415,8 @@ export class HighlandStage {
   }
 
   dispose(): void {
+    this.optionalAssetsRef?.dispose();
+    this.optionalAssetsRef = null;
     for (const item of this.owned) {
       try {
         item.dispose();

@@ -1,8 +1,9 @@
 import { hz, subOf } from "@demos/audio";
 import { DropRig, HarmonicEngine, LoopVoice } from "@demos/audio/tone";
 import * as Tone from "tone";
+import type { OptionalAssetManifest, VoiceLineKey } from "../content/assets.ts";
 import type { HighlandActionId } from "../content/audio.ts";
-import { type HighlandMood, HighlandScore, type HighlandStep } from "./score.ts";
+import { type HighlandMood, HighlandScore, type HighlandStep, type MusicalState } from "./score.ts";
 
 const INITIAL_MOOD: HighlandMood = {
   scene: "title",
@@ -12,13 +13,20 @@ const INITIAL_MOOD: HighlandMood = {
   calming: false,
   raging: false,
   telegraphing: false,
+  grooming: false,
+  victorious: false,
 };
 
 /**
- * Live Tone.js organic adaptive coastal soundtrack + tactile foley for Highland Fury.
- * Windswept sea-mist bed, Mixolydian/Dorian folk-weird plucks & drone, rhythmic wooden brush-swish
- * and Highland snort foley, chord-locked mower bass (`HarmonicEngine`), live 2-bar `LoopVoice`,
- * and `DropRig` sub-bass drop on Highland Rage Charge.
+ * Live Tone.js 5-state adaptive coastal soundtrack + tactile foley + optional Qwen3-TTS
+ * voice-line player for Highland Fury (zero Stable Audio 3 sounds).
+ *
+ * States:
+ *  1. `croft`    — windswept sea-mist bed & sparse Mixolydian coastal plucks
+ *  2. `grooming` — warm offbeat folk-weird grooming groove when brushing/feeding
+ *  3. `raid`     — urgent weathered-tin clatter & chord-locked mower bass tension
+ *  4. `rage`     — live 2-bar `LoopVoice` + `DropRig` ultra-bass drop on Highland Rage Charge
+ *  5. `fanfare`  — Seaside Fair Golden Bell victory fanfare
  */
 export class HighlandAudio {
   readonly score: HighlandScore;
@@ -31,8 +39,12 @@ export class HighlandAudio {
   private lastBrushTime = 0;
   private lastBlastTime = 0;
   private lastPunchTime = 0;
+  private lastTinTime = 0;
+  private lastVoiceMs = 0;
 
   private readonly nodes: Tone.ToneAudioNode[] = [];
+  private readonly voiceBuffers = new Map<VoiceLineKey, AudioBuffer>();
+  private readonly activeVoiceSources = new Set<AudioBufferSourceNode>();
   private master: Tone.Gain | null = null;
   private shade: Tone.Filter | null = null;
   private windNoise: Tone.Noise | null = null;
@@ -40,10 +52,12 @@ export class HighlandAudio {
   private windFilter: Tone.Filter | null = null;
   private bass: Tone.MonoSynth | null = null;
   private pluck: Tone.PolySynth<Tone.Synth> | null = null;
+  private fanfareVoice: Tone.PolySynth<Tone.Synth> | null = null;
   private drone: Tone.PolySynth<Tone.Synth> | null = null;
   private sfx: Tone.PolySynth<Tone.Synth> | null = null;
   private sfxPunch: Tone.MembraneSynth | null = null;
   private brushSwish: Tone.NoiseSynth | null = null;
+  private tinClatter: Tone.MetalSynth | null = null;
   private kick: Tone.MembraneSynth | null = null;
   private snare: Tone.NoiseSynth | null = null;
   private hat: Tone.NoiseSynth | null = null;
@@ -65,14 +79,86 @@ export class HighlandAudio {
     return this.started && !this.muted;
   }
 
-  get diagnostics(): { bpm: number; groove: number; drop: number; occupiedSteps: number; muted: boolean } {
+  get diagnostics(): {
+    bpm: number;
+    state: MusicalState;
+    groove: number;
+    drop: number;
+    occupiedSteps: number;
+    voiceLinesLoaded: number;
+    muted: boolean;
+  } {
     return {
       bpm: this.score.tune.bpm,
+      state: this.score.lastState,
       groove: Number(this.score.session.looper.grooveQuality.toFixed(2)),
       drop: Number(this.score.session.drop.drop.toFixed(2)),
       occupiedSteps: this.score.session.looper.shape.occupiedSteps.length,
+      voiceLinesLoaded: this.voiceBuffers.size,
       muted: this.muted,
     };
+  }
+
+  /**
+   * Optional Qwen3-TTS deadpan voice-line loader.
+   * Only fetches entries present in the Zod-validated `manifest.voices` map (zero 404s when absent).
+   */
+  async loadOptionalVoices(manifest: OptionalAssetManifest): Promise<void> {
+    if (typeof fetch !== "function") return;
+    const entries = Object.entries(manifest.voices).filter(
+      (entry): entry is [VoiceLineKey, string] => typeof entry[1] === "string" && entry[1].length > 0,
+    );
+    if (entries.length === 0) return;
+
+    const rawCtx = Tone.getContext().rawContext as AudioContext | undefined;
+    if (!rawCtx || typeof rawCtx.decodeAudioData !== "function") return;
+
+    await Promise.all(
+      entries.map(async ([key, url]) => {
+        try {
+          const res = await fetch(url, { cache: "no-cache" });
+          if (!res.ok) return;
+          const bytes = await res.arrayBuffer();
+          const decoded = await rawCtx.decodeAudioData(bytes.slice(0));
+          this.voiceBuffers.set(key, decoded);
+        } catch {
+          // Optional voice line unavailable — synth/foley carries the beat cleanly.
+        }
+      }),
+    );
+  }
+
+  /** Plays a loaded optional Qwen3-TTS voice quip with a gentle anti-overlap cooldown. */
+  playVoice(key: VoiceLineKey, cooldownMs = 2800): void {
+    if (!this.started || this.muted) return;
+    const buffer = this.voiceBuffers.get(key);
+    if (!buffer) return;
+    const nowMs = Date.now();
+    if (nowMs - this.lastVoiceMs < cooldownMs) return;
+    this.lastVoiceMs = nowMs;
+
+    try {
+      const rawCtx = Tone.getContext().rawContext as AudioContext;
+      const src = rawCtx.createBufferSource();
+      const gain = rawCtx.createGain();
+      gain.gain.value = 0.78;
+      src.buffer = buffer;
+      src.connect(gain);
+      gain.connect(rawCtx.destination);
+      this.activeVoiceSources.add(src);
+      src.onended = () => {
+        this.activeVoiceSources.delete(src);
+        try {
+          src.disconnect();
+          gain.disconnect();
+        } catch {
+          // Already disconnected.
+        }
+      };
+      src.start();
+    } catch {
+      // Ignore Web Audio voice-line playback issues in headless tabs.
+    }
   }
 
   async unlock(): Promise<void> {
@@ -118,12 +204,19 @@ export class HighlandAudio {
           ? 180
           : Math.max(
               380,
-              950 + mood.danger * 4200 + mood.anger * 2600 + mood.tideLevel * 600 - (mood.calming ? 450 : 0),
+              950 +
+                mood.danger * 4200 +
+                mood.anger * 2600 +
+                mood.tideLevel * 600 +
+                (mood.grooming ? 650 : 0) +
+                (mood.victorious ? 1400 : 0) -
+                (mood.calming ? 450 : 0),
             );
         this.shade.frequency.rampTo(targetHz, 0.16);
       }
       if (this.windGain && this.windFilter) {
-        this.windGain.gain.rampTo(this.muted ? 0 : 0.045 + mood.tideLevel * 0.045, 0.35);
+        const windAmp = mood.victorious ? 0.025 : 0.045 + mood.tideLevel * 0.045;
+        this.windGain.gain.rampTo(this.muted ? 0 : windAmp, 0.35);
         this.windFilter.frequency.rampTo(420 + mood.tideLevel * 520, 0.4);
       }
       if (this.dropRig) {
@@ -159,7 +252,7 @@ export class HighlandAudio {
       }
 
       if (id === "rageCharge" && this.dropRig) {
-        this.dropRig.hit(now, subOf(this.score.tune.root), 0.92);
+        this.dropRig.hit(now, subOf(this.score.tune.root), 0.94);
       }
 
       if (id === "shotgunBlast" && this.blast && this.sfxPunch) {
@@ -169,6 +262,12 @@ export class HighlandAudio {
         this.blast.triggerAttackRelease("16n", t, 0.8 * plan.strength);
         this.sfxPunch.triggerAttackRelease(hz(plan.notes[0] ?? this.score.tune.root), "8n", t, 0.88);
         return;
+      }
+
+      if ((id === "mowerBonk" || id === "rivalCrash") && this.tinClatter) {
+        const tt = Math.max(now, this.lastTinTime + 0.04);
+        this.lastTinTime = tt;
+        this.tinClatter.triggerAttackRelease("32n", tt, 0.45 * plan.strength);
       }
 
       if ((id === "hurt" || id === "mowerBonk" || id === "rivalCrash") && this.sfxPunch) {
@@ -187,6 +286,17 @@ export class HighlandAudio {
   }
 
   dispose(): void {
+    for (const src of this.activeVoiceSources) {
+      try {
+        src.stop();
+        src.disconnect();
+      } catch {
+        // Already stopped.
+      }
+    }
+    this.activeVoiceSources.clear();
+    this.voiceBuffers.clear();
+
     if (this.transportId !== null) {
       try {
         const transport = Tone.getTransport();
@@ -223,10 +333,12 @@ export class HighlandAudio {
     this.windFilter = null;
     this.bass = null;
     this.pluck = null;
+    this.fanfareVoice = null;
     this.drone = null;
     this.sfx = null;
     this.sfxPunch = null;
     this.brushSwish = null;
+    this.tinClatter = null;
     this.kick = null;
     this.snare = null;
     this.hat = null;
@@ -289,6 +401,19 @@ export class HighlandAudio {
     this.pluck.volume.value = -13;
     this.pluck.connect(echo);
 
+    this.fanfareVoice = keep(
+      new Tone.PolySynth({
+        voice: Tone.Synth,
+        maxPolyphony: 6,
+        options: {
+          oscillator: { type: "sawtooth4" },
+          envelope: { attack: 0.012, decay: 0.24, sustain: 0.22, release: 0.36 },
+        },
+      }).connect(this.shade),
+    );
+    this.fanfareVoice.volume.value = -12;
+    this.fanfareVoice.connect(echo);
+
     this.drone = keep(
       new Tone.PolySynth({
         voice: Tone.Synth,
@@ -331,6 +456,19 @@ export class HighlandAudio {
         envelope: { attack: 0.015, decay: 0.13, sustain: 0 },
         volume: -10,
       }).connect(brushBand),
+    );
+
+    const tinBand = keep(new Tone.Filter(2100, "bandpass", -12).connect(this.master));
+    tinBand.Q.value = 2.0;
+    this.tinClatter = keep(
+      new Tone.MetalSynth({
+        envelope: { attack: 0.001, decay: 0.085, release: 0.03 },
+        harmonicity: 5.2,
+        modulationIndex: 22,
+        resonance: 1800,
+        octaves: 1.2,
+        volume: -16,
+      }).connect(tinBand),
     );
 
     this.kick = keep(
@@ -412,12 +550,20 @@ export class HighlandAudio {
     if (s.hat > 0 && this.hat) {
       this.hat.triggerAttackRelease(0.035, time, s.hat);
     }
+    if (s.tinClatter > 0 && this.tinClatter) {
+      const tt = Math.max(time, this.lastTinTime + 0.04);
+      this.lastTinTime = tt;
+      this.tinClatter.triggerAttackRelease("32n", tt, s.tinClatter * 0.35);
+    }
     if (s.bass && this.bass) {
       this.bass.filterEnvelope.baseFrequency = Math.min(2600, s.cutoffHz * 0.45);
       this.bass.triggerAttackRelease(hz(s.bass.midi), beat * 0.36, time, s.bass.strength);
     }
     if (s.pluck && this.pluck) {
       this.pluck.triggerAttackRelease(hz(s.pluck.midi), beat * 0.26, time, s.pluck.strength);
+    }
+    if (s.fanfare && this.fanfareVoice) {
+      this.fanfareVoice.triggerAttackRelease(hz(s.fanfare.midi), beat * 0.42, time, s.fanfare.strength);
     }
     if (s.drone && this.drone) {
       this.drone.triggerAttackRelease(s.drone.map(hz), beat * 3.6, time, 0.52);

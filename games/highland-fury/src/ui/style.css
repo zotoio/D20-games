@@ -211,6 +211,27 @@ body {
   color: var(--hf-muted);
 }
 
+.lineage-perks {
+  margin-bottom: 6px;
+  padding: 4px 7px;
+  border-radius: 7px;
+  background: rgba(127, 180, 94, 0.14);
+  border: 1px solid rgba(127, 180, 94, 0.35);
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.66rem;
+  color: #cde8b4;
+}
+
+.tree-branch {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.74rem;
+  color: var(--hf-gold);
+}
+
+.cow-row.gen-3 {
+  padding-left: 4px;
+}
+
 .gen-group + .gen-group {
   margin-top: 6px;
   padding-top: 5px;
@@ -354,11 +375,72 @@ body {
 
 .card {
   width: min(620px, 94vw);
+  max-height: 92vh;
+  overflow-y: auto;
   background: rgba(31, 26, 22, 0.95);
   border: 1px solid rgba(226, 190, 88, 0.45);
   border-radius: 16px;
   padding: 24px 26px;
   box-shadow: 0 22px 60px rgba(0, 0, 0, 0.48);
+}
+
+.card.card-wide {
+  width: min(740px, 95vw);
+}
+
+.intro-video {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--hf-border);
+  margin-bottom: 14px;
+  background: #121716;
+}
+
+.end-stats-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ceremony-ledger {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(226, 190, 88, 0.32);
+  border-radius: 11px;
+  padding: 10px 12px;
+  margin-bottom: 16px;
+}
+
+.ceremony-head {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  color: var(--hf-gold);
+  margin-bottom: 6px;
+}
+
+.ceremony-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 0;
+  border-top: 1px dashed rgba(214, 194, 158, 0.16);
+}
+
+.ceremony-cow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.96rem;
+}
+
+.ceremony-trait {
+  font-size: 0.84rem;
+  color: #e6d4b3;
+}
+
+.ceremony-grade {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.72rem;
+  color: var(--hf-muted);
 }
 
 .card-kicker {

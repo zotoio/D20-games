@@ -62,7 +62,9 @@ export interface PropSite {
     | "truck"
     | "driftwood"
     | "hayStack"
-    | "standingStone";
+    | "standingStone"
+    | "cairn"
+    | "directionSign";
 }
 
 export interface CoastLayout {
@@ -290,6 +292,14 @@ export function buildCoastLayout(seed: number): CoastLayout {
     // Coastal haystacks & driftwood logs
     { x: -15.2, z: RULES.pastureMinZ + 0.6, width: 2.4, height: 1.5, depth: 1.8, rotY: 0.2, kind: "hayStack" },
     { x: 15.0, z: RULES.pastureMinZ + 0.6, width: 2.4, height: 1.5, depth: 1.8, rotY: -0.25, kind: "hayStack" },
+
+    // Hand-stacked coastal stone cairns & weathered driftwood signpost along path & ridge
+    { x: -4.2, z: -27.4, width: 1.1, height: 1.55, depth: 1.1, rotY: 0.3, kind: "cairn" },
+    { x: 4.5, z: -15.6, width: 1.25, height: 1.7, depth: 1.25, rotY: -0.4, kind: "cairn" },
+    { x: -14.8, z: 3.4, width: 1.35, height: 1.8, depth: 1.35, rotY: 0.15, kind: "cairn" },
+    { x: 14.4, z: 2.8, width: 1.15, height: 1.5, depth: 1.15, rotY: -0.2, kind: "cairn" },
+    { x: 4.8, z: -24.4, width: 1.3, height: 2.1, depth: 0.3, rotY: -0.35, kind: "directionSign" },
+    { x: 9.2, z: RULES.pastureMinZ - 0.1, width: 1.4, height: 2.2, depth: 0.3, rotY: -0.22, kind: "directionSign" },
   ];
 
   for (let i = 0; i < 3; i++) {

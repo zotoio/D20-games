@@ -81,7 +81,7 @@ await page.evaluate(() => {
   const h = window.__GAME_TEST_HOOKS__;
   const sim = h.app.sim;
   const cow = sim.cows[0];
-  // Frame Mairi cleanly at a 3/4 front angle on the croft, with Bramble visible nearby (not photobombing the camera!)
+  // Frame Mairi cleanly at a 3/4 front angle on the croft, with Bramble & Gen 3 Heather visible nearby!
   cow.x = -2.2;
   cow.z = -34.0;
   cow.yaw = 0.42;
@@ -91,6 +91,11 @@ await page.evaluate(() => {
     sim.cows[2].x = -5.4;
     sim.cows[2].z = -35.8;
     sim.cows[2].yaw = 0.7;
+  }
+  if (sim.cows[4]) {
+    sim.cows[4].x = 1.6;
+    sim.cows[4].z = -35.4;
+    sim.cows[4].yaw = -0.35;
   }
   sim.player.x = -0.85;
   sim.player.z = -31.1;
@@ -103,21 +108,21 @@ const closeupPath = path.join(shotDir, "highland-cow-closeup.png");
 await page.screenshot({ path: closeupPath });
 check("captured Highland cow close-up screenshot", true, { path: closeupPath });
 
-// 4. Verify Brushing + Lineage UI & Screenshot #2: Mid-brush on Mairi with parted eye fringe & expanded Pedigree Panel!
+// 4. Verify Brushing + Gen 1->2->3 Lineage UI & Screenshot #2: Mid-brush on Mairi with wool-tuft burst & Pedigree Tree!
 const afterBrush = await page.evaluate(() => {
   const h = window.__GAME_TEST_HOOKS__;
   const sim = h.app.sim;
   const cow = sim.cows[0];
   const fairBefore = sim.herdFairValue;
-  // Brush Mairi twice so her shaggy eye fringe physically parts open & Gen 2 lineage multiplier surges!
+  // Brush Mairi twice so her shaggy eye fringe physically parts open & G1->G2->G3 pedigree surges!
   h.setInput({ brush: true });
   h.step(0.05, false);
   h.setInput(null);
   h.step(0.5, false);
   h.setInput({ brush: true });
-  h.step(0.08, false);
+  h.step(0.06, false);
   h.setInput(null);
-  // Reframe cleanly 2.8m in front of Mairi mid-brush-sweep with the expanded Pedigree Panel visible!
+  // Reframe cleanly 2.8m in front of Mairi mid-brush-sweep with flying wool tufts & expanded G1->G2->G3 Tree!
   cow.x = -2.5;
   cow.z = -34.2;
   cow.yaw = 0.48;
@@ -126,6 +131,8 @@ const afterBrush = await page.evaluate(() => {
   sim.player.yaw = Math.atan2(cow.x - sim.player.x, cow.z - sim.player.z);
   sim.player.pitch = -0.13;
   sim.player.brushSwingTimer = 0.22;
+  h.app.stage.spawnBurst("wool", cow.x, 1.1, cow.z + 0.35, 0xb85826);
+  h.app.stage.stepParticles(0.08);
   h.setShowLineage(true);
   h.app.renderFrame();
   return { fairBefore, ...h.getDiagnostics() };
@@ -201,13 +208,15 @@ await page.evaluate(() => {
   sim.player.z = -10.5;
   sim.player.yaw = 0.04;
   sim.player.pitch = -0.2;
+  h.app.stage.spawnBurst("bolts", -2.4, 0.72, -4.2);
+  h.app.stage.stepParticles(0.09);
   h.app.renderFrame();
 });
 const actionPath = path.join(shotDir, "mower-meadow-action.png");
 await page.screenshot({ path: actionPath });
 check("captured mower & meadow action screenshot", true, { path: actionPath });
 
-// 6. Verify Highland Rage Charge executes & round finishes cleanly with end card
+// 6. Verify Highland Rage Charge executes & round finishes cleanly with Golden Bell Award Ceremony!
 await page.evaluate(() => {
   const h = window.__GAME_TEST_HOOKS__;
   h.setInput({ charge: true });
@@ -217,13 +226,18 @@ await page.evaluate(() => {
 });
 const endDiag = await diag();
 const endCardVisible = await page.locator(".overlay:not([hidden]) .card").isVisible();
-check("round finishes cleanly with end card", Boolean(endDiag.over) && endCardVisible, {
+check("round finishes cleanly with Golden Bell Award Ceremony", Boolean(endDiag.over) && endCardVisible, {
   over: endDiag.over,
   chapter: endDiag.chapter,
   herdFairValue: endDiag.herdFairValue,
   score: endDiag.score,
   endCardVisible,
 });
+if (endDiag.over === "win") {
+  const ceremonyPath = path.join(shotDir, "golden-bell-ceremony.png");
+  await page.screenshot({ path: ceremonyPath });
+  check("captured Golden Bell Award Ceremony screenshot", true, { path: ceremonyPath });
+}
 
 // 7. Verify instant restart without leaking GPU geometries/textures
 const baseGeos = beachBefore.geometries;

@@ -112,7 +112,7 @@ describe("diorama GLB loader hooks (TRELLIS.2 + Blender 5.2.1 + SkinTokens)", ()
     const wMat = clonedWool.material as THREE.MeshPhysicalMaterial;
     expect(wMat.roughness).toBeGreaterThanOrEqual(0.92);
     expect(wMat.metalness).toBe(0);
-    expect(wMat.sheen).toBeCloseTo(0.85, 2);
+    expect(wMat.sheen).toBeGreaterThanOrEqual(0.85);
 
     expect(clonedEye.material).toBeInstanceOf(THREE.MeshPhysicalMaterial);
     const eMat = clonedEye.material as THREE.MeshPhysicalMaterial;

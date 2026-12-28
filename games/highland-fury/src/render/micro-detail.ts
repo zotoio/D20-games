@@ -75,10 +75,58 @@ interface ShockwaveSlot {
   maxRadius: number;
 }
 
+interface CurlSlot {
+  active: boolean;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  rotX: number;
+  rotY: number;
+  rotZ: number;
+  spinX: number;
+  spinY: number;
+  spinZ: number;
+  life: number;
+  maxLife: number;
+  scale: number;
+}
+
+interface PomPomSlot {
+  active: boolean;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  swayPhase: number;
+  life: number;
+  maxLife: number;
+  scale: number;
+  isRain: boolean;
+}
+
+interface SmokeRingSlot {
+  readonly mesh: THREE.Mesh;
+  readonly mat: THREE.MeshStandardMaterial;
+  active: boolean;
+  vx: number;
+  vy: number;
+  vz: number;
+  life: number;
+  maxLife: number;
+}
+
 const AMBIENT_COUNT = 220;
 const FIBER_COUNT = 180;
+const CURL_COUNT = 96;
+const POM_COUNT = 140;
 const SPARK_COUNT = 120;
 const GEAR_COUNT = 64;
+const PASTEL_POM_HEXES = [0xf8c8dc, 0xfff0b5, 0xc7e6d6, 0xd8cff5, 0xc4e3f6, 0xfad3b8, 0xf7efe0] as const;
 
 /**
  * Locked 60 fps Hyper-Detail Micro-Motion Particle & Atmosphere System:
@@ -103,6 +151,17 @@ export class MicroDetailSystem {
   private readonly fiberMesh: THREE.InstancedMesh;
   private readonly fibers: FiberSlot[] = [];
   private fiberCursor = 0;
+
+  private readonly curlMesh: THREE.InstancedMesh;
+  private readonly curls: CurlSlot[] = [];
+  private curlCursor = 0;
+
+  private readonly pomMesh: THREE.InstancedMesh;
+  private readonly poms: PomPomSlot[] = [];
+  private pomCursor = 0;
+
+  private readonly smokeRings: SmokeRingSlot[] = [];
+  private smokeRingCursor = 0;
 
   private readonly sparkMesh: THREE.InstancedMesh;
   private readonly sparks: SparkSlot[] = [];
@@ -203,6 +262,117 @@ export class MicroDetailSystem {
     this.fiberMesh.instanceMatrix.needsUpdate = true;
     if (this.fiberMesh.instanceColor) this.fiberMesh.instanceColor.needsUpdate = true;
     scene.add(this.fiberMesh);
+
+    // 2b. Curled Fleece Corkscrew Fibres (swirling springy wool locks!)
+    const curlPts: THREE.Vector3[] = [];
+    for (let s = 0; s <= 12; s++) {
+      const t = s / 12;
+      const a = t * Math.PI * 3.4;
+      const r = 0.036 * (1 - t * 0.25);
+      curlPts.push(new THREE.Vector3(Math.cos(a) * r, (t - 0.5) * 0.14, Math.sin(a) * r));
+    }
+    const curlGeo = this.keep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(curlPts), 14, 0.011, 5, false));
+    const curlMat = this.keep(
+      new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        roughness: 0.94,
+        metalness: 0.0,
+        sheen: 0.9,
+        sheenRoughness: 0.85,
+        sheenColor: new THREE.Color(0xfff1d4),
+      }),
+    );
+    this.curlMesh = new THREE.InstancedMesh(curlGeo, curlMat, CURL_COUNT);
+    this.curlMesh.frustumCulled = false;
+    for (let i = 0; i < CURL_COUNT; i++) {
+      this.curls.push({
+        active: false,
+        x: 0,
+        y: -50,
+        z: 0,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        rotX: 0,
+        rotY: 0,
+        rotZ: 0,
+        spinX: 0,
+        spinY: 0,
+        spinZ: 0,
+        life: 0,
+        maxLife: 1.4,
+        scale: 1,
+      });
+      this.curlMesh.setMatrixAt(i, this.dummy.matrix);
+      this.curlMesh.setColorAt(i, this.tmpColor.setHex(PALETTE.coatGingerHex));
+    }
+    this.curlMesh.instanceMatrix.needsUpdate = true;
+    if (this.curlMesh.instanceColor) this.curlMesh.instanceColor.needsUpdate = true;
+    scene.add(this.curlMesh);
+
+    // 2c. Floating Felt Dandelion Puffs & Pastel Felt Pom-Pom Rain!
+    const pomGeo = this.keep(new THREE.IcosahedronGeometry(0.085, 1));
+    const pomMat = this.keep(
+      new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        roughness: 0.96,
+        metalness: 0.0,
+        sheen: 1.0,
+        sheenRoughness: 0.82,
+        sheenColor: new THREE.Color(0xfff5e4),
+      }),
+    );
+    this.pomMesh = new THREE.InstancedMesh(pomGeo, pomMat, POM_COUNT);
+    this.pomMesh.frustumCulled = false;
+    for (let i = 0; i < POM_COUNT; i++) {
+      this.poms.push({
+        active: false,
+        x: 0,
+        y: -50,
+        z: 0,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        swayPhase: 0,
+        life: 0,
+        maxLife: 2.5,
+        scale: 1,
+        isRain: false,
+      });
+      this.pomMesh.setMatrixAt(i, this.dummy.matrix);
+      this.pomMesh.setColorAt(i, this.tmpColor.setHex(PASTEL_POM_HEXES[i % PASTEL_POM_HEXES.length]!));
+    }
+    this.pomMesh.instanceMatrix.needsUpdate = true;
+    if (this.pomMesh.instanceColor) this.pomMesh.instanceColor.needsUpdate = true;
+    scene.add(this.pomMesh);
+
+    // 2d. Judge-o-Matic Brass Trumpet Wool-Smoke Rings (pooled soft felt rings!)
+    const smokeGeo = this.keep(new THREE.TorusGeometry(0.28, 0.075, 8, 16));
+    for (let i = 0; i < 8; i++) {
+      const smMat = this.keep(
+        new THREE.MeshStandardMaterial({
+          color: 0xf8f3e8,
+          roughness: 0.96,
+          metalness: 0.0,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+        }),
+      );
+      const smMesh = new THREE.Mesh(smokeGeo, smMat);
+      smMesh.visible = false;
+      scene.add(smMesh);
+      this.smokeRings.push({
+        mesh: smMesh,
+        mat: smMat,
+        active: false,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        life: 0,
+        maxLife: 1.6,
+      });
+    }
 
     // 3. Microsecond-Feel High-FPS Impact Sparks (velocity-aligned bright amber streaks!)
     const sparkGeo = this.keep(new THREE.CylinderGeometry(0.01, 0.004, 0.22, 5));
@@ -305,35 +475,36 @@ export class MicroDetailSystem {
    * Emits ultra-fine 60 fps floating wool-fluff micro-fibers & sunlit golden sheen glints
    * around the Highland cow's brushable eye fringe as the wooden bristles sweep through.
    */
-  spawnBrushMicroFibers(x: number, yOffset: number, z: number, coatHex: number, count = 34): void {
+  spawnBrushMicroFibers(x: number, yOffset: number, z: number, coatHex: number, count = 34, combo = 1): void {
     const baseY = terrainHeight(x, z) + yOffset;
     let colorDirty = false;
+    const total = Math.min(64, count + Math.max(0, combo - 1) * 6);
 
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < total; i++) {
       const slot = this.fibers[this.fiberCursor]!;
       const idx = this.fiberCursor;
       this.fiberCursor = (this.fiberCursor + 1) % FIBER_COUNT;
 
       const isGlint = i % 4 === 0;
       const ang = this.spawnRng.range(0, Math.PI * 2);
-      const rad = this.spawnRng.range(0.08, 0.52);
-      const speed = isGlint ? this.spawnRng.range(0.45, 1.35) : this.spawnRng.range(0.65, 1.95);
+      const rad = this.spawnRng.range(0.08, 0.56);
+      const speed = isGlint ? this.spawnRng.range(0.45, 1.35) : this.spawnRng.range(0.65, 2.05);
 
       slot.active = true;
       slot.x = x + Math.cos(ang) * rad;
-      slot.y = baseY + this.spawnRng.range(-0.18, 0.28);
+      slot.y = baseY + this.spawnRng.range(-0.18, 0.32);
       slot.z = z + Math.sin(ang) * rad;
       slot.vx = Math.cos(ang) * speed;
-      slot.vy = this.spawnRng.range(0.45, 1.45);
+      slot.vy = this.spawnRng.range(0.55, 1.65);
       slot.vz = Math.sin(ang) * speed;
       slot.rotX = this.spawnRng.range(0, Math.PI * 2);
       slot.rotY = this.spawnRng.range(0, Math.PI * 2);
       slot.rotZ = this.spawnRng.range(0, Math.PI * 2);
       slot.spinX = this.spawnRng.range(-6.5, 6.5);
       slot.spinY = this.spawnRng.range(-5.5, 5.5);
-      slot.maxLife = isGlint ? this.spawnRng.range(0.75, 1.35) : this.spawnRng.range(0.95, 1.75);
+      slot.maxLife = isGlint ? this.spawnRng.range(0.75, 1.35) : this.spawnRng.range(0.95, 1.85);
       slot.life = slot.maxLife;
-      slot.scale = isGlint ? this.spawnRng.range(0.55, 1.05) : this.spawnRng.range(0.8, 1.65);
+      slot.scale = isGlint ? this.spawnRng.range(0.55, 1.05) : this.spawnRng.range(0.85, 1.75);
       slot.isGlint = isGlint;
 
       if (isGlint) {
@@ -349,6 +520,107 @@ export class MicroDetailSystem {
     if (colorDirty && this.fiberMesh.instanceColor) {
       this.fiberMesh.instanceColor.needsUpdate = true;
     }
+
+    // Swirling curled fleece corkscrew locks!
+    const curlCount = Math.min(20, 8 + combo * 2);
+    for (let i = 0; i < curlCount; i++) {
+      const c = this.curls[this.curlCursor]!;
+      const idx = this.curlCursor;
+      this.curlCursor = (this.curlCursor + 1) % CURL_COUNT;
+
+      const ang = this.spawnRng.range(0, Math.PI * 2);
+      const spd = this.spawnRng.range(0.8, 2.3);
+      c.active = true;
+      c.x = x + Math.cos(ang) * 0.4;
+      c.y = baseY + this.spawnRng.range(0.05, 0.45);
+      c.z = z + Math.sin(ang) * 0.4;
+      c.vx = Math.cos(ang) * spd;
+      c.vy = this.spawnRng.range(0.8, 2.1);
+      c.vz = Math.sin(ang) * spd;
+      c.rotX = this.spawnRng.range(0, Math.PI * 2);
+      c.rotY = this.spawnRng.range(0, Math.PI * 2);
+      c.rotZ = this.spawnRng.range(0, Math.PI * 2);
+      c.spinX = this.spawnRng.range(-7, 7);
+      c.spinY = this.spawnRng.range(-7, 7);
+      c.spinZ = this.spawnRng.range(-6, 6);
+      c.maxLife = this.spawnRng.range(1.1, 2.1);
+      c.life = c.maxLife;
+      c.scale = this.spawnRng.range(0.9, 1.55);
+
+      this.tmpColor.setHex(coatHex);
+      this.tmpColor.lerp(new THREE.Color(0xfdf2dc), this.spawnRng.range(0.25, 0.65));
+      this.curlMesh.setColorAt(idx, this.tmpColor);
+    }
+    if (this.curlMesh.instanceColor) this.curlMesh.instanceColor.needsUpdate = true;
+
+    // Floating felt dandelion puffs!
+    const puffCount = Math.min(12, 3 + combo);
+    for (let i = 0; i < puffCount; i++) {
+      const p = this.poms[this.pomCursor]!;
+      const idx = this.pomCursor;
+      this.pomCursor = (this.pomCursor + 1) % POM_COUNT;
+      const ang = this.spawnRng.range(0, Math.PI * 2);
+      p.active = true;
+      p.isRain = false;
+      p.x = x + Math.cos(ang) * 0.45;
+      p.y = baseY + this.spawnRng.range(0.15, 0.55);
+      p.z = z + Math.sin(ang) * 0.45;
+      p.vx = Math.cos(ang) * this.spawnRng.range(0.45, 1.45);
+      p.vy = this.spawnRng.range(0.65, 1.55);
+      p.vz = Math.sin(ang) * this.spawnRng.range(0.45, 1.45);
+      p.swayPhase = this.spawnRng.range(0, Math.PI * 2);
+      p.maxLife = this.spawnRng.range(1.5, 2.8);
+      p.life = p.maxLife;
+      p.scale = this.spawnRng.range(0.55, 1.05);
+      this.tmpColor.setHex(i === 0 ? 0xfff8ea : PASTEL_POM_HEXES[i % PASTEL_POM_HEXES.length]!);
+      this.pomMesh.setColorAt(idx, this.tmpColor);
+    }
+    if (this.pomMesh.instanceColor) this.pomMesh.instanceColor.needsUpdate = true;
+  }
+
+  /**
+   * Rains tiny pastel needle-felted pom-poms down from the surreal overhead wool-clouds
+   * whenever a Synchronized Herd Moo Shockwave lands!
+   */
+  spawnPomPomRain(centerX: number, centerZ: number, count = 64): void {
+    for (let i = 0; i < count; i++) {
+      const p = this.poms[this.pomCursor]!;
+      const idx = this.pomCursor;
+      this.pomCursor = (this.pomCursor + 1) % POM_COUNT;
+
+      p.active = true;
+      p.isRain = true;
+      p.x = centerX + this.spawnRng.range(-18, 18);
+      p.z = centerZ + this.spawnRng.range(-18, 18);
+      p.y = this.spawnRng.range(8.5, 16.0);
+      p.vx = this.spawnRng.range(-0.6, 0.6);
+      p.vy = this.spawnRng.range(-2.6, -1.35);
+      p.vz = this.spawnRng.range(-0.5, 0.5);
+      p.swayPhase = this.spawnRng.range(0, Math.PI * 2);
+      p.maxLife = this.spawnRng.range(4.2, 7.2);
+      p.life = p.maxLife;
+      p.scale = this.spawnRng.range(0.85, 1.85);
+      this.tmpColor.setHex(PASTEL_POM_HEXES[i % PASTEL_POM_HEXES.length]!);
+      this.pomMesh.setColorAt(idx, this.tmpColor);
+    }
+    if (this.pomMesh.instanceColor) this.pomMesh.instanceColor.needsUpdate = true;
+  }
+
+  /** Emits a fluffy white wool-smoke ring puffing outward from Lord Archibald's brass trumpets! */
+  spawnWoolSmokeRing(x: number, y: number, z: number, dirX: number, dirZ: number): void {
+    const slot = this.smokeRings[this.smokeRingCursor]!;
+    this.smokeRingCursor = (this.smokeRingCursor + 1) % this.smokeRings.length;
+    slot.active = true;
+    slot.maxLife = 1.9;
+    slot.life = slot.maxLife;
+    slot.vx = dirX * 1.9;
+    slot.vy = 1.35;
+    slot.vz = dirZ * 1.9;
+    slot.mesh.visible = true;
+    slot.mesh.position.set(x, y, z);
+    slot.mesh.lookAt(x + dirX * 3, y + 0.3, z + dirZ * 3);
+    slot.mesh.scale.setScalar(0.55);
+    slot.mat.opacity = 0.88;
   }
 
   /**
@@ -491,7 +763,8 @@ export class MicroDetailSystem {
       sw.mesh.scale.set(0.55, 1, 0.55);
       sw.mat.opacity = 0.9;
     }
-    this.spawnBrushMicroFibers(x, 1.1, z, 0xffdf78, Math.min(64, 24 + cowCount * 8));
+    this.spawnBrushMicroFibers(x, 1.1, z, 0xffdf78, Math.min(64, 24 + cowCount * 8), 3);
+    this.spawnPomPomRain(x, z, Math.min(82, 42 + cowCount * 6));
   }
 
   /**
@@ -569,6 +842,104 @@ export class MicroDetailSystem {
       this.fiberMesh.setMatrixAt(i, this.dummy.matrix);
     }
     if (fiberDirty) this.fiberMesh.instanceMatrix.needsUpdate = true;
+
+    // 2b. Curled fleece corkscrew locks
+    let curlDirty = false;
+    for (let i = 0; i < CURL_COUNT; i++) {
+      const c = this.curls[i]!;
+      if (!c.active) continue;
+      curlDirty = true;
+      c.life -= effectDt;
+      if (c.life <= 0) {
+        c.active = false;
+        this.dummy.position.set(0, -50, 0);
+        this.dummy.scale.setScalar(0.0001);
+        this.dummy.updateMatrix();
+        this.curlMesh.setMatrixAt(i, this.dummy.matrix);
+        continue;
+      }
+      const drag = Math.max(0, 1 - 2.6 * effectDt);
+      c.vx = c.vx * drag + Math.sin(elapsed * 4.4 + i) * 0.8 * effectDt;
+      c.vz = c.vz * drag + Math.cos(elapsed * 3.8 + i * 1.4) * 0.8 * effectDt;
+      c.vy = c.vy * Math.max(0, 1 - 2.0 * effectDt) - 0.68 * effectDt;
+      c.x += c.vx * effectDt;
+      c.y = Math.max(terrainHeight(c.x, c.z) + 0.05, c.y + c.vy * effectDt);
+      c.z += c.vz * effectDt;
+      c.rotX += c.spinX * effectDt;
+      c.rotY += c.spinY * effectDt;
+      c.rotZ += c.spinZ * effectDt;
+      const frac = Math.max(0, c.life / c.maxLife);
+      const fade = Math.min(1, frac * 2.4);
+      this.dummy.position.set(c.x, c.y, c.z);
+      this.dummy.rotation.set(c.rotX, c.rotY, c.rotZ);
+      this.dummy.scale.setScalar(c.scale * fade);
+      this.dummy.updateMatrix();
+      this.curlMesh.setMatrixAt(i, this.dummy.matrix);
+    }
+    if (curlDirty) this.curlMesh.instanceMatrix.needsUpdate = true;
+
+    // 2c. Floating felt dandelion puffs & pastel felt pom-pom rain
+    let pomDirty = false;
+    for (let i = 0; i < POM_COUNT; i++) {
+      const p = this.poms[i]!;
+      if (!p.active) continue;
+      pomDirty = true;
+      p.life -= realDt;
+      if (p.life <= 0) {
+        p.active = false;
+        this.dummy.position.set(0, -50, 0);
+        this.dummy.scale.setScalar(0.0001);
+        this.dummy.updateMatrix();
+        this.pomMesh.setMatrixAt(i, this.dummy.matrix);
+        continue;
+      }
+      if (p.isRain) {
+        p.x += (p.vx + Math.sin(elapsed * 2.2 + p.swayPhase) * 0.9) * realDt;
+        p.z += (p.vz + Math.cos(elapsed * 1.9 + p.swayPhase) * 0.7) * realDt;
+        p.y += p.vy * realDt;
+        const floor = terrainHeight(p.x, p.z) + 0.09;
+        if (p.y < floor) {
+          p.y = floor;
+          p.vy = Math.abs(p.vy) * 0.36;
+          p.vx *= 0.65;
+          p.vz *= 0.65;
+        }
+      } else {
+        const drag = Math.max(0, 1 - 1.9 * realDt);
+        p.vx = p.vx * drag + Math.sin(elapsed * 2.8 + p.swayPhase) * 0.55 * realDt;
+        p.vz = p.vz * drag + Math.cos(elapsed * 2.4 + p.swayPhase) * 0.55 * realDt;
+        p.vy = p.vy * drag + Math.sin(elapsed * 1.8 + p.swayPhase) * 0.35 * realDt - 0.14 * realDt;
+        p.x += p.vx * realDt;
+        p.y = Math.max(terrainHeight(p.x, p.z) + 0.08, p.y + p.vy * realDt);
+        p.z += p.vz * realDt;
+      }
+      const frac = Math.max(0, p.life / p.maxLife);
+      const fade = Math.min(1, frac * 2.6);
+      const bounce = p.isRain ? 1.0 + Math.sin(elapsed * 6.5 + p.swayPhase) * 0.08 : 1.0;
+      this.dummy.position.set(p.x, p.y, p.z);
+      this.dummy.rotation.set(elapsed * 1.4 + p.swayPhase, elapsed * 1.1, 0);
+      this.dummy.scale.setScalar(p.scale * fade * bounce);
+      this.dummy.updateMatrix();
+      this.pomMesh.setMatrixAt(i, this.dummy.matrix);
+    }
+    if (pomDirty) this.pomMesh.instanceMatrix.needsUpdate = true;
+
+    // 2d. Judge-o-Matic brass trumpet wool-smoke rings
+    for (const sr of this.smokeRings) {
+      if (!sr.active) continue;
+      sr.life -= realDt;
+      if (sr.life <= 0) {
+        sr.active = false;
+        sr.mesh.visible = false;
+        continue;
+      }
+      const t = 1 - sr.life / sr.maxLife;
+      sr.mesh.position.x += sr.vx * realDt;
+      sr.mesh.position.y += (sr.vy + t * 0.4) * realDt;
+      sr.mesh.position.z += sr.vz * realDt;
+      sr.mesh.scale.setScalar(0.55 + t * 2.15);
+      sr.mat.opacity = Math.max(0, (1 - t) * (1 - t) * 0.85);
+    }
 
     // 3. Velocity-stretched 60 fps impact sparks
     let sparkDirty = false;
@@ -679,6 +1050,9 @@ export class MicroDetailSystem {
   get activeCount(): number {
     let n = AMBIENT_COUNT;
     for (const f of this.fibers) if (f.active) n++;
+    for (const c of this.curls) if (c.active) n++;
+    for (const p of this.poms) if (p.active) n++;
+    for (const sr of this.smokeRings) if (sr.active) n++;
     for (const s of this.sparks) if (s.active) n++;
     for (const g of this.gears) if (g.active) n++;
     for (const sw of this.shockwaves) if (sw.active) n++;

@@ -531,7 +531,12 @@ export class HighlandAudio {
       if (id === "brush" && this.brushSwish) {
         const t = Math.max(now, this.lastBrushTime + 0.04);
         this.lastBrushTime = t;
-        this.brushSwish.triggerAttackRelease("16n", t, 0.55 * plan.strength);
+        this.brushSwish.triggerAttackRelease("16n", t, 0.62 * plan.strength);
+        if (lift >= 1 && this.sfx) {
+          const pent = [0, 2, 4, 7, 9, 12];
+          const step = pent[Math.min(pent.length - 1, Math.round(lift))]!;
+          this.sfx.triggerAttackRelease(hz(this.score.tune.root + 12 + step), "16n", t + 0.03, 0.24);
+        }
       }
 
       if (id === "snort" && this.sfxPunch && this.brushSwish) {
@@ -620,6 +625,19 @@ export class HighlandAudio {
         this.sfx.triggerAttackRelease(hz(r), "32n", now, 0.36);
         this.sfx.triggerAttackRelease(hz(r + 7), "32n", now + 0.03, 0.32);
       }
+    } catch {
+      // Ignore Web Audio jitter.
+    }
+  }
+
+  /** Quirky eccentric Judge-o-Matic brass flank-trumpet toot (procedural only, zero voice!). */
+  playTrumpetToot(): void {
+    if (!this.started || this.muted || !this.fanfareVoice) return;
+    try {
+      const now = Tone.immediate() + 0.01;
+      const root = this.score.tune.root + 5;
+      this.fanfareVoice.triggerAttackRelease([hz(root), hz(root + 4)], "16n", now, 0.34);
+      this.fanfareVoice.triggerAttackRelease([hz(root + 7), hz(root + 11)], "8n", now + 0.14, 0.4);
     } catch {
       // Ignore Web Audio jitter.
     }

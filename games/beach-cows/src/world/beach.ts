@@ -16,7 +16,7 @@ export interface PropSite {
   readonly width: number;
   readonly height: number;
   readonly depth: number;
-  readonly kind: "duneBale" | "driftwood" | "duneFence";
+  readonly kind: "duneBale" | "driftwood" | "duneFence" | "farmFence" | "farmBarn" | "pathRock" | "fairSign" | "gatePost" | "truck";
 }
 
 export interface CowSpawnSite {
@@ -34,7 +34,10 @@ export interface RivalSpawnSite {
 export interface BeachLayout {
   readonly seed: number;
   readonly initialFood: readonly FoodSpawnSite[];
+  readonly farmFood: readonly FoodSpawnSite[];
+  readonly pathFood: readonly FoodSpawnSite[];
   readonly cows: readonly CowSpawnSite[];
+  readonly farmCows: readonly CowSpawnSite[];
   readonly rivals: readonly RivalSpawnSite[];
   readonly props: readonly PropSite[];
   /** Starting phase of the tide cycle in radians so different seeds vary tide timing slightly. */
@@ -61,14 +64,25 @@ export function pickTideFoodKind(rng: SeededRng): FoodKind {
   return rng.pick(TIDE_FOOD_KINDS);
 }
 
-/** Builds a deterministic beach layout for a given seed. Free of Three.js and DOM. */
+/** Builds a deterministic farm → path → beach layout for a given seed. Free of Three.js and DOM. */
 export function buildBeach(seed: number): BeachLayout {
   const root = new SeededRng(seed);
   const foodRng = root.fork("initial-food");
+  const farmRng = root.fork("farm-food");
+  const pathRng = root.fork("path-food");
   const cowRng = root.fork("cows");
   const rivalRng = root.fork("rivals");
   const propRng = root.fork("props");
   const tideRng = root.fork("tide");
+
+  const farmCows: CowSpawnSite[] = COW_KINDS.map((kind) => {
+    const def = COWS[kind];
+    return {
+      kind,
+      x: def.farmHomeX + cowRng.range(-0.8, 0.8),
+      z: def.farmHomeZ + cowRng.range(-0.6, 0.6),
+    };
+  });
 
   const cows: CowSpawnSite[] = COW_KINDS.map((kind) => {
     const def = COWS[kind];
@@ -88,8 +102,29 @@ export function buildBeach(seed: number): BeachLayout {
     };
   });
 
+  // Farmyard breakfast piles — prefer non-wash-risk land food near the cows.
+  const farmFood: FoodSpawnSite[] = [];
+  for (let i = 0; i < 4; i++) {
+    const kind = pickLandFoodKind(farmRng);
+    farmFood.push({
+      kind,
+      x: farmRng.range(-5.5, 5.5),
+      z: farmRng.range(RULES.farmMinZ + 4.5, RULES.farmMaxZ - 2.5),
+    });
+  }
+
+  // Coastal path seaweed / forage so the player learns wash-risk food before the beach.
+  const pathFood: FoodSpawnSite[] = [];
+  for (let i = 0; i < 3; i++) {
+    const kind = pickTideFoodKind(pathRng);
+    pathFood.push({
+      kind,
+      x: pathRng.range(-4.5, 4.5),
+      z: pathRng.range(RULES.farmMaxZ + 1.5, RULES.duneMinZ - 1.2),
+    });
+  }
+
   const initialFood: FoodSpawnSite[] = [];
-  // Guarantee an immediate nearby reward in the first 2 seconds so the player's first feed happens right away.
   const firstLandKind = pickLandFoodKind(foodRng);
   initialFood.push({
     kind: firstLandKind,
@@ -108,7 +143,31 @@ export function buildBeach(seed: number): BeachLayout {
   }
 
   const props: PropSite[] = [
-    // Simple grey-box hay stacks and fence posts along the back dune edge to orient the camera clearly.
+    // Farmyard grey-box barn and fence rails.
+    { x: -10.5, z: RULES.farmMinZ + 2.2, width: 5.5, height: 3.6, depth: 4.2, kind: "farmBarn" },
+    { x: 10.5, z: RULES.farmMinZ + 1.8, width: 4.2, height: 2.4, depth: 3.4, kind: "farmBarn" },
+    { x: -8, z: RULES.farmMaxZ + 0.2, width: 4.5, height: 1.4, depth: 0.35, kind: "farmFence" },
+    { x: 8, z: RULES.farmMaxZ + 0.2, width: 4.5, height: 1.4, depth: 0.35, kind: "farmFence" },
+    // Open farm gate gap in the middle (no fence block from -3.5..3.5).
+    { x: -12.5, z: (RULES.farmMinZ + RULES.farmMaxZ) * 0.5, width: 0.35, height: 1.5, depth: 10, kind: "farmFence" },
+    { x: 12.5, z: (RULES.farmMinZ + RULES.farmMaxZ) * 0.5, width: 0.35, height: 1.5, depth: 10, kind: "farmFence" },
+
+    // Path rocks.
+    { x: -5.5, z: -20.5, width: 1.8, height: 0.7, depth: 1.4, kind: "pathRock" },
+    { x: 4.8, z: -18.2, width: 1.5, height: 0.55, depth: 1.2, kind: "pathRock" },
+    { x: -2.2, z: -16.0, width: 1.2, height: 0.45, depth: 1.6, kind: "pathRock" },
+
+    // Seaside Fair sign at the top of the beach.
+    { x: 0, z: RULES.duneMinZ - 0.2, width: 5.8, height: 2.4, depth: 0.35, kind: "fairSign" },
+
+    // Exit gate posts (always present; glow when open).
+    { x: RULES.gateX - RULES.gateHalfWidth, z: RULES.gateZ, width: 0.55, height: 3.2, depth: 0.55, kind: "gatePost" },
+    { x: RULES.gateX + RULES.gateHalfWidth, z: RULES.gateZ, width: 0.55, height: 3.2, depth: 0.55, kind: "gatePost" },
+
+    // Farm truck (hidden until gate opens via stage visibility).
+    { x: RULES.gateX - 6.5, z: RULES.gateZ - 2.2, width: 3.6, height: 2.2, depth: 5.4, kind: "truck" },
+
+    // Dune props.
     { x: -14.5, z: RULES.duneMinZ - 0.5, width: 2.2, height: 1.4, depth: 1.6, kind: "duneBale" },
     { x: 14.5, z: RULES.duneMinZ - 0.5, width: 2.2, height: 1.4, depth: 1.6, kind: "duneBale" },
     { x: 0, z: RULES.duneMinZ - 0.6, width: 6.4, height: 0.95, depth: 0.35, kind: "duneFence" },
@@ -127,7 +186,10 @@ export function buildBeach(seed: number): BeachLayout {
   return {
     seed,
     initialFood,
+    farmFood,
+    pathFood,
     cows,
+    farmCows,
     rivals,
     props,
     tidePhaseOffset: tideRng.range(0, Math.PI * 0.45),

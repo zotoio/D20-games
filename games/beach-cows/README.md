@@ -1,11 +1,11 @@
 # Beach Cows (Stage 2 Playable Grey Box)
 
-A playful single-player 3D browser game built in Three.js where you feed three hungry cows on a sunny beach while defensive cows chase food-stealing seagulls, the tide sweeps shoreline seaweed back out to sea, and competing farmers carrying stylized non-graphic shotguns contest the herd.
+A playful **first-person** single-player 3D browser game built in Three.js. Take your herd to the annual Seaside Fair for the Golden Bell: feed three hungry cows on a sunny beach, dodge rival farmers' telegraphed shotguns, protect food from seagulls and the tide, then lead the cows out the marked gate.
 
 > **Status: Stage 2 Playable Grey Box (awaiting playtest).**
 > Detailed art, Stage 5 lighting/reflections, VFX polish, and the `zoto`-rendered MP4 intro video will be added **after** Andrew's playtest.
 
-![Beach Cows Stage 2 grey-box gameplay](artifacts/qa/gameplay.png)
+![Beach Cows Stage 2 first-person grey box](artifacts/qa/gameplay.png)
 
 ## Initial Prompt
 
@@ -22,8 +22,14 @@ Built from Andrew's prompts (verbatim):
 > "I should have competing farmers with shotguns on the beach."
 >
 > "Do the standard. Don't go like too deep on the detail until we've tried it." / "Just make it fun."
+>
+> "So the mockup was pretty much like an overhead isometric view. Let's change it to be first person."
 
 *(Note: The `zoto`-rendered intro MP4 and clickable poster will be added here in Stage 8 after the grey-box playtest.)*
+
+## Backstory
+
+You and the neighbouring farmers are taking your herds to the annual **Seaside Fair**, where the best-fed herd wins the **Golden Bell**. Your three cows — Buttercup, Clover, and Barnaby — are having breakfast at the farm above the coast when seagulls steal their hay. The cows chase the thieves down to the beach. Rival Jed and Rival Mae arrive with stylized shotguns. The contest is on.
 
 ## Run It
 
@@ -47,20 +53,29 @@ pnpm --filter beach-cows build && pnpm --filter beach-cows start  # preview on h
 
 | Action | Keys |
 | --- | --- |
-| Move farmer | `W A S D` or `Arrow Keys` |
-| Dodge-dash (clear shotgun cones / sprint for seaweed) | `Space` |
-| Toss food to nearby cow (or walk close to auto-feed) | `E` |
+| Look | Mouse (click to pointer-lock; hold-drag / edge-turn if lock is unavailable) |
+| Move | `W A S D` or `Arrow Keys` |
+| Dodge-dash | `Space` |
+| Toss food to a cow ahead (or walk close to auto-feed) | `E` |
 | Pause / resume | `P` or `Esc` |
 | Mute / unmute adaptive soundtrack | `M` |
-| Instant restart (new beach seed) | `R` |
+| Instant restart (new seed from the farmyard) | `R` |
 
-## Core Loop (Stage 2 Grey Box)
+## Playable Intro (~60–90s)
 
-- **Three Cows (`Buttercup`, `Clover`, `Barnaby`)**: Each cow has a floating hunger bar. If two cows get too hungry and wander off the beach, you lose.
-- **Seaweed vs. Normal Cow Food**: Seaweed washes ashore on the wet tide zone for big points and nutrition, but an incoming high tide washes uncollected seaweed back out to sea. Hay and grass spawn safely higher up on the dry sand and dune edge.
-- **Seagulls & Defensive Cows**: Seagulls swoop onto uncollected food with a ground target ring. Nearby cows spot them, show a gold alert badge, and charge to chase the seagulls off for bonus points.
-- **Competing Farmers with Shotguns**: Rival Jed and Rival Mae forage food, feed cows for competing points, and telegraph stylized, non-graphic shotgun blasts with a clear ground warning cone (amber tracking -> flashing red lock-on) before firing a knockback burst. Lose all 3 hearts and the shift ends.
-- **Adaptive Soundtrack (`@demos/audio` + Tone.js)**: Deterministic coastal `MusicSeed` whose rhythm, percussion, chords, and scale-tuned action SFX respond dynamically to gull swoops, cow hunger, tide surges, and shotgun warnings.
+1. **Farm breakfast** — Pick up hay and feed a cow to learn movement and feeding.
+2. **Seagull raid** — Gulls steal farm food; cows chase them through the open gate.
+3. **Coastal path** — Follow the cows, learn dash, and grab seaweed on the rocks.
+4. **Beach arrival** — Rival farmers announce the Golden Bell contest; the main round begins.
+
+## Beach Contest
+
+- Persistent **Seaside Fair Objectives** panel + fair sign at the top of the beach.
+- Feed the cows **8 times total**, each of the three cows **at least twice**, and keep a **higher score than the rivals**.
+- Protect food from seagulls and the tide; keep cows fed; dodge shotgun warning cones / floating SHOTGUN markers.
+- When goals are met, the farm truck arrives and a banner marks the **north gate open**. Lead the cows there before high tide to leave and win.
+- **Ending:** the herd wins the Golden Bell; a cow chases away a seagull trying to steal it.
+- **Lose** if high tide arrives before you leave, hearts run out, or too many cows wander off — the end card explains why; press `R` to retry.
 
 ## Pending After Playtest
 

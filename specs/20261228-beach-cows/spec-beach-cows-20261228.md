@@ -6,11 +6,11 @@ Completed (Stage 2 Grey Box — Stopped at `user-greybox-stop` for Playtest)
 ## Overview
 Build the Stage 2 playable grey-box version of **Beach Cows** in `games/beach-cows` inside `zotoio/D20-games`, following [artifacts/d20-inception-brief.md](../../artifacts/d20-inception-brief.md) and [artifacts/d20-inception-plan.md](../../artifacts/d20-inception-plan.md).
 
-`REQUIREMENTS_GATE: satisfied` — Andrew approved the inception brief and plan on 2026-12-28 ("Okay. Good to go."), added computer-controlled competing farmers carrying shotguns on the beach, and gave final direction: "Just make it fun."
+`REQUIREMENTS_GATE: satisfied` — Andrew approved the inception brief and plan on 2026-12-28 ("Okay. Good to go."), added computer-controlled competing farmers carrying shotguns on the beach, gave final direction: "Just make it fun.", then requested Seaside Fair / Golden Bell narrative with a playable intro and clear leave/win conditions, and first-person camera ("Let's change it to be first person.").
 
 **Stage Alignment (Open Game Studio / D20 §4):**
 - **Stage 1 (Pitch)**: Captured in `artifacts/d20-inception-brief.md`.
-- **Stage 2 (Grey box — executed now, subtasks 01–03)**: Playable 3D grey-box round on one beach with 3 cows, seaweed & normal cow food (hay, grass), tide surge washing away shoreline food, food-stealing seagulls chased by defensive cows, competing farmers with stylized non-graphic telegraphed shotguns, basic adaptive soundtrack via `@demos/audio`, win/lose/restart, 40-seed bot gates, and browser QA verification. **Stop at `user-greybox-stop` checkpoint for Andrew's playtest.**
+- **Stage 2 (Grey box — executed now, subtasks 01–03)**: First-person playable grey box with farmyard → path → beach intro, Seaside Fair Golden Bell contest (8 feeds / ≥2 per cow / beat rivals / escort through marked gate), tide/seagull/rival shotgun loop, adaptive `@demos/audio` for intro + contest, win/lose/restart, 40-seed bot gates, and browser QA verification. **Stop at `user-greybox-stop` checkpoint for Andrew's playtest.**
 - **Stages 3–8 (Deferred until after Andrew's playtest)**:
   - Stage 3: Fun check (user-only sign-off; three rounds, wants a fourth).
   - Stage 4: Game feel polish (squash/hit-stop/tuning after playtest feedback).
@@ -22,20 +22,22 @@ Build the Stage 2 playable grey-box version of **Beach Cows** in `games/beach-co
 ## Key Decisions
 - **Reuse workspace packages**: Build on `@demos/core`, `@demos/audio`, `@demos/showcase-ui`, and `@demos/testkit` plus catalog `three`, `tone`, and `zod`. Add zero new third-party dependencies.
 - **Strict layer stack**: Keep `src/content` and `src/world` free of Three.js and the DOM; run simulation at a fixed `1/60 s` step with `SeededRng` (no `Math.random` in rules/world) so unit tests and the D20 `run_bots.mjs` 40-seed harness run deterministically headlessly.
-- **Stylized non-graphic rival farmers**: Two computer-controlled rival farmers forage food, feed cows for competing points, and telegraph shotgun blasts with a clear ground aim cone, audio warning, and lock-on window (~0.95 s) before firing a cartoonish knockback puff (player loses 1 of 3 hearts and drops carried food, with brief invulnerability frames).
-- **Basic adaptive soundtrack in Stage 2**: Wire `@demos/audio` (`musicSeed`, `LiveSession`, `MusicalActionBus`, `LoopVoice`, `DropRig`) + Tone.js into `src/audio/` so coastal calm smoothly intensifies when gulls swoop, cows starve, the tide surges, or rival farmers aim shotguns.
+- **First-person camera**: Mouse look with pointer lock (click-drag / edge-turn fallback), WASD relative to facing, crosshair, FP hands with carried food, billboarded cow hunger bars/names, ground shotgun cones + floating SHOTGUN markers, and a glowing exit gate banner.
+- **Seaside Fair narrative**: Playable farmyard → path → beach intro; persistent objectives; Golden Bell win via gate escort; explained lose states.
+- **Stylized non-graphic rival farmers**: Two computer-controlled rival farmers forage food, feed cows for competing points, and telegraph shotgun blasts with a clear ground aim cone, audio warning, and lock-on window before firing a cartoonish knockback puff.
+- **Basic adaptive soundtrack in Stage 2**: Wire `@demos/audio` + Tone.js for intro and contest moods.
 - **Stop after Stage 2**: Defer detailed art, lighting/reflections, and `zoto` MP4 intro video until after Andrew's playtest.
 
 ## Requirements
-1. Single-player 3D browser game in `games/beach-cows` using Three.js on one beach with real-metre flat grey-box geometry and clear semantic colours.
-2. Three data-driven cows (`src/content/cows.ts`) with hunger meters; starving cows wander off the beach.
-3. Data-driven food types (`src/content/foods.ts`): tide-washed seaweed (high reward, tide risk) plus normal cow food (hay and grass on dry sand).
-4. Cyclic beach tide that washes fresh seaweed onto the wet zone and sweeps away uncollected food left near the water.
-5. Seagulls that swoop in to steal food, and defensive cows that detect and chase seagulls away.
-6. Computer-controlled competing farmers carrying shotguns who compete for food and cows, telegraph clearly before firing, and deal stylized non-graphic knockback/heart loss.
-7. Clear round win/lose conditions, instant restart (`R`), responsive keyboard controls (`WASD`/Arrows + `Space` dash + `E` toss/feed + `M` mute), and passing 40-seed D20 bot gates (`idle`, `careful`, `greedy`).
-8. Basic adaptive soundtrack via `@demos/audio` with mute toggle and clean `dispose()`.
-9. Showcase integration (`d20-game.json`, `index.html`, `play/index.html`), `games/beach-cows/README.md` with Andrew's verbatim initial prompts and pending MP4 note, `design/game-brief.md`, `artifacts/game-progress.md`, passing `pnpm check` & browser QA screenshot, and a public-safe CRUX memory.
+1. Single-player **first-person** 3D browser game in `games/beach-cows` using Three.js with real-metre flat grey-box geometry and clear semantic colours.
+2. Playable intro (~60–90s): farm breakfast feed → seagull raid through open gate → coastal path dash + seaweed → beach arrival with rival announcement.
+3. Three data-driven cows with hunger meters; starving cows wander off.
+4. Data-driven food types: tide-washed seaweed plus hay/grass; cyclic tide washes.
+5. Seagulls steal food; defensive cows chase them away.
+6. Competing farmers with telegraphed non-graphic shotguns.
+7. Beach win: 8 feeds, ≥2 per cow, beat rival score, then lead ≥2 cows through the marked north gate before high tide; Golden Bell ending vignette. Lose on tide deadline / hearts / wandered cows with explained end card. Instant restart (`R`). Controls: mouse look + WASD + Space dash + E toss/feed + M mute. Passing 40-seed D20 bot gates.
+8. Adaptive soundtrack via `@demos/audio` for intro and contest with mute toggle and clean `dispose()`.
+9. Showcase integration, README with verbatim prompts + pending MP4 note, brief/progress docs, passing `pnpm check` & browser QA first-person screenshot, and a public-safe CRUX memory.
 
 ## Subtask Manifest
 

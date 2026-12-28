@@ -14,7 +14,7 @@ import { BEACH_ACTIONS, type BeachActionId } from "../content/audio.ts";
 
 /** Live gameplay mood fed into the adaptive beach soundtrack. */
 export interface BeachMood {
-  readonly scene: "play" | "over";
+  readonly scene: "intro" | "play" | "over";
   /** 0 (calm coastal grazing) to 1 (rival shotgun aiming / hungry cows / active chases). */
   readonly danger: number;
   /** 0 (low tide) to 1 (peak high tide surge). */
@@ -77,8 +77,9 @@ export class BeachScore {
   /** Advances adaptive groove state from gameplay mood. */
   update(dt: number, beats: number, mood: BeachMood): void {
     const energy = clamp01(mood.danger * 0.8 + (mood.chasing ? 0.25 : 0) + (mood.aiming ? 0.3 : 0));
+    const live = mood.scene === "play" || mood.scene === "intro";
     this.session.update(dt, beats, {
-      throttle: mood.scene === "play" ? 0.25 + energy * 0.75 : 0,
+      throttle: live ? (mood.scene === "intro" ? 0.18 : 0.25) + energy * (mood.scene === "intro" ? 0.45 : 0.75) : 0,
       brake: mood.aiming ? 0.6 : 0,
       drifting: mood.chasing,
       engine: energy,
@@ -92,8 +93,13 @@ export class BeachScore {
     const { tune } = this;
     const i = ((step % BAR) + BAR) % BAR;
     const chord = chordAt(tune, step);
-    const groove = mood.scene === "play" ? this.session.at(step) : null;
-    const intensity = mood.scene === "over" ? 0.1 : clamp01(mood.danger * 0.85 + (mood.chasing ? 0.25 : 0) + (mood.aiming ? 0.3 : 0));
+    const groove = mood.scene === "play" || mood.scene === "intro" ? this.session.at(step) : null;
+    const intensity =
+      mood.scene === "over"
+        ? 0.1
+        : mood.scene === "intro"
+          ? clamp01(0.18 + mood.danger * 0.55 + (mood.chasing ? 0.2 : 0))
+          : clamp01(mood.danger * 0.85 + (mood.chasing ? 0.25 : 0) + (mood.aiming ? 0.3 : 0));
 
     const kickPattern = intensity >= 0.32 ? ACTIVE_KICK : CALM_KICK;
     const kick = hit(kickPattern, i) ? (mood.scene === "over" ? 0.35 : 0.55 + intensity * 0.45) : 0;

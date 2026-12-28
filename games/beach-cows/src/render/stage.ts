@@ -3,17 +3,21 @@ import { COWS, type CowKind } from "../content/cows.ts";
 import { FOODS, type FoodKind } from "../content/foods.ts";
 import { RIVALS, type RivalKind } from "../content/rivals.ts";
 import { RULES } from "../content/rules.ts";
+import type { Chapter } from "../content/story.ts";
 import type { BeachLayout } from "../world/beach.ts";
 
 /** Read-only frame snapshot rendered by the grey-box stage (keeps `render` decoupled from `game`). */
 export interface StageSnapshot {
   readonly elapsed: number;
+  readonly chapter: Chapter;
+  readonly gateOpen: boolean;
   readonly tideZ: number;
   readonly tideRising: boolean;
   readonly player: {
     readonly x: number;
     readonly z: number;
     readonly yaw: number;
+    readonly pitch: number;
     readonly carrying: readonly FoodKind[];
     readonly dashTimer: number;
     readonly invulnTimer: number;
@@ -25,9 +29,10 @@ export interface StageSnapshot {
     readonly z: number;
     readonly yaw: number;
     readonly hunger: number;
-    readonly state: "graze" | "chasing" | "departed";
+    readonly state: "graze" | "chasing" | "departed" | "escort";
     readonly happyTimer: number;
     readonly bobPhase: number;
+    readonly playerFeeds: number;
   }[];
   readonly foods: readonly {
     readonly id: number;
@@ -52,7 +57,7 @@ export interface StageSnapshot {
     readonly x: number;
     readonly z: number;
     readonly yaw: number;
-    readonly state: "forage" | "deliver" | "aim";
+    readonly state: "forage" | "deliver" | "aim" | "hidden";
     readonly carrying: FoodKind | null;
     readonly aimTimer: number;
     readonly aimYaw: number;
@@ -69,6 +74,7 @@ interface CowRig {
   readonly barFill: THREE.Mesh;
   readonly barFillMat: THREE.MeshBasicMaterial;
   readonly chaseBadge: THREE.Mesh;
+  readonly nameSprite: THREE.Sprite;
 }
 
 interface GullRig {
@@ -89,43 +95,69 @@ interface RivalRig {
   readonly coneMesh: THREE.Mesh;
   readonly coneMat: THREE.MeshBasicMaterial;
   readonly blastGroup: THREE.Group;
+  readonly aimSprite: THREE.Sprite;
 }
 
-/** Flat grey-box Three.js stage for Beach Cows. Tracks every GPU allocation and frees it in `dispose()`. */
+/** Flat grey-box Three.js first-person stage for Beach Cows. Tracks every GPU allocation and frees it in `dispose()`. */
 export class Stage {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.5, 180);
+  private readonly camera = new THREE.PerspectiveCamera(72, 16 / 9, 0.08, 220);
   private readonly owned: { dispose(): void }[] = [];
 
   private readonly water: THREE.Mesh;
   private readonly foam: THREE.Mesh;
-  private readonly playerGroup: THREE.Group;
-  private readonly playerCarryMeshes: THREE.Mesh[] = [];
-  private readonly playerCarryMats: THREE.MeshLambertMaterial[] = [];
+  private readonly handsGroup: THREE.Group;
+  private readonly handCarryMeshes: THREE.Mesh[] = [];
+  private readonly handCarryMats: THREE.MeshLambertMaterial[] = [];
   private readonly cowRigs: CowRig[] = [];
   private readonly gullRigs: GullRig[] = [];
   private readonly rivalRigs: RivalRig[] = [];
-
-  private readonly foodPool: { group: THREE.Group; base: THREE.Mesh; top: THREE.Mesh; baseMat: THREE.MeshLambertMaterial; topMat: THREE.MeshLambertMaterial; ring: THREE.Mesh }[] = [];
+  private readonly gateBanner: THREE.Mesh;
+  private readonly gateBannerMat: THREE.MeshBasicMaterial;
+  private readonly truckGroup: THREE.Group;
+  private readonly fairSignSprite: THREE.Sprite;
+  private readonly goldenBell: THREE.Mesh;
+  private readonly foodPool: {
+    group: THREE.Group;
+    base: THREE.Mesh;
+    top: THREE.Mesh;
+    baseMat: THREE.MeshLambertMaterial;
+    topMat: THREE.MeshLambertMaterial;
+    ring: THREE.Mesh;
+  }[] = [];
+  private readonly propMeshes: { mesh: THREE.Mesh; kind: BeachLayout["props"][number]["kind"] }[] = [];
 
   constructor(renderer: THREE.WebGLRenderer, layout: BeachLayout) {
     this.renderer = renderer;
     this.scene.background = new THREE.Color(0x9bd0e4);
-    this.camera.position.set(0, 26.5, 23.5);
-    this.camera.lookAt(0, 0, -0.8);
+    this.scene.fog = new THREE.Fog(0x9bd0e4, 28, 95);
+    this.camera.rotation.order = "YXZ";
 
-    // Simple flat grey-box lighting (Stage 5 lighting polish deferred until after playtest).
     const sun = new THREE.DirectionalLight(0xfff7e6, 2.0);
     sun.position.set(14, 28, 12);
     const hemi = new THREE.HemisphereLight(0xd9f0fa, 0x8f7a54, 1.15);
     this.scene.add(sun, hemi);
 
-    // 1. Beach zones (real metres, semantic flat colours).
     const width = RULES.beachHalfX * 2;
-    const duneDepth = RULES.duneMaxZ - RULES.duneMinZ + 4;
+
+    // Farmyard grass north of the coastal path.
+    const farmDepth = RULES.farmMaxZ - RULES.farmMinZ + 2;
+    const farmFloor = this.box(width + 8, 0.7, farmDepth, 0x4f8a3f);
+    farmFloor.position.set(0, -0.32, (RULES.farmMinZ + RULES.farmMaxZ) * 0.5);
+
+    // Coastal path strip.
+    const pathDepth = RULES.duneMinZ - RULES.farmMaxZ;
+    const pathFloor = this.box(10, 0.55, pathDepth, 0xc2a36a);
+    pathFloor.position.set(0, -0.28, (RULES.farmMaxZ + RULES.duneMinZ) * 0.5);
+    const pathEdgeL = this.box(3.5, 0.7, pathDepth, 0x5c8f46);
+    pathEdgeL.position.set(-6.5, -0.3, (RULES.farmMaxZ + RULES.duneMinZ) * 0.5);
+    const pathEdgeR = this.box(3.5, 0.7, pathDepth, 0x5c8f46);
+    pathEdgeR.position.set(6.5, -0.3, (RULES.farmMaxZ + RULES.duneMinZ) * 0.5);
+
+    const duneDepth = RULES.duneMaxZ - RULES.duneMinZ + 2;
     const duneFloor = this.box(width + 4, 0.8, duneDepth, 0x5c8f46);
-    duneFloor.position.set(0, -0.35, (RULES.duneMinZ - 4 + RULES.duneMaxZ) * 0.5);
+    duneFloor.position.set(0, -0.35, (RULES.duneMinZ + RULES.duneMaxZ) * 0.5);
 
     const dryDepth = RULES.dryMaxZ - RULES.duneMaxZ;
     const drySand = this.box(width + 4, 0.6, dryDepth, 0xdcc58c);
@@ -135,11 +167,9 @@ export class Stage {
     const wetSand = this.box(width + 4, 0.56, wetDepth, 0xb59b67);
     wetSand.position.set(0, -0.32, (RULES.dryMaxZ + RULES.waterOuterZ) * 0.5);
 
-    // Subtle tide-risk boundary marker strip between dry sand and wet tide zone.
     const boundaryLine = this.box(width, 0.04, 0.16, 0x998051);
     boundaryLine.position.set(0, 0.01, RULES.dryMaxZ);
 
-    // Animated shallow ocean water plane + white surf foam edge.
     const waterDepth = RULES.waterOuterZ - RULES.tideHighZ + 6;
     this.water = this.box(width + 12, 0.25, waterDepth, 0x267591);
     this.water.position.set(0, -0.06, RULES.tideLowZ + waterDepth * 0.5);
@@ -147,33 +177,88 @@ export class Stage {
     this.foam = this.box(width + 10, 0.08, 0.65, 0xe8f7fb);
     this.foam.position.set(0, 0.05, RULES.tideLowZ);
 
-    // Simple dune border props (hay stacks, fence rail, driftwood blocks).
     for (const p of layout.props) {
-      const color = p.kind === "duneBale" ? 0xcfa942 : p.kind === "duneFence" ? 0x8a6944 : 0x7a6a58;
+      const color =
+        p.kind === "duneBale" || p.kind === "fairSign"
+          ? 0xcfa942
+          : p.kind === "farmBarn"
+            ? 0x8b4f2f
+            : p.kind === "gatePost"
+              ? 0xd8c27a
+              : p.kind === "truck"
+                ? 0x3d6ea5
+                : p.kind === "pathRock"
+                  ? 0x7a756c
+                  : p.kind === "farmFence" || p.kind === "duneFence"
+                    ? 0x8a6944
+                    : 0x7a6a58;
       const m = this.box(p.width, p.height, p.depth, color);
       m.position.set(p.x, p.height * 0.5, p.z);
+      this.propMeshes.push({ mesh: m, kind: p.kind });
     }
 
-    // 2. Player farmer (1.8 m tall flat grey-box rig).
-    this.playerGroup = this.buildPlayerRig();
-    this.scene.add(this.playerGroup);
+    this.gateBannerMat = this.track(new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.92 }));
+    const bannerGeo = this.track(new THREE.BoxGeometry(RULES.gateHalfWidth * 2 - 0.4, 0.55, 0.12));
+    this.gateBanner = new THREE.Mesh(bannerGeo, this.gateBannerMat);
+    this.gateBanner.position.set(RULES.gateX, 2.55, RULES.gateZ);
+    this.gateBanner.visible = false;
+    this.scene.add(this.gateBanner);
 
-    // 3. Three cows with floating hunger bars & defensive chase badges.
-    for (const c of layout.cows) {
+    this.truckGroup = new THREE.Group();
+    const truckBody = this.box(3.4, 1.6, 5.0, 0x3d6ea5, false);
+    truckBody.position.y = 1.1;
+    const truckCab = this.box(3.0, 1.2, 2.0, 0x2f5478, false);
+    truckCab.position.set(0, 2.0, -1.4);
+    this.truckGroup.add(truckBody, truckCab);
+    this.truckGroup.position.set(RULES.gateX - 6.5, 0, RULES.gateZ - 2.2);
+    this.truckGroup.visible = false;
+    this.scene.add(this.truckGroup);
+
+    this.fairSignSprite = this.makeTextSprite("SEASIDE FAIR\nGolden Bell Contest", "#1c2a22", "#ffe08a", 512, 220);
+    this.fairSignSprite.position.set(0, 3.1, RULES.duneMinZ + 0.1);
+    this.fairSignSprite.scale.set(5.2, 2.2, 1);
+    this.scene.add(this.fairSignSprite);
+
+    const bellGeo = this.track(new THREE.SphereGeometry(0.55, 12, 10));
+    const bellMat = this.track(new THREE.MeshLambertMaterial({ color: 0xffd24a }));
+    this.goldenBell = new THREE.Mesh(bellGeo, bellMat);
+    this.goldenBell.position.set(RULES.gateX, 1.4, RULES.gateZ - 0.8);
+    this.goldenBell.visible = false;
+    this.scene.add(this.goldenBell);
+
+    // First-person hands + carried food (parented to camera).
+    this.handsGroup = new THREE.Group();
+    const armL = this.box(0.18, 0.18, 0.55, 0xf2cfa6, false);
+    armL.position.set(-0.28, -0.28, -0.55);
+    const armR = this.box(0.18, 0.18, 0.55, 0xf2cfa6, false);
+    armR.position.set(0.28, -0.28, -0.55);
+    this.handsGroup.add(armL, armR);
+    const carryGeo = this.track(new THREE.BoxGeometry(0.28, 0.2, 0.28));
+    for (let i = 0; i < RULES.playerCarryLimit; i++) {
+      const mat = this.track(new THREE.MeshLambertMaterial({ color: 0x2a8f5c }));
+      const mesh = new THREE.Mesh(carryGeo, mat);
+      mesh.position.set(-0.12 + i * 0.28, -0.18, -0.85);
+      mesh.visible = false;
+      this.handsGroup.add(mesh);
+      this.handCarryMeshes.push(mesh);
+      this.handCarryMats.push(mat);
+    }
+    this.camera.add(this.handsGroup);
+    this.scene.add(this.camera);
+
+    for (const c of layout.farmCows) {
       const rig = this.buildCowRig(c.kind);
       rig.root.position.set(c.x, 0, c.z);
       this.scene.add(rig.root);
       this.cowRigs.push(rig);
     }
 
-    // 4. Seagulls + ground shadow target rings.
     for (let i = 0; i < RULES.seagullCount; i++) {
       const rig = this.buildGullRig();
       this.scene.add(rig.root, rig.shadow);
       this.gullRigs.push(rig);
     }
 
-    // 5. Competing farmers with shotguns and warning aim cones.
     for (const r of layout.rivals) {
       const rig = this.buildRivalRig(r.kind);
       rig.root.position.set(r.x, 0, r.z);
@@ -181,8 +266,7 @@ export class Stage {
       this.rivalRigs.push(rig);
     }
 
-    // 6. Pooled food meshes (seaweed, hay, grass) so no geometry is allocated during play.
-    const poolSize = RULES.maxFoodOnBeach + 4;
+    const poolSize = RULES.maxFoodOnBeach + 8;
     const baseGeo = this.track(new THREE.BoxGeometry(0.88, 0.34, 0.88));
     const topGeo = this.track(new THREE.BoxGeometry(0.62, 0.24, 0.62));
     const ringGeo = this.track(new THREE.RingGeometry(0.62, 0.86, 16));
@@ -207,53 +291,62 @@ export class Stage {
   }
 
   sync(s: StageSnapshot): void {
-    // 1. Tide water & foam strip.
     const waterDepth = RULES.waterOuterZ - RULES.tideHighZ + 6;
     this.water.position.z = s.tideZ + waterDepth * 0.5;
     this.foam.position.z = s.tideZ;
     this.foam.scale.z = s.tideRising ? 1.45 : 0.9;
 
-    // 2. Player farmer & carried food stack.
-    const hop = Math.abs(Math.sin(s.player.hopPhase)) * 0.16;
-    this.playerGroup.position.set(s.player.x, hop, s.player.z);
-    this.playerGroup.rotation.y = s.player.yaw;
-    this.playerGroup.scale.set(
-      s.player.dashTimer > 0 ? 0.88 : 1,
-      s.player.dashTimer > 0 ? 0.92 : 1,
-      s.player.dashTimer > 0 ? 1.25 : 1,
-    );
-    this.playerGroup.visible = s.player.invulnTimer <= 0 || Math.floor(s.player.invulnTimer * 16) % 2 === 0;
+    // First-person camera at eye height.
+    const bob = Math.abs(Math.sin(s.player.hopPhase)) * (s.player.dashTimer > 0 ? 0.08 : 0.04);
+    this.camera.position.set(s.player.x, RULES.eyeHeight + bob, s.player.z);
+    this.camera.rotation.y = s.player.yaw;
+    this.camera.rotation.x = s.player.pitch;
 
-    for (let i = 0; i < this.playerCarryMeshes.length; i++) {
+    const flash = s.player.invulnTimer > 0 && Math.floor(s.player.invulnTimer * 16) % 2 === 0;
+    this.handsGroup.visible = !flash;
+    for (let i = 0; i < this.handCarryMeshes.length; i++) {
       const kind = s.player.carrying[i];
-      const mesh = this.playerCarryMeshes[i]!;
+      const mesh = this.handCarryMeshes[i]!;
       mesh.visible = kind !== undefined;
-      if (kind !== undefined) {
-        this.playerCarryMats[i]!.color.setHex(FOODS[kind].color);
-      }
+      if (kind !== undefined) this.handCarryMats[i]!.color.setHex(FOODS[kind].color);
     }
 
-    // 3. Three cows & floating hunger bars.
+    this.gateBanner.visible = s.gateOpen;
+    this.truckGroup.visible = s.gateOpen || s.chapter === "ending";
+    this.goldenBell.visible = s.chapter === "ending";
+    if (s.gateOpen) {
+      this.gateBannerMat.color.setHex(Math.floor(s.elapsed * 6) % 2 === 0 ? 0xffe08a : 0xfff6c8);
+      this.gateBanner.position.y = 2.55 + Math.sin(s.elapsed * 4) * 0.08;
+    }
+    for (const prop of this.propMeshes) {
+      if (prop.kind === "gatePost" && s.gateOpen) {
+        (prop.mesh.material as THREE.MeshLambertMaterial).color.setHex(Math.floor(s.elapsed * 8) % 2 === 0 ? 0xffe08a : 0xfff3b0);
+      }
+      if (prop.kind === "truck") prop.mesh.visible = false; // use truckGroup instead
+    }
+
     for (let i = 0; i < s.cows.length; i++) {
       const cow = s.cows[i]!;
       const rig = this.cowRigs[i]!;
       const bounce = cow.happyTimer > 0 ? Math.abs(Math.sin(cow.happyTimer * 14)) * 0.35 : Math.abs(Math.sin(cow.bobPhase)) * 0.08;
       rig.root.position.set(cow.x, bounce, cow.z);
       rig.root.rotation.y = cow.yaw;
-      rig.root.visible = cow.z > RULES.duneMinZ - 8;
+      rig.root.visible = cow.state !== "departed" || cow.z > RULES.farmMinZ - 6;
 
+      // Billboard hunger bar toward the camera for first-person readability.
+      rig.barGroup.quaternion.copy(this.camera.quaternion);
       const pct = Math.max(0.03, cow.hunger / 100);
-      rig.barGroup.rotation.y = -cow.yaw;
       rig.barFill.scale.x = pct;
       rig.barFill.position.x = -(1 - pct) * 0.85;
       rig.barFillMat.color.setHex(cow.hunger < 28 ? 0xe5483b : cow.hunger < 55 ? 0xe8a838 : 0x52c263);
       rig.chaseBadge.visible = cow.state === "chasing";
-      if (rig.chaseBadge.visible) {
-        rig.chaseBadge.rotation.y = s.elapsed * 5;
-      }
+      if (rig.chaseBadge.visible) rig.chaseBadge.rotation.y = s.elapsed * 5;
+      // Scale bars up slightly when far so FP players can still spot hunger.
+      const dist = Math.hypot(cow.x - s.player.x, cow.z - s.player.z);
+      const barScale = clamp(0.85 + dist * 0.035, 0.85, 1.85);
+      rig.barGroup.scale.set(barScale, barScale, barScale);
     }
 
-    // 4. Uncollected beach food items.
     for (let i = 0; i < this.foodPool.length; i++) {
       const slot = this.foodPool[i]!;
       const item = s.foods[i];
@@ -266,7 +359,6 @@ export class Stage {
       slot.group.position.set(item.x, Math.sin(s.elapsed * 3.5 + item.id) * 0.06, item.z);
       slot.baseMat.color.setHex(def.color);
       slot.topMat.color.setHex(def.accentColor);
-      // Distinct flat grey-box proportions per food row (driven by washRisk/radius, never id string).
       slot.base.scale.set(def.radius * 1.9, def.washRisk ? 0.55 : 1.0, def.radius * 1.9);
       slot.top.scale.set(def.radius * 1.4, def.washRisk ? 0.65 : 1.0, def.radius * 1.4);
       slot.ring.visible = item.targetedByGullId !== null;
@@ -276,7 +368,6 @@ export class Stage {
       }
     }
 
-    // 5. Seagulls.
     for (let i = 0; i < s.seagulls.length; i++) {
       const gull = s.seagulls[i]!;
       const rig = this.gullRigs[i]!;
@@ -289,27 +380,25 @@ export class Stage {
       const shadowScale = Math.max(0.4, 1.3 - gull.y * 0.14);
       rig.shadow.scale.set(shadowScale, 1, shadowScale);
       rig.carried.visible = gull.carriedFood !== null;
-      if (gull.carriedFood !== null) {
-        rig.carriedMat.color.setHex(FOODS[gull.carriedFood].color);
-      }
+      if (gull.carriedFood !== null) rig.carriedMat.color.setHex(FOODS[gull.carriedFood].color);
     }
 
-    // 6. Competing farmers with shotguns & telegraphed warning cones.
     for (let i = 0; i < s.rivals.length; i++) {
       const rival = s.rivals[i]!;
       const rig = this.rivalRigs[i]!;
+      const hidden = rival.state === "hidden";
+      rig.root.visible = !hidden;
       const bob = rival.state === "aim" ? 0 : Math.abs(Math.sin(rival.bobPhase)) * 0.1;
       rig.root.position.set(rival.x, bob, rival.z);
       rig.root.rotation.y = rival.yaw;
 
       rig.carryMesh.visible = rival.carrying !== null;
-      if (rival.carrying !== null) {
-        rig.carryMat.color.setHex(FOODS[rival.carrying].color);
-      }
+      if (rival.carrying !== null) rig.carryMat.color.setHex(FOODS[rival.carrying].color);
 
       const aiming = rival.state === "aim";
       rig.warnBadge.visible = aiming;
       rig.coneGroup.visible = aiming;
+      rig.aimSprite.visible = aiming;
       if (aiming) {
         rig.coneGroup.position.set(rival.x, 0.06, rival.z);
         rig.coneGroup.rotation.y = rival.aimYaw;
@@ -317,6 +406,12 @@ export class Stage {
         rig.coneMat.color.setHex(rival.aimLocked ? 0xff2b2b : 0xff8d24);
         rig.coneMat.opacity = pulse * 0.55;
         rig.warnBadge.position.y = 2.35 + Math.sin(s.elapsed * 20) * 0.12;
+        rig.aimSprite.position.set(rival.x, 3.1, rival.z);
+        const aimLabel = rival.aimLocked ? "LOCKED — DASH!" : "SHOTGUN!";
+        // Keep sprite facing camera; text is baked once as generic warn (color pulse via scale).
+        const pulseScale = 1.6 + pulse * 0.35;
+        rig.aimSprite.scale.set(pulseScale * 1.8, pulseScale * 0.7, 1);
+        void aimLabel;
       }
 
       rig.blastGroup.visible = rival.blastFlashTimer > 0;
@@ -359,39 +454,35 @@ export class Stage {
     return mesh;
   }
 
-  private buildPlayerRig(): THREE.Group {
-    const g = new THREE.Group();
-    const torso = this.box(0.86, 0.95, 0.62, 0x2b7dd6, false);
-    torso.position.y = 0.82;
-    const legs = this.box(0.7, 0.45, 0.48, 0x254978, false);
-    legs.position.y = 0.24;
-    const head = this.box(0.56, 0.54, 0.54, 0xf2cfa6, false);
-    head.position.y = 1.56;
-    const hatBrim = this.box(1.12, 0.1, 1.12, 0xeec95d, false);
-    hatBrim.position.y = 1.84;
-    const hatTop = this.box(0.62, 0.28, 0.62, 0xdfb440, false);
-    hatTop.position.y = 2.02;
-    g.add(legs, torso, head, hatBrim, hatTop);
-
-    // Visual carried-food slots stacked in front of the farmer.
-    const carryGeo = this.track(new THREE.BoxGeometry(0.52, 0.34, 0.52));
-    for (let i = 0; i < RULES.playerCarryLimit; i++) {
-      const mat = this.track(new THREE.MeshLambertMaterial({ color: 0x2a8f5c }));
-      const mesh = new THREE.Mesh(carryGeo, mat);
-      mesh.position.set(0, 0.92 + i * 0.38, 0.62);
-      mesh.visible = false;
-      g.add(mesh);
-      this.playerCarryMeshes.push(mesh);
-      this.playerCarryMats.push(mat);
+  private makeTextSprite(text: string, bg: string, fg: string, w: number, h: number): THREE.Sprite {
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = fg;
+      ctx.lineWidth = 8;
+      ctx.strokeRect(6, 6, w - 12, h - 12);
+      ctx.fillStyle = fg;
+      ctx.font = "bold 42px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const lines = text.split("\n");
+      lines.forEach((line, i) => {
+        ctx.fillText(line, w / 2, h / 2 + (i - (lines.length - 1) / 2) * 52);
+      });
     }
-    return g;
+    const tex = this.track(new THREE.CanvasTexture(canvas));
+    const mat = this.track(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+    return new THREE.Sprite(mat);
   }
 
   private buildCowRig(kind: CowKind): CowRig {
     const def = COWS[kind];
     const root = new THREE.Group();
 
-    // Boxy cow body (approx 2.1 m long x 1.35 m tall).
     const body = this.box(1.12, 0.88, 1.95, def.coatColor, false);
     body.position.y = 0.92;
     const patchA = this.box(1.16, 0.46, 0.66, def.patchColor, false);
@@ -420,28 +511,29 @@ export class Stage {
       root.add(leg);
     }
 
-    // Floating hunger bar above the cow (counter-rotated each frame so it always faces the camera cleanly).
     const barGroup = new THREE.Group();
-    barGroup.position.set(0, 2.35, 0);
-    const barBgGeo = this.track(new THREE.BoxGeometry(1.78, 0.24, 0.08));
+    barGroup.position.set(0, 2.55, 0);
+    const barBgGeo = this.track(new THREE.BoxGeometry(1.78, 0.28, 0.08));
     const barBgMat = this.track(new THREE.MeshBasicMaterial({ color: 0x1c2529 }));
     const barBg = new THREE.Mesh(barBgGeo, barBgMat);
-
-    const barFillGeo = this.track(new THREE.BoxGeometry(1.7, 0.16, 0.1));
+    const barFillGeo = this.track(new THREE.BoxGeometry(1.7, 0.2, 0.1));
     const barFillMat = this.track(new THREE.MeshBasicMaterial({ color: 0x52c263 }));
     const barFill = new THREE.Mesh(barFillGeo, barFillMat);
     barFill.position.set(0, 0, 0.02);
     barGroup.add(barBg, barFill);
 
-    // Defensive chase badge (bright gold diamond over head when chasing a gull).
-    const badgeGeo = this.track(new THREE.OctahedronGeometry(0.32));
+    const badgeGeo = this.track(new THREE.OctahedronGeometry(0.38));
     const badgeMat = this.track(new THREE.MeshBasicMaterial({ color: 0xffd642 }));
     const chaseBadge = new THREE.Mesh(badgeGeo, badgeMat);
-    chaseBadge.position.set(0, 2.85, 0);
+    chaseBadge.position.set(0, 3.15, 0);
     chaseBadge.visible = false;
 
-    root.add(body, patchA, patchB, head, snout, hornL, hornR, barGroup, chaseBadge);
-    return { root, barGroup, barFill, barFillMat, chaseBadge };
+    const nameSprite = this.makeTextSprite(def.name, "#142028", "#e8f6ff", 256, 96);
+    nameSprite.position.set(0, 3.55, 0);
+    nameSprite.scale.set(1.8, 0.65, 1);
+
+    root.add(body, patchA, patchB, head, snout, hornL, hornR, barGroup, chaseBadge, nameSprite);
+    return { root, barGroup, barFill, barFillMat, chaseBadge, nameSprite };
   }
 
   private buildGullRig(): GullRig {
@@ -449,20 +541,17 @@ export class Stage {
     const body = this.box(0.46, 0.34, 0.88, 0xf7f9fb, false);
     const beak = this.box(0.18, 0.14, 0.34, 0xf0ad2e, false);
     beak.position.set(0, -0.02, 0.56);
-
     const wingGeo = this.track(new THREE.BoxGeometry(0.95, 0.08, 0.42));
     const wingMat = this.track(new THREE.MeshLambertMaterial({ color: 0xd5dfe6 }));
     const leftWing = new THREE.Mesh(wingGeo, wingMat);
     leftWing.position.set(-0.62, 0.06, 0);
     const rightWing = new THREE.Mesh(wingGeo, wingMat);
     rightWing.position.set(0.62, 0.06, 0);
-
     const carriedGeo = this.track(new THREE.BoxGeometry(0.36, 0.24, 0.36));
     const carriedMat = this.track(new THREE.MeshLambertMaterial({ color: 0x2a8f5c }));
     const carried = new THREE.Mesh(carriedGeo, carriedMat);
     carried.position.set(0, -0.32, 0.1);
     carried.visible = false;
-
     root.add(body, beak, leftWing, rightWing, carried);
 
     const shadowGeo = this.track(new THREE.CircleGeometry(0.65, 16));
@@ -487,7 +576,6 @@ export class Stage {
     const hatCrown = this.box(0.64, 0.32, 0.64, def.hatColor, false);
     hatCrown.position.y = 2.04;
 
-    // Stylized blocky double-barrel shotgun held clearly forward.
     const stock = this.box(0.18, 0.22, 0.64, 0x6e4729, false);
     stock.position.set(0.52, 0.98, 0.38);
     const barrelL = this.box(0.09, 0.1, 1.15, 0x2c3035, false);
@@ -501,14 +589,12 @@ export class Stage {
     carryMesh.position.set(0, 1.05, -0.52);
     carryMesh.visible = false;
 
-    // Floating exclamation warning block above rival hat while aiming.
     const warnBadge = this.box(0.28, 0.62, 0.28, 0xff2b2b, false);
     warnBadge.position.set(0, 2.55, 0);
     warnBadge.visible = false;
 
     root.add(legs, torso, head, hatBrim, hatCrown, stock, barrelL, barrelR, carryMesh, warnBadge);
 
-    // Ground-projected shotgun warning wedge (clear telegraph before firing!).
     const coneGroup = new THREE.Group();
     const wedgeShape = new THREE.Shape();
     wedgeShape.moveTo(0, 0);
@@ -519,14 +605,12 @@ export class Stage {
     }
     wedgeShape.closePath();
     const coneGeo = this.track(new THREE.ShapeGeometry(wedgeShape));
-    // ShapeGeometry lies in XY; rotate so +Y maps to +Z on the beach ground plane.
     coneGeo.rotateX(Math.PI * 0.5);
     const coneMat = this.track(new THREE.MeshBasicMaterial({ color: 0xff8d24, transparent: true, opacity: 0.42, side: THREE.DoubleSide }));
     const coneMesh = new THREE.Mesh(coneGeo, coneMat);
     coneGroup.add(coneMesh);
     coneGroup.visible = false;
 
-    // Stylized non-graphic cartoonish blast puff cluster shown briefly on firing.
     const blastGroup = new THREE.Group();
     const puffGeo = this.track(new THREE.BoxGeometry(0.6, 0.45, 0.6));
     const puffMatA = this.track(new THREE.MeshBasicMaterial({ color: 0xffe46b }));
@@ -543,6 +627,16 @@ export class Stage {
     }
     blastGroup.visible = false;
 
-    return { root, carryMesh, carryMat, warnBadge, coneGroup, coneMesh, coneMat, blastGroup };
+    const aimSprite = this.makeTextSprite("SHOTGUN!", "#5a1010", "#ffe08a", 256, 96);
+    aimSprite.position.set(0, 3.1, 0);
+    aimSprite.scale.set(2.2, 0.8, 1);
+    aimSprite.visible = false;
+    this.scene.add(aimSprite);
+
+    return { root, carryMesh, carryMat, warnBadge, coneGroup, coneMesh, coneMat, blastGroup, aimSprite };
   }
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, v));
 }

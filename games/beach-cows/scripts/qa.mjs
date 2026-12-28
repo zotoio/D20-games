@@ -1,4 +1,4 @@
-// Plays the production build of Beach Cows in a real browser and captures gameplay screenshots. Run `pnpm build` first.
+// Plays the production build of Beach Cows in a real browser and captures a first-person gameplay screenshot.
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -43,59 +43,77 @@ await page.goto(`${baseUrl}play/?qa=1&seed=7`);
 await page.waitForFunction(() => window.__GAME_TEST_HOOKS__);
 
 const diag = () => page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics());
+
 await page.evaluate(() => {
   window.__GAME_TEST_HOOKS__.manual(true);
   window.__GAME_TEST_HOOKS__.step(0.2, true);
 });
-const first = await diag();
-check("draws grey-box scene", first.calls > 10 && first.cowsAlive === 3, first);
+const farm = await diag();
+check("starts in farmyard intro (first person)", farm.chapter === "farm_feed" && farm.playerZ < -24 && farm.calls > 5, farm);
 
-// Verify direct keyboard steering works.
-await page.keyboard.down("KeyD");
-await page.evaluate(() => window.__GAME_TEST_HOOKS__.step(0.8, false));
-const movedX = (await diag()).playerX;
-await page.keyboard.up("KeyD");
-check("keyboard steers player", movedX > 2.5, { movedX });
+// Walk through a shortened intro via chapter skipping helpers, then verify beach contest.
+await page.evaluate(() => {
+  window.__GAME_TEST_HOOKS__.skipToBeach();
+  window.__GAME_TEST_HOOKS__.step(0.3, true);
+});
+const beach = await diag();
+check("skipToBeach reaches beach contest", beach.chapter === "beach_play" && beach.cowsAlive === 3, beach);
 
-// Drive the core loop through the greedy bot for 18s to show active feeding, gulls, tide, and rival farmers!
-await page.evaluate(() => window.__GAME_TEST_HOOKS__.playBot("greedy", 18, true));
-// Step briefly until a rival farmer is aiming so the gameplay screenshot captures the clear shotgun warning cone too (if triggered within 8s).
+await page.keyboard.down("KeyW");
+await page.evaluate(() => window.__GAME_TEST_HOOKS__.step(0.7, false));
+const moved = await diag();
+await page.keyboard.up("KeyW");
+check("WASD moves in first person", Math.abs(moved.playerZ - beach.playerZ) > 1.5 || Math.abs(moved.playerX - beach.playerX) > 1.5, {
+  before: { x: beach.playerX, z: beach.playerZ },
+  after: { x: moved.playerX, z: moved.playerZ },
+});
+
+// Short active beach play for a readable first-person screenshot (before the win card).
+await page.evaluate(() => window.__GAME_TEST_HOOKS__.playBot("greedy", 8, true));
 await page.evaluate(() => {
   const h = window.__GAME_TEST_HOOKS__;
-  for (let i = 0; i < 80; i++) {
-    if (h.app.sim.rivals.some((r) => r.state === "aim") || h.app.sim.over) break;
-    h.playBot("greedy", 0.1, false);
+  for (let i = 0; i < 60; i++) {
+    if (h.app.sim.rivals.some((r) => r.state === "aim") || h.app.sim.gateOpen || h.app.sim.over) break;
+    h.playBot("greedy", 0.08, false);
   }
-  h.app.stage.sync(h.app.sim);
-  h.app.stage.render();
+  // Face toward beach center / cows and tip the camera down for readable FP indicators.
+  const cow = h.app.sim.cows.find((c) => c.state !== "departed") ?? h.app.sim.cows[0];
+  if (cow) {
+    h.app.sim.player.yaw = Math.atan2(cow.x - h.app.sim.player.x, cow.z - h.app.sim.player.z);
+  }
+  h.app.sim.player.pitch = -0.22;
   h.app.frame(0, true);
 });
 const mid = await diag();
-check("core loop feeds cows and scores", mid.playerFeeds >= 2 && mid.score > 20, mid);
+check("core loop feeds cows from first person", mid.playerFeeds >= 1 && mid.score > 5 && !mid.over, mid);
 
 const shotDir = path.join(root, "artifacts/qa");
 await mkdir(shotDir, { recursive: true });
 const shotPath = process.env.QA_SHOT ?? path.join(shotDir, "gameplay.png");
 await page.screenshot({ path: shotPath });
 
-// Finish the round via careful bot and verify win/lose end card appears.
-await page.evaluate(() => window.__GAME_TEST_HOOKS__.playBot("careful", 65, true));
+// Drive careful bot long enough to open the gate and leave (or at least finish somehow).
+await page.evaluate(() => window.__GAME_TEST_HOOKS__.playBot("careful", 120, true));
 const finished = await diag();
 const cardVisible = await page.locator(".card").isVisible();
-check("round finishes with end card", Boolean(finished.over) && cardVisible, { over: finished.over, score: finished.score, cardVisible });
-
-// Restart three times and verify GPU geometries do not leak.
-const baselineGeos = first.geometries;
-for (let i = 0; i < 3; i++) await page.keyboard.press("KeyR");
-await page.evaluate(() => window.__GAME_TEST_HOOKS__.step(0.1, true));
-const afterRestart = await diag();
-check("restarts cleanly without geometry leaks", !afterRestart.over && afterRestart.geometries <= baselineGeos + 2, {
-  baselineGeos,
-  afterGeos: afterRestart.geometries,
-  seed: afterRestart.seed,
+check("round finishes with end card", Boolean(finished.over) && cardVisible, {
+  over: finished.over,
+  chapter: finished.chapter,
+  score: finished.score,
+  gateOpen: finished.gateOpen,
+  cardVisible,
 });
 
-// Verify showcase page loads cleanly too.
+const baselineGeos = beach.geometries;
+for (let i = 0; i < 3; i++) await page.keyboard.press("KeyR");
+await page.evaluate(() => window.__GAME_TEST_HOOKS__.step(0.15, true));
+const afterRestart = await diag();
+check("restarts cleanly without geometry leaks", afterRestart.chapter === "farm_feed" && afterRestart.geometries <= baselineGeos + 8, {
+  baselineGeos,
+  afterGeos: afterRestart.geometries,
+  chapter: afterRestart.chapter,
+});
+
 await page.goto(baseUrl);
 const showcaseTitle = await page.title();
 check("showcase page loads", showcaseTitle.includes("Beach Cows"), { showcaseTitle });

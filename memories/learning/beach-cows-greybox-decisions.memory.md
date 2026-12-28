@@ -1,22 +1,22 @@
 ---
 id: "bchcw03"
 title: "Beach Cows Stage 2 grey-box design and rival shotgun telegraph decisions"
-description: "Key gameplay, audio, and Stage 2 stop-gate decisions for games/beach-cows: three beach cows, tide-driven seaweed risk/reward, seagull chasing, telegraphed non-graphic rival farmer shotguns, and deferred post-playtest polish."
+description: "Key gameplay, first-person, narrative, audio, and Stage 2 stop-gate decisions for games/beach-cows: Seaside Fair intro, Golden Bell gate win, telegraphed rival shotguns, and deferred post-playtest polish."
 type: "learning"
 strength: 1
 created: 2026-12-28
 modified: 2026-12-28
 source: "spec:20261228-beach-cows"
-tags: [beach-cows, greybox, d20, audio, balance, rival-farmers]
+tags: [beach-cows, greybox, d20, first-person, audio, balance, rival-farmers]
 ---
 
 ## Core Loop & Grey-Box Decisions
 
-- `games/beach-cows` uses one sunny beach arena divided into grassy dunes (`hay`, `grass`), dry sand, a surging wet tide strip (`seaweed`, higher value but washes away on high tide), and ocean surf.
-- Three named cows (`Buttercup`, `Clover`, `Barnaby`) lose hunger over a 75 s shift, wander off at 0 hunger, and autonomously chase swooping seagulls to defend beach food (`+18` bonus).
-- Two computer-controlled rival farmers (`Rival Jed`, `Rival Mae`) compete for food and cows while carrying stylized, non-graphic blocky shotguns.
-- Every rival shotgun shot shows a clear ground warning cone (`1.05 s` track + `0.50 s` red lock-on) and musical warning cue before a short knockback blast puff, keeping the dodge readable and playful.
-- The adaptive soundtrack reuses `@demos/audio` + Tone.js (no new dependencies) with a dedicated SFX `MembraneSynth` separate from the transport kick drum so rapid simulation stepping never collides with scheduled beats.
+- `games/beach-cows` is **first-person** (pointer-lock mouse look + WASD; click-drag/edge-turn fallback) with a playable farmyard → path → beach intro leading into a Seaside Fair Golden Bell contest.
+- Beach arena: grassy dunes (`hay`, `grass`), dry sand, surging wet tide strip (`seaweed`), ocean surf, fair sign, and a marked north exit gate (truck + banner when open).
+- Win: 8 player feeds, ≥2 per cow, beat rival score, then escort ≥2 cows through the gate before the tide deadline. Ending vignette: Golden Bell + cow chasing a sneaky seagull.
+- Rival farmers (`Rival Jed`, `Rival Mae`) telegraph non-graphic shotgun blasts with ground cones + floating SHOTGUN markers readable in FP.
+- Adaptive soundtrack via `@demos/audio` + Tone.js covers intro and contest (no new dependencies).
 
 ## Stop Gate & Deferred Work
 

@@ -1,11 +1,13 @@
 # Beach Cows — inception plan
 
 ## First playable version
-Build a single-player 3D web game in `zotoio/D20-games` under `games/beach-cows` using Three.js and existing shared packages (`@demos/core`, `@demos/audio`, `@demos/showcase-ui`, `@demos/testkit`).
-On one beach, collect seaweed washed up by the tide and normal cow food (hay and grass) and feed three cows.
-Seagulls steal food, and defensive cows chase the seagulls away. Cows that get too hungry wander off. The tide washes away food left near the water.
-Computer-controlled competing farmers carrying shotguns patrol the beach, competing with the player for food and cows, and telegraph stylized, non-graphic shotgun blasts with clear warnings before firing.
-Include a basic adaptive soundtrack using `@demos/audio`. Keep the first version grounded, playful, and immediately fun, with a mix of calm and challenging moments.
+Build a single-player **first-person** 3D web game in `zotoio/D20-games` under `games/beach-cows` using Three.js and existing shared packages (`@demos/core`, `@demos/audio`, `@demos/showcase-ui`, `@demos/testkit`).
+
+**Backstory / intro:** The player and neighbouring farmers are taking herds to the annual Seaside Fair for the Golden Bell. Start in the farmyard above the coast: pick up hay, feed a cow, then seagulls raid breakfast and the cows chase them through the open gate. Follow down a short coastal path (learn dash + seaweed), arrive at the beach where rival farmers announce the contest.
+
+**Beach contest:** Feed cows 8 times (each of 3 cows ≥2) and beat rival score while protecting food from seagulls/tide and dodging telegraphed non-graphic shotgun blasts. When goals are met, the farm truck arrives and the marked north gate opens — lead cows there before high tide to win. Ending: Golden Bell win with a cow chasing a sneaky seagull. Lose if tide deadline hits, hearts run out, or too many cows wander off.
+
+Include an adaptive soundtrack for intro and contest via `@demos/audio`. Keep the first version grounded, playful, and immediately fun.
 
 ## Sequence
 1. Build a simple playable grey box (Stage 2) and stop so Andrew can try it.
@@ -13,4 +15,4 @@ Include a basic adaptive soundtrack using `@demos/audio`. Keep the first version
 3. Playtest and produce the intro video on `zoto` with an adaptive soundtrack (Stage 8), per standing studio rules.
 
 ## Approval
-Andrew approved this plan on 2026-12-28 ("Okay. Good to go."), added competing farmers with shotguns on the beach, and gave final direction: "Just make it fun." Proceed with the playable grey box and stop for playtest.
+Andrew approved this plan on 2026-12-28 ("Okay. Good to go."), added competing farmers with shotguns on the beach, and gave final direction: "Just make it fun." Follow-ups added the Seaside Fair / Golden Bell narrative with a playable intro and clear leave/win conditions, then first-person camera ("Let's change it to be first person.") instead of the overhead isometric mockup. Proceed with the playable grey box and stop for playtest.

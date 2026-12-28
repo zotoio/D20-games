@@ -16,6 +16,9 @@ export function installHooks(app: App): void {
           app.frame(dt, render && i === steps - 1);
         }
       },
+      skipToBeach: () => {
+        app.skipToBeach();
+      },
       playBot: (botName: "idle" | "careful" | "greedy", seconds: number, render = true) => {
         const dt = 1 / 60;
         const steps = Math.max(1, Math.round(seconds / dt));
@@ -25,7 +28,18 @@ export function installHooks(app: App): void {
           app.frame(dt, false);
         }
         if (render) {
-          app.stage.sync(app.sim);
+          app.stage.sync({
+            elapsed: app.sim.elapsed,
+            chapter: app.sim.chapter,
+            gateOpen: app.sim.gateOpen,
+            tideZ: app.sim.tideZ,
+            tideRising: app.sim.tideRising,
+            player: app.sim.player,
+            cows: app.sim.cows,
+            foods: app.sim.foods,
+            seagulls: app.sim.seagulls,
+            rivals: app.sim.rivals,
+          });
           app.stage.render();
         }
       },
@@ -34,6 +48,8 @@ export function installHooks(app: App): void {
         const { sim } = app;
         return {
           seed: sim.seed,
+          chapter: sim.chapter,
+          gateOpen: sim.gateOpen,
           elapsed: Number(sim.elapsed.toFixed(2)),
           timeLeft: Number(sim.timeLeft.toFixed(2)),
           score: sim.score,
@@ -52,6 +68,8 @@ export function installHooks(app: App): void {
           loseReason: sim.loseReason,
           playerX: Number(sim.player.x.toFixed(2)),
           playerZ: Number(sim.player.z.toFixed(2)),
+          playerYaw: Number(sim.player.yaw.toFixed(2)),
+          playerPitch: Number(sim.player.pitch.toFixed(2)),
           geometries: memory.geometries,
           calls: render.calls,
           audioBpm: app.audio.score.tune.bpm,

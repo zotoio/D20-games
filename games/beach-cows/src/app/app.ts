@@ -1,14 +1,16 @@
-import { FixedLoop } from "@demos/core";
+import { FixedLoop, clamp } from "@demos/core";
 import * as THREE from "three";
 import { BeachAudio } from "../audio/sound.ts";
-import { COWS } from "../content/cows.ts";
+import { COW_KINDS, COWS } from "../content/cows.ts";
 import { FOODS } from "../content/foods.ts";
 import { RIVALS } from "../content/rivals.ts";
-import type { BeachCowsSave } from "../content/rules.ts";
+import { RULES, type BeachCowsSave } from "../content/rules.ts";
+import { CHAPTERS } from "../content/story.ts";
 import type { SimEvent } from "../game/events.ts";
 import { type BeachSim, createSim, type SimInput } from "../game/sim.ts";
 import { Stage } from "../render/stage.ts";
 import { Hud } from "../ui/hud.ts";
+import { LookControls } from "./look.ts";
 import { loadSave, writeSave } from "./storage.ts";
 
 const STEER: Readonly<Record<string, readonly [x: number, z: number]>> = {
@@ -22,7 +24,7 @@ const STEER: Readonly<Record<string, readonly [x: number, z: number]>> = {
   ArrowRight: [1, 0],
 };
 
-/** Joins the page, fixed-step simulation, flat grey-box 3D stage, adaptive `@demos/audio` score, and HUD. */
+/** Joins the page, fixed-step simulation, first-person grey-box stage, adaptive `@demos/audio` score, and HUD. */
 export class App {
   sim!: BeachSim;
   stage!: Stage;
@@ -33,6 +35,7 @@ export class App {
   paused = false;
 
   private readonly hud: Hud;
+  private readonly look: LookControls;
   private readonly loop = new FixedLoop();
   private readonly held = new Set<string>();
   private readonly input: SimInput = { x: 0, z: 0, dash: false, feed: false };
@@ -45,6 +48,7 @@ export class App {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.save = loadSave();
+    this.look = new LookControls(canvas);
     this.hud = new Hud(ui, {
       onRestart: () => this.start(this.sim.seed + 1),
       onToggleMute: () => this.toggleMute(),
@@ -74,7 +78,12 @@ export class App {
         return;
       }
       if ((e.code === "KeyP" || e.code === "Escape") && !e.repeat && !this.sim.over) {
+        if (e.code === "Escape" && this.look.locked) {
+          // Esc releases pointer lock first; second Esc pauses.
+          return;
+        }
         this.paused = !this.paused;
+        this.look.setEngaged(!this.paused && !this.sim.over);
         this.updateHud();
         return;
       }
@@ -106,8 +115,9 @@ export class App {
     this.audio?.dispose();
     this.loop.reset();
     this.paused = false;
-    this.calloutText = "Feed the 3 cows! Grab seaweed at low tide, watch for gulls & rival shotguns.";
-    this.calloutTimer = 4.5;
+    this.calloutText = CHAPTERS.farm_feed.prompt;
+    this.calloutTimer = 5.5;
+    this.look.setEngaged(true);
 
     this.sim = createSim(seed);
     this.stage = new Stage(this.renderer, this.sim.layout);
@@ -116,7 +126,7 @@ export class App {
     this.input.feed = false;
     this.syncSteer();
     this.resize();
-    this.stage.sync(this.sim);
+    this.stage.sync(this.snapshot());
     this.stage.render();
     this.updateHud();
   }
@@ -129,8 +139,30 @@ export class App {
     if (next.feed !== undefined) this.input.feed = next.feed;
   }
 
+  /** QA helper: jump straight to the beach contest. */
+  skipToBeach(): void {
+    const seed = this.sim.seed;
+    this.stage?.dispose();
+    this.audio?.dispose();
+    this.loop.reset();
+    this.paused = false;
+    this.sim = createSim(seed, { skipIntro: true });
+    this.stage = new Stage(this.renderer, this.sim.layout);
+    this.audio = new BeachAudio(seed, this.save.muted);
+    this.calloutText = CHAPTERS.beach_play.prompt;
+    this.calloutTimer = 4;
+    this.resize();
+    this.stage.sync(this.snapshot());
+    this.stage.render();
+    this.updateHud();
+  }
+
   frame(dt: number, draw = true): void {
     if (!this.paused) {
+      const look = this.look.takeLook(dt);
+      this.sim.player.yaw += look.x * RULES.lookSensitivity;
+      this.sim.player.pitch = clamp(this.sim.player.pitch - look.y * RULES.lookSensitivity, -RULES.maxPitch, RULES.maxPitch);
+
       this.loop.advance(dt, (step) => {
         this.sim.step(step, this.input);
         this.input.dash = false;
@@ -142,7 +174,7 @@ export class App {
         if (this.calloutTimer <= 0) this.calloutText = "";
       }
       this.audio.update(dt, {
-        scene: this.sim.over ? "over" : "play",
+        scene: this.sim.over ? "over" : this.sim.chapter === "farm_feed" || this.sim.chapter === "coast_path" ? "intro" : "play",
         danger: this.sim.danger,
         tideLevel: this.sim.tideLevel,
         chasing: this.sim.cows.some((c) => c.state === "chasing"),
@@ -151,7 +183,7 @@ export class App {
     }
 
     if (draw) {
-      this.stage.sync(this.sim);
+      this.stage.sync(this.snapshot());
       this.stage.render();
     }
     this.updateHud();
@@ -162,6 +194,21 @@ export class App {
     this.save = { ...this.save, muted };
     writeSave(this.save);
     this.updateHud();
+  }
+
+  private snapshot() {
+    return {
+      elapsed: this.sim.elapsed,
+      chapter: this.sim.chapter,
+      gateOpen: this.sim.gateOpen,
+      tideZ: this.sim.tideZ,
+      tideRising: this.sim.tideRising,
+      player: this.sim.player,
+      cows: this.sim.cows,
+      foods: this.sim.foods,
+      seagulls: this.sim.seagulls,
+      rivals: this.sim.rivals,
+    };
   }
 
   private handleEvent(ev: SimEvent): void {
@@ -213,8 +260,16 @@ export class App {
         this.audio.trigger("cowLost", 1);
         this.say(`${COWS[ev.cow].name} got too hungry and wandered off!`, 3.0);
         break;
+      case "chapter":
+        this.say(CHAPTERS[ev.chapter].prompt, ev.chapter === "beach_arrive" ? 3.5 : 4.2);
+        break;
+      case "gateOpened":
+        this.audio.trigger("roundWin", 0.55);
+        this.say("Farm truck arrived — the marked gate is open! Lead your cows north.", 4.5);
+        break;
       case "roundEnd":
         this.audio.trigger(ev.result === "win" ? "roundWin" : "roundLose", 1);
+        this.look.setEngaged(false);
         if (ev.score > this.save.bestScore) {
           this.save = { ...this.save, bestScore: ev.score };
           writeSave(this.save);
@@ -249,9 +304,21 @@ export class App {
       warningText = aimingRival.aimLocked
         ? `${RIVALS[aimingRival.kind].name} LOCKED ON — DASH OUT! (Space)`
         : `${RIVALS[aimingRival.kind].name} aiming shotgun — step clear!`;
+    } else if (this.sim.gateOpen) {
+      warningText = "GATE OPEN — lead cows to the north exit!";
     } else if (starvingCow) {
       warningText = `${COWS[starvingCow.kind].name} is getting very hungry!`;
     }
+
+    const feedsByCow = {} as Record<(typeof COW_KINDS)[number], number>;
+    for (const kind of COW_KINDS) feedsByCow[kind] = 0;
+    for (const cow of this.sim.cows) feedsByCow[cow.kind] = cow.playerFeeds;
+
+    const lookHint = this.look.locked
+      ? ""
+      : this.look.unlockedMode
+        ? "Pointer lock unavailable — hold left mouse and drag to look (edge-turn works too)"
+        : "Click the game to capture the mouse and look around";
 
     this.hud.update({
       score: this.sim.score,
@@ -262,11 +329,16 @@ export class App {
       cowsAlive: this.sim.cows.filter((c) => c.state !== "departed").length,
       totalCows: this.sim.cows.length,
       playerFeeds: this.sim.playerFeeds,
+      feedsByCow,
       carrying: this.sim.player.carrying,
       tideRising: this.sim.tideRising,
       tideLevel: this.sim.tideLevel,
+      chapter: this.sim.chapter,
+      gateOpen: this.sim.gateOpen,
+      objectivesMet: this.sim.objectivesMet,
       warningText,
       calloutText: this.calloutText,
+      lookHint,
       muted: this.audio.isMuted,
       paused: this.paused,
       over: this.sim.over,

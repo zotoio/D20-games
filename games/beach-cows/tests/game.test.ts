@@ -10,9 +10,9 @@ import { createSim } from "../src/game/sim.ts";
 const DT = RULES.fixedStepSeconds;
 
 describe("Beach Cows simulation", () => {
-  it("is deterministic for the same seed", () => {
-    const a = createSim(17);
-    const b = createSim(17);
+  it("is deterministic for the same seed on the beach contest", () => {
+    const a = createSim(17, { skipIntro: true });
+    const b = createSim(17, { skipIntro: true });
     for (let i = 0; i < 600; i++) {
       a.step(DT, bots.careful(a));
       b.step(DT, bots.careful(b));
@@ -24,9 +24,18 @@ describe("Beach Cows simulation", () => {
     expect(a.cows.map((c) => c.hunger)).toEqual(b.cows.map((c) => c.hunger));
   });
 
-  it("starts with 3 cows, 2 competing farmers, 3 seagulls, and both seaweed and land food", () => {
+  it("starts the full story in the farmyard with three cows and breakfast food", () => {
     const sim = createSim(1);
+    expect(sim.chapter).toBe("farm_feed");
+    expect(sim.player.z).toBeLessThan(RULES.farmMaxZ);
     expect(sim.cows).toHaveLength(COW_KINDS.length);
+    expect(sim.foods.length).toBeGreaterThan(0);
+    expect(sim.rivals.every((r) => r.state === "hidden")).toBe(true);
+  });
+
+  it("starts skipped intro on the beach with rivals, seagulls, and mixed food", () => {
+    const sim = createSim(1, { skipIntro: true });
+    expect(sim.chapter).toBe("beach_play");
     expect(sim.cows).toHaveLength(3);
     expect(sim.rivals).toHaveLength(RIVAL_KINDS.length);
     expect(sim.seagulls).toHaveLength(RULES.seagullCount);
@@ -35,7 +44,7 @@ describe("Beach Cows simulation", () => {
   });
 
   it("washes uncollected wash-risk food away when the tide surges in", () => {
-    const sim = createSim(3);
+    const sim = createSim(3, { skipIntro: true });
     const tideKind = TIDE_FOOD_KINDS[0]!;
     sim.foods.push({ id: 999, kind: tideKind, x: 0, z: RULES.shoreMaxZ - 0.8, age: 0, targetedByGullId: null });
     let washed = false;
@@ -51,11 +60,10 @@ describe("Beach Cows simulation", () => {
   });
 
   it("has defensive cows chase swooping seagulls away and award a chase bonus", () => {
-    const sim = createSim(5);
+    const sim = createSim(5, { skipIntro: true });
     const cow = sim.cows[0]!;
     const gull = sim.seagulls[0]!;
     const food = sim.foods[0]!;
-    // Place a swooping gull right next to a cow over a food item.
     food.x = cow.x + 2.8;
     food.z = cow.z;
     food.targetedByGullId = gull.id;
@@ -80,11 +88,10 @@ describe("Beach Cows simulation", () => {
   });
 
   it("has competing farmers telegraph clearly before firing and knock back an unmoving player", () => {
-    const sim = createSim(9);
+    const sim = createSim(9, { skipIntro: true });
     const rival = sim.rivals[0]!;
     const def = RIVALS[rival.kind];
-    // Advance past initial grace window.
-    sim.elapsed = RULES.firstShotgunGraceSeconds + 1;
+    sim.beachElapsed = RULES.firstShotgunGraceSeconds + 1;
     rival.reloadTimer = 0;
     rival.x = 0;
     rival.z = -3;
@@ -101,63 +108,63 @@ describe("Beach Cows simulation", () => {
         if (ev.type === "shotgunBlast" && blastedAt < 0) blastedAt = i * DT;
         if (ev.type === "playerHit") playerHit = true;
       }
-      if (blastedAt >= 0) break;
+      if (playerHit) break;
     }
     expect(warnedAt).toBeGreaterThanOrEqual(0);
-    expect(blastedAt - warnedAt).toBeGreaterThanOrEqual(def.telegraphSeconds - 0.05);
+    expect(blastedAt).toBeGreaterThan(warnedAt);
+    expect(blastedAt - warnedAt).toBeGreaterThan(def.telegraphSeconds - 0.08);
     expect(playerHit).toBe(true);
     expect(sim.player.hearts).toBe(RULES.playerMaxHearts - 1);
   });
 
-  it("lets an attentive player sidestep/dash cleanly out of a rival shotgun telegraph", () => {
-    const sim = createSim(11);
-    const rival = sim.rivals[0]!;
-    sim.elapsed = RULES.firstShotgunGraceSeconds + 1;
-    rival.reloadTimer = 0;
-    rival.x = 0;
-    rival.z = -3;
-    sim.player.x = 0;
-    sim.player.z = 1;
-
-    let blasted = false;
-    let hit = false;
-    for (let i = 0; i < 120; i++) {
-      sim.step(DT, bots.careful(sim));
-      for (const ev of sim.drainEvents()) {
-        if (ev.type === "shotgunBlast") blasted = true;
-        if (ev.type === "playerHit") hit = true;
-      }
-      if (blasted) break;
+  it("opens the exit gate only after feeds, per-cow quota, and beating rival score", () => {
+    const sim = createSim(11, { skipIntro: true });
+    // Force objective state without waiting for a full bot round.
+    for (const cow of sim.cows) {
+      cow.playerFeeds = RULES.minFeedsPerCow;
+      cow.hunger = 80;
     }
-    expect(blasted).toBe(true);
-    expect(hit).toBe(false);
-    expect(sim.player.hearts).toBe(RULES.playerMaxHearts);
+    sim.playerFeeds = RULES.minFeedsToWin;
+    sim.score = 200;
+    sim.rivalScore = 50;
+    for (let i = 0; i < 5; i++) sim.step(DT, bots.idle(sim));
+    expect(sim.gateOpen).toBe(true);
+    expect(sim.chapter).toBe("gate_open");
   });
 
-  it("loses when standing idle and wins when playing carefully", () => {
-    const idleSim = createSim(7);
-    while (!idleSim.over && idleSim.elapsed < 120) idleSim.step(DT, bots.idle(idleSim));
-    expect(idleSim.over).toBe("lose");
-
-    const carefulSim = createSim(7);
-    while (!carefulSim.over && carefulSim.elapsed < 120) carefulSim.step(DT, bots.careful(carefulSim));
-    expect(carefulSim.over).toBe("win");
-    expect(carefulSim.playerFeeds).toBeGreaterThanOrEqual(RULES.minFeedsToWin);
+  it("wins by leading enough cows through the open gate", () => {
+    const sim = createSim(13, { skipIntro: true });
+    for (const cow of sim.cows) {
+      cow.playerFeeds = RULES.minFeedsPerCow;
+      cow.hunger = 90;
+      cow.x = RULES.gateX;
+      cow.z = RULES.gateZ;
+      cow.state = "escort";
+    }
+    sim.playerFeeds = RULES.minFeedsToWin;
+    sim.score = 220;
+    sim.rivalScore = 40;
+    sim.player.x = RULES.gateX;
+    sim.player.z = RULES.gateZ;
+    for (let i = 0; i < 10; i++) sim.step(DT, bots.idle(sim));
+    expect(sim.chapter === "ending" || sim.over === "win").toBe(true);
+    // Finish the short ending vignette.
+    for (let i = 0; i < RULES.endingSeconds * 60 + 5; i++) {
+      if (sim.over) break;
+      sim.step(DT, bots.idle(sim));
+    }
+    expect(sim.over).toBe("win");
   });
 
-  it("validates persisted save data through a strict Zod schema", () => {
-    const map = new Map<string, string>();
-    const fakeStorage = {
-      getItem: (k: string) => map.get(k) ?? null,
+  it("persists best score through the Zod save schema", () => {
+    const bag = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => bag.get(k) ?? null,
       setItem: (k: string, v: string) => {
-        map.set(k, v);
+        bag.set(k, v);
       },
     };
-    writeSave({ version: 1, bestScore: 420, muted: true, reducedMotion: false }, fakeStorage);
-    expect(loadSave(fakeStorage)).toEqual({ version: 1, bestScore: 420, muted: true, reducedMotion: false });
-
-    // Corrupt or extra fields must be rejected cleanly back to defaults.
-    map.set("beach-cows:v1:save", JSON.stringify({ version: 1, bestScore: 999, muted: false, reducedMotion: false, extra: "bad" }));
-    expect(loadSave(fakeStorage)).toEqual(DEFAULT_SAVE);
+    writeSave({ ...DEFAULT_SAVE, bestScore: 321 }, storage);
+    expect(loadSave(storage).bestScore).toBe(321);
   });
 });

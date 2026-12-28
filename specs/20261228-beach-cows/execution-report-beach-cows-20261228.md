@@ -9,9 +9,9 @@
 
 | ID | Deliverable | Verdict | Evidence |
 |----|-------------|---------|----------|
-| 01 | Data-driven content, seeded world, fixed 1/60 s simulation (cows, seaweed/hay/grass, tide, seagulls, rival farmers with telegraphed shotguns), and 40-seed bots | Verified | `games/beach-cows/src/game/sim.ts`, `pnpm --filter beach-cows bots` (6/6 gates PASS) |
-| 02 | Grey-box Three.js stage, `@demos/audio` adaptive soundtrack + Tone.js SFX, safe HUD, controls, restart, showcase page, and `d20-game.json` | Verified | `games/beach-cows/src/render/stage.ts`, `games/beach-cows/src/audio/sound.ts`, `games/beach-cows/d20-game.json` |
-| 03 | Architecture/unit/audio Vitest suite, real-browser Playwright QA & screenshot, README/brief/progress docs, and public-safe CRUX memory | Verified | `games/beach-cows/artifacts/qa/gameplay.png`, `games/beach-cows/README.md`, `memories/learning/beach-cows-greybox-decisions.memory.md` |
+| 01 | Data-driven content, seeded farm→path→beach world, fixed 1/60 s simulation (intro chapters, cows, seaweed/hay/grass, tide, seagulls, rival shotgun telegraph, Golden Bell gate win), and 40-seed bots | Verified | `games/beach-cows/src/game/sim.ts`, `pnpm --filter beach-cows bots` (6/6 gates PASS) |
+| 02 | First-person grey-box Three.js stage (pointer lock + WASD), `@demos/audio` adaptive soundtrack for intro+contest, FP-readable HUD/objectives/exit markers, showcase page, and `d20-game.json` | Verified | `games/beach-cows/src/render/stage.ts`, `games/beach-cows/src/app/look.ts`, `games/beach-cows/d20-game.json` |
+| 03 | Architecture/unit/audio Vitest suite, real-browser Playwright QA & first-person screenshot, README/brief/progress docs, and public-safe CRUX memory | Verified | `games/beach-cows/artifacts/qa/gameplay.png`, `games/beach-cows/README.md`, `memories/learning/beach-cows-greybox-decisions.memory.md` |
 
 ## Verification Summary
 

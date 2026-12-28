@@ -1,6 +1,180 @@
 import { clamp } from "@demos/core";
-import { AUDIO_DEFAULTS, EMOTIONAL_STATES, type EmotionalState, type MechanicId } from "../content/index.ts";
+import {
+  AUDIO_DEFAULTS,
+  type ActId,
+  type AudioEnergyBands,
+  EMOTIONAL_STATES,
+  type EmotionalState,
+  type EndingId,
+  MECHANICS,
+  type MechanicId,
+  SILENT_ENERGY_BANDS,
+} from "../content/index.ts";
 import type { NarrativeState, OrbitAudioBody, SceneSnapshot } from "../world/index.ts";
+
+export { type AudioEnergyBands, SILENT_ENERGY_BANDS };
+
+export interface HarmonicPalette {
+  readonly id: string;
+  readonly rootHz: number;
+  readonly warmth: number; // 0..1 darker/misty -> luminous dawn
+  readonly melodyScale: readonly number[]; // felt piano & beckon cue frequencies
+  readonly celloRoots: readonly number[]; // deep resonant string swell roots
+  readonly chords: readonly (readonly number[])[]; // progressions (4 chords)
+  readonly susChord: readonly number[]; // waiting suspended sus2/9th shimmer
+  readonly releaseChord: readonly number[]; // hopeful harmonic release into next Act/beat
+  readonly glassNotes: readonly number[]; // bowed glass harmonics
+  readonly choirFreqs: readonly number[]; // ghostly wordless formant pad roots
+}
+
+/** Musical arc evolving across all 5 Acts: misty late-night solitude -> tender curiosity -> resonant warmth -> hopeful dawn. */
+export const ACT_HARMONIC_PALETTES: Readonly<Record<ActId, HarmonicPalette>> = {
+  act1: {
+    id: "act1_d_dorian",
+    rootHz: 146.83, // D3
+    warmth: 0.22,
+    melodyScale: [293.66, 329.63, 349.23, 392.0, 440.0, 493.88, 587.33, 659.25],
+    celloRoots: [73.42, 87.31, 65.41, 82.41],
+    chords: [
+      [146.83, 174.61, 220.0, 261.63, 329.63], // Dm9
+      [130.81, 164.81, 196.0, 246.94, 293.66], // Cmaj9
+      [110.0, 130.81, 164.81, 196.0, 246.94], // Am9
+      [98.0, 116.54, 146.83, 174.61, 220.0], // Gm9
+    ],
+    susChord: [293.66, 329.63, 440.0, 587.33], // Dsus2
+    releaseChord: [146.83, 220.0, 293.66, 329.63, 440.0], // D5add9
+    glassNotes: [587.33, 659.25, 880.0, 1174.66],
+    choirFreqs: [146.83, 220.0, 293.66],
+  },
+  act2: {
+    id: "act2_c_minor_eb",
+    rootHz: 130.81, // C3
+    warmth: 0.36,
+    melodyScale: [261.63, 293.66, 311.13, 349.23, 392.0, 466.16, 523.25, 587.33],
+    celloRoots: [65.41, 77.78, 87.31, 58.27],
+    chords: [
+      [130.81, 155.56, 196.0, 233.08, 293.66], // Cm9
+      [155.56, 196.0, 233.08, 293.66, 349.23], // Ebmaj9
+      [116.54, 146.83, 174.61, 233.08, 261.63], // Bbadd9
+      [103.83, 130.81, 155.56, 196.0, 233.08], // Abmaj9
+    ],
+    susChord: [261.63, 293.66, 392.0, 523.25], // Csus2
+    releaseChord: [155.56, 233.08, 293.66, 349.23, 466.16], // Ebmaj9 warm turn
+    glassNotes: [523.25, 622.25, 783.99, 932.33],
+    choirFreqs: [130.81, 196.0, 233.08],
+  },
+  act3: {
+    id: "act3_e_minor_g_lydian",
+    rootHz: 164.81, // E3
+    warmth: 0.5,
+    melodyScale: [329.63, 369.99, 392.0, 440.0, 493.88, 587.33, 659.25, 739.99],
+    celloRoots: [82.41, 98.0, 73.42, 65.41],
+    chords: [
+      [164.81, 196.0, 246.94, 293.66, 369.99], // Em9
+      [130.81, 164.81, 196.0, 246.94, 293.66], // Cmaj9
+      [196.0, 246.94, 293.66, 369.99, 440.0], // Gmaj9
+      [146.83, 185.0, 220.0, 293.66, 329.63], // Dadd9
+    ],
+    susChord: [329.63, 369.99, 493.88, 659.25], // Esus2
+    releaseChord: [196.0, 246.94, 293.66, 369.99, 493.88], // Gmaj9 lift
+    glassNotes: [659.25, 739.99, 987.77, 1174.66],
+    choirFreqs: [164.81, 246.94, 329.63],
+  },
+  act4: {
+    id: "act4_a_minor_c_horizon",
+    rootHz: 110.0, // A2
+    warmth: 0.68,
+    melodyScale: [261.63, 293.66, 329.63, 392.0, 440.0, 493.88, 523.25, 659.25],
+    celloRoots: [55.0, 87.31, 65.41, 73.42],
+    chords: [
+      [110.0, 164.81, 196.0, 246.94, 261.63], // Am9
+      [174.61, 220.0, 261.63, 329.63, 392.0], // Fmaj9
+      [130.81, 164.81, 196.0, 246.94, 293.66], // Cmaj9
+      [146.83, 196.0, 220.0, 293.66, 329.63], // Dsus4/9
+    ],
+    susChord: [220.0, 246.94, 329.63, 440.0], // Asus2
+    releaseChord: [130.81, 196.0, 246.94, 329.63, 392.0], // Cmaj9 horizon
+    glassNotes: [523.25, 659.25, 783.99, 1046.5],
+    choirFreqs: [130.81, 196.0, 261.63],
+  },
+  act5: {
+    id: "act5_d_lydian_dawn",
+    rootHz: 146.83, // D3
+    warmth: 0.92,
+    melodyScale: [293.66, 329.63, 369.99, 415.3, 440.0, 493.88, 554.37, 587.33],
+    celloRoots: [73.42, 92.5, 98.0, 82.41],
+    chords: [
+      [146.83, 185.0, 220.0, 277.18, 329.63], // Dmaj9
+      [185.0, 220.0, 277.18, 329.63, 369.99], // F#m7add11
+      [196.0, 246.94, 293.66, 369.99, 415.3], // Gmaj9#11
+      [164.81, 220.0, 246.94, 329.63, 369.99], // Aadd9/E
+    ],
+    susChord: [293.66, 329.63, 440.0, 554.37], // Dmaj9 sus shimmer
+    releaseChord: [146.83, 220.0, 277.18, 329.63, 369.99], // Radiant Dmaj9
+    glassNotes: [587.33, 739.99, 880.0, 1108.73],
+    choirFreqs: [146.83, 220.0, 277.18],
+  },
+};
+
+export const ENDING_HARMONIC_PALETTES: Readonly<Record<EndingId, HarmonicPalette>> = {
+  shared_harbour: ACT_HARMONIC_PALETTES.act5,
+  honest_morning: {
+    id: "ending_g_morning",
+    rootHz: 196.0,
+    warmth: 0.96,
+    melodyScale: [293.66, 329.63, 369.99, 392.0, 440.0, 493.88, 587.33, 659.25],
+    celloRoots: [98.0, 82.41, 65.41, 73.42],
+    chords: [
+      [196.0, 246.94, 293.66, 369.99, 440.0], // Gmaj9
+      [164.81, 196.0, 246.94, 293.66, 369.99], // Em9
+      [130.81, 164.81, 196.0, 246.94, 293.66], // Cmaj9
+      [146.83, 220.0, 261.63, 293.66, 369.99], // D9sus
+    ],
+    susChord: [392.0, 440.0, 587.33, 739.99],
+    releaseChord: [196.0, 293.66, 369.99, 440.0, 493.88],
+    glassNotes: [587.33, 783.99, 987.77, 1174.66],
+    choirFreqs: [196.0, 246.94, 293.66],
+  },
+  borrowed_loop: {
+    id: "ending_bm_porchlight",
+    rootHz: 123.47,
+    warmth: 0.62,
+    melodyScale: [246.94, 293.66, 329.63, 369.99, 440.0, 493.88, 554.37, 587.33],
+    celloRoots: [61.74, 73.42, 98.0, 82.41],
+    chords: [
+      [123.47, 146.83, 185.0, 220.0, 277.18], // Bm9
+      [146.83, 185.0, 220.0, 277.18, 329.63], // Dmaj9
+      [196.0, 246.94, 293.66, 369.99, 440.0], // Gmaj9
+      [164.81, 220.0, 246.94, 329.63, 369.99], // Em9/A
+    ],
+    susChord: [246.94, 277.18, 369.99, 493.88],
+    releaseChord: [146.83, 220.0, 277.18, 329.63, 369.99],
+    glassNotes: [493.88, 587.33, 739.99, 880.0],
+    choirFreqs: [123.47, 185.0, 220.0],
+  },
+  quiet_fracture: {
+    id: "ending_em_open_door",
+    rootHz: 164.81,
+    warmth: 0.56,
+    melodyScale: [246.94, 293.66, 329.63, 369.99, 392.0, 493.88, 587.33, 659.25],
+    celloRoots: [82.41, 65.41, 98.0, 73.42],
+    chords: [
+      [164.81, 196.0, 246.94, 293.66, 369.99], // Em9
+      [130.81, 164.81, 196.0, 246.94, 329.63], // Cmaj7
+      [196.0, 246.94, 293.66, 369.99, 440.0], // Gmaj9
+      [146.83, 196.0, 220.0, 293.66, 329.63], // Dsus
+    ],
+    susChord: [329.63, 369.99, 493.88, 587.33],
+    releaseChord: [196.0, 246.94, 293.66, 369.99, 493.88],
+    glassNotes: [493.88, 659.25, 783.99, 987.77],
+    choirFreqs: [164.81, 246.94, 293.66],
+  },
+};
+
+export function resolveHarmonicPalette(actId: ActId, endingId: EndingId | null): HarmonicPalette {
+  if (endingId) return ENDING_HARMONIC_PALETTES[endingId];
+  return ACT_HARMONIC_PALETTES[actId];
+}
 
 export interface PointerAudioTelemetry {
   readonly x: number;
@@ -20,6 +194,8 @@ export type StemWeights = Record<EmotionalState, number>;
 
 export interface AudioSceneContext {
   readonly sceneId: MechanicId;
+  readonly actId: ActId;
+  readonly endingId: EndingId | null;
   readonly emotion: EmotionalState;
   readonly isEnding: boolean;
   readonly progress: number;
@@ -40,6 +216,10 @@ export interface StemMixPlan {
   readonly stoneHallSend: number;
   readonly seaCaveSend: number;
   readonly tapeDelaySend: number;
+  readonly airGain: number;
+  readonly rainGain: number;
+  readonly choirGain: number;
+  readonly orbitScale: number;
   readonly tapeWowDepth: number;
   readonly tapeFlutterDepth: number;
   readonly tapeFeedback: number;
@@ -149,6 +329,8 @@ export function stepStemWeights(
 export function createDefaultSceneContext(emotion: EmotionalState = "overbooked"): AudioSceneContext {
   return {
     sceneId: "booked_floor",
+    actId: "act1",
+    endingId: null,
     emotion,
     isEnding: false,
     progress: 0,
@@ -173,12 +355,15 @@ export function extractAudioSceneContext(
 ): AudioSceneContext {
   const hints = snapshot.audioHints;
   const noraRewinds = state.npcMemories.nora?.rewindsWitnessed ?? 0;
+  const endingId = isEnding ? state.activeEnding : null;
   // On every ending screen (even harder paths), resolve into a gentle, breathable grounded harmonic bed.
   const resolvedEmotion: EmotionalState = isEnding ? "grounded" : snapshot.liveEmotion;
   const defaultRain =
     resolvedEmotion === "unspoken_storm" ? 0.82 : resolvedEmotion === "dissociated" ? 0.14 : 0.04;
   return {
     sceneId: snapshot.id,
+    actId: MECHANICS[snapshot.id].actId,
+    endingId,
     emotion: resolvedEmotion,
     isEnding,
     progress: clamp(snapshot.progress, 0, 1),
@@ -202,7 +387,11 @@ export function extractAudioSceneContext(
   };
 }
 
-/** Computes live continuous bus levels, reverb/tape sends, and mechanic-weirdness filters. */
+/**
+ * Computes live continuous bus levels, reverb/tape sends, and mechanic-weirdness filters.
+ * When `ambientIntensity === 0`, ALL ambient/send/rain/air/choir/radio/cave/orbit gains resolve
+ * strictly to exact `0` so the soundscape reaches true 0.0 silence with zero bleed.
+ */
 export function computeStemTargets(
   weights: StemWeights,
   ambientIntensity: number,
@@ -211,73 +400,102 @@ export function computeStemTargets(
   const intensity = clamp(ambientIntensity, 0, 1);
   const vel = clamp(ctx.pointer.velocity, 0, 1);
   const rewindFactor = clamp(ctx.rewindCount / 4, 0, 1);
+  const silent = intensity <= 0.0001;
 
-  const stemGains: StemWeights = {
-    overbooked: weights.overbooked * intensity,
-    dissociated: weights.dissociated * intensity,
-    unspoken_storm: weights.unspoken_storm * intensity,
-    grounded: weights.grounded * intensity,
-  };
+  const stemGains: StemWeights = silent
+    ? { overbooked: 0, dissociated: 0, unspoken_storm: 0, grounded: 0 }
+    : {
+        overbooked: weights.overbooked * intensity,
+        dissociated: weights.dissociated * intensity,
+        unspoken_storm: weights.unspoken_storm * intensity,
+        grounded: weights.grounded * intensity,
+      };
 
-  // Spatial FX sends morph dynamically by emotional blend & active mechanic
-  const stoneHallSend = clamp(
-    (0.24 * weights.overbooked + 0.42 * weights.dissociated + 0.34 * weights.unspoken_storm + 0.56 * weights.grounded) *
-      (0.45 + 0.55 * intensity),
-    0.05,
-    0.85,
-  );
-  const seaCaveSend = clamp(
-    (0.06 * weights.overbooked +
-      0.66 * weights.dissociated +
-      0.54 * weights.unspoken_storm +
-      0.22 * weights.grounded +
-      ctx.caveDepth * 0.32 +
-      ctx.voiceScarcity * 0.14) *
-      (0.4 + 0.6 * intensity),
-    0.02,
-    0.95,
-  );
-  const tapeDelaySend = clamp(
-    (0.14 * weights.overbooked +
-      0.52 * weights.dissociated +
-      0.28 * weights.unspoken_storm +
-      0.34 * weights.grounded +
-      rewindFactor * 0.25) *
-      (0.35 + 0.65 * intensity),
-    0.04,
-    0.88,
-  );
+  // Spatial FX sends morph dynamically by emotional blend & active mechanic (strictly 0 when silent)
+  const stoneHallSend = silent
+    ? 0
+    : clamp(
+        (0.28 * weights.overbooked + 0.46 * weights.dissociated + 0.36 * weights.unspoken_storm + 0.6 * weights.grounded) *
+          (0.35 + 0.65 * intensity),
+        0,
+        0.88,
+      );
+  const seaCaveSend = silent
+    ? 0
+    : clamp(
+        (0.1 * weights.overbooked +
+          0.68 * weights.dissociated +
+          0.56 * weights.unspoken_storm +
+          0.26 * weights.grounded +
+          ctx.caveDepth * 0.3 +
+          ctx.voiceScarcity * 0.14) *
+          (0.32 + 0.68 * intensity),
+        0,
+        0.95,
+      );
+  const tapeDelaySend = silent
+    ? 0
+    : clamp(
+        (0.16 * weights.overbooked +
+          0.54 * weights.dissociated +
+          0.3 * weights.unspoken_storm +
+          0.36 * weights.grounded +
+          rewindFactor * 0.25) *
+          (0.3 + 0.7 * intensity),
+        0,
+        0.88,
+      );
+
+  const airGain = silent ? 0 : clamp((0.012 + vel * 0.008) * intensity, 0, 0.025);
+  const rainGain = silent ? 0 : clamp((0.016 + ctx.rainLevel * 0.068) * intensity, 0, 0.11);
+  // Strictly subtle, ghostly, wordless mist-choir breath woven softly beneath dissociated/storm/dawn beds
+  const choirGain = silent
+    ? 0
+    : clamp(
+        (0.006 * weights.overbooked + 0.017 * weights.dissociated + 0.012 * weights.unspoken_storm + 0.014 * weights.grounded) *
+          intensity,
+        0,
+        0.026,
+      );
+  const orbitScale = silent ? 0 : intensity;
 
   // Tape wow & flutter intensify in Drifting/Dissociated and escalate dramatically with Borrowed Hours rewinds
-  const tapeWowDepth = clamp(
-    0.0014 + weights.dissociated * 0.0038 + rewindFactor * 0.0065 + vel * 0.0012,
-    0.0008,
-    0.015,
-  );
-  const tapeFlutterDepth = clamp(
-    0.00035 + weights.dissociated * 0.0008 + rewindFactor * 0.0018,
-    0.0002,
-    0.004,
-  );
-  const tapeFeedback = clamp(
-    0.22 + weights.dissociated * 0.22 + ctx.caveDepth * 0.16 + rewindFactor * 0.15,
-    0.15,
-    0.68,
-  );
+  const tapeWowDepth = silent
+    ? 0
+    : clamp(
+        0.0014 + weights.dissociated * 0.0038 + rewindFactor * 0.0065 + vel * 0.0012,
+        0.0008,
+        0.015,
+      );
+  const tapeFlutterDepth = silent
+    ? 0
+    : clamp(
+        0.00035 + weights.dissociated * 0.0008 + rewindFactor * 0.0018,
+        0.0002,
+        0.004,
+      );
+  const tapeFeedback = silent
+    ? 0
+    : clamp(
+        0.22 + weights.dissociated * 0.22 + ctx.caveDepth * 0.16 + rewindFactor * 0.15,
+        0.15,
+        0.68,
+      );
 
   // Switchboard City ghostly filtered radio-static harmonics when lines are cross-patched
   const isSwitchboard = ctx.sceneId === "switchboard_city";
   const radioStaticGain =
-    isSwitchboard && ctx.crossPatchedCount > 0
-      ? clamp((0.022 + (ctx.crossPatchedCount / 4) * 0.055 + vel * 0.024) * (0.35 + 0.65 * intensity), 0, 0.12)
+    !silent && isSwitchboard && ctx.crossPatchedCount > 0
+      ? clamp((0.02 + (ctx.crossPatchedCount / 4) * 0.052 + vel * 0.022) * intensity, 0, 0.12)
       : 0;
   const radioFilterHz = clamp(520 + ctx.pointer.x * 1680 + ctx.crossPatchedCount * 170 + vel * 480, 360, 3200);
 
   // Echo Cartographer / Salt & Silence cave presence hum reacting to noise-well scarcity & movement
   const isEchoScene = ctx.sceneId === "echo_cartographer" || ctx.sceneId === "salt_and_silence";
-  const cavePresenceGain = isEchoScene
-    ? clamp((0.018 + ctx.voiceScarcity * 0.045 + vel * 0.022) * (0.35 + 0.65 * intensity), 0, 0.1)
-    : 0;
+  const cavePresenceGain =
+    !silent && isEchoScene
+      ? clamp((0.016 + ctx.voiceScarcity * 0.042 + vel * 0.02) * intensity, 0, 0.1)
+      : 0;
 
   // Symmetry Thief pointer-reactive water mirror filter (sweeps around y = 0.5 mirror split)
   const mirrorProximity = 1 - Math.min(1, Math.abs(ctx.pointer.y - 0.5) * 2);
@@ -291,6 +509,10 @@ export function computeStemTargets(
     stoneHallSend,
     seaCaveSend,
     tapeDelaySend,
+    airGain,
+    rainGain,
+    choirGain,
+    orbitScale,
     tapeWowDepth,
     tapeFlutterDepth,
     tapeFeedback,

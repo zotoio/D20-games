@@ -17,6 +17,7 @@ import {
   createDefaultSceneContext,
   createStemWeights,
   extractAudioSceneContext,
+  resolveHarmonicPalette,
   stepStemWeights,
 } from "../src/audio/index.ts";
 import { EMOTIONAL_STATES } from "../src/content/index.ts";
@@ -139,6 +140,17 @@ class MockAudioContext {
       ratio: new MockAudioParam(),
       attack: new MockAudioParam(),
       release: new MockAudioParam(),
+    });
+  }
+  createAnalyser() {
+    this.createdNodes++;
+    return Object.assign(new MockNode(), {
+      fftSize: 256,
+      smoothingTimeConstant: 0.82,
+      frequencyBinCount: 128,
+      getByteFrequencyData: (arr: Uint8Array) => {
+        arr.fill(64);
+      },
     });
   }
   async resume() {
@@ -359,6 +371,16 @@ describe("QuietHoursAudio WebAudio lifecycle integration", () => {
       audio.playFoley(cue);
     }
     audio.triggerChoiceBloom(true, 8);
+    audio.playBeckonCue(0.7, 1);
+    audio.updateProximityResonance(0.8, 0.72, true);
+    audio.playGentleNudge(0.2);
+    audio.playHarmonicLift(0.7, 2);
+    audio.playActRelease();
+    audio.step(0.1, 5.2, 0.65, 0.75);
+
+    const energy = audio.getAudioEnergy();
+    expect(energy.energy).toBeGreaterThanOrEqual(0);
+    expect(energy.energy).toBeLessThanOrEqual(1);
 
     const summary = audio.getStateSummary();
     expect(summary.running).toBe(true);
@@ -371,5 +393,42 @@ describe("QuietHoursAudio WebAudio lifecycle integration", () => {
 
     audio.dispose();
     expect(audio.running).toBe(false);
+  });
+
+  it("yields exact 0.0 across every ambient bus when ambientIntensity is 0", () => {
+    const w = createStemWeights("grounded");
+    const ctx = {
+      ...createDefaultSceneContext(),
+      actId: "act3" as const,
+      rainLevel: 1.0,
+      caveDepth: 1.0,
+      crossPatchedCount: 4,
+      mirrorStolenCount: 3,
+      rewindCount: 4,
+    };
+    const plan = computeStemTargets(w, 0, ctx);
+    for (const s of EMOTIONAL_STATES) {
+      expect(plan.stemGains[s]).toBe(0);
+    }
+    expect(plan.stoneHallSend).toBe(0);
+    expect(plan.seaCaveSend).toBe(0);
+    expect(plan.tapeDelaySend).toBe(0);
+    expect(plan.airGain).toBe(0);
+    expect(plan.rainGain).toBe(0);
+    expect(plan.choirGain).toBe(0);
+    expect(plan.orbitScale).toBe(0);
+    expect(plan.radioStaticGain).toBe(0);
+    expect(plan.cavePresenceGain).toBe(0);
+    expect(plan.tapeWowDepth).toBe(0);
+    expect(plan.tapeFlutterDepth).toBe(0);
+    expect(plan.tapeFeedback).toBe(0);
+  });
+
+  it("resolves distinct harmonic palettes across Acts I-V and endings", () => {
+    const p1 = resolveHarmonicPalette("act1", null);
+    const p5 = resolveHarmonicPalette("act5", null);
+    const pEnd = resolveHarmonicPalette("act5", "shared_harbour");
+    expect(p1.id).not.toBe(p5.id);
+    expect(pEnd.id).toBeTruthy();
   });
 });

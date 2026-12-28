@@ -71,14 +71,28 @@ export class Controls extends System {
   walk(control: boolean): MoveInput {
     const i = this.game.input;
     if (!control) return still(this.game.player.crouching);
-    return { x: this.axis("right", "left"), z: this.axis("back", "forward"), sprint: i.held("sprint"), crouch: i.held("crouch"), jump: i.take("jump"), aim: i.aim };
+    return {
+      x: clamp(this.axis("right", "left") + i.moveX, -1, 1),
+      z: clamp(this.axis("back", "forward") - i.moveY, -1, 1),
+      sprint: i.held("sprint"),
+      crouch: i.held("crouch"),
+      jump: i.take("jump"),
+      aim: i.aim,
+    };
   }
 
   drive(control: boolean): DriveInput {
     const i = this.game.input;
     const aim = this.game.stage.camera.getWorldDirection(new THREE.Vector3());
     if (!control) return { throttle: 0, steer: 0, handbrake: false, boost: false, fire: false, aim };
-    return { throttle: this.axis("forward", "back"), steer: this.axis("right", "left"), handbrake: i.held("jump"), boost: i.held("sprint"), fire: i.fire, aim };
+    return {
+      throttle: clamp(this.axis("forward", "back") + i.moveY, -1, 1),
+      steer: clamp(this.axis("right", "left") + i.moveX, -1, 1),
+      handbrake: i.held("jump"),
+      boost: i.held("sprint"),
+      fire: i.fire,
+      aim,
+    };
   }
 
   private axis(plus: Action, minus: Action): number {

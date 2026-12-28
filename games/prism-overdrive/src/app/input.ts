@@ -1,4 +1,4 @@
-import { clamp, damp } from "@demos/core";
+import { clamp, damp, probeTouchEnvironment } from "@demos/core";
 import { type Action, ACTIONS, KEYS, PAD_BUTTONS } from "../content/keys.ts";
 import type { Controls } from "../game/craft.ts";
 import { deadZone } from "./gesture.ts";
@@ -15,10 +15,12 @@ const typing = (t: EventTarget | null): boolean => t instanceof HTMLInputElement
 /** A control that has its own use for these keys. */
 const busy = (t: EventTarget | null, code: string): boolean => (t instanceof HTMLButtonElement && code === "Space") || (t instanceof HTMLInputElement && t.type === "range" && code.startsWith("Arrow"));
 
-/** Keyboard, gamepad and hand, turned into one set of controls. */
+/** Keyboard, gamepad, hand and touch, turned into one set of controls. */
 export class Input {
   /** True while the race, not a menu, has the controls. */
   driving = false;
+  /** True on coarse-pointer / touchscreen devices (enables auto-accelerate while racing). */
+  touchActive = probeTouchEnvironment();
   /** Every press that is not driving. Returns true when it was used. */
   onAction: (a: Action) => boolean = () => false;
   /** A gamepad in the menus: a step through the buttons, or a press of one. */
@@ -28,6 +30,10 @@ export class Input {
   private readonly hand: Hand;
   private readonly abort = new AbortController();
   private stick = 0;
+  private touchSteer = 0;
+  private touchBrake = 0;
+  private touchDrift = false;
+  private touchFire = false;
   private readonly taps = new Set<"overdrive" | "push" | "missile">();
 
   constructor(hand: Hand) {
@@ -39,6 +45,41 @@ export class Input {
       if (a) this.held.delete(a);
     }, o);
     window.addEventListener("blur", () => this.release(), o);
+    window.addEventListener("touchstart", () => this.enableTouch(), { ...o, passive: true });
+  }
+
+  enableTouch(): void {
+    this.touchActive = true;
+  }
+
+  setTouchSteer(steer: number): void {
+    this.touchActive = true;
+    this.touchSteer = clamp(steer, -1, 1);
+  }
+
+  setTouchBrake(on: boolean): void {
+    this.touchActive = true;
+    this.touchBrake = on && this.driving ? 1 : 0;
+  }
+
+  setTouchDrift(on: boolean): void {
+    this.touchActive = true;
+    this.touchDrift = on && this.driving;
+  }
+
+  setTouchFire(on: boolean): void {
+    this.touchActive = true;
+    this.touchFire = on && this.driving;
+  }
+
+  tapTouch(a: "overdrive" | "push" | "missile"): void {
+    this.touchActive = true;
+    if (this.driving) this.taps.add(a);
+  }
+
+  triggerAction(a: Action): void {
+    this.touchActive = true;
+    this.onAction(a);
   }
 
   /** Lets go of everything. */
@@ -46,6 +87,10 @@ export class Input {
     this.held.clear();
     this.taps.clear();
     this.stick = 0;
+    this.touchSteer = 0;
+    this.touchBrake = 0;
+    this.touchDrift = false;
+    this.touchFire = false;
   }
 
   private key(e: KeyboardEvent): void {
@@ -79,12 +124,12 @@ export class Input {
     if (!keys && Math.abs(this.stick) < 0.01) this.stick = 0;
     const lean = pad ? deadZone(pad.axes[0] ?? 0, 0.12) + ((pad.buttons[PAD_MOVE[3]]?.pressed ? 1 : 0) - (pad.buttons[PAD_MOVE[2]]?.pressed ? 1 : 0)) : 0;
     const analog = (action: Action) => Math.max(0, ...PAD_BUTTONS.filter(([, a]) => a === action).map(([i]) => pad?.buttons[i]?.value ?? 0));
-    out.steer = clamp(this.stick + lean + hand.steer, -1, 1);
-    out.brake = held.has("brake") ? 1 : analog("brake");
-    // With a hand on the wheel there is no thumb for the throttle, so it is held for the player.
-    out.throttle = held.has("throttle") || (hand.on && !out.brake) ? 1 : analog("throttle");
-    out.drift = held.has("drift") || hand.drift || analog("drift") > 0.5;
-    out.fire = held.has("fire") || analog("fire") > 0.5;
+    out.steer = clamp(this.stick + lean + hand.steer + this.touchSteer, -1, 1);
+    out.brake = held.has("brake") ? 1 : Math.max(analog("brake"), this.touchBrake);
+    // With a hand on the wheel or touch controls active, throttle is held automatically unless braking.
+    out.throttle = held.has("throttle") || ((hand.on || this.touchActive) && out.brake <= 0) ? 1 : analog("throttle");
+    out.drift = held.has("drift") || hand.drift || this.touchDrift || analog("drift") > 0.5;
+    out.fire = held.has("fire") || this.touchFire || analog("fire") > 0.5;
     if (taps.has("overdrive")) out.overdrive = true;
     if (taps.has("push")) out.push = true;
     if (taps.has("missile")) out.missile = true;

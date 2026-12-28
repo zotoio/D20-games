@@ -12,7 +12,7 @@ import { RIVALS, type RivalKind } from "../content/rivals.ts";
 import { RULES } from "../content/rules.ts";
 import type { Chapter } from "../content/story.ts";
 import { buildBeach, pickLandFoodKind, pickTideFoodKind, pickZonePoint, type BeachLayout } from "../world/beach.ts";
-import type { LoseReason, SimEvent } from "./events.ts";
+import type { GlamourTier, LoseReason, SimEvent } from "./events.ts";
 
 export interface SimOptions {
   /** Skip the farmyard intro and start on the beach contest (used by bots/tests). */
@@ -150,6 +150,8 @@ export interface BeachSim {
   rivalScore: number;
   herdValue: number;
   brushStrokes: number;
+  brushCombo: number;
+  brushComboTimer: number;
   calvesBorn: number;
   hits: number;
   elapsed: number;
@@ -416,6 +418,8 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
     rivalScore: 0,
     herdValue: computeHerdValue(),
     brushStrokes: 0,
+    brushCombo: 0,
+    brushComboTimer: 0,
     calvesBorn: 0,
     hits: 0,
     elapsed: 0,
@@ -867,6 +871,10 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
     if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
     if (player.brushCooldown > 0) player.brushCooldown = Math.max(0, player.brushCooldown - dt);
     if (player.brushStrokeTimer > 0) player.brushStrokeTimer = Math.max(0, player.brushStrokeTimer - dt);
+    if (sim.brushComboTimer > 0) {
+      sim.brushComboTimer = Math.max(0, sim.brushComboTimer - dt);
+      if (sim.brushComboTimer <= 0) sim.brushCombo = 0;
+    }
 
     const forwardX = Math.sin(player.yaw);
     const forwardZ = Math.cos(player.yaw);
@@ -935,14 +943,32 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
         player.brushCooldown = RULES.brushCooldownSeconds;
         player.brushStrokeTimer = RULES.brushStrokeSeconds;
         const trait = LINEAGE_TRAITS[bestCow.trait];
+        const prevGloss = bestCow.gloss;
         bestCow.friendship = clamp(bestCow.friendship + RULES.brushFriendshipGain * trait.friendshipGainFactor, 0, 100);
         bestCow.gloss = clamp(bestCow.gloss + RULES.brushGlossGain * trait.glossGainFactor, 0, 1);
-        bestCow.happyTimer = 1.05;
-        bestCow.brushSparkleTimer = 1.6;
+        bestCow.happyTimer = 1.15;
+        bestCow.brushSparkleTimer = 1.9;
         bestCow.brushCount++;
         refreshCowValue(bestCow);
         sim.brushStrokes++;
-        sim.score += Math.round(RULES.brushScorePoints * (1 + bestCow.gloss * 0.5));
+        sim.brushCombo = sim.brushComboTimer > 0 ? Math.min(8, sim.brushCombo + 1) : 1;
+        sim.brushComboTimer = RULES.brushComboWindowSeconds;
+
+        const glamourTier: GlamourTier =
+          bestCow.gloss >= RULES.crownGlossThreshold
+            ? "crown"
+            : bestCow.gloss >= RULES.shadesGlossThreshold
+              ? "shades"
+              : "none";
+        const newlyUnlockedTier: GlamourTier =
+          prevGloss < RULES.crownGlossThreshold && bestCow.gloss >= RULES.crownGlossThreshold
+            ? "crown"
+            : prevGloss < RULES.shadesGlossThreshold && bestCow.gloss >= RULES.shadesGlossThreshold
+              ? "shades"
+              : "none";
+        const tierBonus = newlyUnlockedTier !== "none" ? RULES.glamourTierBonusPoints : 0;
+        const comboBonus = Math.min(4, Math.max(0, sim.brushCombo - 1));
+        sim.score += Math.round(RULES.brushScorePoints * (1 + bestCow.gloss * 0.5)) + comboBonus + tierBonus;
         sim.events.push({
           type: "brush",
           cowId: bestCow.id,
@@ -950,6 +976,9 @@ export function createSim(seed: number, options: SimOptions = {}): BeachSim {
           friendship: Math.round(bestCow.friendship),
           gloss: Number(bestCow.gloss.toFixed(2)),
           value: bestCow.value,
+          combo: sim.brushCombo,
+          glamourTier,
+          newlyUnlockedTier,
           x: bestCow.x,
           z: bestCow.z,
         });

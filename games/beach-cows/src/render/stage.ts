@@ -115,10 +115,17 @@ interface CowRig {
   coatTexture: THREE.CanvasTexture | null;
   assignedCowId: string;
   readonly headGroup: THREE.Group;
+  readonly earL: THREE.Mesh;
+  readonly earR: THREE.Mesh;
   readonly adultHornsGroup: THREE.Group;
   readonly calfHornsGroup: THREE.Group;
   readonly fringeGroup: THREE.Group;
   readonly fringeLocks: FringeLock[];
+  readonly shadesGroup: THREE.Group;
+  readonly crownGroup: THREE.Group;
+  readonly runwayRing: THREE.Mesh;
+  readonly runwayRingMat: THREE.MeshBasicMaterial;
+  readonly tartanBandana: THREE.Mesh;
   readonly shaggyLocks: ShaggyLock[];
   readonly tailGroup: THREE.Group;
   readonly legFL: THREE.Group;
@@ -214,6 +221,8 @@ export class Stage {
   private readonly gateLanternMats: THREE.MeshStandardMaterial[] = [];
   private readonly truckGroup: THREE.Group;
   private readonly goldenBellGroup: THREE.Group;
+  private readonly fairMirrorBall: THREE.Mesh;
+  private readonly buntingFlags: THREE.Mesh[] = [];
   private readonly foodPool: FoodSlot[] = [];
 
   constructor(renderer: THREE.WebGLRenderer, layout: BeachLayout) {
@@ -375,8 +384,10 @@ export class Stage {
     // Sculpted environmental props from layout.
     this.buildEnvironmentProps(layout, barnTex, hayTex);
 
-    // Seaside Fair carved timber archway sign at the top of the beach.
-    this.buildFairArchSign();
+    // Seaside Fair carved timber archway sign + glinting mirror sun-catcher & bunting!
+    this.fairMirrorBall = this.buildFairArchSign();
+    // Left-field coastal fairground flair: striped retro beach umbrella & glossy turquoise surfboard on the dunes!
+    this.buildBeachShowProps();
 
     // Marked exit gate arch (calm warm lantern glow when open — no harsh strobing!).
     this.gateArchGroup = this.buildExitGateArch();
@@ -498,15 +509,28 @@ export class Stage {
       this.camera.lookAt(this.cinematicCam.lookX, this.cinematicCam.lookY, this.cinematicCam.lookZ);
       this.handsGroup.visible = !this.cinematicCam.hideHands;
     } else {
-      if (this.camera.fov !== 68) {
-        this.camera.fov = 68;
+      const targetFov = s.player.dashTimer > 0 ? 75.5 : s.player.brushStrokeTimer > 0 ? 70.2 : 68;
+      const nextFov = this.camera.fov + (targetFov - this.camera.fov) * Math.min(1, dt * 14);
+      if (Math.abs(nextFov - this.camera.fov) > 0.02) {
+        this.camera.fov = nextFov;
         this.camera.updateProjectionMatrix();
       }
       this.handsGroup.visible = true;
-      const bob = Math.abs(Math.sin(s.player.hopPhase)) * (s.player.dashTimer > 0 ? 0.075 : 0.036);
+      const bob = Math.abs(Math.sin(s.player.hopPhase)) * (s.player.dashTimer > 0 ? 0.08 : 0.038);
+      const brushSwing =
+        s.player.brushStrokeTimer > 0
+          ? Math.sin((s.player.brushStrokeTimer / RULES.brushStrokeSeconds) * Math.PI) * 0.026
+          : 0;
       this.camera.position.set(s.player.x, RULES.eyeHeight + bob, s.player.z);
       this.camera.rotation.y = s.player.yaw;
-      this.camera.rotation.x = s.player.pitch;
+      this.camera.rotation.x = s.player.pitch + brushSwing * 0.35;
+      this.camera.rotation.z = -brushSwing;
+    }
+
+    // Spin the Seaside Fair sun-catcher mirror ball & sway festive bunting flags in the sea breeze!
+    this.fairMirrorBall.rotation.y = s.elapsed * 0.95;
+    for (let b = 0; b < this.buntingFlags.length; b++) {
+      this.buntingFlags[b]!.rotation.x = Math.sin(s.elapsed * 3.1 + b * 0.55) * 0.22;
     }
 
     // Smooth inertia for first-person hands & wooden cow brush (no harsh blinking!).
@@ -612,9 +636,30 @@ export class Stage {
       rig.fringeMat.roughness = 0.86 - g * 0.66;
       rig.fringeMat.envMapIntensity = 0.55 + g * 1.35;
 
-      // Toggle full curved Highland horns (adults) vs cute small horn buds (calves).
+      // Toggle full curved Highland horns (adults) vs cute small horn buds (calves),
+      // plus tartan pedigree bandana on Gen 2+ descendants!
       rig.adultHornsGroup.visible = !cow.isCalf;
       rig.calfHornsGroup.visible = cow.isCalf;
+      rig.tartanBandana.visible = cow.generation >= 2 || cow.isCalf;
+
+      // Left-field Glamour Tiers:
+      // Gloss >= 60% => Retro teal-and-gold coastal aviator shades pop onto the Highland cow's face!
+      // Gloss >= 88% => Floating spinning Show-Ring Crown + golden-turquoise runway halo!
+      const hasShades = g >= RULES.shadesGlossThreshold;
+      rig.shadesGroup.visible = hasShades;
+      if (hasShades) {
+        const pop = Math.min(1, (g - RULES.shadesGlossThreshold) * 6 + 0.72);
+        rig.shadesGroup.scale.setScalar(pop);
+      }
+      const hasCrown = g >= RULES.crownGlossThreshold;
+      rig.crownGroup.visible = hasCrown;
+      rig.runwayRing.visible = hasCrown;
+      if (hasCrown) {
+        rig.crownGroup.position.y = 0.66 + Math.sin(s.elapsed * 3.4 + i) * 0.055;
+        rig.crownGroup.rotation.y = s.elapsed * 1.9 + i;
+        rig.runwayRing.rotation.z = s.elapsed * 1.1;
+        rig.runwayRingMat.opacity = 0.45 + Math.sin(s.elapsed * 3.2 + i) * 0.14;
+      }
 
       // Animate Highland eye-fringe grooming as gloss increases (0 = shaggy hair over eyes, 1 = combed & parted!).
       const swish =
@@ -658,7 +703,7 @@ export class Stage {
       rig.shadow.scale.set(shadowRadius * 2, 1, shadowRadius * 2.5);
       rig.shadow.rotation.y = cow.yaw;
 
-      // Natural diagonal leg stride, head nod, and gentle tail swish.
+      // Natural diagonal leg stride, expressive head nod/horn-tilt, happy ear wiggle & tail swish.
       const stride = Math.sin(cow.bobPhase) * 0.34;
       rig.legFL.rotation.x = stride;
       rig.legBR.rotation.x = stride;
@@ -668,7 +713,14 @@ export class Stage {
         cow.happyTimer > 0
           ? Math.sin(cow.happyTimer * 9) * 0.24
           : Math.sin(s.elapsed * 1.6 + i) * 0.07;
-      rig.tailGroup.rotation.z = Math.sin(s.elapsed * 3.8 + i * 1.7) * 0.26;
+      rig.headGroup.rotation.z =
+        cow.happyTimer > 0
+          ? Math.sin(cow.happyTimer * 12) * 0.14
+          : Math.sin(s.elapsed * 1.1 + i * 2) * 0.03;
+      const earWiggle = cow.happyTimer > 0 ? Math.sin(cow.happyTimer * 22) * 0.32 : Math.sin(s.elapsed * 2.5 + i) * 0.05;
+      rig.earL.rotation.z = 0.22 + earWiggle;
+      rig.earR.rotation.z = -0.22 - earWiggle;
+      rig.tailGroup.rotation.z = Math.sin(s.elapsed * (cow.happyTimer > 0 ? 11 : 3.8) + i * 1.7) * (cow.happyTimer > 0 ? 0.42 : 0.26);
 
       // Gentle warm golden sheen motes drifting upward after brushing.
       const sparkle = cow.brushSparkleTimer > 0;
@@ -704,18 +756,25 @@ export class Stage {
       rig.barGroup.scale.setScalar(barScale);
 
       const friendRounded = Math.round(cow.friendship);
-      const badgeKey = `${cow.name}|${cow.generation}|${friendRounded}|${cow.value}`;
+      const tierTag = g >= RULES.crownGlossThreshold ? "★" : g >= RULES.shadesGlossThreshold ? "🕶" : "";
+      const badgeKey = `${cow.name}|${cow.generation}|${friendRounded}|${cow.value}|${tierTag}`;
       if (badgeKey !== rig.lastBadgeKey) {
         rig.lastBadgeKey = badgeKey;
         const genLabel = cow.isCalf ? `Gen ${cow.generation} Calf` : `Gen ${cow.generation}`;
+        const glamLabel =
+          g >= RULES.crownGlossThreshold
+            ? " · CROWN"
+            : g >= RULES.shadesGlossThreshold
+              ? " · SHADES"
+              : "";
         drawBadgeCanvas(
           rig.badgeCanvas,
-          `${cow.name} · ${genLabel}`,
+          `${cow.name} · ${genLabel}${glamLabel}`,
           `Friend ${friendRounded}%  ·  $${cow.value}`,
-          "rgba(19, 31, 36, 0.84)",
-          "rgba(246, 217, 138, 0.85)",
+          g >= RULES.crownGlossThreshold ? "rgba(38, 26, 16, 0.9)" : "rgba(19, 31, 36, 0.84)",
+          g >= RULES.crownGlossThreshold ? "#ffe066" : "rgba(246, 217, 138, 0.85)",
           "#f8f5ec",
-          "#f5d47a",
+          g >= RULES.crownGlossThreshold ? "#ffe47a" : "#f5d47a",
         );
         rig.badgeTex.needsUpdate = true;
       }
@@ -972,7 +1031,7 @@ export class Stage {
     }
   }
 
-  private buildFairArchSign(): void {
+  private buildFairArchSign(): THREE.Mesh {
     const group = new THREE.Group();
     const timberMat = this.track(new THREE.MeshStandardMaterial({ color: 0x6e4c2e, roughness: 0.84 }));
     const postGeo = this.track(new THREE.CylinderGeometry(0.16, 0.2, 3.8, 10));
@@ -992,7 +1051,7 @@ export class Stage {
     drawBadgeCanvas(
       canvas,
       "SEASIDE FAIR",
-      "Golden Bell Cow Contest",
+      "Highland Runway & Golden Bell",
       "#1c2d2a",
       "#e8c266",
       "#fff7e2",
@@ -1007,9 +1066,93 @@ export class Stage {
     board.position.set(0, 2.95, 0);
     board.castShadow = true;
 
-    group.add(leftPost, rightPost, beam, board);
+    // Festive Seaside Fair pennant bunting strung beneath the timber arch!
+    const flagGeo = this.track(new THREE.ConeGeometry(0.18, 0.34, 3));
+    flagGeo.rotateX(Math.PI);
+    const flagPalette = [0xf56960, 0xf7cf4a, 0x3ec6b8, 0xff94c2, 0x5aa9e6];
+    const flagMats = flagPalette.map((c) => this.track(new THREE.MeshStandardMaterial({ color: c, roughness: 0.52 })));
+    for (let i = 0; i < 9; i++) {
+      const t = i / 8;
+      const fx = -2.4 + t * 4.8;
+      const sag = Math.sin(t * Math.PI) * 0.26;
+      const flag = new THREE.Mesh(flagGeo, flagMats[i % flagMats.length]!);
+      flag.position.set(fx, 2.18 - sag, 0.08);
+      group.add(flag);
+      this.buntingFlags.push(flag);
+    }
+
+    // Left-field touch: glinting spinning disco sun-catcher ball hanging under the Seaside Fair arch!
+    const cord = new THREE.Mesh(
+      this.track(new THREE.CylinderGeometry(0.015, 0.015, 0.42, 6)),
+      this.track(new THREE.MeshStandardMaterial({ color: 0xe8d59b, metalness: 0.8, roughness: 0.3 })),
+    );
+    cord.position.set(0, 2.02, 0.22);
+    const mirrorBall = new THREE.Mesh(
+      this.track(new THREE.IcosahedronGeometry(0.24, 1)),
+      this.track(
+        new THREE.MeshPhysicalMaterial({
+          color: 0xfff5d8,
+          metalness: 0.96,
+          roughness: 0.08,
+          clearcoat: 1.0,
+          flatShading: true,
+          envMapIntensity: 1.8,
+        }),
+      ),
+    );
+    mirrorBall.position.set(0, 1.72, 0.22);
+    group.add(leftPost, rightPost, beam, board, cord, mirrorBall);
     group.position.set(0, 0, RULES.duneMinZ + 0.2);
     this.scene.add(group);
+    return mirrorBall;
+  }
+
+  private buildBeachShowProps(): void {
+    // Giant retro coral-and-cream striped seaside umbrella on the east dune!
+    const umbGroup = new THREE.Group();
+    const poleMat = this.track(new THREE.MeshStandardMaterial({ color: 0xe8dec6, roughness: 0.45, metalness: 0.2 }));
+    const pole = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.06, 0.06, 3.2, 8)), poleMat);
+    pole.position.y = 1.6;
+    pole.castShadow = true;
+    const coralMat = this.track(new THREE.MeshStandardMaterial({ color: 0xef5b5b, roughness: 0.55, side: THREE.DoubleSide }));
+    const creamMat = this.track(new THREE.MeshStandardMaterial({ color: 0xfff4d6, roughness: 0.55, side: THREE.DoubleSide }));
+    const wedgeGeo = this.track(new THREE.ConeGeometry(2.15, 0.72, 10, 1, true, 0, (Math.PI * 2) / 10));
+    for (let i = 0; i < 10; i++) {
+      const wedge = new THREE.Mesh(wedgeGeo, i % 2 === 0 ? coralMat : creamMat);
+      wedge.position.y = 3.05;
+      wedge.rotation.y = (i / 10) * Math.PI * 2;
+      wedge.castShadow = true;
+      umbGroup.add(wedge);
+    }
+    umbGroup.add(pole);
+    umbGroup.position.set(12.2, 0, -6.2);
+    umbGroup.rotation.z = 0.14;
+    this.scene.add(umbGroup);
+
+    // Glossy retro turquoise-and-gold surfboard planted upright in the west dune sand!
+    const surfGroup = new THREE.Group();
+    const boardMat = this.track(
+      new THREE.MeshPhysicalMaterial({
+        color: 0x22b8cf,
+        roughness: 0.14,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.06,
+        envMapIntensity: 1.5,
+      }),
+    );
+    const stripeMat = this.track(
+      new THREE.MeshPhysicalMaterial({ color: 0xffd43b, roughness: 0.16, clearcoat: 0.95 }),
+    );
+    const board = new THREE.Mesh(this.track(new THREE.CapsuleGeometry(0.42, 1.55, 8, 14)), boardMat);
+    board.scale.set(1.0, 1.0, 0.2);
+    board.position.y = 1.15;
+    board.castShadow = true;
+    const stripe = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.18, 2.15, 0.2)), stripeMat);
+    stripe.position.y = 1.15;
+    surfGroup.add(board, stripe);
+    surfGroup.position.set(-12.6, 0, -5.8);
+    surfGroup.rotation.set(0.1, 0.42, -0.14);
+    this.scene.add(surfGroup);
   }
 
   private buildExitGateArch(): THREE.Group {
@@ -1298,12 +1441,21 @@ export class Stage {
       }
     }
 
-    // Leather neck collar & brass farm bell tucked beneath the chest ruff.
+    // Leather neck collar, brass farm bell & jaunty Scottish tartan pedigree bandana (visible on Gen 2+ calves!).
     const collar = new THREE.Mesh(this.track(new THREE.TorusGeometry(0.45, 0.055, 8, 16)), collarMat);
     collar.position.set(0, 1.2, 0.88);
     collar.rotation.x = 0.42;
     const cowBell = new THREE.Mesh(this.track(new THREE.ConeGeometry(0.11, 0.2, 8)), bellMat);
     cowBell.position.set(0, 0.78, 1.06);
+    const tartanMat = this.track(
+      new THREE.MeshStandardMaterial({ color: 0xc92a37, roughness: 0.52, metalness: 0.05 }),
+    );
+    const tartanBandana = new THREE.Mesh(this.track(new THREE.ConeGeometry(0.28, 0.42, 4)), tartanMat);
+    tartanBandana.rotation.x = Math.PI + 0.22;
+    tartanBandana.rotation.y = Math.PI * 0.25;
+    tartanBandana.scale.set(1.25, 1.0, 0.35);
+    tartanBandana.position.set(0, 0.86, 1.12);
+    tartanBandana.visible = false;
 
     // Articulated Highland head: broad shaggy skull, glossy eyes, fluffy ears, curved Highland horns & eye-covering fringe!
     const headGroup = new THREE.Group();
@@ -1417,7 +1569,72 @@ export class Stage {
       });
     }
 
-    headGroup.add(neck, head, muzzle, earL, earR, eyeL, eyeR, adultHornsGroup, calfHornsGroup, fringeGroup);
+    // Retro teal-and-gold coastal aviator sunglasses! Pop on at >=60% gloss once the Highland bangs part!
+    const shadesGroup = new THREE.Group();
+    const frameMat = this.track(
+      new THREE.MeshPhysicalMaterial({ color: 0xf7c948, metalness: 0.94, roughness: 0.16, clearcoat: 0.9 }),
+    );
+    const lensMat = this.track(
+      new THREE.MeshPhysicalMaterial({
+        color: 0x0b7a8c,
+        metalness: 0.42,
+        roughness: 0.06,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.04,
+        envMapIntensity: 1.85,
+      }),
+    );
+    const lensGeo = this.track(new THREE.CylinderGeometry(0.125, 0.11, 0.045, 14));
+    lensGeo.rotateX(Math.PI * 0.5);
+    const frameGeo = this.track(new THREE.TorusGeometry(0.126, 0.018, 8, 16));
+    for (const sx of [-0.19, 0.19]) {
+      const lens = new THREE.Mesh(lensGeo, lensMat);
+      lens.scale.set(1.12, 0.84, 1.0);
+      lens.position.set(sx, 0.17, 0.82);
+      const rim = new THREE.Mesh(frameGeo, frameMat);
+      rim.scale.set(1.12, 0.84, 1.0);
+      rim.position.set(sx, 0.17, 0.845);
+      shadesGroup.add(lens, rim);
+    }
+    const bridge = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.18, 0.028, 0.03)), frameMat);
+    bridge.position.set(0, 0.2, 0.845);
+    shadesGroup.add(bridge);
+    shadesGroup.visible = false;
+
+    // Floating spinning Highland Show-Ring Crown (unlocked at >=88% peak photo-gloss)!
+    const crownGroup = new THREE.Group();
+    crownGroup.position.set(0, 0.68, 0.48);
+    const crownBand = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.22, 0.19, 0.12, 14, 1, true)), frameMat);
+    crownGroup.add(crownBand);
+    const spikeGeo = this.track(new THREE.ConeGeometry(0.052, 0.16, 6));
+    const gemMat = this.track(
+      new THREE.MeshPhysicalMaterial({ color: 0xff4d7d, roughness: 0.1, metalness: 0.2, clearcoat: 1.0 }),
+    );
+    const gemGeo = this.track(new THREE.OctahedronGeometry(0.038, 0));
+    for (let s = 0; s < 5; s++) {
+      const ang = (s / 5) * Math.PI * 2;
+      const spike = new THREE.Mesh(spikeGeo, frameMat);
+      spike.position.set(Math.cos(ang) * 0.2, 0.12, Math.sin(ang) * 0.2);
+      const gem = new THREE.Mesh(gemGeo, gemMat);
+      gem.position.set(Math.cos(ang) * 0.21, 0.01, Math.sin(ang) * 0.21);
+      crownGroup.add(spike, gem);
+    }
+    crownGroup.visible = false;
+
+    headGroup.add(
+      neck,
+      head,
+      muzzle,
+      earL,
+      earR,
+      eyeL,
+      eyeR,
+      adultHornsGroup,
+      calfHornsGroup,
+      fringeGroup,
+      shadesGroup,
+      crownGroup,
+    );
 
     // Articulated swishing shaggy Highland tail.
     const tailGroup = new THREE.Group();
@@ -1449,16 +1666,28 @@ export class Stage {
     const legBL = makeLeg(-0.38, -0.66);
     const legBR = makeLeg(0.38, -0.66);
 
-    modelGroup.add(torso, chestRuff, collar, cowBell, headGroup, tailGroup, legFL, legFR, legBL, legBR);
+    modelGroup.add(torso, chestRuff, collar, cowBell, tartanBandana, headGroup, tailGroup, legFL, legFR, legBL, legBR);
 
-    // Gentle warm golden sheen motes when brushed (clearly visible shimmering sparkles!).
-    const sheenMotes: THREE.Mesh[] = [];
-    const moteGeo = this.track(new THREE.OctahedronGeometry(0.125, 0));
-    const moteMat = this.track(
-      new THREE.MeshBasicMaterial({ color: 0xffe074, transparent: true, opacity: 0.92 }),
+    // Golden-turquoise runway aura ring beneath peak-gloss (>=88%) Show-Ring Champion cows!
+    const runwayRingGeo = this.track(new THREE.RingGeometry(1.12, 1.38, 32));
+    runwayRingGeo.rotateX(-Math.PI * 0.5);
+    const runwayRingMat = this.track(
+      new THREE.MeshBasicMaterial({ color: 0xffd966, transparent: true, opacity: 0.52, side: THREE.DoubleSide }),
     );
-    for (let m = 0; m < 8; m++) {
-      const mote = new THREE.Mesh(moteGeo, moteMat);
+    const runwayRing = new THREE.Mesh(runwayRingGeo, runwayRingMat);
+    runwayRing.position.y = 0.045;
+    runwayRing.visible = false;
+    root.add(runwayRing);
+
+    // Celebratory multi-color golden/coral/mint glamour confetti motes rising when brushed!
+    const sheenMotes: THREE.Mesh[] = [];
+    const moteGeo = this.track(new THREE.OctahedronGeometry(0.13, 0));
+    const motePalette = [0xffe066, 0xff85b3, 0x62f2e0, 0xfff3b0];
+    const moteMats = motePalette.map((c) =>
+      this.track(new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.94 })),
+    );
+    for (let m = 0; m < 10; m++) {
+      const mote = new THREE.Mesh(moteGeo, moteMats[m % moteMats.length]!);
       mote.visible = false;
       root.add(mote);
       sheenMotes.push(mote);
@@ -1507,10 +1736,17 @@ export class Stage {
       coatTexture: null,
       assignedCowId: "",
       headGroup,
+      earL,
+      earR,
       adultHornsGroup,
       calfHornsGroup,
       fringeGroup,
       fringeLocks,
+      shadesGroup,
+      crownGroup,
+      runwayRing,
+      runwayRingMat,
+      tartanBandana,
       shaggyLocks,
       tailGroup,
       legFL,
@@ -1541,6 +1777,9 @@ export class Stage {
     body.scale.set(0.85, 0.72, 2.0);
     const head = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.15, 10, 8)), whiteMat);
     head.position.set(0, 0.08, 0.42);
+    // Cheeky black bandit eye-mask so food-stealing seagulls read with instant left-field charm!
+    const banditMask = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.32, 0.065, 0.14)), tipMat);
+    banditMask.position.set(0, 0.1, 0.48);
     const beak = new THREE.Mesh(this.track(new THREE.ConeGeometry(0.055, 0.24, 6)), beakMat);
     beak.rotation.x = Math.PI * 0.5;
     beak.position.set(0, 0.06, 0.62);
@@ -1562,7 +1801,7 @@ export class Stage {
     carried.position.set(0, -0.28, 0.12);
     carried.visible = false;
 
-    root.add(body, head, beak, leftWing, rightWing, carried);
+    root.add(body, head, banditMask, beak, leftWing, rightWing, carried);
     const shadow = createContactShadowMesh(this.shadowGeo, this.shadowMat, 0.9, 0.9);
     return { root, leftWing, rightWing, shadow, carried, carriedMat };
   }

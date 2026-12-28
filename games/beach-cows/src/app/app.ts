@@ -44,6 +44,8 @@ export class App {
   private lastNow = 0;
   private calloutText = "";
   private calloutTimer = 0;
+  private glamourBannerText = "";
+  private glamourBannerTimer = 0;
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement, seed: number) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -143,6 +145,8 @@ export class App {
     this.lineageOpen = false;
     this.calloutText = CHAPTERS.farm_feed.prompt;
     this.calloutTimer = 5.5;
+    this.glamourBannerText = "";
+    this.glamourBannerTimer = 0;
     this.look.setEngaged(true);
 
     this.sim = createSim(seed, { savedLineage: this.save.lineage });
@@ -216,6 +220,10 @@ export class App {
         this.calloutTimer = Math.max(0, this.calloutTimer - dt);
         if (this.calloutTimer <= 0) this.calloutText = "";
       }
+      if (this.glamourBannerTimer > 0) {
+        this.glamourBannerTimer = Math.max(0, this.glamourBannerTimer - dt);
+        if (this.glamourBannerTimer <= 0) this.glamourBannerText = "";
+      }
       this.audio.update(dt, {
         scene: this.sim.over ? "over" : this.sim.chapter === "farm_feed" || this.sim.chapter === "coast_path" ? "intro" : "play",
         danger: this.sim.danger,
@@ -273,7 +281,15 @@ export class App {
         break;
       }
       case "brush": {
-        this.audio.trigger("brush", 0.9, 1);
+        const lift = Math.min(6, ev.combo + (ev.newlyUnlockedTier === "crown" ? 3 : ev.newlyUnlockedTier === "shades" ? 2 : 0));
+        this.audio.trigger("brush", ev.newlyUnlockedTier !== "none" ? 1 : 0.9, lift);
+        if (ev.newlyUnlockedTier === "crown") {
+          this.flashGlamour(`★ SHOW-RING CROWN! · ${ev.cowName} HIT PEAK GLOSS (+10)`, 3.0);
+        } else if (ev.newlyUnlockedTier === "shades") {
+          this.flashGlamour(`★ SHADES ON! · ${ev.cowName} PARTED THE BANGS (+10)`, 2.8);
+        } else if (ev.combo >= 2) {
+          this.flashGlamour(`GROOM GROOVE ×${ev.combo} · ${ev.cowName} $${ev.value}`, 1.9);
+        }
         this.say(
           `Brushed ${ev.cowName}! Friend ${ev.friendship}% · Gloss ${Math.round(ev.gloss * 100)}% · Value $${ev.value}`,
           2.6,
@@ -283,8 +299,9 @@ export class App {
       }
       case "calfBorn": {
         this.audio.trigger("calfBorn", 1, 2);
+        this.flashGlamour(`★ TARTAN HEIR! · ${ev.calfName} (Gen ${ev.generation} · $${ev.value})`, 3.6);
         this.say(
-          `New Gen ${ev.generation} calf ${ev.calfName} born (${LINEAGE_TRAITS[ev.trait].label}) — worth $${ev.value}!`,
+          `New Gen ${ev.generation} Highland calf ${ev.calfName} born (${LINEAGE_TRAITS[ev.trait].label}) — worth $${ev.value}!`,
           4.2,
         );
         this.persistLineage();
@@ -351,6 +368,11 @@ export class App {
     this.calloutTimer = seconds;
   }
 
+  private flashGlamour(text: string, seconds: number): void {
+    this.glamourBannerText = text;
+    this.glamourBannerTimer = seconds;
+  }
+
   private syncSteer(): void {
     let x = 0;
     let z = 0;
@@ -413,6 +435,8 @@ export class App {
       herdValue: this.sim.herdValue,
       bestHerdValue: Math.max(this.save.bestHerdValue, this.sim.herdValue),
       brushStrokes: this.sim.brushStrokes,
+      brushCombo: this.sim.brushCombo,
+      glamourBannerText: this.glamourBannerText,
       calvesBorn: this.sim.calvesBorn,
       timeLeft: this.sim.timeLeft,
       hearts: this.sim.player.hearts,

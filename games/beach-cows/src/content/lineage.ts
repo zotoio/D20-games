@@ -53,6 +53,26 @@ export const LINEAGE_TRAITS = {
     chaseRangeFactor: 1.0,
     badgeColor: "#8be0a4",
   },
+  velvetFringe: {
+    label: "Velvet Fringe",
+    summary: "Shaggy bangs part effortlessly into instant coastal shades",
+    valueFactor: 1.26,
+    friendshipGainFactor: 1.18,
+    glossGainFactor: 1.48,
+    feedScoreFactor: 1.06,
+    chaseRangeFactor: 1.02,
+    badgeColor: "#ff9ed2",
+  },
+  surfRoyalty: {
+    label: "Surf Royalty",
+    summary: "Born for the runway — charms fair judges and scares gulls",
+    valueFactor: 1.32,
+    friendshipGainFactor: 1.24,
+    glossGainFactor: 1.22,
+    feedScoreFactor: 1.24,
+    chaseRangeFactor: 1.22,
+    badgeColor: "#6bf0e8",
+  },
   goldenPedigree: {
     label: "Golden Pedigree",
     summary: "Prized multi-generation champion bloodline",
@@ -83,21 +103,35 @@ export interface LineageRecord {
 }
 
 export const CALF_NAMES: readonly string[] = [
-  "Daisy",
-  "Marigold",
+  "Sir Moomalot",
+  "Duchess Kelp",
+  "Captain Fringe",
+  "Loch Fizz",
+  "Tartan Wave",
+  "Biscuit McFluff",
+  "Baroness Gloss",
   "Pebble",
-  "Sunny",
+  "Lord Bramble",
+  "Scone",
+  "Marigold",
+  "Barnacle Bob",
   "Pip",
-  "Nutmeg",
-  "Misty",
-  "Coral",
-  "Bramble",
-  "Pearl",
-  "Honey",
-  "Cloverleaf",
-  "Acorn",
-  "Willow",
+  "Sunny",
 ];
+
+/** Witty Seaside Fair judge's verdict for the victory card based on grooming & lineage feats. */
+export function fairJudgeVerdict(herdValue: number, calvesBorn: number, brushStrokes: number): string {
+  if (herdValue >= 2800 && calvesBorn >= 2) {
+    return "Judge's Verdict: \"Unreasonably glossy bangs. The shades stay on. Best in Beach.\"";
+  }
+  if (brushStrokes >= 8) {
+    return "Judge's Verdict: \"Mirror-finish Highland fringe. Several seagulls wept.\"";
+  }
+  if (calvesBorn >= 1) {
+    return "Judge's Verdict: \"A tartan-clad heir on the sand? Instant Seaside Fair legend.\"";
+  }
+  return "Judge's Verdict: \"Impeccable coastal moo-mentum. Ring the Golden Bell!\"";
+}
 
 /** Computes fair-market Gold value from base value, friendship, coat gloss, generation, and trait. */
 export function computeCowValue(params: {
@@ -152,10 +186,12 @@ export function breedCalfRecord(params: {
   const inheritedGloss = clamp(Number((avgGloss * 0.58 + 0.12).toFixed(2)), 0.18, 0.85);
 
   let trait: LineageTraitId;
-  if (avgFriendship >= 78 || generation >= 3) {
+  if (avgFriendship >= 82 || generation >= 3) {
     trait = "goldenPedigree";
-  } else if (parentA.trait !== parentB.trait && rng.next() < 0.35) {
-    trait = "seaweedGourmet";
+  } else if (avgGloss >= 0.72 && rng.next() < 0.45) {
+    trait = "velvetFringe";
+  } else if (parentA.trait !== parentB.trait && rng.next() < 0.45) {
+    trait = rng.next() < 0.55 ? "surfRoyalty" : "seaweedGourmet";
   } else {
     trait = rng.next() < 0.5 ? parentA.trait : parentB.trait;
   }

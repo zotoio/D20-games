@@ -1,5 +1,5 @@
 import { FOODS, type FoodKind } from "../content/foods.ts";
-import { LINEAGE_TRAITS, type LineageRecord } from "../content/lineage.ts";
+import { fairJudgeVerdict, LINEAGE_TRAITS, type LineageRecord } from "../content/lineage.ts";
 import { RULES } from "../content/rules.ts";
 import { CHAPTERS, type Chapter } from "../content/story.ts";
 import type { LoseReason } from "../game/events.ts";
@@ -27,6 +27,8 @@ export interface HudSnapshot {
   readonly herdValue: number;
   readonly bestHerdValue: number;
   readonly brushStrokes: number;
+  readonly brushCombo: number;
+  readonly glamourBannerText: string;
   readonly calvesBorn: number;
   readonly timeLeft: number;
   readonly hearts: number;
@@ -81,6 +83,7 @@ export class Hud {
   private readonly herdList: HTMLDivElement;
 
   private readonly warningEl: HTMLParagraphElement;
+  private readonly glamourStampEl: HTMLParagraphElement;
   private readonly brushPromptEl: HTMLParagraphElement;
   private readonly calloutEl: HTMLParagraphElement;
   private readonly crosshair: HTMLDivElement;
@@ -142,6 +145,9 @@ export class Hud {
     this.warningEl = para("hud-warning");
     this.warningEl.hidden = true;
 
+    this.glamourStampEl = para("hud-glamour-stamp");
+    this.glamourStampEl.hidden = true;
+
     this.crosshair = div("hud-crosshair");
     this.crosshair.setAttribute("aria-hidden", "true");
 
@@ -188,6 +194,7 @@ export class Hud {
       this.topBar,
       this.midRow,
       this.warningEl,
+      this.glamourStampEl,
       this.crosshair,
       this.brushPromptEl,
       this.calloutEl,
@@ -227,6 +234,15 @@ export class Hud {
 
     this.warningEl.hidden = s.warningText.length === 0 || s.lineageOpen;
     this.warningEl.textContent = s.warningText;
+
+    const showStamp = s.glamourBannerText.length > 0 && !s.lineageOpen && !s.over;
+    this.glamourStampEl.hidden = !showStamp;
+    if (showStamp && this.glamourStampEl.textContent !== s.glamourBannerText) {
+      this.glamourStampEl.textContent = s.glamourBannerText;
+      this.glamourStampEl.classList.remove("pop");
+      void this.glamourStampEl.offsetWidth;
+      this.glamourStampEl.classList.add("pop");
+    }
 
     const showBrush = Boolean(s.brushTarget) && !s.over && !s.paused && !s.lineageOpen;
     this.brushPromptEl.hidden = !showBrush;
@@ -274,7 +290,13 @@ export class Hud {
 
     const nodes: HTMLElement[] = [];
     for (const c of cows) {
-      const row = div(c.departed ? "herd-row departed" : "herd-row");
+      const tierClass =
+        c.gloss >= RULES.crownGlossThreshold
+          ? " crowned"
+          : c.gloss >= RULES.shadesGlossThreshold
+            ? " shaded"
+            : "";
+      const row = div(c.departed ? "herd-row departed" : `herd-row${tierClass}`);
 
       const head = div("herd-row-head");
       const dot = document.createElement("span");
@@ -283,7 +305,13 @@ export class Hud {
 
       const name = document.createElement("span");
       name.className = "herd-name";
-      name.textContent = `${c.name} · G${c.generation}`;
+      const tierSuffix =
+        c.gloss >= RULES.crownGlossThreshold
+          ? " ★"
+          : c.gloss >= RULES.shadesGlossThreshold
+            ? " · SHADES"
+            : "";
+      name.textContent = `${c.name} · G${c.generation}${tierSuffix}`;
 
       const val = document.createElement("span");
       val.className = "herd-val";
@@ -346,6 +374,7 @@ export class Hud {
         const tr = document.createElement("span");
         tr.className = "lineage-trait";
         tr.textContent = LINEAGE_TRAITS[r.trait].label;
+        tr.style.color = LINEAGE_TRAITS[r.trait].badgeColor;
         titleWrap.append(nm, tr);
 
         const price = document.createElement("span");
@@ -394,7 +423,8 @@ function formatObjectives(s: HudSnapshot): string {
 function formatEndSummary(s: HudSnapshot): string {
   if (s.over === "win") {
     const calfWord = s.calvesBorn === 1 ? "calf" : "calves";
-    return `Your glossy herd won the Golden Bell! Score ${s.score} (Rivals ${s.rivalScore}) · Herd Value $${s.herdValue} · ${s.brushStrokes} brush strokes · ${s.calvesBorn} new ${calfWord} welcomed. Press L to inspect your Family Tree or R to continue your bloodline.`;
+    const verdict = fairJudgeVerdict(s.herdValue, s.calvesBorn, s.brushStrokes);
+    return `${verdict} Score ${s.score} (Rivals ${s.rivalScore}) · Herd Value $${s.herdValue} · ${s.brushStrokes} brush strokes · ${s.calvesBorn} new ${calfWord}. Press L for Family Tree or R to continue your bloodline.`;
   }
   if (s.loseReason === "shotgun-knockout") {
     return `Competing farmers knocked you out! Score ${s.score} · Herd Value $${s.herdValue}. Step out of the amber ground cone or dash with Space. Press R to retry.`;

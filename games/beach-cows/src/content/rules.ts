@@ -95,6 +95,14 @@ export const RULES = {
   brushGlossGain: 0.2,
   /** Gentle contest score gained per brush stroke, in points. */
   brushScorePoints: 4,
+  /** Time window to chain brush strokes into a rising Groom Groove combo, in seconds. */
+  brushComboWindowSeconds: 3.4,
+  /** Coat gloss threshold where a Highland cow's parted bangs unlock retro coastal shades (0..1). */
+  shadesGlossThreshold: 0.6,
+  /** Coat gloss threshold where a Highland cow earns the spinning Show-Ring Crown (0..1). */
+  crownGlossThreshold: 0.88,
+  /** Bonus score when unlocking a Highland cow's Shades or Show-Ring Crown tier, in points. */
+  glamourTierBonusPoints: 10,
   /** Small friendship gain when the player personally feeds a cow. */
   feedFriendshipGain: 6,
   /** Slow coat gloss wear per second when not being brushed. */

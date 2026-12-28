@@ -6,6 +6,8 @@ import type { Chapter } from "../content/story.ts";
 
 export type LoseReason = "cows-wandered" | "shotgun-knockout" | "tide-deadline" | "outfed-by-rivals" | "";
 
+export type GlamourTier = "none" | "shades" | "crown";
+
 export type SimEvent =
   | { readonly type: "pickup"; readonly food: FoodKind; readonly x: number; readonly z: number }
   | {
@@ -25,6 +27,9 @@ export type SimEvent =
       readonly friendship: number;
       readonly gloss: number;
       readonly value: number;
+      readonly combo: number;
+      readonly glamourTier: GlamourTier;
+      readonly newlyUnlockedTier: GlamourTier;
       readonly x: number;
       readonly z: number;
     }

@@ -1,6 +1,6 @@
 # D20-games
 
-Playable browser games in one pnpm workspace, built to the conventions of [zotoio/D20](https://github.com/zotoio/D20) (Open Game Studio, Agent Plugin v1.1.0).
+Playable browser games in one pnpm workspace, built to the conventions of [zotoio/D20](https://github.com/zotoio/D20) (Open Game Studio, Agent Plugin v1.2.0).
 
 | Game | Folder | What it is |
 | --- | --- | --- |
@@ -101,13 +101,14 @@ pnpm dev        # http://127.0.0.1:5188, with the multiplayer hub on the same po
 | `pnpm scan:public` | Scans all public build outputs (`apps/landing/dist` and `games/*/dist`) for secrets or private paths |
 | `pnpm start` | Serves the flagship production build and its hub on http://127.0.0.1:5190 |
 | `pnpm check` | Lint, types, tests, full multi-game build, and public scan |
+| `pnpm check:plugins` | Validates repo plugin hints/CRUX memories and checks installed user-level plugins |
 | `pnpm lint` | Biome's lint rules |
 | `pnpm typecheck` | Every workspace |
 | `pnpm test` | Unit tests across all shared packages, landing page, and games |
 | `pnpm qa` | Plays the flagship production build in a real browser and writes `games/aegis-island/artifacts/evidence.json` (run `pnpm build` first) |
 | `pnpm new-game <slug> "Title"` | Starts another game from the template (automatically routed at `<slug>.d20.zoto.io`) |
 
-See [docs/HOSTING.md](docs/HOSTING.md) for subdomain hosting, Cloudflare DNS, nested-subdomain TLS (`*.d20.zoto.io`), and `zoto-sites` container deployment.
+See [docs/HOSTING.md](docs/HOSTING.md) for hosting and deployment, and [docs/AGENT-PLUGINS.md](docs/AGENT-PLUGINS.md) for user-level agent plugins (D20, CRUX Compress, Zoto Spec System) and CRUX memories.
 
 `pnpm qa` uses Playwright's Chromium. Install it with `pnpm --filter aegis-island exec playwright install chromium`, or point `CHROME_PATH` at an installed Chrome.
 

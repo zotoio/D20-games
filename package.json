@@ -18,6 +18,7 @@
     "host": "node scripts/host.mjs",
     "stage": "node scripts/stage-runtime.mjs",
     "scan:public": "node scripts/scan-public.mjs",
+    "check:plugins": "node scripts/check-plugins.mjs",
     "qa": "node scripts/flagship.mjs qa",
     "typecheck": "pnpm -r typecheck",
     "lint": "biome lint --error-on-warnings",

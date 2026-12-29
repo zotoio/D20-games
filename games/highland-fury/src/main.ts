@@ -5,7 +5,9 @@ import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "@fontsource/unbounded/700.css";
 import "@fontsource/unbounded/800.css";
+import "@demos/guidance/styles.css";
 import "./ui/style.css";
+import "./ui/guidance-theme.css";
 
 import { HighlandFuryApp } from "./app/app.ts";
 

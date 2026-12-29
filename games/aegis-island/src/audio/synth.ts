@@ -1,6 +1,6 @@
 import { SeededRng, clamp } from "@demos/core";
 
-export const RATE = 32000;
+export const RATE = 44100;
 const TAU = Math.PI * 2;
 
 /** Tiny offline synthesiser. Every sound is a function of time written into a buffer once, then replayed. */
@@ -123,8 +123,13 @@ export const SOUNDS: Record<string, readonly [Recipe, number, number]> = {
   splash: [(s) => v(1.1, s).noise({ low: 3400, lowTo: 500, sweep: 0.2, high: 250, decay: 0.22, gain: 1.8, attack: 0.012 }).done(), 1, 0.7],
   burn: [(s) => v(0.4, s).noise({ low: 6500, high: 1800, decay: 0.12, gain: 1.4, attack: 0.02 }).done(), 2, 0.5],
   plate: [(s) => v(0.8, s).tone({ f: 520, decay: 0.16, gain: 0.5, fm: 0.7, fmRatio: 2.71 }).tone({ f: 1130, decay: 0.1, gain: 0.35, fm: 0.4 }).noise({ low: 3000, decay: 0.06, gain: 1.2 }).done(1.2), 2, 0.6],
-  crash: [(s) => v(0.9, s).noise({ low: 2600, lowTo: 300, decay: 0.12, gain: 1.9 }).tone({ f: 140, to: 50, decay: 0.12, gain: 1.4 }).tone({ f: 690, decay: 0.12, gain: 0.35, fm: 0.8, fmRatio: 2.3 }).noise({ at: 0.14, low: 5000, high: 1500, decay: 0.12, gain: 0.35 }).done(1.4), 3, 0.7],
-  suspension: [(s) => v(0.4, s).tone({ f: 90, to: 45, decay: 0.08, gain: 1.4 }).noise({ low: 800, decay: 0.05, gain: 0.9 }).tone({ at: 0.05, f: 330, to: 240, decay: 0.06, gain: 0.12 }).done(), 2, 0.6],
+  crash: [(s) => v(0.95, s).noise({ low: 2900, lowTo: 260, decay: 0.14, gain: 2.0 }).tone({ f: 145, to: 42, decay: 0.14, gain: 1.5 }).tone({ f: 680, decay: 0.14, gain: 0.36, fm: 0.85, fmRatio: 2.3 }).noise({ at: 0.12, low: 5600, high: 1400, decay: 0.14, gain: 0.4 }).done(1.35), 3, 0.72],
+  "crash-light": [(s) => v(0.45, s).noise({ low: 2200, lowTo: 420, decay: 0.06, gain: 1.2 }).tone({ f: 185, to: 68, decay: 0.06, gain: 0.9 }).tone({ f: 520, decay: 0.06, gain: 0.22, fm: 0.5, fmRatio: 1.9 }).done(1.1), 3, 0.52],
+  "crash-heavy": [(s) => v(1.5, s).noise({ low: 3600, lowTo: 180, decay: 0.24, gain: 2.4 }).tone({ f: 118, to: 28, decay: 0.24, gain: 1.9 }).tone({ f: 740, decay: 0.22, gain: 0.42, fm: 1.0, fmRatio: 2.47 }).noise({ at: 0.16, low: 6200, high: 1200, decay: 0.26, gain: 0.52 }).done(1.45), 3, 0.85],
+  suspension: [(s) => v(0.42, s).tone({ f: 96, to: 42, decay: 0.09, gain: 1.5 }).noise({ low: 760, decay: 0.055, gain: 0.9 }).tone({ at: 0.05, f: 310, to: 210, decay: 0.065, gain: 0.16 }).done(), 3, 0.62],
+  "suspension-bottom": [(s) => v(0.55, s).tone({ f: 125, to: 32, decay: 0.12, gain: 1.9 }).tone({ at: 0.01, f: 420, to: 180, decay: 0.08, gain: 0.36, fm: 0.65, fmRatio: 2.1 }).noise({ low: 1400, lowTo: 280, decay: 0.09, gain: 1.2 }).done(1.3), 2, 0.78],
+  shift: [(s) => v(0.28, s).click(0, 0.55, 580).noise({ at: 0.03, low: 1100, high: 280, decay: 0.04, gain: 0.45 }).click(0.09, 0.42, 820).done(), 2, 0.42],
+  blowoff: [(s) => v(0.55, s).noise({ low: 5200, lowTo: 2100, sweep: 0.18, high: 1200, decay: 0.14, gain: 0.95, attack: 0.01, q: 1.8 }).tone({ f: 3100, to: 1900, sweep: 0.15, decay: 0.11, gain: 0.08 }).done(), 2, 0.46],
   mount: [(s) => v(0.4, s).click(0, 0.4, 700).noise({ low: 900, decay: 0.05, gain: 0.8 }).click(0.16, 0.5, 1100).done(), 1, 0.5],
   horn: [(s) => v(0.75, s).tone({ f: 294, decay: 0.5, gain: 0.4, attack: 0.02, shape: "saw" }).tone({ f: 370, decay: 0.5, gain: 0.4, attack: 0.02, shape: "saw" }).done(1.2), 1, 0.55],
   "horn-high": [(s) => v(0.6, s).tone({ f: 740, decay: 0.35, gain: 0.35, attack: 0.01, shape: "square" }).tone({ f: 932, decay: 0.35, gain: 0.3, attack: 0.01, shape: "square" }).done(), 1, 0.4],

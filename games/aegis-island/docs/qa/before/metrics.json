@@ -1,0 +1,114 @@
+{
+  "stage": "before",
+  "timestamp": "2026-12-29T07:00:39.475Z",
+  "gpu": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
+  "viewport": {
+    "width": 1920,
+    "height": 1080
+  },
+  "shots": {
+    "01-street-level": {
+      "calls": 1849,
+      "triangles": 35585934,
+      "geometries": 458,
+      "textures": 141,
+      "biome": "coast"
+    },
+    "02-market-square": {
+      "calls": 2743,
+      "triangles": 53476774,
+      "geometries": 474,
+      "textures": 141,
+      "biome": "coast"
+    },
+    "03-shop-window": {
+      "calls": 3764,
+      "triangles": 71473638,
+      "geometries": 491,
+      "textures": 141,
+      "biome": "coast"
+    },
+    "04-fires-dusk": {
+      "calls": 4614,
+      "triangles": 89155078,
+      "geometries": 491,
+      "textures": 141,
+      "biome": "coast"
+    },
+    "05-fires-night": {
+      "calls": 5465,
+      "triangles": 107005414,
+      "geometries": 491,
+      "textures": 141,
+      "biome": "coast"
+    },
+    "06-crowd-life": {
+      "calls": 6309,
+      "triangles": 124853566,
+      "geometries": 491,
+      "textures": 141,
+      "biome": "coast"
+    },
+    "07-rooftop": {
+      "calls": 7208,
+      "triangles": 142681146,
+      "geometries": 492,
+      "textures": 141,
+      "biome": "coast"
+    },
+    "08-approach": {
+      "calls": 7785,
+      "triangles": 160113554,
+      "geometries": 504,
+      "textures": 141,
+      "biome": "coast"
+    },
+    "09-alley-life": {
+      "calls": 8389,
+      "triangles": 177362556,
+      "geometries": 510,
+      "textures": 141,
+      "biome": "coast"
+    }
+  },
+  "perf": {
+    "ultra": {
+      "frames": 60,
+      "msPerFrame": 8.12,
+      "fps": 123.2,
+      "calls": 80306,
+      "triangles": 1232385452,
+      "geometries": 570,
+      "textures": 141
+    },
+    "high": {
+      "frames": 60,
+      "msPerFrame": 5.1,
+      "fps": 196.2,
+      "calls": 159433,
+      "triangles": 2446704708,
+      "geometries": 570,
+      "textures": 141
+    },
+    "medium": {
+      "frames": 60,
+      "msPerFrame": 5.03,
+      "fps": 198.8,
+      "calls": 238560,
+      "triangles": 3661023964,
+      "geometries": 570,
+      "textures": 141
+    },
+    "low": {
+      "frames": 60,
+      "msPerFrame": 5.05,
+      "fps": 198.2,
+      "calls": 317687,
+      "triangles": 4875343220,
+      "geometries": 570,
+      "textures": 141
+    }
+  },
+  "mobile": null,
+  "errors": []
+}

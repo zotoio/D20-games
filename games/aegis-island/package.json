@@ -10,12 +10,16 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "qa": "node scripts/qa.mjs",
+    "qa:touch": "node scripts/qa-touch.mjs",
     "film": "node scripts/film.mjs && node scripts/cut.mjs"
   },
   "dependencies": {
+    "@demos/audio": "workspace:*",
     "@demos/core": "workspace:*",
+    "@demos/guidance": "workspace:*",
     "@demos/render": "workspace:*",
     "@demos/showcase-ui": "workspace:*",
+    "@demos/touch-fps": "workspace:*",
     "@dgreenheck/ez-tree": "catalog:",
     "@fontsource/barlow-condensed": "catalog:",
     "@fontsource/ibm-plex-mono": "catalog:",

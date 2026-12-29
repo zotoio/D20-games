@@ -1,0 +1,57 @@
+schema_version: 1
+subtask_id: "03"
+feature: beach-cows
+assigned_agent: zoto-software-engineer
+model: gemini-4-neon
+token_budget: 200000
+state: completed
+started_at: "2026-12-28T06:40:00.000Z"
+last_heartbeat: "2026-12-28T06:46:00.000Z"
+completed_at: "2026-12-28T06:46:00.000Z"
+checklist:
+  - id: D01
+    text: Architecture, simulation, and audio Vitest suites (18 tests passing)
+    done: true
+    evidence_path: games/beach-cows/tests/game.test.ts
+  - id: D02
+    text: Real-browser Playwright QA script and verified gameplay screenshot
+    done: true
+    evidence_path: games/beach-cows/artifacts/qa/gameplay.png
+  - id: D03
+    text: Game README (with verbatim Andrew prompts and deferred-MP4 note), design brief, and progress log
+    done: true
+    evidence_path: games/beach-cows/README.md
+  - id: D04
+    text: Public-safe CRUX memory saved and .crux/memory-index.yml rebuilt
+    done: true
+    evidence_path: memories/learning/beach-cows-greybox-decisions.memory.md
+artifacts:
+  - path: games/beach-cows/tests/architecture.test.ts
+    kind: created
+    note: Enforces layer stack, pure content/world, textContent safety, and strip-only TS
+  - path: games/beach-cows/tests/game.test.ts
+    kind: created
+    note: Deterministic replay, tide wash, seagull chase, rival shotgun telegraph, and Zod save tests
+  - path: games/beach-cows/tests/audio.test.ts
+    kind: created
+    note: Pure headless @demos/audio BeachScore determinism and danger-scaling tests
+  - path: games/beach-cows/scripts/qa.mjs
+    kind: created
+    note: Playwright browser QA verifying scene, input, core loop, win card, zero GPU leaks, showcase page, and clean console
+  - path: games/beach-cows/artifacts/qa/gameplay.png
+    kind: created
+    note: Visually inspected gameplay screenshot showing cows, hunger bars, food, gull, tide, and rival shotgun cone
+  - path: games/beach-cows/README.md
+    kind: created
+    note: Play instructions, controls, verbatim Andrew prompts, and pending post-playtest roadmap
+  - path: memories/learning/beach-cows-greybox-decisions.memory.md
+    kind: created
+    note: Public-safe CRUX memory indexed in .crux/memory-index.yml
+errors: []
+notes: |
+  All tests, browser QA, docs, and CRUX memory indexing succeeded; stopping at Stage 2 user-greybox-stop checkpoint for Andrew's playtest.
+extra:
+  judge:
+    verdict: verified
+    verified_at: "2026-12-28T06:46:00.000Z"
+    summary: Unit/architecture/audio tests, Chromium Playwright QA, README, and CRUX memory verified clean.

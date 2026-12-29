@@ -1,5 +1,7 @@
 import * as THREE from "three";
+import { cloneStaticGlb } from "@demos/render";
 import { PAL } from "../palette.ts";
+import { heroAssets } from "./heroes.ts";
 import type { Rig, Workshop } from "./workshop.ts";
 
 const D = PAL.graphite;
@@ -10,26 +12,37 @@ const A = PAL.aegisDeep;
 
 export function relay(w: Workshop): Rig {
   const root = new THREE.Group();
-  const base = w.mesh("relay-base", w.hard, (k) => {
-    // Heavy octagonal armored plinth with power conduit collars & cooling vents.
-    k.cyl(1.55, 1.9, 0.54, D, [0, 0.27, 0], undefined, 8)
-      .cyl(1.12, 1.28, 0.52, G, [0, 0.72, 0], undefined, 8)
-      .torus(1.38, 0.09, S, [0, 0.54, 0], [Math.PI / 2, 0, 0], 24);
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-      const c = Math.cos(a);
-      const s = Math.sin(a);
-      k.box(0.36, 6.6, 0.52, B, [c * 0.88, 3.65, s * 0.88], [0, -a, 0.07], 0.06)
-        .box(0.54, 1.7, 0.74, D, [c * 1.18, 1.22, s * 1.18], [0, -a, 0.2], 0.06)
-        .box(0.22, 2.6, 0.34, G, [c * 0.64, 7.5, s * 0.64], [0, -a, 0.1], 0.04)
-        .box(0.14, 0.35, 0.7, A, [c * 1.04, 4.4, s * 1.04], [0, -a, 0.07], 0.03);
-    }
-    for (const y of [1.6, 3.4, 5.2, 6.9]) k.torus(0.88 - y * 0.02, 0.075, S, [0, y, 0], [Math.PI / 2, 0, 0], 32);
-    k.cyl(0.055, 0.14, 5.4, D, [0, 10.6, 0], undefined, 12)
-      .torus(0.45, 0.04, S, [0, 9.6, 0], [Math.PI / 2, 0, 0], 20)
-      .torus(0.32, 0.035, S, [0, 11.4, 0], [Math.PI / 2, 0, 0], 20);
-  });
-  root.add(base);
+  const towerHero = heroAssets().aegisTower;
+  const relayHero = heroAssets().relay;
+  if (towerHero) {
+    const g = cloneStaticGlb(towerHero, { castShadow: true, receiveShadow: true, envMapIntensity: 1.65 });
+    g.scale.setScalar(0.62);
+    root.add(g);
+  } else if (relayHero) {
+    const g = cloneStaticGlb(relayHero, { castShadow: true, receiveShadow: true, envMapIntensity: 1.55 });
+    root.add(g);
+  } else {
+    const base = w.mesh("relay-base", w.hard, (k) => {
+      // Heavy octagonal armored plinth with power conduit collars & cooling vents.
+      k.cyl(1.55, 1.9, 0.54, D, [0, 0.27, 0], undefined, 8)
+        .cyl(1.12, 1.28, 0.52, G, [0, 0.72, 0], undefined, 8)
+        .torus(1.38, 0.09, S, [0, 0.54, 0], [Math.PI / 2, 0, 0], 24);
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+        const c = Math.cos(a);
+        const s = Math.sin(a);
+        k.box(0.36, 6.6, 0.52, B, [c * 0.88, 3.65, s * 0.88], [0, -a, 0.07], 0.06)
+          .box(0.54, 1.7, 0.74, D, [c * 1.18, 1.22, s * 1.18], [0, -a, 0.2], 0.06)
+          .box(0.22, 2.6, 0.34, G, [c * 0.64, 7.5, s * 0.64], [0, -a, 0.1], 0.04)
+          .box(0.14, 0.35, 0.7, A, [c * 1.04, 4.4, s * 1.04], [0, -a, 0.07], 0.03);
+      }
+      for (const y of [1.6, 3.4, 5.2, 6.9]) k.torus(0.88 - y * 0.02, 0.075, S, [0, y, 0], [Math.PI / 2, 0, 0], 32);
+      k.cyl(0.055, 0.14, 5.4, D, [0, 10.6, 0], undefined, 12)
+        .torus(0.45, 0.04, S, [0, 9.6, 0], [Math.PI / 2, 0, 0], 20)
+        .torus(0.32, 0.035, S, [0, 11.4, 0], [Math.PI / 2, 0, 0], 20);
+    });
+    root.add(base);
+  }
 
   const core = w.mesh(
     "relay-core",
@@ -110,6 +123,35 @@ export function terminal(w: Workshop): Rig {
 
 export function crate(w: Workshop, tier: number): Rig {
   const root = new THREE.Group();
+  const crateHero = heroAssets().crateHero ?? heroAssets().crate;
+  if (crateHero) {
+    const g = cloneStaticGlb(crateHero, { castShadow: true, receiveShadow: true, envMapIntensity: 0.92 });
+    g.traverse((o) => {
+      if (o instanceof THREE.Mesh) {
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats) {
+          if (m instanceof THREE.MeshStandardMaterial) {
+            m.side = THREE.DoubleSide;
+            m.normalScale.set(0.25, 0.25);
+          }
+        }
+      }
+    });
+    const lid = w.joint(root, 0, 0.54, 0.34);
+    root.add(g);
+    const tierTint = tier === 3 ? 0xffd268 : tier === 2 ? PAL.human : 0x7ce69a;
+    const lampMat = w.glow.loot;
+    const lamp = w.mesh(
+      `crate-lamp-hero-${tier}`,
+      lampMat,
+      (k) =>
+        k.box(0.36, 0.032, 0.02, tierTint, [0, 0.52, -0.45])
+          .box(0.36, 0.032, 0.02, tierTint, [0, 0.52, 0.45]),
+      false,
+    );
+    root.add(lamp);
+    return { root, joints: { lid }, skin: [], eyes: [lamp] };
+  }
   const c = tier === 3 ? 0x8a7437 : tier === 2 ? PAL.humanDeep : 0x5d6350;
   root.add(
     w.mesh(`crate-${tier}`, w.hard, (k) => {

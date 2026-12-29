@@ -1,36 +1,55 @@
 import { clamp, clamp01, damp, lerp } from "@demos/core";
+import { stepWheelSuspension, type WheelSuspensionParams } from "../../../world/physics.ts";
 import { SEA_LEVEL } from "../../../world/types.ts";
-import type { Drive } from "./types.ts";
+import { GRAVITY, type Drive } from "./types.ts";
 
 const WHEEL_RADIUS = 0.48;
+const SUSP_PARAMS: WheelSuspensionParams = {
+  restLength: 0.44,
+  maxCompression: 0.36,
+  // Equilibrium compression = restLength * 0.5 = 0.22 m => stiffness ≈ GRAVITY / 0.22 sits flush on ground.
+  stiffness: GRAVITY / 0.22,
+  dampCompress: 14,
+  dampRebound: 22,
+  antiRoll: 28,
+  gravity: GRAVITY,
+};
 
 export const wheels: Drive = {
   floats: false,
   parks: true,
   sag: 0,
-  reach: 0.2,
+  reach: 0.25,
 
   support: (v, x, z, y) => v.stage.collision.groundAt(x, z, y, 1.15),
   grip: (v) => v.combat.grip,
-  bite: (fwd, top) => clamp(fwd / 6, -1, 1) * lerp(1, 0.55, clamp01(Math.abs(fwd) / top)),
+  bite: (fwd, top) => clamp(fwd / 5.5, -1, 1) * lerp(1, 0.58, clamp01(Math.abs(fwd) / top)),
 
-  settle(v, floor, dt) {
-    const y0 = v.y;
-    v.y += v.vy * dt;
-    if (v.y > floor + 0.02) {
-      v.grounded = v.y - floor < 0.16;
-      return;
-    }
-    const hard = -v.vy;
-    v.y = damp(v.y, floor, 26, dt);
-    if (v.y < floor - 0.35) v.y = floor - 0.35;
-    const climb = (v.y - y0) / dt;
-    if (!v.grounded && hard > 5) {
+  settle(v, wheelGroundY, dt) {
+    const centerGroundY = v.stage.collision.groundAt(v.x, v.z, v.y + this.reach, 1.15);
+    const out = stepWheelSuspension(
+      SUSP_PARAMS,
+      v.wheelSusp,
+      v.y,
+      v.vy,
+      wheelGroundY,
+      v.def.half,
+      0.98,
+      dt,
+      v.pitch,
+      v.roll,
+      centerGroundY,
+    );
+    v.y = out.nextY;
+    v.vy = out.nextVy;
+    v.grounded = out.grounded;
+    v.pitchTarget = out.pitchTarget;
+    v.rollTarget = out.rollTarget;
+    if (v.wheelSusp.bottomOutImpact > 4 || v.wheelSusp.landImpact > 4.2) {
+      const hard = Math.max(v.wheelSusp.bottomOutImpact, v.wheelSusp.landImpact);
       v.squat = Math.min(1, hard / 14);
-      v.ev.sound("suspension", v, clamp01(hard / 14));
+      v.ev.sound(hard > 11 ? "suspension-bottom" : "suspension", v, clamp01(hard / 14));
     }
-    v.vy = clamp(climb, -14, 12);
-    v.grounded = true;
   },
 
   wade(v, dt) {
@@ -43,24 +62,26 @@ export const wheels: Drive = {
     if (v.hp <= 0) v.wreck(null);
   },
 
-  pose(v, dt) {
+  pose(v, _dt) {
     const j = v.rig.joints;
+    // All spring/wheel/timer math runs inside the fixed 120 Hz step; pose only applies state.
+    j.body!.rotation.z = v.bodyRoll;
+    j.body!.rotation.x = v.bodyPitch;
+    j.body!.position.y = v.bodyHeave - v.squat * 0.14;
     const fwd = v.forwardSpeed;
-    v.spin -= (fwd / WHEEL_RADIUS) * dt;
-    const k = 1 - Math.exp(-dt * 8);
-    const wantRoll = clamp(v.yawRate * fwd * 0.0052, -0.11, 0.11);
-    const wantPitch = clamp(v.throttle * 0.036 + (v.boosting ? 0.03 : 0) - (v.braking ? 0.045 : 0), -0.075, 0.075);
-    j.body!.rotation.z += (wantRoll - j.body!.rotation.z) * k;
-    j.body!.rotation.x += (wantPitch - j.body!.rotation.x) * k;
-    j.body!.position.y = -v.squat * 0.15;
-    const bumpAmp = clamp01(Math.abs(fwd) / 14) * (v.grounded ? 0.032 : 0);
+    const bumpAmp = clamp01(Math.abs(fwd) / 14) * (v.grounded ? 0.025 : 0);
     for (let w = 0; w < 4; w++) {
       const side = w % 2 === 0 ? -1 : 1;
       const front = w < 2 ? 1 : -1;
-      const compress = clamp(v.squat * 0.14 - side * j.body!.rotation.z * 0.55 - front * j.body!.rotation.x * 0.55 + Math.sin(v.spin * 0.65 + w * 1.7) * bumpAmp, -0.08, 0.16);
+      const physComp = (v.wheelSusp.compression[w] ?? 0) * 0.45;
+      const compress = clamp(
+        physComp + v.squat * 0.1 - side * j.body!.rotation.z * 0.5 - front * j.body!.rotation.x * 0.5 + Math.sin(v.spin * 0.65 + w * 1.7) * bumpAmp,
+        -0.1,
+        0.18,
+      );
       j[`spin${w}`]!.rotation.x = v.spin;
       const hub = j[`wheel${w}`]!;
-      hub.position.y = 0.48 + compress;
+      hub.position.y = WHEEL_RADIUS + compress;
       if (w < 2) hub.rotation.y = -v.steer * 0.52;
       const arm = j[`susp${w}`];
       if (arm) arm.rotation.z = side * (compress * 1.35);
@@ -69,7 +90,7 @@ export const wheels: Drive = {
     if (j.boostFx) {
       j.boostFx.visible = v.boosting;
       if (v.boosting) {
-        const flick = 0.85 + Math.sin(performance.now() * 0.055) * 0.25;
+        const flick = 0.85 + Math.sin(v.simTime * 55) * 0.25;
         j.boostFx.scale.set(1, 1, flick);
       }
     }

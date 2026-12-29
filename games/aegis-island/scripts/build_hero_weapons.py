@@ -1,0 +1,1137 @@
+#!/usr/bin/env python3
+"""
+Blender 5.2.1 LTS AAA First-Person Viewmodel Factory for Isle of Aegis (PR C).
+
+Generates deduplicated 2048x2048 Ultra PBR texture sets (sRGB baseColor +
+OpenGL tangent-space Normal + linear ORM roughness/metalness) with crisp
+panel seams, machined CNC brushing, edge wear, stitching, leather pebble,
+and per-weapon tactical stencil decals, then builds & exports:
+
+  - vk9-rifle-hero.glb         + vk9-rifle-lod1.glb
+  - breaker-scatter-hero.glb   + breaker-scatter-lod1.glb
+  - longshore-rail-hero.glb    + longshore-rail-lod1.glb
+  - kiln-arc-hero.glb          + kiln-arc-lod1.glb
+  - emp-grenade-hero.glb       + emp-grenade-lod1.glb
+  - fp-hands-rifle.glb         + fp-hands-rifle-lod1.glb
+  - fp-hands-scatter.glb       + fp-hands-scatter-lod1.glb
+  - fp-hands-rail.glb          + fp-hands-rail-lod1.glb
+  - fp-hands-arc.glb           + fp-hands-arc-lod1.glb
+
+All hero GLBs stay strictly under 30k triangles with zero duplicate images.
+"""
+from __future__ import annotations
+
+import math
+import random
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT_MODELS = ROOT / "public" / "assets" / "models"
+TEX_DIR = ROOT / "artifacts" / "weapons-hq" / "textures"
+OUT_MODELS.mkdir(parents=True, exist_ok=True)
+TEX_DIR.mkdir(parents=True, exist_ok=True)
+
+TEX_RES = 2048
+
+TEX_ONLY = "--textures-only" in sys.argv
+if not TEX_ONLY:
+    import bpy
+    import bmesh
+    from mathutils import Euler, Matrix, Vector
+else:
+    from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+
+# ---------------------------------------------------------------------------
+# Coordinate conversion: Three.js (X right, Y up, -Z fwd) -> Blender (X, Y fwd, Z up)
+# ---------------------------------------------------------------------------
+def tb(x: float, y: float, z: float) -> Vector:
+    return Vector((x, -z, y))
+
+
+def rtb(rx: float, ry: float, rz: float) -> Euler:
+    m_three = Euler((rx, ry, rz), "XYZ").to_matrix()
+    P = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0)))
+    return (P @ m_three @ P.transposed()).to_euler("XYZ")
+
+
+# ---------------------------------------------------------------------------
+# 2K Ultra PBR Texture Generator (NumPy + PIL, deterministic seeds)
+# ---------------------------------------------------------------------------
+def _height_to_normal(height: np.ndarray, strength: float = 2.0) -> np.ndarray:
+    """Convert [0..1] float heightfield to OpenGL tangent-space RGB uint8 normal map."""
+    gx = (np.roll(height, -1, axis=1) - np.roll(height, 1, axis=1)) * 0.5 * strength
+    gy = (np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)) * 0.5 * strength
+    nx = -gx
+    ny = gy  # OpenGL +Y up
+    nz = np.ones_like(height)
+    inv = 1.0 / np.maximum(np.sqrt(nx * nx + ny * ny + nz * nz), 1e-6)
+    rgb = np.stack([(nx * inv * 0.5 + 0.5), (ny * inv * 0.5 + 0.5), (nz * inv * 0.5 + 0.5)], axis=-1)
+    return np.clip(rgb * 255.0, 0, 255).astype(np.uint8)
+
+
+def _save_orm(path: Path, ao: np.ndarray, rough: np.ndarray, metal: np.ndarray) -> None:
+    orm = np.stack([np.clip(ao * 255.0, 0, 255), np.clip(rough * 255.0, 0, 255), np.clip(metal * 255.0, 0, 255)], axis=-1).astype(np.uint8)
+    Image.fromarray(orm, mode="RGB").save(path, format="PNG", optimize=False)
+
+
+def _tileable_noise(res: int, freq: int, seed: int) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    small = rng.random((freq, freq), dtype=np.float32)
+    img = Image.fromarray((small * 255.0).astype(np.uint8), mode="L")
+    up = img.resize((res, res), resample=Image.Resampling.BICUBIC)
+    return np.asarray(up, dtype=np.float32) / 255.0
+
+
+def _load_font(size: int, mono: bool = False):
+    cands = (
+        ["/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"]
+        if mono
+        else ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"]
+    )
+    for c in cands:
+        if Path(c).exists():
+            return ImageFont.truetype(c, size)
+    return ImageFont.load_default()
+
+
+def generate_all_textures() -> dict[str, dict[str, Path]]:
+    """Build crisp 2048x2048 PBR texture maps once and reuse across weapons/hands."""
+    sets: dict[str, dict[str, Path]] = {}
+
+    def need(*paths: Path) -> bool:
+        return not all(p.exists() for p in paths)
+
+    # 1. Brushed CNC Stainless / Titanium (silky directional micro-grain, NO blob noise)
+    ti = {k: TEX_DIR / f"titanium_{k}.png" for k in ("albedo", "normal", "orm")}
+    sets["titanium"] = ti
+    if need(*ti.values()):
+        rng = np.random.default_rng(101)
+        row_noise = rng.normal(0.0, 1.0, (TEX_RES, 1)).astype(np.float32)
+        fine = rng.normal(0.0, 0.25, (TEX_RES, TEX_RES)).astype(np.float32)
+        brush = np.clip(0.5 + row_noise * 0.14 + fine * 0.04, 0.0, 1.0)
+        # Smooth horizontally so streaks look genuinely lathe-turned
+        b_img = Image.fromarray((brush * 255).astype(np.uint8), "L").filter(ImageFilter.BoxBlur(radius=1))
+        brush = np.asarray(b_img, dtype=np.float32) / 255.0
+        base = 0.62 + (brush - 0.5) * 0.18
+        alb = np.stack([base * 0.94, base * 0.98, base * 1.04], axis=-1)
+        Image.fromarray(np.clip(alb * 255, 0, 255).astype(np.uint8)).save(ti["albedo"])
+        Image.fromarray(_height_to_normal(brush, strength=0.65)).save(ti["normal"])
+        _save_orm(ti["orm"], np.full_like(brush, 0.96), np.clip(0.24 + (0.5 - brush) * 0.16, 0.16, 0.42), np.full_like(brush, 0.92))
+
+    # 2. 2x2 Twill Carbon Fiber
+    cf = {k: TEX_DIR / f"carbon_{k}.png" for k in ("albedo", "normal", "orm")}
+    sets["carbon"] = cf
+    if need(*cf.values()):
+        idx = np.arange(TEX_RES, dtype=np.int32)
+        gx, gy = np.meshgrid(idx, idx)
+        cell = 16
+        cx = (gx // cell) % 4
+        cy = (gy // cell) % 4
+        fx = (gx % cell) / float(cell)
+        fy = (gy % cell) / float(cell)
+        warp = ((cx + cy) % 4) < 2
+        profile_x = np.sin(fx * math.pi)
+        profile_y = np.sin(fy * math.pi)
+        strand = np.where(warp, profile_x, profile_y)
+        shade = np.where(warp, 0.10 + 0.08 * profile_x, 0.07 + 0.07 * profile_y)
+        # Subtle clearcoat resin sheen
+        alb = np.stack([shade * 0.95, shade * 1.0, shade * 1.08], axis=-1)
+        Image.fromarray(np.clip(alb * 255, 0, 255).astype(np.uint8)).save(cf["albedo"])
+        Image.fromarray(_height_to_normal(strand * 0.65, strength=2.2)).save(cf["normal"])
+        rough = np.where(warp, 0.24 + 0.10 * (1.0 - profile_x), 0.30 + 0.10 * (1.0 - profile_y))
+        _save_orm(cf["orm"], 0.80 + 0.20 * strand, rough, np.full_like(strand, 0.22))
+
+    # 3. Stippled Diamond Grip Rubber
+    rb = {k: TEX_DIR / f"rubber_{k}.png" for k in ("albedo", "normal", "orm")}
+    sets["rubber"] = rb
+    if need(*rb.values()):
+        idx = np.arange(TEX_RES, dtype=np.float32) / TEX_RES * 96.0
+        gx, gy = np.meshgrid(idx, idx)
+        d1 = np.abs(np.mod(gx + gy, 1.0) - 0.5) * 2.0
+        d2 = np.abs(np.mod(gx - gy, 1.0) - 0.5) * 2.0
+        diamond = np.clip(1.0 - np.maximum(d1, d2), 0.0, 1.0)
+        n = _tileable_noise(TEX_RES, 128, 303)
+        h = np.clip(diamond * 0.72 + n * 0.14, 0.0, 1.0)
+        val = 0.085 + h * 0.055
+        alb = np.stack([val, val * 1.01, val * 1.04], axis=-1)
+        Image.fromarray(np.clip(alb * 255, 0, 255).astype(np.uint8)).save(rb["albedo"])
+        Image.fromarray(_height_to_normal(h, strength=3.0)).save(rb["normal"])
+        _save_orm(rb["orm"], 0.72 + 0.28 * diamond, np.clip(0.86 - 0.14 * diamond, 0.65, 0.96), np.zeros_like(h))
+
+    # 4. Pebbled Tactical Leather (for hero gloved hands!) with grip creases & stitching bands
+    gl = {k: TEX_DIR / f"glove_leather_{k}.png" for k in ("albedo", "normal", "orm")}
+    sets["glove_leather"] = gl
+    if need(*gl.values()):
+        n1 = _tileable_noise(TEX_RES, 160, 404)
+        n2 = _tileable_noise(TEX_RES, 64, 405)
+        n3 = _tileable_noise(TEX_RES, 16, 406)
+        # Voronoi-like pebbled skin feel via smooth ridges
+        pebble = np.clip(np.sin(n1 * math.pi * 2.2) * 0.5 + 0.5, 0.0, 1.0)
+        crease = np.power(np.abs(np.sin((n2 + n3 * 0.4) * math.pi * 3.0)), 0.35)
+        h = np.clip(pebble * 0.42 + crease * 0.38 + n3 * 0.20, 0.0, 1.0)
+        img = Image.fromarray(np.clip(np.stack([0.095 + h * 0.065, 0.092 + h * 0.060, 0.090 + h * 0.056], axis=-1) * 255, 0, 255).astype(np.uint8))
+        h_img = Image.fromarray(np.clip(h * 255, 0, 255).astype(np.uint8), "L")
+        draw = ImageDraw.Draw(img)
+        hdraw = ImageDraw.Draw(h_img)
+        # Double reinforced saddle-stitching seam lines
+        for sy in (512, 1024, 1536):
+            draw.line([(0, sy), (TEX_RES, sy)], fill=(18, 19, 20), width=6)
+            hdraw.line([(0, sy), (TEX_RES, sy)], fill=40, width=8)
+            for off in (-18, 18):
+                for sx in range(16, TEX_RES, 44):
+                    draw.line([(sx, sy + off), (sx + 24, sy + off)], fill=(108, 104, 96), width=5)
+                    hdraw.line([(sx, sy + off), (sx + 24, sy + off)], fill=235, width=6)
+        img.save(gl["albedo"])
+        h_arr = np.asarray(h_img, dtype=np.float32) / 255.0
+        Image.fromarray(_height_to_normal(h_arr, strength=2.6)).save(gl["normal"])
+        rough = np.clip(0.54 + (1.0 - h_arr) * 0.26, 0.36, 0.85)
+        _save_orm(gl["orm"], 0.72 + 0.28 * h_arr, rough, np.zeros_like(h_arr))
+
+    # 5. Ballistic Cordura Tactical Sleeve Fabric with ripstop grid & seam stitching
+    sl = {k: TEX_DIR / f"sleeve_cordura_{k}.png" for k in ("albedo", "normal", "orm")}
+    sets["sleeve_cordura"] = sl
+    if need(*sl.values()):
+        idx = np.arange(TEX_RES, dtype=np.float32)
+        gx, gy = np.meshgrid(idx, idx)
+        # Tight woven ballistic nylon basketweave + ripstop reinforce grid
+        weave = 0.5 + 0.22 * np.sin(gx * 0.9) * np.cos(gy * 0.9)
+        rip_x = (np.mod(gx, 64.0) < 3.0).astype(np.float32)
+        rip_y = (np.mod(gy, 64.0) < 3.0).astype(np.float32)
+        rip = np.maximum(rip_x, rip_y) * 0.26
+        folds = _tileable_noise(TEX_RES, 12, 505)
+        fine = _tileable_noise(TEX_RES, 128, 506)
+        h = np.clip(weave * 0.45 + rip + folds * 0.22 + fine * 0.10, 0.0, 1.0)
+        # Olive-drab tactical Cordura tone
+        r = np.clip(0.20 + h * 0.10 + folds * 0.04, 0, 1)
+        g = np.clip(0.23 + h * 0.11 + folds * 0.04, 0, 1)
+        b = np.clip(0.18 + h * 0.08 + folds * 0.03, 0, 1)
+        img = Image.fromarray((np.stack([r, g, b], axis=-1) * 255).astype(np.uint8))
+        h_img = Image.fromarray((h * 255).astype(np.uint8), "L")
+        draw = ImageDraw.Draw(img)
+        hdraw = ImageDraw.Draw(h_img)
+        # Reinforced cuff & elbow seam stitching
+        for sy in (256, 1280):
+            draw.line([(0, sy), (TEX_RES, sy)], fill=(28, 32, 26), width=8)
+            hdraw.line([(0, sy), (TEX_RES, sy)], fill=45, width=10)
+            for sx in range(12, TEX_RES, 36):
+                draw.line([(sx, sy - 16), (sx + 18, sy - 16)], fill=(120, 126, 108), width=4)
+                draw.line([(sx, sy + 16), (sx + 18, sy + 16)], fill=(120, 126, 108), width=4)
+                hdraw.line([(sx, sy - 16), (sx + 18, sy - 16)], fill=230, width=5)
+                hdraw.line([(sx, sy + 16), (sx + 18, sy + 16)], fill=230, width=5)
+        img.save(sl["albedo"])
+        h_arr = np.asarray(h_img, dtype=np.float32) / 255.0
+        Image.fromarray(_height_to_normal(h_arr, strength=2.0)).save(sl["normal"])
+        _save_orm(sl["orm"], 0.78 + 0.22 * h_arr, np.clip(0.84 + (0.5 - h_arr) * 0.14, 0.70, 0.96), np.zeros_like(h_arr))
+
+    # 6. Per-weapon 2K Parkerized Gunmetal with stenciled decals, fasteners, panel seams & edge wear
+    weapon_decals = {
+        "rifle": ("VK-9 PULSE", "AEGIS-SPEC  6.5MM", "S  •  1  •  A", "SN 0417-K // RESTRICTED", (36, 42, 50), (235, 160, 48)),
+        "scatter": ("BRK-12 BREACHER", "12GA MAGNUM // HEAVY", "SAFE  •  FIRE", "SN 1108-B // CAMP RESERVE", (38, 40, 46), (224, 96, 48)),
+        "rail": ("LSH-4 RAIL LANCE", "18KV HV-COIL // AP", "CAP  •  ARM  •  LCH", "SN 0084-R // SLAG GATE", (38, 46, 56), (62, 232, 224)),
+        "arc": ("KLN-6 ARC LAUNCHER", "40MM PYRO // BLAST", "LOW  •  AIR  •  IMP", "SN 0239-A // KILN FOUNDRY", (46, 54, 42), (242, 186, 58)),
+    }
+    for wid, (title, sub, sel, sn, base_rgb, acc_rgb) in weapon_decals.items():
+        wd = {k: TEX_DIR / f"gun_{wid}_{k}.png" for k in ("albedo", "normal", "orm")}
+        sets[f"gun_{wid}"] = wd
+        if need(*wd.values()):
+            rng = random.Random(9001 + hash(wid) % 500)
+            np_rng = np.random.default_rng(9001 + len(wid) * 37)
+            streak = np_rng.normal(0, 1, (TEX_RES, 1)).astype(np.float32) * 0.03
+            micro = np_rng.normal(0, 1, (TEX_RES, TEX_RES)).astype(np.float32) * 0.015
+            oil = _tileable_noise(TEX_RES, 12, 700 + len(wid)) * 0.05
+            lum = np.clip(0.5 + streak + micro - oil * 0.4, 0.3, 0.7)
+            arr = np.stack([
+                np.clip((base_rgb[0] / 255.0) * (0.72 + lum * 0.65), 0, 1),
+                np.clip((base_rgb[1] / 255.0) * (0.72 + lum * 0.65), 0, 1),
+                np.clip((base_rgb[2] / 255.0) * (0.72 + lum * 0.65), 0, 1),
+            ], axis=-1)
+            img = Image.fromarray((arr * 255).astype(np.uint8), "RGB")
+            h_img = Image.fromarray((np.clip(lum, 0, 1) * 255).astype(np.uint8), "L")
+            r_img = Image.fromarray((np.clip(0.42 + oil * 0.9 - micro * 1.4, 0.24, 0.68) * 255).astype(np.uint8), "L")
+            m_img = Image.fromarray(np.full((TEX_RES, TEX_RES), 158, dtype=np.uint8), "L")
+
+            d_alb = ImageDraw.Draw(img)
+            d_h = ImageDraw.Draw(h_img)
+            d_r = ImageDraw.Draw(r_img)
+            d_m = ImageDraw.Draw(m_img)
+
+            # Machined panel seams & hex fastener rows
+            for py in (440, 960, 1480):
+                d_alb.line([(0, py), (TEX_RES, py)], fill=(16, 18, 22), width=6)
+                d_alb.line([(0, py + 7), (TEX_RES, py + 7)], fill=(96, 106, 118), width=3)
+                d_h.line([(0, py), (TEX_RES, py)], fill=30, width=8)
+                d_h.line([(0, py + 7), (TEX_RES, py + 7)], fill=215, width=4)
+                d_r.line([(0, py + 7), (TEX_RES, py + 7)], fill=72, width=4)
+                d_m.line([(0, py + 7), (TEX_RES, py + 7)], fill=230, width=4)
+            for px_i in range(96, TEX_RES, 256):
+                for py_i in (478, 1518):
+                    d_alb.ellipse([px_i - 12, py_i - 12, px_i + 12, py_i + 12], fill=(22, 26, 32), outline=(120, 130, 142), width=3)
+                    d_h.ellipse([px_i - 12, py_i - 12, px_i + 12, py_i + 12], fill=55, outline=220, width=3)
+                    d_m.ellipse([px_i - 12, py_i - 12, px_i + 12, py_i + 12], fill=225)
+
+            # Realistic chipped metallic edge wear
+            for _ in range(220):
+                ex = rng.randint(0, TEX_RES - 60)
+                ey = rng.choice([438, 444, 958, 966, 1478, 1484, rng.randint(0, TEX_RES - 1)])
+                ew = rng.randint(12, 58)
+                col = rng.randint(135, 178)
+                d_alb.line([(ex, ey), (ex + ew, ey)], fill=(col, col + 6, col + 12), width=rng.randint(2, 4))
+                d_r.line([(ex, ey), (ex + ew, ey)], fill=58, width=3)
+                d_m.line([(ex, ey), (ex + ew, ey)], fill=242, width=3)
+
+            # Crisp tactical stencil decals
+            f_lg = _load_font(86)
+            f_sm = _load_font(48, mono=True)
+            d_alb.text((150, 610), title, fill=(222, 228, 234), font=f_lg)
+            d_alb.text((154, 720), sub, fill=(176, 186, 198), font=f_sm)
+            d_alb.text((1260, 624), sel, fill=acc_rgb, font=f_sm)
+            d_alb.text((154, 1110), sn, fill=(166, 176, 188), font=f_sm)
+            for cx in range(1260, 1780, 68):
+                d_alb.polygon([(cx, 1104), (cx + 34, 1104), (cx + 10, 1172), (cx - 24, 1172)], fill=acc_rgb)
+
+            img.save(wd["albedo"])
+            Image.fromarray(_height_to_normal(np.asarray(h_img, dtype=np.float32) / 255.0, strength=2.2)).save(wd["normal"])
+            _save_orm(wd["orm"], np.full((TEX_RES, TEX_RES), 0.94, dtype=np.float32), np.asarray(r_img, dtype=np.float32) / 255.0, np.asarray(m_img, dtype=np.float32) / 255.0)
+
+    return sets
+
+
+# ---------------------------------------------------------------------------
+# Blender Scene & Material Helpers (deduplicated images, zero *.001 clones)
+# ---------------------------------------------------------------------------
+def clear_scene() -> None:
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+
+
+def load_img(path: Path, colorspace: str = "sRGB") -> bpy.types.Image:
+    name = path.name
+    if name in bpy.data.images:
+        return bpy.data.images[name]
+    img = bpy.data.images.load(str(path), check_existing=True)
+    img.name = name
+    img.colorspace_settings.name = colorspace
+    return img
+
+
+def make_mat(
+    name: str,
+    tex_set: dict[str, Path] | None = None,
+    base_color: tuple[float, float, float, float] = (0.5, 0.5, 0.5, 1.0),
+    metallic: float = 0.0,
+    roughness: float = 0.5,
+    coat: float = 0.0,
+    normal_str: float = 0.45,
+    uv_scale: float = 1.0,
+    emission: tuple[float, float, float, float] | None = None,
+    emission_strength: float = 0.0,
+    alpha: float = 1.0,
+) -> bpy.types.Material:
+    if name in bpy.data.materials:
+        return bpy.data.materials[name]
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    bsdf.inputs["Base Color"].default_value = base_color
+    bsdf.inputs["Metallic"].default_value = metallic
+    bsdf.inputs["Roughness"].default_value = roughness
+    bsdf.inputs["Alpha"].default_value = alpha
+    if "Coat Weight" in bsdf.inputs:
+        bsdf.inputs["Coat Weight"].default_value = coat
+    if emission is not None:
+        bsdf.inputs["Emission Color"].default_value = emission
+        bsdf.inputs["Emission Strength"].default_value = emission_strength
+
+    if tex_set is not None:
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        mp = nt.nodes.new("ShaderNodeMapping")
+        mp.inputs["Scale"].default_value = (uv_scale, uv_scale, uv_scale)
+        nt.links.new(tc.outputs["UV"], mp.inputs["Vector"])
+
+        ta = nt.nodes.new("ShaderNodeTexImage")
+        ta.image = load_img(tex_set["albedo"], "sRGB")
+        nt.links.new(mp.outputs["Vector"], ta.inputs["Vector"])
+        nt.links.new(ta.outputs["Color"], bsdf.inputs["Base Color"])
+
+        tn = nt.nodes.new("ShaderNodeTexImage")
+        tn.image = load_img(tex_set["normal"], "Non-Color")
+        nt.links.new(mp.outputs["Vector"], tn.inputs["Vector"])
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nm.inputs["Strength"].default_value = normal_str
+        nt.links.new(tn.outputs["Color"], nm.inputs["Color"])
+        nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+
+        to = nt.nodes.new("ShaderNodeTexImage")
+        to.image = load_img(tex_set["orm"], "Non-Color")
+        nt.links.new(mp.outputs["Vector"], to.inputs["Vector"])
+        sep = nt.nodes.new("ShaderNodeSeparateColor")
+        nt.links.new(to.outputs["Color"], sep.inputs["Color"])
+        nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
+        nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
+
+    return mat
+
+
+def _box_uv(mesh: bpy.types.Mesh, scale: float = 2.0) -> None:
+    uv = mesh.uv_layers.new(name="UVMap")
+    for poly in mesh.polygons:
+        n = poly.normal
+        ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+        for li in poly.loop_indices:
+            v = mesh.vertices[mesh.loops[li].vertex_index].co
+            if ax >= ay and ax >= az:
+                uv.data[li].uv = (v.y * scale + 0.5, v.z * scale + 0.5)
+            elif ay >= ax and ay >= az:
+                uv.data[li].uv = (v.x * scale + 0.5, v.z * scale + 0.5)
+            else:
+                uv.data[li].uv = (v.x * scale + 0.5, v.y * scale + 0.5)
+
+
+def _finish(col, name, bm, mat, pos, rot=(0.0, 0.0, 0.0), smooth=True, uv_scale=2.0):
+    bm.normal_update()
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    _box_uv(mesh, uv_scale)
+    for p in mesh.polygons:
+        p.use_smooth = smooth
+    obj = bpy.data.objects.new(name, mesh)
+    obj.location = tb(*pos)
+    obj.rotation_euler = rtb(*rot)
+    obj.data.materials.append(mat)
+    col.objects.link(obj)
+    return obj
+
+
+def add_box(col, name, sx, sy, sz, pos, mat, rot=(0, 0, 0), bevel=0.0025, segs=2, uv_scale=2.2):
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Diagonal((sx, sz, sy, 1.0)))
+    if bevel > 0:
+        bmesh.ops.bevel(bm, geom=bm.edges[:], offset=min(bevel, min(sx, sy, sz) * 0.36), segments=segs, affect="EDGES", clamp_overlap=True)
+    return _finish(col, name, bm, mat, pos, rot, smooth=bevel > 0, uv_scale=uv_scale)
+
+
+def add_cyl(col, name, r1, r2, h, pos, mat, rot=(0, 0, 0), segs=24, bevel=0.001, uv_scale=2.5):
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=segs, radius1=r1, radius2=r2, depth=h)
+    if bevel > 0:
+        rims = [e for e in bm.edges if len(e.link_faces) == 2 and abs(e.verts[0].co.z - e.verts[1].co.z) < 1e-4]
+        if rims:
+            bmesh.ops.bevel(bm, geom=rims, offset=min(bevel, min(r1, r2, h) * 0.25), segments=1, affect="EDGES", clamp_overlap=True)
+    return _finish(col, name, bm, mat, pos, rot, smooth=True, uv_scale=uv_scale)
+
+
+def add_tube(col, name, r1_out, r2_out, r1_in, r2_in, h, pos, mat, rot=(0, 0, 0), segs=28):
+    """Build a true hollow thick-walled tube (for see-through sniper scopes & shrouds)."""
+    bm = bmesh.new()
+    o0, o1, i0, i1 = [], [], [], []
+    hz = h * 0.5
+    for k in range(segs):
+        a = k / segs * math.tau
+        ca, sa = math.cos(a), math.sin(a)
+        o0.append(bm.verts.new((ca * r1_out, sa * r1_out, -hz)))
+        o1.append(bm.verts.new((ca * r2_out, sa * r2_out, hz)))
+        i0.append(bm.verts.new((ca * r1_in, sa * r1_in, -hz)))
+        i1.append(bm.verts.new((ca * r2_in, sa * r2_in, hz)))
+    for k in range(segs):
+        k2 = (k + 1) % segs
+        bm.faces.new((o0[k], o0[k2], o1[k2], o1[k]))  # outer wall
+        bm.faces.new((i0[k2], i0[k], i1[k], i1[k2]))  # inner wall
+        bm.faces.new((o0[k2], o0[k], i0[k], i0[k2]))  # bottom rim
+        bm.faces.new((o1[k], o1[k2], i1[k2], i1[k]))  # top rim
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return _finish(col, name, bm, mat, pos, rot, smooth=True, uv_scale=2.5)
+
+
+def add_torus(col, name, R, r, pos, mat, rot=(0, 0, 0), major=28, minor=12):
+    bm = bmesh.new()
+    rings = []
+    for i in range(major):
+        a = (i / major) * math.tau
+        ca, sa = math.cos(a), math.sin(a)
+        ring = []
+        for j in range(minor):
+            b = (j / minor) * math.tau
+            cb, sb = math.cos(b), math.sin(b)
+            ring.append(bm.verts.new(((R + r * cb) * ca, (R + r * cb) * sa, r * sb)))
+        rings.append(ring)
+    for i in range(major):
+        i2 = (i + 1) % major
+        for j in range(minor):
+            j2 = (j + 1) % minor
+            bm.faces.new((rings[i][j], rings[i2][j], rings[i2][j2], rings[i][j2]))
+    return _finish(col, name, bm, mat, pos, rot, smooth=True, uv_scale=3.0)
+
+
+def add_extrude(col, name, pts, depth, pos, mat, rot=(0, 0, 0), bevel=0.003, segs=2, uv_scale=2.0):
+    """Extrude a 2D (x, y) profile along local -Z/Z with beveled machined edges."""
+    bm = bmesh.new()
+    vs_f = [bm.verts.new((px, -depth * 0.5, py)) for px, py in pts]
+    vs_b = [bm.verts.new((px, depth * 0.5, py)) for px, py in pts]
+    n = len(pts)
+    bm.faces.new(vs_f)
+    bm.faces.new(list(reversed(vs_b)))
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((vs_f[i], vs_b[i], vs_b[j], vs_f[j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    if bevel > 0:
+        bmesh.ops.bevel(bm, geom=bm.edges[:], offset=min(bevel, depth * 0.25), segments=segs, affect="EDGES", clamp_overlap=True)
+    return _finish(col, name, bm, mat, pos, rot, smooth=True, uv_scale=uv_scale)
+
+
+def add_capsule_seg(col, name, p0, p1, r0, r1, mat, segs=16, rings=6):
+    """Smooth tapered anatomical limb/phalanx segment between two Three.js points."""
+    a, b = Vector(p0), Vector(p1)
+    d = b - a
+    length = d.length
+    if length < 1e-5:
+        return None
+    bm = bmesh.new()
+    ring_verts = []
+    # Build capsule along local +Z, then rotate to direction
+    for ri in range(rings + 1):
+        t = ri / rings
+        # Gentle organic bulge at knuckle midpoint
+        bulge = 1.0 + 0.08 * math.sin(t * math.pi)
+        r = (r0 * (1.0 - t) + r1 * t) * bulge
+        z = t * length
+        row = []
+        for si in range(segs):
+            ang = si / segs * math.tau
+            row.append(bm.verts.new((math.cos(ang) * r, math.sin(ang) * r, z)))
+        ring_verts.append(row)
+    # Rounded end caps
+    v_start = bm.verts.new((0, 0, -r0 * 0.42))
+    v_end = bm.verts.new((0, 0, length + r1 * 0.42))
+    for si in range(segs):
+        sj = (si + 1) % segs
+        bm.faces.new((v_start, ring_verts[0][sj], ring_verts[0][si]))
+        bm.faces.new((v_end, ring_verts[-1][si], ring_verts[-1][sj]))
+    for ri in range(rings):
+        for si in range(segs):
+            sj = (si + 1) % segs
+            bm.faces.new((ring_verts[ri][si], ring_verts[ri][sj], ring_verts[ri + 1][sj], ring_verts[ri + 1][si]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    _box_uv(mesh, scale=6.0)
+    for p in mesh.polygons:
+        p.use_smooth = True
+    obj = bpy.data.objects.new(name, mesh)
+    a_b, b_b = tb(*p0), tb(*p1)
+    dir_b = (b_b - a_b).normalized()
+    obj.location = a_b
+    obj.rotation_euler = Vector((0, 0, 1)).rotation_difference(dir_b).to_euler("XYZ")
+    obj.data.materials.append(mat)
+    col.objects.link(obj)
+    return obj
+
+
+def join_objects(objs: list[bpy.types.Object], name: str, col: bpy.types.Collection) -> bpy.types.Object:
+    bpy.ops.object.select_all(action="DESELECT")
+    valid = [o for o in objs if o is not None]
+    for o in valid:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = valid[0]
+    bpy.ops.object.join()
+    joined = bpy.context.active_object
+    joined.name = name
+    # Ensure exact single collection membership
+    for c in list(joined.users_collection):
+        c.objects.unlink(joined)
+    col.objects.link(joined)
+    return joined
+
+
+def total_tris(objs: list[bpy.types.Object]) -> int:
+    deps = bpy.context.evaluated_depsgraph_get()
+    total = 0
+    for o in objs:
+        if o.type != "MESH":
+            continue
+        eo = o.evaluated_get(deps)
+        me = eo.to_mesh()
+        me.calc_loop_triangles()
+        total += len(me.loop_triangles)
+        eo.to_mesh_clear()
+    return total
+
+
+def export_pair(out_lod0: Path, out_lod1: Path, lod1_ratio: float = 0.42) -> tuple[int, int]:
+    """Export current scene as hero LOD0 GLB (2K WebP/lossy + Draco) + decimated LOD1 GLB."""
+    meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+    t0 = total_tris(meshes)
+    bpy.ops.export_scene.gltf(
+        filepath=str(out_lod0),
+        export_format="GLB",
+        export_yup=True,
+        export_apply=True,
+        export_texcoords=True,
+        export_normals=True,
+        export_materials="EXPORT",
+        export_image_format="WEBP",
+        export_image_quality=88,
+        export_draco_mesh_compression_enable=True,
+        export_draco_mesh_compression_level=6,
+    )
+    # Build clean LOD1 via Decimate on every mesh > 80 tris + lighter texture compression
+    for o in meshes:
+        if len(o.data.polygons) > 80:
+            mod = o.modifiers.new("LOD1", "DECIMATE")
+            mod.ratio = lod1_ratio
+            bpy.context.view_layer.objects.active = o
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+    t1 = total_tris(meshes)
+    bpy.ops.export_scene.gltf(
+        filepath=str(out_lod1),
+        export_format="GLB",
+        export_yup=True,
+        export_apply=True,
+        export_texcoords=True,
+        export_normals=True,
+        export_materials="EXPORT",
+        export_image_format="WEBP",
+        export_image_quality=70,
+        export_draco_mesh_compression_enable=True,
+        export_draco_mesh_compression_level=6,
+    )
+    print(f"[weapons-hq] {out_lod0.name}: {t0} tris ({out_lod0.stat().st_size // 1024} KB) | {out_lod1.name}: {t1} tris ({out_lod1.stat().st_size // 1024} KB)")
+    return t0, t1
+
+
+def common_mats(tex: dict[str, dict[str, Path]], gun_key: str):
+    return {
+        "gun": make_mat(f"Mat_{gun_key}_Gunmetal", tex[gun_key], metallic=0.62, roughness=0.42, normal_str=0.35, uv_scale=1.0),
+        "dark": make_mat("Mat_GunDark", tex["titanium"], base_color=(0.14, 0.16, 0.19, 1.0), metallic=0.70, roughness=0.46, normal_str=0.22, uv_scale=2.0),
+        "ti": make_mat("Mat_Titanium", tex["titanium"], metallic=0.88, roughness=0.28, normal_str=0.18, uv_scale=2.2),
+        "copper": make_mat("Mat_Copper", None, base_color=(0.86, 0.48, 0.24, 1.0), metallic=0.95, roughness=0.24),
+        "brass": make_mat("Mat_Brass", None, base_color=(0.90, 0.72, 0.28, 1.0), metallic=0.94, roughness=0.26),
+        "crimson": make_mat("Mat_CrimsonShell", None, base_color=(0.68, 0.16, 0.10, 1.0), metallic=0.05, roughness=0.32, coat=0.55),
+        "ceramic": make_mat("Mat_Ceramic", None, base_color=(0.56, 0.53, 0.45, 1.0), metallic=0.08, roughness=0.44, coat=0.4),
+        "olive": make_mat("Mat_OlivePaint", None, base_color=(0.24, 0.28, 0.20, 1.0), metallic=0.12, roughness=0.46, coat=0.35),
+        "walnut": make_mat("Mat_Walnut", None, base_color=(0.22, 0.14, 0.09, 1.0), metallic=0.0, roughness=0.52, coat=0.22),
+        "carbon": make_mat("Mat_Carbon", tex["carbon"], metallic=0.24, roughness=0.32, coat=0.35, normal_str=0.55, uv_scale=4.0),
+        "rubber": make_mat("Mat_Rubber", tex["rubber"], metallic=0.0, roughness=0.90, normal_str=0.65, uv_scale=5.0),
+        "glass_cyan": make_mat("Mat_OpticGlass", None, base_color=(0.14, 0.52, 0.58, 1.0), metallic=0.25, roughness=0.04, coat=1.0, alpha=0.22),
+        "glass_scope": make_mat("Mat_ScopeGlass", None, base_color=(0.04, 0.16, 0.20, 1.0), metallic=0.55, roughness=0.02, coat=1.0, alpha=0.58),
+        "glow_cyan": make_mat("Mat_GlowCyan", None, base_color=(0.16, 0.96, 0.92, 1.0), emission=(0.16, 0.96, 0.92, 1.0), emission_strength=3.0),
+        "glow_amber": make_mat("Mat_GlowAmber", None, base_color=(1.0, 0.62, 0.14, 1.0), emission=(1.0, 0.62, 0.14, 1.0), emission_strength=2.8),
+        "bore": make_mat("Mat_BoreBlack", None, base_color=(0.015, 0.016, 0.018, 1.0), metallic=0.1, roughness=0.95),
+    }
+
+
+# ---------------------------------------------------------------------------
+# 1. VK-9 Pulse Rifle (2K Ultra PBR, beveled receiver, M-LOK, EOTech, fluted barrel)
+# ---------------------------------------------------------------------------
+def build_vk9_rifle(tex: dict[str, dict[str, Path]]) -> None:
+    clear_scene()
+    col = bpy.data.collections.new("VK9")
+    bpy.context.scene.collection.children.link(col)
+    m = common_mats(tex, "gun_rifle")
+
+    # Main upper/lower receiver & skeleton buttstock
+    pts_rec = [
+        (-0.31, -0.014), (-0.31, 0.040), (-0.24, 0.056), (0.11, 0.056), (0.15, 0.036), (0.31, 0.028),
+        (0.32, -0.072), (0.275, -0.078), (0.165, -0.022), (0.105, -0.028), (0.082, -0.142),
+        (0.032, -0.142), (0.032, -0.036), (-0.026, -0.038), (-0.054, -0.054), (-0.125, -0.046),
+    ]
+    add_extrude(col, "VK9_Receiver", pts_rec, 0.046, (0, 0, 0), m["gun"], rot=(0, math.pi / 2, 0), bevel=0.005, segs=3, uv_scale=2.2)
+    # Picatinny top rail + 15 cross-slot lugs
+    add_box(col, "VK9_TopRail", 0.026, 0.012, 0.36, (0, 0.062, -0.105), m["dark"], bevel=0.002)
+    for i in range(15):
+        add_box(col, f"VK9_Lug_{i}", 0.030, 0.0065, 0.011, (0, 0.070, -0.272 + i * 0.024), m["dark"], bevel=0.001)
+    # Ceramic side armor shroud & cheek piece
+    add_box(col, "VK9_Shroud_F", 0.057, 0.054, 0.214, (0, 0.022, -0.166), m["ceramic"], bevel=0.008, segs=3)
+    add_box(col, "VK9_Shroud_R", 0.059, 0.026, 0.132, (0, 0.031, 0.046), m["ceramic"], bevel=0.006, segs=2)
+    add_box(col, "VK9_Stock", 0.052, 0.064, 0.098, (0, -0.024, 0.250), m["ceramic"], bevel=0.010, segs=3)
+    # Fluted stainless barrel + gas block + gas tube + cooling rings
+    add_cyl(col, "VK9_Barrel", 0.0114, 0.0118, 0.236, (0, 0.014, -0.394), m["ti"], rot=(math.pi / 2, 0, 0), segs=28)
+    add_cyl(col, "VK9_GasTube", 0.0052, 0.0052, 0.174, (0, 0.036, -0.334), m["ti"], rot=(math.pi / 2, 0, 0), segs=16)
+    add_box(col, "VK9_GasBlock", 0.026, 0.039, 0.030, (0, 0.022, -0.342), m["ti"], bevel=0.004)
+    for z in (-0.31, -0.38, -0.435):
+        add_torus(col, f"VK9_FluteRing_{int(-z*100)}", 0.0128, 0.0022, (0, 0.014, z), m["ti"], rot=(math.pi / 2, 0, 0))
+    # 3-chamber ported muzzle brake & bore cavity
+    add_box(col, "VK9_Brake", 0.028, 0.030, 0.092, (0, 0.014, -0.494), m["gun"], bevel=0.0045, segs=2)
+    add_cyl(col, "VK9_Bore", 0.0085, 0.0085, 0.014, (0, 0.014, -0.538), m["bore"], rot=(math.pi / 2, 0, 0), segs=20)
+    for i in range(3):
+        add_box(col, f"VK9_BrakeSlot_{i}", 0.032, 0.013, 0.009, (0, 0.014, -0.468 - i * 0.020), m["bore"], bevel=0.001)
+    # Armored EOTech-class open reflex optic
+    add_box(col, "VK9_OpticBase", 0.040, 0.018, 0.080, (0, 0.078, 0.0), m["dark"], bevel=0.004, segs=2)
+    add_box(col, "VK9_OpticHoodTop", 0.044, 0.0055, 0.064, (0, 0.132, 0.0), m["gun"], bevel=0.002)
+    for s in (-1, 1):
+        add_box(col, f"VK9_OpticWall_{s}", 0.0055, 0.052, 0.062, (s * 0.021, 0.106, 0.0), m["dark"], bevel=0.002)
+        add_cyl(col, f"VK9_OpticBtn_{s}", 0.004, 0.004, 0.007, (s * 0.025, 0.090, 0.004), m["ti"], rot=(0, 0, math.pi / 2), segs=12)
+    add_box(col, "VK9_OpticLens", 0.036, 0.036, 0.0022, (0, 0.105, -0.004), m["glass_cyan"], bevel=0.0)
+    add_box(col, "VK9_OpticBezel", 0.040, 0.022, 0.010, (0, 0.076, 0.042), m["dark"], rot=(-0.22, 0, 0), bevel=0.0025)
+    # Floating holographic reticle
+    add_box(col, "VK9_RetDot", 0.0022, 0.0022, 0.001, (0, 0.105, -0.003), m["glow_cyan"], bevel=0)
+    add_box(col, "VK9_RetL", 0.0065, 0.0012, 0.001, (-0.008, 0.105, -0.003), m["glow_cyan"], bevel=0)
+    add_box(col, "VK9_RetR", 0.0065, 0.0012, 0.001, (0.008, 0.105, -0.003), m["glow_cyan"], bevel=0)
+    add_box(col, "VK9_RetT", 0.0012, 0.0065, 0.001, (0, 0.113, -0.003), m["glow_cyan"], bevel=0)
+    add_box(col, "VK9_RetB", 0.0012, 0.0065, 0.001, (0, 0.097, -0.003), m["glow_cyan"], bevel=0)
+    # Side M-LOK PEQ-15 laser box + glowing side conduits + backup iron sight
+    add_box(col, "VK9_PEQ", 0.024, 0.026, 0.094, (-0.039, 0.022, -0.222), m["dark"], bevel=0.004)
+    add_cyl(col, "VK9_PEQLens", 0.0075, 0.0075, 0.018, (-0.040, 0.022, -0.270), m["ti"], rot=(math.pi / 2, 0, 0), segs=16)
+    add_box(col, "VK9_IronFront", 0.012, 0.018, 0.014, (0, 0.079, -0.295), m["ti"], bevel=0.002)
+    # Ergonomic carbon grip, angled foregrip, cheek riser, rubber buttpad, trigger & guard
+    add_box(col, "VK9_Cheek", 0.042, 0.014, 0.098, (0, 0.027, 0.236), m["carbon"], bevel=0.004)
+    add_box(col, "VK9_PistolGrip", 0.046, 0.078, 0.040, (0, -0.088, 0.056), m["carbon"], rot=(-0.24, 0, 0), bevel=0.007, segs=3)
+    add_box(col, "VK9_AFG", 0.034, 0.026, 0.096, (0, -0.022, -0.195), m["carbon"], rot=(0.16, 0, 0), bevel=0.006, segs=3)
+    add_box(col, "VK9_Buttpad", 0.048, 0.086, 0.020, (0, -0.024, 0.316), m["rubber"], bevel=0.005, segs=2)
+    add_box(col, "VK9_TrigGuard", 0.016, 0.005, 0.050, (0, -0.062, 0.010), m["gun"], bevel=0.001)
+    add_box(col, "VK9_Trigger", 0.006, 0.024, 0.006, (0, -0.044, 0.018), m["ti"], rot=(-0.32, 0, 0), bevel=0.0015)
+    # Forward assist, brass deflector, takedown pins, ventilated handguard slots
+    add_box(col, "VK9_Deflector", 0.014, 0.017, 0.019, (0.030, 0.026, 0.066), m["gun"], rot=(0, 0.4, 0), bevel=0.002)
+    add_cyl(col, "VK9_FwdAssist", 0.0062, 0.0072, 0.022, (0.030, 0.014, 0.092), m["ti"], rot=(0.2, 0.55, 0), segs=12)
+    for i in range(6):
+        add_box(col, f"VK9_VentT_{i}", 0.062, 0.006, 0.014, (0, 0.029, -0.246 + i * 0.030), m["bore"], bevel=0.001)
+        add_box(col, f"VK9_VentB_{i}", 0.060, 0.005, 0.012, (0, 0.004, -0.246 + i * 0.030), m["bore"], bevel=0.001)
+    for s in (-1, 1):
+        add_box(col, f"VK9_GlowSide_{s}", 0.003, 0.0044, 0.145, (s * 0.0305, 0.014, -0.160), m["glow_cyan"], bevel=0)
+        add_box(col, f"VK9_GlowAmber_{s}", 0.0028, 0.0036, 0.042, (s * 0.030, 0.031, 0.044), m["glow_amber"], bevel=0)
+        for pz, py in ((0.080, -0.005), (-0.050, 0.0), (-0.140, 0.032)):
+            add_cyl(col, f"VK9_Pin_{s}_{int(pz*100)}", 0.0048, 0.0048, 0.011, (s * 0.0275, py, pz), m["ti"], rot=(0, 0, math.pi / 2), segs=12)
+
+    # Moving Mag (separate named object VK9_Mag!)
+    mag_parts = [
+        add_box(col, "VK9_Mag_Body", 0.031, 0.128, 0.058, (0, -0.102, -0.038), m["carbon"], rot=(0.12, 0, 0), bevel=0.006, segs=3),
+        add_box(col, "VK9_Mag_Base", 0.037, 0.018, 0.066, (0, -0.166, -0.030), m["gun"], rot=(0.12, 0, 0), bevel=0.004, segs=2),
+        add_cyl(col, "VK9_Mag_Round", 0.005, 0.003, 0.036, (0, -0.042, -0.044), m["brass"], rot=(math.pi / 2, 0, 0), segs=12),
+    ]
+    for i in range(3):
+        mag_parts.append(add_box(col, f"VK9_Mag_Rib_{i}", 0.036, 0.006, 0.058, (0, -0.076 - i * 0.026, -0.041 + i * 0.003), m["gun"], rot=(0.12, 0, 0), bevel=0.001))
+    join_objects(mag_parts, "VK9_Mag", col)
+
+    # Moving Bolt Carrier / Charging Handle (VK9_Slide!)
+    slide_parts = [
+        add_box(col, "VK9_Slide_Bolt", 0.016, 0.020, 0.066, (0.029, 0.034, 0.042), m["ti"], bevel=0.003),
+        add_cyl(col, "VK9_Slide_Arm", 0.0052, 0.0052, 0.028, (0.044, 0.036, 0.048), m["dark"], rot=(0, 0, math.pi / 2), segs=12),
+        add_cyl(col, "VK9_Slide_Knob", 0.0078, 0.0078, 0.012, (0.056, 0.036, 0.048), m["ti"], rot=(0, 0, math.pi / 2), segs=16),
+    ]
+    join_objects(slide_parts, "VK9_Slide", col)
+
+    export_pair(OUT_MODELS / "vk9-rifle-hero.glb", OUT_MODELS / "vk9-rifle-lod1.glb", lod1_ratio=0.45)
+
+
+# ---------------------------------------------------------------------------
+# 2. Breaker Scattergun (twin-bore breacher, heat shield, side shell saddle)
+# ---------------------------------------------------------------------------
+def build_breaker_scatter(tex: dict[str, dict[str, Path]]) -> None:
+    clear_scene()
+    col = bpy.data.collections.new("Scatter")
+    bpy.context.scene.collection.children.link(col)
+    m = common_mats(tex, "gun_scatter")
+
+    # Heavy receiver & carved walnut/carbon stock
+    add_box(col, "Sc_Receiver", 0.070, 0.056, 0.258, (0, 0.022, -0.060), m["gun"], bevel=0.009, segs=3)
+    pts_stock = [
+        (-0.21, -0.032), (-0.21, 0.052), (0.13, 0.056), (0.17, 0.034), (0.34, 0.004),
+        (0.34, -0.104), (0.295, -0.104), (0.15, -0.032), (0.10, -0.032), (0.072, -0.136),
+        (0.026, -0.136), (0.030, -0.038),
+    ]
+    add_extrude(col, "Sc_Stock", pts_stock, 0.058, (0, 0, 0), m["walnut"], rot=(0, math.pi / 2, 0), bevel=0.006, segs=3, uv_scale=2.0)
+    add_box(col, "Sc_CheekPad", 0.054, 0.022, 0.114, (0, 0.035, 0.240), m["carbon"], rot=(-0.14, 0, 0), bevel=0.006, segs=2)
+    add_box(col, "Sc_Buttpad", 0.058, 0.102, 0.022, (0, -0.050, 0.344), m["rubber"], bevel=0.005, segs=2)
+    # Twin side-by-side heavy barrels + deep bore cavities + toothed breacher choke crown
+    for x in (-0.0175, 0.0175):
+        add_cyl(col, f"Sc_Barrel_{x:+.2f}", 0.0180, 0.0180, 0.448, (x, 0.034, -0.362), m["dark"], rot=(math.pi / 2, 0, 0), segs=28)
+        add_cyl(col, f"Sc_Bore_{x:+.2f}", 0.0132, 0.0132, 0.018, (x, 0.034, -0.586), m["bore"], rot=(math.pi / 2, 0, 0), segs=22)
+    add_box(col, "Sc_Choke", 0.084, 0.052, 0.056, (0, 0.034, -0.556), m["ti"], bevel=0.006, segs=2)
+    # Tubular magazine + barrel clamp
+    add_cyl(col, "Sc_MagTube", 0.0156, 0.0156, 0.350, (0, -0.008, -0.342), m["ti"], rot=(math.pi / 2, 0, 0), segs=24)
+    add_box(col, "Sc_Clamp", 0.048, 0.068, 0.028, (0, 0.014, -0.462), m["ti"], bevel=0.004)
+    # Perforated stainless heat shield
+    add_box(col, "Sc_HeatShield", 0.076, 0.013, 0.328, (0, 0.059, -0.342), m["ti"], bevel=0.003)
+    for i in range(8):
+        add_box(col, f"Sc_HS_Rib_{i}", 0.079, 0.008, 0.012, (0, 0.062, -0.212 - i * 0.036), m["gun"], bevel=0.002)
+    # Side shell saddle with 5 glossy crimson 12GA shells & brass heads
+    add_box(col, "Sc_Saddle", 0.013, 0.034, 0.148, (0.040, 0.018, 0.020), m["dark"], bevel=0.0025)
+    for i in range(5):
+        z = -0.036 + i * 0.028
+        add_cyl(col, f"Sc_ShellBrass_{i}", 0.0118, 0.0118, 0.015, (0.046, -0.004, z), m["brass"], segs=18)
+        add_cyl(col, f"Sc_ShellHull_{i}", 0.0112, 0.0112, 0.044, (0.046, 0.024, z), m["crimson"], segs=18)
+    # Top Picatinny rail, armored reflex sight hood, fiber-optic front bead, AR glass & reticle
+    add_box(col, "Sc_TopRail", 0.028, 0.010, 0.188, (0, 0.058, 0.010), m["dark"], bevel=0.002)
+    add_box(col, "Sc_OpticBase", 0.050, 0.014, 0.066, (0, 0.070, 0.020), m["dark"], bevel=0.004)
+    add_box(col, "Sc_OpticHood", 0.052, 0.007, 0.056, (0, 0.118, 0.020), m["gun"], bevel=0.002)
+    for s in (-1, 1):
+        add_box(col, f"Sc_OpticWall_{s}", 0.0065, 0.046, 0.056, (s * 0.023, 0.096, 0.020), m["dark"], bevel=0.002)
+    add_box(col, "Sc_OpticLens", 0.040, 0.038, 0.0022, (0, 0.096, 0.018), m["glass_cyan"], bevel=0)
+    add_torus(col, "Sc_RetRing", 0.011, 0.0012, (0, 0.096, 0.019), m["glow_amber"], rot=(math.pi / 2, 0, 0), major=24, minor=8)
+    add_box(col, "Sc_RetDot", 0.0026, 0.0026, 0.001, (0, 0.096, 0.019), m["glow_amber"], bevel=0)
+    add_box(col, "Sc_Bezel", 0.040, 0.022, 0.011, (0, 0.069, 0.056), m["dark"], rot=(-0.24, 0, 0), bevel=0.0025)
+    add_box(col, "Sc_FrontBead", 0.008, 0.018, 0.012, (0, 0.076, -0.532), m["glow_amber"], bevel=0.002)
+    add_box(col, "Sc_BoltWin", 0.011, 0.024, 0.070, (0.034, 0.028, -0.055), m["ti"], bevel=0.002)
+    add_box(col, "Sc_TrigGuard", 0.018, 0.005, 0.050, (0, -0.064, 0.010), m["gun"], bevel=0.001)
+    add_box(col, "Sc_Trigger", 0.007, 0.024, 0.006, (0, -0.045, 0.018), m["ti"], rot=(-0.3, 0, 0), bevel=0.0015)
+    for i in range(4):
+        add_box(col, f"Sc_ChargePip_{i}", 0.0028, 0.020, 0.0042, (-0.036, 0.024, 0.035 - i * 0.012), m["glow_amber"], bevel=0)
+
+    # Moving Mag insert (for reload animation)
+    mag_parts = [
+        add_cyl(col, "Scatter_Mag_Shell", 0.012, 0.012, 0.054, (0, -0.024, -0.040), m["crimson"], rot=(math.pi / 2, 0, 0), segs=16),
+        add_cyl(col, "Scatter_Mag_Brass", 0.0125, 0.0125, 0.014, (0, -0.024, -0.012), m["brass"], rot=(math.pi / 2, 0, 0), segs=16),
+    ]
+    join_objects(mag_parts, "Scatter_Mag", col)
+
+    # Moving Pump Forend + Dual Action Bars (Scatter_Slide)
+    slide_parts = [
+        add_box(col, "Sc_Pump", 0.070, 0.056, 0.168, (0, -0.012, -0.320), m["rubber"], bevel=0.014, segs=3),
+        add_box(col, "Sc_Handstop", 0.050, 0.026, 0.018, (0, -0.044, -0.392), m["gun"], rot=(-0.25, 0, 0), bevel=0.004),
+    ]
+    for i in range(7):
+        slide_parts.append(add_box(col, f"Sc_PumpRib_{i}", 0.075, 0.044, 0.006, (0, -0.012, -0.258 - i * 0.021), m["dark"], bevel=0.002))
+    for s in (-1, 1):
+        slide_parts.append(add_cyl(col, f"Sc_ActBar_{s}", 0.0042, 0.0042, 0.180, (s * 0.024, -0.012, -0.180), m["ti"], rot=(math.pi / 2, 0, 0), segs=10))
+    join_objects(slide_parts, "Scatter_Slide", col)
+
+    export_pair(OUT_MODELS / "breaker-scatter-hero.glb", OUT_MODELS / "breaker-scatter-lod1.glb", lod1_ratio=0.42)
+
+
+# ---------------------------------------------------------------------------
+# 3. Longshore Rail Lance (copper EM coils, ceramic rails, true AR sniper scope)
+# ---------------------------------------------------------------------------
+def build_longshore_rail(tex: dict[str, dict[str, Path]]) -> None:
+    clear_scene()
+    col = bpy.data.collections.new("Rail")
+    bpy.context.scene.collection.children.link(col)
+    m = common_mats(tex, "gun_rail")
+
+    pts_ch = [
+        (-0.25, -0.022), (-0.25, 0.054), (0.19, 0.058), (0.37, 0.032), (0.37, -0.084), (0.32, -0.084),
+        (0.18, -0.022), (0.12, -0.032), (0.092, -0.146), (0.045, -0.146), (0.045, -0.038), (-0.11, -0.054),
+    ]
+    add_extrude(col, "Rl_Chassis", pts_ch, 0.054, (0, 0, 0), m["gun"], rot=(0, math.pi / 2, 0), bevel=0.006, segs=3, uv_scale=2.0)
+    add_box(col, "Rl_MuzzleDamp", 0.066, 0.088, 0.038, (0, 0.019, -0.842), m["dark"], bevel=0.005, segs=2)
+    # Ceramic accelerator rail jackets, inner beds, stainless busbars & glowing plasma core
+    for y in (0.046, -0.008):
+        add_box(col, f"Rl_Jacket_{y:+.2f}", 0.036, 0.019, 0.654, (0, y, -0.510), m["ceramic"], bevel=0.005, segs=2)
+        add_box(col, f"Rl_Bed_{y:+.2f}", 0.022, 0.009, 0.642, (0, y + (-0.013 if y > 0 else 0.013), -0.510), m["dark"], bevel=0.002)
+        for s in (-1, 1):
+            add_box(col, f"Rl_Bus_{y:+.2f}_{s}", 0.005, 0.007, 0.642, (s * 0.019, y, -0.510), m["ti"], bevel=0.001)
+    add_box(col, "Rl_PlasmaCore", 0.012, 0.014, 0.625, (0, 0.019, -0.510), m["glow_cyan"], bevel=0)
+    # 7 machined induction yokes + polished copper helical coil windings (upright around -Z barrel!)
+    for i in range(7):
+        z = -0.24 - i * 0.092
+        add_box(col, f"Rl_Yoke_{i}", 0.060, 0.084, 0.024, (0, 0.019, z), m["dark"], bevel=0.006, segs=2)
+        add_torus(col, f"Rl_CoilA_{i}", 0.036, 0.0068, (0, 0.019, z - 0.042), m["copper"], rot=(math.pi / 2, 0, 0), major=26, minor=10)
+        add_torus(col, f"Rl_CoilB_{i}", 0.036, 0.0046, (0, 0.019, z - 0.056), m["copper"], rot=(math.pi / 2, 0, 0), major=26, minor=10)
+    # Radiator fins, cheek piece, grip, buttpad, folded precision bipod
+    for s in (-1, 1):
+        for i in range(7):
+            add_box(col, f"Rl_Fin_{s}_{i}", 0.009, 0.038, 0.013, (s * 0.032, 0.014, 0.085 - i * 0.022), m["dark"], bevel=0.002)
+        add_cyl(col, f"Rl_Bipod_{s}", 0.0074, 0.0074, 0.198, (s * 0.034, -0.038, -0.380), m["ti"], rot=(math.pi / 2, 0, 0), segs=14)
+        add_cyl(col, f"Rl_BipodFoot_{s}", 0.010, 0.010, 0.018, (s * 0.034, -0.038, -0.482), m["rubber"], rot=(math.pi / 2, 0, 0), segs=14)
+        add_box(col, f"Rl_GlowSide_{s}", 0.0028, 0.012, 0.122, (s * 0.032, 0.034, 0.020), m["glow_cyan"], bevel=0)
+    add_box(col, "Rl_Cheek", 0.060, 0.026, 0.126, (0, 0.044, 0.250), m["ceramic"], rot=(-0.08, 0, 0), bevel=0.007, segs=2)
+    add_box(col, "Rl_Grip", 0.056, 0.074, 0.046, (0, -0.088, 0.068), m["carbon"], rot=(-0.20, 0, 0), bevel=0.008, segs=3)
+    add_box(col, "Rl_StockInlay", 0.056, 0.038, 0.122, (0, -0.022, 0.250), m["carbon"], bevel=0.006, segs=2)
+    add_box(col, "Rl_Buttpad", 0.054, 0.108, 0.022, (0, -0.026, 0.374), m["rubber"], bevel=0.005, segs=2)
+    add_box(col, "Rl_TrigGuard", 0.018, 0.005, 0.050, (0, -0.068, 0.024), m["gun"], bevel=0.001)
+    add_box(col, "Rl_Trigger", 0.006, 0.025, 0.006, (0, -0.048, 0.032), m["ti"], rot=(-0.28, 0, 0), bevel=0.0015)
+
+    # High-magnification precision ballistic scope (TRUE HOLLOW see-through tube + AR glass + upright reticle!)
+    add_tube(col, "Rl_ScopeTube", 0.024, 0.024, 0.0195, 0.0195, 0.228, (0, 0.104, 0.020), m["dark"], rot=(math.pi / 2, 0, 0), segs=32)
+    add_tube(col, "Rl_ScopeBell", 0.033, 0.024, 0.0285, 0.0195, 0.070, (0, 0.104, -0.106), m["dark"], rot=(math.pi / 2, 0, 0), segs=32)
+    add_tube(col, "Rl_ScopeEyepiece", 0.029, 0.024, 0.0245, 0.0195, 0.050, (0, 0.104, 0.144), m["dark"], rot=(math.pi / 2, 0, 0), segs=32)
+    add_torus(col, "Rl_ScopeRimO", 0.0268, 0.0026, (0, 0.104, 0.168), m["ti"], rot=(math.pi / 2, 0, 0), major=28, minor=10)
+    add_torus(col, "Rl_ScopeRimF", 0.0318, 0.0026, (0, 0.104, -0.140), m["ti"], rot=(math.pi / 2, 0, 0), major=28, minor=10)
+    add_torus(col, "Rl_MagRing", 0.0258, 0.0036, (0, 0.104, 0.100), m["gun"], rot=(math.pi / 2, 0, 0), major=24, minor=10)
+    add_box(col, "Rl_RingR", 0.028, 0.048, 0.028, (0, 0.072, 0.065), m["gun"], bevel=0.004)
+    add_box(col, "Rl_RingF", 0.028, 0.048, 0.028, (0, 0.072, -0.030), m["gun"], bevel=0.004)
+    add_cyl(col, "Rl_TurretElev", 0.0112, 0.0112, 0.019, (0, 0.133, 0.020), m["ti"], segs=20)
+    add_cyl(col, "Rl_TurretWind", 0.0112, 0.0112, 0.019, (0.029, 0.104, 0.020), m["ti"], rot=(0, 0, math.pi / 2), segs=20)
+    add_cyl(col, "Rl_TurretPar", 0.0088, 0.0088, 0.016, (-0.028, 0.104, 0.020), m["ti"], rot=(0, 0, math.pi / 2), segs=18)
+    # Recessed clear AR-coated ocular & objective lenses + delicate upright glowing reticle cross
+    add_cyl(col, "Rl_ScopeLensBack", 0.0238, 0.0238, 0.002, (0, 0.104, 0.160), m["glass_cyan"], rot=(math.pi / 2, 0, 0), segs=28)
+    add_cyl(col, "Rl_ScopeLensFront", 0.0282, 0.0282, 0.002, (0, 0.104, -0.136), m["glass_cyan"], rot=(math.pi / 2, 0, 0), segs=28)
+    add_box(col, "Rl_RetH", 0.026, 0.0009, 0.0008, (0, 0.104, 0.1625), m["glow_cyan"], bevel=0)
+    add_box(col, "Rl_RetV", 0.0009, 0.026, 0.0008, (0, 0.104, 0.1625), m["glow_cyan"], bevel=0)
+    add_torus(col, "Rl_RetC", 0.0056, 0.0007, (0, 0.104, 0.1625), m["glow_cyan"], rot=(math.pi / 2, 0, 0), major=24, minor=8)
+    add_box(col, "Rl_Bezel", 0.042, 0.022, 0.011, (0, 0.143, 0.112), m["dark"], rot=(-0.18, 0, 0), bevel=0.0025)
+
+    # Moving capacitor cell magazine (Rail_Mag)
+    mag_parts = [
+        add_cyl(col, "Rl_Mag_Body", 0.029, 0.029, 0.114, (0, -0.064, -0.125), m["ti"], rot=(math.pi / 2, 0, 0), segs=24),
+        add_torus(col, "Rl_Mag_RingA", 0.030, 0.0048, (0, -0.064, -0.088), m["brass"], rot=(math.pi / 2, 0, 0), major=24, minor=10),
+        add_torus(col, "Rl_Mag_RingB", 0.030, 0.0048, (0, -0.064, -0.162), m["brass"], rot=(math.pi / 2, 0, 0), major=24, minor=10),
+    ]
+    join_objects(mag_parts, "Rail_Mag", col)
+
+    # Moving clearcoat heat-vent shields (Rail_Slide)
+    slide_parts = [
+        add_box(col, "Rl_Slide_L", 0.011, 0.024, 0.148, (-0.034, 0.034, -0.080), m["ceramic"], bevel=0.0035),
+        add_box(col, "Rl_Slide_R", 0.011, 0.024, 0.148, (0.034, 0.034, -0.080), m["ceramic"], bevel=0.0035),
+    ]
+    join_objects(slide_parts, "Rail_Slide", col)
+
+    export_pair(OUT_MODELS / "longshore-rail-hero.glb", OUT_MODELS / "longshore-rail-lod1.glb", lod1_ratio=0.42)
+
+
+# ---------------------------------------------------------------------------
+# 4. Kiln Arc Launcher (40mm rotary drum, olive industrial frame, hydraulics)
+# ---------------------------------------------------------------------------
+def build_kiln_arc(tex: dict[str, dict[str, Path]]) -> None:
+    clear_scene()
+    col = bpy.data.collections.new("Arc")
+    bpy.context.scene.collection.children.link(col)
+    m = common_mats(tex, "gun_arc")
+
+    pts_fr = [
+        (-0.17, -0.052), (-0.19, 0.054), (0.15, 0.062), (0.31, 0.022), (0.31, -0.084), (0.265, -0.084),
+        (0.15, -0.022), (0.10, -0.032), (0.076, -0.140), (0.030, -0.140), (0.030, -0.052),
+    ]
+    add_extrude(col, "Ar_Frame", pts_fr, 0.066, (0, 0, 0), m["olive"], rot=(0, math.pi / 2, 0), bevel=0.007, segs=3, uv_scale=2.0)
+    # Heavy machined barrel shroud + deep bore + muzzle crown + thermal collars
+    add_cyl(col, "Ar_Barrel", 0.048, 0.053, 0.328, (0, 0.020, -0.340), m["gun"], rot=(math.pi / 2, 0, 0), segs=32)
+    add_cyl(col, "Ar_Bore", 0.038, 0.038, 0.016, (0, 0.020, -0.522), m["bore"], rot=(math.pi / 2, 0, 0), segs=26)
+    add_cyl(col, "Ar_Crown", 0.058, 0.058, 0.060, (0, 0.020, -0.490), m["ti"], rot=(math.pi / 2, 0, 0), segs=32)
+    for i in range(6):
+        a = i / 6.0 * math.tau
+        add_box(col, f"Ar_Port_{i}", 0.015, 0.015, 0.024, (math.cos(a) * 0.053, 0.020 + math.sin(a) * 0.053, -0.490), m["bore"], rot=(0, 0, a), bevel=0.002)
+    add_cyl(col, "Ar_Collar1", 0.060, 0.060, 0.034, (0, 0.020, -0.240), m["olive"], rot=(math.pi / 2, 0, 0), segs=28)
+    add_cyl(col, "Ar_Collar2", 0.058, 0.058, 0.026, (0, 0.020, -0.380), m["olive"], rot=(math.pi / 2, 0, 0), segs=28)
+    # Twin side hydraulic pressure conduits
+    for s in (-1, 1):
+        add_cyl(col, f"Ar_Hyd_{s}", 0.0088, 0.0088, 0.236, (s * 0.053, 0.010, -0.290), m["ti"], rot=(math.pi / 2, 0, 0), segs=16)
+        add_box(col, f"Ar_HydFit_{s}", 0.016, 0.024, 0.026, (s * 0.051, 0.010, -0.190), m["ti"], bevel=0.003)
+    # Rangefinder pod, sight hood, front post, ballistic ladder reticle, vertical grip, buttpad
+    add_box(col, "Ar_RF", 0.034, 0.054, 0.098, (-0.052, 0.060, -0.060), m["dark"], bevel=0.006, segs=2)
+    add_cyl(col, "Ar_RFLens", 0.013, 0.013, 0.005, (-0.052, 0.060, -0.110), m["glass_scope"], rot=(math.pi / 2, 0, 0), segs=18)
+    add_box(col, "Ar_SightBase", 0.038, 0.018, 0.092, (0, 0.072, -0.040), m["dark"], bevel=0.004)
+    add_box(col, "Ar_SightTop", 0.056, 0.007, 0.070, (0, 0.132, -0.040), m["gun"], bevel=0.0025)
+    for s in (-1, 1):
+        add_box(col, f"Ar_SightW_{s}", 0.007, 0.052, 0.070, (s * 0.024, 0.106, -0.040), m["dark"], bevel=0.0025)
+    add_box(col, "Ar_SightLens", 0.042, 0.045, 0.0024, (0, 0.108, -0.040), m["glass_cyan"], bevel=0)
+    add_box(col, "Ar_RetV", 0.0014, 0.022, 0.0008, (0, 0.107, -0.039), m["glow_amber"], bevel=0)
+    for ry, rw in ((0.114, 0.018), (0.107, 0.012), (0.100, 0.007)):
+        add_box(col, f"Ar_RetH_{int(ry*1000)}", rw, 0.0014, 0.0008, (0, ry, -0.039), m["glow_amber"], bevel=0)
+    add_box(col, "Ar_Bezel", 0.042, 0.022, 0.012, (0, 0.078, 0.036), m["dark"], rot=(-0.22, 0, 0), bevel=0.0025)
+    add_box(col, "Ar_FrontPost", 0.014, 0.034, 0.012, (0, 0.088, -0.460), m["dark"], bevel=0.002)
+    add_box(col, "Ar_GripRail", 0.054, 0.022, 0.112, (0, -0.045, -0.340), m["gun"], bevel=0.006)
+    add_cyl(col, "Ar_VFG", 0.019, 0.021, 0.110, (0, -0.096, -0.340), m["rubber"], segs=22)
+    add_box(col, "Ar_Cheek", 0.068, 0.022, 0.102, (0, 0.044, 0.210), m["carbon"], rot=(-0.14, 0, 0), bevel=0.005)
+    add_box(col, "Ar_Buttpad", 0.054, 0.098, 0.022, (0, -0.030, 0.313), m["rubber"], bevel=0.004)
+
+    # Fluted 6-chamber revolving grenade cylinder (Arc_Mag)
+    mag_parts = [
+        add_cyl(col, "Ar_Drum", 0.069, 0.069, 0.106, (0, -0.020, -0.080), m["gun"], rot=(math.pi / 2, 0, 0), segs=30),
+        add_cyl(col, "Ar_Spindle", 0.022, 0.022, 0.124, (0, -0.020, -0.080), m["ti"], rot=(math.pi / 2, 0, 0), segs=18),
+    ]
+    for i in range(6):
+        a = i * math.tau / 6.0
+        cx, cy = math.cos(a) * 0.045, -0.020 + math.sin(a) * 0.045
+        mag_parts.append(add_cyl(col, f"Ar_Ch_{i}", 0.018, 0.018, 0.114, (cx, cy, -0.080), m["ti"], rot=(math.pi / 2, 0, 0), segs=18))
+        mag_parts.append(add_cyl(col, f"Ar_Tip_{i}", 0.014, 0.008, 0.022, (cx, cy, -0.136), m["brass"], rot=(math.pi / 2, 0, 0), segs=16))
+        mag_parts.append(add_torus(col, f"Ar_Glow_{i}", 0.012, 0.0022, (cx, cy, -0.022), m["glow_amber"], rot=(math.pi / 2, 0, 0), major=16, minor=6))
+    join_objects(mag_parts, "Arc_Mag", col)
+
+    # Moving hydraulic recoil piston (Arc_Slide)
+    slide_parts = [
+        add_cyl(col, "Ar_Piston", 0.012, 0.012, 0.168, (0, 0.074, -0.250), m["ti"], rot=(math.pi / 2, 0, 0), segs=18),
+        add_box(col, "Ar_PistonCap", 0.030, 0.018, 0.038, (0, 0.074, -0.180), m["dark"], bevel=0.003),
+    ]
+    join_objects(slide_parts, "Arc_Slide", col)
+
+    export_pair(OUT_MODELS / "kiln-arc-hero.glb", OUT_MODELS / "kiln-arc-lod1.glb", lod1_ratio=0.42)
+
+
+# ---------------------------------------------------------------------------
+# 5. EMP Canister Grenade (beveled cylinder, safety spoon, pull-ring, glowing core)
+# ---------------------------------------------------------------------------
+def build_emp_grenade(tex: dict[str, dict[str, Path]]) -> None:
+    clear_scene()
+    col = bpy.data.collections.new("EMP")
+    bpy.context.scene.collection.children.link(col)
+    m = common_mats(tex, "gun_rail")
+
+    add_cyl(col, "EMP_Core", 0.034, 0.034, 0.105, (0, 0, 0), m["glow_cyan"], segs=24)
+    add_cyl(col, "EMP_CapTop", 0.044, 0.040, 0.038, (0, 0.052, 0), m["gun"], segs=24, bevel=0.003)
+    add_cyl(col, "EMP_CapBot", 0.040, 0.044, 0.038, (0, -0.052, 0), m["gun"], segs=24, bevel=0.003)
+    for i in range(4):
+        a = i * math.pi / 2.0
+        add_box(col, f"EMP_Cage_{i}", 0.009, 0.095, 0.012, (math.cos(a) * 0.040, 0, math.sin(a) * 0.040), m["ti"], rot=(0, -a, 0), bevel=0.002)
+    add_cyl(col, "EMP_Fuze", 0.018, 0.022, 0.026, (0, 0.078, 0), m["ti"], segs=18)
+    add_box(col, "EMP_Spoon", 0.016, 0.092, 0.005, (0.046, 0.030, 0), m["brass"], rot=(0, 0, -0.10), bevel=0.001)
+    add_torus(col, "EMP_PinRing", 0.014, 0.0024, (-0.028, 0.080, 0.018), m["ti"], rot=(0, math.pi / 2, 0), major=18, minor=8)
+    export_pair(OUT_MODELS / "emp-grenade-hero.glb", OUT_MODELS / "emp-grenade-lod1.glb", lod1_ratio=0.45)
+
+
+# ---------------------------------------------------------------------------
+# 6. Sculpted Hero Tactical Gloved Hands (exact finger wraps per weapon!)
+# ---------------------------------------------------------------------------
+def _hand_mats(tex: dict[str, dict[str, Path]]):
+    return {
+        "leather": make_mat("Mat_GloveLeather", tex["glove_leather"], metallic=0.0, roughness=0.60, normal_str=0.80, uv_scale=3.0),
+        "cordura": make_mat("Mat_SleeveCordura", tex["sleeve_cordura"], metallic=0.0, roughness=0.88, normal_str=0.72, uv_scale=2.5),
+        "carbon": make_mat("Mat_GloveCarbon", tex["carbon"], metallic=0.26, roughness=0.28, coat=0.42, normal_str=0.62, uv_scale=4.5),
+        "armor": make_mat("Mat_GloveArmor", tex["titanium"], base_color=(0.24, 0.34, 0.34, 1.0), metallic=0.58, roughness=0.38, normal_str=0.22, uv_scale=2.0),
+        "chrome": make_mat("Mat_GloveChrome", tex["titanium"], metallic=0.92, roughness=0.22, normal_str=0.14, uv_scale=2.5),
+        "led": make_mat("Mat_GloveLED", None, base_color=(0.20, 0.96, 0.90, 1.0), emission=(0.20, 0.96, 0.90, 1.0), emission_strength=2.6),
+    }
+
+
+def _build_sculpted_hand(
+    col: bpy.types.Collection,
+    name: str,
+    side: int,  # -1 left supporting hand, +1 right firing hand
+    m: dict[str, bpy.types.Material],
+    curl: float = 0.72,
+    trigger_flat: bool = False,
+    grip_spread: float = 0.022,
+    arm_pitch: float = -0.34,
+    arm_yaw: float = 0.28,
+) -> bpy.types.Object:
+    """
+    Build a seamless, anatomically sculpted gloved hand + wrist strap + bracer +
+    Cordura forearm sleeve extending smoothly backward from local (0,0,0).
+    """
+    parts: list[bpy.types.Object] = []
+    inward = -side  # fingers curl toward weapon centerline
+
+    # Sculpted metacarpal palm pad + rounded thenar (thumb base) eminence
+    parts.append(add_box(col, f"{name}_Palm", 0.072, 0.030, 0.088, (0, 0, 0), m["leather"], bevel=0.012, segs=3, uv_scale=4.0))
+    parts.append(add_box(col, f"{name}_PalmCushion", 0.058, 0.014, 0.064, (inward * 0.004, 0.014, -0.006), m["leather"], bevel=0.006, segs=2, uv_scale=4.0))
+    parts.append(add_capsule_seg(col, f"{name}_Thenar", (side * 0.016, 0.004, 0.026), (side * 0.034, 0.012, -0.008), 0.017, 0.015, m["leather"], segs=14, rings=4))
+
+    # Molded 2x2 twill carbon-fiber main knuckle guard shell
+    parts.append(add_box(col, f"{name}_KnuckleShell", 0.074, 0.014, 0.036, (0, -0.015, -0.020), m["carbon"], bevel=0.0055, segs=2, uv_scale=5.0))
+
+    # 4 articulated 3-phalanx fingers with exact curved grip wraps & phalanx knuckle armor
+    base_lens = [(0.032, 0.022, 0.018), (0.036, 0.024, 0.019), (0.033, 0.022, 0.018), (0.026, 0.018, 0.015)]
+    # Firing right hand wraps snugly around the narrow pistol grip front strap (never pokes through receiver left!)
+    scale_l = 0.62 if side > 0 else 0.90
+    finger_lens = [(a * scale_l, b * scale_l, c * scale_l) for a, b, c in base_lens]
+    finger_rads = [(0.0098, 0.0086, 0.0074), (0.0102, 0.0088, 0.0076), (0.0094, 0.0082, 0.0070), (0.0082, 0.0072, 0.0060)]
+    for i in range(4):
+        fz = -0.028 + i * grip_spread
+        is_index = (i == 0 and trigger_flat)
+        c1 = 0.14 if is_index else curl * 0.72
+        c2 = 0.35 if is_index else curl * 1.28
+        c3 = 0.65 if is_index else curl * 1.85
+        l1, l2, l3 = finger_lens[i]
+        r1, r2, r3 = finger_rads[i]
+
+        k0 = Vector((inward * 0.026, -0.002, fz))
+        # Phalanx 1
+        d1 = Vector((inward * math.cos(c1), math.sin(c1), -0.35 if is_index else -0.14)).normalized()
+        k1 = k0 + d1 * l1
+        parts.append(add_capsule_seg(col, f"{name}_F{i}A", k0, k1, r1, r1 * 0.92, m["leather"], segs=12, rings=3))
+        # Carbon phalanx guard plate on proximal knuckle
+        parts.append(add_box(col, f"{name}_FG{i}", 0.014, 0.009, 0.014, k0 + d1 * (l1 * 0.4) + Vector((0, -0.007, 0)), m["carbon"], bevel=0.003))
+        # Phalanx 2
+        d2 = Vector((inward * math.cos(c2), math.sin(c2), -0.38 if is_index else -0.06)).normalized()
+        k2 = k1 + d2 * l2
+        parts.append(add_capsule_seg(col, f"{name}_F{i}B", k1, k2, r2, r2 * 0.90, m["leather"], segs=12, rings=3))
+        # Phalanx 3 (fingertip)
+        d3 = Vector((inward * math.cos(c3), math.sin(c3), -0.22 if is_index else 0.04)).normalized()
+        k3 = k2 + d3 * l3
+        parts.append(add_capsule_seg(col, f"{name}_F{i}C", k2, k3, r3, r3 * 0.78, m["leather"], segs=12, rings=3))
+
+    # Articulated 2-phalanx sculpted thumb
+    t0 = Vector((side * 0.032, 0.008, -0.006))
+    t1 = t0 + Vector((side * 0.012, 0.022, -0.028))
+    t2 = t1 + Vector((inward * 0.010, 0.016, -0.022))
+    parts.append(add_capsule_seg(col, f"{name}_T1", t0, t1, 0.012, 0.0105, m["leather"], segs=12, rings=3))
+    parts.append(add_capsule_seg(col, f"{name}_T2", t1, t2, 0.010, 0.0082, m["leather"], segs=12, rings=3))
+
+    # Seamless wrist bridge -> cinched Velcro strap -> ribbed cuff -> armored bracer -> tapered Cordura sleeve!
+    # Built along a SINGLE coherent Three.js direction vector pointing smoothly backward (+Z), down (-Y), outward (side * +X)
+    # so zero gaps, zero twisted caps, and zero floating bracer plates can ever appear (even on tall portrait phones!).
+    w0 = Vector((side * 0.002, -0.008, 0.032))
+    arm_dir = Vector((side * math.sin(arm_yaw), math.sin(arm_pitch), math.cos(arm_pitch) * math.cos(arm_yaw))).normalized()
+    w1 = w0 + arm_dir * 0.052
+    w2 = w1 + arm_dir * 0.058
+    w3 = w2 + arm_dir * 0.440  # extends far past camera near plane so sleeve cap is NEVER visible!
+
+    parts.append(add_capsule_seg(col, f"{name}_Wrist", w0, w1, 0.032, 0.036, m["leather"], segs=22, rings=4))
+    parts.append(add_capsule_seg(col, f"{name}_Cuff", w1, w2, 0.037, 0.041, m["cordura"], segs=22, rings=4))
+    parts.append(add_capsule_seg(col, f"{name}_Sleeve", w2, w3, 0.041, 0.068, m["cordura"], segs=26, rings=8))
+
+    # Helper: align any cylinder/torus/box strictly to the exact Blender arm_dir axis
+    arm_dir_b = Vector(tb(*arm_dir)).normalized()
+    arm_q = Vector((0, 0, 1)).rotation_difference(arm_dir_b)
+
+    def _align_to_arm(obj: bpy.types.Object) -> bpy.types.Object:
+        obj.rotation_euler = arm_q.to_euler("XYZ")
+        return obj
+
+    # Cinched Velcro strap, stitched cuff collar & organic fabric crease rings (flush on arm!)
+    for dist, rr, th, mat_k in (
+        (0.030, 0.0355, 0.0050, "armor"),
+        (0.060, 0.0390, 0.0046, "cordura"),
+        (0.118, 0.0440, 0.0042, "cordura"),
+        (0.195, 0.0495, 0.0042, "cordura"),
+        (0.285, 0.0560, 0.0040, "cordura"),
+    ):
+        center = w0 + arm_dir * dist
+        parts.append(_align_to_arm(add_torus(col, f"{name}_Crease_{int(dist*1000)}", rr, th, tuple(center), m[mat_k], major=24, minor=10)))
+
+    # Flush forearm tactical bracer sleeve band + telemetry LED bar (wraps seamlessly around the forearm!)
+    bracer_c = w0 + arm_dir * 0.145
+    parts.append(_align_to_arm(add_tube(col, f"{name}_Bracer", 0.047, 0.051, 0.040, 0.044, 0.088, tuple(bracer_c), m["armor"], segs=24)))
+    if side < 0:
+        led_pos = w0 + arm_dir * 0.132 + Vector((0.0, 0.046, 0.0))
+        parts.append(_align_to_arm(add_box(col, f"{name}_LED", 0.018, 0.004, 0.006, tuple(led_pos), m["led"], bevel=0)))
+
+    return join_objects(parts, name, col)
+
+
+def build_hands_for_weapons(tex: dict[str, dict[str, Path]]) -> None:
+    configs = {
+        "rifle": {"l_curl": 0.62, "l_spread": 0.022, "l_pitch": -0.34, "l_yaw": 0.34, "r_curl": 0.96},
+        "scatter": {"l_curl": 0.85, "l_spread": 0.023, "l_pitch": -0.32, "l_yaw": 0.30, "r_curl": 0.96},
+        "rail": {"l_curl": 0.58, "l_spread": 0.024, "l_pitch": -0.36, "l_yaw": 0.32, "r_curl": 0.94},
+        "arc": {"l_curl": 1.05, "l_spread": 0.021, "l_pitch": -0.28, "l_yaw": 0.36, "r_curl": 0.96},
+    }
+    for wid, cfg in configs.items():
+        clear_scene()
+        col = bpy.data.collections.new(f"Hands_{wid}")
+        bpy.context.scene.collection.children.link(col)
+        m = _hand_mats(tex)
+        _build_sculpted_hand(col, "Hand_L", -1, m, curl=cfg["l_curl"], trigger_flat=False, grip_spread=cfg["l_spread"], arm_pitch=cfg["l_pitch"], arm_yaw=cfg["l_yaw"])
+        _build_sculpted_hand(col, "Hand_R", +1, m, curl=cfg["r_curl"], trigger_flat=True, grip_spread=0.021, arm_pitch=-0.30, arm_yaw=0.22)
+        export_pair(OUT_MODELS / f"fp-hands-{wid}.glb", OUT_MODELS / f"fp-hands-{wid}-lod1.glb", lod1_ratio=0.45)
+
+
+def _texture_manifest() -> dict[str, dict[str, Path]]:
+    keys = ["titanium", "carbon", "rubber", "glove_leather", "sleeve_cordura", "gun_rifle", "gun_scatter", "gun_rail", "gun_arc"]
+    return {k: {m: TEX_DIR / f"{k}_{m}.png" for m in ("albedo", "normal", "orm")} for k in keys}
+
+
+def main() -> None:
+    if TEX_ONLY:
+        print("[weapons-hq] Generating 2048x2048 Ultra PBR texture sets...")
+        generate_all_textures()
+        print("[weapons-hq] Textures ready.")
+        return
+
+    tex = _texture_manifest()
+    missing = [p for d in tex.values() for p in d.values() if not p.exists()]
+    if missing:
+        print(f"[weapons-hq] {len(missing)} textures missing — generating via /usr/bin/python3...")
+        subprocess.run(["/usr/bin/python3", str(Path(__file__).resolve()), "--textures-only"], check=True)
+
+    print("[weapons-hq] Building 4 hero weapons + EMP canister + 4 sculpted hand grip sets...")
+    build_vk9_rifle(tex)
+    build_breaker_scatter(tex)
+    build_longshore_rail(tex)
+    build_kiln_arc(tex)
+    build_emp_grenade(tex)
+    build_hands_for_weapons(tex)
+    print("[weapons-hq] DONE!")
+
+
+if __name__ == "__main__":
+    main()

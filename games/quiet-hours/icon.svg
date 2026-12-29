@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <title>Quiet Hours — Saltmere Lighthouse</title>
+  <rect width="64" height="64" rx="14" fill="#EFE8DC"/>
+  <circle cx="32" cy="32" r="24" stroke="#2D333B" stroke-width="2.4" stroke-dasharray="3 2.5"/>
+  <path d="M12 44 C 22 39, 42 48, 52 42" stroke="#5A7679" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M27 42 L30 18 L34 18 L37 42 Z" fill="#2D333B"/>
+  <path d="M32 18 L52 12 L48 25 Z" fill="#C99A63" fill-opacity="0.45"/>
+  <circle cx="32" cy="18" r="3" fill="#EFE8DC" stroke="#2D333B" stroke-width="1.8"/>
+</svg>

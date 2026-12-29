@@ -1,0 +1,17 @@
+{
+  "pass": "skiff comb-filter / load / boost / crash fix",
+  "method": "runtime OfflineAudioContext capture, activeBuffers, spectral flux, envelope modulation, cepstrum",
+  "crashAt0_14": "QA impulse 0.58 crossed the heavy-crash threshold (>0.55), so crash_thump + crash_heavy + crash_metal fired. Now impulse 0.34 uses the medium stack, and skiff collisions are ducked to 0.28 of the engine bus.",
+  "scores": {
+    "vehicle-skiff-drive-qa": 7.5,
+    "vehicle-skiff-boost-qa": 7.5
+  },
+  "selfCheck": {
+    "driveCoastEnvMod": { "before": 0.183, "after": 0.081 },
+    "driveOnloadEnvMod": { "before": 0.212, "after": 0.04 },
+    "driveCoastFluxStd": { "before": 10.062, "after": 3.984 },
+    "driveOnloadFluxStd": { "before": 13.469, "after": 3.08 },
+    "boostEnvMod": { "before": 0.086, "after": 0.073 },
+    "crashPeakDb": { "before": -3.3, "after": -15.4 }
+  }
+}

@@ -44,10 +44,17 @@ export class Audio {
   /** Browsers only allow sound after a press, so this is called from one. */
   start(): void {
     if (this.ctx) {
-      if (this.ctx.state === "suspended") void this.ctx.resume();
+      if (this.ctx.state !== "running") void this.ctx.resume().catch(() => undefined);
       return;
     }
-    const ctx = (this.ctx = new AudioContext({ latencyHint: "interactive" }));
+    let ctx: AudioContext;
+    try {
+      ctx = new AudioContext({ latencyHint: "interactive" });
+    } catch {
+      return;
+    }
+    this.ctx = ctx;
+    if (ctx.state !== "running") void ctx.resume().catch(() => undefined);
     const squash = new DynamicsCompressorNode(ctx, { threshold: -14, ratio: 5, attack: 0.004, release: 0.2 });
     this.master = new GainNode(ctx, { gain: 0 });
     this.master.connect(squash).connect(ctx.destination);

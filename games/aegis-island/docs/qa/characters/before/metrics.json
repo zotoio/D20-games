@@ -1,0 +1,162 @@
+{
+  "stage": "before",
+  "timestamp": "2026-12-29T06:39:46.198Z",
+  "gpu": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "npcPoses": {
+    "okafor": {
+      "id": "okafor",
+      "name": "Ines Okafor",
+      "x": -382.14345722394563,
+      "y": 5.199999809265137,
+      "gy": 5.199999809265137,
+      "z": 629.7468631473281,
+      "yaw": 1.5532822968031639,
+      "fwdX": -0.999846633297109,
+      "fwdZ": -0.017513134626233162,
+      "rightX": 0.017513134626233162,
+      "rightZ": -0.999846633297109,
+      "isSkinned": true,
+      "clips": [
+        "aim",
+        "float",
+        "idle",
+        "run",
+        "seat",
+        "walk",
+        "work"
+      ],
+      "meshCount": 7
+    },
+    "rourke": {
+      "id": "rourke",
+      "name": "Tam Rourke",
+      "x": 135.07670683995522,
+      "y": 16,
+      "gy": 16,
+      "z": 394.4649311836895,
+      "yaw": 0.41703659063080245,
+      "fwdX": -0.40505281026625367,
+      "fwdZ": -0.9142932904136453,
+      "rightX": 0.9142932904136453,
+      "rightZ": -0.40505281026625367,
+      "isSkinned": true,
+      "clips": [
+        "aim",
+        "float",
+        "idle",
+        "run",
+        "seat",
+        "walk",
+        "work"
+      ],
+      "meshCount": 2
+    },
+    "moss": {
+      "id": "moss",
+      "name": "Dr. Sefa Moss",
+      "x": 269.51180755204524,
+      "y": 21.774293362966578,
+      "gy": 21.774293362966578,
+      "z": -531.1232529744991,
+      "yaw": -0.11829870945940604,
+      "fwdX": 0.11802297891608238,
+      "fwdZ": -0.993010864214372,
+      "rightX": 0.993010864214372,
+      "rightZ": 0.11802297891608238,
+      "isSkinned": true,
+      "clips": [
+        "aim",
+        "float",
+        "idle",
+        "run",
+        "seat",
+        "walk",
+        "work"
+      ],
+      "meshCount": 2
+    },
+    "wick": {
+      "id": "wick",
+      "name": "Wick",
+      "x": -766.0610614801537,
+      "y": 13.358346865089205,
+      "gy": 13.358346865089205,
+      "z": 9.090523774369624,
+      "yaw": 1.4905908332219593,
+      "fwdX": -0.996785263300465,
+      "fwdZ": -0.08011952862456602,
+      "rightX": 0.08011952862456602,
+      "rightZ": -0.996785263300465,
+      "isSkinned": true,
+      "clips": [
+        "aim",
+        "float",
+        "idle",
+        "run",
+        "seat",
+        "walk",
+        "work"
+      ],
+      "meshCount": 2
+    },
+    "sable": {
+      "id": "sable",
+      "name": "Sable",
+      "x": 98.59494024606218,
+      "y": 26.687972653257255,
+      "gy": 26.687972653257255,
+      "z": -328.7570179458401,
+      "yaw": -0.48241812902705,
+      "fwdX": 0.4639226915296942,
+      "fwdZ": -0.8858756889563254,
+      "rightX": 0.8858756889563254,
+      "rightZ": 0.4639226915296942,
+      "isSkinned": true,
+      "clips": [
+        "aim",
+        "float",
+        "idle",
+        "run",
+        "seat",
+        "walk",
+        "work"
+      ],
+      "meshCount": 12
+    }
+  },
+  "perf": {
+    "ultra": {
+      "frames": 45,
+      "msPerFrame": 10.27,
+      "fps": 97.3,
+      "calls": 815,
+      "triangles": 17418074
+    },
+    "high": {
+      "frames": 45,
+      "msPerFrame": 5,
+      "fps": 200.1,
+      "calls": 815,
+      "triangles": 17418074
+    },
+    "medium": {
+      "frames": 45,
+      "msPerFrame": 4.97,
+      "fps": 201.1,
+      "calls": 818,
+      "triangles": 17418970
+    },
+    "low": {
+      "frames": 45,
+      "msPerFrame": 4.95,
+      "fps": 201.9,
+      "calls": 818,
+      "triangles": 17418970
+    }
+  },
+  "errors": []
+}

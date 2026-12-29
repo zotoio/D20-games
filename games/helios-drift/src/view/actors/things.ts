@@ -1,5 +1,6 @@
 import { ChassisSpring, createContactShadowMaterial, createContactShadowMesh, WeaponMotionSpring } from "@demos/render";
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { COMMODITIES, type CommodityId } from "../../content/commodities.ts";
 import { STATIONS } from "../../content/stations.ts";
 import { frame } from "../../game/crew.ts";
@@ -43,6 +44,18 @@ export class Things {
   private readonly wheels: THREE.Mesh[] = [];
   private roll = 0;
   private readonly tool = new THREE.Group();
+  private readonly fpRoot = new THREE.Group();
+  private readonly fpHandMount = new THREE.Group();
+  private readonly fpCutterMount = new THREE.Group();
+  private readonly fpPulseMount = new THREE.Group();
+  private fpCutterSlide: THREE.Object3D | null = null;
+  private fpPulseSlide: THREE.Object3D | null = null;
+  private fpReady = false;
+  private disposed = false;
+  private readonly fpMuzzleLocal = new THREE.Vector3();
+  private readonly fpOwnedGeo = new Set<THREE.BufferGeometry>();
+  private readonly fpOwnedMat = new Set<THREE.Material>();
+  private readonly fpOwnedTex = new Set<THREE.Texture>();
   private readonly cutterWeapon: ToolRig;
   private readonly pulseWeapon: ToolRig;
   private readonly sleeve: { group: THREE.Group; dispose(): void };
@@ -80,6 +93,77 @@ export class Things {
     this.pulseWeapon.group.visible = false;
     this.tool.add(this.cutterWeapon.group, this.pulseWeapon.group, this.sleeve.group);
     this.group.add(this.rover, this.tool, this.drops, this.caches);
+
+    // Hero first-person viewmodel layer mounted in `stage.vmScene` (separate depth-cleared camera)
+    this.fpRoot.visible = false;
+    this.fpPulseMount.visible = false;
+    this.fpRoot.add(this.fpHandMount, this.fpCutterMount, this.fpPulseMount);
+    this.stage.vmScene.add(this.fpRoot);
+    void this.loadFpViewModels();
+  }
+
+  private async loadFpViewModels(): Promise<void> {
+    const base = typeof window !== "undefined" && window.location?.pathname?.includes("/play") ? "../assets/models/" : "./assets/models/";
+    const search = typeof window !== "undefined" ? window.location?.search ?? "" : "";
+    const useLod = search.includes("vm=lod") || (typeof window !== "undefined" && Math.min(window.innerWidth || 1280, window.innerHeight || 720) < 520 && (window.devicePixelRatio || 1) < 1.5);
+    const suf = useLod ? "-lod.glb" : ".glb";
+    const loader = new GLTFLoader();
+    const loadOne = async (name: string): Promise<THREE.Group | null> => {
+      try {
+        return (await loader.loadAsync(`${base}${name}${suf}`)).scene;
+      } catch {
+        return null;
+      }
+    };
+    const [handObj, cutterObj, pulseObj] = await Promise.all([
+      loadOne("fp-eva-hand"),
+      loadOne("fp-cutter"),
+      loadOne("fp-pulse"),
+    ]);
+    if (this.disposed) return;
+
+    const prep = (obj: THREE.Group) => {
+      obj.traverse((child) => {
+        if (!(child instanceof THREE.Mesh)) return;
+        child.frustumCulled = false;
+        child.castShadow = false;
+        child.receiveShadow = false;
+        if (child.geometry) this.fpOwnedGeo.add(child.geometry);
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        for (const m of mats) {
+          this.fpOwnedMat.add(m);
+          const std = m as THREE.MeshStandardMaterial;
+          if (std.map) {
+            std.map.colorSpace = THREE.SRGBColorSpace;
+            std.map.anisotropy = 4;
+            this.fpOwnedTex.add(std.map);
+          }
+          if (std.normalMap) this.fpOwnedTex.add(std.normalMap);
+          if (std.roughnessMap) this.fpOwnedTex.add(std.roughnessMap);
+          if (std.aoMap) this.fpOwnedTex.add(std.aoMap);
+          if (std.emissiveIntensity > 0) {
+            std.emissiveIntensity = Math.min(1.6, std.emissiveIntensity * 0.55);
+          }
+        }
+      });
+    };
+
+    if (handObj) {
+      prep(handObj);
+      handObj.position.set(0.008, -0.028, 0.088);
+      this.fpHandMount.add(handObj);
+    }
+    if (cutterObj) {
+      prep(cutterObj);
+      this.fpCutterSlide = cutterObj.getObjectByName("BarrelSlide") ?? null;
+      this.fpCutterMount.add(cutterObj);
+    }
+    if (pulseObj) {
+      prep(pulseObj);
+      this.fpPulseSlide = pulseObj.getObjectByName("BarrelSlide") ?? null;
+      this.fpPulseMount.add(pulseObj);
+    }
+    this.fpReady = Boolean(handObj && (cutterObj || pulseObj));
   }
 
   private shape(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeometry {
@@ -259,17 +343,26 @@ export class Things {
 
   private hold(dt: number, inside: boolean, hand: THREE.Vector3 | null): void {
     const { crew, controls } = this.game;
-    this.tool.visible = !inside && (crew.mode === "foot" || crew.mode === "eva");
-    if (!this.tool.visible) return;
+    const showTool = !inside && (crew.mode === "foot" || crew.mode === "eva");
+    if (!showTool) {
+      this.tool.visible = false;
+      this.fpRoot.visible = false;
+      return;
+    }
     if (crew.tool !== this.lastTool) {
       this.lastTool = crew.tool;
       this.equip = 1;
       this.toolSpring.impulse(0.015, -0.06, 0.03);
     }
     this.equip = Math.max(0, this.equip - dt * 4.5);
+    const useFpLayer = hand === null && this.fpReady;
     const active = crew.tool === "pulse" ? this.pulseWeapon : this.cutterWeapon;
+    this.tool.visible = !useFpLayer;
+    this.fpRoot.visible = useFpLayer;
     this.cutterWeapon.group.visible = crew.tool === "cutter";
     this.pulseWeapon.group.visible = crew.tool === "pulse";
+    this.fpCutterMount.visible = crew.tool === "cutter";
+    this.fpPulseMount.visible = crew.tool === "pulse";
     // Show first-person pressurized gloved forearm ONLY in first-person; in 3rd-person the pilot rig's own hand holds the grip.
     this.sleeve.group.visible = hand === null;
 
@@ -283,8 +376,10 @@ export class Things {
     const targetRecoil = firing ? (crew.tool === "pulse" ? 0.032 * (0.55 + 0.45 * Math.sin(this.heatPhase)) : 0.012 + 0.005 * Math.sin(this.heatPhase)) : 0;
     this.recoil += (targetRecoil - this.recoil) * Math.min(1, dt * 18);
     active.slide.position.z = this.recoil;
+    if (this.fpCutterSlide) this.fpCutterSlide.position.z = crew.tool === "cutter" ? this.recoil : 0;
+    if (this.fpPulseSlide) this.fpPulseSlide.position.z = crew.tool === "pulse" ? this.recoil : 0;
 
-    const { camera } = this.stage;
+    const { camera, vmCamera } = this.stage;
     const look = controls.look();
     const walkDelta = Math.max(0, crew.stride - this.lastStride);
     this.lastStride = crew.stride;
@@ -301,7 +396,29 @@ export class Things {
     });
     const step = crew.mode === "foot" && crew.grounded ? Math.sin(crew.stride * 2.1) * 0.006 : 0;
     const equipDip = this.equip * this.equip * 0.08;
-    const zPull = crew.tool === "pulse" ? -0.45 : -0.49;
+    const isPortrait = vmCamera.aspect < 0.85;
+    const zPull = crew.tool === "pulse" ? (isPortrait ? -0.56 : -0.44) : (isPortrait ? -0.58 : -0.48);
+    const baseX = isPortrait ? 0.13 : 0.22;
+    const baseY = isPortrait ? -0.175 : -0.21;
+
+    if (useFpLayer) {
+      this.fpRoot.scale.setScalar(isPortrait ? 0.84 : 1.0);
+      this.fpRoot.position.set(
+        baseX + w.posX,
+        baseY + step - equipDip + w.posY,
+        zPull + this.recoil * 0.65 + w.posZ,
+      );
+      this.fpRoot.quaternion.setFromAxisAngle(Y, 0.055 + w.rotY);
+      this.fpRoot.quaternion.multiply(q.setFromAxisAngle(v.set(1, 0, 0), this.recoil * 1.05 - equipDip * 2.5 + w.rotX));
+      this.fpRoot.quaternion.multiply(q.setFromAxisAngle(v.set(0, 0, 1), w.rotZ));
+      this.fpRoot.updateMatrixWorld();
+      const muzzleZ = crew.tool === "pulse" ? 0.715 : 0.506;
+      this.fpMuzzleLocal.set(0, 0.01, -muzzleZ).applyMatrix4(this.fpRoot.matrixWorld);
+      // Map viewmodel-local muzzle into world space so beams & plasma bolts fire from the tool nozzle
+      this.muzzle.copy(this.fpMuzzleLocal).applyQuaternion(camera.quaternion).add(camera.position);
+      return;
+    }
+
     v.set(
       0.23 + w.posX,
       -0.225 + step - equipDip + w.posY,
@@ -319,6 +436,14 @@ export class Things {
   }
 
   dispose(): void {
+    this.disposed = true;
+    this.stage.vmScene.remove(this.fpRoot);
+    for (const g of this.fpOwnedGeo) g.dispose();
+    for (const m of this.fpOwnedMat) m.dispose();
+    for (const t of this.fpOwnedTex) t.dispose();
+    this.fpOwnedGeo.clear();
+    this.fpOwnedMat.clear();
+    this.fpOwnedTex.clear();
     this.leave();
     this.cutterWeapon.dispose();
     this.pulseWeapon.dispose();

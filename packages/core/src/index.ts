@@ -5,3 +5,4 @@ export * from "./loop.ts";
 export * from "./table.ts";
 export * from "./emitter.ts";
 export * from "./munsell.ts";
+export * from "./touch.ts";

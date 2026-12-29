@@ -18,6 +18,7 @@ import { Hud } from "../ui/hud.ts";
 import { lab } from "../ui/lab.ts";
 import { help, pause, results, shop } from "../ui/panels.ts";
 import { title } from "../ui/title.ts";
+import { TouchControls } from "../ui/touch.ts";
 import { type CameraId, CAMERA_NAMES } from "../view/cameras.ts";
 import { Hearing } from "../view/hearing.ts";
 import { View } from "../view/index.ts";
@@ -41,6 +42,7 @@ export class App implements Host {
   readonly audio = new Audio();
   readonly hands = new Hand();
   readonly input: Input;
+  readonly touch: TouchControls;
   settings: Settings;
   tour: Tour | null;
   inTour = false;
@@ -85,6 +87,17 @@ export class App implements Host {
     this.input = new Input(this.hands);
     this.input.onAction = (a) => this.act(a);
     this.input.onMenu = (move) => this.menu(move);
+    this.touch = new TouchControls({
+      enableTouch: () => this.input.enableTouch(),
+      setTouchSteer: (s) => this.input.setTouchSteer(s),
+      setTouchBrake: (on) => this.input.setTouchBrake(on),
+      setTouchDrift: (on) => this.input.setTouchDrift(on),
+      setTouchFire: (on) => this.input.setTouchFire(on),
+      tapTouch: (a) => this.input.tapTouch(a),
+      triggerAction: (a) => this.input.triggerAction(a),
+      onAudio: () => void this.audio.start(),
+    });
+    this.ui.append(this.touch.root);
     this.audio.level(this.settings.volume, this.settings.muted);
     void this.audio.preload().catch(() => undefined);
     this.veil.id = "veil";
@@ -95,6 +108,7 @@ export class App implements Host {
     window.addEventListener("resize", () => this.stage.resize(), o);
     // Browsers allow sound only from inside a press.
     for (const e of ["pointerdown", "keydown"]) window.addEventListener(e, () => void this.audio.start(), o);
+    window.addEventListener("touchstart", () => void this.audio.start(), { ...o, passive: true });
     const away = () => this.page === "race" && !this.manual && this.show("pause", "The race waited while you were away.");
     document.addEventListener("visibilitychange", () => document.hidden && away(), o);
     window.addEventListener("blur", away, o);
@@ -336,6 +350,7 @@ export class App implements Host {
     this.page = page;
     this.why = why;
     this.input.driving = page === "race";
+    if (page !== "race") this.touch.release();
     this.input.release();
     this.refresh();
     if (page !== "race") this.sheet?.querySelector<HTMLElement>(page === "title" ? ".main" : "button")?.focus({ preventScroll: true });
@@ -453,7 +468,9 @@ export class App implements Host {
     }
     const { palette } = view;
     this.ink();
+    this.hud?.root.classList.toggle("touch-on", this.touch.active);
     this.hud?.update(dt, beat, this.audio.bpm, { line: toHex(palette.contour), tier: toHex(palette.accent), gauge: toHex(palette.sun) });
+    this.touch.update(race, this.page === "race");
 
     if (race.phase === "over" && this.page === "race") {
       this.home += dt;
@@ -474,6 +491,7 @@ export class App implements Host {
     cancelAnimationFrame(this.raf);
     this.abort.abort();
     this.input.dispose();
+    this.touch.dispose();
     this.hands.dispose();
     this.hearing?.dispose();
     this.hud?.dispose();

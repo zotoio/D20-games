@@ -102,6 +102,8 @@ export const GameManifestSchema = z.strictObject({
   summary: z.string().min(1).max(800),
   genre: z.string().min(1).max(60),
   status: z.enum(["flagship", "playable", "prototype"]).default("playable"),
+  /** When false, the game stays in the workspace but is omitted from the public catalog and production host. */
+  listed: z.boolean().default(true),
   released: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   order: z.number().int().min(0).max(999).default(100),
   accent: munsellString,

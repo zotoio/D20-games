@@ -10,7 +10,7 @@
 | `https://aegis-island.d20.zoto.io` | `games/aegis-island/dist` | Per-game D20 showcase landing at `/`; playable build at `/play/` + `/api/ws` multiplayer WebSocket hub |
 | `https://helios-drift.d20.zoto.io` | `games/helios-drift/dist` | Showcase landing at `/`; playable build at `/play/` + HTTP Range streaming for `intro-*.webm` |
 | `https://prism-overdrive.d20.zoto.io` | `games/prism-overdrive/dist` | Showcase landing at `/`; playable build at `/play/` + MediaPipe `.wasm` / `.task` assets |
-| `https://<new-slug>.d20.zoto.io` | `games/<new-slug>/dist` | Auto-discovered on rebuild with zero server or nginx edits |
+| `https://<new-slug>.d20.zoto.io` | `games/<new-slug>/dist` | Auto-discovered on rebuild with zero server or nginx edits. Set `"listed": false` in `d20-game.json` to keep a prototype out of the public catalog and production host |
 | Any unknown or multi-level host | `404 Not Found` | Clean HTML 404 linking back to `https://d20.zoto.io` |
 
 Health endpoints `/healthz` and `/api/health` return JSON on any host for Docker and reverse-proxy health checks.

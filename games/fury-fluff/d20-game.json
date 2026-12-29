@@ -5,6 +5,7 @@
   "summary": "Stage 2 grey-box prototype built with Open Game Studio (zotoio/D20 v1.2.0). Collect meadow seeds while moving calmly to restore scarred turf patches, or dodge attacks and witness mower destruction to build Anger and unleash a puffed-up Puff-Charge that knocks robotic mowers spinning and smashes crates—at the cost of scattering any seeds you are holding. Provoke furious rival fluffies into charging along telegraphed lanes so they crash straight into mowers, then survive the Final Wave to win. Features a seeded adaptive Tone.js soundtrack built on @demos/audio where actions become part of the music. Detailed art and the zoto-rendered intro MP4 are deferred until after playtesting.",
   "genre": "3D Comedic Action Meadow Brawler",
   "status": "prototype",
+  "listed": false,
   "released": "2026-12-28",
   "order": 10,
   "accent": "5GY 7.2/8",

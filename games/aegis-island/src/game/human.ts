@@ -108,7 +108,7 @@ export class HumanView {
                 ? "Aim"
                 : "Idle";
       const rate = clip === "Run" ? clamp(speed / 5.2, 0.78, 1.38) : clip === "Walk" ? clamp(speed / 2.2, 0.65, 1.45) : 1;
-      const active = this.rig.skinnedLod1 && this.rig.skinnedLod1.root.visible ? this.rig.skinnedLod1 : this.rig.skinned;
+      const active = this.rig.skinnedLod1?.root.visible ? this.rig.skinnedLod1 : this.rig.skinned;
       active.play(clip, 0.22, rate);
       active.update(dt);
       const headBone = active.bones.get("Head");

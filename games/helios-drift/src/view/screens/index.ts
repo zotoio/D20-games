@@ -25,7 +25,7 @@ export class Screens {
     let s = this.live.get(kind);
     if (!s) {
       const lite = this.game.settings.quality === "mobile" || this.game.settings.quality === "low";
-      const pen = new Pen(lite ? 384 : 640, lite ? 240 : 396);
+      const pen = new Pen(640, 396, lite ? 0.6 : 1);
       const texture = new THREE.CanvasTexture(pen.canvas);
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.anisotropy = lite ? 1 : 4;

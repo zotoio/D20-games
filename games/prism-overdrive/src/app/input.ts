@@ -53,22 +53,23 @@ export class Input {
   }
 
   setTouchSteer(steer: number): void {
-    this.touchActive = true;
+    // A release back to centre must not turn a desktop keyboard race into touch auto-throttle.
+    if (steer !== 0) this.touchActive = true;
     this.touchSteer = clamp(steer, -1, 1);
   }
 
   setTouchBrake(on: boolean): void {
-    this.touchActive = true;
+    if (on) this.touchActive = true;
     this.touchBrake = on && this.driving ? 1 : 0;
   }
 
   setTouchDrift(on: boolean): void {
-    this.touchActive = true;
+    if (on) this.touchActive = true;
     this.touchDrift = on && this.driving;
   }
 
   setTouchFire(on: boolean): void {
-    this.touchActive = true;
+    if (on) this.touchActive = true;
     this.touchFire = on && this.driving;
   }
 

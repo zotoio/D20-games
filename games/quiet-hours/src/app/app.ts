@@ -3,6 +3,7 @@ import { probeTouchEnvironment } from "@demos/core";
 import { QuietHoursAudio } from "../audio/index.ts";
 import { ACT_IDS, type EmotionalState, MECHANICS, type MechanicId, SIM_DT } from "../content/index.ts";
 import { QuietHoursEngine } from "../game/index.ts";
+import { hasSavedGraphicsQuality } from "../game/storage.ts";
 import { QuietHoursRenderer } from "../render/index.ts";
 import { QuietHoursUi } from "../ui/index.ts";
 
@@ -75,17 +76,8 @@ export class QuietHoursApp {
         : false;
 
     this.engine = new QuietHoursEngine(prefersReduced);
-    if (probeQualityPreset("auto", "", "ultra").profile.isMobile) {
-      let hasSavedQuality = false;
-      try {
-        const raw = localStorage.getItem("quiet-hours/settings-v1");
-        hasSavedQuality = Boolean(raw?.includes("graphicsQuality"));
-      } catch {
-        hasSavedQuality = false;
-      }
-      if (!hasSavedQuality) {
-        this.engine.updateSettings({ graphicsQuality: "mobile" });
-      }
+    if (probeQualityPreset("auto", "", "ultra").profile.isMobile && !hasSavedGraphicsQuality()) {
+      this.engine.updateSettings({ graphicsQuality: "mobile" });
     }
     this.audio = new QuietHoursAudio();
     this.audio.applySettings(this.engine.settings);

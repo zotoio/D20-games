@@ -493,7 +493,7 @@ export class HighlandFuryApp {
     this.audio.dispose();
 
     this.sim = new HighlandFurySim(nextSeed, nextStage);
-    this.stage = new HighlandStage(this.renderer, this.sim.layout);
+    this.stage = new HighlandStage(this.renderer, this.sim.layout, this.activeQuality);
     this.stage.resize(window.innerWidth, window.innerHeight);
     this.audio = new HighlandAudio(nextSeed, this.save.muted);
     this.screen = "play";

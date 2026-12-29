@@ -50,6 +50,10 @@ export const hover: Drive = {
       v.y = avgFloor;
       v.vy = 0;
     }
+    // Step thruster nacelle angles in the fixed 120 Hz simulation loop (not pose).
+    v.thrusterPitch = damp(v.thrusterPitch, clamp(v.throttle * 0.26 + (v.boosting ? 0.16 : 0), -0.35, 0.42), 10, dt);
+    v.thrusterYaw[0] = damp(v.thrusterYaw[0], clamp(-v.steer * 0.28 - (v.braking ? 0.22 : 0), -0.35, 0.35), 10, dt);
+    v.thrusterYaw[1] = damp(v.thrusterYaw[1], clamp(-v.steer * 0.28 + (v.braking ? 0.22 : 0), -0.35, 0.35), 10, dt);
   },
 
   wade() {},
@@ -69,11 +73,10 @@ export const hover: Drive = {
         ? 0.55 + clamp01(Math.abs(v.throttle)) * 0.5 + Math.sin(t * 32) * 0.08
         : 0;
     for (let i = 0; i < 2; i++) {
-      const side = i === 0 ? -1 : 1;
       const nac = j[`thruster${i}`];
       if (nac) {
-        nac.rotation.x = damp(nac.rotation.x, clamp(v.throttle * 0.26 + (v.boosting ? 0.16 : 0), -0.35, 0.42), 10, 1 / 120);
-        nac.rotation.y = damp(nac.rotation.y, clamp(-v.steer * 0.28 + side * (v.braking ? 0.22 : 0), -0.35, 0.35), 10, 1 / 120);
+        nac.rotation.x = v.thrusterPitch;
+        nac.rotation.y = v.thrusterYaw[i]!;
       }
       const pl = j[`plume${i}`];
       if (pl) {

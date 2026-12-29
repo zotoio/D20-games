@@ -91,6 +91,9 @@ export class Vehicle implements Target {
   bodyHeave = 0;
   bodyPitch = 0;
   bodyRoll = 0;
+  /** Fixed-step hover nacelle angles (updated in hover.settle, read in hover.pose). */
+  thrusterPitch = 0;
+  thrusterYaw: [number, number] = [0, 0];
   /** Per-wheel raycast spring-damper state (FL, FR, RL, RR). */
   readonly wheelSusp: WheelSuspensionState = createWheelSuspensionState();
   /** Normalized wheel load fractions reflecting longitudinal + lateral weight transfer. */
@@ -136,6 +139,8 @@ export class Vehicle implements Target {
     this.prevFwd = this.prevSide = 0;
     this.throttle = this.steer = this.slip = this.squat = 0;
     this.bodyHeave = this.bodyPitch = this.bodyRoll = 0;
+    this.thrusterPitch = 0;
+    this.thrusterYaw[0] = this.thrusterYaw[1] = 0;
     this.pitch = this.roll = this.pitchTarget = this.rollTarget = 0;
     this.wheelSusp.compression = [0, 0, 0, 0];
     this.wheelSusp.compVel = [0, 0, 0, 0];
@@ -306,41 +311,59 @@ export class Vehicle implements Target {
     let bestNx = 0;
     let bestNz = 0;
     let bestPush = 0;
-    let bestShiftX = 0;
-    let bestShiftZ = 0;
+    let bestTorque = 0;
+    let curX = ox;
+    let curZ = oz;
     for (const s of [-1, 1]) {
-      const ax = ox - sin * t.half * s;
-      const az = oz - cos * t.half * s;
+      const ax = curX - sin * t.half * s;
+      const az = curZ - cos * t.half * s;
       const res = sweepBody(c, ax, this.y - this.drive.sag, az, moveDx, moveDz, t.radius, t.height, 0.75);
       if (res.hit) {
         hitAny = true;
         const shiftX = res.x - (ax + moveDx);
         const shiftZ = res.z - (az + moveDz);
-        if (Math.abs(shiftX) > Math.abs(bestShiftX)) bestShiftX = shiftX;
-        if (Math.abs(shiftZ) > Math.abs(bestShiftZ)) bestShiftZ = shiftZ;
+        const torque = (shiftX * c2 - shiftZ * s2) * -s;
+        curX += shiftX;
+        curZ += shiftZ;
         if (res.push > bestPush) {
           bestPush = res.push;
           bestNx = res.nx;
           bestNz = res.nz;
+          bestTorque = torque;
         }
         // Off-centre hit kicks nose away from wall.
-        this.yaw += clamp((shiftX * c2 - shiftZ * s2) * -s * 0.14, -0.06, 0.06);
+        this.yaw += clamp(torque * 0.14, -0.06, 0.06);
       }
     }
-    this.x = clamp(ox + moveDx + bestShiftX, -1000, 1000);
-    this.z = clamp(oz + moveDz + bestShiftZ, -1000, 1000);
+    this.x = clamp(curX + moveDx, -1000, 1000);
+    this.z = clamp(curZ + moveDz, -1000, 1000);
 
     if (hitAny && (Math.abs(bestNx) > 1e-4 || Math.abs(bestNz) > 1e-4)) {
       const v0 = Math.hypot(this.vx, this.vz);
       const vn = this.vx * bestNx + this.vz * bestNz;
       if (vn < 0) {
-        // Impulse-based bounce (low restitution = heavy steel frame) + tangential scrape friction.
-        const restitution = 0.16;
+        // Only bounce on hard impacts; resting/sliding contact zeroes vn so the hull stays planted along the wall.
+        const hardImpact = -vn > 2.0;
+        const restitution = hardImpact ? 0.16 : 0;
         const tx = -bestNz;
         const tz = bestNx;
         const vt = this.vx * tx + this.vz * tz;
         const newVn = -vn * restitution;
-        const newVt = vt * 0.88;
+        // dt-scaled wall friction preserves tangential glide across 120 Hz ticks (never compounds 0.94^120).
+        const slideKeep = hardImpact ? 0.96 : Math.exp(-0.35 * dt);
+        let newVt = vt * slideKeep;
+        // Break dead-normal equilibrium with a gentle tangential slide in the natural torque direction.
+        if (Math.abs(vt) < Math.max(0.4, Math.abs(vn) * 0.25) && v0 > 0.3) {
+          const sign =
+            i.steer !== 0
+              ? Math.sign(i.steer)
+              : Math.abs(bestTorque) > 1e-5
+                ? Math.sign(bestTorque)
+                : vt !== 0
+                  ? Math.sign(vt)
+                  : 1;
+          newVt += sign * Math.min(2.0, Math.max(0.6, -vn * 0.35));
+        }
         this.vx = bestNx * newVn + tx * newVt;
         this.vz = bestNz * newVn + tz * newVt;
         const lost = Math.max(0, v0 - Math.hypot(this.vx, this.vz));

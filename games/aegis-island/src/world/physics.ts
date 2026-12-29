@@ -93,10 +93,11 @@ export function sweepBody(
 
   const maxStep = Math.max(0.05, Math.min(radius * 0.4, 0.18));
   const steps = Math.max(1, Math.ceil(dist / maxStep));
-  const sx = dx / steps;
-  const sz = dz / steps;
+  let sx = dx / steps;
+  let sz = dz / steps;
 
   const p: MoveBody = { x: ox, y: oy, z: oz };
+  const separation = 0.005;
   let totalPush = 0;
   let hit = false;
   let nx = 0;
@@ -104,8 +105,6 @@ export function sweepBody(
   let toi = 1;
 
   for (let i = 1; i <= steps; i++) {
-    const prevX = p.x;
-    const prevZ = p.z;
     p.x += sx;
     p.z += sz;
     const ax = p.x;
@@ -118,20 +117,21 @@ export function sweepBody(
       if (!hit) {
         hit = true;
         toi = (i - 1) / steps;
-        if (rl > 1e-6) {
-          nx = rx / rl;
-          nz = rz / rl;
-        }
-      } else if (rl > 1e-6) {
+      }
+      if (rl > 1e-6) {
         nx = rx / rl;
         nz = rz / rl;
+        // Small outward separation prevents re-embedding into the collider on the next tick.
+        p.x += nx * separation;
+        p.z += nz * separation;
+        // Slide the remaining displacement along the contact tangent instead of stopping dead.
+        const sn = sx * nx + sz * nz;
+        if (sn < 0) {
+          sx -= nx * sn;
+          sz -= nz * sn;
+        }
       }
       totalPush = Math.max(totalPush, push);
-      // Slide remaining velocity component only once contact is established if head-on.
-      if (rl > 1e-6) {
-        const moveLen = Math.hypot(p.x - prevX, p.z - prevZ);
-        if (moveLen < 1e-5) break;
-      }
     }
   }
 
@@ -229,6 +229,9 @@ export function stepWheelSuspension(
   halfWheelbase: number,
   halfTrack: number,
   dt: number,
+  pitch = st.pitch,
+  roll = st.roll,
+  centerGroundY?: number,
 ): { nextY: number; nextVy: number; grounded: boolean; pitchTarget: number; rollTarget: number } {
   const wasGrounded = st.grounded[0] || st.grounded[1] || st.grounded[2] || st.grounded[3];
   st.bottomOutImpact = 0;
@@ -236,16 +239,20 @@ export function stepWheelSuspension(
 
   let accelY = -params.gravity;
   let contactCount = 0;
-  let highestBottomFloor = -Infinity;
+  const sinPitch = Math.sin(pitch);
+  const sinRoll = Math.sin(roll);
 
-  // Compute wheel compressions from rigid body height vs raycast ground heights.
+  // Compute wheel compressions against each tilted wheel mount height on the chassis plane.
   const prevComp: [number, number, number, number] = [...st.compression];
   const rawForces: [number, number, number, number] = [0, 0, 0, 0];
 
   for (let w = 0; w < 4; w++) {
     const gy = wheelGroundY[w]!;
     st.contactY[w] = gy;
-    const rawComp = gy - y;
+    const frontSign = w < 2 ? 1 : -1;
+    const rightSign = w % 2 === 0 ? -1 : 1;
+    const mountY = y + frontSign * halfWheelbase * sinPitch + rightSign * halfTrack * sinRoll;
+    const rawComp = gy - mountY;
     const hit = rawComp > -params.restLength;
     st.grounded[w] = hit;
     if (!hit) {
@@ -265,9 +272,6 @@ export function stepWheelSuspension(
     const dampF = clamp(vel * damper, -params.gravity * 1.4, params.gravity * 2.2);
     rawForces[w] = Math.max(0, springF + dampF);
 
-    if (rawComp >= 0.02) {
-      highestBottomFloor = Math.max(highestBottomFloor, gy);
-    }
     if (clampedComp >= params.maxCompression - 0.005 && -vy > 3.5) {
       st.bottomOutImpact = Math.max(st.bottomOutImpact, -vy);
     }
@@ -287,22 +291,25 @@ export function stepWheelSuspension(
   let nextVy = clamp(vy + accelY * dt, -36, 16);
   let nextY = y + nextVy * dt;
 
-  // Hard bump-stop floor prevents sinking into the heightfield on big drops.
+  // Hard bump-stop floor follows the wheel contact plane (plus centre crest clearance to prevent belly penetration).
   const avgGround = (wheelGroundY[0] + wheelGroundY[1] + wheelGroundY[2] + wheelGroundY[3]) * 0.25;
-  const minHullY = Math.max(avgGround - 0.04, highestBottomFloor - 0.04);
+  const minHullY = centerGroundY !== undefined ? Math.max(avgGround, centerGroundY) : avgGround;
+  let hitBumpStop = false;
   if (nextY <= minHullY) {
+    hitBumpStop = true;
     if (!wasGrounded && -vy > 2.2) {
       st.landImpact = -vy;
     }
     nextY = minHullY;
-    // Critically damped absorption on bump stop: zero bouncing on flat rest.
-    nextVy = nextVy < 0 ? 0 : nextVy * 0.3;
+    // Carry upward ramp velocity only from the wheel-plane slope, never from a sharp single-point crest clamp.
+    const slopeVy = dt > 1e-6 && avgGround > y ? clamp((avgGround - y) / dt, 0, 6) : 0;
+    nextVy = nextVy < 0 ? slopeVy : Math.max(nextVy * 0.25, slopeVy);
     contactCount = Math.max(contactCount, 2);
   } else if (contactCount > 0 && !wasGrounded && -vy > 2.5) {
     st.landImpact = -vy;
   }
 
-  const grounded = contactCount > 0 && nextY - avgGround < params.restLength * 0.9;
+  const grounded = hitBumpStop || contactCount > 0;
 
   // When resting calmly on flat ground, snap tiny residual spring velocity cleanly to 0 (no jitter!).
   if (grounded && Math.abs(nextVy) < 0.08 && Math.abs(nextY - avgGround) < 0.05) {
@@ -318,6 +325,8 @@ export function stepWheelSuspension(
   const pitchTarget = Math.atan2(frontY - rearY, Math.max(0.5, halfWheelbase * 2));
   const rollTarget = Math.atan2(rightY - leftY, Math.max(0.5, halfTrack * 2));
 
+  st.pitch = pitchTarget;
+  st.roll = rollTarget;
   st.heave = clamp(nextY - avgGround, -0.18, 0.22);
   return { nextY, nextVy, grounded, pitchTarget, rollTarget };
 }

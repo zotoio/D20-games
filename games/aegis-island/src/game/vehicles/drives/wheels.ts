@@ -26,6 +26,7 @@ export const wheels: Drive = {
   bite: (fwd, top) => clamp(fwd / 5.5, -1, 1) * lerp(1, 0.58, clamp01(Math.abs(fwd) / top)),
 
   settle(v, wheelGroundY, dt) {
+    const centerGroundY = v.stage.collision.groundAt(v.x, v.z, v.y + this.reach, 1.15);
     const out = stepWheelSuspension(
       SUSP_PARAMS,
       v.wheelSusp,
@@ -35,6 +36,9 @@ export const wheels: Drive = {
       v.def.half,
       0.98,
       dt,
+      v.pitch,
+      v.roll,
+      centerGroundY,
     );
     v.y = out.nextY;
     v.vy = out.nextVy;

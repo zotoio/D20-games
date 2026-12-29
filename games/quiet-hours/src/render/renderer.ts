@@ -87,6 +87,11 @@ export class QuietHoursRenderer {
     this.inkCanvas.setGhostHintActive(active);
   }
 
+  getStageAspect(): number {
+    const r = this.inkCanvas.getStageRect();
+    return r.w / Math.max(1, r.h);
+  }
+
   getMovementEnergy(): number {
     return this.inkCanvas.getMovementEnergy();
   }

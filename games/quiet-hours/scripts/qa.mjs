@@ -327,6 +327,128 @@ async function run() {
     });
     await page.screenshot({ path: path.join(QA_DIR, "12-mobile-landscape.png") });
 
+    // 14. In-browser touch-emulated QA context (DPR 2, hasTouch, isMobile) at portrait 390x780 & landscape 780x390
+    const touchCtx = await browser.newContext({
+      viewport: { width: 390, height: 780 },
+      deviceScaleFactor: 2,
+      hasTouch: true,
+      isMobile: true,
+    });
+    const tpage = await touchCtx.newPage();
+    tpage.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(`[touch] ${msg.text()}`);
+    });
+    tpage.on("pageerror", (err) => pageErrors.push(`[touch] ${String(err)}`));
+    await tpage.goto(BASE_URL, { waitUntil: "networkidle" });
+    await tpage.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__), null, { timeout: 15_000 });
+    await tpage.evaluate(() => {
+      window.__GAME_TEST_HOOKS__.manual(true);
+      window.__GAME_TEST_HOOKS__.app.engine.startNewJourney();
+      window.__GAME_TEST_HOOKS__.step(0.4, true);
+    });
+
+    const tapStageNorm = async (pg, nx, ny) => {
+      const pt = await pg.evaluate(
+        ([x, y]) => {
+          const r = window.__GAME_TEST_HOOKS__.app.renderer.inkCanvas.getStageRect();
+          return { x: r.x + x * r.w, y: r.y + y * r.h };
+        },
+        [nx, ny],
+      );
+      await pg.touchscreen.tap(pt.x, pt.y);
+      await pg.evaluate(() => window.__GAME_TEST_HOOKS__.step(0.08, true));
+    };
+
+    // 14a. Misheard Street: tap each of the 3 horizontal signs via real touch and verify ONLY sign i flips
+    await tpage.evaluate(() => {
+      window.__GAME_TEST_HOOKS__.jumpToScene("misheard_street");
+      window.__GAME_TEST_HOOKS__.step(0.25, true);
+    });
+    const readMisheard = async () =>
+      tpage.evaluate(() =>
+        window.__GAME_TEST_HOOKS__.app.engine
+          .snapshot()
+          .primitives.filter((p) => p.kind === "rect" && p.y < 0.4 && p.h < 0.16)
+          .map((p) => p.fill === "paper"),
+      );
+    const ms0 = await readMisheard();
+    assert.deepEqual(ms0, [false, false, false], `Misheard initial signs wrong: ${JSON.stringify(ms0)}`);
+    await tapStageNorm(tpage, 0.265, 0.36);
+    const ms1 = await readMisheard();
+    assert.deepEqual(ms1, [true, false, false], `Tapping sign 0 should flip ONLY sign 0, got ${JSON.stringify(ms1)}`);
+    await tapStageNorm(tpage, 0.505, 0.36);
+    const ms2 = await readMisheard();
+    assert.deepEqual(ms2, [true, true, false], `Tapping sign 1 should flip ONLY sign 1, got ${JSON.stringify(ms2)}`);
+    await tapStageNorm(tpage, 0.745, 0.36);
+    const ms3 = await readMisheard();
+    assert.deepEqual(ms3, [true, true, true], `Tapping sign 2 should flip ONLY sign 2, got ${JSON.stringify(ms3)}`);
+    const msDone = await tpage.evaluate(() => Boolean(window.__GAME_TEST_HOOKS__.app.engine.snapshot().chapterComplete));
+    assert.equal(msDone, true, "Misheard Street must complete after touching all 3 signs");
+    await tpage.screenshot({ path: path.join(QA_DIR, "13-touch-misheard-street.png") });
+
+    // 14b. Wrong Lyric Weather: tap each of the 3 horizontal clouds via real touch and verify ONLY cloud i cycles
+    await tpage.evaluate(() => {
+      window.__GAME_TEST_HOOKS__.jumpToScene("wrong_lyric_weather");
+      window.__GAME_TEST_HOOKS__.step(0.25, true);
+    });
+    const readClouds = async () =>
+      tpage.evaluate(() =>
+        window.__GAME_TEST_HOOKS__.app.engine
+          .snapshot()
+          .primitives.filter((p) => p.kind === "rect" && p.y < 0.4 && p.h < 0.16)
+          .map((p) => p.label),
+      );
+    const cl0 = await readClouds();
+    await tapStageNorm(tpage, 0.28, 0.22);
+    const cl1 = await readClouds();
+    assert.notEqual(cl1[0], cl0[0], "Cloud 0 must cycle on touch");
+    assert.equal(cl1[1], cl0[1], "Cloud 1 must NOT change when cloud 0 is tapped");
+    assert.equal(cl1[2], cl0[2], "Cloud 2 must NOT change when cloud 0 is tapped");
+    await tapStageNorm(tpage, 0.5, 0.3);
+    const cl2 = await readClouds();
+    assert.equal(cl2[0], cl1[0], "Cloud 0 must NOT change when cloud 1 is tapped");
+    assert.notEqual(cl2[1], cl1[1], "Cloud 1 must cycle on touch");
+    assert.equal(cl2[2], cl1[2], "Cloud 2 must NOT change when cloud 1 is tapped");
+    await tapStageNorm(tpage, 0.72, 0.22);
+    const cl3 = await readClouds();
+    assert.equal(cl3[0], cl2[0], "Cloud 0 must NOT change when cloud 2 is tapped");
+    assert.equal(cl3[1], cl2[1], "Cloud 1 must NOT change when cloud 2 is tapped");
+    assert.notEqual(cl3[2], cl2[2], "Cloud 2 must cycle on touch");
+    await tpage.screenshot({ path: path.join(QA_DIR, "14-touch-wrong-lyric-weather.png") });
+
+    // 14c. Unreliable Lighthouse in default Minimal text mode: toggle_beam button visible & touch-operable
+    await tpage.evaluate(() => {
+      window.__GAME_TEST_HOOKS__.jumpToScene("unreliable_lighthouse");
+      window.__GAME_TEST_HOOKS__.step(0.3, true);
+    });
+    const density = await tpage.evaluate(() => window.__GAME_TEST_HOOKS__.app.engine.settings.textDensity);
+    assert.equal(density, "minimal", "Default textDensity must be minimal");
+    const beamBefore = await tpage.evaluate(() => {
+      const b = window.__GAME_TEST_HOOKS__.app.engine.snapshot().primitives.find((p) => p.kind === "beam");
+      return b?.spread ?? 0;
+    });
+    const beamBtn = tpage.locator('button[data-action="toggle_beam"]');
+    assert.equal(await beamBtn.isVisible(), true, "toggle_beam must be visible by default in Minimal mode");
+    await beamBtn.tap();
+    await tpage.evaluate(() => window.__GAME_TEST_HOOKS__.step(0.25, true));
+    const beamWide = await tpage.evaluate(() => {
+      const b = window.__GAME_TEST_HOOKS__.app.engine.snapshot().primitives.find((p) => p.kind === "beam");
+      return b?.spread ?? 0;
+    });
+    assert.ok(beamWide > 0.5 && beamWide > beamBefore, `Expected widened beam > 0.5, got ${beamWide} (was ${beamBefore})`);
+    await tpage.screenshot({ path: path.join(QA_DIR, "15-touch-lighthouse-minimal.png") });
+
+    // 14d. Touch-emulated landscape 780x390 check (ensure toggle_beam remains visible & unclipped)
+    await tpage.setViewportSize({ width: 780, height: 390 });
+    await tpage.evaluate(() => {
+      window.__GAME_TEST_HOOKS__.app.resize();
+      window.__GAME_TEST_HOOKS__.step(0.25, true);
+    });
+    assert.equal(await beamBtn.isVisible(), true, "toggle_beam must remain visible at 780x390 landscape");
+    await tpage.screenshot({ path: path.join(QA_DIR, "16-touch-landscape-lighthouse.png") });
+
+    await touchCtx.close();
+
     assert.deepEqual(consoleErrors, [], `Console errors detected: ${consoleErrors.join("; ")}`);
     assert.deepEqual(pageErrors, [], `Page errors detected: ${pageErrors.join("; ")}`);
     assert.deepEqual(externalRequests, [], `External network requests detected: ${externalRequests.join("; ")}`);
@@ -334,7 +456,8 @@ async function run() {
     console.log("[qa] Quiet Hours WebGL QA PASSED:");
     console.log("  - Ultra default WebGL renderer:", JSON.stringify(gpuAfter));
     console.log("  - 4 endings verified in-browser:", JSON.stringify(endingResults));
-    console.log("  - Screenshots saved to artifacts/qa/ (11) and artifacts/media/ (6)");
+    console.log("  - Touch-emulated QA (DPR 2, 390x780 & 780x390): Misheard Street, Wrong Lyric Weather, Lighthouse Minimal mode PASSED");
+    console.log("  - Screenshots saved to artifacts/qa/ (17) and artifacts/media/ (6)");
   } finally {
     await browser.close();
     await server.stop();

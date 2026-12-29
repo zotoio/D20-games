@@ -124,6 +124,7 @@ export class InkSceneRenderer {
   private celebrationPulse = 0;
   private ghostHintAlpha = 1.0;
   private lastSceneId = "";
+  private lastRenderedBox: { x: number; y: number; w: number; h: number } | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -188,6 +189,7 @@ export class InkSceneRenderer {
   resize(width: number, height: number, dpr: number): void {
     this.width = Math.max(1, width);
     this.height = Math.max(1, height);
+    this.lastRenderedBox = null;
     this.canvas.width = Math.max(1, Math.round(this.width * dpr));
     this.canvas.height = Math.max(1, Math.round(this.height * dpr));
     if (this.ctx) {
@@ -198,8 +200,9 @@ export class InkSceneRenderer {
   /** Converts a normalized scene coordinate [0..1] into the airy safe stage rectangle inside the full-bleed sketchbook. */
   getStageRect(): { x: number; y: number; w: number; h: number } {
     const padX = Math.max(16, Math.min(54, this.width * 0.045));
-    const topReserve = this.width < 680 ? 60 : 68;
-    const bottomReserve = this.width < 680 ? 152 : 138;
+    const shortLandscape = this.height < 460;
+    const topReserve = shortLandscape ? 48 : this.width < 680 ? 60 : 68;
+    const bottomReserve = shortLandscape ? 94 : this.width < 680 ? 152 : 138;
     const availW = Math.max(240, this.width - padX * 2);
     const availH = Math.max(220, this.height - topReserve - bottomReserve);
     const maxW = Math.min(availW, availH * 1.76);
@@ -211,7 +214,7 @@ export class InkSceneRenderer {
     const bounds = this.canvas.getBoundingClientRect();
     const localX = clientX - bounds.left;
     const localY = clientY - bounds.top;
-    const rect = this.getStageRect();
+    const rect = this.lastRenderedBox ?? this.getStageRect();
     return [
       clamp((localX - rect.x) / Math.max(1, rect.w), 0, 1),
       clamp((localY - rect.y) / Math.max(1, rect.h), 0, 1),
@@ -437,6 +440,7 @@ export class InkSceneRenderer {
       w: baseBox.w,
       h: baseBox.h,
     };
+    this.lastRenderedBox = box;
 
     const jitter = atm.inkJitter * (reducedMotion ? 0.1 : 1) * (1 + audio.mid * 0.18);
     const wobble = (seed: number) => Math.sin(seed * 19.3 + (reducedMotion ? 0 : Math.floor(time * 6) * 0.7)) * jitter;

@@ -124,10 +124,13 @@ export class QuietHoursEngine {
     this.bus.emit("change", undefined);
   }
 
-  setPointer(nx: number, ny: number, down: boolean, clicked = false): void {
+  setPointer(nx: number, ny: number, down: boolean, clicked = false, stageAspect?: number): void {
     this.queuedInput.pointerX = nx;
     this.queuedInput.pointerY = ny;
     this.queuedInput.pointerDown = down;
+    if (stageAspect && Number.isFinite(stageAspect) && stageAspect > 0) {
+      this.queuedInput.stageAspect = stageAspect;
+    }
     if (clicked) {
       this.queuedInput.clicked = true;
       this.queuedInput.clickX = nx;

@@ -327,9 +327,19 @@ export function createTideLedger(_rng: SeededRng, _state: NarrativeState): Scene
     id: "tide_ledger",
     step(dt: number, input: SceneInput, emitFoley: (cue: FoleyCue) => void) {
       if (input.clicked) {
-        const rowIdx = clamp(Math.floor((input.clickY - 0.18) / 0.19), 0, 2);
-        selected = rowIdx;
-        adjust(rowIdx, input.clickX < 0.5 ? -1 : 1, emitFoley);
+        // Exact nearest ledger row center matching emitted rows (y = 0.22 + i*0.17, h = 0.13 => centers 0.285, 0.455, 0.625)
+        let bestRow = 0;
+        let bestDist = Infinity;
+        for (let i = 0; i < 3; i++) {
+          const cy = 0.22 + i * 0.17 + 0.065;
+          const d = Math.abs(input.clickY - cy);
+          if (d < bestDist) {
+            bestDist = d;
+            bestRow = i;
+          }
+        }
+        selected = bestRow;
+        adjust(bestRow, input.clickX < 0.54 ? -1 : 1, emitFoley);
       }
       if (input.primaryPressed) adjust(selected, -1, emitFoley);
       if (input.secondaryPressed) selected = (selected + 1) % 3;
@@ -414,7 +424,11 @@ export function createTideLedger(_rng: SeededRng, _state: NarrativeState): Scene
         liveDialogue: SCENE_NARRATIVE.tide_ledger.dialogue,
         primitives,
         bloomFocus: [0.5, tideY],
-        targetHint: [0.32, 0.28 + selected * 0.17],
+        targetHint: (() => {
+          const debtIdx = rows.findIndex((r) => r.owed - r.drawn < 0);
+          const idx = debtIdx >= 0 ? debtIdx : selected;
+          return [0.36, 0.22 + idx * 0.17 + 0.065];
+        })(),
         interactionKind: "dial",
         rainOverride: balanced ? 0.05 : surgeLevel,
       };
@@ -540,7 +554,7 @@ export function createUnreliableLighthouse(_rng: SeededRng, _state: NarrativeSta
           { label: "Lens Strain", value: lampStrain, display: `${Math.round(lampStrain * 100)}%`, tone: lampStrain > 0.6 ? "warn" : "ink" },
         ],
         buttons: [
-          { id: "toggle_beam", label: wideMode ? "Mode: Wide Fragile Sweep (Space)" : "Mode: Narrow Steady Beam (Space)", active: wideMode },
+          { id: "toggle_beam", label: wideMode ? "Wide Fragile Sweep" : "Narrow Steady Beam", active: wideMode },
           { id: "guide_ferry", label: "Guide Mail Ferry Home", emphasis: "primary", active: ferryHome && !wideMode },
           { id: "light_all", label: "Hold Whole Harbour Real", emphasis: "warn", active: wideMode && allLit },
         ],

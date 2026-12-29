@@ -26,13 +26,22 @@ export function createSwitchboardCity(_rng: SeededRng, _state: NarrativeState): 
     id: "switchboard_city",
     step(_dt: number, input: SceneInput, emitFoley: (cue: FoleyCue) => void) {
       if (input.clicked) {
-        if (input.clickX < 0.56) {
-          const col = clamp(Math.floor((input.clickX - 0.09) / 0.11), 0, 3);
-          if (input.clickY < 0.48) {
-            selectedTop = col;
+        if (input.clickX < 0.54) {
+          // Exact nearest brass jack center (0.14 + i*0.10), top/bottom split at midpoint 0.49
+          let bestCol = 0;
+          let bestDist = Infinity;
+          for (let i = 0; i < 4; i++) {
+            const d = Math.abs(input.clickX - (0.14 + i * 0.1));
+            if (d < bestDist) {
+              bestDist = d;
+              bestCol = i;
+            }
+          }
+          if (input.clickY < 0.49) {
+            selectedTop = bestCol;
             emitFoley("brass");
           } else {
-            plug(selectedTop ?? col, col, emitFoley);
+            plug(selectedTop ?? bestCol, bestCol, emitFoley);
           }
         } else {
           // Clicking the window pane gently straightens the next mismatched cord
@@ -388,7 +397,7 @@ export function createInkGround(_rng: SeededRng, _state: NarrativeState): SceneS
           : `Tool: ${eraseMode ? "ERASE (opens brick walls)" : "CHARCOAL (draws solid floor)"} · ${drawnCount} cells sketched.`,
         meters: [{ label: "Charcoal Ground", value: Math.min(1, drawnCount / 12), display: `${drawnCount} tiles`, tone: "accent" }],
         buttons: [
-          { id: "toggle_erase", label: eraseMode ? "Mode: Erase Wall (Space)" : "Mode: Draw Floor (Space)", active: eraseMode },
+          { id: "toggle_erase", label: eraseMode ? "Mode: Erase Wall" : "Mode: Draw Floor", active: eraseMode },
           { id: "sketch_bridge", label: "Sketch Bridge to Study", emphasis: "primary", active: reachedStudy },
           { id: "erase_study_door", label: "Erase Study Doorway", active: erasedDoor },
         ],
@@ -503,7 +512,10 @@ export function createSymmetryThief(_rng: SeededRng, _state: NarrativeState): Sc
         liveDialogue: SCENE_NARRATIVE.symmetry_thief.dialogue,
         primitives,
         bloomFocus: [0.5, 0.5],
-        targetHint: [0.5, 0.5],
+        targetHint: (() => {
+          const nextUnlifted = items.find((i) => !i.stolen);
+          return nextUnlifted ? [nextUnlifted.x, 0.5] : [0.5, 0.5];
+        })(),
         interactionKind: "tap",
         mirrorSplit: 0.5,
         audioHints: {

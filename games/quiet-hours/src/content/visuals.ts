@@ -27,6 +27,10 @@ export interface ChapterVisualMeta {
   readonly doneShort: string; // 2-3 words max when chapter lantern lights
   readonly gesture: GestureHintKind;
   readonly npcKind: "tomas" | "hale" | "hector" | "nora" | "elinor" | "calum";
+  /** Scene action ids without a direct canvas pointer equivalent (always shown on touch in minimal mode). */
+  readonly minimalActions?: readonly string[];
+  /** Show the live featured dialogue line even in minimal mode (e.g. Nora's rewind memory). */
+  readonly showFeaturedDialogue?: boolean;
   readonly choices: Readonly<Record<string, ChoiceVisualMeta>>;
 }
 
@@ -48,6 +52,7 @@ export const CHAPTER_VISUALS = table<MechanicId, ChapterVisualMeta>({
     doneShort: "One coat again",
     gesture: "tap",
     npcKind: "tomas",
+    minimalActions: ["switch_half", "work_active", "cancel_clash"],
     choices: {
       reunite_shift: { shortLabel: "Merge halves", icon: "◉" },
       keep_split: { shortLabel: "Stay split", icon: "◐" },
@@ -158,6 +163,7 @@ export const CHAPTER_VISUALS = table<MechanicId, ChapterVisualMeta>({
     doneShort: "Study reached",
     gesture: "trace",
     npcKind: "elinor",
+    minimalActions: ["toggle_erase"],
     choices: {
       draw_to_study: { shortLabel: "Keep bridge", icon: "─" },
       erase_around_it: { shortLabel: "Erase door", icon: "◌" },
@@ -213,6 +219,7 @@ export const CHAPTER_VISUALS = table<MechanicId, ChapterVisualMeta>({
     doneShort: "Ferry docked",
     gesture: "drag",
     npcKind: "calum",
+    minimalActions: ["toggle_beam"],
     choices: {
       bring_one_home: { shortLabel: "Guide one", icon: "☼" },
       hold_whole_harbour: { shortLabel: "Widen lens", icon: "◌" },
@@ -224,6 +231,8 @@ export const CHAPTER_VISUALS = table<MechanicId, ChapterVisualMeta>({
     doneShort: "Table shared",
     gesture: "hold",
     npcKind: "nora",
+    showFeaturedDialogue: true,
+    minimalActions: ["answer_candid", "answer_guarded", "rewind_15m"],
     choices: {
       stay_in_present_talk: { shortLabel: "Stay here", icon: "☕" },
       leave_words_unfinished: { shortLabel: "Step away", icon: "↗" },
@@ -236,6 +245,7 @@ export const CHAPTER_VISUALS = table<MechanicId, ChapterVisualMeta>({
     doneShort: "Dawn ready",
     gesture: "tap",
     npcKind: "nora",
+    minimalActions: ["pick_stone", "pick_rain", "pick_seed", "launch_stable"],
     choices: {
       harvest_constellation: { shortLabel: "Greet dawn", icon: "☼" },
     },

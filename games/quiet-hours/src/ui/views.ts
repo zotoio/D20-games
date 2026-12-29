@@ -280,11 +280,10 @@ export class QuietHoursUi {
     );
 
     if (density === "minimal") {
-      // Keep Nora's live rewind reply visible in Borrowed Hours so players feel her memory immediately
-      const featuredLine =
-        id === "borrowed_hours"
-          ? snapshot.liveDialogue[snapshot.liveDialogue.length - 1]
-          : undefined;
+      // Content-driven featured live line (e.g. Nora's rewind reply in Borrowed Hours)
+      const featuredLine = vis.showFeaturedDialogue
+        ? snapshot.liveDialogue[snapshot.liveDialogue.length - 1]
+        : undefined;
       if (featuredLine) {
         textStack.push(
           el("p", { className: "whisper-dialogue" }, [
@@ -319,12 +318,13 @@ export class QuietHoursUi {
       textStack.push(this.renderMeterThreads(snapshot));
     }
 
-    // In minimal mode hide redundant helper buttons except Borrowed Hours dialogue beats
-    // and Gravity Garden item selectors so the scene feels tactile, clean, and direct!
+    // Content-driven minimal action visibility: keep every action without a direct
+    // canvas pointer equivalent reachable by touch alone in minimal mode (zero scene-ID checks).
+    const allowedMinimal = vis.minimalActions;
     const visibleButtons =
       density === "minimal"
-        ? id === "borrowed_hours" || id === "local_gravity_garden" || id === "split_shift" || id === "ink_ground"
-          ? snapshot.buttons
+        ? allowedMinimal && allowedMinimal.length > 0
+          ? snapshot.buttons.filter((b) => allowedMinimal.includes(b.id))
           : []
         : snapshot.buttons;
 
@@ -339,6 +339,7 @@ export class QuietHoursUi {
         .filter(Boolean)
         .join(" ");
       const btn = el("button", { className: cls, text: b.label, type: "button" });
+      btn.dataset.action = b.id;
       btn.addEventListener("click", () => {
         this.onUserGesture();
         this.engine.invokeSceneAction(b.id);

@@ -149,12 +149,12 @@ export class QuietHoursApp {
         };
       }
       this.renderer.recordDragTrail(nx, ny, true);
-      this.engine.setPointer(nx, ny, true, true);
+      this.engine.setPointer(nx, ny, true, true, this.renderer.getStageAspect());
     };
     this.handlePointerMoveBound = (ev) => {
       const [nx, ny] = this.renderer.updatePointerFromClient(ev.clientX, ev.clientY, true);
       this.recordPointerMotion(nx, ny);
-      this.engine.setPointer(nx, ny, this.pointerDown, false);
+      this.engine.setPointer(nx, ny, this.pointerDown, false, this.renderer.getStageAspect());
       if (this.engine.page === "play" && this.engine.modal === "none") {
         const snap = this.engine.snapshot();
         const kind = snap.interactionKind ?? "tap";

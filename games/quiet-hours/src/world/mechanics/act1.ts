@@ -28,9 +28,21 @@ export function createBookedFloor(_rng: SeededRng, _state: NarrativeState): Scen
     step(dt: number, input: SceneInput, emitFoley: (cue: FoleyCue) => void) {
       clock += dt;
       if (input.clicked) {
-        const gx = clamp(Math.floor((input.clickX - 0.12) / 0.19), 0, cols - 1);
-        const gy = clamp(Math.floor((input.clickY - 0.2) / 0.21), 0, rows - 1);
-        cursor = gy * cols + gx;
+        // Nearest booth rect center matching emitted primitives (x=0.14+c*0.18, w=0.16; y=0.22+r*0.2, h=0.17)
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const cx = 0.14 + c * 0.18 + 0.08;
+            const cy = 0.22 + r * 0.2 + 0.085;
+            const d = Math.hypot(input.clickX - cx, input.clickY - cy);
+            if (d < bestDist) {
+              bestDist = d;
+              bestIdx = r * cols + c;
+            }
+          }
+        }
+        cursor = bestIdx;
         toggle(cursor, emitFoley);
       }
       if (input.moveX !== 0 && Math.floor(clock * 8) !== Math.floor((clock - dt) * 8)) {
@@ -299,7 +311,7 @@ export function createSplitShift(_rng: SeededRng, _state: NarrativeState): Scene
         ],
         buttons: [
           { id: "switch_half", label: `Switch Half (Tab: ${activeHalf === "voice" ? "Voice" : "Hands"})` },
-          { id: "work_active", label: "Complete Active Room (Space)", emphasis: "primary" },
+          { id: "work_active", label: "Complete Active Room", emphasis: "primary" },
           { id: "cancel_clash", label: "Cancel 21:00 Clash & Reunite", active: reunited },
         ],
         liveDialogue: SCENE_NARRATIVE.split_shift.dialogue,
@@ -339,8 +351,22 @@ export function createDriftingStop(_rng: SeededRng, _state: NarrativeState): Sce
     step(dt: number, input: SceneInput, emitFoley: (cue: FoleyCue) => void) {
       clock += dt;
       if (input.clicked) {
-        if (input.clickX < 0.5) shiftBoard(5, emitFoley);
-        else shiftBoard(-5, emitFoley);
+        if (input.clickX >= 0.2 && input.clickX <= 0.38 && input.clickY >= 0.4 && input.clickY <= 0.7) {
+          // Clicking the kerb anchor snaps Stop 7 straight to true 22:10
+          boardMin = REAL_MIN;
+          touched = true;
+          emitFoley("bloom");
+        } else if (input.clickX >= 0.68 && input.clickX <= 0.9 && input.clickY >= 0.48 && input.clickY <= 0.72) {
+          // Clicking Mrs. Hale's hydrangeas pulls the board back early (-10m)
+          shiftBoard(-10, emitFoley);
+        } else if (Math.hypot(input.clickX - 0.5, input.clickY - 0.25) < 0.14) {
+          // Clicking the pocket watch dial steps forward cleanly (+10m toward 22:10)
+          shiftBoard(boardMin < REAL_MIN ? 10 : -10, emitFoley);
+        } else if (input.clickX < 0.5) {
+          shiftBoard(5, emitFoley);
+        } else {
+          shiftBoard(-5, emitFoley);
+        }
       }
       if (input.moveX !== 0 && Math.floor(clock * 5) !== Math.floor((clock - dt) * 5)) {
         shiftBoard(input.moveX > 0 ? 5 : -5, emitFoley);
@@ -462,8 +488,17 @@ export function createChoirOfMachines(rng: SeededRng, _state: NarrativeState): S
         const nearest = notes.find((n) => !n.hit && !n.missed && n.y > 0.55);
         triggerLane(nearest ? nearest.lane : 0, emitFoley);
       } else if (input.clicked) {
-        const lane = clamp(Math.floor((input.clickX - 0.12) / 0.19), 0, 3);
-        triggerLane(lane, emitFoley);
+        // Exact nearest lane center matching emitted note centers (0.215 + i * 0.18)
+        let bestLane = 0;
+        let bestDist = Infinity;
+        for (let i = 0; i < 4; i++) {
+          const d = Math.abs(input.clickX - (0.215 + i * 0.18));
+          if (d < bestDist) {
+            bestDist = d;
+            bestLane = i;
+          }
+        }
+        triggerLane(bestLane, emitFoley);
       }
     },
     invokeAction(actionId: string, emitFoley: (cue: FoleyCue) => void) {

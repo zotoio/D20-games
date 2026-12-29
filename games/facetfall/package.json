@@ -13,6 +13,7 @@
     "qa:matrix": "node scripts/qa-matrix.mjs",
     "film": "node scripts/film-intro.mjs",
     "film:play": "node scripts/film-play.mjs",
+    "film:gameplay": "node scripts/film-gameplay.mjs",
     "test:mobile": "node scripts/mobile-touch.mjs",
     "qa:states": "node scripts/capture-states.mjs"
   },

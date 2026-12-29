@@ -25,6 +25,7 @@ interface FaceVoice {
 export class FacetfallScore {
   private started = false;
   private muted = false;
+  private tap: MediaStreamAudioDestinationNode | null = null;
   private readonly master = new Tone.Gain(0.78).toDestination();
   private readonly music = new Tone.Gain(0.58).connect(this.master);
   private readonly sfx = new Tone.Gain(0.92).connect(this.master);
@@ -92,6 +93,14 @@ export class FacetfallScore {
 
   get unlocked(): boolean {
     return this.started;
+  }
+
+  captureStream(): MediaStream {
+    if (!this.tap) {
+      this.tap = Tone.getContext().createMediaStreamDestination();
+      this.master.connect(this.tap);
+    }
+    return this.tap.stream;
   }
 
   setMuted(muted: boolean): void {

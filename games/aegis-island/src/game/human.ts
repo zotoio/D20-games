@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { clamp, clamp01, damp, lerp } from "@demos/core";
-import { BipedGait } from "@demos/render";
+import { BipedGait, type SkinnedInstance } from "@demos/render";
 import { poseLeg, type Rig } from "../render/models/index.ts";
 import type { Stage } from "../render/stage.ts";
+import { RUN_CYCLE_M, WALK_CYCLE_M, smoothstep } from "./gait.ts";
 
 export interface HumanPose {
   x: number;
@@ -33,6 +34,8 @@ export class HumanView {
   private prevYaw: number | null = null;
   private flash = 0;
   private flinch = 0;
+  private gaitPhase = 0;
+  private readonly readyArms = new Map<string, THREE.Quaternion>();
   private readonly armed: boolean;
   private readonly stage: Stage;
   headYaw = 0;
@@ -42,6 +45,14 @@ export class HumanView {
     this.rig = rig;
     this.armed = armed;
     stage.scene.add(rig.root);
+    if (armed && rig.skinned) this.captureReadyArms(rig.skinned);
+  }
+
+  private captureReadyArms(active: SkinnedInstance): void {
+    for (const name of ["UpperArm.L", "UpperArm.R", "ForeArm.L", "ForeArm.R", "Hand.L", "Hand.R"]) {
+      const bone = active.bones.get(name);
+      if (bone) this.readyArms.set(name, bone.quaternion.clone());
+    }
   }
 
   hit(): void {
@@ -92,39 +103,45 @@ export class HumanView {
       flinch: this.flinch,
     });
 
-    // When using a Blender-rigged SkinnedMesh GLB, drive smooth AnimationMixer crossfades
+    // When using a Blender-rigged SkinnedMesh GLB, drive speed-matched locomotion
     // + non-accumulating quaternion head look-at (applied after mixer overwrites the bone track).
     if (this.rig.skinned) {
       const speed = Math.hypot(p.vx, p.vz);
-      const clip = p.seated
-        ? "Seat"
-        : speed > 4.2
-          ? "Run"
-          : speed > 0.35
-            ? "Walk"
-            : p.talking
-              ? "Talk"
-              : this.armed && !p.idle
-                ? "Aim"
-                : "Idle";
-      const rate = clip === "Run" ? clamp(speed / 5.2, 0.78, 1.38) : clip === "Walk" ? clamp(speed / 2.2, 0.65, 1.45) : 1;
-      const active = this.rig.skinnedLod1?.root.visible ? this.rig.skinnedLod1 : this.rig.skinned;
-      active.play(clip, 0.22, rate);
-      active.update(dt);
-      const headBone = active.bones.get("Head");
-      if (headBone) {
-        const targetHeadYaw = clamp(this.headYaw + g.idleLookYaw, -0.75, 0.75) * 0.65;
-        const targetHeadPitch = clamp(p.pitch * 0.32 + g.idleLookPitch, -0.35, 0.35);
-        _headLookEuler.set(targetHeadPitch, targetHeadYaw, 0, "YXZ");
-        _headLookQuat.setFromEuler(_headLookEuler);
-        // Apply as a bounded delta on top of the freshly keyframed pose (never accumulates).
-        headBone.quaternion.multiply(_headLookQuat);
+      const moving = !(p.seated || p.air || speed <= 0.35);
+      const runW = moving ? smoothstep(2.9, 4.3, speed) : 0;
+      const walkW = moving ? (1 - runW) * clamp01((speed - 0.25) / 0.45) : 0;
+      const idleW = Math.max(0, 1 - walkW - runW);
+      if (moving) {
+        const cycleM = lerp(WALK_CYCLE_M, RUN_CYCLE_M, runW);
+        this.gaitPhase = (this.gaitPhase + (speed * dt) / Math.max(0.45, cycleM)) % 1;
       }
-      const chestBone = active.bones.get("Chest");
-      if (chestBone && this.flinch > 0.01) {
-        _chestFlinchQuat.setFromAxisAngle(_xAxis, -this.flinch * 0.22);
-        chestBone.quaternion.multiply(_chestFlinchQuat);
-      }
+      const poseOne = (active: SkinnedInstance): void => {
+        if (!moving) {
+          const clip = p.seated ? "Seat" : p.talking ? "Talk" : this.armed && !p.idle ? "Aim" : "Idle";
+          active.play(clip, 0.18, 1);
+          active.update(dt);
+        } else {
+          active.locomote({ idle: idleW, walk: walkW, run: runW }, this.gaitPhase);
+          active.update(dt);
+          if (this.armed) this.holdWeaponArms(active, speed);
+          this.leanIntoMotion(active, g, fwd);
+        }
+        const headBone = active.bones.get("Head");
+        if (headBone) {
+          const targetHeadYaw = clamp(this.headYaw + g.idleLookYaw, -0.75, 0.75) * 0.65;
+          const targetHeadPitch = clamp(p.pitch * 0.32 + g.idleLookPitch, -0.35, 0.35);
+          _headLookEuler.set(targetHeadPitch, targetHeadYaw, 0, "YXZ");
+          _headLookQuat.setFromEuler(_headLookEuler);
+          headBone.quaternion.multiply(_headLookQuat);
+        }
+        const chestBone = active.bones.get("Chest");
+        if (chestBone && this.flinch > 0.01) {
+          _chestFlinchQuat.setFromAxisAngle(_xAxis, -this.flinch * 0.22);
+          chestBone.quaternion.multiply(_chestFlinchQuat);
+        }
+      };
+      poseOne(this.rig.skinned);
+      if (this.rig.skinnedLod1) poseOne(this.rig.skinnedLod1);
       return;
     }
 
@@ -186,7 +203,39 @@ export class HumanView {
 
   dispose(): void {
     this.rig.skinned?.dispose();
+    this.rig.skinnedLod1?.dispose();
     this.rig.root.removeFromParent();
+  }
+
+  /** Armed runners keep a ready carry; the gun is parented to the root, so swinging arms miss it. */
+  private holdWeaponArms(active: SkinnedInstance, speed: number): void {
+    if (this.readyArms.size === 0) this.captureReadyArms(active);
+    const bob = Math.sin(this.gaitPhase * Math.PI * 2) * 0.04 * clamp01(speed / 6);
+    for (const [name, quat] of this.readyArms) {
+      const bone = active.bones.get(name);
+      if (!bone) continue;
+      bone.quaternion.slerp(quat, 0.82);
+    }
+    const chest = active.bones.get("Chest");
+    if (chest) {
+      _chestFlinchQuat.setFromAxisAngle(_xAxis, bob);
+      chest.quaternion.multiply(_chestFlinchQuat);
+    }
+  }
+
+  private leanIntoMotion(active: SkinnedInstance, g: { torsoPitch: number; torsoRoll: number }, fwd: number): void {
+    const hips = active.bones.get("Hips");
+    const chest = active.bones.get("Chest");
+    const lean = clamp(fwd * 0.012, -0.04, 0.08);
+    if (hips) {
+      _chestFlinchQuat.setFromAxisAngle(_xAxis, lean * 0.45);
+      hips.quaternion.multiply(_chestFlinchQuat);
+    }
+    if (chest) {
+      _headLookEuler.set(g.torsoPitch * 0.35 + lean, 0, g.torsoRoll * 0.55, "YXZ");
+      _headLookQuat.setFromEuler(_headLookEuler);
+      chest.quaternion.multiply(_headLookQuat);
+    }
   }
 }
 

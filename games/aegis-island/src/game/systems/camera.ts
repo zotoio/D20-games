@@ -1,6 +1,7 @@
 import { clamp, clamp01, damp, lerp } from "@demos/core";
 import * as THREE from "three";
 import type { Game } from "../game.ts";
+import { motionGain } from "../settings.ts";
 import { type Frame, System } from "../system.ts";
 import type { Vehicle } from "../vehicles/vehicle.ts";
 
@@ -113,10 +114,12 @@ export class Camera extends System {
       return { fov: settings.fov, roll: 0.7 * k * k };
     }
     const phase = p.stride * Math.PI;
-    const bob = p.grounded ? clamp01(p.speed / 8) * (1 - weapons.aim * 0.8) * settings.headBob : 0;
-    at.y += p.eye + p.stepOffset - p.land * 0.16 - Math.abs(Math.sin(phase)) * 0.045 * bob;
-    at.x += Math.cos(yaw) * Math.cos(phase) * 0.025 * bob;
-    at.z -= Math.sin(yaw) * Math.cos(phase) * 0.025 * bob;
-    return { fov: (settings.fov + (p.sprinting ? 5 * settings.fovKick : 0)) / weapons.zoom, roll: Math.cos(phase) * 0.0035 * bob };
+    const bob = p.grounded ? clamp01(p.speed / 8) * (1 - weapons.aim * 0.8) * motionGain(settings.headBob) : 0;
+    // Lowest at foot plant (integer stride), matching a real gait instead of peaking there.
+    const plant = 0.5 + 0.5 * Math.cos(phase * 2);
+    at.y += p.eye + p.stepOffset - p.land * 0.16 - plant * 0.022 * bob;
+    at.x += Math.cos(yaw) * Math.sin(phase) * 0.012 * bob;
+    at.z -= Math.sin(yaw) * Math.sin(phase) * 0.012 * bob;
+    return { fov: (settings.fov + (p.sprinting ? 5 * settings.fovKick : 0)) / weapons.zoom, roll: Math.sin(phase) * 0.0024 * bob };
   }
 }

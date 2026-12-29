@@ -25,11 +25,17 @@ export interface AdaptiveView {
   lodBias: number;
 }
 
+/** `quality` drops visuals to chase the target. `pace` locks a lower frame rate first. */
+export type FpsPolicy = "quality" | "pace";
+
 export interface AdaptiveGovernorOptions {
   preset: QualityPresetId;
   override?: QualityOverride;
   basePixelRatio: number;
   targetFps?: number;
+  fpsPolicy?: FpsPolicy;
+  /** Lowest paced frame rate before quality may drop. Defaults to 30. */
+  floorFps?: number;
   /** Seconds of p90 below target before a drop. Defaults to 2. */
   dropHoldSec?: number;
   /** Seconds of p90 well above target before a raise. Defaults to 8. */
@@ -65,7 +71,11 @@ const STEP_COUNT = ADAPTIVE_STEPS.length;
 export class AdaptiveGovernor {
   readonly preset: QualityPresetId;
   readonly governorEnabled: boolean;
-  private readonly targetMs: number;
+  readonly fpsPolicy: FpsPolicy;
+  private targetFpsValue: number;
+  private readonly preferredFps: number;
+  private readonly floorFps: number;
+  private targetMs: number;
   private readonly dropHoldSec: number;
   private readonly raiseHoldSec: number;
   private readonly cooldownSec: number;
@@ -86,8 +96,12 @@ export class AdaptiveGovernor {
   constructor(options: AdaptiveGovernorOptions) {
     this.preset = options.preset;
     this.governorEnabled = (options.override ?? "auto") === "auto";
+    this.fpsPolicy = options.fpsPolicy ?? "quality";
     this.basePixelRatio = options.basePixelRatio > 0 ? options.basePixelRatio : 1;
-    this.targetMs = 1000 / (options.targetFps ?? DEFAULT_BUDGETS[options.preset].targetFps);
+    this.preferredFps = options.targetFps ?? DEFAULT_BUDGETS[options.preset].targetFps;
+    this.floorFps = Math.min(this.preferredFps, options.floorFps ?? DEFAULT_BUDGETS[options.preset].floorFps);
+    this.targetFpsValue = this.preferredFps;
+    this.targetMs = 1000 / this.targetFpsValue;
     this.dropHoldSec = options.dropHoldSec ?? 2;
     this.raiseHoldSec = options.raiseHoldSec ?? 8;
     this.cooldownSec = options.cooldownSec ?? 1.5;
@@ -100,6 +114,10 @@ export class AdaptiveGovernor {
 
   get currentStep(): number {
     return this.stepIndex;
+  }
+
+  get targetFps(): number {
+    return this.targetFpsValue;
   }
 
   get currentView(): AdaptiveView {
@@ -156,7 +174,11 @@ export class AdaptiveGovernor {
     if (p90 > this.targetMs * 1.08) {
       this.dropHold += dtSec;
       this.raiseHold = 0;
-      if (this.dropHold >= this.dropHoldSec && this.stepIndex < STEP_COUNT) {
+      if (this.dropHold >= this.dropHoldSec && this.fpsPolicy === "pace" && this.targetFpsValue > this.floorFps) {
+        this.lockFps(this.targetFpsValue > 40 ? 40 : this.floorFps);
+        direction = "down";
+        changed = true;
+      } else if (this.dropHold >= this.dropHoldSec && this.stepIndex < STEP_COUNT) {
         this.stepIndex += 1;
         this.targetView = viewForStep(this.preset, this.stepIndex, this.basePixelRatio);
         this.dropHold = 0;
@@ -170,7 +192,17 @@ export class AdaptiveGovernor {
     } else if (p90 < this.targetMs * 0.92) {
       this.raiseHold += dtSec;
       this.dropHold = 0;
-      if (this.raiseHold >= this.raiseHoldSec && this.stepIndex > 0) {
+      const higher = this.targetFpsValue < 40 && this.preferredFps >= 40 ? 40 : this.preferredFps;
+      if (
+        this.fpsPolicy === "pace" &&
+        this.targetFpsValue < this.preferredFps &&
+        this.raiseHold >= this.raiseHoldSec &&
+        p90 < (1000 / higher) * 0.92
+      ) {
+        this.lockFps(higher);
+        direction = "up";
+        changed = true;
+      } else if (this.raiseHold >= this.raiseHoldSec && this.stepIndex > 0 && this.targetFpsValue >= this.preferredFps) {
         this.stepIndex -= 1;
         this.targetView = viewForStep(this.preset, this.stepIndex, this.basePixelRatio);
         this.raiseHold = 0;
@@ -186,6 +218,17 @@ export class AdaptiveGovernor {
       this.raiseHold = Math.max(0, this.raiseHold - dtSec * 0.25);
     }
     return this.snapshot(changed, direction, p90);
+  }
+
+  private lockFps(fps: number): void {
+    this.targetFpsValue = fps;
+    this.targetMs = 1000 / fps;
+    this.dropHold = 0;
+    this.raiseHold = 0;
+    this.cooldown = this.cooldownSec;
+    this.samples.length = 0;
+    this.sampleAge = 0;
+    this.freshWindow = this.windowSec;
   }
 
   private ramp(dtSec: number): void {
@@ -204,8 +247,10 @@ export class AdaptiveGovernor {
 
   private snapshot(changed: boolean, direction: AdaptiveFrame["direction"], p90Ms = percentile(this.samples, 0.9)): AdaptiveFrame {
     const settled = this.dropHold === 0 && this.raiseHold === 0 && nearly(this.view, this.targetView);
+    const pacedOut = this.fpsPolicy !== "pace" || this.targetFpsValue <= this.floorFps;
     const exhausted =
       this.governorEnabled &&
+      pacedOut &&
       this.stepIndex >= STEP_COUNT &&
       p90Ms > this.targetMs * 1.08 &&
       this.dropHold >= this.dropHoldSec;

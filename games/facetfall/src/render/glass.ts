@@ -2,10 +2,10 @@ import type { QualityBudget } from "@demos/quality";
 import * as THREE from "three";
 
 export function richGlass(budget: QualityBudget): boolean {
-  return budget.id === "ultra" || budget.id === "high" || budget.id === "medium";
+  return budget.id !== "low";
 }
 
-/** Cheap fresnel glass for mobile and low tiers. */
+/** Cheap fresnel glass for the last-resort low tier. */
 export function fakeGlassMaterial(tint = "#cfefff", opacity = 0.14): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     transparent: true,

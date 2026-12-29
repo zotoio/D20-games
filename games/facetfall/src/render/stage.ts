@@ -88,7 +88,7 @@ export class FacetfallStage {
     const hemi = new THREE.HemisphereLight("#cfe6ff", "#1a120c", 0.55);
     this.key = new THREE.DirectionalLight("#fff1d2", 1.85);
     this.key.position.set(2.4, 3.6, 3.2);
-    this.key.castShadow = budget.id === "ultra" || budget.id === "high";
+    this.key.castShadow = budget.id !== "low";
     this.key.shadow.mapSize.set(budget.shadowMapSize, budget.shadowMapSize);
     this.key.shadow.camera.near = 0.5;
     this.key.shadow.camera.far = 12;
@@ -293,7 +293,7 @@ export class FacetfallStage {
     this.envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environment = this.envMap;
     pmrem.dispose();
-    renderer.shadowMap.enabled = this.budget.id === "ultra" || this.budget.id === "high";
+    renderer.shadowMap.enabled = this.budget.id !== "low";
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = this.budget.id === "ultra" ? 0.94 : 1;
@@ -310,7 +310,7 @@ export class FacetfallStage {
     this.camera.far = 40 * budget.farScale * view.farScale;
     this.camera.updateProjectionMatrix();
     if (this.scene.fog instanceof THREE.FogExp2) this.scene.fog.density = 0.022 * budget.fogDensityScale * view.fogScale;
-    this.key.castShadow = budget.id === "ultra" || budget.id === "high";
+    this.key.castShadow = budget.id !== "low";
     renderer.shadowMap.enabled = this.key.castShadow;
     if (changed) this.post.configure(renderer, this.scene, this.camera, budget, this.width, this.height);
     this.post.resize(this.width, this.height, floored);

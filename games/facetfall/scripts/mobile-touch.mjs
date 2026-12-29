@@ -77,6 +77,16 @@ async function runProfile(profile) {
   if (play.override === "auto" && play.quality !== "mobile") {
     throw new Error(`${profile.name}: expected mobile quality, got ${play.quality}`);
   }
+  const paced = await page.waitForFunction(() => {
+    const diag = window.__GAME_TEST_HOOKS__.getDiagnostics();
+    if (diag.targetFps !== 30 && diag.targetFps !== 40) return false;
+    const budgetMs = 1000 / diag.targetFps;
+    if (diag.frameP90Ms < budgetMs * 0.9 || diag.frameP90Ms > budgetMs * 1.1) return false;
+    return diag;
+  }, null, { timeout: 14000 }).then((handle) => handle.jsonValue());
+  if (paced.quality !== play.quality || paced.stepIndex !== 0) {
+    throw new Error(`${profile.name}: quality dropped from ${play.quality} to ${paced.quality} step ${paced.stepIndex}`);
+  }
 
   const well = await page.evaluate(() => window.__GAME_TEST_HOOKS__.wellRect());
   const cx = well.x + well.w * 0.5;

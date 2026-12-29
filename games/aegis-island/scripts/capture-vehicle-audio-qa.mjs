@@ -274,15 +274,15 @@ async function main() {
               // Idle → on-load accel → coast/burble → boost → rock skim → cave cruise → soft stop.
               if (t < 2.2) { speed = 1.5; throttle = 0.12; surface = "grass"; }
               else if (t < 7.0) { const k = (t - 2.2) / 4.8; speed = 3 + k * 24; throttle = 0.9; surface = "water"; }
-              else if (t < 9.4) { speed = 26; throttle = 0.05; surface = "water"; } // off-load burble
-              else if (t < 13.5) { boost = t >= 9.8 && t <= 12.6; speed = boost ? 42 : 28; throttle = boost ? 1.0 : 0.8; surface = "water"; }
+              else if (t < 10.2) { speed = 26; throttle = 0.04; surface = "water"; } // off-load burble, steady RPM
+              else if (t < 13.5) { boost = t >= 10.4 && t <= 12.8; speed = boost ? 42 : 28; throttle = boost ? 1.0 : 0.82; surface = "water"; }
               else if (t < 16.5) { speed = 22 * (1 - (t - 13.5) / 5); throttle = 0.18; surface = "rock"; }
               else if (t < 20.5) { speed = 15; throttle = 0.55; surface = "water"; cave = true; }
               else { speed = Math.max(0.5, 15 - (t - 20.5) * 3.4); throttle = 0.08; surface = "water"; cave = false; }
               return {
                 input: { id: "qa-skiff", kind: "skiff", speed, forwardSpeed: speed, throttle, brake: 0, boost, slipRatio: 0.14, surface, airborne: false, mine: true, distance: 0, relativeSpeed: 0, pan: 0 },
                 cave,
-                crash: once("s-med", t >= 14.1) ? 0.58 : 0,
+                crash: once("s-med", t >= 14.1) ? 0.34 : 0,
                 manualBlowoff: 0,
               };
             }

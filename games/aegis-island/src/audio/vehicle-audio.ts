@@ -599,17 +599,17 @@ class SampleVehicleVoice {
         // Adjacent bands are different recordings, so they crossfade with equal power
         // across the whole span. A shared-source guard drops the quieter twin.
         const targetRpm = this.profile.idleRpm + m.rpm * (this.profile.redlineRpm - this.profile.idleRpm);
-        // Longer RPM follow lengthens the equal-power band crossfade through the idle-to-accel handoff.
-        this.skiffRpm = followSkiffEnvelope(this.skiffRpm, targetRpm, dt, 0.42);
+        // Longer RPM follow lengthens the equal-power band crossfade, including the boost RPM rise.
+        this.skiffRpm = followSkiffEnvelope(this.skiffRpm, targetRpm, dt, 0.55);
         const actualRpm = this.skiffRpm;
         const load = clamp01(m.load);
         const loadX = clamp01((load - 0.08) / 0.84);
         const onMix = Math.sin(loadX * Math.PI * 0.5);
         const offMix = Math.cos(loadX * Math.PI * 0.5);
         const boostTarget = v.boost ? 1 : 0;
-        // Boost level ramps over about 700 ms. The low-mid swell leads by a shorter time constant.
-        this.skiffBoostEnv = followSkiffEnvelope(this.skiffBoostEnv, boostTarget, dt, boostTarget > this.skiffBoostEnv ? 0.7 : 0.65);
-        this.skiffBoostSwell = followSkiffEnvelope(this.skiffBoostSwell, boostTarget, dt, boostTarget > this.skiffBoostSwell ? 0.48 : 0.55);
+        // Boost level ramps over about 800 ms. The low-mid swell leads, and its hull wash rises with the square so the first window stays a slight pre-swell.
+        this.skiffBoostEnv = followSkiffEnvelope(this.skiffBoostEnv, boostTarget, dt, boostTarget > this.skiffBoostEnv ? 0.8 : 0.7);
+        this.skiffBoostSwell = followSkiffEnvelope(this.skiffBoostSwell, boostTarget, dt, boostTarget > this.skiffBoostSwell ? 0.62 : 0.6);
         const boostAmt = this.skiffBoostEnv;
         const swellAmt = this.skiffBoostSwell;
         const waterTarget = v.surface === "water" ? 1 : 0;
@@ -635,9 +635,9 @@ class SampleVehicleVoice {
         }
         // Burble shares the idle recording. Keep it off while that band is the primary layer.
         const burbleGain = coast && weights[0]! < 0.35 ? 0.22 * offMix : 0;
-        const washGain = Math.max(waterAmt, swellAmt) * (0.08 + 0.1 * load + 0.42 * swellAmt);
-        const boostGain = boostAmt * 0.62;
-        const whooshGain = boostAmt * 0.28;
+        const washGain = Math.max(waterAmt, swellAmt) * (0.08 + 0.1 * load + 0.42 * swellAmt * swellAmt);
+        const boostGain = boostAmt * boostAmt * 0.62;
+        const whooshGain = boostAmt * boostAmt * 0.28;
         layerGains.push(burbleGain, washGain, boostGain, whooshGain);
         layerSources.push(SKIFF_BURBLE_SOURCE_ID, SKIFF_HULL_SOURCE_ID, SKIFF_BOOST_SOURCE_ID, SKIFF_WHOOSH_SOURCE_ID);
         suppressSkiffSharedSources(layerGains, layerSources);

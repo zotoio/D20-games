@@ -107,19 +107,19 @@ describe("aegis vehicle audio", () => {
     let boost = 0;
     let water = 0;
     const dt = 1 / 60;
-    boost = followSkiffEnvelope(boost, 1, dt, 0.7);
+    boost = followSkiffEnvelope(boost, 1, dt, 0.8);
     water = followSkiffEnvelope(water, 1, dt, 0.85);
     expect(boost).toBeLessThan(0.03);
     expect(water).toBeLessThan(0.03);
     let swell = 0;
-    for (let i = 0; i < 42; i++) {
-      boost = followSkiffEnvelope(boost, 1, dt, 0.7);
-      swell = followSkiffEnvelope(swell, 1, dt, 0.48);
+    for (let i = 0; i < 48; i++) {
+      boost = followSkiffEnvelope(boost, 1, dt, 0.8);
+      swell = followSkiffEnvelope(swell, 1, dt, 0.62);
     }
     expect(boost).toBeGreaterThan(0.55);
     expect(boost).toBeLessThan(0.72);
     expect(swell).toBeGreaterThan(boost);
-    for (let i = 0; i < 20; i++) boost = followSkiffEnvelope(boost, 0, dt, 0.65);
+    for (let i = 0; i < 20; i++) boost = followSkiffEnvelope(boost, 0, dt, 0.7);
     expect(boost).toBeGreaterThan(0.25);
   });
 

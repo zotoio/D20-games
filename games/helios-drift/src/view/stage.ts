@@ -12,12 +12,18 @@ const sun = new THREE.Vector3();
 const c1 = new THREE.Color();
 const c2 = new THREE.Color();
 const v = new THREE.Vector3();
+const invCamQ = new THREE.Quaternion();
 
 /** The renderer, the camera and the lights. Everything else hangs its meshes on `scene`. */
 export class Stage {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(72, 16 / 9, 0.05, 2e6);
+  readonly vmScene = new THREE.Scene();
+  readonly vmCamera = new THREE.PerspectiveCamera(62, 16 / 9, 0.02, 10);
+  private readonly vmSun = new THREE.DirectionalLight(0xffffff, 2.2);
+  private readonly vmSky = new THREE.HemisphereLight(0xaac8e8, 0x2a2f3a, 0.85);
+  private readonly vmRim = new THREE.DirectionalLight(0x7ad4ff, 0.75);
   readonly lib: Library;
   readonly surroundings: Surroundings;
   readonly sun = new THREE.DirectionalLight(0xffffff, 0);
@@ -61,6 +67,9 @@ export class Stage {
       this.sparks.push({ light, power: 0, fade: 1 });
     }
     this.clear();
+    this.vmSun.position.set(1.8, 2.2, 1.4);
+    this.vmRim.position.set(-2.0, 1.2, -1.6);
+    this.vmScene.add(this.vmSun, this.vmSky, this.vmRim);
     this.post = this.makePost();
     this.shadows();
   }
@@ -72,7 +81,7 @@ export class Stage {
   }
 
   private makePost(): Post {
-    return new Post(this.renderer, this.scene, this.camera, QUALITY[this.quality].samples);
+    return new Post(this.renderer, this.scene, this.camera, QUALITY[this.quality].samples, this.vmScene, this.vmCamera);
   }
 
   private shadows(): void {
@@ -110,6 +119,9 @@ export class Stage {
     this.post.setSize(w, h, r);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.vmCamera.aspect = w / h;
+    this.vmCamera.fov = w / Math.max(1, h) < 0.85 ? 74 : w / Math.max(1, h) < 1.2 ? 68 : 62;
+    this.vmCamera.updateProjectionMatrix();
   }
 
   /** Pixels a metre covers one metre away. */
@@ -198,6 +210,16 @@ export class Stage {
     const want = inside ? 1.06 : planet ? lerp(1.88, 0.98, clamp01(this.day * 1.2) * (0.6 + 0.4 * c1.g)) : 1.06;
     this.exposure = damp(this.exposure, want, 1.6, dt);
     this.renderer.toneMappingExposure = this.exposure;
+
+    // Sync viewmodel lighting direction & color to world sun/sky so the EVA suit & tools stay grounded in-place
+    this.vmSun.color.copy(this.sun.color);
+    this.vmSun.intensity = Math.max(1.2, Math.min(3.2, this.sun.intensity * 0.82));
+    const camInvQ = v.copy(sun).applyQuaternion(invCamQ.copy(this.camera.quaternion).invert());
+    this.vmSun.position.set(camInvQ.x * 2.5 + 0.6, Math.max(0.6, camInvQ.y * 2.5 + 0.8), camInvQ.z * 2.5 + 0.5);
+    this.vmSky.color.copy(this.sky.color);
+    this.vmSky.groundColor.copy(this.sky.groundColor);
+    this.vmSky.intensity = Math.max(0.65, this.sky.intensity * 1.15);
+    this.vmScene.environment = this.scene.environment;
 
     this.envAge += dt;
     const w = this.envWas;

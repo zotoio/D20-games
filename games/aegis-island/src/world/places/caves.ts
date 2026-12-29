@@ -85,14 +85,17 @@ export function caves({ world, rng, ground, crate, canister, garrison, terminal,
     const a = world.caveNodes[e.a]!;
     const b = world.caveNodes[e.b]!;
     const len = Math.hypot(b.x - a.x, b.z - a.z);
-    for (let s = 12; s < len; s += 15) {
-      const side = rng.chance(0.5) ? 1 : -1;
-      const x = a.x + ((b.x - a.x) * s) / len + ((-(b.z - a.z)) / len) * side * (e.r - 0.5);
-      const z = a.z + ((b.z - a.z) * s) / len + ((b.x - a.x) / len) * side * (e.r - 0.5);
-      caveSample(world, x, z, cs);
-      if (cs.sd > -0.2 || cs.sd < -1.4) continue;
-      world.crystals.push({ x, y: cs.floor, z, s: rng.range(0.35, 0.8), rot: rng.range(0, 6), kind: 0 });
-      world.lights.push({ x: x * 0.9 + (a.x + ((b.x - a.x) * s) / len) * 0.1, y: cs.floor + 1.6, z: z * 0.9 + (a.z + ((b.z - a.z) * s) / len) * 0.1, color: 0x37d6c4, intensity: 38, range: 18 });
+    for (let s = 8; s < len; s += 8) {
+      for (const side of [-1, 1]) {
+        const x = a.x + ((b.x - a.x) * s) / len + ((-(b.z - a.z)) / len) * side * (e.r - 0.55);
+        const z = a.z + ((b.z - a.z) * s) / len + ((b.x - a.x) / len) * side * (e.r - 0.55);
+        caveSample(world, x, z, cs);
+        if (cs.sd > -0.2 || cs.sd < -1.5) continue;
+        world.crystals.push({ x, y: cs.floor, z, s: rng.range(0.45, 0.95), rot: rng.range(0, 6), kind: rng.chance(0.68) ? 0 : 1 });
+        if ((Math.round(s) + side) % 2 === 0) {
+          world.lights.push({ x: x * 0.9 + (a.x + ((b.x - a.x) * s) / len) * 0.1, y: cs.floor + 1.8, z: z * 0.9 + (a.z + ((b.z - a.z) * s) / len) * 0.1, color: rng.chance(0.35) ? 0x9a7bff : 0x37d6c4, intensity: 46, range: 20 });
+        }
+      }
     }
   }
   crate(cache!.x + 6, cache!.z, 3, cache!.floor);

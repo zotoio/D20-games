@@ -7,3 +7,5 @@ export * from "./harmony.ts";
 export * from "./looper.ts";
 export * from "./seed.ts";
 export * from "./session.ts";
+export * from "./vehicle.ts";
+export * from "./waveguide-engine.ts";

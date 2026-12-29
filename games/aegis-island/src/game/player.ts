@@ -2,7 +2,7 @@ import { clamp, clamp01, damp, lerp } from "@demos/core";
 import type { Settings } from "../content/settings/index.ts";
 import type { DamageKind } from "../content/weapons.ts";
 import type { CollisionWorld } from "../world/collision.ts";
-import { terrainNormal } from "../world/sample.ts";
+import { stepCapsuleHorizontalAndGround } from "../world/physics.ts";
 import { CELL, GRID, HALF, LAVA_LEVEL, SEA_LEVEL, type World } from "../world/types.ts";
 import type { P3, Target } from "./combat.ts";
 
@@ -176,44 +176,52 @@ export class Player implements Target {
 
     const ox = this.x;
     const oz = this.z;
-    this.x = clamp(this.x + this.vx * dt, -HALF + 20, HALF - 20);
-    this.z = clamp(this.z + this.vz * dt, -HALF + 20, HALF - 20);
-    if (this.col.resolve(this, RADIUS, this.h) > 0) {
-      const k = 1 / dt;
-      this.vx = lerp(this.vx, (this.x - ox) * k, 0.6);
-      this.vz = lerp(this.vz, (this.z - oz) * k, 0.6);
-    }
+    const groundUnder = this.col.groundAt(ox, oz, this.y, 0.55);
+    const res = stepCapsuleHorizontalAndGround(
+      this.col,
+      ox,
+      this.y,
+      oz,
+      this.vx,
+      this.vy,
+      this.vz,
+      this.grounded,
+      this.swimming,
+      dt,
+      {
+        radius: RADIUS,
+        height: this.h,
+        maxStepHeight: 0.55,
+        maxSlopeCos: 0.669, // cos(48 degrees)
+        groundSnap: 0.42,
+        onStructure: this.onStructure(groundUnder),
+      },
+    );
+    this.x = clamp(res.x, -HALF + 20, HALF - 20);
+    this.z = clamp(res.z, -HALF + 20, HALF - 20);
+    this.vx = res.vx;
+    this.vz = res.vz;
 
-    let g = this.col.groundAt(this.x, this.z, this.y, 0.55);
-    // Faces steeper than about 52 degrees push you back down instead of letting you climb.
-    if (g > this.y + 0.02 && !this.onStructure(g)) {
-      const n = terrainNormal(this.world.height, this.x, this.z);
-      const climbs = (this.x - ox) * n.x + (this.z - oz) * n.z < 0;
-      if (n.y < 0.61 && climbs && !this.col.inCave(this.x, this.y + 0.5, this.z)) {
-        this.x = ox + n.x * 0.02;
-        this.z = oz + n.z * 0.02;
-        g = this.col.groundAt(this.x, this.z, this.y, 0.55);
-      }
-    }
-    this.y += this.vy * dt;
-    if (!this.grounded) this.fallTop = Math.max(this.fallTop, this.y);
-    const snap = this.grounded && this.vy <= 0 && !this.swimming ? 0.42 : 0;
-    if (this.y <= g + snap) {
+    if (!this.grounded) this.fallTop = Math.max(this.fallTop, res.y);
+    if (res.grounded) {
       if (!this.grounded && !this.swimming) {
-        const drop = this.fallTop - g;
-        const v = -this.vy;
-        this.land = Math.min(1, v / 14);
-        this.onEvent("land", clamp01(v / 14));
-        if (drop > 11 && v > 15) this.damage((v - 15) * 7, null, "fall", null);
+        const drop = this.fallTop - res.y;
+        const impactV = -this.vy;
+        this.land = Math.min(1, impactV / 14);
+        this.onEvent("land", clamp01(impactV / 14));
+        if (drop > 11 && impactV > 15) this.damage((impactV - 15) * 7, null, "fall", null);
       }
-      this.stepOffset = clamp(this.stepOffset + this.y - g, -0.6, 0.6);
-      this.y = g;
-      this.vy = Math.min(0, this.vy);
-      if (this.vy < 0) this.vy = -1;
+      this.stepOffset = clamp(this.stepOffset + res.stepDelta, -0.6, 0.6);
+      this.y = res.y;
+      this.vy = res.vy;
       this.grounded = true;
       this.jumps = 0;
-      this.fallTop = g;
-    } else this.grounded = false;
+      this.fallTop = res.y;
+    } else {
+      this.y = res.y;
+      this.vy = res.vy;
+      this.grounded = false;
+    }
     this.stepOffset = damp(this.stepOffset, 0, 14, dt);
     this.land = damp(this.land, 0, 7, dt);
 

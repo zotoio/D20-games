@@ -1,0 +1,170 @@
+{
+  "surfaces": {
+    "jungle": {
+      "tiers": [
+        "4k",
+        "2k",
+        "1k",
+        "512"
+      ],
+      "hero4k": true
+    },
+    "sand": {
+      "tiers": [
+        "4k",
+        "2k",
+        "1k",
+        "512"
+      ],
+      "hero4k": true
+    },
+    "basalt": {
+      "tiers": [
+        "4k",
+        "2k",
+        "1k",
+        "512"
+      ],
+      "hero4k": true
+    },
+    "cave_rock": {
+      "tiers": [
+        "4k",
+        "2k",
+        "1k",
+        "512"
+      ],
+      "hero4k": true
+    },
+    "concrete": {
+      "tiers": [
+        "2k",
+        "1k",
+        "512"
+      ],
+      "hero4k": false
+    },
+    "asphalt": {
+      "tiers": [
+        "2k",
+        "1k",
+        "512"
+      ],
+      "hero4k": false
+    },
+    "ash": {
+      "tiers": [
+        "2k",
+        "1k",
+        "512"
+      ],
+      "hero4k": false
+    },
+    "metal": {
+      "tiers": [
+        "2k",
+        "1k",
+        "512"
+      ],
+      "hero4k": false
+    },
+    "stone": {
+      "tiers": [
+        "2k",
+        "1k",
+        "512"
+      ],
+      "hero4k": false
+    },
+    "gunmetal": {
+      "tiers": [
+        "4k",
+        "2k",
+        "1k",
+        "512"
+      ],
+      "hero4k": true
+    },
+    "titanium": {
+      "tiers": [
+        "4k",
+        "2k",
+        "1k",
+        "512"
+      ],
+      "hero4k": true
+    },
+    "carbon": {
+      "tiers": [
+        "4k",
+        "2k",
+        "1k",
+        "512"
+      ],
+      "hero4k": true
+    },
+    "fabric": {
+      "tiers": [
+        "2k",
+        "1k",
+        "512"
+      ],
+      "hero4k": false
+    },
+    "rubber": {
+      "tiers": [
+        "2k",
+        "1k",
+        "512"
+      ],
+      "hero4k": false
+    },
+    "leather": {
+      "tiers": [
+        "2k",
+        "1k",
+        "512"
+      ],
+      "hero4k": false
+    },
+    "palm_bark": {
+      "tiers": [
+        "2k",
+        "1k",
+        "512"
+      ],
+      "hero4k": false
+    },
+    "lava_crust": {
+      "tiers": [
+        "4k",
+        "2k",
+        "1k",
+        "512"
+      ],
+      "hero4k": true
+    },
+    "burlap": {
+      "tiers": [
+        "2k",
+        "1k",
+        "512"
+      ],
+      "hero4k": false
+    },
+    "olive_armor": {
+      "tiers": [
+        "2k",
+        "1k",
+        "512"
+      ],
+      "hero4k": false
+    }
+  },
+  "totals_mb": {
+    "4k": 93.63,
+    "2k": 96.61,
+    "1k": 27.55,
+    "512": 6.45
+  }
+}

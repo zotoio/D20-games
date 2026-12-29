@@ -7,6 +7,14 @@ import type { DamageKind } from "../../content/weapons.ts";
 import type { Rig } from "../../render/models/index.ts";
 import type { DashUpdateFn } from "../../render/models/vehicles/dashboard.ts";
 import type { Stage } from "../../render/stage.ts";
+import {
+  PHYSICS_DT,
+  computeWheelLoads,
+  createWheelSuspensionState,
+  sweepBody,
+  tyreSlipCurve,
+  type WheelSuspensionState,
+} from "../../world/physics.ts";
 import type { VehicleSite } from "../../world/types.ts";
 import type { Combat, P3, Target } from "../combat.ts";
 import { DRIVES, GRAVITY, type Drive } from "./drives/index.ts";
@@ -30,8 +38,11 @@ export interface VehicleEvents {
 
 const IDLE: DriveInput = { throttle: 0, steer: 0, handbrake: false, boost: false, fire: false, aim: { x: 0, y: 0, z: -1 } };
 const TURRET_RATE = 12;
+const WHEEL_RADIUS = 0.48;
+const HALF_TRACK = 0.98;
+const CG_HEIGHT = 0.72;
 
-/** One drivable vehicle: terrain-fitted body, gun, damage and wreck. */
+/** One drivable vehicle: 4-wheel raycast suspension, tyre friction, swept CCD hull, gun & damage. */
 export class Vehicle implements Target {
   readonly id: string;
   readonly kind = "vehicle";
@@ -56,6 +67,8 @@ export class Vehicle implements Target {
   pitch = 0;
   roll = 0;
   yawRate = 0;
+  pitchTarget = 0;
+  rollTarget = 0;
   hp: number;
   boost = 1;
   boosting = false;
@@ -73,6 +86,18 @@ export class Vehicle implements Target {
   readonly quat = new THREE.Quaternion();
   steer = 0;
   spin = 0;
+  simTime = 0;
+  /** Fixed-step suspension visual state (never driven by variable render dt). */
+  bodyHeave = 0;
+  bodyPitch = 0;
+  bodyRoll = 0;
+  /** Fixed-step hover nacelle angles (updated in hover.settle, read in hover.pose). */
+  thrusterPitch = 0;
+  thrusterYaw: [number, number] = [0, 0];
+  /** Per-wheel raycast spring-damper state (FL, FR, RL, RR). */
+  readonly wheelSusp: WheelSuspensionState = createWheelSuspensionState();
+  /** Normalized wheel load fractions reflecting longitudinal + lateral weight transfer. */
+  wheelLoads: [number, number, number, number] = [0.25, 0.25, 0.25, 0.25];
   private gunCool = 0;
   private gunSide = 1;
   squat = 0;
@@ -81,9 +106,7 @@ export class Vehicle implements Target {
   private stun = 0;
   private readonly chassis = new ChassisSpring();
   private prevFwd = 0;
-  private suspHeave = 0;
-  private suspPitch = 0;
-  private suspRoll = 0;
+  private prevSide = 0;
   readonly stage: Stage;
   readonly combat: Combat;
   readonly ev: VehicleEvents;
@@ -113,6 +136,15 @@ export class Vehicle implements Target {
     this.yaw = this.site.yaw;
     this.y = this.support(this.x, this.z, 1e4);
     this.vx = this.vy = this.vz = this.yawRate = 0;
+    this.prevFwd = this.prevSide = 0;
+    this.throttle = this.steer = this.slip = this.squat = 0;
+    this.bodyHeave = this.bodyPitch = this.bodyRoll = 0;
+    this.thrusterPitch = 0;
+    this.thrusterYaw[0] = this.thrusterYaw[1] = 0;
+    this.pitch = this.roll = this.pitchTarget = this.rollTarget = 0;
+    this.wheelSusp.compression = [0, 0, 0, 0];
+    this.wheelSusp.compVel = [0, 0, 0, 0];
+    this.wheelSusp.grounded = [true, true, true, true];
     this.hp = this.def.hp;
     this.alive = true;
     this.team = "neutral";
@@ -126,13 +158,18 @@ export class Vehicle implements Target {
     this.z = z;
     this.yaw = yaw;
     this.y = Math.max(y, this.support(x, z, y + 1.5));
+    this.vx = this.vy = this.vz = this.yawRate = 0;
+    this.prevFwd = this.prevSide = 0;
     this.hp = hp;
     this.settle();
   }
 
   private settle(): void {
-    for (let i = 0; i < 30; i++) this.step(1 / 60, IDLE);
-    this.pose(1);
+    for (let i = 0; i < 90; i++) this.step(PHYSICS_DT, IDLE);
+    // Guarantee parked spawn velocity is cleanly zeroed.
+    this.vx = this.vy = this.vz = this.yawRate = 0;
+    this.grounded = true;
+    this.pose(0);
   }
 
   get forwardSpeed(): number {
@@ -180,9 +217,14 @@ export class Vehicle implements Target {
       return;
     }
     if (this.remote) return;
+    this.simTime += dt;
     const i = this.stun > 0 ? IDLE : (input ?? IDLE);
     this.stun = Math.max(0, this.stun - dt);
-    if (!input && this.speed < 0.05 && this.grounded && this.drive.parks) return;
+    if (!input && this.speed < 0.05 && this.grounded && Math.abs(this.vy) < 0.05 && this.drive.parks) {
+      this.vx = this.vy = this.vz = this.yawRate = 0;
+      return;
+    }
+
     const t = this.def;
     const c = this.stage.collision;
     const sin = Math.sin(this.yaw);
@@ -194,87 +236,190 @@ export class Vehicle implements Target {
     this.braking = (i.throttle < -0.05 && fwd > 0.7) || (i.handbrake && Math.abs(fwd) > 0.5);
     if (this.combat.rules.endlessBoost) this.boost = 1;
     else this.boost = clamp01(this.boost + (this.boosting ? -dt / 3.2 : dt / 7));
+
     const pace = this.combat.rules.vehicleSpeed;
     const top = (this.boosting ? t.boostTop : t.top) * pace;
-    this.throttle = damp(this.throttle, i.throttle, 8, dt);
+    this.throttle = damp(this.throttle, i.throttle, 9, dt);
     const push = this.grounded || this.drive.floats ? 1 : 0.1;
-    const accel = t.accel * (this.boosting ? 1.7 : 1) * pace;
-    if (i.throttle > 0) fwd += accel * push * Math.max(0, 1 - Math.max(0, fwd) / top) * dt * (fwd < 0 ? 2.4 : 1.35);
-    else if (i.throttle < 0) fwd -= (fwd > 0.5 ? t.accel * 2.1 : t.accel * Math.max(0, 1 + fwd / t.reverse)) * push * dt;
-    else fwd = damp(fwd, 0, t.coast, dt);
-    if (i.handbrake && this.grounded) fwd = damp(fwd, 0, 0.9, dt);
-    if (!input && !this.driver) fwd = damp(fwd, 0, 2.5, dt);
-    const slope = Math.sin(this.pitch) * GRAVITY * t.slope;
-    if (this.grounded && (input || Math.abs(this.pitch) > 0.42)) fwd -= slope * dt;
 
-    const grip = (i.handbrake ? t.slideGrip : t.grip) * this.drive.grip(this);
-    const before = side;
-    side = damp(side, 0, this.grounded ? grip : 0.1, dt);
-    this.slip = damp(this.slip, Math.abs(before), 10, dt);
-    this.steer = damp(this.steer, i.steer, 7, dt);
+    // Weight transfer from previous step longitudinal & lateral acceleration.
+    const accelFwd = dt > 1e-5 ? clamp((fwd - this.prevFwd) / dt, -26, 26) : 0;
+    const accelLat = dt > 1e-5 ? clamp((side - this.prevSide) / dt, -26, 26) : 0;
+    this.prevFwd = fwd;
+    this.prevSide = side;
+    this.wheelLoads = computeWheelLoads(accelFwd, accelLat, CG_HEIGHT, t.half * 2, HALF_TRACK * 2, GRAVITY);
+
+    // Longitudinal drive & braking force scaled by grip and traction circle.
+    const weatherGrip = this.drive.grip(this);
+    const accel = t.accel * (this.boosting ? 1.72 : 1) * pace;
+    if (i.throttle > 0) {
+      const powerFactor = Math.max(0, 1 - Math.max(0, fwd) / top);
+      fwd += accel * push * powerFactor * dt * (fwd < 0 ? 2.4 : 1.38);
+    } else if (i.throttle < 0) {
+      const decel = fwd > 0.5 ? t.accel * 2.2 : t.accel * Math.max(0, 1 + fwd / t.reverse);
+      fwd -= decel * push * dt;
+    } else {
+      fwd = damp(fwd, 0, t.coast, dt);
+    }
+    if (i.handbrake && this.grounded) fwd = damp(fwd, 0, 1.35, dt);
+    if (!input && !this.driver) fwd = damp(fwd, 0, 3.0, dt);
+
+    const slopePull = Math.sin(this.pitch) * GRAVITY * t.slope;
+    if (this.grounded && (input || Math.abs(this.pitch) > 0.42)) {
+      fwd -= slopePull * dt;
+    }
+
+    // Tyre friction model: Pacejka-inspired lateral slip curve modulated by weather & handbrake.
+    const gripBase = (i.handbrake ? t.slideGrip : t.grip) * weatherGrip;
+    const beforeSide = side;
+    if (this.grounded) {
+      const slipRatio = side / Math.max(2.5, Math.abs(fwd) + 2.5);
+      const latCurve = tyreSlipCurve(slipRatio, i.handbrake ? 0.45 : 0.24);
+      const loadFactor = 0.72 + (this.wheelLoads[0] + this.wheelLoads[1]) * 0.56;
+      const latBleed = Math.abs(latCurve) * gripBase * loadFactor * Math.max(4, Math.abs(fwd) * 0.75 + 4);
+      const maxDelta = Math.abs(side);
+      const delta = Math.min(maxDelta, latBleed * dt + Math.abs(side) * (1 - Math.exp(-gripBase * 0.65 * dt)));
+      side -= Math.sign(side) * delta;
+    } else {
+      side = damp(side, 0, 0.12, dt);
+    }
+    this.slip = damp(this.slip, Math.abs(beforeSide), 10, dt);
+
+    this.steer = damp(this.steer, i.steer, 7.5, dt);
     const bite = this.drive.bite(fwd, t.boostTop);
-    const want = -this.steer * t.turn * bite * (i.handbrake ? 1.45 : 1);
-    this.yawRate = damp(this.yawRate, this.grounded || this.drive.floats ? want : this.yawRate, 7, dt);
+    const frontLoadBoost = lerp(0.85, 1.12, clamp01(this.wheelLoads[0] + this.wheelLoads[1]));
+    const wantYaw = -this.steer * t.turn * bite * frontLoadBoost * (i.handbrake ? 1.48 : 1);
+    this.yawRate = damp(this.yawRate, this.grounded || this.drive.floats ? wantYaw : this.yawRate, 8, dt);
     this.yaw += this.yawRate * dt;
 
     const s2 = Math.sin(this.yaw);
     const c2 = Math.cos(this.yaw);
-    // Momentum keeps its old heading; grip above bleeds the sideways part away.
     this.vx = -fwd * sin + side * cos;
     this.vz = -fwd * cos - side * sin;
+
+    // Swept / CCD horizontal collision check for both front and rear hull axles.
+    const dx = this.vx * dt;
+    const dz = this.vz * dt;
     const ox = this.x;
     const oz = this.z;
-    this.x = clamp(this.x + this.vx * dt, -1000, 1000);
-    this.z = clamp(this.z + this.vz * dt, -1000, 1000);
+    const targetX = clamp(this.x + dx, -1000, 1000);
+    const targetZ = clamp(this.z + dz, -1000, 1000);
+    const moveDx = targetX - ox;
+    const moveDz = targetZ - oz;
 
-    let shove = 0;
+    let hitAny = false;
+    let bestNx = 0;
+    let bestNz = 0;
+    let bestPush = 0;
+    let bestTorque = 0;
+    let curX = ox;
+    let curZ = oz;
     for (const s of [-1, 1]) {
-      const p = { x: this.x - s2 * t.half * s, y: this.y - this.drive.sag, z: this.z - c2 * t.half * s };
-      const a = { x: p.x, z: p.z };
-      shove = Math.max(shove, c.resolve(p, t.radius, t.height, 0.75));
-      this.x += p.x - a.x;
-      this.z += p.z - a.z;
-      // An off-centre hit turns the nose away from the wall.
-      this.yaw += clamp(((p.x - a.x) * c2 - (p.z - a.z) * s2) * -s * 0.12, -0.05, 0.05);
-    }
-    if (shove > 0) {
-      const v0 = Math.hypot(this.vx, this.vz);
-      this.vx = (this.x - ox) / dt;
-      this.vz = (this.z - oz) / dt;
-      const v1 = Math.hypot(this.vx, this.vz);
-      if (v1 > v0) {
-        this.vx *= v0 / v1;
-        this.vz *= v0 / v1;
+      const ax = curX - sin * t.half * s;
+      const az = curZ - cos * t.half * s;
+      const res = sweepBody(c, ax, this.y - this.drive.sag, az, moveDx, moveDz, t.radius, t.height, 0.75);
+      if (res.hit) {
+        hitAny = true;
+        const shiftX = res.x - (ax + moveDx);
+        const shiftZ = res.z - (az + moveDz);
+        const torque = (shiftX * c2 - shiftZ * s2) * -s;
+        curX += shiftX;
+        curZ += shiftZ;
+        if (res.push > bestPush) {
+          bestPush = res.push;
+          bestNx = res.nx;
+          bestNz = res.nz;
+          bestTorque = torque;
+        }
+        // Off-centre hit kicks nose away from wall.
+        this.yaw += clamp(torque * 0.14, -0.06, 0.06);
       }
-      const lost = v0 - Math.min(v0, v1);
-      if (lost > 5) {
-        this.ev.crash(this, clamp01(lost / 22));
-        this.hp -= (Math.max(0, lost - 9) * 3.4) / this.combat.rules.vehicleArmour;
-        if (this.hp <= 0) this.wreck(null);
-        if (!this.alive) return;
+    }
+    this.x = clamp(curX + moveDx, -1000, 1000);
+    this.z = clamp(curZ + moveDz, -1000, 1000);
+
+    if (hitAny && (Math.abs(bestNx) > 1e-4 || Math.abs(bestNz) > 1e-4)) {
+      const v0 = Math.hypot(this.vx, this.vz);
+      const vn = this.vx * bestNx + this.vz * bestNz;
+      if (vn < 0) {
+        // Only bounce on hard impacts; resting/sliding contact zeroes vn so the hull stays planted along the wall.
+        const hardImpact = -vn > 2.0;
+        const restitution = hardImpact ? 0.16 : 0;
+        const tx = -bestNz;
+        const tz = bestNx;
+        const vt = this.vx * tx + this.vz * tz;
+        const newVn = -vn * restitution;
+        // dt-scaled wall friction preserves tangential glide across 120 Hz ticks (never compounds 0.94^120).
+        const slideKeep = hardImpact ? 0.96 : Math.exp(-0.35 * dt);
+        let newVt = vt * slideKeep;
+        // Break dead-normal equilibrium with a gentle tangential slide in the natural torque direction.
+        if (Math.abs(vt) < Math.max(0.4, Math.abs(vn) * 0.25) && v0 > 0.3) {
+          const sign =
+            i.steer !== 0
+              ? Math.sign(i.steer)
+              : Math.abs(bestTorque) > 1e-5
+                ? Math.sign(bestTorque)
+                : vt !== 0
+                  ? Math.sign(vt)
+                  : 1;
+          newVt += sign * Math.min(2.0, Math.max(0.6, -vn * 0.35));
+        }
+        this.vx = bestNx * newVn + tx * newVt;
+        this.vz = bestNz * newVn + tz * newVt;
+        const lost = Math.max(0, v0 - Math.hypot(this.vx, this.vz));
+        const impact = Math.max(-vn, lost);
+        if (impact > 4.5) {
+          this.ev.crash(this, clamp01(impact / 22));
+          this.hp -= (Math.max(0, impact - 8.5) * 3.4) / this.combat.rules.vehicleArmour;
+          if (this.hp <= 0) this.wreck(null);
+          if (!this.alive) return;
+        }
       }
     }
 
+    // 4-wheel raycast ground heights: FL(0), FR(1), RL(2), RR(3)
     const reach = this.y + this.drive.reach;
-    const hf = this.support(this.x - s2 * t.half, this.z - c2 * t.half, reach);
-    const hb = this.support(this.x + s2 * t.half, this.z + c2 * t.half, reach);
-    const hl = this.support(this.x - c2 * 0.98, this.z + s2 * 0.98, reach);
-    const hr = this.support(this.x + c2 * 0.98, this.z - s2 * 0.98, reach);
-    const floor = Math.max((hf + hb) / 2, (hl + hr) / 2 - 0.05, this.support(this.x, this.z, reach) - 0.1);
-    const steep = (hf - hb) / (t.half * 2);
+    const hfl = this.support(this.x - s2 * t.half - c2 * HALF_TRACK, this.z - c2 * t.half + s2 * HALF_TRACK, reach);
+    const hfr = this.support(this.x - s2 * t.half + c2 * HALF_TRACK, this.z - c2 * t.half - s2 * HALF_TRACK, reach);
+    const hrl = this.support(this.x + s2 * t.half - c2 * HALF_TRACK, this.z + c2 * t.half + s2 * HALF_TRACK, reach);
+    const hrr = this.support(this.x + s2 * t.half + c2 * HALF_TRACK, this.z + c2 * t.half - s2 * HALF_TRACK, reach);
+
+    const steep = ((hfl + hfr) * 0.5 - (hrl + hrr) * 0.5) / (t.half * 2);
     if (steep > 1.15 && fwd > 0) {
-      this.vx *= 0.8;
-      this.vz *= 0.8;
+      this.vx *= 0.85;
+      this.vz *= 0.85;
     }
-    this.vy -= GRAVITY * dt;
-    this.drive.settle(this, floor, dt);
+
+    this.drive.settle(this, [hfl, hfr, hrl, hrr], dt);
     if (this.grounded) {
-      this.pitch = dampAngle(this.pitch, Math.atan2(hf - hb, t.half * 2), 11, dt);
-      this.roll = dampAngle(this.roll, Math.atan2(hr - hl, 1.96), 11, dt);
+      this.pitch = dampAngle(this.pitch, this.pitchTarget, 12, dt);
+      this.roll = dampAngle(this.roll, this.rollTarget, 12, dt);
     } else {
-      this.pitch = damp(this.pitch, clamp(this.vy * 0.03, -0.5, 0.4), 1.4, dt);
-      this.roll = damp(this.roll, 0, 1, dt);
+      this.pitch = damp(this.pitch, clamp(this.vy * 0.03, -0.45, 0.35), 1.6, dt);
+      this.roll = damp(this.roll, 0, 1.2, dt);
     }
+
+    // Fixed-step visual suspension spring + wheel spin (decoupled from render framerate!).
+    this.spin -= (this.forwardSpeed / WHEEL_RADIUS) * dt;
+    const susp = this.chassis.step({
+      dt,
+      speed: this.forwardSpeed,
+      steer: this.steer,
+      accel: accelFwd,
+      grounded: this.grounded,
+    });
+    const wantRoll =
+      this.def.drive === "wheels"
+        ? clamp(this.yawRate * this.forwardSpeed * 0.0052, -0.11, 0.11) + susp.roll * 0.32
+        : clamp(this.yawRate * this.forwardSpeed * 0.013, -0.48, 0.48) + susp.roll * 0.25;
+    const wantPitch =
+      this.def.drive === "wheels"
+        ? clamp(this.throttle * 0.036 + (this.boosting ? 0.03 : 0) - (this.braking ? 0.045 : 0), -0.075, 0.075) + susp.pitch * 0.26
+        : clamp(-this.throttle * 0.075 - (this.boosting ? 0.045 : 0), -0.14, 0.12) + susp.pitch * 0.22;
+    this.bodyHeave = damp(this.bodyHeave, susp.heave * 0.26, 12, dt);
+    this.bodyPitch = damp(this.bodyPitch, wantPitch, 10, dt);
+    this.bodyRoll = damp(this.bodyRoll, wantRoll, 10, dt);
+
     this.drive.wade(this, dt);
     if (!this.alive) return;
     this.lava(dt);
@@ -292,7 +437,7 @@ export class Vehicle implements Target {
 
   private effects(dt: number): void {
     this.dustClock -= dt;
-    this.squat = damp(this.squat, 0, 6, dt);
+    this.squat = damp(this.squat, 0, 6.5, dt);
     const v = this.speed;
     if (this.dustClock <= 0 && this.grounded && (v > 7 || (this.drive.floats && this.driver))) {
       this.dustClock = lerp(0.12, 0.028, clamp01(v / 30));
@@ -325,7 +470,6 @@ export class Vehicle implements Target {
     const m = new THREE.Vector3(this.gunSide * 0.055, 0, this.def.muzzle);
     this.rig.root.updateMatrixWorld();
     gun!.localToWorld(m);
-    // Aim from the camera's line, then correct from the barrel, so shots land under the crosshair.
     const far = this.combat.trace({ x: this.x + i.aim.x * 3, y: this.y + this.def.height + 0.5, z: this.z + i.aim.z * 3 }, i.aim, 400, (t) => t === this || t === this.driver);
     const d = new THREE.Vector3(far.x - m.x, far.y - m.y, far.z - m.z).normalize();
     d.x += (Math.random() - 0.5) * 0.012;
@@ -364,37 +508,15 @@ export class Vehicle implements Target {
     }
   }
 
-  /** Writes the body transform. `dt` of 1 snaps. */
-  pose(dt: number): void {
+  /** Pure render write from fixed-step physics state (zero simulation stepping inside pose!). */
+  pose(dt: number, angles?: { yaw: number; pitch: number; roll: number }): void {
     const root = this.rig.root;
     root.position.set(this.x, this.y, this.z);
-    this.quat.setFromEuler(new THREE.Euler(this.pitch, this.yaw, this.roll, "YXZ"));
+    const a = angles ?? this;
+    this.quat.setFromEuler(new THREE.Euler(a.pitch, a.yaw, a.roll, "YXZ"));
     root.quaternion.copy(this.quat);
-    const j = this.rig.joints;
-    if (j.body) {
-      j.body.position.y -= this.suspHeave;
-      j.body.rotation.x -= this.suspPitch;
-      j.body.rotation.z -= this.suspRoll;
-    }
     this.drive.pose(this, dt);
-    const fwd = this.forwardSpeed;
-    const accel = dt > 1e-4 ? clamp((fwd - this.prevFwd) / Math.min(dt, 0.1), -24, 24) : 0;
-    this.prevFwd = fwd;
-    const susp = this.chassis.step({
-      dt: Math.min(dt, 0.1),
-      speed: fwd,
-      steer: this.steer,
-      accel,
-      grounded: this.grounded,
-    });
-    this.suspHeave = susp.heave * 0.28;
-    this.suspPitch = susp.pitch * 0.28;
-    this.suspRoll = susp.roll * 0.35;
-    if (j.body) {
-      j.body.position.y += this.suspHeave;
-      j.body.rotation.x += this.suspPitch;
-      j.body.rotation.z += this.suspRoll;
-    }
+    const j = this.rig.joints;
     if (j.hands) j.hands.visible = this.driver?.kind === "player";
     const glow = this.stage.models.glow;
     (j.lamps as THREE.Mesh).material = this.lights ? glow.warm : glow.off;
@@ -408,9 +530,9 @@ export class Vehicle implements Target {
         throttle: this.throttle,
         boost: this.boost,
         hp: clamp01(this.hp / this.def.hp),
-        yaw: this.yaw,
-        pitch: this.pitch,
-        roll: this.roll,
+        yaw: a.yaw,
+        pitch: a.pitch,
+        roll: a.roll,
         alt: Math.max(0, this.def.ride + this.bodyHoverOffset()),
         lights: this.lights,
         braking: this.braking,

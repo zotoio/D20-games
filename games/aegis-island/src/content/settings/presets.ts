@@ -23,6 +23,6 @@ export const PRESETS: readonly Preset[] = [
   { id: "strange", tab: "wildlife", name: "Strange", values: { mutation: 1.6, variants: 12, creatureGlow: 1.8 } },
   { id: "gfx-low", tab: "graphics", name: "Low", values: { quality: "low", shadows: false, grass: 0, bloom: 0, particles: 0.45, viewRange: 0.7, groundDetail: 0.7, treeRange: 0.65 } },
   { id: "gfx-medium", tab: "graphics", name: "Medium", values: { quality: "medium", shadowDetail: "1024", shadowRange: 0.8, grass: 0.65, particles: 0.8, viewRange: 0.9 } },
-  { id: "gfx-high", tab: "graphics", name: "High", values: {} },
+  { id: "gfx-high", tab: "graphics", name: "High", values: { quality: "high" } },
   { id: "gfx-ultra", tab: "graphics", name: "Ultra", values: { quality: "ultra", shadowDetail: "4096", shadowRange: 1.4, groundDetail: 1.5, treeRange: 1.35, particles: 1.35, viewRange: 1.25, bloom: 1.2 } },
 ];

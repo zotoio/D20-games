@@ -1,16 +1,25 @@
-import { clamp, clamp01, damp } from "@demos/core";
+import { TRUE_PEAK_CEILING, computeDuckingFactor, type SurfaceKind } from "@demos/audio";
+import { clamp, clamp01 } from "@demos/core";
 import { BIOMES, UNDERGROUND, type BiomeId } from "../content/biomes.ts";
 import type { Settings } from "../content/settings/index.ts";
-import { VEHICLES, type VehicleKind } from "../content/vehicles.ts";
+import type { VehicleKind } from "../content/vehicles.ts";
 import { Score } from "./score.ts";
 import { RATE, SOUNDS, renderBed, type Bed } from "./synth.ts";
+import { VehicleAudioBank, makeTruePeakCurve, type VehicleBankSnapshot, type VehicleVoiceInput } from "./vehicle-audio.ts";
 
 export interface EngineState {
+  id?: string;
   kind: VehicleKind;
   rpm: number;
   load: number;
   boost: boolean;
   slip: number;
+  speed?: number;
+  forwardSpeed?: number;
+  brake?: number;
+  surface?: SurfaceKind;
+  airborne?: boolean;
+  relativeSpeed?: number;
   x: number;
   y: number;
   z: number;
@@ -30,7 +39,9 @@ export interface AudioScene {
   low: boolean;
   rain: number;
   wind: number;
+  /** Primary vehicle (backwards compatible) and optional additional nearby vehicles for Doppler layering. */
   engine: EngineState | null;
+  vehicles?: readonly EngineState[];
 }
 
 const BEDS: readonly Bed[] = ["wind", "sea", "jungle", "night", "city", "lava", "cave", "rain"];
@@ -40,7 +51,7 @@ type Bus = "sfx" | "place" | "weather" | "wild" | "engine" | "ui";
 const BUSES: readonly Bus[] = ["sfx", "place", "weather", "wild", "engine", "ui"];
 const LEVEL_OF = { sfx: "sfx", place: "ambience", weather: "weatherVolume", wild: "wildlifeVolume", engine: "engineVolume", ui: "uiVolume" } as const satisfies Record<Bus, keyof Settings>;
 const UI = new Set(["click", "hover", "denied", "radio", "pickup", "discover", "hack-tick", "hack-good", "hack-bad"]);
-const busOf = (name: string): Bus => (name.startsWith("call-") ? "wild" : name.startsWith("thunder") ? "weather" : name.startsWith("horn") ? "engine" : UI.has(name) ? "ui" : "sfx");
+const busOf = (name: string): Bus => (name.startsWith("call-") ? "wild" : name.startsWith("thunder") ? "weather" : name.startsWith("horn") || name === "shift" || name === "blowoff" || name.startsWith("suspension") ? "engine" : UI.has(name) ? "ui" : "sfx");
 const MIX = { wide: { threshold: -5, ratio: 2.2, makeup: 1 }, normal: { threshold: -14, ratio: 5, makeup: 1 }, night: { threshold: -32, ratio: 12, makeup: 1.5 } } as const;
 export type AudioLevels = Pick<Settings, "master" | "sfx" | "music" | "ambience" | "weatherVolume" | "wildlifeVolume" | "engineVolume" | "uiVolume" | "dynamics" | "mono" | "heartbeat" | "combatMusic">;
 
@@ -49,29 +60,36 @@ export class Audio {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
   private comp!: DynamicsCompressorNode;
+  private limiter!: DynamicsCompressorNode;
+  private ceiling!: WaveShaperNode;
   private readonly bus = {} as Record<Bus, GainNode>;
   private world!: BiquadFilterNode;
   private echo!: GainNode;
   private beds = new Map<Bed, GainNode>();
   private readonly cache = new Map<string, AudioBuffer[]>();
   private readonly last = new Map<string, number>();
-  private engine: { osc: OscillatorNode; sub: OscillatorNode; whine: OscillatorNode; lp: BiquadFilterNode; out: GainNode; whineGain: GainNode; skid: GainNode } | null = null;
+  private vehicleBank: VehicleAudioBank | null = null;
   private score: Score | null = null;
   private levels: AudioLevels = { master: 0.8, sfx: 0.9, music: 0.7, ambience: 0.9, weatherVolume: 0.9, wildlifeVolume: 0.9, engineVolume: 0.9, uiVolume: 0.9, dynamics: "normal", mono: false, heartbeat: true, combatMusic: true };
   private ear = { x: 0, y: 0, z: 0, yaw: 0 };
   private voices = 0;
-  private rpm = 0;
   private heartbeat = 0;
+  private transientDuck = 0;
   private muted = false;
 
   get running(): boolean {
     return this.ctx?.state === "running";
   }
 
+  /** Snapshot of loaded/active vehicle audio buffers and oscillator count (always 0). */
+  vehicleDebug(): VehicleBankSnapshot | null {
+    return this.vehicleBank?.debugSnapshot() ?? null;
+  }
+
   /** Must be called from a user gesture at least once. */
   start(): void {
     if (this.ctx) {
-      if (this.ctx.state === "suspended" && !this.muted) void this.ctx.resume();
+      if (this.ctx.state !== "running" && !this.muted) void this.ctx.resume().catch(() => undefined);
       return;
     }
     let ctx: AudioContext;
@@ -80,10 +98,16 @@ export class Audio {
     } catch {
       return;
     }
+    if (ctx.state !== "running" && !this.muted) void ctx.resume().catch(() => undefined);
     this.ctx = ctx;
+
+    // Master bus: musical compressor -> brickwall safety limiter -> soft-knee −1.0 dBFS true-peak ceiling.
     this.comp = new DynamicsCompressorNode(ctx, { threshold: -14, ratio: 5, attack: 0.004, release: 0.18, knee: 10 });
+    this.limiter = new DynamicsCompressorNode(ctx, { threshold: -2.4, ratio: 20, attack: 0.001, release: 0.06, knee: 0 });
+    this.ceiling = new WaveShaperNode(ctx, { curve: makeTruePeakCurve(Math.min(TRUE_PEAK_CEILING, 0.84)), oversample: "4x" });
     this.master = new GainNode(ctx, { gain: 0 });
-    this.master.connect(this.comp).connect(ctx.destination);
+    this.master.connect(this.comp).connect(this.limiter).connect(this.ceiling).connect(ctx.destination);
+
     this.world = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 18000, Q: 0.4 });
     this.world.connect(this.master);
     // Menus stay clear when the rest of the mix is muffled by water or low health.
@@ -104,7 +128,17 @@ export class Audio {
       src.start(0, Math.random() * buf.duration);
       this.beds.set(b, g);
     }
-    this.buildEngine(ctx);
+
+    this.vehicleBank = new VehicleAudioBank(ctx, this.bus.engine, {
+      onShift: (v, intensity) => {
+        if (v.mine) this.play("shift", null, intensity * 0.72);
+      },
+      onBlowoff: (v, intensity) => {
+        if (v.mine) this.vehicleBank?.playBlowoff(intensity, 0);
+      },
+    });
+    // Begin lazy loading real CC0 + waveguide vehicle audio assets right after first gesture.
+    this.vehicleBank.ensureLoaded();
     this.score = new Score(ctx, this.master);
     this.setLevels(this.levels);
   }
@@ -130,30 +164,6 @@ export class Audio {
     if (!this.score) return;
     this.score.setLevel(l.music ** 1.5);
     this.score.drums = l.combatMusic;
-  }
-
-  private buildEngine(ctx: AudioContext): void {
-    const out = new GainNode(ctx, { gain: 0 });
-    const lp = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 400, Q: 1.2 });
-    const osc = new OscillatorNode(ctx, { type: "sawtooth", frequency: 50 });
-    const sub = new OscillatorNode(ctx, { type: "square", frequency: 25 });
-    const whine = new OscillatorNode(ctx, { type: "triangle", frequency: 300 });
-    const whineGain = new GainNode(ctx, { gain: 0 });
-    const subGain = new GainNode(ctx, { gain: 0.5 });
-    const n = ctx.createBuffer(1, RATE, RATE);
-    const d = n.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    const noise = new AudioBufferSourceNode(ctx, { buffer: n, loop: true });
-    const band = new BiquadFilterNode(ctx, { type: "bandpass", frequency: 900, Q: 1.6 });
-    const skid = new GainNode(ctx, { gain: 0 });
-    osc.connect(lp);
-    sub.connect(subGain).connect(lp);
-    lp.connect(out);
-    whine.connect(whineGain).connect(out);
-    noise.connect(band).connect(skid).connect(out);
-    out.connect(this.bus.engine);
-    for (const s of [osc, sub, whine, noise]) s.start();
-    this.engine = { osc, sub, whine, lp, out, whineGain, skid };
   }
 
   private buffers(name: string): AudioBuffer[] | null {
@@ -192,9 +202,33 @@ export class Audio {
       cut = name.startsWith("thunder") ? 9000 * Math.exp(-d / 500) + 350 : 16000 * Math.exp(-d / 80) + 500;
     }
     if (g < 0.004) return;
+    // Never fall back to procedural synth impacts or blow-offs: play only decoded CC0 recordings.
+    if (name === "crash" || name === "crash-light" || name === "crash-heavy") {
+      if (this.vehicleBank) {
+        const impulse = name === "crash-heavy" ? Math.max(0.75, clamp01(gain)) : name === "crash-light" ? Math.min(0.4, clamp01(gain * 0.7)) : clamp01(gain);
+        if (this.vehicleBank.playCrash(impulse, pan, this.levels.sfx ** 1.5)) {
+          this.last.set(name, now);
+          this.transientDuck = Math.max(this.transientDuck, clamp01(impulse * 0.95));
+        }
+      }
+      return;
+    }
+    if (name === "blowoff") {
+      if (this.vehicleBank?.playBlowoff(clamp01(gain), pan)) this.last.set(name, now);
+      return;
+    }
+
     const list = this.buffers(name);
     if (!list?.length) return;
     this.last.set(name, now);
+
+    // Trigger adaptive score ducking on high-impact transients.
+    if (name === "explosion" || name === "emp" || name === "crash-heavy" || name === "relay-down") {
+      this.transientDuck = Math.max(this.transientDuck, clamp01(g * 1.1));
+    } else if (name === "crash" || name === "radio" || name === "suspension-bottom") {
+      this.transientDuck = Math.max(this.transientDuck, clamp01(g * 0.7));
+    }
+
     const src = new AudioBufferSourceNode(ctx, { buffer: list[Math.floor(Math.random() * list.length)]!, playbackRate: name.startsWith("reload") ? 1 : rate * (0.95 + Math.random() * 0.1) });
     const vol = new GainNode(ctx, { gain: g });
     let node: AudioNode = src;
@@ -232,6 +266,7 @@ export class Audio {
     for (const b of BEDS) this.beds.get(b)!.gain.setTargetAtTime(level[b], t, 0.9);
     this.world.frequency.setTargetAtTime(s.submerged ? 420 : s.low ? 3200 : 18000, t, 0.12);
     this.echo.gain.setTargetAtTime(s.under * 0.5, t, 0.3);
+    this.vehicleBank?.setCave(s.under > 0.45);
     this.score?.update({ biome: s.under > 0.5 ? UNDERGROUND : s.biome, heat: s.heat, alert: s.alert, won: s.won, night: s.night });
     if (s.low && this.levels.heartbeat) {
       this.heartbeat -= dt;
@@ -240,34 +275,48 @@ export class Audio {
         this.play("land", null, 0.6);
       }
     }
-    const g = this.engine!;
-    const e = s.engine;
-    if (!e) {
-      g.out.gain.setTargetAtTime(0, t, 0.15);
-      return;
-    }
-    const d = e.mine ? 0 : Math.hypot(e.x - this.ear.x, e.y - this.ear.y, e.z - this.ear.z);
-    this.rpm = damp(this.rpm, clamp01(e.rpm + e.load * 0.16), 5, dt);
-    const eng = VEHICLES[e.kind].engine;
-    // With gears, revs climb and drop back at each one. Without, it is a single turbine sweep.
-    const gears = this.rpm * eng.gears;
-    const inGear = eng.gears ? 0.35 + (gears - Math.floor(Math.min(eng.gears - 0.01, gears))) * 0.45 + this.rpm * 0.35 : this.rpm;
-    const base = eng.note[0] + inGear * eng.note[1];
-    g.osc.frequency.setTargetAtTime(base, t, 0.05);
-    g.sub.frequency.setTargetAtTime(base / 2, t, 0.05);
-    g.whine.frequency.setTargetAtTime(eng.whine[0] + this.rpm * eng.whine[1] + (e.boost ? eng.whineBoost : 0), t, 0.08);
-    g.whineGain.gain.setTargetAtTime(eng.whineLevel + (e.boost ? eng.whineLevelBoost : 0), t, 0.1);
-    g.lp.frequency.setTargetAtTime(220 + inGear * 900 + e.load * 500, t, 0.06);
-    g.skid.gain.setTargetAtTime(e.slip * 0.7, t, 0.05);
-    g.out.gain.setTargetAtTime(((0.13 + e.load * 0.07 + this.rpm * 0.06) * eng.volume) / (1 + d * 0.08), t, 0.08);
+
+    const list = s.vehicles ?? (s.engine ? [s.engine] : []);
+    const voiceInputs: VehicleVoiceInput[] = list.map((e, idx) => {
+      const dx = e.x - this.ear.x;
+      const dy = e.y - this.ear.y;
+      const dz = e.z - this.ear.z;
+      const d = e.mine ? 0 : Math.hypot(dx, dy, dz);
+      const right = dx * Math.cos(this.ear.yaw) - dz * Math.sin(this.ear.yaw);
+      const pan = e.mine ? 0 : clamp((right / Math.max(4, d)) * 0.85, -1, 1);
+      return {
+        id: e.id ?? `veh-${idx}-${e.kind}`,
+        kind: e.kind,
+        speed: e.speed ?? Math.abs(e.forwardSpeed ?? e.rpm * 34),
+        forwardSpeed: e.forwardSpeed ?? e.rpm * 34,
+        throttle: e.load,
+        brake: e.brake ?? 0,
+        boost: e.boost,
+        slipRatio: e.slip,
+        surface: e.surface ?? "road",
+        airborne: e.airborne ?? false,
+        mine: e.mine,
+        distance: d,
+        relativeSpeed: e.relativeSpeed ?? 0,
+        pan,
+      };
+    });
+
+    const engineEnergy = this.vehicleBank?.update(dt, voiceInputs) ?? 0;
+
+    // Smoothly decay transient ducking and duck the adaptive score beneath loud engines/impacts.
+    this.transientDuck = Math.max(0, this.transientDuck - dt * 0.9);
+    const duckEnergy = Math.max(this.transientDuck, engineEnergy * 0.55 * this.levels.engineVolume);
+    this.score?.setDuck(computeDuckingFactor(duckEnergy, 7.5), duckEnergy > 0.2 ? 0.08 : 0.42);
   }
 
   /** Title screen: just the sea and the slow score. */
   idle(): void {
-    this.update(0.016, { biome: "coast", under: 0, submerged: 0, night: 0, heat: 0, alert: 0, sea: 1, lava: 0, won: false, low: false, rain: 0, wind: 1, engine: null });
+    this.update(0.016, { biome: "coast", under: 0, submerged: 0, night: 0, heat: 0, alert: 0, sea: 1, lava: 0, won: false, low: false, rain: 0, wind: 1, engine: null, vehicles: [] });
   }
 
   hush(): void {
-    if (this.engine && this.ctx) this.engine.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+    this.vehicleBank?.hush();
+    this.score?.setDuck(1, 0.2);
   }
 }

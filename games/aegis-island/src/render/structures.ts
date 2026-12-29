@@ -2,8 +2,10 @@ import * as THREE from "three";
 import { Noise2D, clamp01, hash2, smoothstep } from "@demos/core";
 import { caveSample } from "../world/sample.ts";
 import type { BoxMaterial, World } from "../world/types.ts";
+import { cloneStaticGlb } from "@demos/render";
 import { Kit } from "./kit.ts";
 import { patch, triplanar, type MaterialLibrary } from "./materials.ts";
+import { firstMesh, heroAssets } from "./models/heroes.ts";
 import { PAL } from "./palette.ts";
 
 /**
@@ -86,11 +88,12 @@ export class Structures {
     const concrete = lib.pair("concrete");
     const metal = lib.pair("metal");
     const mats: Record<BoxMaterial, THREE.Material> = {
-      concrete: triplanar(std(), "concrete", { pair: concrete, tile: 0.16, boxWear: 0.55, metal: "metalnessFactor = 0.0;" }),
+      concrete: triplanar(std(), "concrete", { pair: concrete, tile: 0.16, antiTile: true, boxWear: 0.55, metal: "metalnessFactor = 0.0;" }),
       dark: triplanar(std(1.25), "dark", { pair: metal, tile: 0.3, boxWear: 1.15, bump: 0.78, rough: "roughnessFactor = clamp(roughnessFactor * 1.25 + 0.1, 0.0, 1.0);", metal: "metalnessFactor *= 0.62;" }),
       facade: triplanar(std(1.75), "facade", {
         pair: concrete,
         tile: 0.16,
+        antiTile: true,
         boxWear: 0.34,
         color: FACADE,
         rough: "roughnessFactor = mix(roughnessFactor, 0.038 + 0.06 * triAlb.a, facadeGlass);",
@@ -98,7 +101,7 @@ export class Structures {
         emissive: "totalEmissiveRadiance += facadeCol * facadeLit * mix(0.32, 1.85, uNight) * mains() + facadeRefl * 0.24;",
       }),
       metal: triplanar(std(1.38), "metal", { pair: metal, tile: 0.34, boxWear: 0.85, rough: "roughnessFactor = clamp(roughnessFactor + 0.06, 0.0, 1.0);", metal: "metalnessFactor *= 0.72;" }),
-      stone: triplanar(std(), "stone", { pair: lib.pair("stone"), tile: 0.22, boxWear: 0.38, bump: 1.35, metal: "metalnessFactor = 0.0;" }),
+      stone: triplanar(std(), "stone", { pair: lib.pair("stone"), tile: 0.22, antiTile: true, boxWear: 0.38, bump: 1.35, metal: "metalnessFactor = 0.0;" }),
       hazard: triplanar(std(), "hazard", { pair: metal, tile: 0.4, boxWear: 0.72, color: HAZARD, metal: "metalnessFactor = 0.12;" }),
       canvas: triplanar(std(), "canvas", { pair: lib.pair("sand"), tile: 0.9, bump: 0.35, boxWear: 0.2, color: "diffuseColor.rgb *= 1.5;", metal: "metalnessFactor = 0.0;" }),
       glow: glowMaterial(PAL.aegis, 3.6, "aegis", 0.35),
@@ -117,9 +120,102 @@ export class Structures {
       else groups.set(b.mat, [b]);
     }
     for (const [name, boxes] of groups) {
-      const mesh = new THREE.InstancedMesh(geo, mats[name], boxes.length);
+      let activeBoxes = boxes;
+      // Swap plain flat-shaded camp shipping containers, tent boxes & perimeter sandbag cubes for sculpted ComfyUI-textured hero GLBs!
+      if (name === "metal") {
+        const contHero = heroAssets().campContainer;
+        if (contHero) {
+          const keep: typeof boxes = [];
+          for (const b of boxes) {
+            // Camp 20ft ISO shipping container (6.1 x 2.6 x 2.44) -> ribbed corrugated steel container with doors, awning & HVAC!
+            if (b.w >= 5.7 && b.w <= 6.5 && b.h >= 2.2 && b.h <= 3.0 && b.d >= 2.1 && b.d <= 2.8) {
+              const g = cloneStaticGlb(contHero, { castShadow: true, receiveShadow: true, envMapIntensity: 0.92 });
+              const cTint = new THREE.Color(b.tint);
+              g.traverse((o) => {
+                if (o instanceof THREE.Mesh) {
+                  const ms = Array.isArray(o.material) ? o.material : [o.material];
+                  for (const mm of ms) {
+                    if (mm instanceof THREE.MeshStandardMaterial) {
+                      mm.normalScale.set(0.32, 0.32);
+                      if (mm.name.includes("Cont_Steel")) {
+                        // Rich weathered military teal / desert tan / slate / rust oxide paint (never crushed black!).
+                        mm.color.copy(cTint).lerp(new THREE.Color(0xffffff), 0.62);
+                        mm.metalness = 0.28;
+                        mm.roughness = 0.56;
+                        mm.envMapIntensity = 0.78;
+                      } else if (mm.name.includes("Cont_Dark")) {
+                        mm.color.setHex(0x4a545e);
+                        mm.metalness = 0.56;
+                        mm.roughness = 0.48;
+                      }
+                    }
+                  }
+                }
+              });
+              g.position.set(b.x, b.y - 0.02, b.z);
+              g.rotation.y = b.yaw;
+              g.scale.set(1.0, 1.0, 1.0);
+              this.group.add(g);
+              continue;
+            }
+            keep.push(b);
+          }
+          activeBoxes = keep;
+        }
+      } else if (name === "dark") {
+        const contHero = heroAssets().campContainer;
+        if (contHero) {
+          activeBoxes = boxes.filter((b) => !(b.w >= 6.0 && b.w <= 6.4 && b.d >= 2.3 && b.d <= 2.7 && b.h <= 0.18));
+        }
+      } else if (name === "canvas") {
+        const shelterHero = heroAssets().campShelter;
+        const sandbagHero = heroAssets().sandbagWall;
+        if (shelterHero || sandbagHero) {
+          const keep: typeof boxes = [];
+          for (const b of boxes) {
+            // Camp tent base (4.6 x 1.5 x 3.6) -> corrugated steel Quonset military bunker hut!
+            if (shelterHero && b.w > 4.2 && b.d > 3.2 && b.h >= 1.2 && b.h <= 1.8) {
+              const g = cloneStaticGlb(shelterHero, { castShadow: true, receiveShadow: true, envMapIntensity: 0.95 });
+              g.traverse((o) => {
+                if (o instanceof THREE.Mesh) {
+                  const ms = Array.isArray(o.material) ? o.material : [o.material];
+                  for (const mm of ms) if (mm instanceof THREE.MeshStandardMaterial) mm.normalScale.set(0.28, 0.28);
+                }
+              });
+              g.position.set(b.x, b.y - 0.04, b.z);
+              g.rotation.y = b.yaw + Math.PI / 2;
+              g.scale.set(0.72, 0.72, 0.72);
+              this.group.add(g);
+              continue;
+            }
+            // Skip upper stacked roof-tier boxes of the same procedural tent footprint.
+            if (shelterHero && b.w >= 3.8 && b.w <= 4.4 && b.d >= 1.1 && b.d <= 2.9 && b.h <= 0.7) {
+              continue;
+            }
+            // Camp perimeter sandbag wall segment (3.1 x 0.95 x 0.95) -> sculpted 2K burlap sandbag revetment!
+            if (sandbagHero && b.w >= 2.6 && b.w <= 3.6 && b.d >= 0.7 && b.d <= 1.3 && b.h >= 0.7 && b.h <= 1.2) {
+              const g = cloneStaticGlb(sandbagHero, { castShadow: true, receiveShadow: true, envMapIntensity: 0.75 });
+              g.traverse((o) => {
+                if (o instanceof THREE.Mesh) {
+                  const ms = Array.isArray(o.material) ? o.material : [o.material];
+                  for (const mm of ms) if (mm instanceof THREE.MeshStandardMaterial) mm.normalScale.set(0.45, 0.45);
+                }
+              });
+              g.position.set(b.x, b.y - 0.06, b.z);
+              g.rotation.y = b.yaw;
+              g.scale.set(1.06, 1.15, 1.15);
+              this.group.add(g);
+              continue;
+            }
+            keep.push(b);
+          }
+          activeBoxes = keep;
+        }
+      }
+      if (!activeBoxes.length) continue;
+      const mesh = new THREE.InstancedMesh(geo, mats[name], activeBoxes.length);
       const glow = name.startsWith("glow");
-      boxes.forEach((b, i) => {
+      activeBoxes.forEach((b, i) => {
         m.compose(new THREE.Vector3(b.x, b.y + b.h / 2, b.z), q.setFromAxisAngle(up, b.yaw), new THREE.Vector3(b.w, b.h, b.d));
         mesh.setMatrixAt(i, m);
         if (!glow) mesh.setColorAt(i, new THREE.Color(b.tint));
@@ -260,12 +356,13 @@ export class Structures {
       return g;
     });
     const mats = [
-      triplanar(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), "rock-basalt", { pair: lib.pair("basalt"), tile: 0.3, space: "world", bump: 1.25 }),
+      triplanar(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), "rock-basalt", { pair: lib.pair("basalt"), tile: 0.3, space: "world", antiTile: true, bump: 1.3 }),
       triplanar(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), "rock-moss", {
         pair: lib.pair("basalt"),
         tile: 0.3,
         space: "world",
-        bump: 1.25,
+        antiTile: true,
+        bump: 1.3,
         color: "float mo = smoothstep(0.32, 0.84, normalize(vTNor).y + (triAlb.a - 0.5) * 0.82); diffuseColor.rgb = mix(diffuseColor.rgb * 1.7, vec3(0.095, 0.155, 0.045) * (0.6 + triAlb.a), mo * 0.84);",
       }),
     ];
@@ -424,27 +521,30 @@ export class CaveMesh {
     g.computeVertexNormals();
     g.computeBoundingSphere();
     const mat = triplanar(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide }), "cave", {
-      pair: lib.pair("basalt"),
-      tile: 0.14,
+      pair: lib.pair("cave_rock"),
+      tile: 0.28,
       space: "world",
-      bump: 1.45,
+      antiTile: true,
+      bump: 1.85,
       pars: "varying float vSky; uniform sampler2D tNoise;",
       color: /* glsl */ `
         vec3 cn = normalize(vTNor);
-        float strata = texture2D(tNoise, vec2(vWPos.y * 0.085, (vWPos.x + vWPos.z) * 0.008)).g;
+        // Isotropic rock strata (fixes the old 10.6:1 horizontal UV smearing on vertical cave walls).
+        float strata = texture2D(tNoise, vec2(vWPos.y * 0.042, length(vWPos.xz) * 0.038 + vWPos.x * 0.016)).g;
         float floorPool = smoothstep(0.68, 0.96, cn.y) * smoothstep(0.46, 0.68, texture2D(tNoise, vWPos.xz * 0.045).r);
-        float dampBand = smoothstep(0.32, 0.7, texture2D(tNoise, vWPos.xz * 0.015).r) * (0.45 + 0.55 * abs(cn.y));
-        // Deep volcanic cavern slate & damp basalt with glossy groundwater seepage pools.
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.08, 0.105, 0.13) * (0.65 + 0.55 * strata), 0.42);
-        diffuseColor.rgb *= mix(vec3(0.95, 1.12, 1.32), vec3(1.48, 1.24, 1.05), smoothstep(0.36, 0.68, strata));
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.36 + vec3(0.01, 0.038, 0.045), floorPool);
-        vec2 vuv = vWPos.xz * 0.022 + vWPos.y * 0.016;
-        float veinA = texture2D(tNoise, vuv).r;
-        vec2 vg = vec2(texture2D(tNoise, vuv + vec2(0.006, 0.0)).r, texture2D(tNoise, vuv + vec2(0.0, 0.006)).r) - veinA;
-        float veinD = abs(veinA - 0.5) / max(length(vg) / 0.29, 0.02);
-        float vein = smoothstep(0.16, 0.02, veinD + (triAlb.a - 0.5) * 0.08) * smoothstep(0.46, 0.62, texture2D(tNoise, vWPos.zx * 0.012 + vWPos.y * 0.01).g);`,
-      rough: "roughnessFactor = mix(mix(roughnessFactor * 0.72, 0.14, clamp(smoothstep(0.52, 0.72, strata) * 0.55 + dampBand * 0.38, 0.0, 1.0)), 0.035, floorPool);",
-      emissive: "totalEmissiveRadiance += vec3(0.06, 0.96, 0.88) * vein * (0.82 + 0.32 * sin(uTime * 1.4 + vWPos.x * 0.2)) * 2.25;",
+        float dampBand = smoothstep(0.32, 0.7, texture2D(tNoise, vWPos.xz * 0.018).r) * (0.45 + 0.55 * abs(cn.y));
+        // Crisp volcanic cavern slate & damp basalt with glossy groundwater seepage pools.
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.11, 0.145, 0.18) * (0.7 + 0.55 * strata), 0.36);
+        diffuseColor.rgb *= mix(vec3(0.96, 1.12, 1.32), vec3(1.48, 1.28, 1.1), smoothstep(0.36, 0.68, strata));
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.36 + vec3(0.012, 0.045, 0.055), floorPool);
+        // Subtle organic bioluminescent moss & damp mineral seepage nestled strictly in rock crevices (no floating rings!).
+        float crevice = smoothstep(0.56, 0.24, triAlb.a);
+        float dampWall = (1.0 - smoothstep(0.55, 0.92, abs(cn.y))) * smoothstep(0.35, 0.72, strata);
+        float mossPatch = smoothstep(0.46, 0.78, texture2D(tNoise, vWPos.xz * 0.036 + vec2(vWPos.y * 0.024, -vWPos.y * 0.018)).g);
+        float bioMoss = crevice * (0.45 * dampWall + 0.35 * (1.0 - floorPool)) * mossPatch * smoothstep(0.15, 0.85, 1.0 - vSky);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.06, 0.24, 0.22), bioMoss * 0.65);`,
+      rough: "roughnessFactor = mix(mix(roughnessFactor * 0.72, 0.14, clamp(smoothstep(0.52, 0.72, strata) * 0.55 + dampBand * 0.38, 0.0, 1.0)), 0.032, floorPool);",
+      emissive: "totalEmissiveRadiance += vec3(0.05, 0.68, 0.62) * bioMoss * (0.85 + 0.18 * sin(uTime * 1.1 + vWPos.x * 0.15 + vWPos.z * 0.12)) * 0.32;",
       extra: (s) => {
         s.uniforms.tNoise = { value: lib.noise };
         s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aSky; varying float vSky;").replace("#include <fog_vertex>", "#include <fog_vertex>");
@@ -470,40 +570,72 @@ export class CaveMesh {
   }
 
   private crystals(world: World): THREE.InstancedMesh {
-    // Multi-tier 11-prism quartz crystal cluster with faceted tips.
-    const kit = new Kit();
-    for (let i = 0; i < 11; i++) {
-      const a = i * 2.39996;
-      const h = i === 0 ? 2.6 : i < 5 ? 1.15 + ((i * 53) % 10) * 0.13 : 0.48 + ((i * 37) % 7) * 0.09;
-      const r = i === 0 ? 0.32 : i < 5 ? 0.15 + (i % 3) * 0.045 : 0.09 + (i % 2) * 0.035;
-      const tilt = i === 0 ? 0.05 : i < 5 ? 0.36 + (i % 3) * 0.14 : 0.62 + (i % 3) * 0.16;
-      const g = new THREE.CylinderGeometry(r * 0.8, r, h, 6).translate(0, h / 2, 0);
-      const tip = new THREE.ConeGeometry(r * 0.8, r * 2.1, 6).translate(0, h + r * 1.05, 0);
-      const rot: [number, number, number] = [Math.sin(a) * tilt, a, -Math.cos(a) * tilt];
-      const rad = i === 0 ? 0 : i < 5 ? 0.28 : 0.44;
-      const p: [number, number, number] = [Math.cos(a) * rad, -0.18, Math.sin(a) * rad];
-      kit.add(g, 0xffffff, p, rot).add(tip, 0xffffff, p, rot);
-    }
-    const geo = kit.build();
-    const mat = patch(new THREE.MeshPhysicalMaterial({ roughness: 0.06, metalness: 0.12, clearcoat: 1.0, clearcoatRoughness: 0.04, envMapIntensity: 2.2 }), "crystal", (s) => {
-      s.fragmentShader = s.fragmentShader.replace(
-        "#include <emissivemap_fragment>",
-        `float ndv = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);
-         float fr = pow(1.0 - ndv, 2.2);
-         float core = pow(ndv, 3.0) * 0.65;
-         totalEmissiveRadiance += diffuseColor.rgb * (0.28 + core + fr * 3.1) * (0.85 + 0.15 * sin(uTime * 1.1 + vWPos.x * 0.3)) * 1.9;`,
+    const hero = firstMesh(heroAssets().crystal);
+    let geo: THREE.BufferGeometry;
+    let mat: THREE.MeshPhysicalMaterial;
+    if (hero) {
+      geo = hero.geometry;
+      mat = patch(
+        new THREE.MeshPhysicalMaterial({
+          map: hero.material.map ?? null,
+          roughness: 0.14,
+          metalness: 0.15,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.05,
+          envMapIntensity: 2.3,
+        }),
+        "crystal-hero",
+        (s) => {
+          s.fragmentShader = s.fragmentShader.replace(
+            "#include <emissivemap_fragment>",
+            `float ndv = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);
+             float fr = pow(1.0 - ndv, 2.2);
+             float crystalMask = smoothstep(0.18, 0.42, vWPos.y - floor(vWPos.y) + 0.25) * 0.45 + 0.55;
+             totalEmissiveRadiance += diffuseColor.rgb * (0.34 + fr * 2.2) * crystalMask * (0.88 + 0.14 * sin(uTime * 1.15 + vWPos.x * 0.3)) * 1.38;`,
+          );
+        },
       );
-    });
+    } else {
+      // Multi-tier 11-prism quartz crystal cluster with faceted tips (fallback).
+      const kit = new Kit();
+      for (let i = 0; i < 11; i++) {
+        const a = i * 2.39996;
+        const h = i === 0 ? 2.6 : i < 5 ? 1.15 + ((i * 53) % 10) * 0.13 : 0.48 + ((i * 37) % 7) * 0.09;
+        const r = i === 0 ? 0.32 : i < 5 ? 0.15 + (i % 3) * 0.045 : 0.09 + (i % 2) * 0.035;
+        const tilt = i === 0 ? 0.05 : i < 5 ? 0.36 + (i % 3) * 0.14 : 0.62 + (i % 3) * 0.16;
+        const g = new THREE.CylinderGeometry(r * 0.8, r, h, 6).translate(0, h / 2, 0);
+        const tip = new THREE.ConeGeometry(r * 0.8, r * 2.1, 6).translate(0, h + r * 1.05, 0);
+        const rot: [number, number, number] = [Math.sin(a) * tilt, a, -Math.cos(a) * tilt];
+        const rad = i === 0 ? 0 : i < 5 ? 0.28 : 0.44;
+        const p: [number, number, number] = [Math.cos(a) * rad, -0.18, Math.sin(a) * rad];
+        kit.add(g, 0xffffff, p, rot).add(tip, 0xffffff, p, rot);
+      }
+      geo = kit.build();
+      mat = patch(new THREE.MeshPhysicalMaterial({ roughness: 0.06, metalness: 0.12, clearcoat: 1.0, clearcoatRoughness: 0.04, envMapIntensity: 2.2 }), "crystal", (s) => {
+        s.fragmentShader = s.fragmentShader.replace(
+          "#include <emissivemap_fragment>",
+          `float ndv = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);
+           float fr = pow(1.0 - ndv, 2.2);
+           float core = pow(ndv, 3.0) * 0.65;
+           totalEmissiveRadiance += diffuseColor.rgb * (0.28 + core + fr * 3.1) * (0.85 + 0.15 * sin(uTime * 1.1 + vWPos.x * 0.3)) * 1.9;`,
+        );
+      });
+    }
     const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, world.crystals.length));
     const m = new THREE.Matrix4();
     const up = new THREE.Vector3(0, 1, 0);
+    // Hero crystal cluster is normalized ~1m tall; boost 2.4x so cavern formations dominate like crystalline cathedrals!
+    const boost = hero ? 2.45 : 1.35;
     world.crystals.forEach((c, i) => {
-      m.compose(new THREE.Vector3(c.x, c.y, c.z), new THREE.Quaternion().setFromAxisAngle(up, c.rot), new THREE.Vector3(c.s, c.s, c.s));
+      const sy = c.s * boost * (0.88 + (i % 3) * 0.14);
+      const sxz = c.s * boost * (0.9 + ((i + 1) % 3) * 0.12);
+      m.compose(new THREE.Vector3(c.x, c.y - (hero ? 0.22 : 0.08), c.z), new THREE.Quaternion().setFromAxisAngle(up, c.rot), new THREE.Vector3(sxz, sy, sxz));
       mesh.setMatrixAt(i, m);
-      mesh.setColorAt(i, new THREE.Color(c.kind ? PAL.violet : 0x35d6e0));
+      mesh.setColorAt(i, new THREE.Color(hero ? (c.kind ? 0xe0b6ff : 0x7efbff) : c.kind ? PAL.violet : 0x35e6f0));
     });
     mesh.computeBoundingSphere();
-    this.disposables.push(geo, mat, mesh);
+    if (!hero) this.disposables.push(geo);
+    this.disposables.push(mat, mesh);
     return mesh;
   }
 
@@ -546,7 +678,7 @@ export class CaveMesh {
         }
       }
     });
-    const mat = triplanar(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), "stalactite", { pair: lib.pair("basalt"), tile: 0.3, space: "world", color: "diffuseColor.rgb *= vec3(1.5, 1.4, 1.35);", extra: (s) => maskSun(s, "0.0") });
+    const mat = triplanar(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), "stalactite", { pair: lib.pair("cave_rock"), tile: 0.3, space: "world", antiTile: true, color: "diffuseColor.rgb *= vec3(1.5, 1.4, 1.35);", extra: (s) => maskSun(s, "0.0") });
     const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, spots.length));
     spots.forEach((m, i) => mesh.setMatrixAt(i, m));
     mesh.computeBoundingSphere();
@@ -586,7 +718,7 @@ export class CaveMesh {
         spots.push(new THREE.Matrix4().compose(new THREE.Vector3(x, cs.floor - 0.15, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a), new THREE.Vector3(s, s * (0.75 + hash2(i, ni, 34) * 0.85), s)));
       }
     });
-    const mat = triplanar(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), "stalagmite", { pair: lib.pair("basalt"), tile: 0.3, space: "world", color: "diffuseColor.rgb *= vec3(1.4, 1.38, 1.44);", extra: (s) => maskSun(s, "0.0") });
+    const mat = triplanar(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), "stalagmite", { pair: lib.pair("cave_rock"), tile: 0.3, space: "world", antiTile: true, color: "diffuseColor.rgb *= vec3(1.4, 1.38, 1.44);", extra: (s) => maskSun(s, "0.0") });
     const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, spots.length));
     spots.forEach((m, i) => mesh.setMatrixAt(i, m));
     mesh.computeBoundingSphere();

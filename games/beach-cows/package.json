@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1 --port 5206",
+    "dev": "vite --host 127.0.0.1 --port 5212",
     "build": "tsc --noEmit && vite build",
-    "start": "vite preview --host 127.0.0.1 --port 5207",
+    "start": "vite preview --host 127.0.0.1 --port 5213",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "bots": "node scripts/bots.mjs",

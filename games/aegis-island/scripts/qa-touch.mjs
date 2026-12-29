@@ -1,0 +1,345 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { hooks, launch, open, serve, waitScreen } from "./lib.mjs";
+
+const root = path.resolve(import.meta.dirname, "..");
+const outDir = path.join(root, "docs/qa");
+await mkdir(outDir, { recursive: true });
+
+const srv = await serve(5193);
+const browser = await launch();
+
+const checks = [];
+const check = (name, pass, detail = "") => {
+  checks.push({ name, pass: !!pass, detail: typeof detail === "string" ? detail : JSON.stringify(detail) });
+  console.log(`${pass ? "ok  " : "FAIL"} ${name}  ${checks.at(-1).detail}`);
+};
+
+const allErrors = [];
+
+function rectOverlap(a, b, tol = 2) {
+  if (!a || !b) return false;
+  return (
+    a.left + tol < b.right &&
+    a.right - tol > b.left &&
+    a.top + tol < b.bottom &&
+    a.bottom - tol > b.top
+  );
+}
+
+async function getHudRects(page) {
+  return page.evaluate(() => {
+    const grab = (sel) => {
+      const el = document.querySelector(sel);
+      if (!el || el.hidden) return null;
+      const cs = getComputedStyle(el);
+      if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) return null;
+      const r = el.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) return null;
+      return { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom), width: Math.round(r.width), height: Math.round(r.height) };
+    };
+    const isRiding = !document.querySelector(".touch-drive")?.hidden;
+    return {
+      topBar: grab(".touch-top"),
+      goal: grab(".goal"),
+      corner: grab(".corner"),
+      vitals: grab(".vitals"),
+      arms: grab(isRiding ? ".ride" : ".arms"),
+      actions: grab(isRiding ? ".touch-drive" : ".touch-foot"),
+      fire: grab(isRiding ? ".touch-pedal-gas" : ".touch-fire"),
+      stickBase: grab(".touch-stick-base"),
+      compass: grab(".top"),
+      radio: grab(".radio.on"),
+    };
+  });
+}
+
+async function assertNoHudOverlaps(page, label) {
+  const r = await getHudRects(page);
+  const pairs = [
+    ["topBar", "goal"],
+    ["topBar", "corner"],
+    ["goal", "corner"],
+    ["corner", "arms"],
+    ["corner", "actions"],
+    ["corner", "radio"],
+    ["vitals", "arms"],
+    ["vitals", "actions"],
+    ["arms", "actions"],
+    ["arms", "radio"],
+  ];
+  const collisions = [];
+  for (const [a, b] of pairs) {
+    if (rectOverlap(r[a], r[b])) {
+      collisions.push({ a, b, ra: r[a], rb: r[b] });
+    }
+  }
+  check(`${label}: HUD panels do not overlap`, collisions.length === 0, collisions.length ? collisions : { fire: r.fire, arms: r.arms, actions: r.actions, corner: r.corner });
+  return r;
+}
+
+async function dispatchPointer(page, selectorOrNull, type, opts) {
+  await page.evaluate(
+    ([sel, evType, o]) => {
+      const target = sel ? document.querySelector(sel) : document.elementFromPoint(o.x, o.y) ?? document.body;
+      const ev = new PointerEvent(evType, {
+        bubbles: true,
+        cancelable: true,
+        pointerId: o.id,
+        pointerType: o.pointerType ?? "touch",
+        clientX: o.x,
+        clientY: o.y,
+        isPrimary: o.id === 1,
+        button: 0,
+        buttons: evType === "pointerup" || evType === "pointercancel" ? 0 : 1,
+      });
+      target.dispatchEvent(ev);
+    },
+    [selectorOrNull, type, opts],
+  );
+}
+
+async function centerOf(page, selector) {
+  return page.evaluate((sel) => {
+    const r = document.querySelector(sel).getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
+  }, selector);
+}
+
+async function runViewport(name, viewport) {
+  const { ctx, page, errors } = await open(browser, `${srv.base}/play/?qa=1&seed=1977`, {
+    ...viewport,
+    hasTouch: true,
+    isMobile: true,
+    deviceScaleFactor: 2,
+  });
+  const H = (fn, arg) => hooks(page, fn, arg);
+  const tag = `${name} (${viewport.width}x${viewport.height})`;
+
+  try {
+    await waitScreen(page, "title");
+    await page.getByRole("button", { name: "New Island" }).tap();
+    await page.fill("#seed", "1977");
+    await page.getByRole("button", { name: "Land" }).tap();
+    await waitScreen(page, null);
+    await H((h) => h.manual(true));
+
+    // Give the player a scenic coastal view and full weapon loadout for swap/radial testing.
+    await H((h) => {
+      const g = h.app.game;
+      g.inventory.weapons = ["rifle", "scatter", "rail", "arc"];
+      g.inventory.ammo.rifle.mag = 36;
+      g.inventory.ammo.rifle.reserve = 144;
+      h.setState({ x: -372, z: 640, yaw: 0.6, pitch: 0.05, time: 0.45, god: true });
+      h.settings({ weather: "clear" });
+      h.step(0.6);
+    });
+
+    const uiVisible = await page.evaluate(() => !document.querySelector(".touch-ui")?.hidden);
+    check(`${tag}: touch UI auto-shows on touch device`, uiVisible);
+
+    // Confirm no overlap on foot
+    const footRects = await assertNoHudOverlaps(page, `${tag} on-foot`);
+    check(
+      `${tag}: FIRE button >= 72x72px`,
+      footRects.fire && footRects.fire.width >= 72 && footRects.fire.height >= 72,
+      footRects.fire,
+    );
+
+    // Confirm floating thumbstick moves player & spawns under thumb
+    const spawnX = Math.max(76, Math.round(viewport.width * 0.19));
+    const spawnY = viewport.height - (name === "portrait" ? 96 : 86);
+    const startPos = await H((h) => ({ x: h.app.game.player.x, z: h.app.game.player.z, yaw: h.app.game.player.yaw, pitch: h.app.game.player.pitch }));
+
+    await dispatchPointer(page, ".touch-stick-zone", "pointerdown", { id: 1, x: spawnX, y: spawnY });
+    await dispatchPointer(page, ".touch-stick-zone", "pointermove", { id: 1, x: spawnX, y: spawnY - 70 });
+    await H((h) => h.step(0.6));
+    const stickState = await H((h) => ({
+      x: h.app.game.player.x,
+      z: h.app.game.player.z,
+      sprinting: h.app.game.player.sprinting,
+      autoSprint: h.app.input.touchAutoSprint,
+      stickLive: document.querySelector(".touch-stick-base")?.classList.contains("live"),
+    }));
+    const walked = Math.hypot(stickState.x - startPos.x, stickState.z - startPos.z);
+    check(`${tag}: floating stick moves & forward push triggers sprint`, walked > 1.0 && stickState.autoSprint && stickState.stickLive, { walked: +walked.toFixed(2), autoSprint: stickState.autoSprint, sprinting: stickState.sprinting });
+
+    // Capture on-foot screenshot while thumbstick is live & floating under thumb
+    await page.screenshot({ path: path.join(outDir, `mobile-${name}-foot.png`), timeout: 120_000 });
+    await dispatchPointer(page, ".touch-stick-zone", "pointerup", { id: 1, x: spawnX, y: spawnY - 70 });
+
+    // Confirm right-half drag changes yaw & pitch
+    const lookX = viewport.width * 0.65;
+    const lookY = viewport.height * 0.35;
+    const beforeLook = await H((h) => ({ yaw: h.app.game.player.yaw, pitch: h.app.game.player.pitch }));
+    await dispatchPointer(page, ".touch-look-zone", "pointerdown", { id: 2, x: lookX, y: lookY });
+    await dispatchPointer(page, ".touch-look-zone", "pointermove", { id: 2, x: lookX + 90, y: lookY - 45 });
+    await H((h) => h.step(0.15));
+    await dispatchPointer(page, ".touch-look-zone", "pointerup", { id: 2, x: lookX + 90, y: lookY - 45 });
+    const afterLook = await H((h) => ({ yaw: h.app.game.player.yaw, pitch: h.app.game.player.pitch }));
+    const dYaw = afterLook.yaw - beforeLook.yaw;
+    const dPitch = afterLook.pitch - beforeLook.pitch;
+    check(`${tag}: right drag changes yaw and pitch`, Math.abs(dYaw) > 0.35 && dPitch > 0.15, { dYaw: +dYaw.toFixed(3), dPitch: +dPitch.toFixed(3) });
+
+    // Confirm simultaneous move + look + fire (3 independent pointer IDs) AND fire-drag aims
+    const fireCenter = await centerOf(page, '[data-touch-btn="fire"]');
+    const beforeCombo = await H((h) => ({
+      x: h.app.game.player.x,
+      z: h.app.game.player.z,
+      yaw: h.app.game.player.yaw,
+      mag: h.app.game.inventory.ammo.rifle.mag,
+    }));
+    await dispatchPointer(page, ".touch-stick-zone", "pointerdown", { id: 11, x: spawnX, y: spawnY });
+    await dispatchPointer(page, ".touch-stick-zone", "pointermove", { id: 11, x: spawnX + 35, y: spawnY - 55 });
+    await dispatchPointer(page, ".touch-look-zone", "pointerdown", { id: 12, x: lookX, y: lookY });
+    await dispatchPointer(page, '[data-touch-btn="fire"]', "pointerdown", { id: 13, x: fireCenter.x, y: fireCenter.y });
+    await dispatchPointer(page, ".touch-look-zone", "pointermove", { id: 12, x: lookX - 55, y: lookY + 10 });
+    await dispatchPointer(page, '[data-touch-btn="fire"]', "pointermove", { id: 13, x: fireCenter.x - 20, y: fireCenter.y - 10 });
+    await H((h) => h.step(0.45));
+    const afterCombo = await H((h) => ({
+      x: h.app.game.player.x,
+      z: h.app.game.player.z,
+      yaw: h.app.game.player.yaw,
+      mag: h.app.game.inventory.ammo.rifle.mag,
+    }));
+    await dispatchPointer(page, ".touch-stick-zone", "pointerup", { id: 11, x: spawnX + 35, y: spawnY - 55 });
+    await dispatchPointer(page, ".touch-look-zone", "pointerup", { id: 12, x: lookX - 55, y: lookY + 10 });
+    await dispatchPointer(page, '[data-touch-btn="fire"]', "pointerup", { id: 13, x: fireCenter.x - 20, y: fireCenter.y - 10 });
+    const comboMoved = Math.hypot(afterCombo.x - beforeCombo.x, afterCombo.z - beforeCombo.z);
+    const comboYaw = Math.abs(afterCombo.yaw - beforeCombo.yaw);
+    const comboFired = beforeCombo.mag - afterCombo.mag;
+    check(`${tag}: simultaneous move + look + fire works`, comboMoved > 0.5 && comboYaw > 0.2 && comboFired >= 2, { moved: +comboMoved.toFixed(2), dYaw: +comboYaw.toFixed(3), shots: comboFired });
+
+    // Confirm ADS toggle + screenshot
+    const adsBtn = await centerOf(page, '[data-touch-btn="aim"]');
+    await dispatchPointer(page, '[data-touch-btn="aim"]', "pointerdown", { id: 20, x: adsBtn.x, y: adsBtn.y });
+    await dispatchPointer(page, '[data-touch-btn="aim"]', "pointerup", { id: 20, x: adsBtn.x, y: adsBtn.y });
+    await H((h) => h.step(0.35));
+    const adsVal = await H((h) => h.app.game.sys.arsenal.weapons.aim);
+    check(`${tag}: ADS toggle aims weapon`, adsVal > 0.6, { aim: +adsVal.toFixed(2) });
+    await page.screenshot({ path: path.join(outDir, `mobile-${name}-ads.png`), timeout: 120_000 });
+    // Toggle ADS off
+    await dispatchPointer(page, '[data-touch-btn="aim"]', "pointerdown", { id: 21, x: adsBtn.x, y: adsBtn.y });
+    await dispatchPointer(page, '[data-touch-btn="aim"]', "pointerup", { id: 21, x: adsBtn.x, y: adsBtn.y });
+    await H((h) => h.step(0.15, false));
+
+    // Confirm crouch toggle
+    const crouchBtn = await centerOf(page, '[data-touch-btn="crouch"]');
+    await dispatchPointer(page, '[data-touch-btn="crouch"]', "pointerdown", { id: 22, x: crouchBtn.x, y: crouchBtn.y });
+    await dispatchPointer(page, '[data-touch-btn="crouch"]', "pointerup", { id: 22, x: crouchBtn.x, y: crouchBtn.y });
+    await H((h) => h.step(0.2, false));
+    const crouched = await H((h) => h.app.game.player.crouching);
+    check(`${tag}: CROUCH toggles crouch`, crouched);
+    await dispatchPointer(page, '[data-touch-btn="crouch"]', "pointerdown", { id: 23, x: crouchBtn.x, y: crouchBtn.y });
+    await dispatchPointer(page, '[data-touch-btn="crouch"]', "pointerup", { id: 23, x: crouchBtn.x, y: crouchBtn.y });
+    await H((h) => h.step(0.15, false));
+
+    // Confirm RELOAD works
+    const beforeReload = await H((h) => h.app.game.inventory.ammo.rifle.mag);
+    const rldBtn = await centerOf(page, '[data-touch-btn="reload"]');
+    await dispatchPointer(page, '[data-touch-btn="reload"]', "pointerdown", { id: 24, x: rldBtn.x, y: rldBtn.y });
+    await dispatchPointer(page, '[data-touch-btn="reload"]', "pointerup", { id: 24, x: rldBtn.x, y: rldBtn.y });
+    await H((h) => h.step(2.1, false));
+    const afterReload = await H((h) => h.app.game.inventory.ammo.rifle.mag);
+    check(`${tag}: RELOAD refills magazine`, afterReload === 36 && afterReload > beforeReload, { before: beforeReload, after: afterReload });
+
+    // Confirm SWAP tap cycles weapon
+    const swapBtn = await centerOf(page, '[data-touch-btn="swap"]');
+    await dispatchPointer(page, '[data-touch-btn="swap"]', "pointerdown", { id: 25, x: swapBtn.x, y: swapBtn.y });
+    await dispatchPointer(page, '[data-touch-btn="swap"]', "pointerup", { id: 25, x: swapBtn.x, y: swapBtn.y });
+    await H((h) => h.step(0.35, false));
+    const swappedTo = await H((h) => h.app.game.sys.arsenal.weapons.current);
+    check(`${tag}: SWAP tap cycles weapon`, swappedTo === "scatter", { weapon: swappedTo });
+
+    // Confirm SWAP long-press opens radial and picks rail (bottom slice -> index 2)
+    if (name === "portrait") {
+      await dispatchPointer(page, '[data-touch-btn="swap"]', "pointerdown", { id: 26, x: swapBtn.x, y: swapBtn.y });
+      await page.waitForTimeout(340);
+      await dispatchPointer(page, '[data-touch-btn="swap"]', "pointermove", { id: 26, x: swapBtn.x, y: swapBtn.y + 62 });
+      const radialOpen = await page.evaluate(() => !document.querySelector(".touch-radial")?.hidden);
+      await page.screenshot({ path: path.join(outDir, `mobile-${name}-radial.png`), timeout: 120_000 });
+      await dispatchPointer(page, '[data-touch-btn="swap"]', "pointerup", { id: 26, x: swapBtn.x, y: swapBtn.y + 62 });
+      await H((h) => h.step(0.35, false));
+      const radialPicked = await H((h) => h.app.game.sys.arsenal.weapons.current);
+      check(`${tag}: SWAP long-press radial picks weapon`, radialOpen && radialPicked === "rail", { radialOpen, radialPicked });
+
+      // Quick touch settings drawer screenshot
+      const tuneBtn = await centerOf(page, '[data-touch-btn="tune"]');
+      await dispatchPointer(page, '[data-touch-btn="tune"]', "pointerdown", { id: 27, x: tuneBtn.x, y: tuneBtn.y });
+      await dispatchPointer(page, '[data-touch-btn="tune"]', "pointerup", { id: 27, x: tuneBtn.x, y: tuneBtn.y });
+      await page.waitForTimeout(80);
+      await page.screenshot({ path: path.join(outDir, `mobile-${name}-drawer.png`), timeout: 120_000 });
+      await dispatchPointer(page, ".touch-drawer-close", "pointerdown", { id: 28, x: tuneBtn.x, y: tuneBtn.y });
+    }
+
+    // Confirm Vehicle Mode switches cluster, drives, steers, and exits
+    await H((h) => {
+      const g = h.app.game;
+      const v = g.sys.garage.vehicles.find((q) => q.id === "rover-camp");
+      g.sys.garage.enter(v);
+      h.step(0.2);
+    });
+    const driveModeVisible = await page.evaluate(() => !document.querySelector(".touch-drive")?.hidden && document.querySelector(".touch-foot")?.hidden);
+    check(`${tag}: vehicle mode switches cluster`, driveModeVisible);
+    await assertNoHudOverlaps(page, `${tag} vehicle`);
+
+    const vStart = await H((h) => ({ x: h.app.game.player.x, z: h.app.game.player.z }));
+    const gasBtn = await centerOf(page, '[data-touch-btn="gas"]');
+    await dispatchPointer(page, '[data-touch-btn="gas"]', "pointerdown", { id: 30, x: gasBtn.x, y: gasBtn.y });
+    await H((h) => h.step(1.2));
+    const vMoved = await H((h) => ({ x: h.app.game.player.x, z: h.app.game.player.z, speed: h.app.game.sys.garage.riding?.speed ?? 0 }));
+    await page.screenshot({ path: path.join(outDir, `mobile-${name}-vehicle.png`), timeout: 120_000 });
+    await dispatchPointer(page, '[data-touch-btn="gas"]', "pointerup", { id: 30, x: gasBtn.x, y: gasBtn.y });
+    const drivenDist = Math.hypot(vMoved.x - vStart.x, vMoved.z - vStart.z);
+    check(`${tag}: vehicle GAS pedal drives forward`, drivenDist > 2 && vMoved.speed > 1, { metres: +drivenDist.toFixed(2), speed: +vMoved.speed.toFixed(2) });
+
+    // Exit via EXIT button
+    const exitBtn = await centerOf(page, '[data-touch-btn="exit"]');
+    await dispatchPointer(page, '[data-touch-btn="exit"]', "pointerdown", { id: 31, x: exitBtn.x, y: exitBtn.y });
+    await dispatchPointer(page, '[data-touch-btn="exit"]', "pointerup", { id: 31, x: exitBtn.x, y: exitBtn.y });
+    await H((h) => h.step(0.15, false));
+    const exited = await H((h) => h.app.game.sys.garage.riding === null);
+    check(`${tag}: vehicle EXIT button leaves vehicle`, exited);
+
+    // Auto-hide on physical keyboard press, then auto-show on touch
+    await page.keyboard.press("KeyA");
+    await H((h) => h.step(0.1, false));
+    const hiddenAfterKey = await page.evaluate(() => document.querySelector(".touch-ui")?.hidden);
+    await dispatchPointer(page, "#view", "pointerdown", { id: 40, x: lookX, y: lookY });
+    await dispatchPointer(page, "#view", "pointerup", { id: 40, x: lookX, y: lookY });
+    await H((h) => h.step(0.1, false));
+    const shownAfterTouch = await page.evaluate(() => !document.querySelector(".touch-ui")?.hidden);
+    check(`${tag}: auto-hides on keyboard & auto-shows on touch`, hiddenAfterKey && shownAfterTouch, { hiddenAfterKey, shownAfterTouch });
+
+    // Measure frame timing (software renderer note recorded in JSON)
+    const timing = await H((h) => {
+      const t0 = performance.now();
+      for (let i = 0; i < 6; i++) h.step(1 / 60, false);
+      const simMs = (performance.now() - t0) / 6;
+      return { simMs: +simMs.toFixed(2) };
+    });
+    check(`${tag}: fixed-step simulation overhead < 8ms/frame`, timing.simMs < 8, timing);
+
+    check(`${tag}: zero console errors`, errors.length === 0, errors);
+    allErrors.push(...errors);
+  } finally {
+    await ctx.close();
+  }
+}
+
+try {
+  await runViewport("portrait", { width: 390, height: 844 });
+  await runViewport("landscape", { width: 844, height: 390 });
+} finally {
+  await browser.close();
+  srv.stop();
+}
+
+const passed = checks.filter((c) => c.pass).length;
+const failed = checks.length - passed;
+await writeFile(
+  path.join(outDir, "mobile-touch-evidence.json"),
+  `${JSON.stringify({ game: "aegis-island", renderer: "SwiftShader (software)", passed, failed, checks }, null, 2)}\n`,
+);
+console.log(`\n${passed}/${checks.length} passed (${failed} failed)`);
+process.exit(failed ? 1 : 0);

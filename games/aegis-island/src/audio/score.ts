@@ -22,6 +22,7 @@ export interface ScoreState {
 export class Score {
   private readonly ctx: AudioContext;
   private readonly out: GainNode;
+  private readonly duck: GainNode;
   private readonly calm: GainNode;
   private readonly fight: GainNode;
   private readonly noise: AudioBuffer;
@@ -35,6 +36,7 @@ export class Score {
   constructor(ctx: AudioContext, dest: AudioNode) {
     this.ctx = ctx;
     this.out = new GainNode(ctx, { gain: 0.5 });
+    this.duck = new GainNode(ctx, { gain: 1 });
     this.calm = new GainNode(ctx, { gain: 0.5 });
     this.fight = new GainNode(ctx, { gain: 0 });
     const delay = new DelayNode(ctx, { delayTime: BEAT * 0.75, maxDelayTime: 2 });
@@ -44,7 +46,7 @@ export class Score {
     this.calm.connect(delay).connect(back).connect(delay);
     delay.connect(wet).connect(this.out);
     this.fight.connect(this.out);
-    this.out.connect(dest);
+    this.out.connect(this.duck).connect(dest);
     this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -53,6 +55,11 @@ export class Score {
 
   setLevel(k: number): void {
     this.out.gain.setTargetAtTime(k * 0.6, this.ctx.currentTime, 0.1);
+  }
+
+  /** Sidechain ducking multiplier (0.25..1.0) driven by foreground engine/impact energy. */
+  setDuck(gain: number, timeConstant = 0.28): void {
+    this.duck.gain.setTargetAtTime(clamp01(gain), this.ctx.currentTime, timeConstant);
   }
 
   update(s: ScoreState): void {

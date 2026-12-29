@@ -53,13 +53,15 @@ export class Camera extends System {
     const { riding: v, cockpit } = sys.garage;
     const dt = f.paused ? 0 : f.dt;
     const cam = stage.camera;
-    const { fov, roll } = !v ? this.eyes(f.alpha) : cockpit ? this.seat(v) : this.chase(v, dt);
+    const pAngles = f.paused ? { yaw: p.yaw, pitch: p.pitch, roll: 0 } : sys.motion.easeAngles(p, f.alpha);
+    const vAngles = v ? (f.paused ? { yaw: v.yaw, pitch: v.pitch, roll: v.roll } : sys.motion.easeAngles(v, f.alpha)) : null;
+    const { fov, roll } = !v ? this.eyes(f.alpha, pAngles.yaw) : cockpit ? this.seat(v, vAngles!) : this.chase(v, dt, pAngles);
 
     this.trauma = Math.max(0, this.trauma - dt * 1.7);
     const s = this.trauma * this.trauma * settings.cameraShake;
     const n = (k: number) => Math.sin(time * 31 * k) * 0.6 + Math.sin(time * 31 * k * 2.3 + 1) * 0.4;
-    const pitch = v && !cockpit ? clamp(p.pitch, PITCH_DOWN, PITCH_UP) : p.pitch;
-    cam.rotation.set(pitch + s * 0.035 * n(1.1) + (v && cockpit ? v.pitch * 0.55 : 0), p.yaw + s * 0.03 * n(0.9), roll + s * 0.05 * n(1.4), "YXZ");
+    const pitch = v && !cockpit ? clamp(pAngles.pitch, PITCH_DOWN, PITCH_UP) : pAngles.pitch;
+    cam.rotation.set(pitch + s * 0.035 * n(1.1) + (v && cockpit ? vAngles!.pitch * 0.55 : 0), pAngles.yaw + s * 0.03 * n(0.9), roll + s * 0.05 * n(1.4), "YXZ");
     cam.position.y += s * 0.05 * n(1.7);
     const next = damp(cam.fov, clamp(fov, 12, 128), 14, dt || 1);
     if (Math.abs(next - cam.fov) > 0.01) {
@@ -77,20 +79,20 @@ export class Camera extends System {
     return this.game.settings.fov + (this.rush(v) * 13 + (v.boosting ? 9.5 : 0)) * this.game.settings.fovKick;
   }
 
-  private seat(v: Vehicle): { fov: number; roll: number } {
+  private seat(v: Vehicle, vAngles: { yaw: number; pitch: number; roll: number }): { fov: number; roll: number } {
     const eyes = new THREE.Vector3(...v.def.eyes).applyQuaternion(v.quat);
     this.game.stage.camera.position.copy(eyes.add(v.rig.root.position));
-    return { fov: this.rideFov(v), roll: this.game.settings.cameraRoll ? v.roll * 0.8 : 0 };
+    return { fov: this.rideFov(v), roll: this.game.settings.cameraRoll ? vAngles.roll * 0.8 : 0 };
   }
 
-  private chase(v: Vehicle, dt: number): { fov: number; roll: number } {
-    const { stage, player: p, settings } = this.game;
+  private chase(v: Vehicle, dt: number, pAngles: { yaw: number; pitch: number }): { fov: number; roll: number } {
+    const { stage, settings } = this.game;
     const cam = stage.camera;
     const base = v.rig.root.position;
     const rush = this.rush(v);
     const pivot = new THREE.Vector3(base.x, base.y + v.def.chase.up, base.z);
-    const pitch = clamp(p.pitch, PITCH_DOWN, PITCH_UP);
-    const back = new THREE.Vector3(Math.sin(p.yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(p.yaw) * Math.cos(pitch));
+    const pitch = clamp(pAngles.pitch, PITCH_DOWN, PITCH_UP);
+    const back = new THREE.Vector3(Math.sin(pAngles.yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(pAngles.yaw) * Math.cos(pitch));
     const want = v.def.chase.back * settings.chaseDistance + rush * 1.6 + (v.boosting ? 0.85 : 0);
     const hit = stage.collision.raycast(pivot.x, pivot.y, pivot.z, back.x, back.y, back.z, want + 0.5);
     const room = hit ? Math.max(1.6, hit.t - 0.45) : want;
@@ -100,7 +102,7 @@ export class Camera extends System {
     return { fov: this.rideFov(v), roll: settings.cameraRoll ? clamp(-v.yawRate * rush * 0.045, -0.06, 0.06) : 0 };
   }
 
-  private eyes(alpha: number): { fov: number; roll: number } {
+  private eyes(alpha: number, yaw: number): { fov: number; roll: number } {
     const { stage, player: p, settings, sys } = this.game;
     const { weapons } = sys.arsenal;
     const at = sys.motion.ease(p, stage.camera.position, alpha);
@@ -112,8 +114,8 @@ export class Camera extends System {
     const phase = p.stride * Math.PI;
     const bob = p.grounded ? clamp01(p.speed / 8) * (1 - weapons.aim * 0.8) * settings.headBob : 0;
     at.y += p.eye + p.stepOffset - p.land * 0.16 - Math.abs(Math.sin(phase)) * 0.045 * bob;
-    at.x += Math.cos(p.yaw) * Math.cos(phase) * 0.025 * bob;
-    at.z -= Math.sin(p.yaw) * Math.cos(phase) * 0.025 * bob;
+    at.x += Math.cos(yaw) * Math.cos(phase) * 0.025 * bob;
+    at.z -= Math.sin(yaw) * Math.cos(phase) * 0.025 * bob;
     return { fov: (settings.fov + (p.sprinting ? 5 * settings.fovKick : 0)) / weapons.zoom, roll: Math.cos(phase) * 0.0035 * bob };
   }
 }

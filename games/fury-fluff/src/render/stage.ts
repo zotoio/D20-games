@@ -33,6 +33,7 @@ interface RivalVisual {
   puff: THREE.Group;
   stars: THREE.Group;
   telegraph: THREE.Group;
+  bodyMat: THREE.MeshLambertMaterial;
 }
 
 const SPARK_POOL_SIZE = 36;
@@ -581,7 +582,7 @@ export class MeadowStage {
 
         group.add(puff, stars, telegraph);
         this.scene.add(group);
-        vis = { group, puff, stars, telegraph };
+        vis = { group, puff, stars, telegraph, bodyMat: rMat };
         this.rivalVisuals.set(r.id, vis);
       }
 
@@ -600,6 +601,9 @@ export class MeadowStage {
     for (const [id, vis] of this.rivalVisuals) {
       if (!rivalIds.has(id)) {
         this.scene.remove(vis.group);
+        vis.bodyMat.dispose();
+        const idx = this.materials.indexOf(vis.bodyMat);
+        if (idx >= 0) this.materials.splice(idx, 1);
         this.rivalVisuals.delete(id);
       }
     }

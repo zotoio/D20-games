@@ -486,8 +486,8 @@ export function createSim(seed = 1984): FuryFluffSim {
       player.dodgeTimer = TUNING.dodgeDurationSec;
       player.dodgeCooldown = TUNING.dodgeCooldownSec;
       player.invulnTimer = Math.max(player.invulnTimer, TUNING.dodgeIframeSec);
-      player.dodgeDirX = inMag > 0.1 ? inX / inMag : player.facingX;
-      player.dodgeDirZ = inMag > 0.1 ? inZ / inMag : player.facingZ;
+      player.dodgeDirX = player.facingX;
+      player.dodgeDirZ = player.facingZ;
       player.nearDodgeAwarded = false;
 
       let closeCall = false;

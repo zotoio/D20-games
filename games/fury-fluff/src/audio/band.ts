@@ -53,6 +53,7 @@ export class FuryFluffBand {
   private moving = 0;
   private charging = false;
   private repeatId: number | null = null;
+  private unlockPromise: Promise<void> | null = null;
 
   private readonly nodes: Tone.ToneAudioNode[] = [];
   private master: Tone.Gain | null = null;
@@ -89,9 +90,18 @@ export class FuryFluffBand {
   async unlock(): Promise<void> {
     if (this.disposed) return;
     if (!this.unlocked) {
-      await Tone.start();
-      this.buildGraph();
-      this.unlocked = true;
+      if (!this.unlockPromise) {
+        this.unlockPromise = (async () => {
+          await Tone.start();
+          if (this.disposed || this.unlocked) return;
+          this.buildGraph();
+          this.unlocked = true;
+        })().finally(() => {
+          this.unlockPromise = null;
+        });
+      }
+      await this.unlockPromise;
+      if (this.disposed || !this.unlocked) return;
     }
     const transport = Tone.getTransport();
     if (transport.state !== "started") {

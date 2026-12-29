@@ -97,6 +97,13 @@ describe("Fury Fluff simulation core loop", () => {
     expect(rival.state).toBe("dizzy");
   });
 
+  it("keeps diagonal hop-dodge direction at full unit length", () => {
+    const sim = createSim(1984);
+    sim.step(TUNING.dt, { moveX: 1, moveZ: 1, dodge: true });
+    expect(sim.player.dodgeTimer).toBeGreaterThan(0);
+    expect(Math.hypot(sim.player.dodgeDirX, sim.player.dodgeDirZ)).toBeCloseTo(1, 5);
+  });
+
   it("passes all 6 D20 bot balance gates over 40 seeds", () => {
     const SEEDS = 40;
     const MAX_STEPS = Math.ceil(240 / TUNING.dt);

@@ -19,6 +19,21 @@ export interface DioramaGlbInstance {
   readonly fringeNode: THREE.Object3D | null;
   readonly fringeBasePos: THREE.Vector3;
   readonly fringeBaseRot: THREE.Euler;
+  readonly fringeLeftNode: THREE.Object3D | null;
+  readonly fringeRightNode: THREE.Object3D | null;
+  readonly fringeLeftBasePos: THREE.Vector3;
+  readonly fringeRightBasePos: THREE.Vector3;
+  readonly fringeLeftBaseRot: THREE.Euler;
+  readonly fringeRightBaseRot: THREE.Euler;
+  readonly eyelidLeftNode: THREE.Object3D | null;
+  readonly eyelidRightNode: THREE.Object3D | null;
+  readonly squintLeftNode: THREE.Object3D | null;
+  readonly squintRightNode: THREE.Object3D | null;
+  readonly blushLeftNode: THREE.Object3D | null;
+  readonly blushRightNode: THREE.Object3D | null;
+  readonly earLeftNode: THREE.Object3D | null;
+  readonly earRightNode: THREE.Object3D | null;
+  readonly headBoneNode: THREE.Object3D | null;
   currentClip: DioramaClipName | null;
   playClip(clip: DioramaClipName, timeScale?: number): void;
   update(dt: number): void;
@@ -43,6 +58,12 @@ const EMPTY_MANIFEST: OptionalAssetManifest = {
 };
 
 const EYE_NAME_RE = /eye|cornea|sclera|pupil|iris|lens/i;
+const CATCHLIGHT_NAME_RE = /catchlight|glint/i;
+const SQUINT_NAME_RE = /squint/i;
+const BLUSH_NAME_RE = /blush/i;
+const EYELID_NAME_RE = /eyelid/i;
+const NOSTRIL_NAME_RE = /nostril|smile/i;
+const EAR_INNER_NAME_RE = /ear_inner/i;
 const METAL_NAME_RE = /tin|metal|mower|steel|iron|chassis|blade|wheel_hub|rivet/i;
 const LED_NAME_RE = /led|beacon|lamp|glow|sensor/i;
 const FUR_NAME_RE = /wool|fur|felt|coat|fleece|knit|sweater|fringe|hair|mane|tail|cap|hat/i;
@@ -142,11 +163,11 @@ function upgradeToWoolPhysical(
     if (cloneMaterial) owned.push(target);
     target.roughness = Math.max(0.92, target.roughness);
     target.metalness = 0.0;
-    target.sheen = 1.0;
-    target.sheenRoughness = 0.52;
-    target.sheenColor = new THREE.Color(sheenHex).lerp(new THREE.Color(0xfff1d4), 0.38);
+    target.sheen = 0.85;
+    target.sheenRoughness = 0.68;
+    target.sheenColor = new THREE.Color(sheenHex).lerp(new THREE.Color(0xffe8c2), 0.34);
     applyCoatTint(target, coatTintRgb);
-    applyWoolFresnelRim(target, sheenHex, 0.62, 2.1);
+    applyWoolFresnelRim(target, sheenHex, 0.38, 2.35);
     return target;
   }
   const phys = new THREE.MeshPhysicalMaterial({
@@ -167,12 +188,12 @@ function upgradeToWoolPhysical(
     vertexColors: src.vertexColors,
     roughness: Math.max(0.92, src.roughness),
     metalness: 0.0,
-    sheen: 1.0,
-    sheenRoughness: 0.52,
-    sheenColor: new THREE.Color(sheenHex).lerp(new THREE.Color(0xfff1d4), 0.38),
+    sheen: 0.85,
+    sheenRoughness: 0.68,
+    sheenColor: new THREE.Color(sheenHex).lerp(new THREE.Color(0xffe8c2), 0.34),
   });
   applyCoatTint(phys, coatTintRgb);
-  applyWoolFresnelRim(phys, sheenHex, 0.62, 2.1);
+  applyWoolFresnelRim(phys, sheenHex, 0.38, 2.35);
   owned.push(phys);
   return phys;
 }
@@ -218,6 +239,58 @@ export function enhanceDioramaGlbMaterials(
         return mat;
       }
 
+      if (CATCHLIGHT_NAME_RE.test(key)) {
+        const glintMat = new THREE.MeshBasicMaterial({
+          name: rawMat.name,
+          color: 0xfffcf5,
+        });
+        owned.push(glintMat);
+        return glintMat;
+      }
+
+      if (SQUINT_NAME_RE.test(key) || NOSTRIL_NAME_RE.test(key)) {
+        const darkMat = cloneMaterials ? rawMat.clone() : rawMat;
+        if (cloneMaterials) owned.push(darkMat);
+        darkMat.roughness = SQUINT_NAME_RE.test(key) ? 0.72 : 0.44;
+        darkMat.metalness = 0.0;
+        darkMat.needsUpdate = true;
+        return darkMat;
+      }
+
+      if (BLUSH_NAME_RE.test(key)) {
+        const blushPhys = new THREE.MeshPhysicalMaterial({
+          name: rawMat.name,
+          color: rawMat.color.clone(),
+          roughness: 0.92,
+          metalness: 0.0,
+          sheen: 0.55,
+          sheenRoughness: 0.85,
+          sheenColor: new THREE.Color(0xffc9c9),
+          transparent: true,
+          opacity: 0.72,
+        });
+        owned.push(blushPhys);
+        return blushPhys;
+      }
+
+      if (EYELID_NAME_RE.test(key)) {
+        return upgradeToWoolPhysical(rawMat, sheenHex, owned, cloneMaterials, coatTintRgb);
+      }
+
+      if (EAR_INNER_NAME_RE.test(key)) {
+        const earPhys = new THREE.MeshPhysicalMaterial({
+          name: rawMat.name,
+          color: rawMat.color.clone(),
+          roughness: 0.90,
+          metalness: 0.0,
+          sheen: 0.45,
+          sheenRoughness: 0.86,
+          sheenColor: new THREE.Color(0xffe0da),
+        });
+        owned.push(earPhys);
+        return earPhys;
+      }
+
       if (EYE_NAME_RE.test(key)) {
         if (!cloneMaterials) collectMaterialResources(rawMat, owned);
         if (rawMat instanceof THREE.MeshPhysicalMaterial) {
@@ -259,11 +332,13 @@ export function enhanceDioramaGlbMaterials(
           color: rawMat.color.clone(),
           map: rawMat.map,
           normalMap: rawMat.normalMap,
-          roughness: 0.44,
+          roughness: 0.76,
           metalness: 0.0,
-          clearcoat: 0.58,
-          clearcoatRoughness: 0.32,
-          sheen: 0.25,
+          clearcoat: 0.12,
+          clearcoatRoughness: 0.45,
+          sheen: 0.48,
+          sheenRoughness: 0.82,
+          sheenColor: new THREE.Color(0xffe4d8),
         });
         owned.push(muzzlePhys);
         return muzzlePhys;
@@ -353,9 +428,41 @@ export function instantiateDioramaGlb(
     }
   }
 
+  const findByName = (target: string): THREE.Object3D | null => {
+    const lc = target.toLowerCase();
+    let hit: THREE.Object3D | null = null;
+    root.traverse((obj) => {
+      if (hit) return;
+      if (obj.name.toLowerCase() === lc) hit = obj;
+    });
+    return hit;
+  };
+
   const fringeNode = findBrushableFringeNode(root);
   const fringeBasePos = fringeNode ? fringeNode.position.clone() : new THREE.Vector3();
   const fringeBaseRot = fringeNode ? fringeNode.rotation.clone() : new THREE.Euler();
+  const fringeLeftNode = findByName("Cow_Fringe_Left");
+  const fringeRightNode = findByName("Cow_Fringe_Right");
+  const fringeLeftBasePos = fringeLeftNode ? fringeLeftNode.position.clone() : new THREE.Vector3();
+  const fringeRightBasePos = fringeRightNode ? fringeRightNode.position.clone() : new THREE.Vector3();
+  const fringeLeftBaseRot = fringeLeftNode ? fringeLeftNode.rotation.clone() : new THREE.Euler();
+  const fringeRightBaseRot = fringeRightNode ? fringeRightNode.rotation.clone() : new THREE.Euler();
+  const eyelidLeftNode = findByName("Cow_Eyelid_L");
+  const eyelidRightNode = findByName("Cow_Eyelid_R");
+  const squintLeftNode = findByName("Cow_Squint_L");
+  const squintRightNode = findByName("Cow_Squint_R");
+  const blushLeftNode = findByName("Cow_Blush_L");
+  const blushRightNode = findByName("Cow_Blush_R");
+  const earLeftNode = findByName("Ear_L") ?? findByName("Cow_Ear_L");
+  const earRightNode = findByName("Ear_R") ?? findByName("Cow_Ear_R");
+  const headBoneNode = findByName("Head");
+
+  // Start with bright open sparkling eyes (hide closed blink eyelids & happy squint arcs!)
+  if (eyelidLeftNode) eyelidLeftNode.visible = false;
+  if (eyelidRightNode) eyelidRightNode.visible = false;
+  if (squintLeftNode) squintLeftNode.visible = false;
+  if (squintRightNode) squintRightNode.visible = false;
+
   let stepAccumulator = 0;
 
   const instance: DioramaGlbInstance = {
@@ -365,6 +472,21 @@ export function instantiateDioramaGlb(
     fringeNode,
     fringeBasePos,
     fringeBaseRot,
+    fringeLeftNode,
+    fringeRightNode,
+    fringeLeftBasePos,
+    fringeRightBasePos,
+    fringeLeftBaseRot,
+    fringeRightBaseRot,
+    eyelidLeftNode,
+    eyelidRightNode,
+    squintLeftNode,
+    squintRightNode,
+    blushLeftNode,
+    blushRightNode,
+    earLeftNode,
+    earRightNode,
+    headBoneNode,
     currentClip: null,
     playClip(clip: DioramaClipName, timeScale = 1) {
       if (!mixer) return;

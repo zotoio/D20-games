@@ -223,175 +223,91 @@ export function buildHighlandHairCoat(
   const bodyHairMat = makeHairMat(hairTex, "body");
   const bangsHairMat = makeHairMat(bangsTex, "bangs");
 
-  // --- BODY COAT: two-tier flank skirts, neck/dewlap mane, spine crest, rump shag, leg feathers & tail ---
+  // --- SOFT ROUNDED PLUSH WOOL TUFTS (hugging the barrel closely — ZERO stiff flat planks or spikes!) ---
   const bodySpecs: CardSpec[] = [];
 
-  // 1. Upper & Lower Layered Shaggy Flank Skirts (hugging the barrel cleanly straight down — never winged!)
+  // 1. Cozy rounded scalloped wool tufts tucked snugly along the lower flanks & belly
   for (const side of [-1, 1]) {
-    const zStops = [-0.56, -0.38, -0.2, -0.02, 0.16, 0.34, 0.48];
+    const zStops = [-0.34, -0.14, 0.06, 0.24];
     for (let i = 0; i < zStops.length; i++) {
-      const z = zStops[i]! + rng.range(-0.03, 0.03);
-      // Upper saddle shag tier (drapes vertically right down the ribs)
+      const z = zStops[i]! + rng.range(-0.02, 0.02);
       bodySpecs.push({
-        x: side * rng.range(0.28, 0.35),
-        y: rng.range(0.98, 1.09),
+        x: side * rng.range(0.30, 0.35),
+        y: rng.range(0.68, 0.78),
         z,
-        width: rng.range(0.24, 0.31),
-        length: rng.range(0.36, 0.48),
-        rotX: rng.range(-0.06, 0.06),
-        rotY: side * (Math.PI * 0.5 + rng.range(-0.14, 0.14)),
-        rotZ: rng.range(-0.05, 0.05),
-        curl: rng.range(0.02, 0.048),
-        phase: rng.range(0, Math.PI * 2),
-      });
-      // Lower flowing belly fringe tier
-      bodySpecs.push({
-        x: side * rng.range(0.31, 0.38),
-        y: rng.range(0.76, 0.86),
-        z: z + rng.range(-0.04, 0.04),
-        width: rng.range(0.22, 0.29),
-        length: rng.range(0.3, 0.42),
+        width: rng.range(0.20, 0.25),
+        length: rng.range(0.22, 0.27),
         rotX: rng.range(-0.05, 0.05),
-        rotY: side * (Math.PI * 0.5 + rng.range(-0.16, 0.16)),
+        rotY: side * (Math.PI * 0.5 + rng.range(-0.1, 0.1)),
         rotZ: rng.range(-0.04, 0.04),
-        curl: rng.range(0.015, 0.042),
-        phase: rng.range(0, Math.PI * 2),
-      });
-      // Outer plush shell sits just past the GLB barrel so the silhouette reads ultra-wooley.
-      bodySpecs.push({
-        x: side * rng.range(0.5, 0.58),
-        y: rng.range(0.78, 1.02),
-        z: z + rng.range(-0.03, 0.03),
-        width: rng.range(0.26, 0.34),
-        length: rng.range(0.4, 0.54),
-        rotX: rng.range(-0.08, 0.08),
-        rotY: side * (Math.PI * 0.5 + rng.range(-0.18, 0.18)),
-        rotZ: side * rng.range(0.04, 0.12),
-        curl: rng.range(0.03, 0.06),
+        curl: rng.range(0.02, 0.036),
         phase: rng.range(0, Math.PI * 2),
       });
     }
   }
 
-  // 2. Shaggy Neck / Dewlap Mane & Chest Apron
-  for (let i = 0; i < 10; i++) {
-    const t = i / 9 - 0.5;
+  // 2. Soft fluffy chest ruff curls framing the lower neck
+  for (let i = 0; i < 4; i++) {
+    const t = i / 3 - 0.5;
     bodySpecs.push({
-      x: t * 0.46,
-      y: rng.range(0.84, 1.04),
-      z: 0.48 + (1 - Math.abs(t * 2)) * 0.14,
-      width: rng.range(0.22, 0.28),
-      length: rng.range(0.32, 0.44),
-      rotX: rng.range(0.04, 0.14),
-      rotY: t * 0.72 + rng.range(-0.08, 0.08),
-      rotZ: rng.range(-0.05, 0.05),
-      curl: rng.range(0.025, 0.055),
+      x: t * 0.26,
+      y: rng.range(0.66, 0.74),
+      z: 0.42 + (1 - Math.abs(t * 2)) * 0.06,
+      width: rng.range(0.18, 0.22),
+      length: rng.range(0.19, 0.23),
+      rotX: rng.range(0.04, 0.1),
+      rotY: t * 0.52,
+      rotZ: 0,
+      curl: rng.range(0.02, 0.032),
       phase: rng.range(0, Math.PI * 2),
     });
   }
 
-  // 3. Crown Mane, Shoulder Hump & Spine Shag
-  for (let i = 0; i < 14; i++) {
-    const z = -0.48 + (i / 13) * 0.92;
-    const xOff = (i % 2 === 0 ? -1 : 1) * rng.range(0.03, 0.14);
+  // 3. Soft gentle spine wool wisps
+  for (let i = 0; i < 5; i++) {
+    const z = -0.28 + (i / 4) * 0.54;
+    const xOff = (i % 2 === 0 ? -1 : 1) * rng.range(0.03, 0.09);
     bodySpecs.push({
       x: xOff,
-      y: rng.range(1.13, 1.24),
+      y: rng.range(0.95, 1.02),
       z,
-      width: rng.range(0.24, 0.32),
-      length: rng.range(0.24, 0.34),
-      rotX: rng.range(0.18, 0.36),
-      rotY: Math.PI + rng.range(-0.32, 0.32),
-      rotZ: xOff * 0.5,
-      curl: rng.range(0.02, 0.045),
+      width: rng.range(0.18, 0.22),
+      length: rng.range(0.16, 0.20),
+      rotX: rng.range(0.24, 0.36),
+      rotY: Math.PI + rng.range(-0.22, 0.22),
+      rotZ: xOff * 0.3,
+      curl: rng.range(0.015, 0.028),
       phase: rng.range(0, Math.PI * 2),
     });
-  }
-
-  // 4. Fluffy Rump Curtain & Tufted Tail Plume
-  for (let i = 0; i < 7; i++) {
-    const t = i / 6 - 0.5;
-    bodySpecs.push({
-      x: t * 0.42,
-      y: rng.range(0.86, 1.02),
-      z: -0.58 - (1 - Math.abs(t * 2)) * 0.08,
-      width: rng.range(0.21, 0.27),
-      length: rng.range(0.32, 0.44),
-      rotX: rng.range(0.08, 0.18),
-      rotY: Math.PI + t * 0.52,
-      rotZ: rng.range(-0.05, 0.05),
-      curl: rng.range(0.02, 0.05),
-      phase: rng.range(0, Math.PI * 2),
-    });
-  }
-  // Tail switch tufts
-  for (let i = 0; i < 4; i++) {
-    bodySpecs.push({
-      x: rng.range(-0.04, 0.04),
-      y: 0.62,
-      z: -0.78,
-      width: 0.19,
-      length: rng.range(0.32, 0.44),
-      rotX: 0.28,
-      rotY: (i / 4) * Math.PI * 2,
-      rotZ: rng.range(-0.1, 0.1),
-      curl: 0.06,
-      phase: rng.range(0, Math.PI * 2),
-    });
-  }
-
-  // 5. Shaggy Ankle Fetlock Feathering on all 4 legs
-  const legCenters: readonly [number, number][] = [
-    [-0.24, 0.42],
-    [0.24, 0.42],
-    [-0.24, -0.4],
-    [0.24, -0.4],
-  ];
-  for (const [lx, lz] of legCenters) {
-    for (let k = 0; k < 3; k++) {
-      const ang = (k / 3) * Math.PI * 2 + rng.range(-0.2, 0.2);
-      bodySpecs.push({
-        x: lx + Math.cos(ang) * 0.09,
-        y: 0.34,
-        z: lz + Math.sin(ang) * 0.09,
-        width: 0.16,
-        length: 0.24,
-        rotX: 0.14,
-        rotY: ang,
-        rotZ: 0,
-        curl: 0.03,
-        phase: rng.range(0, Math.PI * 2),
-      });
-    }
   }
 
   const bodyGeo = keep(buildMergedCardsGeometry(bodySpecs));
   const bodyMesh = new THREE.Mesh(bodyGeo, bodyHairMat);
-  bodyMesh.castShadow = true;
+  bodyMesh.castShadow = false;
   bodyMesh.receiveShadow = true;
 
-  // --- DOSSAN (BRUSHABLE PARTING EYE-BANGS draping right above the glossy dark eyes!) ---
+  // --- DOSSAN (Soft rounded parting fluff puffs used only for procedural fallback; hidden on sculpted GLB!) ---
   const leftSpecs: CardSpec[] = [];
   const rightSpecs: CardSpec[] = [];
-  for (let i = 0; i < 6; i++) {
-    const off = i * 0.042;
+  for (let i = 0; i < 3; i++) {
+    const off = i * 0.048;
     const specL: CardSpec = {
-      x: -0.048 - off,
-      y: 1.35 - off * 0.18,
-      z: 0.72 - off * 0.28,
-      width: rng.range(0.13, 0.17),
-      length: rng.range(0.21, 0.28),
-      rotX: -0.18 - (i % 2) * 0.05,
-      rotY: -0.14 - off * 1.1,
-      rotZ: -0.08 - off * 0.22,
-      curl: 0.04,
+      x: -0.05 - off,
+      y: 1.24 - off * 0.14,
+      z: 0.70 - off * 0.22,
+      width: rng.range(0.14, 0.17),
+      length: rng.range(0.16, 0.20),
+      rotX: -0.14,
+      rotY: -0.12 - off * 0.8,
+      rotZ: -0.08 - off * 0.18,
+      curl: 0.03,
       phase: rng.range(0, Math.PI * 2),
     };
     const specR: CardSpec = {
       ...specL,
-      x: 0.048 + off,
-      rotY: 0.14 + off * 1.1,
-      rotZ: 0.08 + off * 0.22,
+      x: 0.05 + off,
+      rotY: 0.12 + off * 0.8,
+      rotZ: 0.08 + off * 0.18,
       phase: rng.range(0, Math.PI * 2),
     };
     leftSpecs.push(specL);

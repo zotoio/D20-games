@@ -155,6 +155,9 @@ export class QuietHoursRenderer {
     this.scene.add(this.particles.root);
     this.camera.add(this.fpRig.root);
     this.scene.add(this.camera);
+    // Keep edge-line raycast precision tight so neighboring tiles/props don't steal taps
+    // (Three.js defaults to a 1.0 world-unit Line threshold).
+    this.raycaster.params.Line.threshold = 0.06;
 
     this.resize(window.innerWidth || 1280, window.innerHeight || 720, "ultra");
   }
@@ -277,8 +280,12 @@ export class QuietHoursRenderer {
     for (const h of hits) {
       if (!isEffectivelyVisible(h.object)) continue;
       if (!isDrawOnRevealed(h.object, 0.2)) continue;
-      const meta = h.object.userData.sketchInteract as SketchObjectMeta | undefined;
-      if (meta) return meta;
+      let cur: THREE.Object3D | null = h.object;
+      while (cur) {
+        const meta = cur.userData.sketchInteract as SketchObjectMeta | undefined;
+        if (meta) return meta;
+        cur = cur.parent;
+      }
     }
     return null;
   }

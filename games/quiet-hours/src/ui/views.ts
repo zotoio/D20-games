@@ -537,7 +537,6 @@ export class QuietHoursUi {
     } else if (density === "balanced") {
       const latestLine = snapshot.liveDialogue[snapshot.liveDialogue.length - 1];
       textStack.push(el("p", { className: "whisper-opening", text: openingText }));
-      textStack.push(el("p", { className: "whisper-meaning", text: `${meaning.experience} — ${meaning.hopefulMessage}` }));
       if (latestLine) {
         textStack.push(
           el("p", { className: "whisper-dialogue" }, [
@@ -550,14 +549,24 @@ export class QuietHoursUi {
       textStack.push(this.renderMeterThreads(snapshot));
     } else {
       textStack.push(el("p", { className: "whisper-opening", text: openingText }));
-      textStack.push(el("p", { className: "whisper-meaning", text: `${meaning.experience} · ${meaning.whyMechanic} ${meaning.hopefulMessage}` }));
-      const dialogueList = snapshot.liveDialogue.map((line) =>
-        el("p", { className: "whisper-dialogue" }, [
-          el("span", { className: "speaker-whisper", text: `${SPEAKERS[line.speaker].name} · ` }),
-          document.createTextNode(`“${line.text}”`),
-        ]),
+      textStack.push(
+        el("p", {
+          className: "whisper-meaning",
+          text: `${meaning.experience} · ${meaning.whyMechanic} ${meaning.hopefulMessage}`,
+        }),
       );
-      textStack.push(el("div", { className: "whisper-dialogue-stack" }, dialogueList));
+      // Cap visible dialogue at the 2 most recent lines and softly fade the older one.
+      const recentDialogue = snapshot.liveDialogue.slice(-2);
+      if (recentDialogue.length > 0) {
+        const dialogueList = recentDialogue.map((line, i) => {
+          const isOlder = recentDialogue.length > 1 && i === 0;
+          return el("p", { className: `whisper-dialogue ${isOlder ? "is-older" : ""}`.trim() }, [
+            el("span", { className: "speaker-whisper", text: `${SPEAKERS[line.speaker].name} · ` }),
+            document.createTextNode(`“${line.text}”`),
+          ]);
+        });
+        textStack.push(el("div", { className: "whisper-dialogue-stack" }, dialogueList));
+      }
       textStack.push(el("p", { className: "whisper-status", text: snapshot.statusLine }));
       textStack.push(this.renderMeterThreads(snapshot));
     }

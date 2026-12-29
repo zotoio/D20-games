@@ -11,6 +11,7 @@ import {
   QUALITY_PARTICLE_BUDGETS,
 } from "../src/render/guidance.ts";
 import { isDrawOnRevealed, isEffectivelyVisible } from "../src/render/renderer.ts";
+import { tagInteractable } from "../src/render/sketch-kit.ts";
 
 function stepEnvelope(
   env: GuidanceEnvelope,
@@ -527,5 +528,45 @@ describe("Touch drag, Ink Ground study columns, and hidden choice raycast/commit
     expect(appSrc).toContain("lostpointercapture");
     expect(appSrc).toContain("this.dragTarget?.dragMode");
     expect(appSrc).toContain("if (!snap.readyToResolve && !snap.chapterComplete)");
+  });
+});
+
+describe("Follow-up HUD stack, Lighthouse tower raycast, and portrait title fixes", () => {
+  it("tags LineSegments edge children alongside Mesh children in tagInteractable", () => {
+    const group = new THREE.Group();
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
+    const lines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial());
+    group.add(mesh, lines);
+
+    const meta = { kind: "target" as const, index: 11, dragMode: "beam" as const, label: "Lighthouse Beam" };
+    tagInteractable(group, meta);
+
+    expect(group.userData.sketchInteract).toEqual(meta);
+    expect(mesh.userData.sketchInteract).toEqual(meta);
+    expect(lines.userData.sketchInteract).toEqual(meta);
+  });
+
+  it("caps full dialogue to 2 lines, removes duplicate meaning in balanced, and prevents bottom-mist flex collapse", () => {
+    const viewsPath = path.resolve(import.meta.dirname, "../src/ui/views.ts");
+    const views = fs.readFileSync(viewsPath, "utf8");
+    const balancedBlock = /else if \(density === "balanced"\) \{([\s\S]*?)\} else \{/.exec(views)?.[1] ?? "";
+    expect(balancedBlock.length).toBeGreaterThan(0);
+    expect(balancedBlock).not.toContain("whisper-meaning");
+    expect(views).toContain("snapshot.liveDialogue.slice(-2)");
+    expect(views).toContain("is-older");
+
+    const cssPath = path.resolve(import.meta.dirname, "../src/ui/style.css");
+    const css = fs.readFileSync(cssPath, "utf8");
+    expect(css).toMatch(/\.mist-prose\s*>\s*\*[\s\S]*?flex-shrink:\s*0/);
+    expect(css).toMatch(/\.whisper-meaning\s*\{[\s\S]*?margin:\s*2px auto 0/);
+    expect(css).toMatch(/\.whisper-dialogue\.is-older\s*\{[\s\S]*?opacity:\s*0\.56/);
+    expect(css).toMatch(/\.scene-whisper-title\s*\{[\s\S]*?white-space:\s*normal/);
+  });
+
+  it("adds towerProxy to Unreliable Lighthouse and moves Lens wheel off Ferry 2 sightline", () => {
+    const chPath = path.resolve(import.meta.dirname, "../src/render/chapters3d.ts");
+    const ch = fs.readFileSync(chPath, "utf8");
+    expect(ch).toContain("const towerProxy = new THREE.Mesh(");
+    expect(ch).toMatch(/lever\.position\.set\(0\.0,\s*-0\.42,\s*-2\.55\)/);
   });
 });

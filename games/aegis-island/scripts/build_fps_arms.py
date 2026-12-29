@@ -49,6 +49,16 @@ def make_pbr(name: str, stem: str, roughness: float, metallic: float, nstr: floa
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
     bsdf.inputs["Roughness"].default_value = roughness
     bsdf.inputs["Metallic"].default_value = metallic
+    if "Alpha" in bsdf.inputs:
+        bsdf.inputs["Alpha"].default_value = 1.0
+    if "Transmission Weight" in bsdf.inputs:
+        bsdf.inputs["Transmission Weight"].default_value = 0.0
+    elif "Transmission" in bsdf.inputs:
+        bsdf.inputs["Transmission"].default_value = 0.0
+    mat.blend_method = "OPAQUE"
+    if hasattr(mat, "shadow_method"):
+        mat.shadow_method = "OPAQUE"
+    mat.use_backface_culling = True
 
     albedo = nt.nodes.new("ShaderNodeTexImage")
     albedo.image = load_image(TEX / f"{stem}_albedo.png", False)
@@ -108,14 +118,22 @@ def bone_world(arm: bpy.types.Object, name: str) -> tuple[Vector, Vector]:
 
 
 def add_forearm_bone(arm: bpy.types.Object, side: str) -> None:
+    """Build a two-bone FPS arm so runtime IK can plant the wrist on a grip socket."""
     bpy.context.view_layer.objects.active = arm
     bpy.ops.object.mode_set(mode="EDIT")
     wrist = arm.data.edit_bones[f"Wrist_{side}"]
     direction = (wrist.tail - wrist.head).normalized()
+    elbow = wrist.head - direction * 0.275
+    shoulder = elbow - direction * 0.295
+    upper = arm.data.edit_bones.new(f"UpperArm_{side}")
+    upper.head = shoulder
+    upper.tail = elbow.copy()
+    upper.parent = None
     forearm = arm.data.edit_bones.new(f"ForeArm_{side}")
-    forearm.head = wrist.head - direction * 0.048
+    forearm.head = elbow.copy()
     forearm.tail = wrist.head.copy()
-    forearm.parent = None
+    forearm.parent = upper
+    forearm.use_connect = True
     wrist.parent = forearm
     wrist.use_connect = True
     bpy.ops.object.mode_set(mode="OBJECT")
@@ -320,19 +338,19 @@ def add_wrist_cap(arm: bpy.types.Object, side: str, mat: bpy.types.Material) -> 
     return cap
 
 
-def add_sleeve(arm: bpy.types.Object, side: str, mat: bpy.types.Material) -> bpy.types.Object:
-    """Closed Cordura forearm so the FPS camera never sees a hollow wrist tube."""
+def add_sleeve(arm: bpy.types.Object, side: str, mat: bpy.types.Material, lod: bool) -> bpy.types.Object:
+    """Cordura sleeve from shoulder to wrist, with cloth folds along the forearm."""
     wrist_head, _ = bone_world(arm, f"Wrist_{side}")
-    forearm_head, _ = bone_world(arm, f"ForeArm_{side}")
-    axis = (wrist_head - forearm_head).normalized()
+    upper_head, _ = bone_world(arm, f"UpperArm_{side}")
+    axis = (wrist_head - upper_head).normalized()
     mesh = next(o for o in bpy.data.objects if o.type == "MESH" and o.name == f"Hand_{side}")
     wrist_r = wrist_radius(mesh, wrist_head, axis)
-    depth = 0.128
-    mid = wrist_head - axis * (depth * 0.46)
+    depth = 0.22
+    mid = wrist_head - axis * (depth * 0.48)
     bpy.ops.mesh.primitive_cone_add(
-        vertices=28,
-        radius1=wrist_r * 1.22,
-        radius2=wrist_r * 0.96,
+        vertices=20 if lod else 28,
+        radius1=wrist_r * 1.62,
+        radius2=wrist_r * 0.98,
         depth=depth,
         location=mid,
         end_fill_type="NGON",
@@ -342,14 +360,41 @@ def add_sleeve(arm: bpy.types.Object, side: str, mat: bpy.types.Material) -> bpy
     sleeve.rotation_mode = "QUATERNION"
     sleeve.rotation_quaternion = axis.to_track_quat("Z", "Y")
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.subdivide(number_cuts=2 if lod else 3)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    # Push radial cloth folds so the sleeve reads as fabric, not a smooth cone.
+    inv = sleeve.matrix_world.inverted()
+    rot = sleeve.matrix_world.to_3x3()
+    for vert in sleeve.data.vertices:
+        p = sleeve.matrix_world @ vert.co
+        along = (p - (wrist_head - axis * depth)).dot(axis)
+        radial = p - (wrist_head - axis * depth) - axis * along
+        radius = radial.length
+        if radius < 1e-5:
+            continue
+        n = radial.normalized()
+        twist = math.atan2(radial.z, radial.x)
+        fold = (
+            math.sin(along * 52.0 + twist * 2.4) * 0.046
+            + math.sin(along * 23.0 - twist * 3.2) * 0.034
+            + math.sin(along * 11.0 + twist * 1.4) * 0.024
+            + math.sin(twist * 5.0 + along * 8.0) * 0.016
+        )
+        # Keep the wrist opening snug and let the bicep bunch.
+        envelope = max(0.0, min(1.0, along / depth))
+        vert.co = inv @ (p + n * fold * (0.28 + 0.72 * envelope))
+        _ = rot
+    sleeve.data.update()
     sleeve.data.materials.append(mat)
     bpy.ops.object.select_all(action="DESELECT")
     sleeve.select_set(True)
     bpy.context.view_layer.objects.active = sleeve
     bpy.ops.object.shade_smooth()
-    skin_to_bones(sleeve, arm, [f"ForeArm_{side}", f"Wrist_{side}"])
+    skin_to_bones(sleeve, arm, [f"UpperArm_{side}", f"ForeArm_{side}", f"Wrist_{side}"])
     sleeve.data.name = f"Sleeve_{side}"
-    print(f"[SLEEVE] {side} wrist_r={wrist_r:.4f} depth={depth:.3f}")
+    print(f"[SLEEVE] {side} wrist_r={wrist_r:.4f} depth={depth:.3f} lod={lod}")
     return sleeve
 
 
@@ -407,7 +452,7 @@ def export_glb(path: Path) -> None:
         export_normals=True,
         export_materials="EXPORT",
         export_image_format="JPEG",
-        export_jpeg_quality=92,
+        export_jpeg_quality=90,
         export_draco_mesh_compression_enable=True,
         export_draco_mesh_compression_level=6,
         export_draco_position_quantization=14,
@@ -431,7 +476,7 @@ def build_pair(lod: bool) -> None:
         mesh.data.name = f"Hand_{side}"
         ensure_armature_mod(mesh, arm)
         add_wrist_cap(arm, side, leather)
-        add_sleeve(arm, side, sleeve)
+        add_sleeve(arm, side, sleeve, lod)
         if not lod:
             add_cuff(arm, side, sleeve)
         print("[MESH]", mesh.name, "verts", len(mesh.data.vertices), "mats", [s.material.name if s.material else None for s in mesh.material_slots])

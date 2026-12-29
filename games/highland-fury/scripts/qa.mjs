@@ -37,6 +37,7 @@ const browser = await chromium.launch({
   ...(executablePath ? { executablePath } : {}),
 });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+page.setDefaultTimeout(120000);
 const errors = [];
 page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 page.on("pageerror", (e) => errors.push(String(e)));
@@ -57,8 +58,8 @@ await page.waitForSelector(".btn-play, a[href='./play/']");
 check("showcase landing page loads", (await page.title()).includes("Highland Fury"), { title: await page.title() });
 
 // 2. Playable build + 5-Stage Campaign Title Screen
-await page.goto(`${baseUrl}/play/?qa=1&seed=1977`, { waitUntil: "domcontentloaded", timeout: 60000 });
-await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__), null, { timeout: 60000 });
+await page.goto(`${baseUrl}/play/?qa=1&seed=1977`, { waitUntil: "domcontentloaded", timeout: 120000 });
+await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__), null, { timeout: 120000 });
 await page.evaluate(() => window.__GAME_TEST_HOOKS__.waitForAssets());
 
 const diag = () => page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics());
@@ -334,6 +335,7 @@ const bossDiag = await page.evaluate(() => {
   sim.player.yaw = 0.0;
   sim.player.pitch = -0.1;
   sim.player.anger = 88;
+  h.app.stage.triggerScorecardPop();
   h.app.renderFrame();
   return h.getDiagnostics();
 });

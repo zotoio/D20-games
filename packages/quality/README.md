@@ -37,7 +37,7 @@ function frame(dtSec: number) {
 }
 ```
 
-`AdaptiveSession.step` publishes `window.__ADAPTIVE_QUALITY__` for QA, including `frameCount` and a recent `frameTrace` of game-loop intervals in milliseconds. First-person hands stay at LOD0 in the game renderer; `view.lodBias` is for world meshes only.
+`AdaptiveSession.step` publishes `window.__ADAPTIVE_QUALITY__` for QA, including `frameCount`, a recent `frameTrace` of game-loop intervals in milliseconds, `targetFps`, and `fpsPolicy`. First-person hands stay at LOD0 in the game renderer; `view.lodBias` is for world meshes only.
 
 ## Auto preset
 
@@ -64,6 +64,7 @@ The result is `mobile`, `low`, `medium`, `high`, or `ultra`. If the game canvas 
 - If every knob is already cut and p90 is still below target, Auto demotes Ultra → High → Medium → Low
 - Values ramp, so fog, far plane, resolution, and LOD bias do not pop
 - Any override other than `auto` disables the governor
+- Optional `fpsPolicy: "pace"` applies only while the resolved preset is Mobile. It locks 40 fps, then 30 fps, before quality steps drop. Desktop and manual presets stay on the quality policy and the budget frame rate.
 
 `AdaptiveView` fields the game should apply:
 

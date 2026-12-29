@@ -31,12 +31,13 @@ Key audio features:
   - Subtitle text in `manifest.json` stays 100% verbatim; TTS input maps "AEGIS" ->
     "Eejus" (/ˈiː.dʒɪs/) so every speaker pronounces "EE-jis" cleanly without spelling
     letters or saying "Ages"/"Egypt".
-  - Baked synthetic/vocoded + comms-band DSP on AEGIS lines and baked handheld radio
-    bandpass + subtle static + head/tail squelch click on human radio lines.
+  - AEGIS is a synthetic AI: channel vocoder, formant shift, light ring-mod and
+    bitcrush, precise cadence. Static and squelch belong only on human radio.
     `manifest.radioBaked = true` instructs `src/audio/voices.ts` not to double-filter.
+  - Silence-only trim, 250 ms tail pad, and a 30 ms fade so last phonemes survive.
   - Post-DSP loudness normalization to -18.0 LUFS with true peak <= -1.0 dBFS.
-  - Reproducible QA montage committed to `docs/qa/voices/montage.mp3` (1 line per
-    character + 2 AEGIS radio lines) and metrics in `docs/qa/voices/qa-report.json`.
+  - Reproducible QA montage committed to `docs/qa/voices/montage.mp3` with spoken
+    speaker labels, NPC lines, human radio, and AEGIS radio.
 
 Usage:
   /home/andrewv/.local/share/ogs-local-gpu/venvs/qwen3_tts/bin/python \\
@@ -85,6 +86,10 @@ MP3_COMPRESSION_LEVEL = 0.36  # ~52-60 kbps VBR mono 24 kHz
 TAKE_SEEDS = (42, 137, 271, 409, 512)
 MAX_ACCEPTABLE_WER = 0.22
 WICK_MAX_F0_HZ = 135.0
+TAIL_PAD_SEC = 0.25
+TAIL_FADE_SEC = 0.03
+SENTENCE_PAUSE_SEC = 0.22
+AEGIS_SENTENCE_PAUSE_SEC = 0.28
 
 PLACEHOLDER_SPEECH = {
     "map": "M",
@@ -133,8 +138,9 @@ VOICE_CAST: dict[str, VoiceProfile] = {
         style="Firm, authoritative alto female commander; crisp presence and chest warmth",
         instruct=(
             "A firm, authoritative female alto commander in her late thirties. "
-            "Clear chest resonance, crisp diction, no-nonsense radio presence, "
-            "steady pace, American English."
+            "Clear chest resonance, crisp diction, warm but unsentimental. "
+            "Natural conversational pacing with a brief pause between sentences. "
+            "American English. Sound like a real person speaking, not a narrator."
         ),
         temperature=0.72,
         top_p=0.92,
@@ -155,7 +161,8 @@ VOICE_CAST: dict[str, VoiceProfile] = {
         style="Hushed, weary older deep-baritone male; warm low-mid and softened highs",
         instruct=(
             "A hushed, weary older male ex-tram driver, deep baritone, slightly "
-            "gravelly, tired warmth, slower pace, British-adjacent working-class English."
+            "gravelly, tired warmth. Slow, lived-in pacing with natural breaths "
+            "between sentences. British-adjacent working-class English."
         ),
         temperature=0.74,
         top_p=0.92,
@@ -177,8 +184,8 @@ VOICE_CAST: dict[str, VoiceProfile] = {
         style="Calm, reverent warm tenor-baritone male; unhurried open resonance",
         instruct=(
             "A calm, reverent warm male terrace keeper in his fifties. Open resonance, "
-            "unhurried slower pace, gentle, scholarly, American English. "
-            "Pronounce every name clearly and carefully."
+            "unhurried scholarly pace, gentle emotion, American English. "
+            "Pause naturally between sentences. Pronounce every name clearly."
         ),
         temperature=0.70,
         top_p=0.92,
@@ -200,7 +207,8 @@ VOICE_CAST: dict[str, VoiceProfile] = {
         instruct=(
             "A very low, gravelly, raspy bass-baritone male miner and blast foreman "
             "in his late fifties. Deep chest voice, low pitch, rough and suspicious, "
-            "slow terse delivery, American English. Never high, youthful, or bright."
+            "slow terse delivery with short pauses, American English. "
+            "Never high, youthful, or bright."
         ),
         temperature=0.70,
         top_p=0.90,
@@ -223,7 +231,8 @@ VOICE_CAST: dict[str, VoiceProfile] = {
         style="Clipped, wary cool mid-soprano female; brisk exact articulation",
         instruct=(
             "A clipped, wary cool female guide and volcanologist. Mid-soprano, brisk "
-            "exact articulation, slightly dry, British English."
+            "exact articulation, slightly dry, with a short pause between sentences. "
+            "British English. Sound alert, not theatrical."
         ),
         temperature=0.68,
         top_p=0.90,
@@ -241,20 +250,21 @@ VOICE_CAST: dict[str, VoiceProfile] = {
         speaker_id="aegis-synth",
         name="AEGIS",
         role="Autonomous island defence network",
-        style="Serene, detached synthetic AI; baked vocoded shimmer & comms band",
+        style="Serene synthetic AI; vocoder, formant shift, precise cadence, no radio static",
         instruct=(
-            "A serene, detached synthetic AI voice. High, even, slightly vocoded but "
-            "clear, no emotion spikes, clinical calm, American English."
+            "A synthetic machine intelligence, not a human on a radio. Precise, even "
+            "cadence, clean digital diction, almost no breath, no emotion spikes, "
+            "clinical calm, American English. Leave a short exact pause between sentences."
         ),
-        temperature=0.62,
-        top_p=0.88,
-        repetition_penalty=1.10,
-        pitch_semitones=0.4,
-        speed_factor=0.98,
-        hp_hz=230.0,
+        temperature=0.58,
+        top_p=0.86,
+        repetition_penalty=1.12,
+        pitch_semitones=0.0,
+        speed_factor=0.97,
+        hp_hz=120.0,
         eq_bands=(
-            ("peak", 1950.0, 1.3, 2.2),
-            ("lowpass", 4400.0, 0.707, 0.0),
+            ("peak", 2400.0, 1.1, 1.4),
+            ("highshelf", 7200.0, 0.7, -2.2),
         ),
         aegis_fx=True,
     ),
@@ -445,29 +455,121 @@ def measure_true_peak_dbfs(x: np.ndarray) -> float:
     return 20.0 * math.log10(max(float(np.max(np.abs(up))), 1e-12))
 
 
-def trim_silence(x: np.ndarray, sr: int, thresh_db: float = -44.0) -> np.ndarray:
+def speech_bounds(x: np.ndarray, sr: int, thresh_db: float = -46.0) -> tuple[int, int] | None:
     if x.size == 0:
-        return x
-    win = max(1, int(0.015 * sr))
+        return None
+    win = max(1, int(0.012 * sr))
     kernel = np.ones(win, dtype=np.float64) / win
     env = np.sqrt(np.convolve(x.astype(np.float64) ** 2, kernel, mode="same"))
     peak_env = float(np.max(env))
     if peak_env < 1e-6:
-        return x
-    thresh = max(10.0 ** (thresh_db / 20.0), peak_env * 0.015)
+        return None
+    thresh = max(10.0 ** (thresh_db / 20.0), peak_env * 0.012)
     active = np.where(env > thresh)[0]
     if active.size == 0:
-        return x
-    pad_in = int(0.03 * sr)
-    pad_out = int(0.08 * sr)
-    out = x[max(0, int(active[0]) - pad_in) : min(len(x), int(active[-1]) + pad_out)].astype(np.float64).copy()
-    fi = min(len(out) // 4, int(0.01 * sr))
-    fo = min(len(out) // 4, int(0.04 * sr))
+        return None
+    return int(active[0]), int(active[-1])
+
+
+def trim_silence(x: np.ndarray, sr: int, thresh_db: float = -46.0) -> np.ndarray:
+    """Trim only detected silence. Keep the last phoneme, then pad and fade the tail."""
+    bounds = speech_bounds(x, sr, thresh_db)
+    if bounds is None:
+        return x.astype(np.float64)
+    start, end = bounds
+    pad_in = int(0.04 * sr)
+    # Keep a little room after the last detected speech so fricatives are not chopped.
+    keep_after = int(0.06 * sr)
+    lo = max(0, start - pad_in)
+    hi = min(len(x), end + keep_after)
+    speech = x[lo:hi].astype(np.float64).copy()
+    fi = min(len(speech) // 5, int(0.012 * sr))
     if fi > 1:
-        out[:fi] *= np.linspace(0.0, 1.0, fi)
+        speech[:fi] *= np.linspace(0.0, 1.0, fi)
+    # Fade the last 30 ms of speech, then add 250 ms of tail so the last phoneme is intact.
+    fo = min(len(speech) // 5, int(TAIL_FADE_SEC * sr))
     if fo > 1:
-        out[-fo:] *= np.linspace(1.0, 0.0, fo)
-    return out
+        speech[-fo:] *= np.linspace(1.0, 0.0, fo)
+    pad = np.zeros(int(TAIL_PAD_SEC * sr), dtype=np.float64)
+    return np.concatenate([speech, pad])
+
+
+def finalize_tail(x: np.ndarray, sr: int) -> np.ndarray:
+    """After DSP, keep the last phoneme, add 250 ms of tail, and fade 30 ms."""
+    return trim_silence(x, sr)
+
+
+def last_phoneme_survives(x: np.ndarray, sr: int) -> bool:
+    """True when speech energy ends before the padded tail, not at the file edge."""
+    if x.size < int(0.3 * sr):
+        return False
+    tail = x[-int(TAIL_PAD_SEC * sr) :]
+    body = x[: -int(0.08 * sr)]
+    if body.size == 0 or tail.size == 0:
+        return False
+    tail_rms = float(np.sqrt(np.mean(tail.astype(np.float64) ** 2)))
+    body_rms = float(np.sqrt(np.mean(body.astype(np.float64) ** 2)))
+    end_peak = float(np.max(np.abs(x[-max(1, int(0.012 * sr)) :])))
+    return tail_rms < max(0.012, body_rms * 0.22) and end_peak < 0.04
+
+
+def split_sentences(text: str) -> list[str]:
+    parts = [p.strip() for p in re.split(r"(?<=[.!?])\s+", text.strip()) if p.strip()]
+    return parts or [text.strip()]
+
+
+def deess(x: np.ndarray, sr: int, amount: float = 0.42) -> np.ndarray:
+    """Gentle sibilance duck so metallic TTS highs do not spit."""
+    y = x.astype(np.float64)
+    if y.size < 64:
+        return y
+    sib = signal.sosfilt(signal.butter(2, [5200.0, 9200.0], btype="bandpass", fs=sr, output="sos"), y)
+    win = max(1, int(0.008 * sr))
+    env = np.sqrt(np.convolve(sib ** 2, np.ones(win) / win, mode="same"))
+    body = np.sqrt(np.convolve(y ** 2, np.ones(win) / win, mode="same")) + 1e-6
+    ratio = env / body
+    thresh = 0.34
+    duck = np.clip((ratio - thresh) / 0.45, 0.0, 1.0) * amount
+    return y - sib * duck
+
+
+def formant_shift(x: np.ndarray, sr: int, factor: float) -> np.ndarray:
+    """Shift formants by resampling, then restore duration so pitch stays put."""
+    y = x.astype(np.float32)
+    if y.size < 32 or abs(factor - 1.0) < 0.01:
+        return y.astype(np.float64)
+    stretched = librosa.effects.time_stretch(y, rate=factor)
+    restored = librosa.resample(stretched, orig_sr=sr, target_sr=int(round(sr * factor)))
+    if restored.size < y.size:
+        restored = np.pad(restored, (0, y.size - restored.size))
+    return restored[: y.size].astype(np.float64)
+
+
+def channel_vocoder(speech: np.ndarray, sr: int, bands: int = 14) -> np.ndarray:
+    y = speech.astype(np.float64)
+    n = len(y)
+    t = np.arange(n, dtype=np.float64) / sr
+    carrier = 0.62 * signal.sawtooth(2.0 * math.pi * 118.0 * t) + 0.38 * np.sign(np.sin(2.0 * math.pi * 118.0 * t))
+    edges = np.geomspace(180.0, min(7600.0, sr * 0.45), bands + 1)
+    voiced = np.zeros(n, dtype=np.float64)
+    win = max(1, int(0.012 * sr))
+    kernel = np.ones(win, dtype=np.float64) / win
+    for i in range(bands):
+        lo, hi = float(edges[i]), float(edges[i + 1])
+        if hi <= lo + 40.0:
+            continue
+        sos = signal.butter(2, [lo, hi], btype="bandpass", fs=sr, output="sos")
+        band = signal.sosfilt(sos, y)
+        env = np.sqrt(np.convolve(band ** 2, kernel, mode="same"))
+        voiced += signal.sosfilt(sos, carrier) * env
+    peak = max(float(np.max(np.abs(voiced))), 1e-6)
+    src_peak = max(float(np.max(np.abs(y))), 1e-6)
+    return voiced * (src_peak / peak)
+
+
+def bitcrush(x: np.ndarray, bits: int = 11) -> np.ndarray:
+    levels = float(2 ** (bits - 1))
+    return np.round(x.astype(np.float64) * levels) / levels
 
 
 def _make_radio_click(sr: int, rng: np.random.Generator, tail: bool = False) -> np.ndarray:
@@ -480,54 +582,33 @@ def _make_radio_click(sr: int, rng: np.random.Generator, tail: bool = False) -> 
     return tone + noise
 
 
-def apply_aegis_synth_radio_dsp(x: np.ndarray, sr: int, seed: int) -> np.ndarray:
+def apply_aegis_synth_dsp(x: np.ndarray, sr: int, seed: int) -> np.ndarray:
     """
-    Distinctive serene synthetic AI + orbital comms processing for AEGIS:
-      - Dual subtle detuned chorus (±12 cents) for non-human crystalline doubling
-      - Resonant short comb sheen (2.2 ms & 4.5 ms) for hollow chassis resonance
-      - Light 76 Hz ring-modulation blend (22%) for unmistakable synthetic voiceprint
-      - Crisp comms bandpass (250 - 4400 Hz) + 2.0 kHz clarity lift
-      - Ultra-subtle telemetry bed + tiny synth cue tone at head/tail
+    Synthetic island AI, not a human on a radio:
+      - formant shift for a non-human vocal tract
+      - channel vocoder blend for a clean machine voice
+      - subtle 62 Hz ring-mod and 11-bit crush
+      - no bandpass radio EQ, no static, no squelch
     """
+    del seed
     y = x.astype(np.float64)
     if len(y) < 1024:
         return y
 
-    y32 = y.astype(np.float32)
-    up = librosa.effects.pitch_shift(y32, sr=sr, n_steps=0.14).astype(np.float64)
-    dn = librosa.effects.pitch_shift(y32, sr=sr, n_steps=-0.16).astype(np.float64)
-    m = min(len(y), len(up), len(dn))
-    y = 0.62 * y[:m] + 0.19 * up[:m] + 0.19 * dn[:m]
+    shifted = formant_shift(y, sr, 1.08)
+    vocoded = channel_vocoder(shifted, sr)
+    # Keep vocoder as a colour, not the majority of the signal, so diction survives.
+    y = 0.80 * shifted + 0.20 * vocoded
 
-    # Resonant harmonic comb
-    d1 = max(1, int(round(0.0022 * sr)))
-    d2 = max(1, int(round(0.0045 * sr)))
-    comb = np.zeros_like(y)
-    comb[d1:] += 0.22 * y[:-d1]
-    comb[d2:] -= 0.14 * y[:-d2]
-
-    # Subtle ring-mod synthetic shimmer (intelligible!)
     t = np.arange(len(y), dtype=np.float64) / sr
-    ring = y * np.sin(2.0 * math.pi * 76.0 * t)
-    y = 0.78 * y + 0.22 * ring + 0.55 * comb
+    ring = y * np.sin(2.0 * math.pi * 62.0 * t)
+    y = 0.92 * y + 0.08 * ring
+    y = 0.94 * y + 0.06 * bitcrush(y, bits=11)
 
-    # Comms bandpass + clarity presence
-    sos = signal.butter(4, [250.0, 4400.0], btype="bandpass", fs=sr, output="sos")
-    y = signal.sosfilt(sos, y)
-    y = signal.sosfilt(biquad_sos("peak", 2050.0, sr, q=1.3, gain_db=2.8), y)
-
-    # Light digital carrier bed
-    rms = max(float(np.sqrt(np.mean(y * y))), 1e-4)
-    rng = np.random.default_rng(seed + 7001)
-    hiss = signal.sosfilt(signal.butter(2, [700.0, 4200.0], btype="bandpass", fs=sr, output="sos"), rng.normal(0.0, 1.0, len(y)))
-    hiss = hiss / max(float(np.std(hiss)), 1e-6) * (rms * 0.016)
-    y = y + hiss
-
-    # Crisp subtle telemetry chime cue
-    head = np.sin(2.0 * math.pi * 1760.0 * (np.arange(int(0.028 * sr)) / sr)) * np.exp(-np.linspace(0, 5.0, int(0.028 * sr))) * (rms * 0.14)
-    tail = np.sin(2.0 * math.pi * 1175.0 * (np.arange(int(0.032 * sr)) / sr)) * np.exp(-np.linspace(0, 4.5, int(0.032 * sr))) * (rms * 0.12)
-    pad = np.zeros(int(0.035 * sr), dtype=np.float64)
-    return np.concatenate([head, pad, y, pad, tail])
+    y = signal.sosfilt(biquad_sos("highpass", 140.0, sr, q=0.707), y)
+    y = signal.sosfilt(biquad_sos("peak", 2650.0, sr, q=1.15, gain_db=1.6), y)
+    y = signal.sosfilt(biquad_sos("highshelf", 7800.0, sr, q=0.7, gain_db=-2.4), y)
+    return y
 
 
 def apply_human_radio_dsp(x: np.ndarray, sr: int, seed: int) -> np.ndarray:
@@ -572,6 +653,8 @@ def apply_character_dsp(
         if freq < sr * 0.48:
             sos = np.vstack([sos, biquad_sos(eq_kind, freq, sr, q=q, gain_db=gain_db)])
     y64 = signal.sosfilt(sos, y64)
+    y64 = deess(y64, sr, amount=0.28 if profile.aegis_fx else 0.40)
+    y64 = signal.sosfilt(biquad_sos("highshelf", 7600.0, sr, q=0.7, gain_db=-1.8), y64)
 
     if profile.drive > 0.0:
         peak = max(float(np.max(np.abs(y64))), 1e-6)
@@ -579,7 +662,7 @@ def apply_character_dsp(
         y64 = np.tanh((y64 / peak) * g) / math.tanh(g) * peak
 
     if profile.aegis_fx:
-        y64 = apply_aegis_synth_radio_dsp(y64, sr, seed)
+        y64 = apply_aegis_synth_dsp(y64, sr, seed)
     elif kind == "radio":
         y64 = apply_human_radio_dsp(y64, sr, seed)
 
@@ -762,6 +845,28 @@ def main() -> int:
         wav = _as_mono_float32(wavs[0] if isinstance(wavs, (list, tuple)) else wavs)
         return wav, int(sr)
 
+    def synth_line(profile: VoiceProfile, text: str, seed: int) -> tuple[np.ndarray, int]:
+        sentences = split_sentences(text)
+        pause = AEGIS_SENTENCE_PAUSE_SEC if profile.aegis_fx else SENTENCE_PAUSE_SEC
+        chunks: list[np.ndarray] = []
+        src_sr = SAMPLE_RATE
+        for i, sentence in enumerate(sentences):
+            wav, src_sr = synth_once(profile, sentence, seed + i * 17)
+            if src_sr != SAMPLE_RATE and wav.size:
+                wav = librosa.resample(wav, orig_sr=src_sr, target_sr=SAMPLE_RATE)
+                src_sr = SAMPLE_RATE
+            bounds = speech_bounds(wav, SAMPLE_RATE)
+            if bounds is not None:
+                lo = max(0, bounds[0] - int(0.03 * SAMPLE_RATE))
+                hi = min(len(wav), bounds[1] + int(0.05 * SAMPLE_RATE))
+                wav = wav[lo:hi]
+            chunks.append(wav.astype(np.float32))
+            if i < len(sentences) - 1:
+                chunks.append(np.zeros(int(pause * SAMPLE_RATE), dtype=np.float32))
+        if not chunks:
+            return np.zeros(0, dtype=np.float32), SAMPLE_RATE
+        return np.concatenate(chunks), SAMPLE_RATE
+
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     QA_DIR.mkdir(parents=True, exist_ok=True)
     manifest_path = OUT_DIR / "manifest.json"
@@ -790,16 +895,29 @@ def main() -> int:
     char_f0_stds: dict[str, list[float]] = {k: [] for k in VOICE_CAST}
     char_cents: dict[str, list[float]] = {k: [] for k in VOICE_CAST}
 
-    # Explicit montage picks: 1 clear line per character + 2 AEGIS radio lines
+    # Montage: spoken label + complete line. Includes human radio and AEGIS radio.
     MONTAGE_IDS = [
         "npc:okafor:intro",
         "npc:rourke:intro",
         "npc:moss:why",
         "npc:wick:intro",
         "npc:sable:intro",
+        "radio:start:0",
+        "radio:relay:city:1",
         "radio:relay:city:0",
         "radio:nexusHalf:0",
     ]
+    MONTAGE_LABELS = {
+        "npc:okafor:intro": "Ines Okafor",
+        "npc:rourke:intro": "Tam Rourke",
+        "npc:moss:why": "Doctor Sefa Moss",
+        "npc:wick:intro": "Wick",
+        "npc:sable:intro": "Sable",
+        "radio:start:0": "Okafor, human radio",
+        "radio:relay:city:1": "Okafor, human radio",
+        "radio:relay:city:0": "Eejus, synthetic AI",
+        "radio:nexusHalf:0": "Eejus, synthetic AI",
+    }
     montage_audio: dict[str, np.ndarray] = {}
 
     for idx, item in enumerate(lines, 1):
@@ -836,35 +954,42 @@ def main() -> int:
         best_has_aegis_bad = False
 
         for seed in TAKE_SEEDS:
-            raw, src_sr = synth_once(profile, spoken, seed)
+            raw, src_sr = synth_line(profile, spoken, seed)
             if src_sr != SAMPLE_RATE and raw.size:
                 raw = librosa.resample(raw, orig_sr=src_sr, target_sr=SAMPLE_RATE)
             if raw.size < int(0.4 * SAMPLE_RATE):
                 print(f"  [retry] {cid} seed={seed} too short")
                 continue
-            raw = trim_silence(raw, SAMPLE_RATE)
             shaped = apply_character_dsp(raw, SAMPLE_RATE, profile, kind, seed)
+            shaped = finalize_tail(shaped, SAMPLE_RATE)
             norm = normalize_loudness(shaped, SAMPLE_RATE)
             dur = len(norm) / SAMPLE_RATE
-            if not np.all(np.isfinite(norm)) or dur < 0.45 or dur > 26.0:
+            if not np.all(np.isfinite(norm)) or dur < 0.45 or dur > 28.0:
                 print(f"  [retry] {cid} seed={seed} invalid dur={dur:.2f}s")
                 continue
-
-            # Transcribe raw trimmed speech for accurate WER (before radio bandpass/chime)
-            asr = transcribe(raw, SAMPLE_RATE)
+            # Score the delivered clip, including AEGIS synth and human radio DSP.
+            asr = transcribe(norm, SAMPLE_RATE)
             wer = word_error_rate(spoken, asr)
             bad_aegis = bool("aegis" in item["text"].lower() and AEGIS_BAD_ASR.search(asr))
-            take_f0 = acoustic_profile(raw.astype(np.float32), SAMPLE_RATE)["f0MedianHz"]
+            take = acoustic_profile(raw.astype(np.float32), SAMPLE_RATE)
+            take_f0 = take["f0MedianHz"]
             wick_high = char == "wick" and take_f0 > WICK_MAX_F0_HZ
-            penalty = wer + (0.45 if bad_aegis else 0.0) + (0.35 if wick_high else 0.0)
+            tail_ok = last_phoneme_survives(norm, SAMPLE_RATE)
+            # Prefer intelligible, complete, naturally varied takes. Always score every seed.
+            monotone = 0.18 if take["f0StdHz"] < 8.0 and char != "aegis" else 0.0
+            penalty = (
+                wer
+                + (0.45 if bad_aegis else 0.0)
+                + (0.35 if wick_high else 0.0)
+                + (0.40 if not tail_ok else 0.0)
+                + monotone
+            )
+            print(
+                f"  [take] {cid} seed={seed} wer={wer:.2f} f0={take_f0:.1f} "
+                f"std={take['f0StdHz']:.1f} tail={tail_ok} score={penalty:.2f}"
+            )
             if penalty < best_score:
                 best_score, best_audio, best_asr, best_seed, best_has_aegis_bad = penalty, norm, asr, seed, bad_aegis
-            if wer <= MAX_ACCEPTABLE_WER and not bad_aegis and not wick_high:
-                break
-            print(
-                f"  [retry] {cid} seed={seed} wer={wer:.2f} bad_aegis={bad_aegis} "
-                f"f0={take_f0:.1f} wick_high={wick_high} asr='{asr[:80]}'"
-            )
 
         if best_audio is None:
             raise RuntimeError(f"Failed to synthesize valid audio for {cid}")
@@ -986,20 +1111,31 @@ def main() -> int:
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
 
     if not args.no_montage:
-        gap = np.zeros(int(0.60 * SAMPLE_RATE), dtype=np.float32)
+        gap = np.zeros(int(0.55 * SAMPLE_RATE), dtype=np.float32)
+        label_gap = np.zeros(int(0.22 * SAMPLE_RATE), dtype=np.float32)
         parts: list[np.ndarray] = []
         included: list[str] = []
+        label_profile = VOICE_CAST["okafor"]
         for mid in MONTAGE_IDS:
             seg = montage_audio.get(mid)
             if seg is None:
+                dest = OUT_DIR / next(item["file"] for item in lines if item["id"] == mid)
+                if dest.is_file():
+                    seg, _ = sf.read(str(dest), dtype="float32")
+                    if getattr(seg, "ndim", 1) > 1:
+                        seg = seg.mean(axis=1)
+            if seg is None:
                 continue
-            # Keep montage concise (~48-55s total): trim dialogue lines cleanly at natural <=9.5s cap
-            cap = int(9.5 * SAMPLE_RATE) if mid.startswith("npc:") else int(10.0 * SAMPLE_RATE)
-            s = seg[:cap].copy()
-            if len(seg) > cap:
-                fo = min(len(s) // 4, int(0.18 * SAMPLE_RATE))
-                s[-fo:] *= np.linspace(1.0, 0.0, fo)
-            parts.append(s)
+            label = MONTAGE_LABELS.get(mid, mid)
+            spoken_label, label_sr = synth_once(label_profile, label, 91)
+            if label_sr != SAMPLE_RATE and spoken_label.size:
+                spoken_label = librosa.resample(spoken_label, orig_sr=label_sr, target_sr=SAMPLE_RATE)
+            spoken_label = finalize_tail(spoken_label, SAMPLE_RATE)
+            spoken_label = normalize_loudness(spoken_label, SAMPLE_RATE)
+            parts.append(spoken_label.astype(np.float32))
+            parts.append(label_gap)
+            # Keep the complete line. Never hard-cap mid-phoneme.
+            parts.append(np.asarray(seg, dtype=np.float32))
             parts.append(gap)
             included.append(mid)
         if parts:

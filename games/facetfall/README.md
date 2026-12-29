@@ -38,12 +38,12 @@ This is not a Tetris product: original shard names, crystal facets, cube board, 
 
 | Input | Action |
 | --- | --- |
-| A D / arrows, swipe on the well | Move shard by cells |
-| W / Z / tap | Rotate shard |
-| S / down | Soft drop |
-| Space | Hard drop |
+| A D / arrows, swipe or drag on the well | Move shard by cells |
+| W / Z / tap on the well | Rotate shard |
+| S / down, drag down on the well | Soft drop |
+| Space, swipe down on the well | Hard drop |
 | J L I K, swipe outside the well, two-finger swipe | Rotate cube |
-| U O | Push across an edge |
+| U O, flick the shard off the well edge, ⇤ ⇥ buttons | Push across an edge |
 | H / ? | Help |
 | Esc / P | Pause |
 
@@ -51,11 +51,11 @@ This is not a Tetris product: original shard names, crystal facets, cube board, 
 
 ```bash
 pnpm --filter facetfall dev    # http://127.0.0.1:5214
-pnpm --filter facetfall test
+pnpm --filter facetfall test    # unit tests plus iPhone/Pixel touch suite
 pnpm --filter facetfall qa
 ```
 
-Adaptive quality uses `@demos/quality` (capability tiers, governor, manual override). Ultra targets 60 fps on capable GPUs; Auto drops resolution and effects on phones and iGPU laptops.
+Adaptive quality uses `@demos/quality` (capability tiers, governor, manual override). Ultra targets 60 fps on capable GPUs. Phones keep the starting glass tier and lock a steady 40 or 30 fps before any quality drop. Auto still drops resolution and effects on iGPU laptops when the frame budget slips.
 
 ## QA matrix
 
@@ -63,7 +63,7 @@ Adaptive quality uses `@demos/quality` (capability tiers, governor, manual overr
 | --- | --- | --- | --- |
 | Desktop Ultra | 1280×720 | Ultra (`gpu-ultra`, RTX 4090) | 60 fps, p90 16.7 ms |
 | iGPU laptop | 1920×1080 and 3840×2160 | Low (`qaGpu=Intel UHD Graphics 630`) | 60 fps, p90 16.7 ms |
-| Phone portrait | 390×844 | Mobile | 60 fps, pixelRatio 1.5 |
-| Phone landscape | 844×390 | Mobile | 60 fps, cube-forward layout |
+| Phone portrait | 390×844 | Mobile | locked 30 or 40 fps, starting tier held |
+| Phone landscape | 844×390 | Mobile | locked 30 or 40 fps, cube-forward layout |
 
 Evidence: `docs/qa/`, `docs/qa/facetfall-play.mp4`, and `artifacts/qa/matrix/`.

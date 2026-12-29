@@ -1,4 +1,4 @@
-import { AdaptiveGovernor, type AdaptiveFrame, type AdaptiveView } from "./adaptive.ts";
+import { AdaptiveGovernor, type AdaptiveFrame, type AdaptiveView, type FpsPolicy } from "./adaptive.ts";
 import {
   collectCapabilitySignals,
   deviceFingerprint,
@@ -36,6 +36,10 @@ export interface AdaptiveSessionOptions {
   override?: QualityOverride;
   basePixelRatio?: number;
   storage?: StorageLike | null;
+  targetFps?: number;
+  fpsPolicy?: FpsPolicy;
+  floorFps?: number;
+  raiseHoldSec?: number;
 }
 
 /** QA-only renderer override from `?qaGpu=`. Empty in normal play. */
@@ -98,7 +102,12 @@ export interface AdaptiveQaTrace {
 }
 
 /** QA snapshot written to `window.__ADAPTIVE_QUALITY__`. */
-export function publishAdaptiveQa(boot: AdaptiveBoot, frame: AdaptiveFrame, trace?: AdaptiveQaTrace): void {
+export function publishAdaptiveQa(
+  boot: AdaptiveBoot,
+  frame: AdaptiveFrame,
+  trace?: AdaptiveQaTrace,
+  governor?: AdaptiveGovernor,
+): void {
   const host = globalThis as typeof globalThis & { window?: Window & { __ADAPTIVE_QUALITY__?: unknown } };
   if (!host.window) return;
   host.window.__ADAPTIVE_QUALITY__ = {
@@ -113,6 +122,8 @@ export function publishAdaptiveQa(boot: AdaptiveBoot, frame: AdaptiveFrame, trac
     view: frame.view,
     frameCount: trace?.frameCount ?? 0,
     frameTrace: trace?.frameTrace ?? [],
+    targetFps: governor?.targetFps,
+    fpsPolicy: governor?.fpsPolicy,
   };
 }
 
@@ -127,12 +138,20 @@ export class AdaptiveSession {
   private basePixelRatio: number;
   private frameCount = 0;
   private readonly frameTrace: number[] = [];
+  private readonly targetFpsOption: number | undefined;
+  private readonly fpsPolicyOption: FpsPolicy | undefined;
+  private readonly floorFpsOption: number | undefined;
+  private readonly raiseHoldSecOption: number | undefined;
 
   constructor(options: AdaptiveSessionOptions, boot = bootAdaptiveQuality(options)) {
     this.storageKey = options.storageKey;
     this.settledKey = options.settledKey ?? `${options.storageKey}.settled`;
     this.storage = options.storage;
     this.boot = boot;
+    this.targetFpsOption = options.targetFps;
+    this.fpsPolicyOption = options.fpsPolicy;
+    this.floorFpsOption = options.floorFps;
+    this.raiseHoldSecOption = options.raiseHoldSec;
     this.basePixelRatio =
       options.basePixelRatio ?? (typeof window !== "undefined" && window.devicePixelRatio > 0 ? window.devicePixelRatio : 1);
     this.governor = this.makeGovernor();
@@ -144,6 +163,14 @@ export class AdaptiveSession {
 
   get preset(): QualityPresetId {
     return this.boot.preset;
+  }
+
+  get targetFps(): number {
+    return this.governor.targetFps;
+  }
+
+  get fpsPolicy(): FpsPolicy {
+    return this.governor.fpsPolicy;
   }
 
   get pixelRatio(): number {
@@ -196,7 +223,7 @@ export class AdaptiveSession {
         frame = { ...this.governor.step(Math.min(dtSec, 0.016)), changed: true, direction: "down", exhausted: false };
       }
     }
-    publishAdaptiveQa(this.boot, frame, { frameCount: this.frameCount, frameTrace: this.frameTrace.slice() });
+    publishAdaptiveQa(this.boot, frame, { frameCount: this.frameCount, frameTrace: this.frameTrace.slice() }, this.governor);
     if (this.boot.override === "auto" && frame.settled && frame.stepIndex !== this.lastPersist) {
       saveSettledLevel(
         this.settledKey,
@@ -223,6 +250,7 @@ export class AdaptiveSession {
         exhausted: false,
       },
       { frameCount: this.frameCount, frameTrace: this.frameTrace.slice() },
+      this.governor,
     );
   }
 
@@ -232,6 +260,12 @@ export class AdaptiveSession {
       override: this.boot.override,
       basePixelRatio: this.basePixelRatio,
       initialStep: this.boot.override === "auto" ? this.boot.stepIndex : 0,
+      targetFps:
+        this.fpsPolicyOption === "pace" && this.boot.preset === "mobile" ? (this.targetFpsOption ?? 40) : undefined,
+      fpsPolicy: this.fpsPolicyOption === "pace" && this.boot.preset === "mobile" ? "pace" : "quality",
+      floorFps: this.floorFpsOption,
+      raiseHoldSec:
+        this.fpsPolicyOption === "pace" && this.boot.preset === "mobile" ? this.raiseHoldSecOption : undefined,
     });
   }
 }

@@ -81,13 +81,14 @@ describe("aegis vehicle audio", () => {
     }
   });
 
-  it("keeps skiff band rates within ±9% and selects one band", () => {
+  it("keeps skiff band rates at recorded pitch and selects one band", () => {
     let band = 0;
     for (let rpm = SKIFF_RPM_POINTS[0]!; rpm <= SKIFF_RPM_POINTS.at(-1)!; rpm += 80) {
       band = chooseSkiffBand(rpm, band);
       const rate = skiffBandRate(rpm, band);
       expect(rate).toBeGreaterThanOrEqual(SKIFF_RATE_MIN);
       expect(rate).toBeLessThanOrEqual(SKIFF_RATE_MAX);
+      expect(rate).toBeCloseTo(1, 5);
       expect(band).toBeGreaterThanOrEqual(0);
       expect(band).toBeLessThan(SKIFF_RPM_POINTS.length);
     }

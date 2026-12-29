@@ -248,6 +248,39 @@ describe("AdaptiveGovernor hysteresis", () => {
     }
   });
 
+  it("keeps a non-mobile session on its budget frame rate when pace is requested", async () => {
+    const { AdaptiveSession } = await import("../src/index.ts");
+    const session = new AdaptiveSession({
+      storageKey: "test.pace-desktop",
+      override: "ultra",
+      gpuRenderer: "NVIDIA GeForce RTX 4090",
+      basePixelRatio: 1,
+      storage: { getItem: () => null, setItem: () => {} },
+      fpsPolicy: "pace",
+      targetFps: 40,
+      floorFps: 30,
+    });
+    expect(session.preset).toBe("ultra");
+    expect(session.fpsPolicy).toBe("quality");
+    expect(session.targetFps).toBe(60);
+  });
+
+  it("locks a paced frame rate before dropping quality", () => {
+    const gov = new AdaptiveGovernor({
+      preset: "mobile",
+      override: "auto",
+      basePixelRatio: 1,
+      targetFps: 40,
+      floorFps: 30,
+      fpsPolicy: "pace",
+      cooldownSec: 0,
+      warmupSec: 0,
+    });
+    for (let i = 0; i < 180; i++) gov.step(0.034);
+    expect(gov.currentStep).toBe(0);
+    expect(gov.targetFps).toBe(30);
+  });
+
   it("disables stepping when the player picks a manual override", () => {
     const gov = new AdaptiveGovernor({ preset: "low", override: "low", basePixelRatio: 1 });
     for (let i = 0; i < 240; i++) gov.step(0.04);

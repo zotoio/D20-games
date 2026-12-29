@@ -1,45 +1,63 @@
 import { publicAssetUrl } from "@demos/render";
+import { z } from "zod";
 import { RADIO, RELAY_RADIO, type RadioLine } from "../content/story/index.ts";
 
-export interface VoiceSpeakerMeta {
-  speakerId: string;
-  name: string;
-  role: string;
-  style: string;
-}
+const finite = z.number().finite();
+const clipFile = z.string().regex(/^(?:npc|radio)\/[A-Za-z0-9._-]+\.mp3$/);
 
-export interface VoiceClipMeta {
-  file: string;
-  character: string;
-  speakerId: string;
-  kind: "dialogue" | "radio";
-  radioBaked?: boolean;
-  duration: number;
-  bytes: number;
-  lufs: number;
-  peakDbfs: number;
-  truePeakDbfs: number;
-  rmsDbfs: number;
-  text: string;
-}
+const voiceSpeakerSchema = z.strictObject({
+  speakerId: z.string().min(1).max(64),
+  name: z.string().min(1).max(80),
+  role: z.string().min(1).max(120),
+  style: z.string().min(1).max(240),
+});
 
-export interface VoiceManifest {
-  version: number;
-  model: string;
-  license: string;
-  baseModelLicenseNote?: string;
-  instructSupported: boolean;
-  expressiveTagsSupported?: boolean;
-  radioBaked?: boolean;
-  format: string;
-  sampleRate: number;
-  targetLufs: number;
-  truePeakLimitDbfs: number;
-  totalClips: number;
-  totalBytes: number;
-  totalDuration: number;
-  speakers: Record<string, VoiceSpeakerMeta>;
-  clips: Record<string, VoiceClipMeta>;
+const voiceClipSchema = z.strictObject({
+  file: clipFile,
+  character: z.string().min(1).max(32),
+  speakerId: z.string().min(1).max(64),
+  kind: z.enum(["dialogue", "radio"]),
+  radioBaked: z.boolean().optional(),
+  duration: finite.positive().max(120),
+  bytes: z.number().int().positive().max(2_000_000),
+  lufs: finite.min(-40).max(0),
+  peakDbfs: finite.min(-80).max(0),
+  truePeakDbfs: finite.min(-80).max(0),
+  rmsDbfs: finite.min(-80).max(0),
+  text: z.string().min(1).max(800),
+});
+
+/** Strict schema for the fetched voice manifest. Unknown keys and malformed clips are rejected. */
+export const voiceManifestSchema = z
+  .strictObject({
+    version: z.literal(1),
+    model: z.string().min(1).max(160),
+    license: z.string().min(1).max(80),
+    baseModelLicenseNote: z.string().min(1).max(600).optional(),
+    instructSupported: z.boolean(),
+    expressiveTagsSupported: z.boolean().optional(),
+    fallbackModel: z.string().min(1).max(160).optional(),
+    radioBaked: z.boolean().optional(),
+    format: z.literal("mp3"),
+    sampleRate: z.literal(24000),
+    targetLufs: finite.min(-40).max(0),
+    truePeakLimitDbfs: finite.min(-12).max(0),
+    totalClips: z.number().int().positive().max(400),
+    totalBytes: z.number().int().positive().max(20_000_000),
+    totalDuration: finite.positive().max(3600),
+    speakers: z.record(z.string().min(1).max(32), voiceSpeakerSchema),
+    clips: z.record(z.string().min(1).max(80), voiceClipSchema),
+  })
+  .refine((m) => Object.keys(m.clips).length === m.totalClips, { message: "totalClips must match clips" });
+
+export type VoiceSpeakerMeta = z.infer<typeof voiceSpeakerSchema>;
+export type VoiceClipMeta = z.infer<typeof voiceClipSchema>;
+export type VoiceManifest = z.infer<typeof voiceManifestSchema>;
+
+/** Parse network/file JSON into a voice manifest, or `null` when the payload is not ours. */
+export function parseVoiceManifest(data: unknown): VoiceManifest | null {
+  const parsed = voiceManifestSchema.safeParse(data);
+  return parsed.success ? parsed.data : null;
 }
 
 export interface VoicePlayOptions {
@@ -121,9 +139,9 @@ export class Voices {
   preloadManifest(): Promise<VoiceManifest | null> {
     if (!this.manifestPromise) {
       this.manifestPromise = fetch(publicAssetUrl(MANIFEST_REL_PATH))
-        .then((res) => (res.ok ? (res.json() as Promise<VoiceManifest>) : null))
+        .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
-          this.manifest = data && typeof data === "object" && data.clips ? data : null;
+          this.manifest = parseVoiceManifest(data);
           return this.manifest;
         })
         .catch(() => null);

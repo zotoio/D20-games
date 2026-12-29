@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { npcClipId, radioClipId, type VoiceManifest } from "../src/audio/voices.ts";
+import { npcClipId, parseVoiceManifest, radioClipId, type VoiceManifest } from "../src/audio/voices.ts";
 import { NPCS, RADIO, RELAY_RADIO } from "../src/content/story/index.ts";
 
 const VOICES_DIR = path.resolve(__dirname, "../public/assets/audio/voices");
@@ -11,10 +11,24 @@ const MAX_CLIP_BYTES = 350 * 1024;
 
 function loadManifest(): VoiceManifest {
   expect(existsSync(MANIFEST_PATH), `Missing voice manifest at ${MANIFEST_PATH}`).toBe(true);
-  return JSON.parse(readFileSync(MANIFEST_PATH, "utf8")) as VoiceManifest;
+  const parsed = parseVoiceManifest(JSON.parse(readFileSync(MANIFEST_PATH, "utf8")));
+  expect(parsed, "Voice manifest must pass the strict Zod schema").not.toBeNull();
+  return parsed!;
 }
 
 describe("NPC and radio pre-rendered voices", () => {
+  it("rejects a malformed voice manifest instead of trusting fetched JSON", () => {
+    expect(parseVoiceManifest({ clips: { broken: { file: 42 } } })).toBeNull();
+    expect(parseVoiceManifest({ version: 1, clips: {} })).toBeNull();
+    const good = loadManifest();
+    expect(
+      parseVoiceManifest({
+        ...good,
+        clips: { ...good.clips, "npc:okafor:intro": { ...good.clips["npc:okafor:intro"]!, file: "../secret.mp3" } },
+      }),
+    ).toBeNull();
+  });
+
   it("uses a permissive local model with distinct voice IDs for all 5 NPCs and AEGIS", () => {
     const m = loadManifest();
     expect(m.version).toBe(1);

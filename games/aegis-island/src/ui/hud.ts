@@ -26,6 +26,8 @@ export class Hud {
   private readonly pips: HTMLElement[] = [];
   private readonly memo = new Map<string, string>();
   private readonly radioQueue: RadioLine[] = [];
+  private currentRadio: RadioLine | null = null;
+  private radioHeld = false;
   private radioFor = 0;
   private radioGen = 0;
   private bannerFor = 0;
@@ -125,6 +127,8 @@ export class Hud {
 
   clear(): void {
     this.radioQueue.length = 0;
+    this.currentRadio = null;
+    this.radioHeld = false;
     this.radioFor = this.bannerFor = 0;
     this.radioGen++;
     this.onRadioClear?.();
@@ -136,6 +140,20 @@ export class Hud {
 
   radio(lines: readonly RadioLine[]): void {
     this.radioQueue.push(...lines);
+  }
+
+  /** Pause radio subtitles and speech so an NPC conversation can play alone. */
+  holdRadio(): void {
+    if (this.radioHeld) return;
+    this.radioHeld = true;
+    if (this.currentRadio) {
+      this.radioQueue.unshift(this.currentRadio);
+      this.currentRadio = null;
+    }
+    this.radioFor = 0;
+    this.radioGen++;
+    this.show("radio", false);
+    this.onRadioClear?.();
   }
 
   toast(text: string, tone?: string): void {
@@ -274,19 +292,24 @@ export class Hud {
 
     if ((this.hitFor -= dt) <= 0) this.show("hit", false);
     if ((this.bannerFor -= paused ? 0 : dt) <= 0) this.show("banner", false);
-    if (!paused) this.radioFor -= dt;
-    if (this.radioFor <= 0) {
-      const next = this.radioQueue.shift();
-      this.show("radio", !!next);
-      if (next) {
-        this.text("radioFrom", next.from);
-        this.text("radioText", g.fill(next.text));
-        this.refs.radio!.classList.toggle("hostile", !!next.hostile);
-        this.radioFor = (2.2 + next.text.length * 0.052) * this.settings.radioPace;
-        const gen = ++this.radioGen;
-        this.onRadio(next, (seconds) => {
-          if (gen === this.radioGen && seconds > this.radioFor) this.radioFor = seconds;
-        });
+    if (view?.hud === "talking") this.holdRadio();
+    else {
+      this.radioHeld = false;
+      if (!paused) this.radioFor -= dt;
+      if (this.radioFor <= 0) {
+        const next = this.radioQueue.shift() ?? null;
+        this.currentRadio = next;
+        this.show("radio", !!next);
+        if (next) {
+          this.text("radioFrom", next.from);
+          this.text("radioText", g.fill(next.text));
+          this.refs.radio!.classList.toggle("hostile", !!next.hostile);
+          this.radioFor = (2.2 + next.text.length * 0.052) * this.settings.radioPace;
+          const gen = ++this.radioGen;
+          this.onRadio(next, (seconds) => {
+            if (gen === this.radioGen && seconds > this.radioFor) this.radioFor = seconds;
+          });
+        }
       }
     }
     if (!p.alive) this.text("deadSub", `${this.deathBy}. Back in ${Math.max(1, Math.ceil(g.sys.life.respawnIn))}`);

@@ -267,6 +267,8 @@ export class App implements Actions, ScreensHost {
       hitmarker: (k) => hud.hitmarker(k),
       hurt: (a, k) => hud.hurt(a, k),
       dialogue: (npc) => {
+        this.hud.holdRadio();
+        this.audio.stopRadioLine();
         this.screens.show(new DialoguePanel(npc, this.game!, () => this.resume()), "dialogue");
         this.audio.play("click", null);
       },

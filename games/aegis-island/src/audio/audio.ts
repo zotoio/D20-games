@@ -166,6 +166,7 @@ export class Audio {
   }
 
   playNpcLine(npcId: string, nodeId: string): Promise<number | null> {
+    this.voicePlayer.stop("radio");
     if (this.muted || this.levels.voiceVolume <= 0 || this.levels.master <= 0) {
       this.voicePlayer.stop("dialogue");
       return Promise.resolve(null);

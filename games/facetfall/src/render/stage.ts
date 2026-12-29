@@ -57,7 +57,7 @@ export class FacetfallStage {
   private vfxLife = 0;
   private unlockFlash = 0;
   private readonly spin = new THREE.Vector3();
-  private readonly shardVis = new Map<FaceId, { x: number; y: number; vx: number; vy: number }>();
+  private readonly shardVis = new Map<FaceId, { x: number; y: number; vx: number; vy: number; piece: string }>();
   private squash = 0;
   private arc: { from: FaceId; to: FaceId; t: number } | null = null;
   private caustic: THREE.Mesh | null = null;
@@ -478,7 +478,7 @@ export class FacetfallStage {
       if (!this.sculpture && id !== sim.focus && facing > -0.12 && facing < 0.28) continue;
       const pose = FACE_POSE[id];
       const def = SHARD_BY_ID[face.active.id]!;
-      const vis = this.springShard(id, face.active.x, face.active.y, dt);
+      const vis = this.springShard(id, face.active.x, face.active.y, dt, face.active.id);
       const bob = this.reducedMotion ? 0 : Math.sin(sim.time * 6) * 0.004;
       const squash = 0;
       for (const [x, y] of occupies({ ...face.active, x: vis.x, y: vis.y })) {
@@ -568,10 +568,10 @@ export class FacetfallStage {
     if (angle < 0.002 && this.spin.length() < 0.02) this.cube.quaternion.copy(this.targetQuat);
   }
 
-  private springShard(id: FaceId, x: number, y: number, dt: number): { x: number; y: number } {
+  private springShard(id: FaceId, x: number, y: number, dt: number, piece: string): { x: number; y: number } {
     let vis = this.shardVis.get(id);
-    if (!vis) {
-      vis = { x, y, vx: 0, vy: 0 };
+    if (!vis || vis.piece !== piece || y < vis.y - 1.5) {
+      vis = { x, y, vx: 0, vy: 0, piece };
       this.shardVis.set(id, vis);
     }
     if (this.reducedMotion || dt > 0.2) {
@@ -641,6 +641,8 @@ export class FacetfallStage {
   dispose(): void {
     this.post.dispose();
     this.envMap?.dispose();
+    this.causticMap?.dispose();
+    this.causticMap = null;
     this.scene.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (mesh.geometry) mesh.geometry.dispose();

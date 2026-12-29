@@ -91,7 +91,7 @@
       "preset": "low",
       "override": "auto",
       "stepIndex": 0,
-      "p90Ms": 16.700000000000273,
+      "p90Ms": 16.700000000000728,
       "pixelRatio": 1,
       "settled": true,
       "reasons": [
@@ -203,7 +203,7 @@
       "preset": "mobile",
       "override": "auto",
       "stepIndex": 0,
-      "p90Ms": 33.233333333333064,
+      "p90Ms": 33.5,
       "pixelRatio": 1.5,
       "settled": true,
       "reasons": [
@@ -259,7 +259,7 @@
       "preset": "mobile",
       "override": "auto",
       "stepIndex": 0,
-      "p90Ms": 41.466666666667074,
+      "p90Ms": 33.40000009536743,
       "pixelRatio": 1.5,
       "settled": true,
       "reasons": [

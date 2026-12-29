@@ -376,7 +376,8 @@ describe("physics determinism and stability", () => {
       sawLandImpact = Math.max(sawLandImpact, st.landImpact);
     }
     expect(sawLandImpact).toBeGreaterThan(0);
-    expect(maxComp).toBeGreaterThan(0);
+    // Rest compression is ~0.22 m; a hard landing must squash past that.
+    expect(maxComp).toBeGreaterThan(0.24);
   });
 });
 
@@ -418,8 +419,9 @@ describe("rover and skiff regression tests (seed 1977)", () => {
       maxAbsRoll = Math.max(maxAbsRoll, Math.abs(v.roll));
       maxAbsPitch = Math.max(maxAbsPitch, Math.abs(v.pitch));
       maxLandComp = Math.max(maxLandComp, ...v.wheelSusp.compression, v.squat);
-      // Crest / ridge before the deep valley floor: airborne hops must stay under 1.0 s.
-      if (g > 30) {
+      // Grassy crest / ridge: count airborne time only while the hull is still near the crest
+      // (gap < 3 m). The later ~30 m cliff drop is a separate ballistic fall, not a crest hop.
+      if (g > 30 && gap < 3) {
         if (v.grounded) {
           // No invented climb KE while planted on the crest.
           maxCrestVyGain = Math.max(maxCrestVyGain, v.vy - Math.max(0, prevVy));
@@ -428,7 +430,7 @@ describe("rover and skiff regression tests (seed 1977)", () => {
           crestAir += PHYSICS_DT;
           maxCrestAir = Math.max(maxCrestAir, crestAir);
         }
-      } else {
+      } else if (v.grounded) {
         crestAir = 0;
       }
       prevVy = v.vy;

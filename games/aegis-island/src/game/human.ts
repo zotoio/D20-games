@@ -17,7 +17,14 @@ export interface HumanPose {
   seated: boolean;
   /** Idle people breathe, shift weight and look around. */
   idle: boolean;
+  /** True while conversing with the player; plays the Talk gesture clip. */
+  talking?: boolean;
 }
+
+const _headLookQuat = new THREE.Quaternion();
+const _headLookEuler = new THREE.Euler(0, 0, 0, "YXZ");
+const _chestFlinchQuat = new THREE.Quaternion();
+const _xAxis = new THREE.Vector3(1, 0, 0);
 
 /** Procedural spring-driven locomotion & weight transfer for NPCs, bots and other players. */
 export class HumanView {
@@ -51,6 +58,15 @@ export class HumanView {
     for (const s of skin) s.material = flashing ? m.flash : ((s.userData.baseMat as THREE.Material | undefined) ?? m.cloth);
     root.position.set(p.x, p.y, p.z);
     root.rotation.y = p.yaw;
+    // Toggle LOD0 / LOD1 cleanly by camera distance when a LOD1 skeleton is attached.
+    if (this.rig.skinned && this.rig.skinnedLod1) {
+      const cam = this.stage.camera.position;
+      const dx = p.x - cam.x;
+      const dz = p.z - cam.z;
+      const far = dx * dx + dz * dz > 28 * 28;
+      this.rig.skinned.root.visible = !far;
+      this.rig.skinnedLod1.root.visible = far;
+    }
     const sin = Math.sin(p.yaw);
     const cos = Math.cos(p.yaw);
     const fwd = -(p.vx * sin + p.vz * cos);
@@ -76,8 +92,8 @@ export class HumanView {
       flinch: this.flinch,
     });
 
-    // When using the Blender-sculpted SkinnedMesh rig, drive smooth AnimationMixer crossfades
-    // + additive procedural Head look-at so motion feels natural and grounded.
+    // When using a Blender-rigged SkinnedMesh GLB, drive smooth AnimationMixer crossfades
+    // + non-accumulating quaternion head look-at (applied after mixer overwrites the bone track).
     if (this.rig.skinned) {
       const speed = Math.hypot(p.vx, p.vz);
       const clip = p.seated
@@ -86,21 +102,28 @@ export class HumanView {
           ? "Run"
           : speed > 0.35
             ? "Walk"
-            : this.armed && !p.idle
-              ? "Aim"
-              : "Idle";
+            : p.talking
+              ? "Talk"
+              : this.armed && !p.idle
+                ? "Aim"
+                : "Idle";
       const rate = clip === "Run" ? clamp(speed / 5.2, 0.78, 1.38) : clip === "Walk" ? clamp(speed / 2.2, 0.65, 1.45) : 1;
-      this.rig.skinned.play(clip, 0.2, rate);
-      this.rig.skinned.update(dt);
-      const headBone = this.rig.skinned.bones.get("Head");
+      const active = this.rig.skinnedLod1 && this.rig.skinnedLod1.root.visible ? this.rig.skinnedLod1 : this.rig.skinned;
+      active.play(clip, 0.22, rate);
+      active.update(dt);
+      const headBone = active.bones.get("Head");
       if (headBone) {
-        const targetHeadYaw = clamp(this.headYaw + g.idleLookYaw, -0.95, 0.95);
-        headBone.rotation.y += targetHeadYaw * 0.75;
-        headBone.rotation.x += clamp(p.pitch * 0.38 + g.idleLookPitch, -0.5, 0.5);
+        const targetHeadYaw = clamp(this.headYaw + g.idleLookYaw, -0.75, 0.75) * 0.65;
+        const targetHeadPitch = clamp(p.pitch * 0.32 + g.idleLookPitch, -0.35, 0.35);
+        _headLookEuler.set(targetHeadPitch, targetHeadYaw, 0, "YXZ");
+        _headLookQuat.setFromEuler(_headLookEuler);
+        // Apply as a bounded delta on top of the freshly keyframed pose (never accumulates).
+        headBone.quaternion.multiply(_headLookQuat);
       }
-      const chestBone = this.rig.skinned.bones.get("Chest");
+      const chestBone = active.bones.get("Chest");
       if (chestBone && this.flinch > 0.01) {
-        chestBone.rotation.x -= this.flinch * 0.22;
+        _chestFlinchQuat.setFromAxisAngle(_xAxis, -this.flinch * 0.22);
+        chestBone.quaternion.multiply(_chestFlinchQuat);
       }
       return;
     }

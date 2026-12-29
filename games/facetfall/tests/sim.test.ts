@@ -268,4 +268,13 @@ describe("facetfall simulation", () => {
     stepSim(sim, 1 / 60);
     expect(sim.events.some((event) => event.type === "clear")).toBe(true);
   });
+
+  it("records one cleared cell per filled column on a row clear", () => {
+    const sim = createSim(23, 1);
+    seatSparkClear(sim);
+    hardDrop(sim);
+    const clear = sim.events.find((event) => event.type === "clear");
+    expect(clear?.cells?.length).toBe(RULES.cols);
+    expect(new Set(clear?.cells?.map(([x]) => x)).size).toBe(RULES.cols);
+  });
 });

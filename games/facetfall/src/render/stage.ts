@@ -35,7 +35,9 @@ const CELL_Z = Math.min(CELL_X, CELL_Y) * 0.72;
 interface Burst {
   mesh: THREE.Mesh;
   life: number;
+  maxLife: number;
   vel: THREE.Vector3;
+  base: THREE.Vector3;
 }
 
 export class FacetfallStage {
@@ -47,6 +49,7 @@ export class FacetfallStage {
   cinematic = false;
   cinematicTime = 0;
   film = false;
+  private burstGeo: THREE.BufferGeometry;
   private cells: THREE.InstancedMesh;
   private shards: THREE.InstancedMesh;
   private cores: THREE.InstancedMesh;
@@ -200,6 +203,7 @@ export class FacetfallStage {
     this.cube.add(this.frame);
 
     const cellGeo = crystalGeometry();
+    this.burstGeo = cellGeo;
     this.cells = new THREE.InstancedMesh(cellGeo, shardGlassMaterial(budget, false), 6 * RULES.cols * RULES.rows);
     this.cells.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.cells.castShadow = ultra;
@@ -513,7 +517,7 @@ export class FacetfallStage {
       this.squash = 0;
       this.squashAge = 1;
     }
-    if (kind === "clear" && face) this.spawnBurst(face, sim);
+    if (kind === "clear" && face) this.spawnBurst(face, sim, cells);
     if (kind === "affinity" && face) this.aimBeams(face);
     if (kind === "edge" && face) this.arc = { from: this.lastFocus, to: face, t: 0 };
   }
@@ -548,15 +552,16 @@ export class FacetfallStage {
       for (let y = 0; y < RULES.rows; y++) {
         for (let x = 0; x < RULES.cols; x++) {
           const locked = face.grid[y]![x];
-          const sideMud = !this.sculpture && id !== sim.focus && facing > -0.12 && facing < 0.28;
+          const sideMud = !this.sculpture && id !== "dusk" && id !== sim.focus && facing > -0.12 && facing < 0.28;
           const visible = Boolean(locked) && face.unlocked && !sideMud;
           const land = this.squash > 0 && this.lockCells.has(`${id}:${x}:${y}`) ? this.squash : 0;
           const falling = this.landPose.get(`${id}:${x}:${y}`);
+          const duskSeat = id === "dusk" && visible ? 0.028 : 0;
           this.placeOnFace(
             pose,
             falling?.x ?? x,
             falling?.y ?? y,
-            visible ? 0.03 : 0.01,
+            (visible ? 0.03 : 0.01) + duskSeat,
             visible ? (back ? 0.9 : 1) : 0.0001,
             land,
             land * 0.045,
@@ -566,10 +571,10 @@ export class FacetfallStage {
           else this.color.set("#101820");
           if (locked) this.color.offsetHSL(0, 0.28, -0.02);
           if (id !== sim.focus) {
-            this.color.offsetHSL(0, -0.25, -0.02);
-            this.color.multiplyScalar(0.42);
+            this.color.offsetHSL(0, id === "dusk" ? -0.08 : -0.25, id === "dusk" ? 0.02 : -0.02);
+            this.color.multiplyScalar(id === "dusk" ? 0.82 : 0.42);
           }
-          if (back && locked) {
+          if (back && locked && id !== "dusk") {
             this.color.set("#9eb4c4");
             this.color.multiplyScalar(0.7);
           }
@@ -614,7 +619,7 @@ export class FacetfallStage {
         for (const [x, y] of occupies(face.active)) this.pendingLock.add(`${id}:${x}:${y}`);
       }
       if (!this.sculpture && facing < -0.15) continue;
-      if (!this.sculpture && id !== sim.focus && facing > -0.12 && facing < 0.28) continue;
+      if (!this.sculpture && id !== "dusk" && id !== sim.focus && facing > -0.12 && facing < 0.28) continue;
       const pose = FACE_POSE[id];
       const def = SHARD_BY_ID[face.active.id]!;
       const vis = this.tweenShard(id, face.active.x, face.active.y, dt, face.active.id);
@@ -622,13 +627,13 @@ export class FacetfallStage {
       const squash = id === sim.focus ? this.squash * 0.35 : 0;
       for (const [x, y] of occupies({ ...face.active, x: vis.x, y: vis.y })) {
         if (y < 0) continue;
-        this.placeOnFace(pose, x, y, 0.07 + bob, 1, squash);
+        this.placeOnFace(pose, x, y, 0.07 + bob + (id === "dusk" ? 0.028 : 0), 1, squash);
         this.shards.setMatrixAt(g, this.dummy.matrix);
         this.color.set(FACE_BY_ID[def.affinity].hex);
         this.color.offsetHSL(0, 0.3, -0.01);
         if (id !== sim.focus) {
-          this.color.offsetHSL(0, -0.25, -0.04);
-          this.color.multiplyScalar(0.45);
+          this.color.offsetHSL(0, id === "dusk" ? -0.08 : -0.25, id === "dusk" ? 0.02 : -0.04);
+          this.color.multiplyScalar(id === "dusk" ? 0.88 : 0.45);
         }
         this.shards.setColorAt(g, this.color);
         this.dummy.scale.multiplyScalar(0.62);
@@ -684,12 +689,13 @@ export class FacetfallStage {
     }
     for (const burst of this.bursts) {
       burst.life -= dt;
-      burst.vel.y -= dt * 0.55;
+      burst.vel.y -= dt * 0.35;
       burst.mesh.position.addScaledVector(burst.vel, dt);
-      burst.mesh.scale.setScalar(Math.max(0.001, burst.life * 0.9));
+      const fade = Math.max(0, burst.life / Math.max(0.001, burst.maxLife));
+      burst.mesh.scale.copy(burst.base).multiplyScalar(Math.max(0.001, 0.82 + fade * 0.18));
       burst.mesh.visible = burst.life > 0;
       const burstMat = burst.mesh.material as THREE.MeshBasicMaterial;
-      burstMat.opacity = Math.max(0, burst.life * 1.4);
+      burstMat.opacity = fade * 0.55;
     }
     const glassMat = this.glass.material as THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial;
     if ("emissiveIntensity" in glassMat) glassMat.emissiveIntensity = 0.04 + this.unlockFlash * 0.4;
@@ -886,26 +892,49 @@ export class FacetfallStage {
     this.camera.lookAt(0, 0, 0);
   }
 
-  private spawnBurst(face: FaceId, sim: FacetfallSim): void {
+  private spawnBurst(face: FaceId, sim: FacetfallSim, cells?: readonly (readonly [number, number])[]): void {
     const pose = FACE_POSE[face];
-    for (let n = 0; n < 10; n++) {
+    const shards =
+      cells && cells.length > 0
+        ? cells
+        : Array.from({ length: RULES.cols }, (_, x) => [x, RULES.rows - 1] as [number, number]);
+    for (let n = 0; n < shards.length; n++) {
+      const [x, y] = shards[n]!;
       const mesh =
         this.bursts[n]?.mesh ??
         new THREE.Mesh(
-          crystalGeometry(),
-          new THREE.MeshBasicMaterial({ color: FACE_BY_ID[face].hex, transparent: true, opacity: 0.9 }),
+          this.burstGeo,
+          new THREE.MeshBasicMaterial({
+            color: FACE_BY_ID[face].hex,
+            transparent: true,
+            opacity: 0.55,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+          }),
         );
       if (!this.bursts[n]) {
         this.cube.add(mesh);
-        this.bursts.push({ mesh, life: 0, vel: new THREE.Vector3() });
+        this.bursts.push({ mesh, life: 0, maxLife: 0.32, vel: new THREE.Vector3(), base: new THREE.Vector3(1, 1, 1) });
       }
       const burst = this.bursts[n]!;
-      this.placeOnFace(pose, n % RULES.cols, RULES.rows - 2, 0.08, 0.45);
+      const life = 0.25 + hash(n + 11) * 0.15;
+      this.placeOnFace(pose, x, y, 0.08, 0.88);
       burst.mesh.position.copy(this.dummy.position);
       burst.mesh.quaternion.copy(this.dummy.quaternion);
-      burst.life = 0.55;
-      burst.vel.set((hash(n + sim.time) - 0.5) * 0.8, 0.4 + hash(n + 3) * 0.5, 0.3);
+      burst.mesh.scale.copy(this.dummy.scale);
+      burst.base.copy(this.dummy.scale);
+      burst.life = life;
+      burst.maxLife = life;
+      burst.vel.set((hash(n + sim.time) - 0.5) * 0.35, 0.18 + hash(n + 3) * 0.22, 0.12);
       burst.mesh.visible = true;
+      const burstMat = burst.mesh.material as THREE.MeshBasicMaterial;
+      burstMat.color.set(FACE_BY_ID[face].hex);
+      burstMat.opacity = 0.55;
+    }
+    for (let n = shards.length; n < this.bursts.length; n++) {
+      const burst = this.bursts[n]!;
+      burst.life = 0;
+      burst.mesh.visible = false;
     }
   }
 

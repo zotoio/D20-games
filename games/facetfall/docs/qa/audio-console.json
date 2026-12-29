@@ -1,0 +1,26 @@
+{
+  "duskState": {
+    "chapter": 6,
+    "focus": "dawn",
+    "duskUnlocked": true,
+    "duskActive": {
+      "id": "crescent",
+      "rot": 0,
+      "x": 2,
+      "y": -1
+    },
+    "duskLocked": 0
+  },
+  "desktopAudioErrors": [],
+  "portraitAudioErrors": [],
+  "desktopConsole": [
+    "debug: [vite] connecting...",
+    "debug: [vite] connected.",
+    "log: %c * Tone.js v15.1.22 *  background: #000; color: #fff"
+  ],
+  "portraitConsole": [
+    "debug: [vite] connecting...",
+    "debug: [vite] connected.",
+    "log: %c * Tone.js v15.1.22 *  background: #000; color: #fff"
+  ]
+}

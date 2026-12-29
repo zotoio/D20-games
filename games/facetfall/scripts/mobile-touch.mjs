@@ -139,6 +139,54 @@ async function waitForFrontWell(page, label) {
   }
 }
 
+function collectConsole(page, bucket) {
+  page.on("console", (message) => {
+    if (message.type() === "error" || /Start time must be strictly greater/i.test(message.text())) {
+      bucket.push(`${message.type()}: ${message.text()}`);
+    }
+  });
+  page.on("pageerror", (error) => bucket.push(`pageerror: ${error}`));
+}
+
+function assertNoAudioErrors(label, errors) {
+  const audio = errors.filter((entry) => /Start time must be strictly greater|AudioParam|pageerror/i.test(entry));
+  if (audio.length) throw new Error(`${label}: audio console errors ${JSON.stringify(audio)}`);
+  if (errors.length) throw new Error(`${label}: console errors ${JSON.stringify(errors)}`);
+}
+
+async function stressAudio(page) {
+  await page.evaluate(() => {
+    const score = window.__GAME_TEST_HOOKS__.app.score;
+    for (let i = 0; i < 16; i++) score.play("shift", "dawn");
+    score.play("clear", "dawn");
+    score.play("lock", "dawn");
+    score.play("rotate", "dawn");
+    score.play("warn", "dawn");
+    score.play("affinity", "dawn");
+  });
+  await page.evaluate(() => window.__GAME_TEST_HOOKS__.fillAndClear());
+  await page.waitForTimeout(1200);
+}
+
+async function runDesktopAudio() {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const page = await context.newPage();
+  const errors = [];
+  collectConsole(page, errors);
+  await page.goto(`${baseUrl}/play/?qa=1&seed=1977`);
+  await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__));
+  await page.getByRole("button", { name: "Play" }).click();
+  await page.waitForFunction(() => window.__GAME_TEST_HOOKS__.getDiagnostics().screen === "play");
+  for (let i = 0; i < 10; i++) {
+    await page.keyboard.press(i % 2 ? "ArrowRight" : "ArrowLeft");
+  }
+  await page.keyboard.press("ArrowUp");
+  await stressAudio(page);
+  assertNoAudioErrors("desktop", errors);
+  await context.close();
+  console.log("ok   desktop audio console");
+}
+
 async function runProfile(profile) {
   const context = await browser.newContext({
     ...profile.device,
@@ -146,6 +194,8 @@ async function runProfile(profile) {
     isMobile: true,
   });
   const page = await context.newPage();
+  const errors = [];
+  collectConsole(page, errors);
   await page.goto(`${baseUrl}/play/?qa=1&seed=1977`);
   await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__));
   await page.getByRole("button", { name: "Play" }).tap();
@@ -211,6 +261,8 @@ async function runProfile(profile) {
   }
 
   await assertLayout(page, `${profile.name} portrait`);
+  await stressAudio(page);
+  assertNoAudioErrors(profile.name, errors);
   await context.close();
   console.log(`ok   ${profile.name} touch suite`);
 }
@@ -272,6 +324,7 @@ async function runNarrowLayouts() {
 }
 
 try {
+  await runDesktopAudio();
   for (const profile of profiles) await runProfile(profile);
   await runNarrowLayouts();
 } finally {

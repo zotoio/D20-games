@@ -1,5 +1,6 @@
 import * as Tone from "tone";
 import { FACE_BY_ID, type FaceId } from "../content/index.ts";
+import { AudioClock } from "./schedule.ts";
 
 export interface ScoreTelemetry {
   activeFaces: number;
@@ -47,6 +48,7 @@ export class FacetfallScore {
   private unlocking: Promise<void> | null = null;
   private tensionOsc: Tone.PolySynth;
   private telemetry: ScoreTelemetry = { activeFaces: 1, pressure: 0, focus: "dawn", intensity: 0.2 };
+  private readonly clock = new AudioClock();
 
   constructor() {
     this.bass = new Tone.MonoSynth({
@@ -132,8 +134,8 @@ export class FacetfallScore {
     this.loop = new Tone.Loop((time) => this.tick(time), "8n").start(0);
     transport.start();
     const now = Tone.now() + 0.02;
-    this.pad.triggerAttack(PROGRESSION[0]!, now);
-    this.tensionOsc.triggerAttack(["A3", "Eb4", "G4"], now);
+    this.pad.triggerAttack(PROGRESSION[0]!, this.at(this.pad, now));
+    this.tensionOsc.triggerAttack(["A3", "Eb4", "G4"], this.at(this.tensionOsc, now));
     this.started = true;
     this.applyTelemetry();
   }
@@ -182,34 +184,34 @@ export class FacetfallScore {
     const hz = FACE_BY_ID[face].voiceHz;
     const when = this.nextTime();
     if (kind === "shift") {
-      this.lead.triggerAttackRelease(1860, 0.035, when, 0.9);
-      this.noise.triggerAttackRelease(0.035, when, 0.6);
+      this.lead.triggerAttackRelease(1860, 0.035, this.at(this.lead, when), 0.9);
+      this.noise.triggerAttackRelease(0.035, this.at(this.noise, when), 0.6);
     } else if (kind === "rotate") {
-      this.whoosh.triggerAttackRelease(0.24, when, 1);
-      this.lead.triggerAttackRelease(740, 0.07, when + 0.02, 0.4);
+      this.whoosh.triggerAttackRelease(0.24, this.at(this.whoosh, when), 1);
+      this.lead.triggerAttackRelease(740, 0.07, this.at(this.lead, when + 0.02), 0.4);
     } else if (kind === "lock") {
-      this.glass.triggerAttackRelease(1480, 0.18, when, 0.9);
-      this.thud.triggerAttackRelease(hz * 0.5, 0.1, when, 0.45);
+      this.glass.triggerAttackRelease(1480, 0.18, this.at(this.glass, when), 0.9);
+      this.thud.triggerAttackRelease(hz * 0.5, 0.1, this.at(this.thud, when), 0.45);
     } else if (kind === "clear") {
-      this.shatter.triggerAttackRelease(0.28, when, 0.95);
-      this.glass.triggerAttackRelease(2100, 0.16, when + 0.02, 0.55);
-      this.glass.triggerAttackRelease(2800, 0.12, when + 0.07, 0.35);
+      this.shatter.triggerAttackRelease(0.28, this.at(this.shatter, when), 0.95);
+      this.glass.triggerAttackRelease(2100, 0.16, this.at(this.glass, when + 0.02), 0.55);
+      this.glass.triggerAttackRelease(2800, 0.12, this.at(this.glass, when + 0.07), 0.35);
     } else if (kind === "warn") {
-      voice.synth.triggerAttackRelease(hz * 0.75, "8n", when, 0.22);
+      voice.synth.triggerAttackRelease(hz * 0.75, "8n", this.at(voice.synth, when), 0.22);
     } else if (kind === "affinity") {
-      voice.synth.triggerAttackRelease([hz * 1.25, hz * 1.5, hz * 2], "8n", when, 0.26);
+      voice.synth.triggerAttackRelease([hz * 1.25, hz * 1.5, hz * 2], "8n", this.at(voice.synth, when), 0.26);
     } else if (kind === "ring") {
-      this.shatter.triggerAttackRelease(0.36, when, 0.8);
-      this.glass.triggerAttackRelease(980, 0.28, when, 0.7);
-      this.lead.triggerAttackRelease(1320, 0.12, when + 0.04, 0.4);
+      this.shatter.triggerAttackRelease(0.36, this.at(this.shatter, when), 0.8);
+      this.glass.triggerAttackRelease(980, 0.28, this.at(this.glass, when), 0.7);
+      this.lead.triggerAttackRelease(1320, 0.12, this.at(this.lead, when + 0.04), 0.4);
     } else if (kind === "cube") {
-      this.shatter.triggerAttackRelease(0.42, when, 0.9);
-      this.glass.triggerAttackRelease(660, 0.4, when, 0.75);
-      this.pad.triggerAttackRelease(["A3", "E4", "A4", "C#5", "E5"], "1n", when, 0.28);
+      this.shatter.triggerAttackRelease(0.42, this.at(this.shatter, when), 0.9);
+      this.glass.triggerAttackRelease(660, 0.4, this.at(this.glass, when), 0.75);
+      this.pad.triggerAttackRelease(["A3", "E4", "A4", "C#5", "E5"], "1n", this.at(this.pad, when), 0.28);
     } else {
-      this.whoosh.triggerAttackRelease(0.26, when, 0.9);
-      this.noise.triggerAttackRelease(0.08, when + 0.04, 0.35);
-      this.glass.triggerAttackRelease(1180, 0.1, when + 0.08, 0.4);
+      this.whoosh.triggerAttackRelease(0.26, this.at(this.whoosh, when), 0.9);
+      this.noise.triggerAttackRelease(0.08, this.at(this.noise, when + 0.04), 0.35);
+      this.glass.triggerAttackRelease(1180, 0.1, this.at(this.glass, when + 0.08), 0.4);
     }
   }
 
@@ -243,23 +245,32 @@ export class FacetfallScore {
     return when;
   }
 
+  private at(target: object, requested: number): number {
+    return this.clock.schedule(target, requested, Tone.now());
+  }
+
   private tick(time: number): void {
     const t = this.telemetry;
     const chord = PROGRESSION[Math.floor(this.step / 8) % PROGRESSION.length]!;
     const root = chord[0]!;
-    this.bass.triggerAttackRelease(root, "8n", time, 0.42 + t.pressure * 0.2);
+    this.bass.triggerAttackRelease(root, "8n", this.at(this.bass, time), 0.42 + t.pressure * 0.2);
     if (this.step % 8 === 0) {
-      this.pad.triggerAttackRelease(chord, "2n", time, 0.22);
+      this.pad.triggerAttackRelease(chord, "2n", this.at(this.pad, time), 0.22);
     }
     const faceCount = Math.max(1, t.activeFaces);
     for (let i = 0; i < faceCount; i++) {
       if ((this.step + i) % 2 !== 0) continue;
       const id = FACE_ORDER[i]!;
       const hz = FACE_BY_ID[id].voiceHz * (i % 2 === 0 ? 2 : 1.5);
-      this.voices[i]!.synth.triggerAttackRelease(hz, "16n", time + 0.01 * i, 0.1 + t.intensity * 0.08);
+      this.voices[i]!.synth.triggerAttackRelease(hz, "16n", this.at(this.voices[i]!.synth, time + 0.01 * i), 0.1 + t.intensity * 0.08);
     }
     if (t.pressure > 0.7) {
-      this.voices[0]!.synth.triggerAttackRelease(FACE_BY_ID[t.focus].voiceHz * 3, "16n", time + 0.02, 0.12);
+      this.voices[0]!.synth.triggerAttackRelease(
+        FACE_BY_ID[t.focus].voiceHz * 3,
+        "16n",
+        this.at(this.voices[0]!.synth, time + 0.02),
+        0.12,
+      );
     }
     this.step++;
   }

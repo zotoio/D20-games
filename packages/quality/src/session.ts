@@ -11,6 +11,14 @@ import { loadQualityOverride, saveQualityOverride, type StorageLike } from "./pe
 import { loadSettledLevel, saveSettledLevel } from "./settled.ts";
 import type { QualityOverride, QualityPresetId } from "./types.ts";
 
+const DEMOTE: Record<QualityPresetId, QualityPresetId> = {
+  ultra: "high",
+  high: "medium",
+  medium: "low",
+  low: "low",
+  mobile: "mobile",
+};
+
 export interface AdaptiveBoot {
   override: QualityOverride;
   preset: QualityPresetId;
@@ -164,7 +172,15 @@ export class AdaptiveSession {
   }
 
   step(dtSec: number): AdaptiveFrame {
-    const frame = this.governor.step(dtSec);
+    let frame = this.governor.step(dtSec);
+    if (this.boot.override === "auto" && frame.exhausted) {
+      const next = DEMOTE[this.boot.preset];
+      if (next !== this.boot.preset) {
+        this.boot = { ...this.boot, preset: next, stepIndex: 0 };
+        this.governor = this.makeGovernor();
+        frame = { ...this.governor.step(Math.min(dtSec, 0.016)), changed: true, direction: "down", exhausted: false };
+      }
+    }
     publishAdaptiveQa(this.boot, frame);
     if (this.boot.override === "auto" && frame.settled && frame.stepIndex !== this.lastPersist) {
       saveSettledLevel(
@@ -187,6 +203,7 @@ export class AdaptiveSession {
       direction: "hold",
       settled: true,
       governorEnabled: this.governor.governorEnabled,
+      exhausted: false,
     });
   }
 

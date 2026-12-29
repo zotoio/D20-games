@@ -51,6 +51,8 @@ export interface AdaptiveFrame {
   direction: "down" | "up" | "hold";
   settled: boolean;
   governorEnabled: boolean;
+  /** True when every knob is already cut and p90 is still below target. */
+  exhausted: boolean;
 }
 
 const STEP_COUNT = ADAPTIVE_STEPS.length;
@@ -123,10 +125,11 @@ export class AdaptiveGovernor {
 
   /** Feed one frame delta in seconds. */
   step(dtSec: number): AdaptiveFrame {
-    if (!Number.isFinite(dtSec) || dtSec <= 0 || dtSec > 0.25) {
+    // Tab switches and debugger pauses are ignored. Slow gameplay frames still count.
+    if (!Number.isFinite(dtSec) || dtSec <= 0 || dtSec > 1) {
       return this.snapshot(false, "hold");
     }
-    this.samples.push(dtSec * 1000);
+    this.samples.push(Math.min(dtSec, 0.25) * 1000);
     this.sampleAge += dtSec;
     this.elapsed += dtSec;
     while (this.sampleAge > this.windowSec && this.samples.length > 8) {
@@ -164,7 +167,7 @@ export class AdaptiveGovernor {
         direction = "down";
         changed = true;
       }
-    } else if (p90 < this.targetMs * 0.92) {
+    } else if (p90 <= this.targetMs * 1.02) {
       this.raiseHold += dtSec;
       this.dropHold = 0;
       if (this.raiseHold >= this.raiseHoldSec && this.stepIndex > 0) {
@@ -201,6 +204,11 @@ export class AdaptiveGovernor {
 
   private snapshot(changed: boolean, direction: AdaptiveFrame["direction"], p90Ms = percentile(this.samples, 0.9)): AdaptiveFrame {
     const settled = this.dropHold === 0 && this.raiseHold === 0 && nearly(this.view, this.targetView);
+    const exhausted =
+      this.governorEnabled &&
+      this.stepIndex >= STEP_COUNT &&
+      p90Ms > this.targetMs * 1.08 &&
+      this.dropHold >= this.dropHoldSec;
     return {
       view: this.view,
       pixelRatio: this.pixelRatio,
@@ -210,6 +218,7 @@ export class AdaptiveGovernor {
       direction,
       settled,
       governorEnabled: this.governorEnabled,
+      exhausted,
     };
   }
 }
@@ -220,14 +229,14 @@ export function viewForStep(preset: QualityPresetId, stepIndex: number, basePixe
   const steps = Math.max(0, Math.min(STEP_COUNT, stepIndex));
   const cut = (index: number, full: number, low: number) => (steps > index ? low : full);
   return {
-    resolutionScale: cut(0, 1, 0.82),
-    dprCap: Math.min(basePixelRatio, cut(1, budget.maxPixelRatio, Math.max(budget.minPixelRatio, budget.maxPixelRatio * 0.75))),
+    resolutionScale: cut(0, 1, 0.72),
+    dprCap: Math.min(basePixelRatio, cut(1, budget.maxPixelRatio, Math.max(budget.minPixelRatio, budget.maxPixelRatio * 0.65))),
     postScale: cut(2, budget.postEnabled ? 1 : 0, 0),
-    particleScale: cut(3, budget.particleScale, budget.particleScale * 0.55),
-    shadowScale: cut(4, 1, 0.5),
-    farScale: cut(5, budget.farScale, budget.farScale * 0.78),
-    fogScale: cut(5, budget.fogDensityScale, budget.fogDensityScale * 1.28),
-    lodBias: cut(6, budget.lodBias, Math.max(0.35, budget.lodBias * 0.7)),
+    particleScale: cut(3, budget.particleScale, budget.particleScale * 0.4),
+    shadowScale: cut(4, 1, 0.35),
+    farScale: cut(5, budget.farScale, budget.farScale * 0.68),
+    fogScale: cut(5, budget.fogDensityScale, budget.fogDensityScale * 1.38),
+    lodBias: cut(6, budget.lodBias, Math.max(0.28, budget.lodBias * 0.55)),
   };
 }
 

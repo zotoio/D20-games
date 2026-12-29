@@ -7,6 +7,12 @@ const MOBILE_UA_RE = /android|iphone|ipad|ipod|mobile|blackberry|iemobile|opera 
 
 /** Reads UNMASKED_RENDERER_WEBGL without throwing if the extension is unavailable. */
 export function extractGpuRenderer(gl: WebGLRenderingContext | WebGL2RenderingContext | null | undefined): string {
+  const fromContext = readRenderer(gl);
+  if (fromContext) return fromContext;
+  return readRenderer(createProbeContext());
+}
+
+function readRenderer(gl: WebGLRenderingContext | WebGL2RenderingContext | null | undefined): string {
   if (!gl) return "";
   try {
     const ext = gl.getExtension("WEBGL_debug_renderer_info");
@@ -14,6 +20,18 @@ export function extractGpuRenderer(gl: WebGLRenderingContext | WebGL2RenderingCo
     return String(gl.getParameter(gl.RENDERER) ?? "");
   } catch {
     return "";
+  }
+}
+
+function createProbeContext(): WebGLRenderingContext | null {
+  if (typeof document === "undefined") return null;
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    return canvas.getContext("webgl2") ?? canvas.getContext("webgl");
+  } catch {
+    return null;
   }
 }
 

@@ -95,12 +95,19 @@ export class Stage {
   glitch = 0;
   submerged = 0;
   showView = true;
-  readonly builtQuality: Quality;
-  readonly npcLodDistance: number;
+  builtQuality: Quality;
+  npcLodDistance: number;
   private adaptiveFarScale = 1;
   private adaptiveLodBias = 1;
+  private adaptiveFogScale = 1;
+  private adaptiveParticleScale = 1;
+  private adaptivePost = true;
+  private lastAdaptiveRatio = 0;
+  private lastFoliageKey = "";
   private readonly renderer: THREE.WebGLRenderer;
-  private readonly preset: Preset;
+  private preset: Preset;
+  private readonly createdGrass: number;
+  private readonly createdFar: number;
   private readonly tex: WorldTextures;
   private readonly terrain: Terrain;
   private readonly ocean: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
@@ -137,6 +144,8 @@ export class Stage {
     this.options = options;
     this.builtQuality = builtQuality;
     this.preset = PRESETS[builtQuality];
+    this.createdGrass = this.preset.foliage.grass;
+    this.createdFar = this.preset.foliage.far;
     this.npcLodDistance = this.preset.npcLodDistance;
     this.lib = parts.lib;
     this.tex = parts.tex;
@@ -283,8 +292,8 @@ export class Stage {
     const before = JSON.stringify(this.climate.rules);
     this.climate.rules = { mode: o.weather, pace: o.weatherPace, roughness: o.roughness, rainfall: o.rainfall, wind: o.wind, haze: o.haze, cloud: o.cloudCover, lightning: o.lightning, puddles: o.puddles };
     if (JSON.stringify(this.climate.rules) !== before) this.climate.settle();
-    this.precipitation.density(o.particles);
-    this.foliage.tune(o.treeRange, o.grass);
+    this.precipitation.density(o.particles * this.adaptiveParticleScale);
+    this.foliage.tune(o.treeRange * this.adaptiveLodBias, o.grass * this.adaptiveParticleScale);
     this.fx.brightFlash = o.flashes;
     this.post?.configure(o);
     this.resize();
@@ -294,7 +303,10 @@ export class Stage {
     const w = Math.max(1, window.innerWidth);
     const h = Math.max(1, window.innerHeight);
     const aspect = w / h;
-    const ratio = Math.min(this.preset.maxRatio, Math.min(window.devicePixelRatio || 1, this.preset.maxRatio) * this.options.renderScale);
+    const ratio =
+      this.lastAdaptiveRatio > 0
+        ? this.lastAdaptiveRatio
+        : Math.min(this.preset.maxRatio, Math.min(window.devicePixelRatio || 1, this.preset.maxRatio) * this.options.renderScale);
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = this.viewCamera.aspect = aspect;
@@ -307,19 +319,50 @@ export class Stage {
     this.post?.setSize(w, h, ratio);
   }
 
+  /** Applies a cheaper runtime preset after Auto demotes, without rebuilding the island. */
+  setRuntimeQuality(quality: Quality): void {
+    if (quality === this.builtQuality) return;
+    this.builtQuality = quality;
+    this.preset = PRESETS[quality];
+    this.npcLodDistance = this.preset.npcLodDistance;
+    this.adaptivePost = this.preset.post && this.adaptivePost;
+    const cover = this.createdGrass > 0 ? this.preset.foliage.grass / this.createdGrass : 0;
+    const range = this.createdFar > 0 ? this.preset.foliage.far / this.createdFar : 1;
+    this.foliage.setQuality({ ...this.preset.foliage, shadows: this.options.shadows });
+    this.foliage.tune(this.options.treeRange * range * this.adaptiveLodBias, cover * this.options.grass * this.adaptiveParticleScale);
+    this.lastFoliageKey = "";
+    const far = this.preset.view * this.options.viewRange * this.adaptiveFarScale;
+    this.camera.far = far;
+    this.sky.farthest = far;
+    this.camera.updateProjectionMatrix();
+  }
+
   applyAdaptive(view: AdaptiveView, pixelRatio: number): void {
     this.adaptiveFarScale = view.farScale;
-    const lodChanged = Math.abs(this.adaptiveLodBias - view.lodBias) > 0.01;
+    this.adaptiveFogScale = view.fogScale;
     this.adaptiveLodBias = view.lodBias;
-    this.renderer.setPixelRatio(pixelRatio);
+    this.adaptiveParticleScale = view.particleScale;
+    this.adaptivePost = view.postScale >= 0.5;
+    this.renderer.shadowMap.enabled = this.options.shadows && view.shadowScale >= 0.75;
+    if (Math.abs(pixelRatio - this.lastAdaptiveRatio) > 0.01) {
+      this.lastAdaptiveRatio = pixelRatio;
+      this.renderer.setPixelRatio(pixelRatio);
+      this.resize();
+    }
     const far = this.preset.view * this.options.viewRange * view.farScale;
     if (Math.abs(this.camera.far - far) > 4) {
       this.camera.far = far;
       this.sky.farthest = far;
       this.camera.updateProjectionMatrix();
     }
-    this.sky.fog.density *= view.fogScale;
-    if (lodChanged) this.foliage.tune(this.options.treeRange * view.lodBias, this.options.grass * view.particleScale);
+    const cover = this.createdGrass > 0 ? this.preset.foliage.grass / this.createdGrass : this.preset.foliage.grass > 0 ? 1 : 0;
+    const range = this.createdFar > 0 ? this.preset.foliage.far / this.createdFar : 1;
+    const foliageKey = `${this.builtQuality}:${view.lodBias.toFixed(3)}:${view.particleScale.toFixed(3)}`;
+    if (foliageKey !== this.lastFoliageKey) {
+      this.lastFoliageKey = foliageKey;
+      this.precipitation.density(this.options.particles * view.particleScale * (this.preset.particles / Math.max(1, PRESETS.ultra.particles)));
+      this.foliage.tune(this.options.treeRange * range * view.lodBias, cover * this.options.grass * view.particleScale);
+    }
   }
 
   viewKick(k: number): void {
@@ -360,6 +403,8 @@ export class Stage {
     if (this.submerged) {
       this.sky.fog.color.setRGB(0.02, 0.16, 0.18);
       this.sky.fog.density = 0.055;
+    } else {
+      this.sky.fog.density *= this.adaptiveFogScale;
     }
     this.fx.ambient = clamp01(1 - this.sky.night * 0.86) * (1 - this.under * 0.75) * (1 - w.cloud * 0.25);
 
@@ -390,12 +435,13 @@ export class Stage {
     }
 
     const deep = this.under > 0.93;
+    const lite = this.builtQuality === "low" || this.builtQuality === "mobile";
     this.terrain.group.visible = !deep;
     this.structures.group.visible = true;
     this.structures.setDeep(deep);
-    this.cityLiving.group.visible = !deep;
-    this.cityFires.group.visible = !deep;
-    this.cityCrowd.group.visible = !deep;
+    this.cityLiving.group.visible = !deep && !lite;
+    this.cityFires.group.visible = !deep && !lite;
+    this.cityCrowd.group.visible = !deep && !lite;
     this.ocean.visible = !deep;
     this.lava.visible = !deep;
     this.caves.group.visible = this.world.mouths.some((m) => Math.hypot(m.x - cam.x, m.z - cam.z) < 160) || this.under > 0;
@@ -403,7 +449,7 @@ export class Stage {
     this.camera.updateMatrixWorld();
     this.foliage.update(this.camera, deep);
     this.dressing.update(cam, this.under);
-    if (!deep) {
+    if (!deep && !lite) {
       this.cityLiving.update(dt, this.sky.night, cam);
       this.cityFires.update(dt, cam, this.sky.night);
       this.cityCrowd.update(dt, cam, shared.uTime.value);
@@ -479,7 +525,7 @@ export class Stage {
   }
 
   render(): void {
-    if (this.post) this.post.render({ time: shared.uTime.value, hurt: this.hurt, glitch: this.glitch, water: this.submerged }, this.showView);
+    if (this.post && this.adaptivePost) this.post.render({ time: shared.uTime.value, hurt: this.hurt, glitch: this.glitch, water: this.submerged }, this.showView);
     else {
       const r = this.renderer;
       r.autoClear = true;

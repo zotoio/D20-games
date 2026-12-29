@@ -303,9 +303,20 @@ export class App {
     this.hud.update(this.sim, clamped, this.save.bestScore, this.band.snapshot(), this.save.reducedMotion, frameEvents);
 
     const adaptive = this.governor.step(clamped);
-    this.renderer.setPixelRatio(adaptive.pixelRatio);
+    if (this.governor.preset !== this.activeQuality) {
+      this.activeQuality = this.governor.preset;
+      const reduced = this.stage.reducedMotion;
+      this.stage.dispose();
+      this.stage = new MeadowStage(this.activeQuality);
+      this.stage.reducedMotion = reduced;
+      this.stage.resize(window.innerWidth, window.innerHeight);
+    }
+    if (Math.abs(this.renderer.getPixelRatio() - adaptive.pixelRatio) > 0.01) {
+      this.renderer.setPixelRatio(adaptive.pixelRatio);
+      this.renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+    this.renderer.shadowMap.enabled = adaptive.view.shadowScale >= 0.75;
     this.stage.applyAdaptive(adaptive.view);
-    if (adaptive.changed) this.renderer.setSize(window.innerWidth, window.innerHeight);
 
     if (render) {
       this.renderer.render(this.stage.scene, this.stage.camera);

@@ -67,6 +67,7 @@ export class App implements Host {
   private readonly loop = new FixedLoop();
   private governor: AdaptiveSession;
   qualityOverride: QualityOverride;
+  private particleScale = 1;
   private readonly known = new Set<string>();
   private readonly abort = new AbortController();
   private camera: CameraId = "chase";
@@ -444,7 +445,9 @@ export class App implements Host {
     this.last = now;
     if (this.manual || !this.view || document.hidden) return;
     const adaptive = this.governor.step(dt);
+    if (this.stage.quality !== this.governor.preset) this.stage.applyQuality(this.governor.preset);
     this.stage.applyAdaptive(adaptive.view, adaptive.pixelRatio);
+    this.particleScale = adaptive.view.particleScale;
     this.stage.post.sharp = this.stage.quality !== "mobile" && this.stage.quality !== "low" && adaptive.view.resolutionScale > 0.75;
     this.frame(dt);
   }
@@ -474,7 +477,10 @@ export class App implements Host {
     if (Math.abs(stage.shift - roomy) > 0.0005) stage.shift = damp(stage.shift, roomy, 7, dt);
 
     const beat = this.hearing.update(dt, held);
-    view.frame(this.k, dt, beat, settings);
+    view.frame(this.k, dt, beat, {
+      ...settings,
+      levels: { ...settings.levels, particles: settings.levels.particles * this.particleScale },
+    });
     if (!stage.idle) {
       this.stale?.dispose();
       this.stale = null;

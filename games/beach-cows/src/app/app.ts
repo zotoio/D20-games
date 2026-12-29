@@ -235,6 +235,12 @@ export class App {
 
   frame(dt: number, draw = true): void {
     const adaptive = this.governor.step(dt);
+    if (this.governor.preset !== this.activeQuality) {
+      this.activeQuality = this.governor.preset;
+      this.stage?.dispose();
+      this.stage = new Stage(this.renderer, this.sim.layout, this.activeQuality);
+      this.resize();
+    }
     this.stage?.applyAdaptive(adaptive.view, adaptive.pixelRatio);
     if (adaptive.changed) this.resize();
     if (!this.paused && !this.lineageOpen) {

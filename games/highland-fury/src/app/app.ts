@@ -895,9 +895,18 @@ export class HighlandFuryApp {
         this.fixed.advance(dt, (stepDt) => this.tick(stepDt, true));
         if (!document.hidden) {
           const adaptive = this.governor.step(dt);
-          this.renderer.setPixelRatio(adaptive.pixelRatio);
+          if (this.governor.preset !== this.activeQuality) {
+            this.activeQuality = this.governor.preset;
+            this.stage.dispose();
+            this.stage = new HighlandStage(this.renderer, this.sim.layout, this.activeQuality);
+            this.stage.resize(window.innerWidth, window.innerHeight);
+            if (this.optionalAssets) this.stage.applyOptionalAssets(this.optionalAssets);
+          }
+          if (Math.abs(this.renderer.getPixelRatio() - adaptive.pixelRatio) > 0.01) {
+            this.renderer.setPixelRatio(adaptive.pixelRatio);
+            this.stage.resize(window.innerWidth, window.innerHeight);
+          }
           this.stage.applyAdaptive(adaptive.view);
-          if (adaptive.changed) this.stage.resize(window.innerWidth, window.innerHeight);
         }
         this.renderFrame();
         this.syncHud();

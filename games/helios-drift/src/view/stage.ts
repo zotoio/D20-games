@@ -39,6 +39,8 @@ export class Stage {
   private ratio = 1;
   /** Scales the resolution when frames take too long. */
   scale = 1;
+  /** Governor pixel ratio. When set, resize uses this instead of the quality cap. */
+  drawRatio = 0;
   adaptiveFarScale = 1;
   adaptiveLodBias = 1;
   private envAge = 1e9;
@@ -129,18 +131,25 @@ export class Stage {
     this.post.glow = QUALITY[this.quality].postLite ? 0 : s.bloom;
   }
 
-  applyAdaptive(view: AdaptiveView): void {
+  applyAdaptive(view: AdaptiveView, pixelRatio?: number): void {
     this.adaptiveFarScale = view.farScale;
     this.adaptiveLodBias = view.lodBias;
     this.scale = view.resolutionScale;
+    if (pixelRatio !== undefined && pixelRatio > 0) this.drawRatio = pixelRatio;
     this.post.glow = QUALITY[this.quality].postLite || view.postScale < 0.5 ? 0 : this.post.glow;
+    const shadowsOn = QUALITY[this.quality].shadow > 0 && view.shadowScale >= 0.75;
+    this.renderer.shadowMap.enabled = shadowsOn;
+    this.sun.castShadow = shadowsOn;
   }
 
   resize(w: number, h: number, device: number): void {
     this.width = w;
     this.height = h;
     this.ratio = device;
-    const r = Math.min(QUALITY[this.quality].ratio, Math.min(device, QUALITY[this.quality].ratio) * this.scale);
+    const r =
+      this.drawRatio > 0
+        ? this.drawRatio
+        : Math.min(QUALITY[this.quality].ratio, Math.min(device, QUALITY[this.quality].ratio) * this.scale);
     this.renderer.setPixelRatio(r);
     this.renderer.setSize(w, h, false);
     this.post.setSize(w, h, r);

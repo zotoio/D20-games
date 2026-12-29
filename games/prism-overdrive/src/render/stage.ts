@@ -66,8 +66,11 @@ export class Stage {
       const haze = isLite ? 1.85 : this._quality === "medium" ? 1.3 : 1.0;
       this.scenery.shared.uniforms.uHaze.value = this.baseHaze * haze * view.fogScale;
     }
-    this.renderer.setPixelRatio(pixelRatio);
-    this.post.size(window.innerWidth || 1, window.innerHeight || 1);
+    if (Math.abs(this.renderer.getPixelRatio() - pixelRatio) > 0.01) {
+      this.renderer.setPixelRatio(pixelRatio);
+      this.post.size(window.innerWidth || 1, window.innerHeight || 1);
+    }
+    this.renderer.shadowMap.enabled = view.shadowScale >= 0.75;
   }
 
   /**

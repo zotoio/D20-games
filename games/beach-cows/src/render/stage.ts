@@ -940,8 +940,9 @@ export class Stage {
 
   /** Ramps draw distance and fog from the adaptive governor. Hands stay full detail. */
   applyAdaptive(view: AdaptiveView, pixelRatio: number): void {
-    this.renderer.setPixelRatio(pixelRatio);
-    const far = this.qualityCfg.far * view.farScale;
+    if (Math.abs(this.renderer.getPixelRatio() - pixelRatio) > 0.01) this.renderer.setPixelRatio(pixelRatio);
+    this.renderer.shadowMap.enabled = view.shadowScale >= 0.75;
+    const far = this.qualityCfg.far * view.farScale * Math.max(0.55, view.lodBias);
     if (Math.abs(this.camera.far - far) > 0.4) {
       this.camera.far = far;
       this.camera.updateProjectionMatrix();

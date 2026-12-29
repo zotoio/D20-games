@@ -319,7 +319,7 @@ export class MeadowStage {
 
   applyAdaptive(view: AdaptiveView): void {
     const cfg = FLUFF_QUALITY_CONFIGS[this.quality];
-    const far = cfg.far * view.farScale;
+    const far = cfg.far * view.farScale * Math.max(0.55, view.lodBias);
     if (Math.abs(this.camera.far - far) > 0.4) {
       this.camera.far = far;
       this.camera.updateProjectionMatrix();

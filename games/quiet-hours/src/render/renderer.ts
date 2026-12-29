@@ -116,6 +116,7 @@ export class QuietHoursRenderer {
   private width = 1280;
   private height = 720;
   private lastQuality: GraphicsQuality = "ultra";
+  private lastMapped: GraphicsQuality | "" = "";
   private activePreset: QualityPresetId = "ultra";
   private governor = new AdaptiveSession({ storageKey: "quiet-hours/quality", override: "auto" });
   private adaptiveFarScale = 1;
@@ -171,34 +172,45 @@ export class QuietHoursRenderer {
 
   stepGovernor(dtSec: number): void {
     const adaptive = this.governor.step(dtSec);
+    if (this.governor.override === "auto" && this.governor.preset !== this.activePreset) {
+      this.activePreset = this.governor.preset;
+    }
     this.adaptiveFarScale = adaptive.view.farScale;
     const dpr = adaptive.pixelRatio;
-    this.gl.setPixelRatio(dpr);
-    if (!adaptive.changed) {
-      const far = (this.activePreset === "mobile" || this.activePreset === "low" ? 98 : this.activePreset === "medium" ? 140 : 180) * this.adaptiveFarScale;
-      if (Math.abs(this.camera.far - far) > 0.5) {
-        this.camera.far = far;
-        this.camera.updateProjectionMatrix();
-      }
-      return;
+    const isLite = this.activePreset === "mobile" || this.activePreset === "low" || adaptive.view.postScale < 0.5;
+    this.post.setMobileMode(isLite);
+    this.gl.shadowMap.enabled = adaptive.view.shadowScale >= 0.75;
+    const far =
+      (this.activePreset === "mobile" || this.activePreset === "low" ? 98 : this.activePreset === "medium" ? 140 : 180) *
+      this.adaptiveFarScale *
+      Math.max(0.55, adaptive.view.lodBias);
+    if (Math.abs(this.camera.far - far) > 0.5) {
+      this.camera.far = far;
+      this.camera.updateProjectionMatrix();
     }
-    this.gl.setSize(this.width, this.height, false);
-    this.post.resize(this.width, this.height, dpr);
-    this.overlayCanvas.width = Math.max(1, Math.round(this.width * dpr));
-    this.overlayCanvas.height = Math.max(1, Math.round(this.height * dpr));
-    if (this.overlayCtx) this.overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (Math.abs(this.gl.getPixelRatio() - dpr) > 0.01) {
+      this.gl.setPixelRatio(dpr);
+      this.gl.setSize(this.width, this.height, false);
+      this.post.resize(this.width, this.height, dpr);
+      this.overlayCanvas.width = Math.max(1, Math.round(this.width * dpr));
+      this.overlayCanvas.height = Math.max(1, Math.round(this.height * dpr));
+      if (this.overlayCtx) this.overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
   }
 
   resize(width: number, height: number, quality: GraphicsQuality): void {
     this.width = Math.max(1, width);
     this.height = Math.max(1, height);
-    this.lastQuality = quality;
     const mapped = quality === "standard" ? "medium" : quality;
-    this.governor = new AdaptiveSession({
-      storageKey: "quiet-hours/quality",
-      gpuRenderer: extractGpuRenderer(this.gl.getContext()),
-      override: mapped,
-    });
+    if (mapped !== this.lastMapped) {
+      this.governor = new AdaptiveSession({
+        storageKey: "quiet-hours/quality",
+        gpuRenderer: extractGpuRenderer(this.gl.getContext()),
+        override: mapped,
+      });
+      this.lastMapped = mapped;
+    }
+    this.lastQuality = quality;
     this.activePreset = mapped === "auto" ? this.governor.preset : probeQualityPreset(mapped, extractGpuRenderer(this.gl.getContext()), "ultra").preset;
     const isLite = this.activePreset === "mobile" || this.activePreset === "low";
     const dpr = this.governor.pixelRatio;

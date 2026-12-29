@@ -133,6 +133,7 @@ export class App implements Host {
 
   private size(): void {
     this.stage.scale = this.governor.scale;
+    this.stage.applyAdaptive(this.governor.view, this.governor.pixelRatio);
     this.stage.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
   }
 
@@ -376,12 +377,15 @@ export class App implements Host {
     const dt = Math.min(0.1, Math.max(0.001, (t - this.last) / 1000));
     this.last = t;
     if (this.manual) return;
-    this.frame(dt);
-    if (!document.hidden && !this.page) {
+    if (!document.hidden) {
       const adaptive = this.governor.step(dt);
-      this.stage.applyAdaptive(adaptive.view);
-      if (adaptive.changed) this.size();
+      if (this.stage.quality !== this.governor.preset) {
+        this.stage.apply({ ...this.settings, quality: this.governor.preset });
+      }
+      this.stage.applyAdaptive(adaptive.view, adaptive.pixelRatio);
+      if (Math.abs(this.stage.pixelRatio - adaptive.pixelRatio) > 0.01 || adaptive.changed) this.size();
     }
+    this.frame(dt);
   }
 
   /** On the title page the ship goes round its world by itself, and the head follows the mouse a little. */

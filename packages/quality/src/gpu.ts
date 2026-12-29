@@ -94,5 +94,7 @@ export function resolveGpuTier(renderer: string, benchmarkMs?: number | null): G
   const known = tierFromRenderer(renderer);
   if (known) return known;
   if (benchmarkMs != null) return tierFromBenchmark(benchmarkMs);
+  // Missing renderer info must not demote a desktop Auto preset to Medium.
+  if (!renderer.trim()) return "ultra";
   return "mid";
 }

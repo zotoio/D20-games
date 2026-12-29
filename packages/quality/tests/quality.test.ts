@@ -114,6 +114,8 @@ describe("capability tier mapping", () => {
     expect(resolveGpuTier("ANGLE (NVIDIA, NVIDIA GeForce RTX 4090)")).toBe("ultra");
     expect(resolveGpuTier("Google SwiftShader")).toBe("software");
     expect(resolveGpuTier("Intel UHD Graphics 620")).toBe("low");
+    expect(resolveGpuTier("")).toBe("ultra");
+    expect(resolveGpuTier("ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)")).toBe("ultra");
     expect(tierFromBenchmark(3)).toBe("ultra");
     expect(tierFromBenchmark(20)).toBe("low");
     expect(mapCapabilityToPreset(collectCapabilitySignals("ANGLE (NVIDIA, NVIDIA GeForce RTX 4090)")).preset).toBe("ultra");
@@ -183,10 +185,10 @@ describe("AdaptiveGovernor hysteresis", () => {
     for (let i = 0; i < 180; i++) gov.step(1 / 60);
     expect(gov.currentStep).toBe(dropped);
 
-    for (let i = 0; i < 300; i++) gov.step(0.012);
+    for (let i = 0; i < 300; i++) gov.step(1 / 60);
     expect(gov.currentStep).toBe(dropped);
 
-    for (let i = 0; i < 700; i++) gov.step(0.012);
+    for (let i = 0; i < 700; i++) gov.step(1 / 60);
     expect(gov.currentStep).toBeLessThan(dropped);
   });
 
@@ -194,6 +196,33 @@ describe("AdaptiveGovernor hysteresis", () => {
     const gov = new AdaptiveGovernor({ preset: "ultra", override: "auto", basePixelRatio: 1, warmupSec: 0 });
     for (let i = 0; i < 600; i++) gov.step(1 / 60);
     expect(gov.currentStep).toBe(0);
+  });
+
+  it("demotes the Auto preset after every governor step is exhausted", async () => {
+    const { AdaptiveSession } = await import("../src/index.ts");
+    const session = new AdaptiveSession({
+      storageKey: "test.demote",
+      override: "auto",
+      gpuRenderer: "Intel Iris Xe Graphics",
+      basePixelRatio: 1,
+      storage: { getItem: () => null, setItem: () => {} },
+    });
+    expect(session.preset).toBe("medium");
+    for (let i = 0; i < 2400; i++) session.step(0.04);
+    expect(["low", "medium"]).toContain(session.preset);
+    expect(session.preset).toBe("low");
+  });
+
+  it("still drops when gameplay frames are slower than 250 ms", () => {
+    const gov = new AdaptiveGovernor({
+      preset: "medium",
+      override: "auto",
+      basePixelRatio: 1,
+      cooldownSec: 0,
+      warmupSec: 0,
+    });
+    for (let i = 0; i < 180; i++) gov.step(0.4);
+    expect(gov.currentStep).toBeGreaterThanOrEqual(1);
   });
 
   it("disables stepping when the player picks a manual override", () => {

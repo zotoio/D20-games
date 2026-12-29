@@ -422,13 +422,16 @@ export class App implements Actions, ScreensHost {
     const dt = Math.min(0.1, Math.max(0.001, (now - this.last) / 1000));
     this.last = now;
     if (this.manual) return;
-    this.frame(dt);
     // A low frame rate limit must not read as a slow machine.
     if (!document.hidden && this.options.autoScale && this.stage && !this.busy && cap !== "30") {
       const adaptive = this.governor.step(dt);
-      this.stage.applyAdaptive(adaptive.view, adaptive.pixelRatio);
-      if (adaptive.changed) this.stage.apply(this.graphics());
+      if (this.governor.preset !== this.built) {
+        this.built = this.governor.preset;
+        this.stage.setRuntimeQuality(this.built);
+      }
+      this.stage.applyAdaptive(adaptive.view, adaptive.pixelRatio * this.options.renderScale);
     }
+    this.frame(dt);
     const fps = this.counter.count(now);
     if (fps !== null && this.options.showFps) this.hud.fps(`${fps} fps`);
   }

@@ -142,6 +142,9 @@ importers:
 
   games/aegis-island:
     dependencies:
+      '@demos/audio':
+        specifier: workspace:*
+        version: link:../../packages/audio
       '@demos/core':
         specifier: workspace:*
         version: link:../../packages/core

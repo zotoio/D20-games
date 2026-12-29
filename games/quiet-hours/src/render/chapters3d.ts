@@ -120,7 +120,8 @@ function wrapWithChoices(
       const showChoices = Boolean(ctx.snapshot.chapterComplete || ctx.snapshot.readyToResolve);
       const targetC = showChoices ? 1 : 0;
       choiceDraw += (targetC - choiceDraw) * Math.min(1, ctx.dt * 4.5);
-      choiceGroup.visible = choiceDraw > 0.03;
+      choiceGroup.visible = choiceDraw > 0.08;
+      choiceGroup.userData.drawProgress = choiceDraw;
       setDrawProgressRecursive(choiceGroup, choiceDraw);
       for (let i = 0; i < choicePlinths.length; i++) {
         const pl = choicePlinths[i]!;
@@ -793,7 +794,7 @@ const buildYouAreTheSmell: BuilderFn = (shared) => {
   const kitchen = makeCoastalHouse3D(shared, 2.5, 3.2, 2.1, "#6b5044", "#f0e6d2");
   kitchen.position.set(3.2, 0, -6.2);
   kitchen.rotation.y = -0.35;
-  tagInteractable(kitchen, { kind: "target", index: 0, simClick: [0.85, 0.58], label: "Warm Kitchen" });
+  tagInteractable(kitchen, { kind: "target", index: 0, simClick: [0.85, 0.58], dragMode: "scent", label: "Warm Kitchen" });
   root.add(kitchen);
   interactables.push(kitchen);
 
@@ -803,17 +804,28 @@ const buildYouAreTheSmell: BuilderFn = (shared) => {
 
   const dog = makeWetDog3D(shared, 1.35);
   dog.position.set(0.4, 0, -5.6);
-  tagInteractable(dog, { kind: "target", index: 1, simClick: [0.6, 0.62], label: "Wet Dog" });
+  tagInteractable(dog, { kind: "target", index: 1, simClick: [0.6, 0.62], dragMode: "scent", label: "Wet Dog" });
   root.add(dog);
   interactables.push(dog);
 
   const coat = makeTownsfolk3D(shared, "#4e5662", "#9e7c5a", 1.15);
   coat.position.set(-1.6, 0, -5.8);
+  tagInteractable(coat, { kind: "target", index: 3, simClick: [0.38, 0.58], dragMode: "scent", label: "Wool Coat" });
   root.add(coat);
+  interactables.push(coat);
 
   const wisp = makeLantern3D(shared, "#f5d484", 0.9);
   wisp.position.set(-2.6, 1.45, -5.2);
+  const wispProxy = new THREE.Mesh(
+    new THREE.SphereGeometry(0.78, 8, 8),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }),
+  );
+  wispProxy.userData.isHitProxy = true;
+  wispProxy.userData.skipEdgePass = true;
+  wisp.add(wispProxy);
+  tagInteractable(wisp, { kind: "target", index: 2, simClick: [0.14, 0.52], dragMode: "scent", label: "Scent" });
   root.add(wisp);
+  interactables.push(wisp);
 
   return wrapWithChoices("you_are_the_smell", shared, root, interactables, (ctx) => {
     animateTownsfolk(coat, ctx.time, 1.2, ctx.reducedMotion);
@@ -821,28 +833,47 @@ const buildYouAreTheSmell: BuilderFn = (shared) => {
     const sc = circles.find((c) => c.label === "SCENT");
     const dg = circles.find((c) => c.label === "WET DOG");
     const ct = circles.find((c) => c.label === "WOOL COAT");
-    if (sc) wisp.position.set((sc.x - 0.5) * 7.8, 1.2 + (1 - sc.y) * 1.1, -5.2);
-    if (dg) dog.position.x = (dg.x - 0.5) * 7.4;
-    if (ct) coat.position.x = (ct.x - 0.5) * 7.4;
+    if (sc) {
+      wisp.position.set((sc.x - 0.5) * 7.8, 1.2 + (1 - sc.y) * 1.1, -5.2);
+      const wm = wisp.userData.sketchInteract as SketchObjectMeta;
+      wm.simClick = [sc.x, sc.y];
+    }
+    if (dg) {
+      dog.position.x = (dg.x - 0.5) * 7.4;
+      const dm = dog.userData.sketchInteract as SketchObjectMeta;
+      dm.simClick = [dg.x, dg.y];
+    }
+    if (ct) {
+      coat.position.x = (ct.x - 0.5) * 7.4;
+      const cm = coat.userData.sketchInteract as SketchObjectMeta;
+      cm.simClick = [ct.x, ct.y];
+    }
     const tail = dog.getObjectByName("tail");
     if (tail && !ctx.reducedMotion) tail.rotation.z = 0.7 + Math.sin(ctx.time * 6.5) * 0.35;
     setBloomRecursive(kitchen, ctx.snapshot.chapterComplete ? 0.68 : 0.2);
-    return { focusWorldPos: new THREE.Vector3(0.8, 1.6, -5.8), targetHintWorldPos: new THREE.Vector3(2.8, 1.6, -5.4) };
+    return { focusWorldPos: new THREE.Vector3(0.8, 1.6, -5.8), targetHintWorldPos: new THREE.Vector3(wisp.position.x, wisp.position.y, wisp.position.z) };
   });
 };
 
-/** 12. Ink Ground — Archive flagstones to draw across the void + diegetic brass eraser cube. */
+/** 12. Ink Ground — Full 10x6 archive grid matching simulation columns 0..9 (including Study cols 8 & 9!). */
 const buildInkGround: BuilderFn = (shared) => {
   const root = new THREE.Group();
   const interactables: THREE.Object3D[] = [];
   const tiles: THREE.Group[] = [];
-  const cols = 8;
-  const rows = 4;
+  const cols = 10;
+  const rows = 6;
+  const stepX = 0.56;
+  const stepZ = 0.64;
 
   for (let gy = 0; gy < rows; gy++) {
     for (let gx = 0; gx < cols; gx++) {
-      const t = makeSketchPart(shared, new THREE.BoxGeometry(0.76, 0.14, 0.76), { color: "#e8dfd0", wash: 0.78 });
-      t.position.set((gx - 3.5) * 0.92, 0.08, -4.4 - gy * 0.96);
+      const isStudyCol = gx >= 8;
+      const isWallCol = gx === 4 || gx === 7;
+      const t = makeSketchPart(shared, new THREE.BoxGeometry(0.5, 0.14, 0.56), {
+        color: isStudyCol ? "#f3dfae" : isWallCol ? "#6f6a64" : "#e8dfd0",
+        wash: isStudyCol ? 0.9 : 0.78,
+      });
+      t.position.set((gx - 4.5) * stepX, 0.08, -5.15 - gy * stepZ);
       tagInteractable(t, {
         kind: "target",
         index: gy * cols + gx,
@@ -855,30 +886,44 @@ const buildInkGround: BuilderFn = (shared) => {
     }
   }
 
-  // Diegetic Eraser Toggle block sitting right beside the tiles (zero hidden HTML button!)
+  // Diegetic Eraser Toggle block positioned cleanly inside both portrait & landscape viewports
   const eraser = new THREE.Group();
-  eraser.add(makeSketchPart(shared, new THREE.BoxGeometry(0.75, 0.45, 0.48), { color: "#c87868", wash: 0.88 }));
-  const eLbl = makePaperSignMesh("Erase/Draw", { width: 1.25, height: 0.4 });
-  eLbl.position.set(0, 0.65, 0);
+  eraser.add(makeSketchPart(shared, new THREE.BoxGeometry(0.68, 0.4, 0.44), { color: "#c87868", wash: 0.88 }));
+  const eLbl = makePaperSignMesh("Erase/Draw", { width: 1.15, height: 0.36 });
+  eLbl.position.set(0, 0.58, 0);
   eraser.add(eLbl);
-  eraser.position.set(-4.1, 0.35, -4.8);
+  eraser.position.set(-2.35, 0.28, -4.15);
   tagInteractable(eraser, { kind: "action", actionId: "toggle_erase", index: 99, label: "Erase/Draw" });
   root.add(eraser);
   interactables.push(eraser);
 
-  const studyLamp = makeLantern3D(shared, "#ffd87e", 1.35);
-  studyLamp.position.set(3.8, 1.35, -5.8);
+  const studyLamp = makeLantern3D(shared, "#ffd87e", 1.25);
+  studyLamp.position.set(2.55, 1.35, -6.75);
   root.add(studyLamp);
+  const studySign = makePaperSignMesh("STUDY", { width: 1.05, height: 0.34, accent: "#c8964e" });
+  studySign.position.set(2.55, 0.92, -6.45);
+  root.add(studySign);
 
   return wrapWithChoices("ink_ground", shared, root, interactables, (ctx) => {
     const done = Boolean(ctx.snapshot.chapterComplete);
+    const rects = findRects(ctx.snapshot.primitives);
     for (let i = 0; i < tiles.length; i++) {
-      const hov = isSameMeta(ctx.hoveredMeta, tiles[i]!.userData.sketchInteract as SketchObjectMeta);
-      setHoverRecursive(tiles[i]!, hov ? 1 : 0);
-      setBloomRecursive(tiles[i]!, done ? 0.35 : 0);
+      const tile = tiles[i]!;
+      const r = rects[i];
+      const hov = isSameMeta(ctx.hoveredMeta, tile.userData.sketchInteract as SketchObjectMeta);
+      setHoverRecursive(tile, hov ? 1 : 0);
+      if (r) {
+        const isWall = r.fill === "ink";
+        const isDrawn = r.fill === "paper";
+        tile.scale.y = isWall ? 2.6 : isDrawn ? 1.25 : 0.72;
+        tile.position.y = isWall ? 0.22 : isDrawn ? 0.1 : 0.05;
+        setBloomRecursive(tile, done ? 0.35 : isDrawn ? 0.18 : 0);
+      } else {
+        setBloomRecursive(tile, done ? 0.35 : 0);
+      }
     }
     setHoverRecursive(eraser, isSameMeta(ctx.hoveredMeta, eraser.userData.sketchInteract as SketchObjectMeta) ? 1 : 0);
-    return { focusWorldPos: new THREE.Vector3(0, 0.9, -5.6), targetHintWorldPos: new THREE.Vector3(3.6, 1.35, -5.6) };
+    return { focusWorldPos: new THREE.Vector3(0, 0.9, -6.5), targetHintWorldPos: new THREE.Vector3(2.55, 0.8, -6.5) };
   });
 };
 
@@ -1102,7 +1147,9 @@ const buildUnreliableLighthouse: BuilderFn = (shared) => {
   dome.position.y = 7.45;
   tower.add(basePlinth, shaft, stripe, gallery, railRing, lanternGlass, dome);
   tower.position.set(0, 0.5, -13.5);
+  tagInteractable(tower, { kind: "target", index: 11, simClick: [0.5, 0.38], dragMode: "beam", label: "Lighthouse Beam" });
   root.add(tower);
+  interactables.push(tower);
 
   // Sweeping soft volumetric Fresnel beam shining forward from the glazed lantern room over the boats (+Z)
   const beamMat = createBeamMaterial();
@@ -1122,7 +1169,15 @@ const buildUnreliableLighthouse: BuilderFn = (shared) => {
     const b = makeWoodenBoat3D(shared, 1.28);
     b.position.set((i - 1) * 3.4, -0.16, -6.2 - Math.abs(i - 1) * 1.1);
     b.rotation.y = (i - 1) * -0.18;
-    tagInteractable(b, { kind: "target", index: i, simClick: [0.22 + i * 0.28, 0.38], label: `Ferry ${i + 1}` });
+    const ferryProxy = new THREE.Mesh(
+      new THREE.BoxGeometry(2.6, 2.2, 1.5),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }),
+    );
+    ferryProxy.position.y = 0.95;
+    ferryProxy.userData.isHitProxy = true;
+    ferryProxy.userData.skipEdgePass = true;
+    b.add(ferryProxy);
+    tagInteractable(b, { kind: "target", index: i, simClick: [0.22 + i * 0.28, 0.38], dragMode: "beam", label: `Ferry ${i + 1}` });
     root.add(b);
     boats.push(b);
     interactables.push(b);

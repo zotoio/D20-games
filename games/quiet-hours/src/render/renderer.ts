@@ -17,9 +17,52 @@ import { CHAPTER_3D_BUILDERS, type Chapter3DRig } from "./chapters3d.ts";
 import { type CharcoalPostProcessor, createCharcoalPostProcessor } from "./charcoal-post.ts";
 import { CHAPTER_ENVIRONMENT, type EnvironmentId, type EnvironmentRig, buildEnvironment } from "./environments.ts";
 import { type FirstPersonRig, createFirstPersonRig } from "./fp-rig.ts";
+import { GuidanceEnvelope } from "./guidance.ts";
 import { type ParticleGuidanceSystem, createParticleGuidanceSystem } from "./particles.ts";
 import { type CharcoalSharedUniforms, createSharedUniforms } from "./shaders.ts";
 import { type SketchObjectMeta, setDrawProgressRecursive } from "./sketch-kit.ts";
+
+/** Returns true only when `obj` and every ancestor in its scene graph chain are visible. */
+export function isEffectivelyVisible(obj: THREE.Object3D): boolean {
+  let cur: THREE.Object3D | null = obj;
+  while (cur) {
+    if (!cur.visible) return false;
+    cur = cur.parent;
+  }
+  return true;
+}
+
+/**
+ * Returns true when an object is sufficiently revealed by draw-on progress and material opacity.
+ * Invisible raycast hit proxies tagged with `userData.isHitProxy = true` pass through if ancestors are revealed.
+ */
+export function isDrawOnRevealed(obj: THREE.Object3D, minAlpha = 0.2): boolean {
+  let cur: THREE.Object3D | null = obj;
+  while (cur) {
+    const dp = cur.userData.drawProgress;
+    if (typeof dp === "number" && dp < minAlpha) return false;
+    cur = cur.parent;
+  }
+  if (obj.userData.isHitProxy) return true;
+  if (obj instanceof THREE.Mesh) {
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    let anyVisible = false;
+    for (const m of mats) {
+      if (!m) continue;
+      if (m instanceof THREE.ShaderMaterial) {
+        const dp = m.uniforms.uDrawProgress?.value;
+        const op = m.uniforms.uOpacity?.value;
+        const effDp = typeof dp === "number" ? dp : 1;
+        const effOp = typeof op === "number" ? op : 1;
+        if (effDp >= minAlpha && effOp >= minAlpha) anyVisible = true;
+      } else if (!m.transparent || m.opacity >= minAlpha) {
+        anyVisible = true;
+      }
+    }
+    return anyVisible;
+  }
+  return true;
+}
 
 /**
  * Realtime 3D First-Person Charcoal-on-Cotton-Paper renderer for Quiet Hours.
@@ -43,6 +86,11 @@ export class QuietHoursRenderer {
   private readonly post: CharcoalPostProcessor;
   private readonly fpRig: FirstPersonRig;
   private readonly particles: ParticleGuidanceSystem;
+  private readonly guidance = new GuidanceEnvelope();
+  private lastGuidanceIntensity = 0;
+  private lastStreamActive = false;
+  private lastHelpOpen = false;
+  private lastIdleSeconds = 0;
   private readonly raycaster = new THREE.Raycaster();
   private readonly ndcTmp = new THREE.Vector2();
   private readonly projTmp = new THREE.Vector3();
@@ -194,6 +242,9 @@ export class QuietHoursRenderer {
       this.fromEmo = this.toEmo;
       this.toEmo = emotion;
       this.emoBlend = 0;
+      if (this.lastPageWasPlay) {
+        this.guidance.pulse(0.65);
+      }
     }
   }
 
@@ -224,7 +275,8 @@ export class QuietHoursRenderer {
     this.raycaster.setFromCamera(this.ndcTmp, this.camera);
     const hits = this.raycaster.intersectObjects(this.activeChapter.interactables, true);
     for (const h of hits) {
-      if (!h.object.visible) continue;
+      if (!isEffectivelyVisible(h.object)) continue;
+      if (!isDrawOnRevealed(h.object, 0.2)) continue;
       const meta = h.object.userData.sketchInteract as SketchObjectMeta | undefined;
       if (meta) return meta;
     }
@@ -234,6 +286,8 @@ export class QuietHoursRenderer {
   getInteractableClientPoint(kind: SketchObjectMeta["kind"], index?: number, actionId?: string): { x: number; y: number } | null {
     if (!this.activeChapter) return null;
     for (const obj of this.activeChapter.interactables) {
+      if (!isEffectivelyVisible(obj)) continue;
+      if (!isDrawOnRevealed(obj, 0.2)) continue;
       const m = obj.userData.sketchInteract as SketchObjectMeta | undefined;
       if (!m || m.kind !== kind) continue;
       if (actionId && m.actionId !== actionId) continue;
@@ -251,13 +305,39 @@ export class QuietHoursRenderer {
     return null;
   }
 
+  pulseGuidance(strength = 0.72): void {
+    this.guidance.pulse(strength);
+  }
+
+  getDrawProgress(): number {
+    return this.chapterDrawProgress;
+  }
+
+  getGuidanceDebugState(): {
+    rawIntensity: number;
+    streamActive: boolean;
+    lookAwaySeconds: number;
+    counts: ReturnType<ParticleGuidanceSystem["getActiveCounts"]>;
+  } {
+    return {
+      rawIntensity: this.lastGuidanceIntensity,
+      streamActive: this.lastStreamActive,
+      lookAwaySeconds: this.guidance.currentLookAwaySeconds,
+      counts: this.particles.getActiveCounts(),
+    };
+  }
+
   triggerReachAndBurst(warm = true): void {
     this.fpRig.triggerReach();
+    this.guidance.pulse(0.76);
     this.particles.spawnBurst(this.lastTargetWorld, 30, warm);
   }
 
   spawnPointerRipple(_nx: number, _ny: number, hit: boolean): void {
-    if (hit) this.fpRig.triggerReach();
+    if (hit) {
+      this.fpRig.triggerReach();
+      this.guidance.pulse(0.72);
+    }
     this.particles.spawnBurst(this.lastTargetWorld, hit ? 32 : 12, hit);
   }
 
@@ -266,24 +346,27 @@ export class QuietHoursRenderer {
   }
 
   spawnGuidingFilament(_x1: number, _y1: number, _x2: number, _y2: number): void {
-    this.particles.spawnBurst(this.fpRig.lanternWorldPos, 10, true);
+    this.guidance.pulse(0.55);
+    this.particles.spawnBurst(this.fpRig.lanternWorldPos, 8, true);
   }
 
   triggerCelebration(_nx: number, _ny: number): void {
     this.completionBloom = 1.0;
+    this.guidance.pulse(1.0);
     this.particles.spawnBurst(this.lastFocusWorld, 68, true);
   }
 
   triggerTransitionGust(_dx: number, _dy: number): void {
-    this.particles.spawnBurst(this.fpRig.lanternWorldPos, 24, true);
+    this.guidance.pulse(0.6);
+    this.particles.spawnBurst(this.fpRig.lanternWorldPos, 18, true);
   }
 
   setMaraWalkTarget(_nx: number, _ny: number): void {
     this.fpRig.triggerReach();
   }
 
-  setGhostHintActive(_on: boolean): void {
-    // Bold glowing 3D particle stream replaces legacy 2D ghost hand.
+  setGhostHintActive(on: boolean): void {
+    if (on) this.guidance.pulse(0.8);
   }
 
   recordDragTrail(_nx: number, _ny: number, _down: boolean): void {
@@ -327,6 +410,9 @@ export class QuietHoursRenderer {
     this.completionBloom = 0;
     this.lastChapterComplete = false;
     this.cameraRig.resetForChapter();
+    if (this.lastPageWasPlay) {
+      this.guidance.notifyChapterEnter();
+    }
     return rig;
   }
 
@@ -337,6 +423,7 @@ export class QuietHoursRenderer {
     _audioEnergy: AudioEnergyBands,
     page: "title" | "play" | "ending",
     _actIndex: number,
+    guidanceContext?: { idleSeconds: number; helpOpen: boolean; helpHighlight?: boolean },
   ): BlendedAtmosphere {
     if (settings.graphicsQuality !== this.lastQuality) {
       this.resize(this.width, this.height, settings.graphicsQuality);
@@ -367,6 +454,9 @@ export class QuietHoursRenderer {
       this.completionBloom = 0;
       this.lastChapterComplete = false;
       this.cameraRig.resetForChapter();
+      this.guidance.notifyChapterEnter();
+    } else if (!isNowPlay && this.lastPageWasPlay) {
+      this.guidance.resetOffPlay();
     }
     this.lastPageWasPlay = isNowPlay;
     chapter.root.visible = isNowPlay;
@@ -462,16 +552,50 @@ export class QuietHoursRenderer {
     this.lastFocusWorld.copy(syncRes.focusWorldPos);
     this.lastTargetWorld.copy(syncRes.targetHintWorldPos);
 
-    this.particles.update(
-      clampedDt,
-      this.elapsed,
-      this.fpRig.lanternWorldPos,
-      isNowPlay ? this.lastTargetWorld : new THREE.Vector3(5.5, 6.2, -28.0),
-      this.cameraRig.forward,
-      this.cameraRig.position,
-      snapshot.rainOverride ?? atm.rainAmount,
-      settings.reducedMotion,
-    );
+    const idleSeconds = guidanceContext?.idleSeconds ?? this.lastIdleSeconds;
+    const helpOpen = guidanceContext?.helpOpen ?? this.lastHelpOpen;
+    this.lastIdleSeconds = idleSeconds;
+    if (helpOpen && !this.lastHelpOpen && isNowPlay) {
+      this.guidance.pulse(1.0);
+    }
+    this.lastHelpOpen = helpOpen;
+
+    this.toTargetTmp.subVectors(this.lastTargetWorld, this.cameraRig.position).normalize();
+    const alignDot = THREE.MathUtils.clamp(this.cameraRig.forward.dot(this.toTargetTmp), -1, 1);
+
+    const guidanceState = this.guidance.step({
+      dt: clampedDt,
+      isPlay: isNowPlay,
+      drawProgress: this.chapterDrawProgress,
+      idleSeconds,
+      alignDot,
+      chapterComplete: Boolean(snapshot.chapterComplete),
+      helpOpen,
+      reducedMotion: settings.reducedMotion,
+    });
+    this.lastGuidanceIntensity = guidanceState.rawIntensity;
+    this.lastStreamActive = guidanceState.streamActive;
+
+    // Gentle warm lantern boost when the guidance envelope pulses
+    if (isNowPlay && guidanceState.visualIntensity > 0.05) {
+      this.shared.uLanternPower.value += guidanceState.visualIntensity * 0.16;
+    }
+
+    this.particles.update({
+      dt: clampedDt,
+      time: this.elapsed,
+      startWorld: this.fpRig.lanternWorldPos,
+      targetWorld: this.lastTargetWorld,
+      cameraDir: this.cameraRig.forward,
+      cameraPos: this.cameraRig.position,
+      rainAmount: snapshot.rainOverride ?? atm.rainAmount,
+      reducedMotion: settings.reducedMotion,
+      emotion: snapshot.liveEmotion,
+      quality: settings.graphicsQuality,
+      guidance: guidanceState,
+      isPlay: isNowPlay,
+      helpHighlight: Boolean(guidanceContext?.helpHighlight ?? helpOpen),
+    });
 
     // 2-pass NPR charcoal render (wobbly Sobel edges + 4-layer cross-hatch + paper tooth!)
     this.post.render(this.gl, this.scene, this.camera, this.shared, this.chapterDrawProgress);
@@ -509,7 +633,7 @@ export class QuietHoursRenderer {
 
     this.toTargetTmp.subVectors(this.lastTargetWorld, this.cameraRig.position).normalize();
     const dot = this.cameraRig.forward.dot(this.toTargetTmp);
-    if (dot < 0.72) {
+    if (dot < 0.72 && (this.lastGuidanceIntensity > 0.1 || this.lastHelpOpen)) {
       this.rightTmp.crossVectors(this.cameraRig.forward, this.camera.up).normalize();
       const side = this.rightTmp.dot(this.toTargetTmp) >= 0 ? 1 : -1;
       const ax = side > 0 ? this.width - 28 : 28;

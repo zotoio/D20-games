@@ -516,12 +516,15 @@ export function createBeamMaterial(): THREE.ShaderMaterial {
   });
 }
 
-/** Bright soft glowing charcoal/ember/rain particle shader. */
+/** Bright soft glowing charcoal/ember/rain particle shader with cheap global alpha gate. */
 export function createParticleMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     blending: THREE.NormalBlending,
+    uniforms: {
+      uGlobalAlpha: { value: 1.0 },
+    },
     vertexShader: /* glsl */ `
       attribute float aSize;
       attribute float aAlpha;
@@ -532,11 +535,12 @@ export function createParticleMaterial(): THREE.ShaderMaterial {
         vAlpha = aAlpha;
         vColor = aColor;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = clamp(aSize * (390.0 / max(-mv.z, 0.45)), 3.0, 62.0);
+        gl_PointSize = clamp(aSize * (340.0 / max(-mv.z, 0.45)), 2.5, 44.0);
         gl_Position = projectionMatrix * mv;
       }
     `,
     fragmentShader: /* glsl */ `
+      uniform float uGlobalAlpha;
       varying float vAlpha;
       varying vec3 vColor;
       void main() {
@@ -544,10 +548,12 @@ export function createParticleMaterial(): THREE.ShaderMaterial {
         float d = length(c);
         if (d > 0.5) discard;
         // Soft glowing core + chalky outer halo
-        float core = smoothstep(0.32, 0.02, d);
-        float halo = smoothstep(0.5, 0.14, d);
-        vec3 col = mix(vColor, min(vec3(1.0), vColor * 1.28 + 0.14), core * 0.72);
-        gl_FragColor = vec4(col, vAlpha * halo);
+        float core = smoothstep(0.28, 0.02, d);
+        float halo = smoothstep(0.5, 0.12, d);
+        vec3 col = mix(vColor, min(vec3(1.0), vColor * 1.24 + 0.12), core * 0.68);
+        float alpha = vAlpha * halo * uGlobalAlpha;
+        if (alpha < 0.004) discard;
+        gl_FragColor = vec4(col, alpha);
       }
     `,
   });

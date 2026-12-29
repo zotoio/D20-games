@@ -18,6 +18,12 @@ export interface GameTestHooks {
   setShowLineage(on: boolean): void;
   triggerSlowMoPreview(x: number, z: number, heavy?: boolean, advanceSec?: number): void;
   waitForAssets(): Promise<void>;
+  guidanceReplay(id: string): boolean;
+  guidanceSkip(): boolean;
+  guidanceReset(): void;
+  guidanceOpenCodex(): void;
+  guidanceCloseCodex(): void;
+  guidanceState(): Record<string, unknown>;
   getDiagnostics(): Record<string, unknown>;
 }
 
@@ -47,6 +53,30 @@ export function installTestHooks(app: HighlandFuryApp): void {
     triggerSlowMoPreview: (x, z, heavy = true, advanceSec = 0.08) =>
       app.triggerSlowMoPreview(x, z, heavy, advanceSec),
     waitForAssets: () => app.waitForOptionalAssets(),
+    guidanceReplay: (id) => {
+      const ok = app.guidance.replay(id);
+      if (ok) app.renderFrame();
+      return ok;
+    },
+    guidanceSkip: () => {
+      const ok = app.guidance.skip();
+      app.renderFrame();
+      return ok;
+    },
+    guidanceReset: () => app.guidance.resetProgress(),
+    guidanceOpenCodex: () => app.codex.open(),
+    guidanceCloseCodex: () => app.codex.close(),
+    guidanceState: () => ({
+      active: app.guidance.getActiveGuide()?.mechanic.id ?? null,
+      stepIndex: app.guidance.getActiveGuide()?.stepIndex ?? null,
+      codexOpen: app.codex.isOpen,
+      entries: app.guidance.getCodexEntries().map((e) => ({
+        id: e.mechanic.id,
+        status: e.status,
+        unlocked: e.progress.unlocked,
+        mastered: e.progress.mastered,
+      })),
+    }),
     getDiagnostics: () => app.getDiagnostics(),
   };
 }

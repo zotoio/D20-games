@@ -189,23 +189,25 @@ for (const prof of profiles) {
     const vh = window.innerHeight;
     const centerEl = document.elementFromPoint(vw / 2, vh / 2);
     const banner = document.querySelector(".chapter-banner");
-    const br = banner ? banner.getBoundingClientRect() : null;
+    const bannerVisible = Boolean(banner && !banner.hidden && getComputedStyle(banner).display !== "none");
+    const br = bannerVisible ? banner.getBoundingClientRect() : null;
     const hudTop = document.querySelector(".hud-top")?.getBoundingClientRect();
     const touchTop = document.querySelector(".hf-touch-top")?.getBoundingClientRect();
-    const topOverlaps = Boolean(
-      hudTop &&
-        touchTop &&
-        touchTop.top < hudTop.bottom - 1 &&
-        touchTop.left < hudTop.right - 1 &&
-        touchTop.right > hudTop.left + 1,
-    );
-    const bannerOverlapsTouchTop = Boolean(
-      br &&
-        touchTop &&
-        br.top < touchTop.bottom - 1 &&
-        br.left < touchTop.right - 1 &&
-        br.right > touchTop.left + 1,
-    );
+    const gdLauncher = document.querySelector(".gd-help-launcher");
+    const gdLauncherRect =
+      gdLauncher && !gdLauncher.hidden && getComputedStyle(gdLauncher).display !== "none"
+        ? gdLauncher.getBoundingClientRect()
+        : null;
+    const gdCoach = document.querySelector(".gd-coach-card");
+    const gdCoachRect =
+      gdCoach && !gdCoach.hidden && getComputedStyle(gdCoach).display !== "none"
+        ? gdCoach.getBoundingClientRect()
+        : null;
+    const overlaps = (a, b) =>
+      Boolean(a && b && a.top < b.bottom - 1 && b.top < a.bottom - 1 && a.left < b.right - 1 && b.left < a.right - 1);
+    const topOverlaps = overlaps(hudTop, touchTop) || overlaps(hudTop, gdLauncherRect) || overlaps(hudTop, gdCoachRect);
+    const bannerOverlapsTouchTop =
+      overlaps(br, touchTop) || overlaps(gdCoachRect, touchTop) || overlaps(gdLauncherRect, touchTop);
     const touchUi = document.querySelector(".hf-touch-ui");
     const dupToolbarHidden = getComputedStyle(document.querySelector(".weird-toolbar")).display === "none";
     const carryHidden = getComputedStyle(document.querySelector(".carry-strip")).display === "none";
@@ -440,10 +442,29 @@ for (const prof of profiles) {
   await page.waitForTimeout(120);
   check(`${prof.name}: brush chip & look sensitivity slider work`, brushSwapped && newSens === 1.5, { brushSwapped, newSens });
 
-  // Dismiss chapter banner via close button
-  await page.locator(".banner-close-btn").tap();
-  await page.waitForTimeout(120);
-  check(`${prof.name}: chapter banner dismisses via close button`, await page.evaluate(() => document.querySelector(".chapter-banner").hidden), {});
+  // Dismiss chapter banner via close button when visible (on mobile, @demos/guidance replaces it with the coach ribbon)
+  const bannerVisibleNow = await page.locator(".chapter-banner").isVisible();
+  if (bannerVisibleNow) {
+    await page.locator(".banner-close-btn").tap();
+    await page.waitForTimeout(120);
+    check(`${prof.name}: chapter banner dismisses via close button`, await page.evaluate(() => document.querySelector(".chapter-banner").hidden), {});
+  } else {
+    const codexLauncher = page.locator(".gd-help-launcher");
+    await codexLauncher.tap();
+    await page.waitForTimeout(150);
+    const codexOpened = await page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics().codexOpen);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(150);
+    const afterCodexEsc = await page.evaluate(() => ({
+      screen: window.__GAME_TEST_HOOKS__.getDiagnostics().screen,
+      codexOpen: window.__GAME_TEST_HOOKS__.getDiagnostics().codexOpen,
+    }));
+    check(
+      `${prof.name}: Help codex opens and Esc closes it without opening Pause`,
+      codexOpened && afterCodexEsc.screen === "play" && !afterCodexEsc.codexOpen,
+      { codexOpened, afterCodexEsc },
+    );
+  }
 
   // Show & dismiss toast pill via close button
   await page.evaluate(() => {

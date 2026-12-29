@@ -48,14 +48,17 @@ export class Motion extends System {
     return out.set(o.x, o.y, o.z);
   }
 
-  /** Interpolates vehicle euler angles smoothly between fixed ticks. */
-  easeAngles(o: { yaw: number; pitch: number; roll: number }, alpha: number): { yaw: number; pitch: number; roll: number } {
+  /** Interpolates euler angles smoothly between fixed ticks without smearing teleports. */
+  easeAngles(o: { yaw: number; pitch: number; roll?: number }, alpha: number): { yaw: number; pitch: number; roll: number } {
+    const roll = o.roll ?? 0;
     const q = this.before.get(o);
-    if (!q) return { yaw: o.yaw, pitch: o.pitch, roll: o.roll };
+    if (!q || Math.abs(wrapAngle(o.yaw - q.yaw)) > 1.2 || Math.abs(o.pitch - q.pitch) > 1.2 || Math.abs(wrapAngle(roll - q.roll)) > 1.2) {
+      return { yaw: o.yaw, pitch: o.pitch, roll };
+    }
     return {
       yaw: lerpAngle(q.yaw, o.yaw, alpha),
       pitch: lerpAngle(q.pitch, o.pitch, alpha),
-      roll: lerpAngle(q.roll, o.roll, alpha),
+      roll: lerpAngle(q.roll, roll, alpha),
     };
   }
 }

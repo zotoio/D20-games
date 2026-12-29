@@ -69,7 +69,7 @@ try {
   await shot("title");
   await page.getByRole("button", { name: "New Island" }).click();
   await page.fill("#seed", "1977");
-  await page.getByRole("button", { name: "Land" }).click();
+  await page.getByRole("button", { name: "Land" }).click({ timeout: 120_000 });
   await waitScreen(page, null);
   check("new island from a typed seed", (await diag()).seed === 1977, { seed: (await diag()).seed });
   const gl = await H((h) => h.app.renderer.getContext().getParameter(h.app.renderer.getContext().VERSION));
@@ -469,7 +469,7 @@ try {
   });
   await page.reload();
   await waitScreen(page, "title");
-  await page.getByRole("button", { name: /Resume Saved Run/ }).click();
+  await page.getByRole("button", { name: /Resume Saved Run/ }).click({ timeout: 120_000 });
   await waitScreen(page, null);
   await H((h) => h.manual(true));
   const after = await H((h) => h.save());

@@ -1,121 +1,93 @@
-import * as Tone from "tone";
 import { FACE_BY_ID, type FaceId } from "../content/index.ts";
 import { AudioClock } from "./schedule.ts";
+import {
+  ACID_PATTERN,
+  BASS_PATTERN,
+  CLOSED_HAT_PATTERN,
+  computeDrive,
+  computeTempoBpm,
+  isBarBoundary,
+  KICK_STEPS,
+  LOSS_STINGER_MIDI,
+  midiToHz,
+  MUSIC_GAIN,
+  OPEN_HAT_STEPS,
+  resolveLayers,
+  SFX_GAIN,
+  STAB_PATTERN,
+  STEPS_PER_BAR,
+  STINGER_DURATION_SEC,
+  TECHNO_BPM_MIN,
+  TECHNO_PROGRESSION,
+  WIN_STINGER_MIDI,
+  type TechnoLayers,
+  type TechnoTelemetry,
+} from "./techno.ts";
 
-export interface ScoreTelemetry {
-  activeFaces: number;
-  pressure: number;
-  focus: FaceId;
-  intensity: number;
-}
+export type ScoreTelemetry = TechnoTelemetry;
 
 const FACE_ORDER: FaceId[] = ["dawn", "tide", "ember", "grove", "dusk", "void"];
-const PROGRESSION: string[][] = [
-  ["A2", "E3", "A3", "C4"],
-  ["F2", "C3", "F3", "A3"],
-  ["C2", "G2", "C3", "E3"],
-  ["G2", "D3", "G3", "B3"],
-];
+const FACE_PAN: Record<FaceId, number> = {
+  dawn: 0,
+  tide: 0.72,
+  ember: -0.72,
+  grove: 0.38,
+  dusk: -0.18,
+  void: 0.18,
+};
 
-interface FaceVoice {
-  synth: Tone.PolySynth;
-  pan: Tone.Panner;
-}
+const LOOKAHEAD_MS = 25;
+const SCHEDULE_AHEAD_SEC = 0.14;
 
-/** Adaptive stereo cube score: one instrument per face, harmony that moves, tension stems, tactile SFX. */
+/** Adaptive native-WebAudio driving techno score with bar-boundary layers, -6 dB SFX, and clean game-over stinger. */
 export class FacetfallScore {
+  private ctx: AudioContext | null = null;
+  private master: GainNode | null = null;
+  private musicBus: GainNode | null = null;
+  private sidechain: GainNode | null = null;
+  private sfxBus: GainNode | null = null;
+  private delayIn: GainNode | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
+  private tap: MediaStreamAudioDestinationNode | null = null;
+  private timer: ReturnType<typeof setInterval> | null = null;
   private started = false;
   private muted = false;
-  private tap: MediaStreamAudioDestinationNode | null = null;
-  private readonly master = new Tone.Gain(0.78).toDestination();
-  private readonly music = new Tone.Gain(0.62).connect(this.master);
-  private readonly sfx = new Tone.Gain(0.31).connect(this.master);
-  private readonly tension = new Tone.Gain(0).connect(this.music);
-  private readonly voices: FaceVoice[] = [];
-  private readonly bass: Tone.MonoSynth;
-  private readonly pad: Tone.PolySynth;
-  private readonly lead: Tone.Synth;
-  private readonly noise: Tone.NoiseSynth;
-  private readonly thud: Tone.MembraneSynth;
-  private readonly glass: Tone.MetalSynth;
-  private readonly whoosh: Tone.NoiseSynth;
-  private readonly shatter: Tone.NoiseSynth;
-  private loop: Tone.Loop | null = null;
-  private step = 0;
-  private lastVoiceAt = 0;
-  private lastBpm = 96;
-  private lastTension = 0;
+  private running = false;
+  private stingerActive = false;
   private unlocking: Promise<void> | null = null;
-  private tensionOsc: Tone.PolySynth;
-  private telemetry: ScoreTelemetry = { activeFaces: 1, pressure: 0, focus: "dawn", intensity: 0.2 };
+  private step = 0;
+  private barIndex = 0;
+  private nextStepTime = 0;
+  private bpm = TECHNO_BPM_MIN;
+  private layers: TechnoLayers = { padAndKick: true, hats: false, bass: false, stabs: false, acid: false };
+  private fillStepsLeft = 0;
   private readonly clock = new AudioClock();
-
-  constructor() {
-    this.bass = new Tone.MonoSynth({
-      oscillator: { type: "triangle" },
-      envelope: { attack: 0.02, decay: 0.18, sustain: 0.45, release: 0.28 },
-      filterEnvelope: { attack: 0.01, decay: 0.16, sustain: 0.4, release: 0.3, baseFrequency: 180, octaves: 2.4 },
-    }).connect(this.music);
-    this.bass.volume.value = -8;
-    this.pad = new Tone.PolySynth(Tone.Synth, {
-      oscillator: { type: "sine" },
-      envelope: { attack: 0.5, decay: 0.3, sustain: 0.7, release: 1.4 },
-    }).connect(this.music);
-    this.pad.volume.value = -10;
-    this.lead = new Tone.Synth({
-      oscillator: { type: "square" },
-      envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.03 },
-    }).connect(this.sfx);
-    this.lead.volume.value = -1;
-    this.noise = new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 0.035, sustain: 0, release: 0.02 },
-    }).connect(this.sfx);
-    this.noise.volume.value = -3;
-    this.thud = new Tone.MembraneSynth({
-      pitchDecay: 0.03,
-      octaves: 2.4,
-      envelope: { attack: 0.001, decay: 0.12, sustain: 0, release: 0.06 },
-    }).connect(this.sfx);
-    this.thud.volume.value = -8;
-    this.glass = new Tone.MetalSynth({
-      envelope: { attack: 0.001, decay: 0.22, release: 0.12 },
-      harmonicity: 5.1,
-      modulationIndex: 22,
-      resonance: 4200,
-      octaves: 1.1,
-    }).connect(this.sfx);
-    this.glass.volume.value = -3;
-    this.whoosh = new Tone.NoiseSynth({
-      noise: { type: "brown" },
-      envelope: { attack: 0.012, decay: 0.22, sustain: 0, release: 0.1 },
-    }).connect(this.sfx);
-    this.whoosh.volume.value = -1;
-    this.shatter = new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 0.32, sustain: 0, release: 0.18 },
-    }).connect(this.sfx);
-    this.shatter.volume.value = -2;
-    const types: OscillatorType[] = ["triangle", "sine", "sawtooth", "sine", "square", "triangle"];
-    FACE_ORDER.forEach((id, i) => {
-      const pan = new Tone.Panner([-0.7, 0.55, -0.4, 0.4, -0.2, 0.25][i]!).connect(this.music);
-      const synth = new Tone.PolySynth(Tone.Synth, {
-        oscillator: { type: types[i]! },
-        envelope: { attack: 0.02, decay: 0.18, sustain: 0.12, release: 0.28 },
-      }).connect(pan);
-      synth.volume.value = -12;
-      this.voices.push({ synth, pan });
-      void id;
-    });
-    this.tensionOsc = new Tone.PolySynth(Tone.Synth, {
-      oscillator: { type: "sawtooth" },
-      envelope: { attack: 0.3, decay: 0.2, sustain: 0.5, release: 0.6 },
-    }).connect(this.tension);
-    this.tensionOsc.volume.value = -16;
-  }
+  private lastVoiceAt = 0;
+  private telemetry: ScoreTelemetry = {
+    activeFaces: 1,
+    pressure: 0,
+    focus: "dawn",
+    intensity: 0,
+    chapter: 1,
+    lines: 0,
+    speed: 1,
+  };
+  private readonly schedTargets = {
+    kick: {},
+    hat: {},
+    bass: {},
+    pad: {},
+    stab: {},
+    acid: {},
+    sfx: {},
+    duck: {},
+  };
 
   async unlock(): Promise<void> {
-    if (this.started) return;
+    if (this.started && this.ctx) {
+      if (this.ctx.state === "suspended") await this.ctx.resume().catch(() => {});
+      return;
+    }
     if (this.unlocking) return this.unlocking;
     this.unlocking = this.begin();
     try {
@@ -126,192 +98,741 @@ export class FacetfallScore {
   }
 
   private async begin(): Promise<void> {
-    await Tone.start();
-    if (this.started) return;
-    const transport = Tone.getTransport();
-    transport.bpm.value = 96;
-    this.lastBpm = 96;
-    this.loop = new Tone.Loop((time) => this.tick(time), "8n").start(0);
-    transport.start();
-    const now = Tone.now() + 0.02;
-    this.pad.triggerAttack(PROGRESSION[0]!, this.at(this.pad, now));
-    this.tensionOsc.triggerAttack(["A3", "Eb4", "G4"], this.at(this.tensionOsc, now));
+    const AudioCtor =
+      window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtor) return;
+    const ctx = new AudioCtor({ latencyHint: "interactive" });
+    this.ctx = ctx;
+
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(this.muted ? 0 : 0.9, ctx.currentTime);
+    master.connect(ctx.destination);
+    if (this.tap) master.connect(this.tap);
+
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.setValueAtTime(-12, ctx.currentTime);
+    comp.knee.setValueAtTime(14, ctx.currentTime);
+    comp.ratio.setValueAtTime(4, ctx.currentTime);
+    comp.attack.setValueAtTime(0.004, ctx.currentTime);
+    comp.release.setValueAtTime(0.14, ctx.currentTime);
+    comp.connect(master);
+
+    const musicBus = ctx.createGain();
+    musicBus.gain.setValueAtTime(MUSIC_GAIN, ctx.currentTime);
+    musicBus.connect(comp);
+
+    const sidechain = ctx.createGain();
+    sidechain.gain.setValueAtTime(1, ctx.currentTime);
+    sidechain.connect(musicBus);
+
+    const sfxBus = ctx.createGain();
+    sfxBus.gain.setValueAtTime(SFX_GAIN, ctx.currentTime);
+    sfxBus.connect(comp);
+
+    // Subtle stereo slapback delay for techno stabs, hats, and glass shimmer.
+    const delayIn = ctx.createGain();
+    delayIn.gain.setValueAtTime(0.28, ctx.currentTime);
+    const delay = ctx.createDelay(1.0);
+    delay.delayTime.setValueAtTime(0.36, ctx.currentTime);
+    const delayFilter = ctx.createBiquadFilter();
+    delayFilter.type = "lowpass";
+    delayFilter.frequency.setValueAtTime(2600, ctx.currentTime);
+    const delayFeedback = ctx.createGain();
+    delayFeedback.gain.setValueAtTime(0.34, ctx.currentTime);
+    delayIn.connect(delay);
+    delay.connect(delayFilter);
+    delayFilter.connect(delayFeedback);
+    delayFeedback.connect(delay);
+    delayFilter.connect(sidechain);
+
+    this.master = master;
+    this.musicBus = musicBus;
+    this.sidechain = sidechain;
+    this.sfxBus = sfxBus;
+    this.delayIn = delayIn;
+    this.noiseBuffer = createNoiseBuffer(ctx);
+
+    if (ctx.state === "suspended") await ctx.resume().catch(() => {});
     this.started = true;
-    this.applyTelemetry();
+    this.startLoop();
   }
 
   get unlocked(): boolean {
     return this.started;
   }
 
+  get state(): {
+    bpm: number;
+    layers: TechnoLayers;
+    barIndex: number;
+    step: number;
+    energy: number;
+    running: boolean;
+    stingerActive: boolean;
+    musicGain: number;
+    sfxGain: number;
+  } {
+    return {
+      bpm: this.bpm,
+      layers: { ...this.layers },
+      barIndex: this.barIndex,
+      step: this.step,
+      energy: computeDrive({ ...this.telemetry, barIndex: this.barIndex }),
+      running: this.running,
+      stingerActive: this.stingerActive,
+      musicGain: MUSIC_GAIN,
+      sfxGain: SFX_GAIN,
+    };
+  }
+
+  startLoop(): void {
+    if (!this.ctx || !this.musicBus || this.running) return;
+    const now = this.ctx.currentTime;
+    this.step = 0;
+    this.barIndex = 0;
+    this.stingerActive = false;
+    this.fillStepsLeft = 0;
+    this.bpm = computeTempoBpm({ ...this.telemetry, barIndex: 0 });
+    this.layers = resolveLayers({ ...this.telemetry, barIndex: 0 });
+    this.nextStepTime = now + 0.04;
+    this.musicBus.gain.cancelScheduledValues(now);
+    this.musicBus.gain.setValueAtTime(Math.max(0.0001, this.musicBus.gain.value), now);
+    this.musicBus.gain.linearRampToValueAtTime(MUSIC_GAIN, now + 0.08);
+    if (this.sidechain) {
+      this.sidechain.gain.cancelScheduledValues(now);
+      this.sidechain.gain.setValueAtTime(1, now);
+    }
+    this.running = true;
+    if (this.timer) clearInterval(this.timer);
+    this.timer = setInterval(() => this.schedulerTick(), LOOKAHEAD_MS);
+    this.schedulerTick();
+  }
+
   captureStream(): MediaStream {
+    if (!this.ctx) {
+      // Fallback before unlock: ensure context gets created on first user gesture.
+      const AudioCtor =
+        window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new AudioCtor();
+      this.ctx = ctx;
+      this.tap = ctx.createMediaStreamDestination();
+      return this.tap.stream;
+    }
     if (!this.tap) {
-      this.tap = Tone.getContext().createMediaStreamDestination();
-      this.master.connect(this.tap);
+      this.tap = this.ctx.createMediaStreamDestination();
+      this.master?.connect(this.tap);
     }
     return this.tap.stream;
   }
 
   setMuted(muted: boolean): void {
     this.muted = muted;
-    if (!this.started) return;
-    this.master.gain.rampTo(muted ? 0 : 0.78, 0.05);
+    if (!this.ctx || !this.master) return;
+    const now = this.ctx.currentTime;
+    this.master.gain.cancelScheduledValues(now);
+    this.master.gain.setValueAtTime(this.master.gain.value, now);
+    this.master.gain.linearRampToValueAtTime(muted ? 0 : 0.9, now + 0.05);
   }
 
   setTelemetry(t: ScoreTelemetry): void {
     this.telemetry = t;
     if (!this.started) return;
-    this.applyTelemetry();
+    const nextBpm = computeTempoBpm({ ...t, barIndex: this.barIndex });
+    // Smooth incremental tempo adjustment without jumps.
+    this.bpm = Math.round((this.bpm * 0.72 + nextBpm * 0.28) * 10) / 10;
   }
 
-  private applyTelemetry(): void {
-    const t = this.telemetry;
-    const bpm = 90 + t.activeFaces * 3 + t.pressure * 16;
-    const tension = t.pressure > 0.55 ? 0.18 + t.pressure * 0.35 : 0.02;
-    if (Math.abs(bpm - this.lastBpm) > 0.35) {
-      this.lastBpm = bpm;
-      Tone.getTransport().bpm.rampTo(bpm, 0.4);
+  /** Immediately stop the techno loop with zero lingering drone, play a short clean stinger (< 1.5s), then silence. */
+  playGameOver(won = false): void {
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
     }
-    if (Math.abs(tension - this.lastTension) > 0.01) {
-      this.lastTension = tension;
-      this.tension.gain.rampTo(tension, 0.3);
+    this.running = false;
+    this.fillStepsLeft = 0;
+    if (!this.ctx || !this.musicBus || !this.sfxBus) return;
+    const now = this.ctx.currentTime;
+    // Fade music & delay cleanly to silence within 60ms so zero drone remains.
+    this.musicBus.gain.cancelScheduledValues(now);
+    this.musicBus.gain.setValueAtTime(Math.max(0.0001, this.musicBus.gain.value), now);
+    this.musicBus.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+    if (this.delayIn) {
+      this.delayIn.gain.cancelScheduledValues(now);
+      this.delayIn.gain.setValueAtTime(Math.max(0.0001, this.delayIn.gain.value), now);
+      this.delayIn.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
     }
+    this.stingerActive = true;
+    const notes = won ? WIN_STINGER_MIDI : LOSS_STINGER_MIDI;
+    const spacing = won ? 0.12 : 0.11;
+    const total = STINGER_DURATION_SEC;
+    notes.forEach((midi, idx) => {
+      const start = this.at(this.schedTargets.sfx, now + 0.04 + idx * spacing);
+      const decay = Math.max(0.24, total - (0.04 + idx * spacing) - 0.06);
+      this.triggerBell(midiToHz(midi), start, decay, won ? 0.22 : 0.2, 0, this.sfxBus!);
+    });
+    // Soft low crystalline resolution thud that ends well before 1.5s.
+    const subStart = this.at(this.schedTargets.kick, now + 0.05);
+    this.triggerSubDrop(won ? 110 : 72, won ? 82 : 41, subStart, 0.42, 0.22, this.sfxBus);
+    setTimeout(() => {
+      this.stingerActive = false;
+    }, Math.ceil(total * 1000));
   }
 
-  play(kind: "shift" | "rotate" | "lock" | "clear" | "warn" | "affinity" | "ring" | "cube" | "edge", face: FaceId): void {
-    if (!this.started || this.muted) return;
-    const voice = this.voices[FACE_ORDER.indexOf(face)] ?? this.voices[0]!;
+  restart(): void {
+    if (!this.ctx) return;
+    if (this.delayIn) {
+      const now = this.ctx.currentTime;
+      this.delayIn.gain.cancelScheduledValues(now);
+      this.delayIn.gain.setValueAtTime(0.28, now);
+    }
+    this.startLoop();
+  }
+
+  play(
+    kind: "shift" | "rotate" | "lock" | "clear" | "warn" | "affinity" | "ring" | "cube" | "edge",
+    face: FaceId,
+  ): void {
+    if (!this.started || !this.ctx || !this.sfxBus || this.muted) return;
     const hz = FACE_BY_ID[face].voiceHz;
+    const pan = FACE_PAN[face] ?? 0;
     const when = this.nextTime();
     if (kind === "shift") {
-      this.lead.triggerAttackRelease(1860, 0.035, this.at(this.lead, when), 0.9);
-      this.noise.triggerAttackRelease(0.035, this.at(this.noise, when), 0.6);
+      this.triggerTone(1480, "triangle", when, 0.032, 0.14, pan);
+      this.triggerNoiseBurst(when, 0.025, 4200, "highpass", 0.08, pan);
     } else if (kind === "rotate") {
-      this.whoosh.triggerAttackRelease(0.24, this.at(this.whoosh, when), 1);
-      this.lead.triggerAttackRelease(740, 0.07, this.at(this.lead, when + 0.02), 0.4);
+      this.triggerNoiseBurst(when, 0.14, 1400, "bandpass", 0.16, pan);
+      this.triggerTone(740, "sine", when + 0.015, 0.06, 0.1, pan);
     } else if (kind === "lock") {
-      this.glass.triggerAttackRelease(1480, 0.18, this.at(this.glass, when), 0.9);
-      this.thud.triggerAttackRelease(hz * 0.5, 0.1, this.at(this.thud, when), 0.45);
+      this.triggerBell(hz * 2.5, when, 0.16, 0.16, pan, this.sfxBus);
+      this.triggerSubDrop(hz * 0.6, 52, when, 0.09, 0.18, this.sfxBus);
     } else if (kind === "clear") {
-      this.shatter.triggerAttackRelease(0.28, this.at(this.shatter, when), 0.95);
-      this.glass.triggerAttackRelease(2100, 0.16, this.at(this.glass, when + 0.02), 0.55);
-      this.glass.triggerAttackRelease(2800, 0.12, this.at(this.glass, when + 0.07), 0.35);
+      this.fillStepsLeft = 4;
+      this.triggerNoiseBurst(when, 0.24, 3400, "highpass", 0.24, pan);
+      const chord = TECHNO_PROGRESSION[this.barIndex % TECHNO_PROGRESSION.length]!.stabMidi;
+      chord.slice(1, 4).forEach((midi, i) => {
+        this.triggerBell(midiToHz(midi + 12), when + i * 0.045, 0.26, 0.18, pan * 0.5, this.sfxBus!);
+      });
     } else if (kind === "warn") {
-      voice.synth.triggerAttackRelease(hz * 0.75, "8n", this.at(voice.synth, when), 0.22);
+      // Unfocused danger audio cue: clean panned crystalline double-pulse.
+      this.triggerBell(hz * 1.5, when, 0.14, 0.24, pan, this.sfxBus);
+      this.triggerBell(hz * 2, when + 0.11, 0.18, 0.2, pan, this.sfxBus);
     } else if (kind === "affinity") {
-      voice.synth.triggerAttackRelease([hz * 1.25, hz * 1.5, hz * 2], "8n", this.at(voice.synth, when), 0.26);
+      [1.25, 1.5, 2].forEach((m, i) => {
+        this.triggerBell(hz * m, when + i * 0.04, 0.28, 0.14, pan, this.sfxBus!);
+      });
     } else if (kind === "ring") {
-      this.shatter.triggerAttackRelease(0.36, this.at(this.shatter, when), 0.8);
-      this.glass.triggerAttackRelease(980, 0.28, this.at(this.glass, when), 0.7);
-      this.lead.triggerAttackRelease(1320, 0.12, this.at(this.lead, when + 0.04), 0.4);
+      this.fillStepsLeft = 8;
+      this.triggerNoiseBurst(when, 0.3, 2800, "bandpass", 0.24, 0);
+      this.triggerBell(hz * 2, when, 0.34, 0.22, pan, this.sfxBus);
     } else if (kind === "cube") {
-      this.shatter.triggerAttackRelease(0.42, this.at(this.shatter, when), 0.9);
-      this.glass.triggerAttackRelease(660, 0.4, this.at(this.glass, when), 0.75);
-      this.pad.triggerAttackRelease(["A3", "E4", "A4", "C#5", "E5"], "1n", this.at(this.pad, when), 0.28);
+      this.fillStepsLeft = 8;
+      this.triggerBell(554.37, when, 0.5, 0.24, -0.3, this.sfxBus);
+      this.triggerBell(880, when + 0.05, 0.55, 0.24, 0.3, this.sfxBus);
     } else {
-      this.whoosh.triggerAttackRelease(0.26, this.at(this.whoosh, when), 0.9);
-      this.noise.triggerAttackRelease(0.08, this.at(this.noise, when + 0.04), 0.35);
-      this.glass.triggerAttackRelease(1180, 0.1, this.at(this.glass, when + 0.08), 0.4);
+      this.triggerNoiseBurst(when, 0.18, 1800, "bandpass", 0.18, pan);
+      this.triggerBell(1180, when + 0.04, 0.12, 0.14, pan, this.sfxBus);
     }
   }
 
   dispose(): void {
-    this.loop?.dispose();
-    Tone.getTransport().stop();
-    Tone.getTransport().cancel();
-    this.bass.dispose();
-    this.pad.dispose();
-    this.lead.dispose();
-    this.noise.dispose();
-    this.thud.dispose();
-    this.glass.dispose();
-    this.whoosh.dispose();
-    this.shatter.dispose();
-    for (const v of this.voices) {
-      v.synth.dispose();
-      v.pan.dispose();
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
     }
-    this.tensionOsc.dispose();
-    this.tension.dispose();
-    this.music.dispose();
-    this.sfx.dispose();
-    this.master.dispose();
+    this.running = false;
+    void this.ctx?.close();
+    this.ctx = null;
+    this.master = null;
+    this.musicBus = null;
+    this.sidechain = null;
+    this.sfxBus = null;
+    this.delayIn = null;
+  }
+
+  private schedulerTick(): void {
+    if (!this.running || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Recover gracefully if tab was backgrounded.
+    if (this.nextStepTime < now - 0.15) this.nextStepTime = now + 0.02;
+    while (this.nextStepTime < now + SCHEDULE_AHEAD_SEC) {
+      this.scheduleStep(this.step, this.nextStepTime);
+      const sixteenth = 60 / this.bpm / 4;
+      this.nextStepTime += sixteenth;
+      this.step++;
+    }
+  }
+
+  private scheduleStep(step: number, time: number): void {
+    if (!this.ctx || !this.sidechain || !this.musicBus) return;
+    const stepInBar = step % STEPS_PER_BAR;
+    if (isBarBoundary(step)) {
+      this.barIndex = Math.floor(step / STEPS_PER_BAR);
+      this.layers = resolveLayers({ ...this.telemetry, barIndex: this.barIndex });
+      this.bpm = computeTempoBpm({ ...this.telemetry, barIndex: this.barIndex });
+    }
+    const bar = TECHNO_PROGRESSION[this.barIndex % TECHNO_PROGRESSION.length]!;
+    const energy = computeDrive({ ...this.telemetry, barIndex: this.barIndex });
+    const t = this.at(this.schedTargets.duck, time);
+
+    // Layer 0 (always): warm crystalline minor pad on bar downbeat + 4-on-the-floor kick.
+    if (stepInBar === 0) {
+      const barDur = (60 / this.bpm) * 4;
+      this.triggerPad(bar.padMidi, this.at(this.schedTargets.pad, time), barDur * 0.96, 0.14 + energy * 0.06);
+    }
+    if (KICK_STEPS.includes(stepInBar)) {
+      this.triggerKick(this.at(this.schedTargets.kick, time), energy);
+      // Gentle sidechain pump for driving techno glue.
+      this.sidechain.gain.cancelScheduledValues(t);
+      this.sidechain.gain.setValueAtTime(1, t);
+      this.sidechain.gain.linearRampToValueAtTime(0.58 - energy * 0.14, t + 0.012);
+      this.sidechain.gain.exponentialRampToValueAtTime(1, t + 0.19);
+    }
+
+    // Layer 1: crisp closed & offbeat open hi-hats.
+    if (this.layers.hats) {
+      const closed = CLOSED_HAT_PATTERN[stepInBar] ?? 0;
+      if (closed > 0) {
+        this.triggerHat(this.at(this.schedTargets.hat, time), false, closed * (0.2 + energy * 0.16));
+      }
+      if (OPEN_HAT_STEPS.includes(stepInBar)) {
+        this.triggerHat(this.at(this.schedTargets.hat, time), true, 0.16 + energy * 0.14);
+      }
+    }
+
+    // Layer 2: rolling 16th sub/saw techno bass.
+    if (this.layers.bass) {
+      const vel = BASS_PATTERN[stepInBar] ?? 0;
+      if (vel > 0) {
+        const oct = stepInBar % 4 === 2 ? 12 : 0;
+        this.triggerBass(
+          midiToHz(bar.bassMidi + oct),
+          this.at(this.schedTargets.bass, time),
+          (60 / this.bpm / 4) * 0.88,
+          vel * (0.26 + energy * 0.14),
+          energy,
+        );
+      }
+    }
+
+    // Layer 3: syncopated resonant minor chord stabs into stereo delay.
+    if (this.layers.stabs) {
+      const stab = STAB_PATTERN[stepInBar] ?? 0;
+      if (stab > 0) {
+        this.triggerStab(bar.stabMidi, this.at(this.schedTargets.stab, time), stab * (0.14 + energy * 0.09), energy);
+      }
+    }
+
+    // Layer 4: TB-303-inspired resonant acid lead sequence.
+    if (this.layers.acid) {
+      const offset = ACID_PATTERN[stepInBar];
+      if (offset !== null && offset !== undefined) {
+        const acidHz = midiToHz(bar.bassMidi + 24 + offset);
+        this.triggerAcid(
+          acidHz,
+          this.at(this.schedTargets.acid, time),
+          (60 / this.bpm / 4) * 0.85,
+          0.11 + energy * 0.08,
+          energy,
+          stepInBar % 4 === 2 ? 1.4 : 1.0,
+        );
+      }
+    }
+
+    // Musical fill on line clear: tight snare/clap roll + rising arp shimmer.
+    if (this.fillStepsLeft > 0) {
+      const idx = 4 - (this.fillStepsLeft % 4 || 4);
+      const fillHz = midiToHz(bar.stabMidi[idx % bar.stabMidi.length]! + 12);
+      this.triggerSnare(this.at(this.schedTargets.hat, time), 0.12 + idx * 0.04);
+      this.triggerBell(fillHz, this.at(this.schedTargets.sfx, time), 0.12, 0.1, (idx - 1.5) * 0.3, this.sidechain);
+      this.fillStepsLeft--;
+    }
+  }
+
+  private triggerKick(time: number, energy: number): void {
+    const ctx = this.ctx!;
+    const out = this.musicBus!;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    const peak = 128 + energy * 34;
+    osc.frequency.setValueAtTime(peak, time);
+    osc.frequency.exponentialRampToValueAtTime(44, time + 0.09);
+    const amp = 0.62 + energy * 0.24;
+    gain.gain.setValueAtTime(0.0001, time);
+    gain.gain.linearRampToValueAtTime(amp, time + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.24 + energy * 0.08);
+    osc.connect(gain);
+    gain.connect(out);
+    osc.start(time);
+    osc.stop(time + 0.36);
+
+    // Subtle crisp beater click.
+    if (this.noiseBuffer) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime(2200, time);
+      bp.Q.setValueAtTime(1.4, time);
+      const cg = ctx.createGain();
+      cg.gain.setValueAtTime(0.14 + energy * 0.1, time);
+      cg.gain.exponentialRampToValueAtTime(0.0001, time + 0.022);
+      src.connect(bp);
+      bp.connect(cg);
+      cg.connect(out);
+      src.start(time);
+      src.stop(time + 0.03);
+    }
+  }
+
+  private triggerHat(time: number, open: boolean, amp: number): void {
+    if (!this.noiseBuffer || !this.ctx || !this.sidechain) return;
+    const ctx = this.ctx;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const hp = ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.setValueAtTime(open ? 5600 : 8200, time);
+    const g = ctx.createGain();
+    const dur = open ? 0.14 : 0.038;
+    g.gain.setValueAtTime(0.0001, time);
+    g.gain.linearRampToValueAtTime(amp, time + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+    src.connect(hp);
+    hp.connect(g);
+    g.connect(this.sidechain);
+    if (open && this.delayIn) g.connect(this.delayIn);
+    src.start(time);
+    src.stop(time + dur + 0.01);
+  }
+
+  private triggerSnare(time: number, amp: number): void {
+    if (!this.noiseBuffer || !this.ctx || !this.sidechain) return;
+    const ctx = this.ctx;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(1950, time);
+    bp.Q.setValueAtTime(0.9, time);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, time);
+    g.gain.linearRampToValueAtTime(amp, time + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + 0.11);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(this.sidechain);
+    src.start(time);
+    src.stop(time + 0.13);
+  }
+
+  private triggerBass(hz: number, time: number, dur: number, amp: number, energy: number): void {
+    const ctx = this.ctx!;
+    const osc = ctx.createOscillator();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(hz, time);
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.Q.setValueAtTime(3.2 + energy * 3.5, time);
+    lp.frequency.setValueAtTime(140, time);
+    lp.frequency.exponentialRampToValueAtTime(520 + energy * 480, time + 0.018);
+    lp.frequency.exponentialRampToValueAtTime(160, time + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, time);
+    g.gain.linearRampToValueAtTime(amp, time + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+    osc.connect(lp);
+    lp.connect(g);
+    g.connect(this.sidechain!);
+    osc.start(time);
+    osc.stop(time + dur + 0.02);
+  }
+
+  private triggerPad(midis: readonly number[], time: number, dur: number, amp: number): void {
+    const ctx = this.ctx!;
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(420, time);
+    lp.frequency.linearRampToValueAtTime(980, time + dur * 0.45);
+    lp.frequency.linearRampToValueAtTime(460, time + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, time);
+    g.gain.linearRampToValueAtTime(amp / Math.max(1, midis.length * 0.65), time + 0.16);
+    g.gain.setValueAtTime(amp / Math.max(1, midis.length * 0.65), time + Math.max(0.2, dur - 0.35));
+    g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+    lp.connect(g);
+    g.connect(this.sidechain!);
+    for (let i = 0; i < midis.length; i++) {
+      const osc = ctx.createOscillator();
+      osc.type = i % 2 === 0 ? "triangle" : "sine";
+      osc.frequency.setValueAtTime(midiToHz(midis[i]!), time);
+      osc.detune.setValueAtTime((i - 1.5) * 6, time);
+      osc.connect(lp);
+      osc.start(time);
+      osc.stop(time + dur + 0.04);
+    }
+  }
+
+  private triggerStab(midis: readonly number[], time: number, amp: number, energy: number): void {
+    const ctx = this.ctx!;
+    const bp = ctx.createBiquadFilter();
+    bp.type = "lowpass";
+    bp.Q.setValueAtTime(4.2, time);
+    bp.frequency.setValueAtTime(2200 + energy * 1400, time);
+    bp.frequency.exponentialRampToValueAtTime(480, time + 0.16);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, time);
+    g.gain.linearRampToValueAtTime(amp / Math.max(1, midis.length * 0.7), time + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + 0.2);
+    bp.connect(g);
+    g.connect(this.sidechain!);
+    if (this.delayIn) g.connect(this.delayIn);
+    for (let i = 0; i < midis.length; i++) {
+      const osc = ctx.createOscillator();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(midiToHz(midis[i]!), time);
+      osc.detune.setValueAtTime((i - 2) * 5, time);
+      osc.connect(bp);
+      osc.start(time);
+      osc.stop(time + 0.22);
+    }
+  }
+
+  private triggerAcid(hz: number, time: number, dur: number, amp: number, energy: number, accent: number): void {
+    const ctx = this.ctx!;
+    const osc = ctx.createOscillator();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(hz, time);
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.Q.setValueAtTime(8 + energy * 6, time);
+    lp.frequency.setValueAtTime(320, time);
+    lp.frequency.exponentialRampToValueAtTime(1600 + energy * 1400 * accent, time + 0.02);
+    lp.frequency.exponentialRampToValueAtTime(380, time + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, time);
+    g.gain.linearRampToValueAtTime(amp * accent, time + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+    osc.connect(lp);
+    lp.connect(g);
+    g.connect(this.sidechain!);
+    if (this.delayIn) g.connect(this.delayIn);
+    osc.start(time);
+    osc.stop(time + dur + 0.02);
+  }
+
+  private triggerBell(
+    hz: number,
+    time: number,
+    dur: number,
+    amp: number,
+    pan: number,
+    dest: AudioNode,
+  ): void {
+    const ctx = this.ctx!;
+    const osc = ctx.createOscillator();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(hz, time);
+    const overtone = ctx.createOscillator();
+    overtone.type = "triangle";
+    overtone.frequency.setValueAtTime(hz * 2, time);
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(0.28, time);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, time);
+    g.gain.linearRampToValueAtTime(amp, time + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+    const panner = ctx.createStereoPanner();
+    panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), time);
+    osc.connect(g);
+    overtone.connect(og);
+    og.connect(g);
+    g.connect(panner);
+    panner.connect(dest);
+    osc.start(time);
+    overtone.start(time);
+    osc.stop(time + dur + 0.02);
+    overtone.stop(time + dur + 0.02);
+  }
+
+  private triggerTone(
+    hz: number,
+    type: OscillatorType,
+    time: number,
+    dur: number,
+    amp: number,
+    pan: number,
+  ): void {
+    const ctx = this.ctx!;
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(hz, time);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, time);
+    g.gain.linearRampToValueAtTime(amp, time + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+    const panner = ctx.createStereoPanner();
+    panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), time);
+    osc.connect(g);
+    g.connect(panner);
+    panner.connect(this.sfxBus!);
+    osc.start(time);
+    osc.stop(time + dur + 0.01);
+  }
+
+  private triggerSubDrop(
+    startHz: number,
+    endHz: number,
+    time: number,
+    dur: number,
+    amp: number,
+    dest: AudioNode,
+  ): void {
+    const ctx = this.ctx!;
+    const osc = ctx.createOscillator();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(startHz, time);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(24, endHz), time + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, time);
+    g.gain.linearRampToValueAtTime(amp, time + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+    osc.connect(g);
+    g.connect(dest);
+    osc.start(time);
+    osc.stop(time + dur + 0.02);
+  }
+
+  private triggerNoiseBurst(
+    time: number,
+    dur: number,
+    freq: number,
+    type: BiquadFilterType,
+    amp: number,
+    pan: number,
+  ): void {
+    if (!this.noiseBuffer || !this.ctx || !this.sfxBus) return;
+    const ctx = this.ctx;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const filt = ctx.createBiquadFilter();
+    filt.type = type;
+    filt.frequency.setValueAtTime(freq, time);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, time);
+    g.gain.linearRampToValueAtTime(amp, time + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+    const panner = ctx.createStereoPanner();
+    panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), time);
+    src.connect(filt);
+    filt.connect(g);
+    g.connect(panner);
+    panner.connect(this.sfxBus);
+    src.start(time);
+    src.stop(time + dur + 0.01);
   }
 
   private nextTime(): number {
-    const now = Tone.now() + 0.02;
-    const when = Math.max(now, this.lastVoiceAt + 0.03);
+    const now = (this.ctx?.currentTime ?? 0) + 0.01;
+    const when = Math.max(now, this.lastVoiceAt + 0.025);
     this.lastVoiceAt = when;
     return when;
   }
 
   private at(target: object, requested: number): number {
-    return this.clock.schedule(target, requested, Tone.now());
-  }
-
-  private tick(time: number): void {
-    const t = this.telemetry;
-    const chord = PROGRESSION[Math.floor(this.step / 8) % PROGRESSION.length]!;
-    const root = chord[0]!;
-    this.bass.triggerAttackRelease(root, "8n", this.at(this.bass, time), 0.42 + t.pressure * 0.2);
-    if (this.step % 8 === 0) {
-      this.pad.triggerAttackRelease(chord, "2n", this.at(this.pad, time), 0.22);
-    }
-    const faceCount = Math.max(1, t.activeFaces);
-    for (let i = 0; i < faceCount; i++) {
-      if ((this.step + i) % 2 !== 0) continue;
-      const id = FACE_ORDER[i]!;
-      const hz = FACE_BY_ID[id].voiceHz * (i % 2 === 0 ? 2 : 1.5);
-      this.voices[i]!.synth.triggerAttackRelease(hz, "16n", this.at(this.voices[i]!.synth, time + 0.01 * i), 0.1 + t.intensity * 0.08);
-    }
-    if (t.pressure > 0.7) {
-      this.voices[0]!.synth.triggerAttackRelease(
-        FACE_BY_ID[t.focus].voiceHz * 3,
-        "16n",
-        this.at(this.voices[0]!.synth, time + 0.02),
-        0.12,
-      );
-    }
-    this.step++;
+    const now = this.ctx?.currentTime ?? 0;
+    return this.clock.schedule(target, requested, now);
   }
 }
 
-/** Offline adaptive mix for the intro film. Stereo, no voice, no third-party samples. */
-export async function renderIntroMix(seconds = 36): Promise<Tone.ToneAudioBuffer> {
-  return Tone.Offline(() => {
-    const master = new Tone.Gain(0.72).toDestination();
-    const bass = new Tone.MonoSynth({
-      oscillator: { type: "triangle" },
-      envelope: { attack: 0.02, decay: 0.16, sustain: 0.4, release: 0.24 },
-    }).connect(master);
-    const pad = new Tone.PolySynth(Tone.Synth, {
-      oscillator: { type: "sine" },
-      envelope: { attack: 0.35, decay: 0.2, sustain: 0.6, release: 0.9 },
-    }).connect(master);
-    const voices = FACE_ORDER.map((id, i) => {
-      const pan = new Tone.Panner([-0.65, 0.5, -0.35, 0.35, -0.15, 0.2][i]!).connect(master);
-      const voice = new Tone.Synth({
-        oscillator: { type: i % 2 === 0 ? "triangle" : "sine" },
-        envelope: { attack: 0.01, decay: 0.16, sustain: 0.05, release: 0.18 },
-      }).connect(pan);
-      voice.volume.value = -9;
-      void id;
-      return voice;
-    });
-    pad.triggerAttack(PROGRESSION[0]!, 0.05);
-    const step = 60 / 96 / 2;
-    for (let t = 0, i = 0; t < seconds - 0.2; t += step, i++) {
-      const faces = t < 6 ? 1 : t < 12 ? 2 : t < 18 ? 3 : t < 24 ? 4 : t < 30 ? 5 : 6;
-      const chord = PROGRESSION[Math.floor(i / 8) % PROGRESSION.length]!;
-      bass.triggerAttackRelease(chord[0]!, "8n", t, 0.4);
-      if (i % 8 === 0) pad.triggerAttackRelease(chord, "2n", t, 0.2);
-      for (let f = 0; f < faces; f++) {
-        if ((i + f) % 2 !== 0) continue;
-        voices[f]!.triggerAttackRelease(FACE_BY_ID[FACE_ORDER[f]!].voiceHz * 2, "16n", t + 0.012 * f, 0.11);
-      }
+function createNoiseBuffer(ctx: BaseAudioContext): AudioBuffer {
+  const len = Math.floor(ctx.sampleRate * 0.5);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  let seed = 0x51a9d3f;
+  for (let i = 0; i < len; i++) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    data[i] = (seed / 0xffffffff) * 2 - 1;
+  }
+  return buf;
+}
+
+/** Offline adaptive techno mix for the intro film. Pure WebAudio, stereo, no external samples. */
+export async function renderIntroMix(seconds = 36): Promise<{ get(): AudioBuffer }> {
+  const sampleRate = 48000;
+  const offline = new OfflineAudioContext(2, Math.ceil(sampleRate * seconds), sampleRate);
+  const master = offline.createGain();
+  master.gain.setValueAtTime(0.75, 0);
+  master.connect(offline.destination);
+  const noise = createNoiseBuffer(offline);
+  let t = 0;
+  let step = 0;
+  while (t < seconds - 0.5) {
+    const barIndex = Math.floor(step / STEPS_PER_BAR);
+    const faces = Math.min(6, 1 + Math.floor(t / 6));
+    const telemetry: TechnoTelemetry = {
+      activeFaces: faces,
+      pressure: Math.min(0.85, t / seconds),
+      focus: FACE_ORDER[faces - 1] ?? "dawn",
+      intensity: Math.min(1, t / seconds),
+      chapter: faces,
+      lines: Math.floor(t * 0.5),
+      barIndex,
+    };
+    const bpm = computeTempoBpm(telemetry);
+    const layers = resolveLayers(telemetry);
+    const bar = TECHNO_PROGRESSION[barIndex % TECHNO_PROGRESSION.length]!;
+    const stepInBar = step % STEPS_PER_BAR;
+    const dur = 60 / bpm / 4;
+    if (KICK_STEPS.includes(stepInBar)) {
+      const osc = offline.createOscillator();
+      const g = offline.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(132, t);
+      osc.frequency.exponentialRampToValueAtTime(44, t + 0.09);
+      g.gain.setValueAtTime(0.55, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+      osc.connect(g);
+      g.connect(master);
+      osc.start(t);
+      osc.stop(t + 0.28);
     }
-    pad.triggerRelease(PROGRESSION[0]!, seconds - 0.4);
-  }, seconds, 2);
+    if (layers.hats && (CLOSED_HAT_PATTERN[stepInBar] ?? 0) > 0) {
+      const src = offline.createBufferSource();
+      src.buffer = noise;
+      const hp = offline.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.setValueAtTime(OPEN_HAT_STEPS.includes(stepInBar) ? 5600 : 8000, t);
+      const g = offline.createGain();
+      g.gain.setValueAtTime(0.14, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + (OPEN_HAT_STEPS.includes(stepInBar) ? 0.12 : 0.035));
+      src.connect(hp);
+      hp.connect(g);
+      g.connect(master);
+      src.start(t);
+      src.stop(t + 0.14);
+    }
+    if (layers.bass && (BASS_PATTERN[stepInBar] ?? 0) > 0) {
+      const osc = offline.createOscillator();
+      const lp = offline.createBiquadFilter();
+      const g = offline.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(midiToHz(bar.bassMidi + (stepInBar % 4 === 2 ? 12 : 0)), t);
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(580, t);
+      g.gain.setValueAtTime(0.22, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.85);
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(master);
+      osc.start(t);
+      osc.stop(t + dur);
+    }
+    t += dur;
+    step++;
+  }
+  const rendered = await offline.startRendering();
+  return { get: () => rendered };
 }
 
 export function audioBufferToWav(buffer: AudioBuffer): ArrayBuffer {

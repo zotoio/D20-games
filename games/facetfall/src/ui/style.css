@@ -100,33 +100,96 @@ body.finale-screen .gd-coach-layer { display: none !important; }
   grid-row: 4;
   justify-self: end;
   align-self: end;
+  position: relative;
   display: grid;
   grid-template-columns: repeat(4, 48px);
   grid-template-rows: repeat(3, 48px);
   gap: 5px;
-  background: rgba(8, 14, 22, 0.72);
-  border: 1px solid rgba(255,255,255,0.1);
+  background: rgba(8, 16, 26, 0.66);
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  border: 1px solid rgba(206, 236, 255, 0.18);
   padding: 8px;
 }
+
+.net-hint {
+  position: absolute;
+  left: 8px;
+  top: 6px;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: rgba(200, 232, 252, 0.72);
+  pointer-events: none;
+}
+.net-hint[hidden] { display: none; }
 
 .net .face {
   width: 48px;
   height: 48px;
-  border-radius: 6px;
+  border-radius: 7px;
   position: relative;
   overflow: hidden;
-  border: 0;
-  color: #10141c;
+  border: 1.5px solid rgba(206, 236, 255, 0.24);
+  background: rgba(8, 18, 28, 0.88);
+  color: #e8f3fb;
   font: inherit;
-  font-size: 10px;
+  font-size: 9px;
   padding: 0;
+  cursor: pointer;
+  transition: box-shadow 140ms ease, border-color 140ms ease;
 }
-.net .face.on { outline: 2px solid #fff; }
-.net .face-name { position: absolute; left: 2px; top: 2px; }
+.net .face-mini {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  transform: translateX(-50%);
+  width: 28px;
+  height: 32px;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.net .face.on {
+  outline: 2px solid rgba(255, 255, 255, 0.94);
+  box-shadow: 0 0 12px rgba(180, 234, 255, 0.42);
+}
+.net .face.warn {
+  box-shadow: 0 0 10px rgba(255, 148, 66, 0.72);
+  animation: face-pulse-warn 0.95s ease-in-out infinite;
+}
+.net .face.danger {
+  box-shadow: 0 0 14px rgba(255, 72, 56, 0.92);
+  animation: face-pulse-danger 0.46s ease-in-out infinite;
+}
+@keyframes face-pulse-warn {
+  0%, 100% { box-shadow: 0 0 4px rgba(255, 148, 66, 0.45); }
+  50% { box-shadow: 0 0 14px rgba(255, 148, 66, 0.95); }
+}
+@keyframes face-pulse-danger {
+  0%, 100% { box-shadow: 0 0 6px rgba(255, 68, 52, 0.55); border-color: #ff6e54; }
+  50% { box-shadow: 0 0 18px rgba(255, 68, 52, 1); border-color: #ffd0c4; }
+}
+.net .face-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 11px;
+  line-height: 11px;
+  text-align: center;
+  background: rgba(5, 11, 18, 0.78);
+  font-size: 7.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  pointer-events: none;
+  z-index: 2;
+}
 .net .bar {
   position: absolute;
-  left: 0; right: 0; bottom: 0;
-  background: rgba(255,255,255,0.55);
+  right: 0;
+  bottom: 0;
+  width: 3px;
+  background: rgba(255,255,255,0.68);
+  pointer-events: none;
 }
 
 .touch {
@@ -266,6 +329,34 @@ body.title-screen .gd-coach-layer { display: none !important; }
   background: transparent;
   border: 1.5px dashed rgba(255, 243, 184, 0.95);
 }
+.ghost-seam[hidden] { display: none !important; }
+.ghost-seam {
+  position: absolute;
+  left: 50%;
+  top: 72%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(10, 22, 34, 0.68);
+  border: 1px solid rgba(159, 231, 255, 0.42);
+}
+.ghost-seam-line {
+  width: 2px;
+  height: 22px;
+  background: rgba(184, 244, 255, 0.9);
+  box-shadow: 0 0 8px rgba(159, 231, 255, 0.8);
+}
+.ghost-seam-arrow {
+  font-size: 14px;
+  color: rgba(215, 248, 255, 0.92);
+}
+.ghost-seam.pushing .ghost-seam-line {
+  background: #fff0b8;
+  box-shadow: 0 0 12px rgba(255, 240, 184, 0.95);
+}
 
 :root {
   --gd-coach-bottom: max(16px, env(safe-area-inset-bottom));
@@ -320,7 +411,7 @@ body .gd-coach-card {
     grid-row: 2;
     grid-column: 1 / -1;
     max-width: calc(100vw - 28px);
-    margin-top: 0;
+    margin-top: 8px;
     padding: 6px 8px;
     font-size: 12px;
     line-height: 1.3;
@@ -419,6 +510,7 @@ body .gd-coach-card {
   .net .face[data-face="tide"] { grid-row: 4 !important; }
   .net .face[data-face="grove"] { grid-row: 5 !important; }
   .net .face[data-face="void"] { grid-row: 6 !important; }
+  .net-hint { display: none; }
   .touch { gap: 4px; }
   :root { --gd-coach-bottom: max(136px, calc(env(safe-area-inset-bottom) + 132px)) !important; }
   body .gd-coach-card {

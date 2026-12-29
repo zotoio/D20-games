@@ -2,8 +2,8 @@ import type { AdaptiveView, QualityBudget } from "@demos/quality";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { FACE_BY_ID, FACE_IDS, RULES, SHARD_BY_ID, type FaceId } from "../content/index.ts";
-import { edgeReady, ghostLanding, nearFullRows, occupies, type FacetfallSim } from "../world/index.ts";
+import { FACE_BY_ID, FACE_IDS, RULES, SHARD_BY_ID, type EdgeId, type FaceId } from "../content/index.ts";
+import { edgeReady, ghostLanding, linkOf, nearFullRows, occupies, type FacetfallSim } from "../world/index.ts";
 import { bevelBarGeometry, crystalCoreGeometry, crystalGeometry } from "./crystal.ts";
 import { causticTexture, cubeGlassMaterial, fakeGlassMaterial, paintCaustics, richGlass, shardGlassMaterial } from "./glass.ts";
 import { FacetfallPost } from "./post.ts";
@@ -69,6 +69,8 @@ export class FacetfallStage {
   private readonly wells: THREE.Mesh[] = [];
   private readonly wellGrids: THREE.Mesh[] = [];
   private readonly plates: THREE.Mesh[] = [];
+  private readonly faceBorders: THREE.Mesh[] = [];
+  private readonly dangerEdgeBars: THREE.Mesh[] = [];
   private readonly beams: THREE.Mesh[] = [];
   private readonly bursts: Burst[] = [];
   private readonly dummy = new THREE.Object3D();
@@ -114,6 +116,7 @@ export class FacetfallStage {
   private readonly ghostMap: THREE.CanvasTexture;
   private readonly gapMap: THREE.CanvasTexture;
   private readonly guideMap: THREE.CanvasTexture;
+  private readonly borderMap: THREE.CanvasTexture;
 
   constructor(budget: QualityBudget, renderer?: THREE.WebGLRenderer) {
     this.budget = budget;
@@ -250,6 +253,7 @@ export class FacetfallStage {
     this.ghostMap = ghostFrameTexture();
     this.gapMap = gapMarkerTexture();
     this.guideMap = columnGuideTexture();
+    this.borderMap = faceBorderTexture();
 
     this.ghosts = new THREE.InstancedMesh(
       new THREE.PlaneGeometry(1, 1),
@@ -407,6 +411,43 @@ export class FacetfallStage {
       gridPlane.renderOrder = 3;
       this.wellGrids.push(gridPlane);
       this.cube.add(gridPlane);
+
+      const border = new THREE.Mesh(
+        new THREE.PlaneGeometry(WELL_W + 0.085, WELL_H + 0.085),
+        new THREE.MeshBasicMaterial({
+          map: this.borderMap,
+          color: FACE_BY_ID[id].hex,
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          side: THREE.FrontSide,
+          depthWrite: false,
+        }),
+      );
+      border.position.copy(pose.pos).add(new THREE.Vector3(0, 0, 0.012).applyEuler(pose.rot));
+      border.rotation.copy(pose.rot);
+      border.renderOrder = 9;
+      this.faceBorders.push(border);
+      this.cube.add(border);
+    }
+
+    // 4 directional edge warning bars mounted on the focus face rim (left, right, top, bottom).
+    for (let e = 0; e < 4; e++) {
+      const horiz = e >= 2;
+      const bar = new THREE.Mesh(
+        new THREE.PlaneGeometry(horiz ? WELL_W + 0.09 : 0.058, horiz ? 0.058 : WELL_H + 0.09),
+        new THREE.MeshBasicMaterial({
+          color: "#ff5a3c",
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        }),
+      );
+      bar.renderOrder = 11;
+      bar.visible = false;
+      this.dangerEdgeBars.push(bar);
+      this.cube.add(bar);
     }
 
     for (const side of [-1, 1]) {
@@ -747,6 +788,25 @@ export class FacetfallStage {
       const gridMat = gridPlane.material as THREE.MeshBasicMaterial;
       gridMat.opacity = face.unlocked ? (isFocus ? 0.96 : back ? 0.14 : 0.44) : 0.12;
 
+      const border = this.faceBorders[faceIdx]!;
+      const borderMat = border.material as THREE.MeshBasicMaterial;
+      if (face.unlocked && !this.sculpture) {
+        const p = face.pressure;
+        const rate = p >= RULES.warnPressure ? 7.2 + p * 4.8 : p >= 0.45 ? 3.4 : 1.5;
+        const pulse = this.reducedMotion ? 0.65 : (Math.sin(sim.time * rate + faceIdx * 1.1) + 1) * 0.5;
+        const baseColor =
+          p >= RULES.warnPressure
+            ? "#ff5a3c"
+            : p >= 0.45
+              ? "#ffbf52"
+              : FACE_BY_ID[id].hex;
+        borderMat.color.set(baseColor);
+        const vis = isFocus ? 0.34 + pulse * 0.24 + p * 0.28 : back ? 0.08 + p * 0.18 : 0.32 + pulse * 0.32 + p * 0.34;
+        borderMat.opacity = Math.min(0.96, vis);
+      } else {
+        borderMat.opacity = 0;
+      }
+
       const plate = this.plates[faceIdx]!;
       (plate.material as THREE.MeshStandardMaterial).opacity = face.unlocked ? (isFocus ? 0.08 : back ? 0.02 : 0.05) : 0.015;
     }
@@ -809,6 +869,7 @@ export class FacetfallStage {
     this.syncNearFullRows(sim);
     this.syncClearFlash(sim, dt);
     this.syncEdgeGlow(sim);
+    this.syncDangerEdges(sim);
     this.drawArc(dt);
 
     this.vfxLife = Math.max(0, this.vfxLife - dt);
@@ -1101,6 +1162,55 @@ export class FacetfallStage {
     }
   }
 
+  private syncDangerEdges(sim: FacetfallSim): void {
+    const edges: readonly EdgeId[] = ["left", "right", "top", "bottom"];
+    const threatened = FACE_IDS.filter(
+      (id) => id !== sim.focus && sim.faces[id].unlocked && sim.faces[id].pressure >= RULES.warnPressure,
+    );
+    const edgePressure: Record<EdgeId, number> = { left: 0, right: 0, top: 0, bottom: 0 };
+    if (!this.sculpture && threatened.length > 0) {
+      for (const faceId of threatened) {
+        const p = sim.faces[faceId].pressure;
+        let matched = false;
+        for (const edge of edges) {
+          if (linkOf(sim.focus, edge).face === faceId) {
+            edgePressure[edge] = Math.max(edgePressure[edge], p);
+            matched = true;
+          }
+        }
+        // Opposite face: gently flash all 4 edges so player still notices the rear danger.
+        if (!matched) {
+          for (const edge of edges) edgePressure[edge] = Math.max(edgePressure[edge], p * 0.85);
+        }
+      }
+    }
+    const pose = FACE_POSE[sim.focus];
+    const offsets: readonly [number, number][] = [
+      [-(WELL_W / 2 + 0.052), 0],
+      [WELL_W / 2 + 0.052, 0],
+      [0, WELL_H / 2 + 0.052],
+      [0, -(WELL_H / 2 + 0.052)],
+    ];
+    for (let i = 0; i < edges.length; i++) {
+      const edge = edges[i]!;
+      const bar = this.dangerEdgeBars[i]!;
+      const p = edgePressure[edge];
+      if (p <= 0) {
+        bar.visible = false;
+        continue;
+      }
+      const [ox, oy] = offsets[i]!;
+      const local = new THREE.Vector3(ox, oy, 0.052).applyEuler(pose.rot);
+      bar.position.copy(pose.pos).add(local);
+      bar.quaternion.setFromEuler(pose.rot);
+      bar.visible = true;
+      const pulse = this.reducedMotion ? 0.78 : (Math.sin(sim.time * (7.5 + p * 5.0)) + 1) * 0.5;
+      const mat = bar.material as THREE.MeshBasicMaterial;
+      mat.color.set(p >= RULES.dangerPressure ? "#ff3b2f" : "#ff8844");
+      mat.opacity = 0.34 + pulse * 0.58;
+    }
+  }
+
   private drawArc(dt: number): void {
     if (!this.arc) return;
     this.arc.t += dt / 0.42;
@@ -1140,6 +1250,7 @@ export class FacetfallStage {
     this.ghostMap.dispose();
     this.gapMap.dispose();
     this.guideMap.dispose();
+    this.borderMap.dispose();
     this.scene.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (mesh.geometry) mesh.geometry.dispose();
@@ -1394,6 +1505,24 @@ function columnGuideTexture(): THREE.CanvasTexture {
   ctx.moveTo(w - 6, 0);
   ctx.lineTo(w - 6, h);
   ctx.stroke();
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function faceBorderTexture(): THREE.CanvasTexture {
+  const s = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = s;
+  canvas.height = s;
+  const ctx = canvas.getContext("2d")!;
+  ctx.clearRect(0, 0, s, s);
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+  ctx.lineWidth = 18;
+  ctx.strokeRect(10, 10, s - 20, s - 20);
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.96)";
+  ctx.lineWidth = 5;
+  ctx.strokeRect(10, 10, s - 20, s - 20);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;

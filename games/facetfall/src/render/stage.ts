@@ -7,6 +7,13 @@ import { edgeReady, ghostLanding, occupies, type FacetfallSim } from "../world/i
 import { bevelBarGeometry, crystalCoreGeometry, crystalGeometry } from "./crystal.ts";
 import { causticTexture, cubeGlassMaterial, fakeGlassMaterial, paintCaustics, richGlass, shardGlassMaterial } from "./glass.ts";
 import { FacetfallPost } from "./post.ts";
+import {
+  advanceShardTween,
+  CORE_INSTANCE_COUNT,
+  LOCKED_CORE_SLOTS,
+  type ShardTweenState,
+  unusedActiveCoreStart,
+} from "./shard-motion.ts";
 
 const FACE_POSE: Record<FaceId, { pos: THREE.Vector3; rot: THREE.Euler }> = {
   dawn: { pos: new THREE.Vector3(0, 0, 0.51), rot: new THREE.Euler(0, 0, 0) },
@@ -59,10 +66,7 @@ export class FacetfallStage {
   private vfxLife = 0;
   private unlockFlash = 0;
   private readonly spin = new THREE.Vector3();
-  private readonly shardVis = new Map<
-    FaceId,
-    { x: number; y: number; fromX: number; fromY: number; toX: number; toY: number; t: number; dur: number; piece: string }
-  >();
+  private readonly shardVis = new Map<FaceId, ShardTweenState>();
   private squash = 0;
   private squashAge = 1;
   private arc: { from: FaceId; to: FaceId; t: number } | null = null;
@@ -213,7 +217,7 @@ export class FacetfallStage {
         transparent: true,
         opacity: 0.88,
       }),
-      6 * RULES.cols * RULES.rows + 48,
+      CORE_INSTANCE_COUNT,
     );
     this.cores.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.dummy.scale.setScalar(0.0001);
@@ -629,11 +633,12 @@ export class FacetfallStage {
         this.shards.setColorAt(g, this.color);
         this.dummy.scale.multiplyScalar(0.62);
         this.dummy.updateMatrix();
-        this.cores.setMatrixAt(6 * RULES.cols * RULES.rows + g, this.dummy.matrix);
-        this.cores.setColorAt(6 * RULES.cols * RULES.rows + g, this.color);
+        this.cores.setMatrixAt(LOCKED_CORE_SLOTS + g, this.dummy.matrix);
+        this.cores.setColorAt(LOCKED_CORE_SLOTS + g, this.color);
         g++;
       }
     }
+    const liveActiveCount = g;
     for (; g < 48; g++) {
       this.dummy.scale.setScalar(0.0001);
       this.dummy.updateMatrix();
@@ -641,7 +646,7 @@ export class FacetfallStage {
     }
     this.shards.instanceMatrix.needsUpdate = true;
     if (this.shards.instanceColor) this.shards.instanceColor.needsUpdate = true;
-    for (let c = 6 * RULES.cols * RULES.rows + g; c < this.cores.count; c++) {
+    for (let c = unusedActiveCoreStart(liveActiveCount); c < this.cores.count; c++) {
       this.dummy.scale.setScalar(0.0001);
       this.dummy.updateMatrix();
       this.cores.setMatrixAt(c, this.dummy.matrix);
@@ -726,30 +731,8 @@ export class FacetfallStage {
   }
 
   private tweenShard(id: FaceId, x: number, y: number, dt: number, piece: string): { x: number; y: number } {
-    let vis = this.shardVis.get(id);
-    if (!vis || vis.piece !== piece) {
-      vis = { x, y, fromX: x, fromY: y, toX: x, toY: y, t: 1, dur: 0.07, piece };
-      this.shardVis.set(id, vis);
-    }
-    if (vis.toX !== x || vis.toY !== y) {
-      vis.fromX = vis.x;
-      vis.fromY = vis.y;
-      vis.toX = x;
-      vis.toY = y;
-      vis.t = 0;
-      const travel = Math.max(Math.abs(x - vis.fromX), Math.abs(y - vis.fromY), 1);
-      vis.dur = Math.min(0.28, 0.07 * travel);
-    }
-    if (this.reducedMotion || dt > 0.25) {
-      vis.x = x;
-      vis.y = y;
-      vis.t = 1;
-      return vis;
-    }
-    vis.t = Math.min(1, vis.t + dt / vis.dur);
-    const ease = 1 - (1 - vis.t) ** 3;
-    vis.x = vis.fromX + (vis.toX - vis.fromX) * ease;
-    vis.y = vis.fromY + (vis.toY - vis.fromY) * ease;
+    const vis = advanceShardTween(this.shardVis.get(id), x, y, dt, piece, this.reducedMotion);
+    this.shardVis.set(id, vis);
     return vis;
   }
 

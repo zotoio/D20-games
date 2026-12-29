@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import type { App } from "../app/app.ts";
 import { BIOME_IDS, type BiomeId } from "../content/biomes.ts";
 import { SETTING_IDS, defOf, type Settings } from "../content/settings/index.ts";
@@ -71,6 +72,184 @@ export function installHooks(app: App): void {
       app.draw = true;
       const gl = app.renderer.getContext();
       if (draw) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    },
+    /** Renders a material-ID pass over viewScene and returns exact glove/sleeve/weapon screen-area % plus 2D hand boxes. */
+    measureViewmodelCoverage() {
+      const g = game();
+      const stage = g.stage;
+      const renderer = app.renderer;
+      const scene = stage.viewScene;
+      const cam = stage.viewCamera;
+      const vw = Math.max(1, window.innerWidth);
+      const vh = Math.max(1, window.innerHeight);
+      const rw = Math.max(120, Math.round(vw >= vh ? 480 : 195));
+      const rh = Math.max(120, Math.round((rw * vh) / vw));
+
+      const idTarget = new THREE.WebGLRenderTarget(rw, rh, {
+        minFilter: THREE.NearestFilter,
+        magFilter: THREE.NearestFilter,
+        format: THREE.RGBAFormat,
+        type: THREE.UnsignedByteType,
+        depthBuffer: true,
+        stencilBuffer: false,
+      });
+
+      const idMats = {
+        gloveL: new THREE.MeshBasicMaterial({ color: 0x00ff00, toneMapped: false }),
+        gloveR: new THREE.MeshBasicMaterial({ color: 0x00ffff, toneMapped: false }),
+        sleeveL: new THREE.MeshBasicMaterial({ color: 0x0000ff, toneMapped: false }),
+        sleeveR: new THREE.MeshBasicMaterial({ color: 0xff00ff, toneMapped: false }),
+        weapon: new THREE.MeshBasicMaterial({ color: 0xff0000, toneMapped: false }),
+      };
+
+      const savedMats = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
+      const handSideOf = (obj: THREE.Object3D): "L" | "R" | null => {
+        let cur: THREE.Object3D | null = obj;
+        while (cur) {
+          if (cur.name === "Hand_L") return "L";
+          if (cur.name === "Hand_R") return "R";
+          cur = cur.parent;
+        }
+        return null;
+      };
+      const isGloveMat = (m: THREE.Material | THREE.Material[]): boolean => {
+        const list = Array.isArray(m) ? m : [m];
+        return list.some((x) => {
+          const n = x?.name ?? "";
+          return n.includes("GloveLeather") || n.includes("GloveCarbon") || n.includes("GloveStitch");
+        });
+      };
+
+      scene.updateMatrixWorld(true);
+      cam.updateMatrixWorld(true);
+      scene.traverse((obj) => {
+        if (!(obj instanceof THREE.Mesh) || !obj.visible) return;
+        const side = handSideOf(obj);
+        savedMats.set(obj, obj.material);
+        if (side === "L") obj.material = isGloveMat(obj.material) ? idMats.gloveL : idMats.sleeveL;
+        else if (side === "R") obj.material = isGloveMat(obj.material) ? idMats.gloveR : idMats.sleeveR;
+        else obj.material = idMats.weapon;
+      });
+
+      const prevTarget = renderer.getRenderTarget();
+      const prevAutoClear = renderer.autoClear;
+      const prevTone = renderer.toneMapping;
+      const prevOutput = renderer.outputColorSpace;
+      const prevClear = renderer.getClearColor(new THREE.Color());
+      const prevAlpha = renderer.getClearAlpha();
+
+      renderer.toneMapping = THREE.NoToneMapping;
+      renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+      renderer.setClearColor(0x000000, 1);
+      renderer.autoClear = true;
+      renderer.setRenderTarget(idTarget);
+      renderer.clear();
+      renderer.render(scene, cam);
+
+      const pixels = new Uint8Array(rw * rh * 4);
+      renderer.readRenderTargetPixels(idTarget, 0, 0, rw, rh, pixels);
+
+      // Restore renderer & scene state identically
+      renderer.setRenderTarget(prevTarget);
+      renderer.toneMapping = prevTone;
+      renderer.outputColorSpace = prevOutput;
+      renderer.setClearColor(prevClear, prevAlpha);
+      renderer.autoClear = prevAutoClear;
+      for (const [mesh, mat] of savedMats) mesh.material = mat;
+      for (const m of Object.values(idMats)) m.dispose();
+      idTarget.dispose();
+
+      let gL = 0, gR = 0, sL = 0, sR = 0, wp = 0;
+      const boxes = {
+        L: { minX: rw, minY: rh, maxX: -1, maxY: -1, pixels: 0 },
+        R: { minX: rw, minY: rh, maxX: -1, maxY: -1, pixels: 0 },
+      };
+      for (let py = 0; py < rh; py++) {
+        const sy = rh - 1 - py; // flip WebGL bottom-up row to CSS top-down
+        for (let px = 0; px < rw; px++) {
+          const i = (py * rw + px) * 4;
+          const r = pixels[i], gr = pixels[i + 1], b = pixels[i + 2];
+          if (r === 0 && gr === 0 && b === 0) continue;
+          if (r > 180 && b < 100) {
+            wp++;
+          } else if (gr > 180 && b < 100) {
+            gL++;
+            const bx = boxes.L;
+            bx.pixels++;
+            if (px < bx.minX) bx.minX = px;
+            if (px > bx.maxX) bx.maxX = px;
+            if (sy < bx.minY) bx.minY = sy;
+            if (sy > bx.maxY) bx.maxY = sy;
+          } else if (gr > 180 && b > 180) {
+            gR++;
+            const bx = boxes.R;
+            bx.pixels++;
+            if (px < bx.minX) bx.minX = px;
+            if (px > bx.maxX) bx.maxX = px;
+            if (sy < bx.minY) bx.minY = sy;
+            if (sy > bx.maxY) bx.maxY = sy;
+          } else if (b > 180 && r < 100 && gr < 100) {
+            sL++;
+          } else if (b > 180 && r > 180) {
+            sR++;
+          }
+        }
+      }
+
+      const total = rw * rh;
+      const pct = (n: number) => Number(((n * 100) / total).toFixed(2));
+      const normBox = (bx: typeof boxes.L) =>
+        bx.pixels > 0
+          ? {
+              x: Number(((bx.minX / rw) * vw).toFixed(1)),
+              y: Number(((bx.minY / rh) * vh).toFixed(1)),
+              w: Number((((bx.maxX - bx.minX + 1) / rw) * vw).toFixed(1)),
+              h: Number((((bx.maxY - bx.minY + 1) / rh) * vh).toFixed(1)),
+              visible: true,
+            }
+          : { x: 0, y: 0, w: 0, h: 0, visible: false };
+
+      return {
+        resolution: `${vw}x${vh}`,
+        sampleSize: `${rw}x${rh}`,
+        weaponFov: Number(cam.fov.toFixed(1)),
+        glovePct: pct(gL + gR),
+        gloveLeftPct: pct(gL),
+        gloveRightPct: pct(gR),
+        sleevePct: pct(sL + sR),
+        sleeveLeftPct: pct(sL),
+        sleeveRightPct: pct(sR),
+        weaponPct: pct(wp),
+        boxL: normBox(boxes.L),
+        boxR: normBox(boxes.R),
+      };
+    },
+    /** Draws/hides 2D screen-space debug bounding boxes per hand + live coverage % badge. */
+    debugHands(on: boolean, label = "") {
+      document.getElementById("qa-hand-debug")?.remove();
+      if (!on) return null;
+      const cov = hooks.measureViewmodelCoverage();
+      const overlay = document.createElement("div");
+      overlay.id = "qa-hand-debug";
+      overlay.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:99999;font-family:monospace;";
+      const addBox = (b: typeof cov.boxL, color: string, title: string) => {
+        if (!b.visible) return;
+        const el = document.createElement("div");
+        el.style.cssText = `position:fixed;left:${b.x}px;top:${b.y}px;width:${Math.max(4, b.w)}px;height:${Math.max(4, b.h)}px;border:2px solid ${color};box-sizing:border-box;`;
+        const tag = document.createElement("div");
+        tag.textContent = title;
+        tag.style.cssText = `position:absolute;left:0;top:-20px;background:${color};color:#000;font-size:11px;font-weight:700;padding:1px 5px;white-space:nowrap;`;
+        el.appendChild(tag);
+        overlay.appendChild(el);
+      };
+      addBox(cov.boxL, "#22ff66", `Hand_L glove ${cov.gloveLeftPct}%`);
+      addBox(cov.boxR, "#22e6ff", `Hand_R glove ${cov.gloveRightPct}%`);
+      const hud = document.createElement("div");
+      hud.textContent = `${label ? label + " | " : ""}${cov.resolution} fov=${cov.weaponFov}° | glove=${cov.glovePct}% (L ${cov.gloveLeftPct}% / R ${cov.gloveRightPct}%) | sleeve=${cov.sleevePct}% | wpn=${cov.weaponPct}%`;
+      hud.style.cssText = "position:fixed;left:12px;top:12px;background:rgba(0,0,0,0.82);color:#fff;font-size:12px;font-weight:600;padding:6px 10px;border:1px solid rgba(255,255,255,0.28);border-radius:4px;";
+      overlay.appendChild(hud);
+      document.body.appendChild(overlay);
+      return cov;
     },
     /** The open relay breach, if there is one. */
     hack: () => (app.screens.view instanceof HackPanel ? app.screens.view : null),

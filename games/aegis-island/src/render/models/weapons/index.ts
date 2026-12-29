@@ -32,8 +32,8 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.22, 0, 0],
     displaySize: [0.036, 0.019],
     displayAccent: "#5df2e0",
-    leftGrip: [-0.030, -0.020, -0.172],
-    rightGrip: [0.028, -0.084, 0.056],
+    leftGrip: [-0.058, -0.022, -0.128],
+    rightGrip: [0.018, -0.052, 0.068],
   },
   scatter: {
     magKey: "Scatter_Mag",
@@ -42,8 +42,8 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.24, 0, 0],
     displaySize: [0.034, 0.018],
     displayAccent: "#f0c35a",
-    leftGrip: [-0.030, -0.018, -0.292],
-    rightGrip: [0.030, -0.086, 0.056],
+    leftGrip: [-0.064, -0.018, -0.172],
+    rightGrip: [0.020, -0.054, 0.066],
   },
   rail: {
     magKey: "Rail_Mag",
@@ -52,8 +52,8 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.18, 0, 0],
     displaySize: [0.035, 0.018],
     displayAccent: "#64f8ff",
-    leftGrip: [-0.032, -0.024, -0.205],
-    rightGrip: [0.030, -0.088, 0.072],
+    leftGrip: [-0.066, -0.016, -0.126],
+    rightGrip: [0.018, -0.044, 0.082],
   },
   arc: {
     magKey: "Arc_Mag",
@@ -62,8 +62,8 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.22, 0, 0],
     displaySize: [0.034, 0.018],
     displayAccent: "#f0c35a",
-    leftGrip: [-0.028, -0.070, -0.312],
-    rightGrip: [0.030, -0.084, 0.058],
+    leftGrip: [-0.082, -0.032, -0.148],
+    rightGrip: [0.018, -0.044, 0.072],
   },
 };
 
@@ -179,10 +179,10 @@ function tuneMaterial(m: THREE.Material): void {
     m.normalScale.set(0.45, 0.45);
     m.envMapIntensity = 0.50;
   } else if (n.includes("GloveStitch")) {
-    m.color.setHex(0xa8987e);
+    m.color.setHex(0x4b4a3f);
     m.metalness = 0.0;
-    m.roughness = 0.88;
-    m.envMapIntensity = 0.28;
+    m.roughness = 0.90;
+    m.envMapIntensity = 0.22;
   } else if (n.includes("GloveChrome")) {
     m.color.setHex(0xadb8c2);
     m.metalness = 0.90;

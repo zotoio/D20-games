@@ -2,36 +2,260 @@
   "stage": "before",
   "resolution": "1920x1080",
   "mobile": "390x844",
-  "timestamp": "2026-12-29T07:40:15.860Z",
+  "timestamp": "2026-12-29T08:08:41.711Z",
   "gpu": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
+  "coverage": {
+    "desktop": {
+      "rifle": {
+        "resolution": "1920x1080",
+        "sampleSize": "480x270",
+        "weaponFov": 52,
+        "glovePct": 1.5,
+        "gloveLeftPct": 1.5,
+        "gloveRightPct": 0,
+        "sleevePct": 0.66,
+        "sleeveLeftPct": 0.66,
+        "sleeveRightPct": 0,
+        "weaponPct": 13.65,
+        "boxL": {
+          "x": 1092,
+          "y": 680,
+          "w": 172,
+          "h": 400,
+          "visible": true
+        },
+        "boxR": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "visible": false
+        }
+      },
+      "scatter": {
+        "resolution": "1920x1080",
+        "sampleSize": "480x270",
+        "weaponFov": 52,
+        "glovePct": 0.98,
+        "gloveLeftPct": 0.98,
+        "gloveRightPct": 0,
+        "sleevePct": 1.13,
+        "sleeveLeftPct": 1.13,
+        "sleeveRightPct": 0,
+        "weaponPct": 14.32,
+        "boxL": {
+          "x": 1048,
+          "y": 680,
+          "w": 172,
+          "h": 400,
+          "visible": true
+        },
+        "boxR": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "visible": false
+        }
+      },
+      "rail": {
+        "resolution": "1920x1080",
+        "sampleSize": "480x270",
+        "weaponFov": 52,
+        "glovePct": 1.39,
+        "gloveLeftPct": 1.39,
+        "gloveRightPct": 0,
+        "sleevePct": 0.47,
+        "sleeveLeftPct": 0.47,
+        "sleeveRightPct": 0,
+        "weaponPct": 18.65,
+        "boxL": {
+          "x": 1116,
+          "y": 716,
+          "w": 144,
+          "h": 364,
+          "visible": true
+        },
+        "boxR": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "visible": false
+        }
+      },
+      "arc": {
+        "resolution": "1920x1080",
+        "sampleSize": "480x270",
+        "weaponFov": 52,
+        "glovePct": 0.48,
+        "gloveLeftPct": 0.48,
+        "gloveRightPct": 0,
+        "sleevePct": 0.31,
+        "sleeveLeftPct": 0.31,
+        "sleeveRightPct": 0,
+        "weaponPct": 15.55,
+        "boxL": {
+          "x": 1080,
+          "y": 776,
+          "w": 148,
+          "h": 304,
+          "visible": true
+        },
+        "boxR": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "visible": false
+        }
+      }
+    },
+    "mobile": {
+      "rifle": {
+        "resolution": "390x844",
+        "sampleSize": "195x422",
+        "weaponFov": 75.3,
+        "glovePct": 3.42,
+        "gloveLeftPct": 3.42,
+        "gloveRightPct": 0,
+        "sleevePct": 7.01,
+        "sleeveLeftPct": 7.01,
+        "sleeveRightPct": 0,
+        "weaponPct": 13.97,
+        "boxL": {
+          "x": 188,
+          "y": 466,
+          "w": 202,
+          "h": 348,
+          "visible": true
+        },
+        "boxR": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "visible": false
+        }
+      },
+      "scatter": {
+        "resolution": "390x844",
+        "sampleSize": "195x422",
+        "weaponFov": 75.3,
+        "glovePct": 2.82,
+        "gloveLeftPct": 2.82,
+        "gloveRightPct": 0,
+        "sleevePct": 7.19,
+        "sleeveLeftPct": 7.19,
+        "sleeveRightPct": 0,
+        "weaponPct": 12.01,
+        "boxL": {
+          "x": 188,
+          "y": 470,
+          "w": 202,
+          "h": 362,
+          "visible": true
+        },
+        "boxR": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "visible": false
+        }
+      },
+      "rail": {
+        "resolution": "390x844",
+        "sampleSize": "195x422",
+        "weaponFov": 75.3,
+        "glovePct": 2.51,
+        "gloveLeftPct": 2.51,
+        "gloveRightPct": 0,
+        "sleevePct": 6.14,
+        "sleeveLeftPct": 6.14,
+        "sleeveRightPct": 0,
+        "weaponPct": 14.68,
+        "boxL": {
+          "x": 198,
+          "y": 484,
+          "w": 192,
+          "h": 328,
+          "visible": true
+        },
+        "boxR": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "visible": false
+        }
+      },
+      "arc": {
+        "resolution": "390x844",
+        "sampleSize": "195x422",
+        "weaponFov": 75.3,
+        "glovePct": 1,
+        "gloveLeftPct": 1,
+        "gloveRightPct": 0,
+        "sleevePct": 5.23,
+        "sleeveLeftPct": 5.23,
+        "sleeveRightPct": 0,
+        "weaponPct": 15.18,
+        "boxL": {
+          "x": 192,
+          "y": 582,
+          "w": 198,
+          "h": 246,
+          "visible": true
+        },
+        "boxR": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "visible": false
+        }
+      }
+    }
+  },
+  "assertions": [
+    "FAIL desktop rifle: glovePct 1.5% < 6%",
+    "FAIL mobile rifle: glovePct 3.42% < 6%",
+    "FAIL desktop scatter: glovePct 0.98% < 6%",
+    "FAIL mobile scatter: glovePct 2.82% < 6%",
+    "FAIL desktop rail: glovePct 1.39% < 6%",
+    "FAIL mobile rail: glovePct 2.51% < 6%",
+    "FAIL desktop arc: glovePct 0.48% < 6%",
+    "FAIL mobile arc: glovePct 1% < 6%"
+  ],
   "perf": {
     "ultra": {
       "frames": 45,
-      "msPerFrame": 16.84,
-      "fps": 59.4,
-      "calls": 1520,
-      "triangles": 27487352
+      "msPerFrame": 13.69,
+      "fps": 73,
+      "calls": 1542,
+      "triangles": 27513880
     },
     "high": {
       "frames": 45,
-      "msPerFrame": 10.02,
-      "fps": 99.8,
-      "calls": 1516,
-      "triangles": 27487048
+      "msPerFrame": 10.34,
+      "fps": 96.8,
+      "calls": 1542,
+      "triangles": 27513880
     },
     "medium": {
       "frames": 45,
-      "msPerFrame": 9.99,
-      "fps": 100.1,
-      "calls": 1520,
-      "triangles": 27487352
+      "msPerFrame": 9.88,
+      "fps": 101.2,
+      "calls": 1542,
+      "triangles": 27513880
     },
     "low": {
       "frames": 45,
-      "msPerFrame": 9.59,
-      "fps": 104.3,
-      "calls": 1521,
-      "triangles": 27489960
+      "msPerFrame": 9.43,
+      "fps": 106.1,
+      "calls": 1542,
+      "triangles": 27513880
     }
   },
   "errors": []

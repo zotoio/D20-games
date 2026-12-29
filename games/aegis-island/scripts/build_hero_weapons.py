@@ -388,9 +388,13 @@ def _box_uv(mesh: bpy.types.Mesh, scale: float = 2.0) -> None:
         for li in poly.loop_indices:
             v = mesh.vertices[mesh.loops[li].vertex_index].co
             if ax >= ay and ax >= az:
-                uv.data[li].uv = (v.y * scale + 0.5, v.z * scale + 0.5)
+                # Mirror U on -X face so camera-facing left flank stencils read left-to-right.
+                u = (v.y if n.x >= 0 else -v.y) * scale + 0.5
+                uv.data[li].uv = (u, v.z * scale + 0.5)
             elif ay >= ax and ay >= az:
-                uv.data[li].uv = (v.x * scale + 0.5, v.z * scale + 0.5)
+                # For add_extrude rotated +90 deg around Y, local +Y faces -X (camera-facing left flank), so flip U there.
+                u = (-v.x if n.y > 0 else v.x) * scale + 0.5
+                uv.data[li].uv = (u, v.z * scale + 0.5)
             else:
                 uv.data[li].uv = (v.x * scale + 0.5, v.y * scale + 0.5)
 
@@ -999,9 +1003,9 @@ def _hand_mats(tex: dict[str, dict[str, Path]]):
         "carbon": make_mat("Mat_GloveCarbon", tex["carbon"], metallic=0.28, roughness=0.26, coat=0.45, normal_str=0.82, uv_scale=5.0),
         # Matte gun-slate dorsal armor plate (NO glossy round specular blob!)
         "armor": make_mat("Mat_GloveArmor", tex["titanium"], base_color=(0.17, 0.21, 0.23, 1.0), metallic=0.28, roughness=0.58, normal_str=0.45, uv_scale=2.2),
-        "stitch": make_mat("Mat_GloveStitch", None, base_color=(0.64, 0.58, 0.48, 1.0), metallic=0.0, roughness=0.88),
+        "stitch": make_mat("Mat_GloveStitch", None, base_color=(0.30, 0.28, 0.24, 1.0), metallic=0.0, roughness=0.90),
         "chrome": make_mat("Mat_GloveChrome", tex["titanium"], metallic=0.90, roughness=0.24, normal_str=0.22, uv_scale=2.5),
-        "led": make_mat("Mat_GloveLED", None, base_color=(0.20, 0.96, 0.90, 1.0), emission=(0.20, 0.96, 0.90, 1.0), emission_strength=2.2),
+        "led": make_mat("Mat_GloveLED", None, base_color=(0.08, 0.48, 0.46, 1.0), emission=(0.10, 0.92, 0.88, 1.0), emission_strength=0.42),
     }
 
 
@@ -1102,15 +1106,15 @@ def _add_folded_sleeve(
     obj.data.materials.append(mat)
     col.objects.link(obj)
 
-    # Raised stitched outer seam welt dashes running along forearm side
+    # Subtle dark stitched outer seam welt running along forearm side (no bright highway dashes!)
     out = [obj]
-    for si in range(9):
-        t = 0.08 + si * 0.055
-        if t > 0.92:
+    for si in range(7):
+        t = 0.10 + si * 0.08
+        if t > 0.88:
             break
         rx = (rx0 * (1.0 - t) + rx1 * t) * (1.0 + 0.09 * math.sin(math.pi * min(1.0, t * 1.15)))
-        sp = p0 + d * (t * length) + right * (rx + 0.0012) + up * 0.004
-        out.append(add_capsule_seg(col, f"{name}_Seam_{si}", tuple(sp), tuple(sp + d * 0.012), 0.0013, 0.0013, seam_mat, segs=6, rings=1))
+        sp = p0 + d * (t * length) + right * (rx + 0.0006) + up * 0.003
+        out.append(add_capsule_seg(col, f"{name}_Seam_{si}", tuple(sp), tuple(sp + d * 0.010), 0.0008, 0.0008, seam_mat, segs=6, rings=1))
     return out
 
 
@@ -1253,93 +1257,91 @@ def _build_sculpted_hand(
     inward = -side
 
     if side < 0:
-        # ---- LEFT SUPPORT HAND: tight anatomical side-hugging C-clamp on the left face of the foregrip ----
+        # ---- LEFT SUPPORT HAND: bold C-clamp hugging the left side of the handguard ----
         # Back of hand faces outward-left-up so carbon knuckles, 3-phalanx fingers & stitching face the camera!
-        parts.append(add_box(col, f"{name}_Palm", 0.024, 0.068, 0.082, (-0.004, -0.004, 0.0), m["leather"], bevel=0.009, segs=3, uv_scale=4.0))
-        parts.append(add_box(col, f"{name}_PalmPad", 0.012, 0.056, 0.064, (0.008, -0.004, -0.004), m["leather"], bevel=0.005, segs=2, uv_scale=4.0))
+        parts.append(add_box(col, f"{name}_Palm", 0.026, 0.072, 0.088, (-0.008, -0.002, 0.0), m["leather"], bevel=0.011, segs=3, uv_scale=4.0))
+        parts.append(add_box(col, f"{name}_PalmPad", 0.014, 0.058, 0.068, (0.006, -0.002, -0.004), m["leather"], bevel=0.006, segs=2, uv_scale=4.0))
         # Molded 4-knuckle 2x2 carbon armor shell along the outer-left dorsal face (directly visible to camera!)
-        parts.append(add_box(col, f"{name}_KnuckleShell", 0.013, 0.070, 0.032, (-0.017, 0.002, -0.020), m["carbon"], bevel=0.0048, segs=3, uv_scale=5.2))
+        parts.append(add_box(col, f"{name}_KnuckleShell", 0.014, 0.074, 0.036, (-0.021, 0.004, -0.020), m["carbon"], bevel=0.0052, segs=3, uv_scale=5.2))
         for i in range(4):
-            ky = -0.022 + i * 0.0155
-            parts.append(add_box(col, f"{name}_KCap_{i}", 0.009, 0.014, 0.018, (-0.022, ky, -0.022), m["carbon"], bevel=0.0036, segs=2, uv_scale=5.5))
-        # Bold raised warm-tan 3D saddle stitching rows facing directly toward the camera!
-        parts.extend(_add_stitch_row(col, f"{name}_StDorsalA", Vector((-0.017, -0.028, 0.004)), Vector((-0.017, 0.028, 0.004)), Vector((-1, 0, 0)), m["stitch"], count=6))
-        parts.extend(_add_stitch_row(col, f"{name}_StDorsalB", Vector((-0.016, -0.026, 0.022)), Vector((-0.016, 0.026, 0.022)), Vector((-1, 0, 0)), m["stitch"], count=6))
+            ky = -0.024 + i * 0.0165
+            parts.append(add_box(col, f"{name}_KCap_{i}", 0.010, 0.015, 0.019, (-0.026, ky, -0.022), m["carbon"], bevel=0.0038, segs=2, uv_scale=5.5))
+        parts.extend(_add_stitch_row(col, f"{name}_StDorsalA", Vector((-0.021, -0.030, 0.006)), Vector((-0.021, 0.030, 0.006)), Vector((-1, 0, 0)), m["stitch"], count=6))
+        parts.extend(_add_stitch_row(col, f"{name}_StDorsalB", Vector((-0.020, -0.028, 0.024)), Vector((-0.020, 0.028, 0.024)), Vector((-1, 0, 0)), m["stitch"], count=6))
 
-        # 4 articulated 3-phalanx fingers curling cleanly UP & INWARD around the foregrip/handguard (NEVER floating!)
-        finger_lens = [(0.029, 0.022, 0.018), (0.033, 0.024, 0.019), (0.030, 0.022, 0.017), (0.025, 0.018, 0.015)]
-        finger_rads = [(0.0096, 0.0086, 0.0074), (0.0102, 0.0090, 0.0076), (0.0095, 0.0084, 0.0072), (0.0084, 0.0074, 0.0064)]
+        # 4 articulated 3-phalanx fingers curling cleanly UP & OVER the handguard bevel
+        finger_lens = [(0.031, 0.023, 0.019), (0.035, 0.026, 0.020), (0.032, 0.023, 0.018), (0.026, 0.019, 0.016)]
+        finger_rads = [(0.0104, 0.0092, 0.0078), (0.0110, 0.0096, 0.0080), (0.0102, 0.0090, 0.0076), (0.0090, 0.0078, 0.0068)]
         for i in range(4):
-            fz = -0.030 + i * grip_spread
+            fz = -0.032 + i * grip_spread
             l1, l2, l3 = finger_lens[i]
             r1, r2, r3 = finger_rads[i]
-            k0 = Vector((-0.012, 0.026 - i * 0.002, fz))
-            # Phalanx 1 arches gently UP-INWARD hugging the handguard side bevel
-            d1 = Vector((0.36, 0.90, -0.14)).normalized()
+            k0 = Vector((-0.014, 0.026 - i * 0.002, fz))
+            d1 = Vector((0.30, 0.94, -0.10)).normalized()
             k1 = k0 + d1 * l1
             parts.append(add_capsule_seg(col, f"{name}_F{i}A", k0, k1, r1, r1 * 0.92, m["leather"], segs=12, rings=3))
-            parts.append(add_box(col, f"{name}_FG{i}", 0.0085, 0.014, 0.013, k0 + d1 * (l1 * 0.48) + Vector((-0.007, 0, 0)), m["carbon"], bevel=0.0028, segs=2))
-            # Phalanx 2 curves tightly over the upper-left rail shoulder
-            d2 = Vector((0.80, 0.56, -0.08)).normalized()
+            parts.append(add_box(col, f"{name}_FG{i}", 0.009, 0.015, 0.014, k0 + d1 * (l1 * 0.48) + Vector((-0.008, 0, 0)), m["carbon"], bevel=0.0030, segs=2))
+            d2 = Vector((0.76, 0.62, -0.06)).normalized()
             k2 = k1 + d2 * l2
             parts.append(add_capsule_seg(col, f"{name}_F{i}B", k1, k2, r2, r2 * 0.90, m["leather"], segs=12, rings=3))
-            parts.append(add_box(col, f"{name}_FM{i}", 0.0068, 0.011, 0.010, k1 + d2 * (l2 * 0.46) + Vector((-0.005, 0.003, 0)), m["armor"], bevel=0.0020, segs=2))
-            # Phalanx 3 tucks cleanly down onto the opposite rail side
-            d3 = Vector((0.96, -0.14, 0.04)).normalized()
+            parts.append(add_box(col, f"{name}_FM{i}", 0.0072, 0.012, 0.011, k1 + d2 * (l2 * 0.46) + Vector((-0.0055, 0.003, 0)), m["armor"], bevel=0.0022, segs=2))
+            d3 = Vector((0.95, -0.10, 0.04)).normalized()
             k3 = k2 + d3 * l3
             parts.append(add_capsule_seg(col, f"{name}_F{i}C", k2, k3, r3, r3 * 0.78, m["leather"], segs=12, rings=3))
 
-        # Sculpted 2-phalanx thumb tucked snugly FORWARD along the lower-left foregrip rail (zero sticking out!)
-        t0 = Vector((0.006, 0.018, 0.012))
-        t1 = Vector((0.002, 0.028, -0.022))
-        t2 = Vector((0.012, 0.026, -0.052))
-        parts.append(add_capsule_seg(col, f"{name}_Thenar", (0.004, 0.002, 0.026), t0, 0.014, 0.012, m["leather"], segs=14, rings=4))
-        parts.append(add_capsule_seg(col, f"{name}_T1", t0, t1, 0.0115, 0.0102, m["leather"], segs=12, rings=3))
-        parts.append(add_box(col, f"{name}_TG", 0.0085, 0.012, 0.013, (t0 + t1) * 0.5 + Vector((-0.006, 0.003, 0)), m["carbon"], bevel=0.0026, segs=2))
-        parts.append(add_capsule_seg(col, f"{name}_T2", t1, t2, 0.0098, 0.0080, m["leather"], segs=12, rings=3))
+        # Sculpted 2-phalanx thumb tucked cleanly FORWARD along the left handguard lip
+        t0 = Vector((-0.002, 0.020, 0.014))
+        t1 = Vector((-0.006, 0.032, -0.022))
+        t2 = Vector((0.008, 0.030, -0.056))
+        parts.append(add_capsule_seg(col, f"{name}_Thenar", (-0.004, 0.002, 0.028), t0, 0.016, 0.013, m["leather"], segs=14, rings=4))
+        parts.append(add_capsule_seg(col, f"{name}_T1", t0, t1, 0.0125, 0.0110, m["leather"], segs=12, rings=3))
+        parts.append(add_box(col, f"{name}_TG", 0.009, 0.013, 0.014, (t0 + t1) * 0.5 + Vector((-0.0065, 0.003, 0)), m["carbon"], bevel=0.0028, segs=2))
+        parts.append(add_capsule_seg(col, f"{name}_T2", t1, t2, 0.0106, 0.0086, m["leather"], segs=12, rings=3))
     else:
-        # ---- RIGHT FIRING HAND: crisp pistol grip wrap with dorsal knuckles, stitching & extended trigger finger ----
-        parts.append(add_box(col, f"{name}_Palm", 0.070, 0.026, 0.084, (0, 0, 0), m["leather"], bevel=0.010, segs=3, uv_scale=4.0))
-        parts.append(add_box(col, f"{name}_DorsalArch", 0.062, 0.012, 0.068, (0.004, -0.011, 0.004), m["leather"], bevel=0.0055, segs=2, uv_scale=4.0))
-        parts.append(add_box(col, f"{name}_PalmPad", 0.056, 0.013, 0.060, (-0.003, 0.013, -0.005), m["leather"], bevel=0.0055, segs=2, uv_scale=4.0))
-        parts.append(add_capsule_seg(col, f"{name}_Thenar", (0.016, 0.004, 0.026), (0.035, 0.012, -0.010), 0.016, 0.013, m["leather"], segs=14, rings=4))
-        parts.append(add_box(col, f"{name}_KnuckleShell", 0.072, 0.013, 0.032, (-0.002, -0.015, -0.020), m["carbon"], bevel=0.0050, segs=3, uv_scale=5.2))
+        # ---- RIGHT FIRING HAND: snug pistol-grip wrap (palm & 4 fingers hug right/front, thumb drops cleanly along left backstrap) ----
+        parts.append(add_box(col, f"{name}_Palm", 0.028, 0.068, 0.078, (0.022, -0.004, 0.014), m["leather"], bevel=0.011, segs=3, uv_scale=4.0))
+        parts.append(add_box(col, f"{name}_BackWeb", 0.044, 0.026, 0.036, (0.004, 0.016, 0.038), m["leather"], bevel=0.009, segs=3, uv_scale=4.0))
+        parts.append(add_box(col, f"{name}_KnuckleShell", 0.013, 0.068, 0.032, (0.035, -0.002, -0.006), m["carbon"], bevel=0.0048, segs=3, uv_scale=5.2))
         for i in range(4):
-            kx = -0.025 + i * 0.017
-            parts.append(add_box(col, f"{name}_KCap_{i}", 0.013, 0.009, 0.018, (kx, -0.020, -0.022), m["carbon"], bevel=0.0038, segs=2, uv_scale=5.5))
-        parts.extend(_add_stitch_row(col, f"{name}_StDorsalA", Vector((-0.028, -0.017, 0.004)), Vector((0.028, -0.017, 0.004)), Vector((0, -1, 0)), m["stitch"], count=6))
-        parts.extend(_add_stitch_row(col, f"{name}_StDorsalB", Vector((-0.028, -0.015, 0.022)), Vector((0.028, -0.015, 0.022)), Vector((0, -1, 0)), m["stitch"], count=6))
+            ky = -0.022 + i * 0.015
+            parts.append(add_box(col, f"{name}_KCap_{i}", 0.009, 0.014, 0.018, (0.039, ky, -0.008), m["carbon"], bevel=0.0036, segs=2, uv_scale=5.5))
+        parts.extend(_add_stitch_row(col, f"{name}_StDorsalA", Vector((0.036, -0.026, 0.016)), Vector((0.036, 0.024, 0.016)), Vector((1, 0, 0)), m["stitch"], count=5))
 
-        base_lens = [(0.033, 0.023, 0.019), (0.037, 0.025, 0.020), (0.034, 0.023, 0.019), (0.027, 0.019, 0.016)]
-        finger_lens = [(a * 0.80, b * 0.80, c * 0.80) for a, b, c in base_lens]
-        finger_rads = [(0.0100, 0.0088, 0.0076), (0.0105, 0.0092, 0.0078), (0.0098, 0.0085, 0.0072), (0.0086, 0.0075, 0.0064)]
+        # 4 sculpted fingers wrap tightly around the RIGHT & FRONT strap of the pistol grip (never piercing left!)
+        finger_lens = [(0.026, 0.021, 0.015), (0.027, 0.021, 0.015), (0.025, 0.019, 0.014), (0.022, 0.016, 0.012)]
+        finger_rads = [(0.0096, 0.0086, 0.0072), (0.0100, 0.0088, 0.0074), (0.0094, 0.0082, 0.0068), (0.0084, 0.0072, 0.0060)]
         for i in range(4):
-            fz = -0.029 + i * grip_spread
+            fy = 0.010 - i * 0.019
             is_index = (i == 0 and trigger_flat)
-            c1 = 0.12 if is_index else curl * 0.62
-            c2 = 0.30 if is_index else curl * 1.15
-            c3 = 0.56 if is_index else curl * 1.65
             l1, l2, l3 = finger_lens[i]
             r1, r2, r3 = finger_rads[i]
-            k0 = Vector((inward * 0.025, -0.003, fz))
-            d1 = Vector((inward * math.cos(c1), math.sin(c1), -0.34 if is_index else -0.10)).normalized()
+            k0 = Vector((0.028, fy, -0.012))
+            if is_index:
+                # Index finger rests cleanly straight forward along the right trigger guard
+                d1 = Vector((-0.06, 0.14, -0.99)).normalized()
+                d2 = Vector((-0.24, 0.04, -0.97)).normalized()
+                d3 = Vector((-0.44, -0.05, -0.89)).normalized()
+            else:
+                # Lower 3 fingers hug tightly forward-inward across the front strap of the pistol grip
+                d1 = Vector((-0.18, -0.04, -0.98)).normalized()
+                d2 = Vector((-0.68, -0.06, -0.73)).normalized()
+                d3 = Vector((-0.82, -0.02, 0.57)).normalized()
             k1 = k0 + d1 * l1
-            parts.append(add_capsule_seg(col, f"{name}_F{i}A", k0, k1, r1, r1 * 0.92, m["leather"], segs=12, rings=3))
-            parts.append(add_box(col, f"{name}_FG{i}", 0.015, 0.009, 0.014, k0 + d1 * (l1 * 0.44) + Vector((0, -0.0075, 0)), m["carbon"], bevel=0.0032, segs=2))
-            d2 = Vector((inward * math.cos(c2), math.sin(c2), -0.36 if is_index else -0.04)).normalized()
             k2 = k1 + d2 * l2
-            parts.append(add_capsule_seg(col, f"{name}_F{i}B", k1, k2, r2, r2 * 0.90, m["leather"], segs=12, rings=3))
-            parts.append(add_box(col, f"{name}_FM{i}", 0.012, 0.007, 0.011, k1 + d2 * (l2 * 0.45) + Vector((0, -0.006, 0)), m["armor"], bevel=0.0022, segs=2))
-            d3 = Vector((inward * math.cos(c3), math.sin(c3), -0.22 if is_index else 0.05)).normalized()
             k3 = k2 + d3 * l3
+            parts.append(add_capsule_seg(col, f"{name}_F{i}A", k0, k1, r1, r1 * 0.92, m["leather"], segs=12, rings=3))
+            parts.append(add_box(col, f"{name}_FG{i}", 0.0085, 0.012, 0.012, k0 + d1 * (l1 * 0.48) + Vector((0.006, 0, 0)), m["carbon"], bevel=0.0026, segs=2))
+            parts.append(add_capsule_seg(col, f"{name}_F{i}B", k1, k2, r2, r2 * 0.90, m["leather"], segs=12, rings=3))
             parts.append(add_capsule_seg(col, f"{name}_F{i}C", k2, k3, r3, r3 * 0.78, m["leather"], segs=12, rings=3))
 
-        t0 = Vector((0.031, 0.008, -0.004))
-        t1 = t0 + Vector((0.013, 0.023, -0.029))
-        t2 = t1 + Vector((-0.012, 0.017, -0.022))
-        parts.append(add_capsule_seg(col, f"{name}_T1", t0, t1, 0.0122, 0.0106, m["leather"], segs=12, rings=3))
-        parts.append(add_box(col, f"{name}_TG", 0.012, 0.009, 0.013, (t0 + t1) * 0.5 + Vector((0.005, -0.004, 0)), m["carbon"], bevel=0.0028, segs=2))
-        parts.append(add_capsule_seg(col, f"{name}_T2", t1, t2, 0.0102, 0.0082, m["leather"], segs=12, rings=3))
+        # Anatomical sculpted RIGHT THUMB wrapping downward-forward along the left pistol-grip backstrap (below receiver!)
+        t0 = Vector((-0.018, 0.016, 0.030))
+        t1 = Vector((-0.026, 0.002, 0.006))
+        t2 = Vector((-0.024, -0.014, -0.022))
+        parts.append(add_capsule_seg(col, f"{name}_Thenar", (0.006, 0.014, 0.036), t0, 0.0135, 0.0118, m["leather"], segs=14, rings=4))
+        parts.append(add_capsule_seg(col, f"{name}_T1", t0, t1, 0.0112, 0.0100, m["leather"], segs=12, rings=3))
+        parts.append(add_box(col, f"{name}_TG", 0.0075, 0.011, 0.012, (t0 + t1) * 0.5 + Vector((-0.0055, 0.002, 0)), m["carbon"], bevel=0.0024, segs=2))
+        parts.append(add_capsule_seg(col, f"{name}_T2", t1, t2, 0.0096, 0.0078, m["leather"], segs=12, rings=3))
 
     if abs(roll_deg) > 0.01:
         hand_obj = join_objects(parts, f"{name}_HandOnly", col)
@@ -1350,25 +1352,33 @@ def _build_sculpted_hand(
         bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
         parts = [hand_obj]
 
-    # Slim anatomical wrist bridge + flush matte dorsal bracer + tapered pleated Cordura forearm sleeve!
-    w0 = Vector((side * 0.004, -0.010, 0.032))
+    # Slim anatomical wrist bridge + flush matte dorsal bracer + compact pleated Cordura forearm sleeve!
+    w0 = Vector((side * 0.008, -0.014, 0.036))
     arm_dir = Vector((side * math.sin(arm_yaw), math.sin(arm_pitch), math.cos(arm_pitch) * math.cos(arm_yaw))).normalized()
-    w1 = w0 + arm_dir * 0.044
-    parts.append(add_capsule_seg(col, f"{name}_Wrist", w0, w1, 0.027, 0.029, m["leather"], segs=20, rings=4))
+    wrist_len = 0.048 if side < 0 else 0.056
+    w1 = w0 + arm_dir * wrist_len
+    parts.append(add_capsule_seg(col, f"{name}_Wrist", w0, w1, 0.031, 0.034, m["leather"], segs=20, rings=4))
     parts.extend(_add_dorsal_bracer(col, f"{name}_Bracer", w0, arm_dir, side, m))
-    parts.extend(_add_folded_sleeve(col, f"{name}_Sleeve", w1, arm_dir, 0.420, 0.032, 0.026, 0.048, 0.039, m["cordura"], m["stitch"], segs=24, rings=16, seed=1.3 if side < 0 else 4.1))
+    parts.extend(_add_folded_sleeve(col, f"{name}_Sleeve", w1, arm_dir, 0.245, 0.033, 0.027, 0.043, 0.035, m["cordura"], m["stitch"], segs=24, rings=16, seed=1.3 if side < 0 else 4.1))
 
-    return join_objects(parts, name, col)
+    out = join_objects(parts, name, col)
+    # Full CoD/Battlefield hero glove scale so knuckles, 3-phalanx fingers & stitching read strongly at 1080p & 390x844
+    out.scale = (1.36, 1.36, 1.36) if side < 0 else (1.34, 1.34, 1.34)
+    bpy.ops.object.select_all(action="DESELECT")
+    out.select_set(True)
+    bpy.context.view_layer.objects.active = out
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    return out
 
 
 def build_hands_for_weapons(tex: dict[str, dict[str, Path]]) -> None:
-    # Left support hand sits flat-hugging the left foregrip wall (no roll distortion, zero detached thumb!);
-    # forearm sleeve drops steeply downward so mobile portrait (390x844) spotlights the hand & receiver.
+    # CoD/Battlefield 3/4 viewmodel ergonomics: both gloved hands visibly wrap the grips,
+    # while forearms angle sharply outward-downward so sleeves stay compact on 390x844 portrait.
     configs = {
-        "rifle": {"l_curl": 0.78, "l_spread": 0.021, "l_pitch": -0.78, "l_yaw": 0.22, "l_roll": 0.0, "r_curl": 0.96, "r_roll": 14.0},
-        "scatter": {"l_curl": 0.92, "l_spread": 0.022, "l_pitch": -0.74, "l_yaw": 0.20, "l_roll": 0.0, "r_curl": 0.96, "r_roll": 14.0},
-        "rail": {"l_curl": 0.72, "l_spread": 0.023, "l_pitch": -0.80, "l_yaw": 0.20, "l_roll": 0.0, "r_curl": 0.94, "r_roll": 14.0},
-        "arc": {"l_curl": 1.04, "l_spread": 0.020, "l_pitch": -0.70, "l_yaw": 0.22, "l_roll": 0.0, "r_curl": 0.96, "r_roll": 14.0},
+        "rifle": {"l_curl": 0.78, "l_spread": 0.021, "l_pitch": -0.68, "l_yaw": 0.86, "l_roll": 0.0, "r_curl": 0.94, "r_roll": 0.0},
+        "scatter": {"l_curl": 0.92, "l_spread": 0.022, "l_pitch": -0.66, "l_yaw": 0.84, "l_roll": 0.0, "r_curl": 0.94, "r_roll": 0.0},
+        "rail": {"l_curl": 0.72, "l_spread": 0.023, "l_pitch": -0.68, "l_yaw": 0.86, "l_roll": 0.0, "r_curl": 0.92, "r_roll": 0.0},
+        "arc": {"l_curl": 1.02, "l_spread": 0.020, "l_pitch": -0.64, "l_yaw": 0.82, "l_roll": 0.0, "r_curl": 0.94, "r_roll": 0.0},
     }
     for wid, cfg in configs.items():
         clear_scene()
@@ -1383,7 +1393,7 @@ def build_hands_for_weapons(tex: dict[str, dict[str, Path]]) -> None:
         _build_sculpted_hand(
             col, "Hand_R", +1, m,
             curl=cfg["r_curl"], trigger_flat=True, grip_spread=0.021,
-            arm_pitch=-0.46, arm_yaw=0.16, roll_deg=cfg["r_roll"],
+            arm_pitch=-0.62, arm_yaw=0.60, roll_deg=cfg["r_roll"],
         )
         export_pair(OUT_MODELS / f"fp-hands-{wid}.glb", OUT_MODELS / f"fp-hands-{wid}-lod1.glb", lod1_ratio=0.45)
 

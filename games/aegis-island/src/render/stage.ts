@@ -291,7 +291,7 @@ export class Stage {
     this.camera.aspect = this.viewCamera.aspect = aspect;
     // Aspect-aware viewmodel FOV: widen on narrow portrait phones while preserving supported 40-80 settings on landscape.
     const baseFov = this.options.weaponFov;
-    const portraitBoost = aspect < 1 ? Math.min(28, (1 / Math.max(aspect, 0.42) - 1) * 20) : 0;
+    const portraitBoost = aspect < 1 ? Math.min(26, (1 / Math.max(aspect, 0.42) - 1) * 20) : 0;
     this.viewCamera.fov = Math.min(92, baseFov + portraitBoost);
     this.camera.updateProjectionMatrix();
     this.viewCamera.updateProjectionMatrix();

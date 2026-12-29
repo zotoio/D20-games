@@ -195,6 +195,10 @@ export class FacetfallApp {
     return this.stage.cubeScreenRect(this.canvas);
   }
 
+  captureAudio(): MediaStream {
+    return this.score.captureStream();
+  }
+
   diagnostics() {
     return {
       screen: this.screen,

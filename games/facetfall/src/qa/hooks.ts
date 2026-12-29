@@ -2,7 +2,7 @@ import type { FacetfallApp } from "../app/index.ts";
 import { audioBufferToWav, renderIntroMix } from "../audio/score.ts";
 import { emptyIntent } from "../game/input.ts";
 import { shardCells } from "../content/index.ts";
-import { createSim, hardDrop, rotateCube, setFocus, stepSim } from "../world/index.ts";
+import { createSim, edgeCross as crossEdge, hardDrop, rotateCube, setFocus, stepSim } from "../world/index.ts";
 
 export function attachTestHooks(app: FacetfallApp): void {
   const hooks = {
@@ -36,11 +36,21 @@ export function attachTestHooks(app: FacetfallApp): void {
     cubeRect() {
       return app.cubeRect();
     },
+    captureAudio() {
+      return app.captureAudio();
+    },
+    edgeCross(edge: "left" | "right" = "right") {
+      return crossEdge(app.sim, edge);
+    },
     seatFlush(edge: "left" | "right" = "right") {
       const face = app.sim.faces[app.sim.focus];
       face.active = { id: "wedge", rot: 0, x: edge === "left" ? 0 : 6, y: 2 };
       face.lockAcc = 0;
       return face.active;
+    },
+    fillAndClearFace(faceId: "dawn" | "tide" | "grove" | "ember" | "dusk" | "void") {
+      setFocus(app.sim, faceId);
+      return hooks.fillAndClear();
     },
     forceChapter(chapter: number) {
       app.input.queued = emptyIntent();

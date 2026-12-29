@@ -39,6 +39,8 @@ export class Wildlife {
   stormy = false;
   private readonly breeds = new Map<string, Genome>();
   private spawnClock = 0;
+  private spawnPending = 0;
+  private spawnMoved = false;
   private serial = 0;
   private herds = 0;
   private last = { x: 1e9, z: 1e9 };
@@ -280,6 +282,20 @@ export class Wildlife {
       this.spawnClock = 0.4;
       this.populate();
     }
+    // Time-slice large spawn bursts (e.g. >150 m travel) across ticks so frame times stay flat.
+    if (this.spawnPending > 0) {
+      const want = Math.min(MOST, Math.round(BASE_POPULATION * this.settings.creatures));
+      let have = this.list.reduce((n, c) => n + (c.alive ? 1 : 0), 0);
+      const budget = Math.min(this.spawnPending, 4);
+      for (let i = 0; i < budget && have < want; i++) {
+        this.spawnPending--;
+        have += this.settle(this.spawnMoved);
+      }
+      if (have >= want || this.spawnPending <= 0) {
+        this.spawnPending = 0;
+        this.spawnMoved = false;
+      }
+    }
     for (let i = this.list.length - 1; i >= 0; i--) {
       const c = this.list[i]!;
       const d = Math.hypot(c.x - p.x, c.z - p.z);
@@ -296,8 +312,12 @@ export class Wildlife {
     const want = Math.min(MOST, Math.round(BASE_POPULATION * this.settings.creatures));
     let have = this.list.filter((c) => c.alive).length;
     if (have < want) {
-      const tries = moved ? 140 : 4;
-      for (let i = 0; i < tries && have < want; i++) have += this.settle(moved);
+      if (moved) {
+        this.spawnPending = Math.max(this.spawnPending, 140);
+        this.spawnMoved = true;
+      } else {
+        this.spawnPending = Math.max(this.spawnPending, 4);
+      }
     }
     // Species whose hour has passed slip away once nobody is watching.
     const night = this.stage.sky.night;
@@ -344,6 +364,8 @@ export class Wildlife {
 
   clear(): void {
     this.list.length = 0;
+    this.spawnPending = 0;
+    this.spawnMoved = false;
     this.last = { x: 1e9, z: 1e9 };
     this.breeds.clear();
   }

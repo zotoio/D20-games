@@ -352,7 +352,10 @@ export class FacetfallApp {
       const face = event.face ?? this.sim.focus;
       if (event.type === "shift") this.score.play("shift", face);
       if (event.type === "rotate_shard") this.score.play("rotate", face);
-      if (event.type === "lock") this.score.play("lock", face);
+      if (event.type === "lock") {
+        this.score.play("lock", face);
+        this.stage.pulse("lock", this.sim, face);
+      }
       if (event.type === "clear") {
         this.cleared = true;
         this.score.play("clear", face);
@@ -372,7 +375,10 @@ export class FacetfallApp {
         this.stage.pulse("cube", this.sim, face);
       }
       if (event.type === "unlock") this.stage.pulse("unlock", this.sim, face);
-      if (event.type === "edge") this.score.play("edge", face);
+      if (event.type === "edge") {
+        this.score.play("edge", face);
+        this.stage.pulse("edge", this.sim, face);
+      }
       this.guidance.notify({ type: event.type }, this.ctx());
     }
     this.score.setTelemetry({

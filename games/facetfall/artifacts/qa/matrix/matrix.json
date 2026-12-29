@@ -25,7 +25,7 @@
       "stepIndex": 0,
       "targetFps": 60,
       "fpsPolicy": "quality",
-      "frameP90Ms": 16.800000190734863,
+      "frameP90Ms": 16.799999952316284,
       "calls": 1,
       "faces": 6,
       "helpOpen": false
@@ -35,7 +35,7 @@
       "preset": "ultra",
       "override": "auto",
       "stepIndex": 0,
-      "p90Ms": 16.700000000000273,
+      "p90Ms": 16.700000000000728,
       "pixelRatio": 1,
       "settled": true,
       "reasons": [
@@ -82,7 +82,7 @@
       "targetFps": 60,
       "fpsPolicy": "quality",
       "frameP90Ms": 16.799999952316284,
-      "calls": 42,
+      "calls": 45,
       "faces": 6,
       "helpOpen": false
     },
@@ -138,7 +138,7 @@
       "targetFps": 60,
       "fpsPolicy": "quality",
       "frameP90Ms": 16.799999952316284,
-      "calls": 42,
+      "calls": 45,
       "faces": 6,
       "helpOpen": false
     },
@@ -193,8 +193,8 @@
       "stepIndex": 0,
       "targetFps": 30,
       "fpsPolicy": "pace",
-      "frameP90Ms": 33.40000009536743,
-      "calls": 41,
+      "frameP90Ms": 33.5,
+      "calls": 58,
       "faces": 6,
       "helpOpen": false
     },
@@ -203,7 +203,7 @@
       "preset": "mobile",
       "override": "auto",
       "stepIndex": 0,
-      "p90Ms": 33.40000009536743,
+      "p90Ms": 33.5,
       "pixelRatio": 1.5,
       "settled": true,
       "reasons": [
@@ -250,7 +250,7 @@
       "targetFps": 30,
       "fpsPolicy": "pace",
       "frameP90Ms": 33.40000009536743,
-      "calls": 42,
+      "calls": 59,
       "faces": 6,
       "helpOpen": false
     },

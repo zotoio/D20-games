@@ -18,9 +18,33 @@ import { chromium } from "playwright";
 import { BASE_URL, CHROME_ARGS, HOST, ROOT, findChrome, startPreviewServer } from "./lib.mjs";
 
 const QA_DIR = path.join(ROOT, "artifacts", "qa");
+const CHAPTERS_DIR = path.join(QA_DIR, "chapters");
 const MEDIA_DIR = path.join(ROOT, "artifacts", "media");
 fs.mkdirSync(QA_DIR, { recursive: true });
+fs.mkdirSync(CHAPTERS_DIR, { recursive: true });
 fs.mkdirSync(MEDIA_DIR, { recursive: true });
+
+const ALL_MECHANIC_IDS = [
+  "booked_floor",
+  "split_shift",
+  "drifting_stop",
+  "choir_of_machines",
+  "misheard_street",
+  "wrong_lyric_weather",
+  "peeled_number",
+  "one_digit",
+  "missing_stair",
+  "switchboard_city",
+  "you_are_the_smell",
+  "ink_ground",
+  "symmetry_thief",
+  "salt_and_silence",
+  "echo_cartographer",
+  "tide_ledger",
+  "unreliable_lighthouse",
+  "borrowed_hours",
+  "local_gravity_garden",
+];
 
 async function readCompositeStats(page) {
   return page.evaluate(() => {
@@ -65,7 +89,7 @@ async function run() {
   const externalRequests = [];
 
   try {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
+    const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
     const page = await context.newPage();
 
     page.on("console", (msg) => {
@@ -120,7 +144,7 @@ async function run() {
     // 3. Act III · Dissociated (Switchboard City — cross-wired protective detours)
     await page.evaluate(() => {
       window.__GAME_TEST_HOOKS__.jumpToScene("switchboard_city", "dissociated");
-      window.__GAME_TEST_HOOKS__.invokeAction("detour_all");
+      window.__GAME_TEST_HOOKS__.invokeAction("wire_detour");
       window.__GAME_TEST_HOOKS__.step(0.6, true);
     });
     await page.screenshot({ path: path.join(QA_DIR, "03-act2-switchboard-city.png") });
@@ -157,6 +181,29 @@ async function run() {
     assert.equal(borrowedCheck.diag.noraRewinds, 1, "Nora rewind counter must increment");
     await page.screenshot({ path: path.join(QA_DIR, "06-act5-borrowed-hours.png") });
     fs.copyFileSync(path.join(QA_DIR, "06-act5-borrowed-hours.png"), path.join(MEDIA_DIR, "act5-borrowed-hours.png"));
+
+    // 6b. Completion moment screenshot — Booked Floor with 3 tables cleared & golden celebration ring
+    await page.evaluate(() => {
+      window.__GAME_TEST_HOOKS__.jumpToScene("booked_floor", "grounded");
+      window.__GAME_TEST_HOOKS__.invokeAction("release_three");
+      window.__GAME_TEST_HOOKS__.step(0.32, true);
+    });
+    const completedFlag = await page.evaluate(() =>
+      Boolean(window.__GAME_TEST_HOOKS__.app.engine.snapshot().chapterComplete),
+    );
+    assert.equal(completedFlag, true, "Booked Floor should mark chapterComplete after release_three");
+    await page.screenshot({ path: path.join(QA_DIR, "06b-completion-moment.png") });
+
+    // 6c. Fresh first-time-player visual sweep across ALL 19 chapters
+    for (let i = 0; i < ALL_MECHANIC_IDS.length; i++) {
+      const id = ALL_MECHANIC_IDS[i];
+      await page.evaluate((sceneId) => {
+        window.__GAME_TEST_HOOKS__.jumpToScene(sceneId);
+        window.__GAME_TEST_HOOKS__.step(0.55, true);
+      }, id);
+      const fname = `${String(i + 1).padStart(2, "0")}-${id}.png`;
+      await page.screenshot({ path: path.join(CHAPTERS_DIR, fname) });
+    }
 
     // 7. Full playthroughs for ALL 4 endings
     const endingResults = {};
@@ -261,7 +308,7 @@ async function run() {
     assert.equal(recovered.sceneId, "booked_floor", "Corrupted save should fall back cleanly to booked_floor");
     assert.equal(recovered.graphicsQuality, "ultra", "Corrupted settings should fall back to ultra");
 
-    // 13. Mobile viewport fit check (390x780)
+    // 13. Mobile viewport fit check (390x780 portrait + 780x390 landscape)
     await page.setViewportSize({ width: 390, height: 780 });
     await page.evaluate(() => {
       window.__GAME_TEST_HOOKS__.manual(true);
@@ -272,6 +319,13 @@ async function run() {
     const mobileStats = await readCompositeStats(page);
     assert.ok(mobileStats && mobileStats.mean > 0.1 && mobileStats.coverage > 0.85, `Mobile canvas rendered blank: ${JSON.stringify(mobileStats)}`);
     await page.screenshot({ path: path.join(QA_DIR, "11-mobile-viewport.png") });
+
+    await page.setViewportSize({ width: 780, height: 390 });
+    await page.evaluate(() => {
+      window.__GAME_TEST_HOOKS__.app.resize();
+      window.__GAME_TEST_HOOKS__.step(0.35, true);
+    });
+    await page.screenshot({ path: path.join(QA_DIR, "12-mobile-landscape.png") });
 
     assert.deepEqual(consoleErrors, [], `Console errors detected: ${consoleErrors.join("; ")}`);
     assert.deepEqual(pageErrors, [], `Page errors detected: ${pageErrors.join("; ")}`);

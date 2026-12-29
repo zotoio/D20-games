@@ -20,6 +20,7 @@ export {
   createSim,
   describeFace,
   edgeCross,
+  edgeReady,
   type FaceState,
   type FacetfallSim,
   type FacetfallStats,

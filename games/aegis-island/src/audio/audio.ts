@@ -129,9 +129,13 @@ export class Audio {
         if (v.mine) this.play("shift", null, intensity * 0.72);
       },
       onBlowoff: (v, intensity) => {
-        if (v.mine) this.play("blowoff", null, intensity * 0.85);
+        if (v.mine && !this.vehicleBank?.playBlowoff(intensity, 0)) {
+          this.play("blowoff", null, intensity * 0.85);
+        }
       },
     });
+    // Begin lazy loading real CC0 + waveguide vehicle audio assets right after first gesture.
+    this.vehicleBank.ensureLoaded();
     this.score = new Score(ctx, this.master);
     this.setLevels(this.levels);
   }
@@ -195,6 +199,20 @@ export class Audio {
       cut = name.startsWith("thunder") ? 9000 * Math.exp(-d / 500) + 350 : 16000 * Math.exp(-d / 80) + 500;
     }
     if (g < 0.004) return;
+    // Use real CC0 layered impact audio when decoded (metal crunch + glass/debris + low thump + reverb).
+    if ((name === "crash" || name === "crash-light" || name === "crash-heavy") && this.vehicleBank) {
+      const impulse = name === "crash-heavy" ? Math.max(0.75, clamp01(gain)) : name === "crash-light" ? Math.min(0.4, clamp01(gain * 0.7)) : clamp01(gain);
+      if (this.vehicleBank.playCrash(impulse, pan, this.levels.sfx ** 1.5)) {
+        this.last.set(name, now);
+        this.transientDuck = Math.max(this.transientDuck, clamp01(impulse * 0.95));
+        return;
+      }
+    }
+    if (name === "blowoff" && this.vehicleBank?.playBlowoff(clamp01(gain), pan)) {
+      this.last.set(name, now);
+      return;
+    }
+
     const list = this.buffers(name);
     if (!list?.length) return;
     this.last.set(name, now);
@@ -243,6 +261,7 @@ export class Audio {
     for (const b of BEDS) this.beds.get(b)!.gain.setTargetAtTime(level[b], t, 0.9);
     this.world.frequency.setTargetAtTime(s.submerged ? 420 : s.low ? 3200 : 18000, t, 0.12);
     this.echo.gain.setTargetAtTime(s.under * 0.5, t, 0.3);
+    this.vehicleBank?.setCave(s.under > 0.45);
     this.score?.update({ biome: s.under > 0.5 ? UNDERGROUND : s.biome, heat: s.heat, alert: s.alert, won: s.won, night: s.night });
     if (s.low && this.levels.heartbeat) {
       this.heartbeat -= dt;

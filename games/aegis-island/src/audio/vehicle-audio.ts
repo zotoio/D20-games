@@ -3,7 +3,6 @@ import {
   computeVehicleMix,
   createGearboxState,
   stepVehicleGearbox,
-  synthesizeSeamlessLoopBuffer,
   type SurfaceKind,
   type VehicleAcousticProfile,
   type VehicleAcousticTelemetry,
@@ -12,6 +11,36 @@ import {
 } from "@demos/audio";
 import { SeededRng, clamp, clamp01 } from "@demos/core";
 import { VEHICLES, type VehicleKind } from "../content/vehicles.ts";
+
+/** Exact RPM centers for the 7-point waveguide multi-loop bank (adjacent ratio ≈ 1.33 → max ±15% pitch shift). */
+export const ROVER_RPM_POINTS = [850, 1140, 1520, 2020, 2680, 3550, 4650] as const;
+
+/** Computes equal-power crossfade weights and strictly clamped playback rates (±15%) for a multi-loop RPM bank. */
+export function computeRpmBandWeights(
+  rpmHzOrValue: number,
+  points: readonly number[] = ROVER_RPM_POINTS,
+): { weights: number[]; rates: number[] } {
+  const n = points.length;
+  const weights = new Array<number>(n).fill(0);
+  const rates = new Array<number>(n).fill(1);
+  const rpm = clamp(rpmHzOrValue, points[0]!, points[n - 1]!);
+
+  let lo = 0;
+  for (let i = 0; i < n - 1; i++) {
+    if (rpm >= points[i]!) lo = i;
+  }
+  const hi = Math.min(n - 1, lo + 1);
+  const pLo = points[lo]!;
+  const pHi = points[hi]!;
+  const t = hi === lo ? 0 : clamp01(Math.log(rpm / pLo) / Math.log(pHi / pLo));
+
+  weights[lo] = Math.cos(t * Math.PI * 0.5);
+  weights[hi] = hi === lo ? 0 : Math.sin(t * Math.PI * 0.5);
+  // Strict ±15% playback-rate clamp prevents pitch-shifting chipmunk/mud artifacts.
+  rates[lo] = clamp(rpm / pLo, 0.85, 1.16);
+  rates[hi] = clamp(rpm / pHi, 0.85, 1.16);
+  return { weights, rates };
+}
 
 /** Builds a pure-data acoustic profile from the vehicles content table. */
 export function buildAcousticProfile(kind: VehicleKind): VehicleAcousticProfile {
@@ -41,11 +70,11 @@ export function buildAcousticProfile(kind: VehicleKind): VehicleAcousticProfile 
 }
 
 /** Asymmetric warm saturation curve for combustion exhaust character. */
-export function makeWarmDriveCurve(drive = 1.65, size = 1024): Float32Array<ArrayBuffer> {
+export function makeWarmDriveCurve(drive = 1.35, size = 1024): Float32Array<ArrayBuffer> {
   const curve = new Float32Array(new ArrayBuffer(size * 4));
   for (let i = 0; i < size; i++) {
     const x = (i * 2) / (size - 1) - 1;
-    const asym = x + 0.08 * x * x;
+    const asym = x + 0.06 * x * x;
     curve[i] = Math.tanh(asym * drive) / Math.tanh(drive);
   }
   return curve;
@@ -68,6 +97,53 @@ export function makeTruePeakCurve(ceiling = TRUE_PEAK_CEILING, size = 2048): Flo
     }
   }
   return curve;
+}
+
+/** Generates a compact stereo impulse response for outdoor early reflections or cave slapback. */
+export function createSpaceImpulse(ctx: BaseAudioContext, kind: "outdoor" | "cave"): AudioBuffer {
+  const sr = ctx.sampleRate;
+  const dur = kind === "cave" ? 0.72 : 0.26;
+  const len = Math.max(64, Math.floor(sr * dur));
+  const buf = ctx.createBuffer(2, len, sr);
+  const rng = new SeededRng(kind === "cave" ? 88421 : 31907);
+
+  // Discrete early reflections glue dry impacts, wind, and engines into a physical space.
+  const taps =
+    kind === "cave"
+      ? [
+          [0.017, 0.55, 0.42],
+          [0.031, 0.38, 0.51],
+          [0.058, 0.34, 0.29],
+          [0.094, 0.26, 0.31],
+          [0.142, 0.21, 0.19],
+          [0.215, 0.16, 0.17],
+        ]
+      : [
+          [0.011, 0.32, 0.26],
+          [0.024, 0.19, 0.24],
+          [0.043, 0.13, 0.11],
+          [0.071, 0.08, 0.09],
+        ];
+
+  const decay = kind === "cave" ? 4.8 : 13.5;
+  const damp = kind === "cave" ? 0.36 : 0.58;
+  for (let ch = 0; ch < 2; ch++) {
+    const out = buf.getChannelData(ch);
+    let lp = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / sr;
+      const env = Math.exp(-t * decay);
+      const n = (rng.next() * 2 - 1) * env * (kind === "cave" ? 0.24 : 0.11);
+      lp += (n - lp) * damp;
+      out[i] = lp;
+    }
+    for (const tap of taps) {
+      const idx = Math.floor(tap[0]! * sr);
+      if (idx >= len) continue;
+      out[idx] = out[idx]! + tap[ch + 1]! * (ch === 0 ? 1 : -0.92);
+    }
+  }
+  return buf;
 }
 
 export interface VehicleVoiceInput {
@@ -93,169 +169,138 @@ export interface VehicleAudioHooks {
   onBlowoff(v: VehicleVoiceInput, intensity: number): void;
 }
 
-interface SharedNoiseBuffers {
-  readonly roll: AudioBuffer;
-  readonly skid: AudioBuffer;
-  readonly wind: AudioBuffer;
+interface SampleLibrary {
+  wgOn: AudioBuffer[];
+  wgOff: AudioBuffer[];
+  roverIdleReal: AudioBuffer;
+  roverLowReal: AudioBuffer;
+  roverMidReal: AudioBuffer;
+  roverHighReal: AudioBuffer;
+  skiffIdle: AudioBuffer;
+  skiffHover: AudioBuffer;
+  skiffTurbine: AudioBuffer;
+  skiffBoost: AudioBuffer;
+  waterSpray: AudioBuffer;
+  skidRoad: AudioBuffer;
+  rollGravel: AudioBuffer;
+  rollSand: AudioBuffer;
+  rollGrass: AudioBuffer;
+  windRush: AudioBuffer;
+  crashHeavy: AudioBuffer;
+  crashMed: AudioBuffer;
+  crashMetal: AudioBuffer;
+  crashThump: AudioBuffer;
+  blowoff: AudioBuffer;
 }
 
-function createSharedNoise(ctx: BaseAudioContext): SharedNoiseBuffers {
-  const sr = ctx.sampleRate;
-  const rng = new SeededRng(42071);
+const SAMPLE_BASE = "../audio/vehicles/";
 
-  // Pink-weighted seamless buffer for tyre roll & textured chassis rumble.
-  let b0 = 0;
-  let b1 = 0;
-  let b2 = 0;
-  const rollData = synthesizeSeamlessLoopBuffer(sr, 3.5, 0.4, () => {
-    const white = rng.next() * 2 - 1;
-    b0 = 0.997 * b0 + white * 0.029;
-    b1 = 0.985 * b1 + white * 0.032;
-    b2 = 0.95 * b2 + white * 0.048;
-    return clamp((b0 + b1 + b2 + white * 0.14) * 2.2, -0.95, 0.95);
-  });
-
-  // Slightly gritty white/band-weighted noise for tyre squeal / gravel scrub.
-  let prev = 0;
-  const skidData = synthesizeSeamlessLoopBuffer(sr, 2.8, 0.35, (i) => {
-    const white = rng.next() * 2 - 1;
-    const flutter = 0.85 + 0.15 * Math.sin((i / sr) * Math.PI * 2 * 11);
-    const s = (white * 0.7 + prev * 0.3) * flutter;
-    prev = white;
-    return clamp(s, -0.95, 0.95);
-  });
-
-  // Smooth filtered wind texture for aerodynamic rush.
-  let w0 = 0;
-  let w1 = 0;
-  const windData = synthesizeSeamlessLoopBuffer(sr, 4.0, 0.5, () => {
-    const white = rng.next() * 2 - 1;
-    w0 = 0.96 * w0 + white * 0.04;
-    w1 = 0.85 * w1 + (white - w0) * 0.15;
-    return clamp((w0 * 2.8 + w1 * 1.4) * 1.2, -0.95, 0.95);
-  });
-
-  const make = (data: Float32Array) => {
-    const buf = ctx.createBuffer(1, data.length, sr);
-    buf.getChannelData(0).set(data);
-    return buf;
-  };
-  return { roll: make(rollData), skid: make(skidData), wind: make(windData) };
+async function fetchDecode(ctx: BaseAudioContext, file: string): Promise<AudioBuffer> {
+  const res = await fetch(`${SAMPLE_BASE}${file}`);
+  if (!res.ok) throw new Error(`Failed to fetch vehicle audio ${file}: ${res.status}`);
+  return ctx.decodeAudioData(await res.arrayBuffer());
 }
 
-class VehicleVoice {
+interface LoopPair {
+  readonly src: AudioBufferSourceNode;
+  readonly gain: GainNode;
+}
+
+class SampleVehicleVoice {
   kind: VehicleKind;
   lastSeen = 0;
   private profile: VehicleAcousticProfile;
   private readonly state: VehicleGearboxState = createGearboxState();
-  private readonly sources: (OscillatorNode | AudioBufferSourceNode)[] = [];
-  private readonly sub: OscillatorNode;
-  private readonly fund: OscillatorNode;
-  private readonly harm2: OscillatorNode;
-  private readonly harm3: OscillatorNode;
-  private readonly subGain: GainNode;
-  private readonly fundGain: GainNode;
-  private readonly harm2Gain: GainNode;
-  private readonly harm3Gain: GainNode;
-  private readonly exhaustDrive: WaveShaperNode;
-  private readonly exhaustLp: BiquadFilterNode;
-  private readonly exhaustBody: BiquadFilterNode;
-  private readonly exhaustGain: GainNode;
-  private readonly intakeBp: BiquadFilterNode;
-  private readonly intakeGain: GainNode;
-  private readonly whine: OscillatorNode;
-  private readonly whineGain: GainNode;
-  private readonly turbo: OscillatorNode;
-  private readonly turboGain: GainNode;
-  private readonly rollBp: BiquadFilterNode;
-  private readonly rollLp: BiquadFilterNode;
-  private readonly rollGain: GainNode;
-  private readonly skidBp: BiquadFilterNode;
-  private readonly skidGain: GainNode;
-  private readonly windBp: BiquadFilterNode;
-  private readonly windGain: GainNode;
+  private readonly loops: AudioBufferSourceNode[] = [];
+  private readonly nodes: AudioNode[] = [];
+  private readonly wgOnPairs: LoopPair[] = [];
+  private readonly wgOffPairs: LoopPair[] = [];
+  private readonly roverIdlePair: LoopPair;
+  private readonly roverLowPair: LoopPair;
+  private readonly roverMidPair: LoopPair;
+  private readonly roverHighPair: LoopPair;
+  private readonly skiffIdlePair: LoopPair;
+  private readonly skiffHoverPair: LoopPair;
+  private readonly skiffTurbinePair: LoopPair;
+  private readonly skiffBoostPair: LoopPair;
+  private readonly waterPair: LoopPair;
+  private readonly skidRoadPair: LoopPair;
+  private readonly rollGravelPair: LoopPair;
+  private readonly rollSandPair: LoopPair;
+  private readonly rollGrassPair: LoopPair;
+  private readonly windPair: LoopPair;
+  private readonly engineLp: BiquadFilterNode;
+  private readonly engineBody: BiquadFilterNode;
   private readonly airLp: BiquadFilterNode;
+  private readonly windLp: BiquadFilterNode;
   private readonly panner: StereoPannerNode;
+  private readonly reverbSend: GainNode;
   private readonly out: GainNode;
   private disposed = false;
 
-  constructor(ctx: BaseAudioContext, dest: AudioNode, noise: SharedNoiseBuffers, kind: VehicleKind) {
+  constructor(ctx: BaseAudioContext, dryDest: AudioNode, wetDest: AudioNode, lib: SampleLibrary, kind: VehicleKind) {
     this.kind = kind;
     this.profile = buildAcousticProfile(kind);
 
     this.out = new GainNode(ctx, { gain: 0 });
     this.panner = new StereoPannerNode(ctx, { pan: 0 });
     this.airLp = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 18000, Q: 0.4 });
-    this.airLp.connect(this.panner).connect(this.out).connect(dest);
+    this.reverbSend = new GainNode(ctx, { gain: 0.16 });
+    this.airLp.connect(this.panner).connect(this.out);
+    this.out.connect(dryDest);
+    this.out.connect(this.reverbSend).connect(wetDest);
 
-    // Exhaust path: 4 crossfaded harmonic oscillators -> warm saturation -> lowpass + body resonance.
-    this.sub = new OscillatorNode(ctx, { type: "sine", frequency: 30 });
-    this.fund = new OscillatorNode(ctx, { type: kind === "rover" ? "sawtooth" : "triangle", frequency: 60 });
-    this.harm2 = new OscillatorNode(ctx, { type: "triangle", frequency: 120 });
-    this.harm3 = new OscillatorNode(ctx, { type: "sawtooth", frequency: 180 });
+    // Exhaust tone shaper (prevents shrill upper edge and adds diesel/petrol warmth).
+    this.engineLp = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 4800, Q: 0.65 });
+    this.engineBody = new BiquadFilterNode(ctx, { type: "peaking", frequency: 135, Q: 1.0, gain: 3.5 });
+    this.engineLp.connect(this.engineBody).connect(this.airLp);
 
-    this.subGain = new GainNode(ctx, { gain: 0 });
-    this.fundGain = new GainNode(ctx, { gain: 0 });
-    this.harm2Gain = new GainNode(ctx, { gain: 0 });
-    this.harm3Gain = new GainNode(ctx, { gain: 0 });
+    this.windLp = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 1400, Q: 0.55 });
+    this.windLp.connect(this.airLp);
 
-    this.exhaustDrive = new WaveShaperNode(ctx, { curve: makeWarmDriveCurve(kind === "rover" ? 1.85 : 1.15), oversample: "2x" });
-    this.exhaustLp = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 320, Q: 1.6 });
-    this.exhaustBody = new BiquadFilterNode(ctx, { type: "peaking", frequency: 145, Q: 1.2, gain: 4.5 });
-    this.exhaustGain = new GainNode(ctx, { gain: 0 });
+    const makeLoop = (buffer: AudioBuffer, dest: AudioNode, offset = 0): LoopPair => {
+      const src = new AudioBufferSourceNode(ctx, { buffer, loop: true });
+      const gain = new GainNode(ctx, { gain: 0 });
+      src.connect(gain).connect(dest);
+      src.start(ctx.currentTime, offset % Math.max(0.1, buffer.duration));
+      this.loops.push(src);
+      this.nodes.push(gain);
+      return { src, gain };
+    };
 
-    this.sub.connect(this.subGain).connect(this.exhaustDrive);
-    this.fund.connect(this.fundGain).connect(this.exhaustDrive);
-    this.harm2.connect(this.harm2Gain).connect(this.exhaustDrive);
-    this.harm3.connect(this.harm3Gain).connect(this.exhaustDrive);
-    this.exhaustDrive.connect(this.exhaustLp).connect(this.exhaustBody).connect(this.exhaustGain).connect(this.airLp);
+    // 7-point MIT waveguide combustion multi-loop bank (on-load + off-load).
+    for (let i = 0; i < ROVER_RPM_POINTS.length; i++) {
+      this.wgOnPairs.push(makeLoop(lib.wgOn[i]!, this.engineLp, i * 0.17));
+      this.wgOffPairs.push(makeLoop(lib.wgOff[i]!, this.engineLp, i * 0.23));
+    }
 
-    // Intake induction roar (filtered noise opened by load & throttle).
-    const intakeSrc = new AudioBufferSourceNode(ctx, { buffer: noise.roll, loop: true });
-    this.intakeBp = new BiquadFilterNode(ctx, { type: "bandpass", frequency: 520, Q: 1.4 });
-    this.intakeGain = new GainNode(ctx, { gain: 0 });
-    intakeSrc.connect(this.intakeBp).connect(this.intakeGain).connect(this.airLp);
+    // Real CC0 Rover recordings (Jeep diesel idle + Toyota Hilux 4x4 + accelerating engine).
+    this.roverIdlePair = makeLoop(lib.roverIdleReal, this.engineLp, 0.1);
+    this.roverLowPair = makeLoop(lib.roverLowReal, this.engineLp, 0.3);
+    this.roverMidPair = makeLoop(lib.roverMidReal, this.engineLp, 0.5);
+    this.roverHighPair = makeLoop(lib.roverHighReal, this.engineLp, 0.2);
 
-    // Gearbox / hover turbine whine + turbo spool whistle.
-    this.whine = new OscillatorNode(ctx, { type: kind === "skiff" ? "sine" : "triangle", frequency: 480 });
-    this.whineGain = new GainNode(ctx, { gain: 0 });
-    this.whine.connect(this.whineGain).connect(this.airLp);
+    // Real CC0 Skiff / hovercraft / turbine / filtered boost surge.
+    this.skiffIdlePair = makeLoop(lib.skiffIdle, this.airLp, 0.1);
+    this.skiffHoverPair = makeLoop(lib.skiffHover, this.airLp, 0.4);
+    this.skiffTurbinePair = makeLoop(lib.skiffTurbine, this.airLp, 0.2);
+    this.skiffBoostPair = makeLoop(lib.skiffBoost, this.airLp, 0.15);
 
-    this.turbo = new OscillatorNode(ctx, { type: "sine", frequency: 2200 });
-    this.turboGain = new GainNode(ctx, { gain: 0 });
-    this.turbo.connect(this.turboGain).connect(this.airLp);
+    // Real CC0 surface roll, tyre squeal, water spray, and car-window wind rush.
+    this.waterPair = makeLoop(lib.waterSpray, this.airLp, 0.25);
+    this.skidRoadPair = makeLoop(lib.skidRoad, this.airLp, 0.05);
+    this.rollGravelPair = makeLoop(lib.rollGravel, this.airLp, 0.1);
+    this.rollSandPair = makeLoop(lib.rollSand, this.airLp, 0.3);
+    this.rollGrassPair = makeLoop(lib.rollGrass, this.airLp, 0.2);
+    this.windPair = makeLoop(lib.windRush, this.windLp, 0.35);
 
-    // Surface-dependent tyre roll.
-    const rollSrc = new AudioBufferSourceNode(ctx, { buffer: noise.roll, loop: true });
-    this.rollBp = new BiquadFilterNode(ctx, { type: "bandpass", frequency: 320, Q: 0.8 });
-    this.rollLp = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 1400, Q: 0.5 });
-    this.rollGain = new GainNode(ctx, { gain: 0 });
-    rollSrc.connect(this.rollBp).connect(this.rollLp).connect(this.rollGain).connect(this.airLp);
-
-    // Slip-ratio skid / scrub.
-    const skidSrc = new AudioBufferSourceNode(ctx, { buffer: noise.skid, loop: true });
-    this.skidBp = new BiquadFilterNode(ctx, { type: "bandpass", frequency: 1600, Q: 2.8 });
-    this.skidGain = new GainNode(ctx, { gain: 0 });
-    skidSrc.connect(this.skidBp).connect(this.skidGain).connect(this.airLp);
-
-    // Aerodynamic wind rush.
-    const windSrc = new AudioBufferSourceNode(ctx, { buffer: noise.wind, loop: true });
-    this.windBp = new BiquadFilterNode(ctx, { type: "bandpass", frequency: 700, Q: 0.55 });
-    this.windGain = new GainNode(ctx, { gain: 0 });
-    windSrc.connect(this.windBp).connect(this.windGain).connect(this.airLp);
-
-    this.sources.push(this.sub, this.fund, this.harm2, this.harm3, this.whine, this.turbo, intakeSrc, rollSrc, skidSrc, windSrc);
-    const now = ctx.currentTime;
-    for (const s of this.sources) s.start(now);
+    this.nodes.push(this.engineLp, this.engineBody, this.airLp, this.windLp, this.panner, this.reverbSend, this.out);
   }
 
   setKind(kind: VehicleKind): void {
     if (this.kind === kind) return;
     this.kind = kind;
     this.profile = buildAcousticProfile(kind);
-    this.fund.type = kind === "rover" ? "sawtooth" : "triangle";
-    this.whine.type = kind === "skiff" ? "sine" : "triangle";
-    this.exhaustDrive.curve = makeWarmDriveCurve(kind === "rover" ? 1.85 : 1.15);
   }
 
   update(ctx: BaseAudioContext, dt: number, v: VehicleVoiceInput, hooks: VehicleAudioHooks): VehicleMixParams {
@@ -281,51 +326,108 @@ class VehicleVoice {
     if (this.state.pendingBlowoff > 0.1) hooks.onBlowoff(v, this.state.pendingBlowoff * this.profile.blowoffLevel);
 
     const m = computeVehicleMix(this.profile, this.state, tel);
+    const tcFast = 0.028;
+    const tcMed = 0.055;
+    const tcSlow = 0.09;
+    const cut = this.state.clutchCut * this.state.revLimitCut;
+    const doppler = m.dopplerRatio;
 
-    // Smooth setTargetAtTime updates eliminate zipper noise across RPM sweeps & shifts.
-    const tcFast = 0.025;
-    const tcMed = 0.05;
-    const tcSlow = 0.085;
+    if (this.kind === "rover") {
+      const actualRpm = this.profile.idleRpm + m.rpm * (this.profile.redlineRpm - this.profile.idleRpm);
+      const { weights, rates } = computeRpmBandWeights(actualRpm);
+      const onMix = 0.28 + 0.72 * m.load;
+      const offMix = 1 - m.load * 0.72;
+      const engVol = (0.34 + 0.34 * m.rpm + 0.24 * m.load + (v.boost ? 0.14 : 0)) * cut;
 
-    this.sub.frequency.setTargetAtTime(Math.max(18, m.fundamentalHz * 0.5), t, tcFast);
-    this.fund.frequency.setTargetAtTime(Math.max(24, m.fundamentalHz), t, tcFast);
-    this.harm2.frequency.setTargetAtTime(Math.max(48, m.firingHz), t, tcFast);
-    this.harm3.frequency.setTargetAtTime(Math.max(72, m.fundamentalHz * (this.profile.kind === "combustion" ? 3.01 : 2.5)), t, tcFast);
+      for (let i = 0; i < ROVER_RPM_POINTS.length; i++) {
+        const w = weights[i]!;
+        const r = clamp(rates[i]! * doppler, 0.72, 1.32);
+        this.wgOnPairs[i]!.src.playbackRate.setTargetAtTime(r, t, tcFast);
+        this.wgOffPairs[i]!.src.playbackRate.setTargetAtTime(r, t, tcFast);
+        this.wgOnPairs[i]!.gain.gain.setTargetAtTime(w * onMix * engVol * 0.56, t, tcFast);
+        this.wgOffPairs[i]!.gain.gain.setTargetAtTime(w * offMix * engVol * 0.44, t, tcFast);
+      }
 
-    // Equal-power RPM-banded harmonic crossfade.
-    this.subGain.gain.setTargetAtTime(m.subGain * (0.45 + m.idleBand * 0.35 + m.lowBand * 0.2), t, tcFast);
-    this.fundGain.gain.setTargetAtTime(m.harmonicGain * (0.4 + m.lowBand * 0.35 + m.midBand * 0.35 + m.idleBand * 0.2), t, tcFast);
-    this.harm2Gain.gain.setTargetAtTime(m.harmonicGain * (0.14 + m.midBand * 0.32 + m.highBand * 0.28), t, tcFast);
-    this.harm3Gain.gain.setTargetAtTime(m.harmonicGain * (0.04 + m.highBand * 0.24 + m.redlineBand * 0.22), t, tcFast);
+      // Layer real CC0 Diesel Jeep idle + Hilux 4x4 + accelerating engine for authentic grit & weight.
+      this.roverIdlePair.src.playbackRate.setTargetAtTime(clamp((0.92 + m.rpm * 0.24) * doppler, 0.85, 1.18), t, tcFast);
+      this.roverIdlePair.gain.gain.setTargetAtTime(m.idleBand * 0.46 * (0.7 + 0.3 * cut), t, tcMed);
 
-    this.exhaustLp.frequency.setTargetAtTime(m.exhaustCutoffHz, t, tcMed);
-    this.exhaustLp.Q.setTargetAtTime(m.exhaustQ, t, tcMed);
-    this.exhaustGain.gain.setTargetAtTime(m.exhaustGain * 0.34, t, tcFast);
+      this.roverLowPair.src.playbackRate.setTargetAtTime(clamp((0.86 + m.rpm * 0.28) * doppler, 0.85, 1.16), t, tcFast);
+      this.roverLowPair.gain.gain.setTargetAtTime((m.lowBand * 0.42 + m.idleBand * 0.12) * cut, t, tcMed);
 
-    this.intakeBp.frequency.setTargetAtTime(m.intakeCutoffHz, t, tcMed);
-    this.intakeGain.gain.setTargetAtTime(m.intakeGain * 0.28, t, tcFast);
+      this.roverMidPair.src.playbackRate.setTargetAtTime(clamp((0.86 + m.rpm * 0.28) * doppler, 0.85, 1.16), t, tcFast);
+      this.roverMidPair.gain.gain.setTargetAtTime((m.midBand * 0.46 + m.highBand * 0.16) * (0.5 + 0.5 * m.load) * cut, t, tcMed);
 
-    this.whine.frequency.setTargetAtTime(clamp(m.whineHz, 120, 8000), t, tcMed);
-    this.whineGain.gain.setTargetAtTime(m.whineGain * 0.16, t, tcMed);
+      this.roverHighPair.src.playbackRate.setTargetAtTime(clamp((0.88 + m.rpm * 0.26) * doppler, 0.85, 1.16), t, tcFast);
+      this.roverHighPair.gain.gain.setTargetAtTime((m.highBand * 0.44 + m.redlineBand * 0.32) * (0.45 + 0.55 * m.load) * cut, t, tcMed);
 
-    this.turbo.frequency.setTargetAtTime(clamp(m.turboWhistleHz, 800, 9000), t, tcMed);
-    this.turboGain.gain.setTargetAtTime(m.turboWhistleGain * 0.09, t, tcMed);
+      this.engineLp.frequency.setTargetAtTime(clamp(1600 + m.rpm * 2600 + m.load * 1100, 900, 5600), t, tcMed);
 
-    this.rollBp.frequency.setTargetAtTime(m.rollFreqHz, t, tcSlow);
-    this.rollBp.Q.setTargetAtTime(m.rollQ, t, tcSlow);
-    this.rollLp.frequency.setTargetAtTime(m.rollHighHz, t, tcSlow);
-    this.rollGain.gain.setTargetAtTime(m.rollGain * 0.42, t, tcMed);
+      // Mute hover turbine loops.
+      this.skiffIdlePair.gain.gain.setTargetAtTime(0, t, tcFast);
+      this.skiffHoverPair.gain.gain.setTargetAtTime(0, t, tcFast);
+      this.skiffTurbinePair.gain.gain.setTargetAtTime(0, t, tcFast);
+      this.skiffBoostPair.gain.gain.setTargetAtTime(0, t, tcFast);
+    } else {
+      // Mute combustion loops.
+      for (let i = 0; i < ROVER_RPM_POINTS.length; i++) {
+        this.wgOnPairs[i]!.gain.gain.setTargetAtTime(0, t, tcFast);
+        this.wgOffPairs[i]!.gain.gain.setTargetAtTime(0, t, tcFast);
+      }
+      this.roverIdlePair.gain.gain.setTargetAtTime(0, t, tcFast);
+      this.roverLowPair.gain.gain.setTargetAtTime(0, t, tcFast);
+      this.roverMidPair.gain.gain.setTargetAtTime(0, t, tcFast);
+      this.roverHighPair.gain.gain.setTargetAtTime(0, t, tcFast);
 
-    this.skidBp.frequency.setTargetAtTime(m.skidFreqHz, t, tcFast);
-    this.skidBp.Q.setTargetAtTime(m.skidQ, t, tcMed);
-    this.skidGain.gain.setTargetAtTime(m.skidGain * 0.36, t, tcFast);
+      // Real CC0 hovercraft + turbine roar + filtered air-surge boost (strictly capped HF).
+      const speedNorm = clamp01(v.speed / Math.max(1, this.profile.maxSpeed));
+      const hoverMix = clamp01(0.4 + m.rpm * 0.6);
+      this.skiffIdlePair.src.playbackRate.setTargetAtTime(clamp((0.92 + m.rpm * 0.2) * doppler, 0.85, 1.2), t, tcMed);
+      this.skiffIdlePair.gain.gain.setTargetAtTime((1 - speedNorm * 0.55) * 0.44, t, tcMed);
 
-    this.windBp.frequency.setTargetAtTime(m.windFreqHz, t, tcSlow);
-    this.windGain.gain.setTargetAtTime(m.windGain * 0.3, t, tcSlow);
+      this.skiffHoverPair.src.playbackRate.setTargetAtTime(clamp((0.88 + speedNorm * 0.26) * doppler, 0.85, 1.18), t, tcMed);
+      this.skiffHoverPair.gain.gain.setTargetAtTime(hoverMix * 0.52, t, tcMed);
 
-    this.airLp.frequency.setTargetAtTime(m.airCutoffHz, t, tcSlow);
+      this.skiffTurbinePair.src.playbackRate.setTargetAtTime(clamp((0.86 + speedNorm * 0.28 + (v.boost ? 0.08 : 0)) * doppler, 0.85, 1.22), t, tcMed);
+      this.skiffTurbinePair.gain.gain.setTargetAtTime((0.18 + speedNorm * 0.48 + (v.boost ? 0.16 : 0)) * (0.55 + 0.45 * m.load), t, tcMed);
+
+      this.skiffBoostPair.src.playbackRate.setTargetAtTime(clamp((0.92 + speedNorm * 0.22) * doppler, 0.85, 1.2), t, tcFast);
+      this.skiffBoostPair.gain.gain.setTargetAtTime(v.boost ? 0.52 : 0, t, 0.08);
+    }
+
+    // Surface-dependent real CC0 tyre roll, squeal, and water spray.
+    const speedNorm = clamp01(v.speed / Math.max(1, this.profile.maxSpeed));
+    const groundContact = v.airborne ? 0 : clamp01(v.speed / 2.2);
+    const slip = clamp01((v.slipRatio - 0.12) / 0.72);
+    const isSkiff = this.kind === "skiff";
+
+    this.skidRoadPair.src.playbackRate.setTargetAtTime(clamp((0.92 + slip * 0.16) * doppler, 0.85, 1.2), t, tcFast);
+    this.skidRoadPair.gain.gain.setTargetAtTime(v.surface === "road" && !isSkiff ? slip * groundContact * 0.48 : 0, t, tcFast);
+
+    this.rollGravelPair.src.playbackRate.setTargetAtTime(clamp((0.82 + speedNorm * 0.36) * doppler, 0.8, 1.22), t, tcMed);
+    const gravelOn = !isSkiff && (v.surface === "rock" || (v.surface === "road" && slip > 0.25));
+    this.rollGravelPair.gain.gain.setTargetAtTime(gravelOn ? groundContact * (0.16 + speedNorm * 0.34 + slip * 0.24) : 0, t, tcMed);
+
+    this.rollSandPair.src.playbackRate.setTargetAtTime(clamp((0.85 + speedNorm * 0.32) * doppler, 0.8, 1.22), t, tcMed);
+    this.rollSandPair.gain.gain.setTargetAtTime(!isSkiff && v.surface === "sand" ? groundContact * (0.16 + speedNorm * 0.36 + slip * 0.22) : 0, t, tcMed);
+
+    this.rollGrassPair.src.playbackRate.setTargetAtTime(clamp((0.86 + speedNorm * 0.28) * doppler, 0.82, 1.2), t, tcMed);
+    this.rollGrassPair.gain.gain.setTargetAtTime(!isSkiff && v.surface === "grass" ? groundContact * (0.18 + speedNorm * 0.32 + slip * 0.16) : 0, t, tcMed);
+
+    this.waterPair.src.playbackRate.setTargetAtTime(clamp((0.86 + speedNorm * 0.28) * doppler, 0.82, 1.2), t, tcMed);
+    this.waterPair.gain.gain.setTargetAtTime(v.surface === "water" ? (0.2 + speedNorm * 0.52) * (isSkiff ? 1 : 0.7) : 0, t, tcMed);
+
+    // Clearly audible aerodynamic wind rush rising convincingly from ~40 km/h (11 m/s) up!
+    const windOnset = clamp01((v.speed - 6.5) / 24);
+    const buffet = 0.88 + 0.12 * Math.sin(t * 2.7 + speedNorm * 3.1);
+    const windGain = windOnset ** 1.15 * (v.boost ? 1.22 : 1) * 0.56 * buffet;
+    this.windLp.frequency.setTargetAtTime(clamp(650 + windOnset * 3600, 500, 4600), t, tcSlow);
+    this.windPair.src.playbackRate.setTargetAtTime(clamp((0.82 + windOnset * 0.34) * doppler, 0.8, 1.22), t, tcSlow);
+    this.windPair.gain.gain.setTargetAtTime(windGain, t, tcSlow);
+
+    this.airLp.frequency.setTargetAtTime(Math.min(m.airCutoffHz, 12000), t, tcSlow);
     this.panner.pan.setTargetAtTime(m.pan, t, tcMed);
-    this.out.gain.setTargetAtTime(m.masterGain * 0.56, t, tcFast);
+    this.out.gain.setTargetAtTime(m.masterGain * 0.68, t, tcFast);
     return m;
   }
 
@@ -336,7 +438,7 @@ class VehicleVoice {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    for (const s of this.sources) {
+    for (const s of this.loops) {
       try {
         s.stop();
       } catch {
@@ -344,58 +446,191 @@ class VehicleVoice {
       }
       s.disconnect();
     }
-    for (const n of [
-      this.subGain,
-      this.fundGain,
-      this.harm2Gain,
-      this.harm3Gain,
-      this.exhaustDrive,
-      this.exhaustLp,
-      this.exhaustBody,
-      this.exhaustGain,
-      this.intakeBp,
-      this.intakeGain,
-      this.whineGain,
-      this.turboGain,
-      this.rollBp,
-      this.rollLp,
-      this.rollGain,
-      this.skidBp,
-      this.skidGain,
-      this.windBp,
-      this.windGain,
-      this.airLp,
-      this.panner,
-      this.out,
-    ]) {
-      n.disconnect();
-    }
+    for (const n of this.nodes) n.disconnect();
   }
 }
 
 const MAX_VEHICLE_VOICES = 3;
 
-/** Multi-voice WebAudio vehicle sound bank with Doppler/distance support and zero-leak disposal. */
+/** Multi-voice sample + waveguide vehicle sound bank with outdoor/cave convolution reverb. */
 export class VehicleAudioBank {
   private readonly ctx: BaseAudioContext;
   private readonly dest: AudioNode;
-  private readonly noise: SharedNoiseBuffers;
-  private readonly voices = new Map<string, VehicleVoice>();
   private readonly hooks: VehicleAudioHooks;
+  private readonly reverbOutdoor: ConvolverNode;
+  private readonly reverbCave: ConvolverNode;
+  private readonly outdoorGain: GainNode;
+  private readonly caveGain: GainNode;
+  private readonly wetBus: GainNode;
+  private readonly voices = new Map<string, SampleVehicleVoice>();
+  private lib: SampleLibrary | null = null;
+  private loading: Promise<void> | null = null;
+  private disposed = false;
   energy = 0;
 
   constructor(ctx: BaseAudioContext, dest: AudioNode, hooks: VehicleAudioHooks) {
     this.ctx = ctx;
     this.dest = dest;
     this.hooks = hooks;
-    this.noise = createSharedNoise(ctx);
+
+    this.wetBus = new GainNode(ctx, { gain: 1 });
+    this.reverbOutdoor = new ConvolverNode(ctx, { buffer: createSpaceImpulse(ctx, "outdoor") });
+    this.reverbCave = new ConvolverNode(ctx, { buffer: createSpaceImpulse(ctx, "cave") });
+    this.outdoorGain = new GainNode(ctx, { gain: 0.48 });
+    this.caveGain = new GainNode(ctx, { gain: 0 });
+    this.wetBus.connect(this.reverbOutdoor).connect(this.outdoorGain).connect(dest);
+    this.wetBus.connect(this.reverbCave).connect(this.caveGain).connect(dest);
   }
 
   get activeCount(): number {
     return this.voices.size;
   }
 
+  get loaded(): boolean {
+    return this.lib !== null;
+  }
+
+  /** Lazily fetches & decodes all 33 OGG/Opus vehicle audio assets (~0.74 MB). */
+  ensureLoaded(): void {
+    if (this.lib || this.loading || this.disposed) return;
+    this.loading = (async () => {
+      try {
+        const wgOn = await Promise.all(ROVER_RPM_POINTS.map((_, i) => fetchDecode(this.ctx, `rover_wg_${i}_on.ogg`)));
+        const wgOff = await Promise.all(ROVER_RPM_POINTS.map((_, i) => fetchDecode(this.ctx, `rover_wg_${i}_off.ogg`)));
+        const [
+          roverIdleReal,
+          roverLowReal,
+          roverMidReal,
+          roverHighReal,
+          skiffIdle,
+          skiffHover,
+          skiffTurbine,
+          skiffBoost,
+          waterSpray,
+          skidRoad,
+          rollGravel,
+          rollSand,
+          rollGrass,
+          windRush,
+          crashHeavy,
+          crashMed,
+          crashMetal,
+          crashThump,
+          blowoff,
+        ] = await Promise.all([
+          fetchDecode(this.ctx, "rover_idle_real.ogg"),
+          fetchDecode(this.ctx, "rover_4wd_low.ogg"),
+          fetchDecode(this.ctx, "rover_4wd_mid.ogg"),
+          fetchDecode(this.ctx, "rover_accel_high.ogg"),
+          fetchDecode(this.ctx, "skiff_idle.ogg"),
+          fetchDecode(this.ctx, "skiff_hover.ogg"),
+          fetchDecode(this.ctx, "skiff_turbine.ogg"),
+          fetchDecode(this.ctx, "skiff_boost.ogg"),
+          fetchDecode(this.ctx, "water_spray.ogg"),
+          fetchDecode(this.ctx, "skid_road.ogg"),
+          fetchDecode(this.ctx, "roll_gravel.ogg"),
+          fetchDecode(this.ctx, "roll_sand.ogg"),
+          fetchDecode(this.ctx, "roll_grass.ogg"),
+          fetchDecode(this.ctx, "wind_rush.ogg"),
+          fetchDecode(this.ctx, "crash_heavy.ogg"),
+          fetchDecode(this.ctx, "crash_med.ogg"),
+          fetchDecode(this.ctx, "crash_metal.ogg"),
+          fetchDecode(this.ctx, "crash_thump.ogg"),
+          fetchDecode(this.ctx, "blowoff.ogg"),
+        ]);
+        if (this.disposed) return;
+        this.lib = {
+          wgOn,
+          wgOff,
+          roverIdleReal,
+          roverLowReal,
+          roverMidReal,
+          roverHighReal,
+          skiffIdle,
+          skiffHover,
+          skiffTurbine,
+          skiffBoost,
+          waterSpray,
+          skidRoad,
+          rollGravel,
+          rollSand,
+          rollGrass,
+          windRush,
+          crashHeavy,
+          crashMed,
+          crashMetal,
+          crashThump,
+          blowoff,
+        };
+      } catch {
+        // Retry allowed on next interaction if offline or interrupted.
+        this.loading = null;
+      }
+    })();
+  }
+
+  /** Smoothly crossfades convolution reverb between outdoor early reflections and cave slapback. */
+  setCave(inCave: boolean): void {
+    const t = this.ctx.currentTime;
+    this.outdoorGain.gain.setTargetAtTime(inCave ? 0.12 : 0.48, t, 0.25);
+    this.caveGain.gain.setTargetAtTime(inCave ? 0.62 : 0, t, 0.25);
+  }
+
+  /** Plays impulse-scaled real CC0 layered impact (thump + metal crunch + glass/debris rattle). */
+  playCrash(impulse: number, pan = 0, gain = 1): boolean {
+    if (!this.lib) return false;
+    const k = clamp01(impulse);
+    const t = this.ctx.currentTime;
+    const fire = (buf: AudioBuffer, level: number, rate: number, delay = 0) => {
+      const src = new AudioBufferSourceNode(this.ctx, { buffer: buf, playbackRate: rate });
+      const g = new GainNode(this.ctx, { gain: level * gain });
+      const p = new StereoPannerNode(this.ctx, { pan: clamp(pan, -1, 1) });
+      const send = new GainNode(this.ctx, { gain: 0.34 });
+      src.connect(g).connect(p);
+      p.connect(this.dest);
+      p.connect(send).connect(this.wetBus);
+      src.start(t + delay);
+      src.onended = () => {
+        src.disconnect();
+        g.disconnect();
+        p.disconnect();
+        send.disconnect();
+      };
+    };
+
+    fire(this.lib.crashThump, 0.35 + k * 0.55, 0.88 + (1 - k) * 0.18, 0);
+    if (k > 0.55) {
+      fire(this.lib.crashHeavy, 0.42 + k * 0.45, 0.94 + Math.random() * 0.12, 0.01);
+      fire(this.lib.crashMetal, 0.24 + k * 0.32, 0.92 + Math.random() * 0.16, 0.09);
+    } else if (k > 0.24) {
+      fire(this.lib.crashMed, 0.36 + k * 0.4, 0.96 + Math.random() * 0.1, 0.01);
+      fire(this.lib.crashMetal, 0.18 + k * 0.2, 1.0 + Math.random() * 0.14, 0.06);
+    } else {
+      fire(this.lib.crashMetal, 0.2 + k * 0.35, 0.95 + Math.random() * 0.15, 0.01);
+    }
+    return true;
+  }
+
+  /** Plays real CC0 compressed-air turbo blow-off hiss. */
+  playBlowoff(intensity: number, pan = 0): boolean {
+    if (!this.lib) return false;
+    const src = new AudioBufferSourceNode(this.ctx, { buffer: this.lib.blowoff, playbackRate: 0.94 + Math.random() * 0.12 });
+    const g = new GainNode(this.ctx, { gain: clamp01(intensity) * 0.34 });
+    const p = new StereoPannerNode(this.ctx, { pan: clamp(pan, -1, 1) });
+    src.connect(g).connect(p).connect(this.dest);
+    src.start(this.ctx.currentTime);
+    src.onended = () => {
+      src.disconnect();
+      g.disconnect();
+      p.disconnect();
+    };
+    return true;
+  }
+
   update(dt: number, list: readonly VehicleVoiceInput[]): number {
+    if (list.length > 0) this.ensureLoaded();
+    if (!this.lib) return 0;
+
     const active = list.slice(0, MAX_VEHICLE_VOICES);
     const keep = new Set<string>();
     let totalEnergy = 0;
@@ -405,7 +640,6 @@ export class VehicleAudioBank {
       let voice = this.voices.get(item.id);
       if (!voice) {
         if (this.voices.size >= MAX_VEHICLE_VOICES) {
-          // Reuse the oldest idle voice to stay within the voice cap.
           const oldest = [...this.voices.entries()].sort((a, b) => a[1].lastSeen - b[1].lastSeen)[0];
           if (oldest) {
             this.voices.delete(oldest[0]);
@@ -415,7 +649,7 @@ export class VehicleAudioBank {
           }
         }
         if (!voice) {
-          voice = new VehicleVoice(this.ctx, this.dest, this.noise, item.kind);
+          voice = new SampleVehicleVoice(this.ctx, this.dest, this.wetBus, this.lib, item.kind);
           this.voices.set(item.id, voice);
         }
       } else {
@@ -444,8 +678,15 @@ export class VehicleAudioBank {
   }
 
   dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
     for (const v of this.voices.values()) v.dispose();
     this.voices.clear();
+    this.reverbOutdoor.disconnect();
+    this.reverbCave.disconnect();
+    this.outdoorGain.disconnect();
+    this.caveGain.disconnect();
+    this.wetBus.disconnect();
     this.energy = 0;
   }
 }

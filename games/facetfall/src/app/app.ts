@@ -514,19 +514,27 @@ export class FacetfallApp {
       const cell = Math.max(18, rect.w / RULES.cols);
       this.wellDrag.x += dx;
       this.wellDrag.y += dy;
+      let stepped = false;
       while (this.wellDrag.x > cell) {
         moveFocus(this.sim, "right");
         this.moved = true;
         this.wellDrag.x -= cell;
+        stepped = true;
       }
       while (this.wellDrag.x < -cell) {
         moveFocus(this.sim, "left");
         this.moved = true;
         this.wellDrag.x += cell;
+        stepped = true;
       }
       while (this.wellDrag.y > cell) {
         moveFocus(this.sim, "down");
         this.wellDrag.y -= cell;
+        stepped = true;
+      }
+      if (stepped) {
+        this.handleEvents();
+        this.sim.events = [];
       }
     });
     const endPointer = (e: PointerEvent) => {
@@ -547,11 +555,17 @@ export class FacetfallApp {
           rotateCube(this.sim, 0, dy > 0 ? -1 : 1);
         }
         this.rotatedCube = true;
+        this.handleEvents();
+        this.sim.events = [];
       } else if (this.swipe.onWell && Math.abs(dx) < 16 && Math.abs(dy) < 16) {
         rotateFocusShard(this.sim, 1);
         this.rotatedShard = true;
+        this.handleEvents();
+        this.sim.events = [];
       } else if (this.swipe.onWell && dy > 56 && Math.abs(dy) > Math.abs(dx) * 1.4) {
         hardDrop(this.sim);
+        this.handleEvents();
+        this.sim.events = [];
       }
     };
     this.canvas.addEventListener("pointerup", endPointer);
@@ -559,7 +573,7 @@ export class FacetfallApp {
   }
 
   private flickEdge(x: number, dx: number, dy: number): boolean {
-    if (!this.swipe.onWell || this.sim.chapter < 3) return false;
+    if (this.swipe.fingers > 1 || !this.swipe.onWell || this.sim.chapter < 3) return false;
     const face = this.sim.faces[this.sim.focus];
     if (!face.active) return false;
     const cells = occupies(face.active);
@@ -568,10 +582,14 @@ export class FacetfallApp {
     const outwardRight = cells.some(([cx]) => cx >= RULES.cols - 1) && dx > 28 && (x > rect.x + rect.w - 12 || dx > 36);
     if (outwardLeft && Math.abs(dx) >= Math.abs(dy) && edgeCross(this.sim, "left")) {
       this.crossed = true;
+      this.handleEvents();
+      this.sim.events = [];
       return true;
     }
     if (outwardRight && Math.abs(dx) >= Math.abs(dy) && edgeCross(this.sim, "right")) {
       this.crossed = true;
+      this.handleEvents();
+      this.sim.events = [];
       return true;
     }
     return false;

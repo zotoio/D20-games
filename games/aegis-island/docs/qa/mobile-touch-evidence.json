@@ -1,0 +1,183 @@
+{
+  "game": "aegis-island",
+  "renderer": "SwiftShader (software)",
+  "passed": 35,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "portrait (390x844): touch UI auto-shows on touch device",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "portrait (390x844) on-foot: HUD panels do not overlap",
+      "pass": true,
+      "detail": "{\"fire\":{\"left\":288,\"top\":738,\"right\":378,\"bottom\":828,\"width\":90,\"height\":90},\"arms\":{\"left\":283,\"top\":514,\"right\":378,\"bottom\":590,\"width\":95,\"height\":76},\"actions\":{\"left\":196,\"top\":593,\"right\":378,\"bottom\":828,\"width\":182,\"height\":235},\"corner\":{\"left\":286,\"top\":48,\"right\":378,\"bottom\":198,\"width\":92,\"height\":150}}"
+    },
+    {
+      "name": "portrait (390x844): FIRE button >= 72x72px",
+      "pass": true,
+      "detail": "{\"left\":288,\"top\":738,\"right\":378,\"bottom\":828,\"width\":90,\"height\":90}"
+    },
+    {
+      "name": "portrait (390x844): floating stick moves & forward push triggers sprint",
+      "pass": true,
+      "detail": "{\"walked\":4.46,\"autoSprint\":true,\"sprinting\":true}"
+    },
+    {
+      "name": "portrait (390x844): right drag changes yaw and pitch",
+      "pass": true,
+      "detail": "{\"dYaw\":-0.901,\"dPitch\":0.383}"
+    },
+    {
+      "name": "portrait (390x844): simultaneous move + look + fire works",
+      "pass": true,
+      "detail": "{\"moved\":1.99,\"dYaw\":0.706,\"shots\":5}"
+    },
+    {
+      "name": "portrait (390x844): ADS toggle aims weapon",
+      "pass": true,
+      "detail": "{\"aim\":0.99}"
+    },
+    {
+      "name": "portrait (390x844): CROUCH toggles crouch",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "portrait (390x844): RELOAD refills magazine",
+      "pass": true,
+      "detail": "{\"before\":31,\"after\":36}"
+    },
+    {
+      "name": "portrait (390x844): SWAP tap cycles weapon",
+      "pass": true,
+      "detail": "{\"weapon\":\"scatter\"}"
+    },
+    {
+      "name": "portrait (390x844): SWAP long-press radial picks weapon",
+      "pass": true,
+      "detail": "{\"radialOpen\":true,\"radialPicked\":\"rail\"}"
+    },
+    {
+      "name": "portrait (390x844): vehicle mode switches cluster",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "portrait (390x844) vehicle: HUD panels do not overlap",
+      "pass": true,
+      "detail": "{\"fire\":{\"left\":294,\"top\":732,\"right\":378,\"bottom\":828,\"width\":84,\"height\":96},\"arms\":{\"left\":216,\"top\":479,\"right\":378,\"bottom\":590,\"width\":162,\"height\":111},\"actions\":{\"left\":196,\"top\":593,\"right\":378,\"bottom\":828,\"width\":182,\"height\":235},\"corner\":{\"left\":286,\"top\":48,\"right\":378,\"bottom\":198,\"width\":92,\"height\":150}}"
+    },
+    {
+      "name": "portrait (390x844): vehicle GAS pedal drives forward",
+      "pass": true,
+      "detail": "{\"metres\":5.11,\"speed\":7.83}"
+    },
+    {
+      "name": "portrait (390x844): vehicle EXIT button leaves vehicle",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "portrait (390x844): auto-hides on keyboard & auto-shows on touch",
+      "pass": true,
+      "detail": "{\"hiddenAfterKey\":true,\"shownAfterTouch\":true}"
+    },
+    {
+      "name": "portrait (390x844): fixed-step simulation overhead < 8ms/frame",
+      "pass": true,
+      "detail": "{\"simMs\":0.58}"
+    },
+    {
+      "name": "portrait (390x844): zero console errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "landscape (844x390): touch UI auto-shows on touch device",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "landscape (844x390) on-foot: HUD panels do not overlap",
+      "pass": true,
+      "detail": "{\"fire\":{\"left\":752,\"top\":300,\"right\":832,\"bottom\":380,\"width\":80,\"height\":80},\"arms\":{\"left\":561,\"top\":304,\"right\":656,\"bottom\":380,\"width\":95,\"height\":76},\"actions\":{\"left\":672,\"top\":189,\"right\":832,\"bottom\":380,\"width\":160,\"height\":191},\"corner\":{\"left\":746,\"top\":8,\"right\":830,\"bottom\":150,\"width\":84,\"height\":142}}"
+    },
+    {
+      "name": "landscape (844x390): FIRE button >= 72x72px",
+      "pass": true,
+      "detail": "{\"left\":752,\"top\":300,\"right\":832,\"bottom\":380,\"width\":80,\"height\":80}"
+    },
+    {
+      "name": "landscape (844x390): floating stick moves & forward push triggers sprint",
+      "pass": true,
+      "detail": "{\"walked\":4.46,\"autoSprint\":true,\"sprinting\":true}"
+    },
+    {
+      "name": "landscape (844x390): right drag changes yaw and pitch",
+      "pass": true,
+      "detail": "{\"dYaw\":-0.901,\"dPitch\":0.383}"
+    },
+    {
+      "name": "landscape (844x390): simultaneous move + look + fire works",
+      "pass": true,
+      "detail": "{\"moved\":1.99,\"dYaw\":0.699,\"shots\":5}"
+    },
+    {
+      "name": "landscape (844x390): ADS toggle aims weapon",
+      "pass": true,
+      "detail": "{\"aim\":0.99}"
+    },
+    {
+      "name": "landscape (844x390): CROUCH toggles crouch",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "landscape (844x390): RELOAD refills magazine",
+      "pass": true,
+      "detail": "{\"before\":31,\"after\":36}"
+    },
+    {
+      "name": "landscape (844x390): SWAP tap cycles weapon",
+      "pass": true,
+      "detail": "{\"weapon\":\"scatter\"}"
+    },
+    {
+      "name": "landscape (844x390): vehicle mode switches cluster",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "landscape (844x390) vehicle: HUD panels do not overlap",
+      "pass": true,
+      "detail": "{\"fire\":{\"left\":756,\"top\":296,\"right\":832,\"bottom\":380,\"width\":76,\"height\":84},\"arms\":{\"left\":500,\"top\":269,\"right\":656,\"bottom\":380,\"width\":156,\"height\":111},\"actions\":{\"left\":672,\"top\":189,\"right\":832,\"bottom\":380,\"width\":160,\"height\":191},\"corner\":{\"left\":746,\"top\":8,\"right\":830,\"bottom\":150,\"width\":84,\"height\":142}}"
+    },
+    {
+      "name": "landscape (844x390): vehicle GAS pedal drives forward",
+      "pass": true,
+      "detail": "{\"metres\":5.11,\"speed\":7.83}"
+    },
+    {
+      "name": "landscape (844x390): vehicle EXIT button leaves vehicle",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "landscape (844x390): auto-hides on keyboard & auto-shows on touch",
+      "pass": true,
+      "detail": "{\"hiddenAfterKey\":true,\"shownAfterTouch\":true}"
+    },
+    {
+      "name": "landscape (844x390): fixed-step simulation overhead < 8ms/frame",
+      "pass": true,
+      "detail": "{\"simMs\":0.45}"
+    },
+    {
+      "name": "landscape (844x390): zero console errors",
+      "pass": true,
+      "detail": "[]"
+    }
+  ]
+}

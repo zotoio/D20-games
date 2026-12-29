@@ -596,7 +596,7 @@ export class FacetfallStage {
     const angle = 2 * Math.acos(Math.min(1, Math.abs(delta.w)));
     const s = Math.sqrt(Math.max(1e-8, 1 - delta.w * delta.w));
     const axis = angle < 1e-4 ? new THREE.Vector3() : new THREE.Vector3(delta.x / s, delta.y / s, delta.z / s);
-    const accel = axis.multiplyScalar(angle * 16).addScaledVector(this.spin, -3.4);
+    const accel = axis.multiplyScalar(angle * 22).addScaledVector(this.spin, -5.2);
     this.spin.addScaledVector(accel, dt);
     const step = this.spin.length() * dt;
     if (step > 1e-5) {
@@ -612,19 +612,24 @@ export class FacetfallStage {
       vis = { x, y, vx: 0, vy: 0, piece };
       this.shardVis.set(id, vis);
     }
-    if (this.reducedMotion || dt > 0.2) {
+    if (this.reducedMotion || dt > 0.25) {
       vis.x = x;
       vis.y = y;
       vis.vx = 0;
       vis.vy = 0;
       return vis;
     }
-    vis.vx += (x - vis.x) * 22 * dt;
-    vis.vy += (y - vis.y) * 15 * dt;
-    vis.vx *= Math.exp(-dt * 3.1);
-    vis.vy *= Math.exp(-dt * 2.6);
-    vis.x += vis.vx * dt;
-    vis.y += vis.vy * dt;
+    let left = dt;
+    while (left > 1e-4) {
+      const h = Math.min(left, 1 / 60);
+      vis.vx += (x - vis.x) * 42 * h;
+      vis.vy += (y - vis.y) * 36 * h;
+      vis.vx *= Math.exp(-h * 6.5);
+      vis.vy *= Math.exp(-h * 6);
+      vis.x += vis.vx * h;
+      vis.y += vis.vy * h;
+      left -= h;
+    }
     return vis;
   }
 

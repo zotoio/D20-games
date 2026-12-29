@@ -6,6 +6,7 @@ export interface FirstPersonRig {
   readonly root: THREE.Group;
   readonly lanternWorldPos: THREE.Vector3;
   triggerReach(): void;
+  setPresence(target: number, snap?: boolean): void;
   update(dt: number, time: number, moveSpeed: number, yawVel: number, pitchVel: number, reducedMotion: boolean): void;
   dispose(): void;
 }
@@ -103,6 +104,8 @@ export function createFirstPersonRig(shared: CharcoalSharedUniforms): FirstPerso
   let bobPhase = 0;
   let swingZ = 0;
   let swingX = 0;
+  let presence = 1;
+  let targetPresence = 1;
 
   return {
     root,
@@ -110,8 +113,17 @@ export function createFirstPersonRig(shared: CharcoalSharedUniforms): FirstPerso
     triggerReach() {
       reachTimer = 1.0;
     },
+    setPresence(target, snap = false) {
+      targetPresence = THREE.MathUtils.clamp(target, 0, 1);
+      if (snap) presence = targetPresence;
+    },
     update(dt, time, moveSpeed, yawVel, pitchVel, reducedMotion) {
       const motion = reducedMotion ? 0.2 : 1.0;
+      presence += (targetPresence - presence) * Math.min(1, dt * (reducedMotion ? 16 : 6));
+      // Smoothly lower hands beneath the frame during elevated/wide/title/ending vistas
+      const tuckY = (1 - presence) * -0.82;
+      root.visible = presence > 0.03;
+
       bobPhase += dt * (2.2 + moveSpeed * 4.5);
       const bobY = Math.sin(bobPhase) * (0.01 + moveSpeed * 0.025) * motion;
       const bobX = Math.cos(bobPhase * 0.5) * (0.008 + moveSpeed * 0.016) * motion;
@@ -123,13 +135,13 @@ export function createFirstPersonRig(shared: CharcoalSharedUniforms): FirstPerso
       swingX += (targetSwingX - swingX) * Math.min(1, dt * 6);
       lanternSwing.rotation.set(swingX, 0, swingZ);
 
-      leftPivot.position.set(-0.44 + bobX, -0.22 + bobY, -0.74);
+      leftPivot.position.set(-0.44 + bobX, -0.22 + bobY + tuckY, -0.74);
 
       // Flame flicker
       const flicker = 0.9 + Math.sin(time * 8.3) * 0.07 + Math.cos(time * 13.7) * 0.04;
       halo.scale.setScalar(0.6 * flicker);
-      haloMat.opacity = 0.54 * flicker;
-      shared.uLanternPower.value = 0.92 + Math.sin(time * 7.2) * 0.08;
+      haloMat.opacity = 0.54 * flicker * presence;
+      shared.uLanternPower.value = 0.68 + presence * 0.24 + Math.sin(time * 7.2) * 0.06;
 
       // Charcoal-hand reach & sketch stroke animation
       if (reachTimer > 0) {
@@ -139,13 +151,17 @@ export function createFirstPersonRig(shared: CharcoalSharedUniforms): FirstPerso
       const sketchZig = reachTimer > 0 ? Math.sin(reachTimer * 24) * 0.02 : 0;
       rightPivot.position.set(
         0.42 - reach * 0.12 - bobX + sketchZig,
-        -0.26 + reach * 0.09 + bobY * 0.8,
+        -0.26 + reach * 0.09 + bobY * 0.8 + tuckY,
         -0.68 - reach * 0.1,
       );
       rightPivot.rotation.set(-reach * 0.18, reach * 0.16, reach * 0.08);
 
       // Update world-space lantern position for all NPR shaders
-      lantern.getWorldPosition(lanternWorldPos);
+      if (root.visible) {
+        lantern.getWorldPosition(lanternWorldPos);
+      } else {
+        lanternWorldPos.set(-1.4, 1.4, 0.8);
+      }
       shared.uLanternPos.value.copy(lanternWorldPos);
     },
     dispose() {

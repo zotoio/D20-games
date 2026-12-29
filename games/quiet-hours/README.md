@@ -24,7 +24,21 @@ The score is synthesized felt piano, coastal surf and rain, a foghorn drone, a r
 
 <video src="media/quiet-hours-intro.mp4" poster="media/quiet-hours-poster.png" controls playsinline width="100%"></video>
 
-## 3D First-Person Charcoal & Particle Guidance
+## 5-Act Camera & Emotional Arc (Why Perspective Shifts)
+
+First-person view is used **intentionally, not universally**: the camera perspective itself evolves across Saltmere's emotional arc (`src/content/camera-arc.ts`), tucking Mara's lantern and charcoal hands cleanly below the frame whenever stepping back serves the chapter better:
+
+| Stage / Act | Camera Profile | Hands (`fpPresence`) | Emotional Purpose |
+| --- | --- | --- | --- |
+| **Title & Ending** | `harbour_vista` (unobstructed wide panorama) | `0.0` (hidden) | Let Saltmere's Escheresque skyline and dawn harbour breathe freely. |
+| **Act I · Carry Less** | `fp_close` (intimate close first-person) | `0.92` | Burnout presses right in around you; clearing space feels physical inside your own view. |
+| **Act II · Say It Plain** | `terrace_stage` (stepped-back street stage) | `0.0` | Stepping back a pace lets you read all 3 signs, clouds, or doorplates side-by-side without guessing. |
+| **Act III · Find Your Shape** | `diorama_high` (elevated oblique diorama) | `0.0` | Dissociation hovers slightly outside the scene while you reconnect patch lines and sketch solid ground. |
+| **Act IV · Keep What Matters** | `harbour_vista` (wide open coastal vista) | `0.0` | Open coast puts grief, scarce voice, debt, and the Lighthouse beam in honest harbour scale. |
+| **Act V · Ch. 18 (Borrowed Hours)** | `seated_table` (calm eye-level kitchen table) | `0.72` | Returns close across from Nora so staying present feels intimate instead of rewinding. |
+| **Act V · Ch. 19 (Local Gravity Garden)** | `dawn_orbit` (rising constellation view) | `0.0` | Gently pulls upward as stone, rain, and thyme hold steady orbits in warm dawn. |
+
+## 3D Charcoal & Particle Guidance
 
 Every scene runs live inside a single **Three.js / WebGL** Escheresque Saltmere plaza rendered with custom GLSL NPR shaders (`src/render/shaders.ts`):
 

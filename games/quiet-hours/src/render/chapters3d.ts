@@ -1000,11 +1000,12 @@ const buildUnreliableLighthouse: BuilderFn = (shared) => {
   });
   const beamGeo = new THREE.ConeGeometry(2.1, 7.8, 18, 1, true);
   beamGeo.translate(0, -3.9, 0);
-  beamGeo.rotateX(Math.PI * 0.5);
+  // Rotate base from -Y to +Z so the cone projects forward from the lamp room over the ferries.
+  beamGeo.rotateX(-Math.PI * 0.5);
   const beamMesh = new THREE.Mesh(beamGeo, beamMat);
-  beamMesh.position.set(0, 4.5, -9.2);
+  beamMesh.position.set(0, 4.5, -8.55);
   beamMesh.rotation.order = "YXZ";
-  beamMesh.rotation.x = -0.55;
+  beamMesh.rotation.x = 0.58;
   root.add(beamMesh);
 
   // 3 bobbing wooden ferry boats

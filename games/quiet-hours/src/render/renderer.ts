@@ -1,6 +1,9 @@
 import {
   type AudioEnergyBands,
   type BlendedAtmosphere,
+  CAMERA_PROFILES,
+  CHAPTER_CAMERA_ARC,
+  type CameraArcProfile,
   type EmotionalState,
   MECHANICS,
   type MechanicId,
@@ -68,6 +71,8 @@ export class QuietHoursRenderer {
   private lastMoveEnergy = 0;
   private isTitleMode = true;
   private lastPageWasPlay = false;
+  private activeCameraProfile: CameraArcProfile = "harbour_vista";
+  private lastCameraChapterId: MechanicId | null = null;
   private perfSamples: number[] = [];
   private disposed = false;
 
@@ -132,13 +137,14 @@ export class QuietHoursRenderer {
     return this.hoveredMeta;
   }
 
-  getCameraInfo(): { x: number; y: number; z: number; yaw: number; pitch: number } {
+  getCameraInfo(): { x: number; y: number; z: number; yaw: number; pitch: number; profile: CameraArcProfile } {
     return {
       x: this.cameraRig.position.x,
       y: this.cameraRig.position.y,
       z: this.cameraRig.position.z,
       yaw: this.cameraRig.yaw,
       pitch: this.cameraRig.pitch,
+      profile: this.activeCameraProfile,
     };
   }
 
@@ -349,10 +355,33 @@ export class QuietHoursRenderer {
       this.completionBloom = Math.max(0, this.completionBloom - clampedDt * 0.55);
     }
 
-    // First-person camera movement (gentle panoramic sway on Title / Ending)
+    const arc = CHAPTER_CAMERA_ARC[snapshot.id];
+    const profileKey: CameraArcProfile = isNowPlay ? arc.profile : "harbour_vista";
+    const profile = CAMERA_PROFILES[profileKey];
+    const isPortrait = this.camera.aspect < 0.8;
+    const isSquare = this.camera.aspect < 1.2;
+    const fov = isPortrait ? profile.fovPortrait : isSquare ? (profile.fovDesktop + profile.fovPortrait) * 0.5 : profile.fovDesktop;
+    const off = isNowPlay ? arc.posOffset : undefined;
+    const targetPos: readonly [number, number, number] = off
+      ? [profile.basePos[0] + off[0], profile.basePos[1] + off[1], profile.basePos[2] + off[2]]
+      : profile.basePos;
+    const targetPitch = isNowPlay
+      ? profile.basePitch + (arc.pitchOffset ?? 0)
+      : page === "ending"
+        ? 0.04
+        : -0.04;
+    const targetYaw = isNowPlay
+      ? profile.baseYaw
+      : Math.sin(this.elapsed * 0.18) * (settings.reducedMotion ? 0.02 : 0.12);
+    const profileChanged = profileKey !== this.activeCameraProfile || snapshot.id !== this.lastCameraChapterId;
+    const snapCamera = profileChanged && clampedDt >= 0.18;
+    this.activeCameraProfile = profileKey;
+    this.lastCameraChapterId = snapshot.id;
+    this.cameraRig.setTarget({ pos: targetPos, yaw: targetYaw, pitch: targetPitch, fov }, snapCamera);
+    this.fpRig.setPresence(isNowPlay ? profile.fpPresence : 0.0, snapCamera);
+
+    // Update camera smoothly along the 5-Act emotional perspective arc
     if (page === "title" || page === "ending") {
-      this.cameraRig.yaw = Math.sin(this.elapsed * 0.18) * (settings.reducedMotion ? 0.02 : 0.12);
-      this.cameraRig.pitch = page === "ending" ? 0.08 : -0.02;
       this.cameraRig.update(animDt, 0, 0, 0, 0, this.camera, settings.reducedMotion);
     } else {
       this.cameraRig.update(animDt, this.moveX, this.moveZ, this.thumbX, this.thumbY, this.camera, settings.reducedMotion);

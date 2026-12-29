@@ -1,5 +1,12 @@
 import * as THREE from "three";
 
+export interface CameraTargetState {
+  pos: readonly [number, number, number];
+  yaw: number;
+  pitch: number;
+  fov: number;
+}
+
 export interface CameraRig {
   readonly position: THREE.Vector3;
   readonly forward: THREE.Vector3;
@@ -8,6 +15,7 @@ export interface CameraRig {
   moveSpeed: number;
   yawVel: number;
   pitchVel: number;
+  setTarget(target: CameraTargetState, snap?: boolean): void;
   resetForChapter(): void;
   applyLookDelta(dxPx: number, dyPx: number): void;
   update(
@@ -21,19 +29,28 @@ export interface CameraRig {
   ): void;
 }
 
-const EYE_HEIGHT = 1.65;
-const START_Z = 2.4;
-
-/** Smooth first-person camera controller supporting WASD/Arrows, virtual thumbstick, and drag-to-look. */
+/**
+ * Adaptive 3D camera controller managing the 5-Act perspective arc:
+ * smoothly interpolates anchor position, pitch, yaw, and FOV between close first-person,
+ * terrace-stage pullback, elevated diorama, open harbour vista, seated table, and dawn orbit
+ * while preserving WASD/thumbstick exploration and drag-to-look offsets.
+ */
 export function createCameraRig(): CameraRig {
-  const position = new THREE.Vector3(0, EYE_HEIGHT, START_Z);
+  const position = new THREE.Vector3(0, 2.4, 4.0);
+  const anchorPos = new THREE.Vector3(0, 2.4, 4.0);
+  const userOffset = new THREE.Vector3(0, 0, 0);
   const forward = new THREE.Vector3(0, 0, -1);
+
+  let baseYaw = 0;
+  let basePitch = -0.08;
+  let lookYawOffset = 0;
+  let lookPitchOffset = 0;
   let yaw = 0;
-  let pitch = -0.04;
-  let targetYaw = 0;
-  let targetPitch = -0.04;
+  let pitch = -0.08;
+  let targetFov = 58;
+  let currentFov = 58;
   let prevYaw = 0;
-  let prevPitch = -0.04;
+  let prevPitch = -0.08;
   let moveSpeed = 0;
   let yawVel = 0;
   let pitchVel = 0;
@@ -41,6 +58,7 @@ export function createCameraRig(): CameraRig {
   const euler = new THREE.Euler(0, 0, 0, "YXZ");
   const rightVec = new THREE.Vector3();
   const fwdFlat = new THREE.Vector3();
+  const desiredPos = new THREE.Vector3();
 
   return {
     position,
@@ -50,14 +68,14 @@ export function createCameraRig(): CameraRig {
     },
     set yaw(v: number) {
       yaw = v;
-      targetYaw = v;
+      lookYawOffset = v - baseYaw;
     },
     get pitch() {
       return pitch;
     },
     set pitch(v: number) {
       pitch = v;
-      targetPitch = v;
+      lookPitchOffset = v - basePitch;
     },
     get moveSpeed() {
       return moveSpeed;
@@ -68,24 +86,41 @@ export function createCameraRig(): CameraRig {
     get pitchVel() {
       return pitchVel;
     },
+    setTarget(target, snap = false) {
+      anchorPos.set(target.pos[0], target.pos[1], target.pos[2]);
+      baseYaw = target.yaw;
+      basePitch = target.pitch;
+      targetFov = target.fov;
+      if (snap) {
+        userOffset.set(0, 0, 0);
+        lookYawOffset = 0;
+        lookPitchOffset = 0;
+        position.copy(anchorPos);
+        yaw = baseYaw;
+        pitch = basePitch;
+        prevYaw = yaw;
+        prevPitch = pitch;
+        currentFov = targetFov;
+      }
+    },
     resetForChapter() {
-      position.set(0, EYE_HEIGHT, START_Z);
-      yaw = 0;
-      pitch = -0.05;
-      targetYaw = 0;
-      targetPitch = -0.05;
-      prevYaw = 0;
-      prevPitch = -0.05;
+      userOffset.set(0, 0, 0);
+      lookYawOffset = 0;
+      lookPitchOffset = 0;
       moveSpeed = 0;
     },
     applyLookDelta(dxPx, dyPx) {
-      targetYaw = THREE.MathUtils.clamp(targetYaw - dxPx * 0.0048, -Math.PI * 0.68, Math.PI * 0.68);
-      targetPitch = THREE.MathUtils.clamp(targetPitch - dyPx * 0.0042, -0.78, 0.72);
+      lookYawOffset = THREE.MathUtils.clamp(lookYawOffset - dxPx * 0.0046, -Math.PI * 0.58, Math.PI * 0.58);
+      lookPitchOffset = THREE.MathUtils.clamp(lookPitchOffset - dyPx * 0.004, -0.58, 0.58);
     },
     update(dt, moveX, moveZ, thumbX, thumbY, camera, reducedMotion) {
-      const smooth = Math.min(1, dt * (reducedMotion ? 18 : 11));
-      yaw += (targetYaw - yaw) * smooth;
-      pitch += (targetPitch - pitch) * smooth;
+      const glide = Math.min(1, dt * (reducedMotion ? 18 : 5.2));
+      const lookSmooth = Math.min(1, dt * (reducedMotion ? 18 : 11));
+
+      const targetYaw = baseYaw + lookYawOffset;
+      const targetPitch = THREE.MathUtils.clamp(basePitch + lookPitchOffset, -0.82, 0.65);
+      yaw += (targetYaw - yaw) * lookSmooth;
+      pitch += (targetPitch - pitch) * lookSmooth;
       yawVel = (yaw - prevYaw) / Math.max(0.001, dt);
       pitchVel = (pitch - prevPitch) / Math.max(0.001, dt);
       prevYaw = yaw;
@@ -99,12 +134,20 @@ export function createCameraRig(): CameraRig {
       if (mag > 0.02) {
         fwdFlat.set(-Math.sin(yaw), 0, -Math.cos(yaw)).normalize();
         rightVec.set(Math.cos(yaw), 0, -Math.sin(yaw)).normalize();
-        const spd = 4.2 * dt;
-        position.addScaledVector(rightVec, inX * spd);
-        position.addScaledVector(fwdFlat, -inZ * spd);
-        // Keep Mara comfortably within the scenic coastal plaza
-        position.x = THREE.MathUtils.clamp(position.x, -7.2, 7.2);
-        position.z = THREE.MathUtils.clamp(position.z, -5.8, 5.8);
+        const spd = 4.0 * dt;
+        userOffset.addScaledVector(rightVec, inX * spd);
+        userOffset.addScaledVector(fwdFlat, -inZ * spd);
+        userOffset.x = THREE.MathUtils.clamp(userOffset.x, -5.2, 5.2);
+        userOffset.z = THREE.MathUtils.clamp(userOffset.z, -4.6, 4.2);
+      }
+
+      desiredPos.copy(anchorPos).add(userOffset);
+      position.lerp(desiredPos, glide);
+
+      if (Math.abs(targetFov - currentFov) > 0.05) {
+        currentFov += (targetFov - currentFov) * glide;
+        camera.fov = currentFov;
+        camera.updateProjectionMatrix();
       }
 
       euler.set(pitch, yaw, 0, "YXZ");

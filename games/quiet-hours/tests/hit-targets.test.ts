@@ -2,7 +2,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { SeededRng } from "@demos/core";
 import { describe, expect, it } from "vitest";
-import { CHAPTER_MEANINGS, CHAPTER_VISUALS, MECHANIC_IDS, type MechanicId } from "../src/content/index.ts";
+import {
+  CAMERA_PROFILES,
+  CHAPTER_CAMERA_ARC,
+  CHAPTER_MEANINGS,
+  CHAPTER_VISUALS,
+  MECHANIC_IDS,
+  type MechanicId,
+} from "../src/content/index.ts";
 import {
   MECHANIC_REGISTRY,
   createInitialNarrativeState,
@@ -301,5 +308,21 @@ describe("Touch-only Minimal mode accessibility (all 19 chapters + zero scene-ID
       expect(m.completionLine.length, `${id}.completionLine`).toBeGreaterThan(6);
       expect(m.completionLine.split(/\s+/).length, `${id}.completionLine must be concise`).toBeLessThanOrEqual(8);
     }
+  });
+
+  it("assigns an intentional camera arc profile across all 19 chapters with non-FP views for stepped-back acts", () => {
+    const usedProfiles = new Set<string>();
+    for (const id of MECHANIC_IDS) {
+      const arc = CHAPTER_CAMERA_ARC[id];
+      expect(arc).toBeDefined();
+      const def = CAMERA_PROFILES[arc.profile];
+      expect(def.whyFraming.length).toBeGreaterThan(12);
+      usedProfiles.add(arc.profile);
+    }
+    expect(usedProfiles.size).toBeGreaterThanOrEqual(5);
+    expect(CAMERA_PROFILES[CHAPTER_CAMERA_ARC.booked_floor.profile].fpPresence).toBeGreaterThan(0.5);
+    expect(CAMERA_PROFILES[CHAPTER_CAMERA_ARC.misheard_street.profile].fpPresence).toBe(0);
+    expect(CAMERA_PROFILES[CHAPTER_CAMERA_ARC.unreliable_lighthouse.profile].fpPresence).toBe(0);
+    expect(CAMERA_PROFILES[CHAPTER_CAMERA_ARC.local_gravity_garden.profile].fpPresence).toBe(0);
   });
 });

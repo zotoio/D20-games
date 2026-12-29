@@ -169,7 +169,38 @@ async function run() {
       window.__GAME_TEST_HOOKS__.invokeAction("launch_stable");
       window.__GAME_TEST_HOOKS__.step(1.3, true);
     });
+    const orbitCam = await page.evaluate(() => window.__GAME_TEST_HOOKS__.app.renderer.getCameraInfo().profile);
+    assert.equal(orbitCam, "dawn_orbit", `Expected dawn_orbit on Local Gravity Garden, got ${orbitCam}`);
     await page.screenshot({ path: path.join(QA_DIR, "06c-local-gravity-garden.png") });
+
+    // 7b. Verify camera arc shifts across Acts (FP -> Terrace Stage -> Diorama -> Harbour Vista -> Seated Table -> Dawn Orbit)
+    const arcCheck = {};
+    for (const [key, id, shot] of [
+      ["act1", "booked_floor", null],
+      ["act2", "misheard_street", "02b-act2-misheard-street-terrace.png"],
+      ["act3", "ink_ground", "03b-act3-ink-ground-diorama.png"],
+      ["act4", "unreliable_lighthouse", null],
+      ["act5a", "borrowed_hours", null],
+      ["act5b", "local_gravity_garden", null],
+    ]) {
+      arcCheck[key] = await page.evaluate((sceneId) => {
+        window.__GAME_TEST_HOOKS__.jumpToScene(sceneId);
+        window.__GAME_TEST_HOOKS__.step(1.2, true);
+        return window.__GAME_TEST_HOOKS__.app.renderer.getCameraInfo().profile;
+      }, id);
+      if (shot) {
+        await page.waitForTimeout(420);
+        await page.screenshot({ path: path.join(QA_DIR, shot) });
+      }
+    }
+    assert.deepEqual(arcCheck, {
+      act1: "fp_close",
+      act2: "terrace_stage",
+      act3: "diorama_high",
+      act4: "harbour_vista",
+      act5a: "seated_table",
+      act5b: "dawn_orbit",
+    });
 
     // Frame timing snapshot (desktop Ultra)
     const perf = await page.evaluate(() => window.__GAME_TEST_HOOKS__.app.renderer.getPerfStats());

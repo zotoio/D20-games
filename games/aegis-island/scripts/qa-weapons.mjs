@@ -7,6 +7,7 @@ import { ARGS, hooks, open, serve, waitScreen } from "./lib.mjs";
  * Headless Chrome GPU QA for ALL Isle of Aegis first-person viewmodels (v2):
  * - 1920x1080 Full-HD hip, ADS, and mid-reload close-ups for every weapon
  * - 390x844 mobile portrait framing check for rifle + scatter + rail + arc
+ * - Rifle 4-frame reload strip (reach, grip, drop, bolt)
  * - Animated sequence frames (--clip)
  * - Real per-preset rebuilt GPU perf (ultra / high / medium / low) with console error gate
  *
@@ -130,7 +131,7 @@ async function captureWeaponSet(page, cdp, prefix, bucket) {
     await shot(page, cdp, `debug-${prefix}${wId}-ads`);
     await hooks(page, (h) => h.debugHands(false));
 
-    // Reload mid-frame (shows left hand sweeping mag + right hand bracing grip + RLD SYNC!)
+    // Reload mid-frame: support hand wrapping the seated magazine.
     await hooks(page, (h, id) => {
       const wv = h.app.game.sys.arsenal.weapons;
       wv.aim = 0;
@@ -190,6 +191,40 @@ try {
   await settle(page, 0.5);
 
   await captureWeaponSet(page, cdp, "", report.coverage.desktop);
+
+  // Rifle reload strip: reach, wrap the mag, drop it, slap the bolt.
+  const stripPhases = [
+    { name: "rifle-reload-reach", t: 0.14 },
+    { name: "rifle-reload-grip", t: 0.34 },
+    { name: "rifle-reload-drop", t: 0.56 },
+    { name: "rifle-reload-bolt", t: 0.84 },
+  ];
+  await hooks(page, (h) => {
+    h.app.game.sys.arsenal.weapons.equip("rifle");
+  });
+  await settle(page, 0.55);
+  for (const phase of stripPhases) {
+    await hooks(page, (h) => {
+      const wv = h.app.game.sys.arsenal.weapons;
+      wv.aim = 0;
+      wv.reloading = 0;
+      wv.inv.ammo.rifle.mag = Math.max(1, wv.inv.ammo.rifle.mag - 2);
+      wv.reload();
+    });
+    const frames = await hooks(page, (h, t) => {
+      const wv = h.app.game.sys.arsenal.weapons;
+      return Math.max(4, Math.round(wv.def.reload * t * 30));
+    }, phase.t);
+    for (let k = 0; k < frames; k++) {
+      await hooks(page, (h) => {
+        const wv = h.app.game.sys.arsenal.weapons;
+        wv.step(1 / 30, false, false);
+        wv.animate(1 / 30, 0, 0);
+      });
+    }
+    await shot(page, cdp, phase.name);
+    await settle(page, 2.2);
+  }
 
   // Full mobile portrait check (390x844) for ALL 4 weapons (hip, ads, reload + debug boxes)
   await page.setViewportSize({ width: 390, height: 844 });

@@ -1,0 +1,36 @@
+{
+  "stage": "after",
+  "timestamp": "2026-12-29T07:19:59.580Z",
+  "gpu": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
+  "perf": {
+    "ultra": {
+      "frames": 45,
+      "msPerFrame": 6.29,
+      "fps": 158.9,
+      "calls": 1078,
+      "triangles": 17510490
+    },
+    "high": {
+      "frames": 45,
+      "msPerFrame": 5.81,
+      "fps": 172.1,
+      "calls": 1079,
+      "triangles": 17518872
+    },
+    "medium": {
+      "frames": 45,
+      "msPerFrame": 6.24,
+      "fps": 160.1,
+      "calls": 1079,
+      "triangles": 17517340
+    },
+    "low": {
+      "frames": 45,
+      "msPerFrame": 6.54,
+      "fps": 153,
+      "calls": 1081,
+      "triangles": 17521024
+    }
+  },
+  "errors": []
+}

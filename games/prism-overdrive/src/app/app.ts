@@ -25,14 +25,7 @@ import { View } from "../view/index.ts";
 import { buildWorld, readSeed, type World } from "../world/world.ts";
 import { Hand } from "./hand.ts";
 import { Input } from "./input.ts";
-import {
-  extractGpuRenderer,
-  loadQualityOverride,
-  probeQualityPreset,
-  ResolutionGovernor,
-  saveQualityOverride,
-  type QualityOverride,
-} from "@demos/quality";
+import { AdaptiveSession, extractGpuRenderer, type QualityOverride } from "@demos/quality";
 import { bestLap, keepLap, readSettings, readTour, writeSettings, writeTour } from "./storage.ts";
 
 export type Page = "title" | "race" | "pause" | "results" | "shop" | "help" | "lab";
@@ -72,7 +65,7 @@ export class App implements Host {
   private from: Page = "title";
   private why: string | null = null;
   private readonly loop = new FixedLoop();
-  private governor: ResolutionGovernor;
+  private governor: AdaptiveSession;
   qualityOverride: QualityOverride;
   private readonly known = new Set<string>();
   private readonly abort = new AbortController();
@@ -91,15 +84,13 @@ export class App implements Host {
     this.ui = ui;
     this.settings = readSettings();
     this.tour = readTour();
-    this.qualityOverride = loadQualityOverride("prism-overdrive/quality");
     this.stage = new Stage(canvas);
-    const resolvedQ = probeQualityPreset(this.qualityOverride, extractGpuRenderer(this.stage.renderer.getContext()), "ultra").preset;
-    this.stage.applyQuality(resolvedQ);
-    this.governor = new ResolutionGovernor({
-      basePixelRatio: window.devicePixelRatio || 1,
-      maxPixelRatio: resolvedQ === "mobile" ? 1.5 : resolvedQ === "low" ? 1.0 : resolvedQ === "medium" ? 1.35 : resolvedQ === "high" ? 1.75 : 2.0,
-      minPixelRatio: resolvedQ === "mobile" ? 0.75 : 0.65,
+    this.governor = new AdaptiveSession({
+      storageKey: "prism-overdrive/quality",
+      gpuRenderer: extractGpuRenderer(this.stage.renderer.getContext()),
     });
+    this.qualityOverride = this.governor.override;
+    this.stage.applyQuality(this.governor.preset);
     this.input = new Input(this.hands);
     this.input.onAction = (a) => this.act(a);
     this.input.onMenu = (move) => this.menu(move);
@@ -161,15 +152,9 @@ export class App implements Host {
     this.refresh();
   }
   setQualityOverride(override: QualityOverride): void {
-    this.qualityOverride = override;
-    saveQualityOverride("prism-overdrive/quality", override);
-    const nextQ = probeQualityPreset(override, extractGpuRenderer(this.stage.renderer.getContext()), "ultra").preset;
-    this.stage.applyQuality(nextQ);
-    this.governor = new ResolutionGovernor({
-      basePixelRatio: window.devicePixelRatio || 1,
-      maxPixelRatio: nextQ === "mobile" ? 1.5 : nextQ === "low" ? 1.0 : nextQ === "medium" ? 1.35 : nextQ === "high" ? 1.75 : 2.0,
-      minPixelRatio: nextQ === "mobile" ? 0.75 : 0.65,
-    });
+    const boot = this.governor.setOverride(override, extractGpuRenderer(this.stage.renderer.getContext()));
+    this.qualityOverride = boot.override;
+    this.stage.applyQuality(boot.preset);
     this.stage.resolution = this.governor.scale;
     this.refresh();
   }
@@ -458,10 +443,9 @@ export class App implements Host {
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     if (this.manual || !this.view || document.hidden) return;
-    if (this.governor.step(dt).changed) {
-      this.stage.resolution = this.governor.scale;
-      this.stage.post.sharp = this.stage.quality !== "mobile" && this.stage.quality !== "low" && this.governor.scale > 0.75;
-    }
+    const adaptive = this.governor.step(dt);
+    this.stage.applyAdaptive(adaptive.view, adaptive.pixelRatio);
+    this.stage.post.sharp = this.stage.quality !== "mobile" && this.stage.quality !== "low" && adaptive.view.resolutionScale > 0.75;
     this.frame(dt);
   }
 

@@ -1,4 +1,3 @@
-import { probeQualityPreset } from "@demos/quality";
 import { probeTouchEnvironment } from "@demos/core";
 import { QuietHoursAudio } from "../audio/index.ts";
 import { ACT_IDS, type EmotionalState, MECHANICS, type MechanicId, SIM_DT } from "../content/index.ts";
@@ -76,8 +75,8 @@ export class QuietHoursApp {
         : false;
 
     this.engine = new QuietHoursEngine(prefersReduced);
-    if (probeQualityPreset("auto", "", "ultra").profile.isMobile && !hasSavedGraphicsQuality()) {
-      this.engine.updateSettings({ graphicsQuality: "mobile" });
+    if (!hasSavedGraphicsQuality()) {
+      this.engine.updateSettings({ graphicsQuality: "auto" });
     }
     this.audio = new QuietHoursAudio();
     this.audio.applySettings(this.engine.settings);

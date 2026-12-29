@@ -1,9 +1,8 @@
 import { FixedLoop } from "@demos/core";
 import { GuidanceCoachView, GuidanceDirector, HelpCodex } from "@demos/guidance";
 import {
+  AdaptiveSession,
   extractGpuRenderer,
-  probeQualityPreset,
-  ResolutionGovernor,
   type QualityOverride,
   type QualityPresetId,
 } from "@demos/quality";
@@ -28,7 +27,7 @@ import { bots, type BotName } from "../game/bots.ts";
 import type { SimEvent } from "../game/events.ts";
 import { HighlandFurySim, type SimInput } from "../game/sim.ts";
 import { type LoadedOptionalAssets, loadOptionalAssets } from "../render/optional-assets.ts";
-import { HIGHLAND_QUALITY_CONFIGS, HighlandStage, type StageSnapshot } from "../render/stage.ts";
+import { HighlandStage, type StageSnapshot } from "../render/stage.ts";
 import { computeSlowMoTimeScale, STOP_MOTION } from "../render/stop-motion.ts";
 import {
   HIGHLAND_MECHANICS,
@@ -90,7 +89,7 @@ export class HighlandFuryApp {
 
   private save: SaveData;
   private activeQuality: QualityPresetId;
-  private governor: ResolutionGovernor;
+  private governor: AdaptiveSession;
   private selectedStageId: StageId = STAGE_IDS[0]!;
   private lastChapter: Chapter | null = null;
   private manualMode = false;
@@ -141,17 +140,12 @@ export class HighlandFuryApp {
     }
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "default" });
-    this.activeQuality = probeQualityPreset(
-      this.save.qualityOverride,
-      extractGpuRenderer(this.renderer.getContext()),
-      "ultra",
-    ).preset;
-    const qCfg = HIGHLAND_QUALITY_CONFIGS[this.activeQuality];
-    this.governor = new ResolutionGovernor({
-      basePixelRatio: window.devicePixelRatio || 1,
-      maxPixelRatio: qCfg.maxRatio,
-      minPixelRatio: this.activeQuality === "mobile" ? 0.75 : 0.7,
+    this.governor = new AdaptiveSession({
+      storageKey: "highland-fury/quality",
+      gpuRenderer: extractGpuRenderer(this.renderer.getContext()),
+      override: this.save.qualityOverride,
     });
+    this.activeQuality = this.governor.preset;
     this.renderer.setPixelRatio(this.governor.pixelRatio);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.06;
@@ -835,19 +829,10 @@ export class HighlandFuryApp {
   private setQualityOverride(override: QualityOverride): void {
     this.save = { ...this.save, qualityOverride: override };
     writeSave(this.save);
-    const nextQuality = probeQualityPreset(
-      override,
-      extractGpuRenderer(this.renderer.getContext()),
-      "ultra",
-    ).preset;
+    const boot = this.governor.setOverride(override, extractGpuRenderer(this.renderer.getContext()));
+    const nextQuality = boot.preset;
     if (nextQuality !== this.activeQuality) {
       this.activeQuality = nextQuality;
-      const qCfg = HIGHLAND_QUALITY_CONFIGS[nextQuality];
-      this.governor = new ResolutionGovernor({
-        basePixelRatio: window.devicePixelRatio || 1,
-        maxPixelRatio: qCfg.maxRatio,
-        minPixelRatio: nextQuality === "mobile" ? 0.75 : 0.7,
-      });
       this.renderer.setPixelRatio(this.governor.pixelRatio);
       this.stage.dispose();
       this.stage = new HighlandStage(this.renderer, this.sim.layout, nextQuality);
@@ -862,6 +847,7 @@ export class HighlandFuryApp {
     this.governor.setBasePixelRatio(window.devicePixelRatio || 1);
     this.renderer.setPixelRatio(this.governor.pixelRatio);
     this.stage.resize(window.innerWidth, window.innerHeight);
+    this.stage.applyAdaptive(this.governor.view);
   }
 
   private startLoop(): void {
@@ -907,9 +893,11 @@ export class HighlandFuryApp {
         }
 
         this.fixed.advance(dt, (stepDt) => this.tick(stepDt, true));
-        if (!document.hidden && this.governor.step(dt).changed) {
-          this.renderer.setPixelRatio(this.governor.pixelRatio);
-          this.stage.resize(window.innerWidth, window.innerHeight);
+        if (!document.hidden) {
+          const adaptive = this.governor.step(dt);
+          this.renderer.setPixelRatio(adaptive.pixelRatio);
+          this.stage.applyAdaptive(adaptive.view);
+          if (adaptive.changed) this.stage.resize(window.innerWidth, window.innerHeight);
         }
         this.renderFrame();
         this.syncHud();

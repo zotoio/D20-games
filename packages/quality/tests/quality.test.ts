@@ -1,14 +1,22 @@
 import { describe, expect, it } from "vitest";
 import {
+  AdaptiveGovernor,
   classifyDevice,
+  collectCapabilitySignals,
   DEFAULT_BUDGETS,
+  deviceFingerprint,
   effectivePixelRatio,
   loadQualityOverride,
+  loadSettledLevel,
+  mapCapabilityToPreset,
   MOBILE_PRESET,
   parseQualityOverride,
   ResolutionGovernor,
+  resolveGpuTier,
   resolveQualityPreset,
   saveQualityOverride,
+  saveSettledLevel,
+  tierFromBenchmark,
   type DeviceSignals,
 } from "../src/index.ts";
 
@@ -98,6 +106,101 @@ describe("@demos/quality detection & preset selection", () => {
     expect(effectivePixelRatio(3, MOBILE_PRESET)).toBe(1.5);
     expect(effectivePixelRatio(3, MOBILE_PRESET, 0.7)).toBe(1.05);
     expect(effectivePixelRatio(3, DEFAULT_BUDGETS.ultra)).toBe(2.0);
+  });
+});
+
+describe("capability tier mapping", () => {
+  it("maps known GPUs and the benchmark fallback onto Auto presets", () => {
+    expect(resolveGpuTier("ANGLE (NVIDIA, NVIDIA GeForce RTX 4090)")).toBe("ultra");
+    expect(resolveGpuTier("Google SwiftShader")).toBe("software");
+    expect(resolveGpuTier("Intel UHD Graphics 620")).toBe("low");
+    expect(tierFromBenchmark(3)).toBe("ultra");
+    expect(tierFromBenchmark(20)).toBe("low");
+    expect(mapCapabilityToPreset(collectCapabilitySignals("ANGLE (NVIDIA, NVIDIA GeForce RTX 4090)")).preset).toBe("ultra");
+    expect(
+      mapCapabilityToPreset({
+        ...collectCapabilitySignals("Intel UHD Graphics 620"),
+        coarsePointer: false,
+        userAgentDataMobile: false,
+        viewportWidth: 1920,
+        viewportHeight: 1080,
+        devicePixelRatio: 1,
+        hardwareConcurrency: 8,
+        deviceMemoryGb: 8,
+        gpuTier: "low",
+      }).preset,
+    ).toBe("low");
+    expect(classifyDevice(phoneSignals()).recommendedPreset).toBe("mobile");
+  });
+
+  it("demotes Auto when Save-Data or a low unplugged battery is present", () => {
+    const base = collectCapabilitySignals("ANGLE (NVIDIA, NVIDIA GeForce RTX 4090)");
+    expect(mapCapabilityToPreset({ ...base, gpuTier: "ultra", saveData: true }).preset).toBe("high");
+    expect(mapCapabilityToPreset({ ...base, gpuTier: "ultra", charging: false, batteryLevel: 0.1 }).preset).toBe("high");
+  });
+
+  it("stores a settled level only for the matching device fingerprint", () => {
+    const map = new Map<string, string>();
+    const store = { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v) };
+    const fingerprint = deviceFingerprint({
+      gpuRenderer: "RTX 4090",
+      viewportWidth: 1920,
+      viewportHeight: 1080,
+      devicePixelRatio: 1,
+    });
+    expect(saveSettledLevel("settled", { fingerprint, preset: "high", stepIndex: 2 }, store)).toBe(true);
+    expect(loadSettledLevel("settled", fingerprint, store)).toEqual({ fingerprint, preset: "high", stepIndex: 2 });
+    expect(loadSettledLevel("settled", "other", store)).toBeNull();
+  });
+});
+
+describe("AdaptiveGovernor hysteresis", () => {
+  it("holds through a short hitch, drops after 2s below target, and raises only after 8s of headroom", () => {
+    const gov = new AdaptiveGovernor({
+      preset: "ultra",
+      override: "auto",
+      basePixelRatio: 1,
+      cooldownSec: 0,
+      warmupSec: 0,
+    });
+    for (let i = 0; i < 90; i++) gov.step(1 / 60);
+    expect(gov.currentStep).toBe(0);
+
+    for (let i = 0; i < 60; i++) gov.step(0.028);
+    expect(gov.currentStep).toBe(0);
+
+    let dropped = 0;
+    for (let i = 0; i < 180; i++) {
+      gov.step(0.028);
+      if (gov.currentStep > 0) {
+        dropped = gov.currentStep;
+        break;
+      }
+    }
+    expect(dropped).toBeGreaterThanOrEqual(1);
+
+    // Flush the p90 window at the 60 fps hold band before measuring raise hysteresis.
+    for (let i = 0; i < 180; i++) gov.step(1 / 60);
+    expect(gov.currentStep).toBe(dropped);
+
+    for (let i = 0; i < 300; i++) gov.step(0.012);
+    expect(gov.currentStep).toBe(dropped);
+
+    for (let i = 0; i < 700; i++) gov.step(0.012);
+    expect(gov.currentStep).toBeLessThan(dropped);
+  });
+
+  it("holds Ultra through vsynced 60 fps frames", () => {
+    const gov = new AdaptiveGovernor({ preset: "ultra", override: "auto", basePixelRatio: 1, warmupSec: 0 });
+    for (let i = 0; i < 600; i++) gov.step(1 / 60);
+    expect(gov.currentStep).toBe(0);
+  });
+
+  it("disables stepping when the player picks a manual override", () => {
+    const gov = new AdaptiveGovernor({ preset: "low", override: "low", basePixelRatio: 1 });
+    for (let i = 0; i < 240; i++) gov.step(0.04);
+    expect(gov.currentStep).toBe(0);
+    expect(gov.step(0.04).governorEnabled).toBe(false);
   });
 });
 

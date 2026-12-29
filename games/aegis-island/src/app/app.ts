@@ -9,7 +9,7 @@ import type { RelayProp } from "../game/props/relay.ts";
 import { MAX_IMPORT_BYTES, parseSave, readSave, writeSave, type SaveData } from "../game/save.ts";
 import { effective, hasSettings, parseSettings, readSettings, writeSettings } from "../game/settings.ts";
 import { NetClient, type ServerMessage, type Welcome } from "../net/client.ts";
-import { ResolutionGovernor } from "@demos/quality";
+import { AdaptiveSession, extractGpuRenderer } from "@demos/quality";
 import { Stage, resolveAegisQuality, type Quality } from "../render/stage.ts";
 import { download } from "../ui/dom.ts";
 import { Hud } from "../ui/hud.ts";
@@ -60,7 +60,7 @@ export class App implements Actions, ScreensHost {
   private built: Quality = "ultra";
   private notice = "";
   private last = 0;
-  private governor = new ResolutionGovernor({ basePixelRatio: 1, maxPixelRatio: 2, minPixelRatio: 0.75 });
+  private governor = new AdaptiveSession({ storageKey: "aegis-island/quality", override: "auto" });
   private readonly counter = new FrameCounter();
   private readonly titleCamera = new TitleCamera();
 
@@ -114,7 +114,7 @@ export class App implements Actions, ScreensHost {
     const s = readSettings();
     if (hasSettings()) return s;
     const resolved = resolveAegisQuality(s.quality, this.renderer);
-    if (resolved === "low") return { ...s, quality: "low", shadows: false };
+    if (resolved === "low") return { ...s, quality: "auto", shadows: false };
     if (resolved === "mobile") {
       return { ...s, quality: "auto", shadowDetail: "auto", shadowRange: 0.5, grass: 0.35, particles: 0.45, viewRange: 0.75, groundDetail: 0.7, treeRange: 0.55, bloom: 0, grain: 0, edgeDark: 0.6, fringe: 0 };
     }
@@ -184,11 +184,10 @@ export class App implements Actions, ScreensHost {
     this.seed = seed;
     const world = await generateWorld(seed, view.stage(0, 0.35));
     this.built = resolveAegisQuality(this.options.quality, this.renderer);
-    const maxRatio = this.built === "mobile" ? 1.5 : this.built === "low" ? 1.0 : this.built === "medium" ? 1.35 : this.built === "high" ? 1.75 : 2.0;
-    this.governor = new ResolutionGovernor({
-      basePixelRatio: window.devicePixelRatio || 1,
-      maxPixelRatio: maxRatio,
-      minPixelRatio: this.built === "mobile" ? 0.75 : 0.65,
+    this.governor = new AdaptiveSession({
+      storageKey: "aegis-island/quality",
+      gpuRenderer: extractGpuRenderer(this.renderer.getContext()),
+      override: this.options.quality,
     });
     this.stage = await Stage.create(this.renderer, world, this.graphics(), view.stage(0.35, 0.95), this.built);
     this.map = paintIsland(world);
@@ -394,6 +393,7 @@ export class App implements Actions, ScreensHost {
     this.options = s;
     if (!s.autoScale) this.governor.reset();
     if (old.quality !== s.quality) {
+      this.governor.setOverride(s.quality, extractGpuRenderer(this.renderer.getContext()));
       const target = resolveAegisQuality(s.quality, this.renderer);
       this.rebuild = !!this.stage && target !== this.built;
     }
@@ -424,8 +424,10 @@ export class App implements Actions, ScreensHost {
     if (this.manual) return;
     this.frame(dt);
     // A low frame rate limit must not read as a slow machine.
-    if (!document.hidden && this.options.autoScale && this.stage && !this.busy && cap !== "30" && this.governor.step(dt).changed) {
-      this.stage.apply(this.graphics());
+    if (!document.hidden && this.options.autoScale && this.stage && !this.busy && cap !== "30") {
+      const adaptive = this.governor.step(dt);
+      this.stage.applyAdaptive(adaptive.view, adaptive.pixelRatio);
+      if (adaptive.changed) this.stage.apply(this.graphics());
     }
     const fps = this.counter.count(now);
     if (fps !== null && this.options.showFps) this.hud.fps(`${fps} fps`);

@@ -65,7 +65,7 @@ export class WorldView {
     this.shell.visible = planet !== null;
     if (planet && biome) {
       this.shell.scale.setScalar(planet.radius + biome.air.scale * 7);
-      this.terrain = new Terrain(planet, lib, q.split);
+      this.terrain = new Terrain(planet, lib, q.split * this.stage.adaptiveFarScale);
       place.grove!.density = q.scatter;
       place.grove!.clear();
       this.growths = new Growths(place, this.stage);
@@ -116,6 +116,7 @@ export class WorldView {
     const cam = stage.camera.position;
     this.heavens.update();
     if (this.terrain && place.planet) {
+      this.terrain.split = QUALITY[this.stage.quality].split * this.stage.adaptiveFarScale;
       this.terrain.update(cam, ms);
       const altitude = cam.length() - place.planet.radius;
       if (this.forageAt !== sys.forage.version) {

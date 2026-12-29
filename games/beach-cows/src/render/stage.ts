@@ -1,4 +1,4 @@
-import type { QualityPresetId } from "@demos/quality";
+import type { AdaptiveView, QualityPresetId } from "@demos/quality";
 import { SharedContactShadow, WeaponMotionSpring, createContactShadowMesh } from "@demos/render";
 import * as THREE from "three";
 import type { CowKind } from "../content/cows.ts";
@@ -936,6 +936,17 @@ export class Stage {
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / Math.max(1, height);
     this.camera.updateProjectionMatrix();
+  }
+
+  /** Ramps draw distance and fog from the adaptive governor. Hands stay full detail. */
+  applyAdaptive(view: AdaptiveView, pixelRatio: number): void {
+    this.renderer.setPixelRatio(pixelRatio);
+    const far = this.qualityCfg.far * view.farScale;
+    if (Math.abs(this.camera.far - far) > 0.4) {
+      this.camera.far = far;
+      this.camera.updateProjectionMatrix();
+    }
+    if (this.scene.fog instanceof THREE.FogExp2) this.scene.fog.density = this.qualityCfg.fog * view.fogScale;
   }
 
   render(): void {

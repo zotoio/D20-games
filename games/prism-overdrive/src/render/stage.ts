@@ -1,4 +1,4 @@
-import { extractGpuRenderer, probeQualityPreset, type QualityPresetId } from "@demos/quality";
+import { extractGpuRenderer, probeQualityPreset, type AdaptiveView, type QualityPresetId } from "@demos/quality";
 import * as THREE from "three";
 import type { Frame } from "./kit.ts";
 import { Post, type Rush } from "./post.ts";
@@ -51,6 +51,23 @@ export class Stage {
       this.scenery.shared.uniforms.uHaze.value = this.baseHaze * (isLite ? 1.85 : q === "medium" ? 1.3 : 1.0);
     }
     this.resize();
+  }
+
+  applyAdaptive(view: AdaptiveView, pixelRatio: number): void {
+    const isLite = this._quality === "mobile" || this._quality === "low";
+    const baseFar = isLite ? 2600 : this._quality === "medium" ? 5500 : 9000;
+    const far = baseFar * view.farScale;
+    if (Math.abs(this.camera.far - far) > 8) {
+      this.camera.far = far;
+      this.camera.updateProjectionMatrix();
+    }
+    this.post.setLite(isLite || view.postScale < 0.5);
+    if (this.scenery) {
+      const haze = isLite ? 1.85 : this._quality === "medium" ? 1.3 : 1.0;
+      this.scenery.shared.uniforms.uHaze.value = this.baseHaze * haze * view.fogScale;
+    }
+    this.renderer.setPixelRatio(pixelRatio);
+    this.post.size(window.innerWidth || 1, window.innerHeight || 1);
   }
 
   /**

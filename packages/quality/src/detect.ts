@@ -1,3 +1,4 @@
+import { resolveGpuTier } from "./gpu.ts";
 import type { DeviceProfile, DeviceSignals, QualityOverride, QualityPresetId } from "./types.ts";
 
 const SOFTWARE_GPU_RE = /swiftshader|llvmpipe|software|basic render|subzero/i;
@@ -87,8 +88,15 @@ export function classifyDevice(signals: DeviceSignals, desktopDefault: QualityPr
     recommendedPreset = "low";
   } else if (isMobile) {
     recommendedPreset = "mobile";
-  } else if ((mem !== undefined && mem <= 4) || (cores !== undefined && cores <= 2)) {
-    recommendedPreset = "low";
+  } else {
+    const tier = resolveGpuTier(gpu);
+    if (tier === "ultra" && (cores ?? 8) >= 8 && (mem ?? 8) >= 8) recommendedPreset = "ultra";
+    else if (tier === "high") recommendedPreset = "high";
+    else if (tier === "mid") recommendedPreset = "medium";
+    else if (tier === "low" || tier === "software") recommendedPreset = "low";
+    if ((mem !== undefined && mem <= 4) || (cores !== undefined && cores <= 2)) recommendedPreset = "low";
+    const pixelLoad = signals.viewportWidth * signals.viewportHeight * signals.devicePixelRatio * signals.devicePixelRatio;
+    if (pixelLoad > 1920 * 1080 * 2.25 && recommendedPreset === "ultra") recommendedPreset = "high";
   }
 
   return {
@@ -120,6 +128,6 @@ export function probeQualityPreset(
 ): { preset: QualityPresetId; profile: DeviceProfile; signals: DeviceSignals } {
   const signals = collectDeviceSignals(gpuRenderer);
   const profile = classifyDevice(signals, desktopDefault);
-  const preset = override === "auto" ? profile.recommendedPreset : override;
-  return { preset, profile, signals };
+  if (override !== "auto") return { preset: override, profile, signals };
+  return { preset: profile.recommendedPreset, profile, signals };
 }

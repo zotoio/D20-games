@@ -58,6 +58,6 @@ export function firstSettings(): Settings {
   const gpu = extractGpuRenderer(gl);
   gl.getExtension("WEBGL_lose_context")?.loseContext();
   const { preset, profile } = probeQualityPreset("auto", gpu, "ultra");
-  if (profile.isSoftwareRenderer) return { ...DEFAULTS, quality: "low" };
-  return preset === "mobile" ? { ...DEFAULTS, quality: "mobile", bloom: 0 } : { ...DEFAULTS, quality: "auto" };
+  if (profile.isSoftwareRenderer) return { ...DEFAULTS, quality: "auto" };
+  return preset === "mobile" ? { ...DEFAULTS, quality: "auto", bloom: 0 } : { ...DEFAULTS, quality: "auto" };
 }

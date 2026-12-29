@@ -1,4 +1,4 @@
-import type { QualityPresetId } from "@demos/quality";
+import type { AdaptiveView, QualityPresetId } from "@demos/quality";
 import * as THREE from "three";
 import { MOWERS, OBSTACLES, RIVALS } from "../content/entities.ts";
 import { PALETTE } from "../content/palette.ts";
@@ -315,6 +315,19 @@ export class MeadowStage {
   resize(width: number, height: number): void {
     this.camera.aspect = width / Math.max(1, height);
     this.camera.updateProjectionMatrix();
+  }
+
+  applyAdaptive(view: AdaptiveView): void {
+    const cfg = FLUFF_QUALITY_CONFIGS[this.quality];
+    const far = cfg.far * view.farScale;
+    if (Math.abs(this.camera.far - far) > 0.4) {
+      this.camera.far = far;
+      this.camera.updateProjectionMatrix();
+    }
+    if (this.scene.fog instanceof THREE.Fog) {
+      this.scene.fog.near = cfg.fogNear * view.farScale;
+      this.scene.fog.far = cfg.fogFar * view.farScale;
+    }
   }
 
   private emitBurst(x: number, z: number, count: number, mat: THREE.MeshBasicMaterial, speed = 6.5): void {

@@ -1,5 +1,5 @@
 import { clamp01, damp, lerp, smoothstep } from "@demos/core";
-import { extractGpuRenderer, probeQualityPreset, type QualityPresetId } from "@demos/quality";
+import { extractGpuRenderer, probeQualityPreset, type AdaptiveView, type QualityPresetId } from "@demos/quality";
 import * as THREE from "three";
 import { QUALITY, type Settings } from "../content/settings.ts";
 import type { Game } from "../game/game.ts";
@@ -39,6 +39,8 @@ export class Stage {
   private ratio = 1;
   /** Scales the resolution when frames take too long. */
   scale = 1;
+  adaptiveFarScale = 1;
+  adaptiveLodBias = 1;
   private envAge = 1e9;
   private readonly envWas = { up: new THREE.Vector3(), sun: new THREE.Vector3(), day: -1, space: -1 };
   private exposure = 1;
@@ -125,6 +127,13 @@ export class Stage {
       });
     }
     this.post.glow = QUALITY[this.quality].postLite ? 0 : s.bloom;
+  }
+
+  applyAdaptive(view: AdaptiveView): void {
+    this.adaptiveFarScale = view.farScale;
+    this.adaptiveLodBias = view.lodBias;
+    this.scale = view.resolutionScale;
+    this.post.glow = QUALITY[this.quality].postLite || view.postScale < 0.5 ? 0 : this.post.glow;
   }
 
   resize(w: number, h: number, device: number): void {

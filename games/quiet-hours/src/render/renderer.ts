@@ -10,7 +10,7 @@ import {
   PALETTES,
   blendAtmosphere,
 } from "../content/index.ts";
-import { extractGpuRenderer, probeQualityPreset, ResolutionGovernor, type QualityPresetId } from "@demos/quality";
+import { AdaptiveSession, extractGpuRenderer, probeQualityPreset, type QualityPresetId } from "@demos/quality";
 import type { GameSettings, GraphicsQuality, SceneSnapshot } from "../world/index.ts";
 import * as THREE from "three";
 import { type CameraRig, createCameraRig } from "./camera-rig.ts";
@@ -117,7 +117,8 @@ export class QuietHoursRenderer {
   private height = 720;
   private lastQuality: GraphicsQuality = "ultra";
   private activePreset: QualityPresetId = "ultra";
-  private governor = new ResolutionGovernor({ basePixelRatio: 1, maxPixelRatio: 2, minPixelRatio: 0.75 });
+  private governor = new AdaptiveSession({ storageKey: "quiet-hours/quality", override: "auto" });
+  private adaptiveFarScale = 1;
   private pointerX = 0.5;
   private pointerY = 0.5;
   private moveX = 0;
@@ -169,9 +170,18 @@ export class QuietHoursRenderer {
   }
 
   stepGovernor(dtSec: number): void {
-    if (!this.governor.step(dtSec).changed) return;
-    const dpr = this.governor.pixelRatio;
+    const adaptive = this.governor.step(dtSec);
+    this.adaptiveFarScale = adaptive.view.farScale;
+    const dpr = adaptive.pixelRatio;
     this.gl.setPixelRatio(dpr);
+    if (!adaptive.changed) {
+      const far = (this.activePreset === "mobile" || this.activePreset === "low" ? 98 : this.activePreset === "medium" ? 140 : 180) * this.adaptiveFarScale;
+      if (Math.abs(this.camera.far - far) > 0.5) {
+        this.camera.far = far;
+        this.camera.updateProjectionMatrix();
+      }
+      return;
+    }
     this.gl.setSize(this.width, this.height, false);
     this.post.resize(this.width, this.height, dpr);
     this.overlayCanvas.width = Math.max(1, Math.round(this.width * dpr));
@@ -184,22 +194,20 @@ export class QuietHoursRenderer {
     this.height = Math.max(1, height);
     this.lastQuality = quality;
     const mapped = quality === "standard" ? "medium" : quality;
-    this.activePreset = probeQualityPreset(mapped, extractGpuRenderer(this.gl.getContext()), "ultra").preset;
-    const isLite = this.activePreset === "mobile" || this.activePreset === "low";
-    const rawDpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
-    const cap = this.activePreset === "ultra" ? 2.0 : this.activePreset === "high" ? 1.5 : this.activePreset === "mobile" ? 1.5 : this.activePreset === "medium" ? 1.25 : 1.0;
-    this.governor = new ResolutionGovernor({
-      basePixelRatio: rawDpr,
-      maxPixelRatio: cap,
-      minPixelRatio: this.activePreset === "mobile" ? 0.75 : 0.7,
+    this.governor = new AdaptiveSession({
+      storageKey: "quiet-hours/quality",
+      gpuRenderer: extractGpuRenderer(this.gl.getContext()),
+      override: mapped,
     });
+    this.activePreset = mapped === "auto" ? this.governor.preset : probeQualityPreset(mapped, extractGpuRenderer(this.gl.getContext()), "ultra").preset;
+    const isLite = this.activePreset === "mobile" || this.activePreset === "low";
     const dpr = this.governor.pixelRatio;
 
     this.gl.setPixelRatio(dpr);
     this.gl.setSize(this.width, this.height, false);
     this.post.setMobileMode(isLite);
     this.post.resize(this.width, this.height, dpr);
-    this.camera.far = isLite ? 98 : this.activePreset === "medium" ? 140 : 180;
+    this.camera.far = (isLite ? 98 : this.activePreset === "medium" ? 140 : 180) * this.adaptiveFarScale;
     this.camera.aspect = this.width / Math.max(1, this.height);
     this.camera.fov = this.camera.aspect < 0.8 ? 78 : this.camera.aspect < 1.2 ? 68 : 62;
     this.camera.updateProjectionMatrix();

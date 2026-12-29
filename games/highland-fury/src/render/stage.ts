@@ -326,7 +326,7 @@ interface ParticleSlot {
  * - Optional TRELLIS.2 + Blender 5.2.1 + SkinTokens rigged GLB loader with `AnimationMixer` & `Cow_Fringe_Brushable`
  * - Subtle motion-safe miniature diorama tilt-shift DOF pass (disabled when `reducedMotion` is active)
  */
-import type { QualityPresetId } from "@demos/quality";
+import type { AdaptiveView, QualityPresetId } from "@demos/quality";
 
 interface HighlandQualityConfig {
   far: number;
@@ -353,6 +353,7 @@ export const HIGHLAND_QUALITY_CONFIGS: Readonly<Record<QualityPresetId, Highland
 export class HighlandStage {
   readonly quality: QualityPresetId;
   private readonly qualityCfg: HighlandQualityConfig;
+  private adaptiveFogScale = 1;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(66, 16 / 9, 0.08, 260);
@@ -2601,6 +2602,15 @@ export class HighlandStage {
     this.viewModel.resize(width, height);
   }
 
+  applyAdaptive(view: AdaptiveView): void {
+    this.adaptiveFogScale = view.fogScale;
+    const far = this.qualityCfg.far * view.farScale;
+    if (Math.abs(this.camera.far - far) > 0.4) {
+      this.camera.far = far;
+      this.camera.updateProjectionMatrix();
+    }
+  }
+
   render(snap: StageSnapshot): void {
     const p = snap.player;
     const motion = snap.reducedMotion ? 0.18 : 1.0;
@@ -2826,10 +2836,10 @@ export class HighlandStage {
       if (snap.activeAnomaly) {
         this.tempFogColor.setHex(WEIRD_ANOMALIES[snap.activeAnomaly].tintHex);
         this.scene.fog.color.copy(this.baseFogColor).lerp(this.tempFogColor, 0.26);
-        this.scene.fog.density = this.qualityCfg.anomalyFog;
+        this.scene.fog.density = this.qualityCfg.anomalyFog * this.adaptiveFogScale;
       } else {
         this.scene.fog.color.copy(this.baseFogColor);
-        this.scene.fog.density = this.qualityCfg.fog;
+        this.scene.fog.density = this.qualityCfg.fog * this.adaptiveFogScale;
       }
     }
 

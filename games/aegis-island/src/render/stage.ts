@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { clamp01, damp, hash2 } from "@demos/core";
-import { extractGpuRenderer, probeQualityPreset } from "@demos/quality";
+import { extractGpuRenderer, probeQualityPreset, type AdaptiveView } from "@demos/quality";
 import { BIOMES, BIOME_IDS, type BiomeId } from "../content/biomes.ts";
 import type { Settings } from "../content/settings/index.ts";
 import type { Genome } from "../world/breeding.ts";
@@ -97,6 +97,8 @@ export class Stage {
   showView = true;
   readonly builtQuality: Quality;
   readonly npcLodDistance: number;
+  private adaptiveFarScale = 1;
+  private adaptiveLodBias = 1;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly preset: Preset;
   private readonly tex: WorldTextures;
@@ -268,7 +270,7 @@ export class Stage {
     this.options = o;
     this.sky.configureShadows(o.shadows, o.shadowDetail === "auto" ? this.preset.shadowSize : Number(o.shadowDetail), this.preset.shadowFar * o.shadowRange);
     this.renderer.toneMappingExposure = 0.95 * o.brightness;
-    this.camera.far = this.preset.view * o.viewRange;
+    this.camera.far = this.preset.view * o.viewRange * this.adaptiveFarScale;
     this.viewCamera.fov = o.weaponFov;
     this.sky.flows = o.timeFlows;
     this.sky.daySeconds = o.dayLength * 60;
@@ -303,6 +305,21 @@ export class Stage {
     this.camera.updateProjectionMatrix();
     this.viewCamera.updateProjectionMatrix();
     this.post?.setSize(w, h, ratio);
+  }
+
+  applyAdaptive(view: AdaptiveView, pixelRatio: number): void {
+    this.adaptiveFarScale = view.farScale;
+    const lodChanged = Math.abs(this.adaptiveLodBias - view.lodBias) > 0.01;
+    this.adaptiveLodBias = view.lodBias;
+    this.renderer.setPixelRatio(pixelRatio);
+    const far = this.preset.view * this.options.viewRange * view.farScale;
+    if (Math.abs(this.camera.far - far) > 4) {
+      this.camera.far = far;
+      this.sky.farthest = far;
+      this.camera.updateProjectionMatrix();
+    }
+    this.sky.fog.density *= view.fogScale;
+    if (lodChanged) this.foliage.tune(this.options.treeRange * view.lodBias, this.options.grass * view.particleScale);
   }
 
   viewKick(k: number): void {

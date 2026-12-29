@@ -1,9 +1,6 @@
 import {
+  AdaptiveSession,
   extractGpuRenderer,
-  loadQualityOverride,
-  probeQualityPreset,
-  ResolutionGovernor,
-  saveQualityOverride,
   type QualityOverride,
   type QualityPresetId,
 } from "@demos/quality";
@@ -11,7 +8,7 @@ import * as THREE from "three";
 import { FuryFluffBand } from "../audio/band.ts";
 import { TUNING } from "../content/tuning.ts";
 import { createSim, type FuryFluffSim, type SimInput } from "../game/sim.ts";
-import { FLUFF_QUALITY_CONFIGS, MeadowStage } from "../render/stage.ts";
+import { MeadowStage } from "../render/stage.ts";
 import { Hud } from "../ui/hud.ts";
 import { loadSave, type SaveData, writeSave } from "./storage.ts";
 
@@ -38,7 +35,7 @@ export class App {
   private lastNow = 0;
   private rafId = 0;
   private disposed = false;
-  private governor: ResolutionGovernor;
+  private governor: AdaptiveSession;
 
   private readonly keys = new Set<string>();
   private queuedDodge = false;
@@ -62,17 +59,12 @@ export class App {
     this.save = loadSave(window.localStorage, prefersReduced);
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-    this.qualityOverride = loadQualityOverride("fury-fluff/quality");
-    this.activeQuality = probeQualityPreset(
-      this.qualityOverride,
-      extractGpuRenderer(this.renderer.getContext()),
-      "ultra",
-    ).preset;
-    this.governor = new ResolutionGovernor({
-      basePixelRatio: window.devicePixelRatio || 1,
-      maxPixelRatio: FLUFF_QUALITY_CONFIGS[this.activeQuality].maxRatio,
-      minPixelRatio: this.activeQuality === "mobile" ? 0.75 : 0.65,
+    this.governor = new AdaptiveSession({
+      storageKey: "fury-fluff/quality",
+      gpuRenderer: extractGpuRenderer(this.renderer.getContext()),
     });
+    this.qualityOverride = this.governor.override;
+    this.activeQuality = this.governor.preset;
     this.renderer.setPixelRatio(this.governor.pixelRatio);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
 
@@ -157,19 +149,13 @@ export class App {
   }
 
   setQualityOverride(override: QualityOverride): void {
-    this.qualityOverride = override;
-    saveQualityOverride("fury-fluff/quality", override);
-    const next = probeQualityPreset(override, extractGpuRenderer(this.renderer.getContext()), "ultra").preset;
-    this.activeQuality = next;
-    this.governor = new ResolutionGovernor({
-      basePixelRatio: window.devicePixelRatio || 1,
-      maxPixelRatio: FLUFF_QUALITY_CONFIGS[next].maxRatio,
-      minPixelRatio: next === "mobile" ? 0.75 : 0.65,
-    });
+    const boot = this.governor.setOverride(override, extractGpuRenderer(this.renderer.getContext()));
+    this.qualityOverride = boot.override;
+    this.activeQuality = boot.preset;
     this.renderer.setPixelRatio(this.governor.pixelRatio);
     const reduced = this.stage.reducedMotion;
     this.stage.dispose();
-    this.stage = new MeadowStage(next);
+    this.stage = new MeadowStage(this.activeQuality);
     this.stage.reducedMotion = reduced;
     this.stage.resize(window.innerWidth, window.innerHeight);
     this.stage.sync(this.sim, 0, []);
@@ -316,10 +302,10 @@ export class App {
     this.stage.sync(this.sim, clamped, frameEvents);
     this.hud.update(this.sim, clamped, this.save.bestScore, this.band.snapshot(), this.save.reducedMotion, frameEvents);
 
-    if (this.governor.step(clamped).changed) {
-      this.renderer.setPixelRatio(this.governor.pixelRatio);
-      this.renderer.setSize(window.innerWidth, window.innerHeight);
-    }
+    const adaptive = this.governor.step(clamped);
+    this.renderer.setPixelRatio(adaptive.pixelRatio);
+    this.stage.applyAdaptive(adaptive.view);
+    if (adaptive.changed) this.renderer.setSize(window.innerWidth, window.innerHeight);
 
     if (render) {
       this.renderer.render(this.stage.scene, this.stage.camera);

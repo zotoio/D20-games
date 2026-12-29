@@ -1,10 +1,7 @@
 import { FixedLoop, clamp } from "@demos/core";
 import {
+  AdaptiveSession,
   extractGpuRenderer,
-  loadQualityOverride,
-  probeQualityPreset,
-  ResolutionGovernor,
-  saveQualityOverride,
   type QualityOverride,
   type QualityPresetId,
 } from "@demos/quality";
@@ -17,7 +14,7 @@ import { RULES, type BeachCowsSave } from "../content/rules.ts";
 import { CHAPTERS } from "../content/story.ts";
 import type { SimEvent } from "../game/events.ts";
 import { type BeachSim, createSim, type SimInput } from "../game/sim.ts";
-import { BEACH_QUALITY_CONFIGS, Stage } from "../render/stage.ts";
+import { Stage } from "../render/stage.ts";
 import { Hud } from "../ui/hud.ts";
 import { LookControls } from "./look.ts";
 import { loadSave, writeSave } from "./storage.ts";
@@ -52,7 +49,7 @@ export class App {
   private readonly held = new Set<string>();
   private readonly input: SimInput = { x: 0, z: 0, dash: false, feed: false, brush: false };
   private save: BeachCowsSave;
-  private governor: ResolutionGovernor;
+  private governor: AdaptiveSession;
   private lastNow = 0;
   private calloutText = "";
   private calloutTimer = 0;
@@ -62,17 +59,12 @@ export class App {
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement, seed: number) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.save = loadSave();
-    this.qualityOverride = loadQualityOverride("beach-cows/quality");
-    this.activeQuality = probeQualityPreset(
-      this.qualityOverride,
-      extractGpuRenderer(this.renderer.getContext()),
-      "ultra",
-    ).preset;
-    this.governor = new ResolutionGovernor({
-      basePixelRatio: window.devicePixelRatio || 1,
-      maxPixelRatio: BEACH_QUALITY_CONFIGS[this.activeQuality].maxRatio,
-      minPixelRatio: this.activeQuality === "mobile" ? 0.75 : 0.65,
+    this.governor = new AdaptiveSession({
+      storageKey: "beach-cows/quality",
+      gpuRenderer: extractGpuRenderer(this.renderer.getContext()),
     });
+    this.qualityOverride = this.governor.override;
+    this.activeQuality = this.governor.preset;
     this.renderer.setPixelRatio(this.governor.pixelRatio);
     this.look = new LookControls(canvas);
     this.hud = new Hud(ui, {
@@ -229,18 +221,12 @@ export class App {
   }
 
   setQualityOverride(override: QualityOverride): void {
-    this.qualityOverride = override;
-    saveQualityOverride("beach-cows/quality", override);
-    const next = probeQualityPreset(override, extractGpuRenderer(this.renderer.getContext()), "ultra").preset;
-    this.activeQuality = next;
-    this.governor = new ResolutionGovernor({
-      basePixelRatio: window.devicePixelRatio || 1,
-      maxPixelRatio: BEACH_QUALITY_CONFIGS[next].maxRatio,
-      minPixelRatio: next === "mobile" ? 0.75 : 0.65,
-    });
+    const boot = this.governor.setOverride(override, extractGpuRenderer(this.renderer.getContext()));
+    this.qualityOverride = boot.override;
+    this.activeQuality = boot.preset;
     this.renderer.setPixelRatio(this.governor.pixelRatio);
     this.stage?.dispose();
-    this.stage = new Stage(this.renderer, this.sim.layout, next);
+    this.stage = new Stage(this.renderer, this.sim.layout, this.activeQuality);
     this.resize();
     this.stage.sync(this.snapshot());
     this.stage.render();
@@ -248,10 +234,9 @@ export class App {
   }
 
   frame(dt: number, draw = true): void {
-    if (this.governor.step(dt).changed) {
-      this.renderer.setPixelRatio(this.governor.pixelRatio);
-      this.resize();
-    }
+    const adaptive = this.governor.step(dt);
+    this.stage?.applyAdaptive(adaptive.view, adaptive.pixelRatio);
+    if (adaptive.changed) this.resize();
     if (!this.paused && !this.lineageOpen) {
       const look = this.look.takeLook(dt);
       this.sim.player.yaw += look.x * RULES.lookSensitivity;

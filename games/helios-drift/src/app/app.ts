@@ -20,7 +20,7 @@ import { View } from "../view/index.ts";
 import { Stage } from "../view/stage.ts";
 import { preloadHeliosGlbs } from "../render/models/glb.ts";
 import { Input } from "./input.ts";
-import { ResolutionGovernor } from "@demos/quality";
+import { AdaptiveSession, extractGpuRenderer } from "@demos/quality";
 import { firstSettings, readCareer, readSettings, writeCareer, writeSettings } from "./storage.ts";
 
 /** Seconds of watching it happen before the page about losing the ship. */
@@ -50,7 +50,7 @@ export class App implements Host {
   manual = false;
   private readonly ui: HTMLElement;
   private readonly loop = new FixedLoop();
-  private governor: ResolutionGovernor;
+  private governor: AdaptiveSession;
   private hearing: Hearing | null = null;
   /** False while the title page is up and the world behind it is only scenery. */
   private playing = false;
@@ -67,10 +67,10 @@ export class App implements Host {
     this.settings = readSettings() ?? firstSettings();
     void preloadHeliosGlbs();
     this.stage = new Stage(canvas, this.settings);
-    this.governor = new ResolutionGovernor({
-      basePixelRatio: window.devicePixelRatio || 1,
-      maxPixelRatio: this.stage.quality === "mobile" ? 1.5 : 2.0,
-      minPixelRatio: this.stage.quality === "mobile" ? 0.75 : 0.65,
+    this.governor = new AdaptiveSession({
+      storageKey: "helios-drift/quality",
+      gpuRenderer: extractGpuRenderer(this.stage.renderer.getContext()),
+      override: this.settings.quality,
     });
     this.input = new Input(canvas);
     this.touch = new TouchControls({
@@ -363,6 +363,9 @@ export class App implements Host {
     this.audio.setLevels(this.settings.master, this.settings.music);
     this.film?.setVolume(this.loud);
     this.stage.apply(this.settings);
+    if (this.governor.override !== this.settings.quality) {
+      this.governor.setOverride(this.settings.quality, extractGpuRenderer(this.stage.renderer.getContext()));
+    }
     if (this.game) this.game.settings = this.settings;
   }
 
@@ -374,7 +377,11 @@ export class App implements Host {
     this.last = t;
     if (this.manual) return;
     this.frame(dt);
-    if (!document.hidden && !this.page && this.governor.step(dt).changed) this.size();
+    if (!document.hidden && !this.page) {
+      const adaptive = this.governor.step(dt);
+      this.stage.applyAdaptive(adaptive.view);
+      if (adaptive.changed) this.size();
+    }
   }
 
   /** On the title page the ship goes round its world by itself, and the head follows the mouse a little. */

@@ -1,6 +1,18 @@
 import { SeededRng, clamp } from "@demos/core";
 import { type AudioEnergyBands, type BlendedAtmosphere, GUIDANCE_TUNING } from "../content/index.ts";
 import type { DrawPrimitive, GraphicsQuality, InteractionKind, SceneSnapshot } from "../world/index.ts";
+import { SCENE_PAINTERS } from "./scenes.ts";
+import {
+  type MaraMood,
+  drawGhostHandHint,
+  drawHarbourCat,
+  drawLantern,
+  drawMara,
+  drawTeaCup,
+  drawTownsfolk,
+  drawWashingLine,
+  drawWoodenBoat,
+} from "./sprites.ts";
 
 export type RenderPageMode = "title" | "play" | "ending";
 
@@ -102,6 +114,16 @@ export class InkSceneRenderer {
   private trail: TrailPoint[] = [];
   private bursts: BurstMote[] = [];
   private vfxSeed = 19844182;
+
+  private maraX = 0.1;
+  private maraY = 0.82;
+  private maraGoalX = 0.1;
+  private maraGoalY = 0.82;
+  private maraFacing: 1 | -1 = 1;
+  private maraMood: MaraMood = "idle";
+  private celebrationPulse = 0;
+  private ghostHintAlpha = 1.0;
+  private lastSceneId = "";
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -305,6 +327,25 @@ export class InkSceneRenderer {
     if (this.bursts.length > 56) this.bursts.splice(0, this.bursts.length - 56);
   }
 
+  setMaraWalkTarget(nx: number, ny: number): void {
+    this.maraGoalX = clamp(nx, 0.08, 0.92);
+    this.maraGoalY = clamp(ny, 0.34, 0.86);
+    if (Math.abs(this.maraGoalX - this.maraX) > 0.02) {
+      this.maraFacing = this.maraGoalX >= this.maraX ? 1 : -1;
+    }
+  }
+
+  triggerCelebration(cx = 0.5, cy = 0.48): void {
+    this.celebrationPulse = 1.0;
+    this.spawnBurst(cx, cy, 24);
+    this.spawnPointerRipple(cx, cy, true);
+    this.triggerTransitionGust(0.85, -0.24);
+  }
+
+  setGhostHintActive(active: boolean): void {
+    this.ghostHintAlpha = active ? Math.max(this.ghostHintAlpha, 0.94) : Math.min(this.ghostHintAlpha, 0.14);
+  }
+
   private stepVfx(dt: number, actIndex: number, reducedMotion: boolean): void {
     const safeDt = Math.min(0.1, Math.max(0, dt));
     if (this.gust) {
@@ -399,6 +440,112 @@ export class InkSceneRenderer {
 
     const jitter = atm.inkJitter * (reducedMotion ? 0.1 : 1) * (1 + audio.mid * 0.18);
     const wobble = (seed: number) => Math.sin(seed * 19.3 + (reducedMotion ? 0 : Math.floor(time * 6) * 0.7)) * jitter;
+
+    // Reset Mara's gentle home anchor when stepping into a new chapter
+    if (this.lastSceneId !== snapshot.id) {
+      this.lastSceneId = snapshot.id;
+      this.ghostHintAlpha = 0.96;
+      this.celebrationPulse = 0;
+      const startPos = snapshot.playerPos ?? [0.1, 0.82];
+      this.maraX = startPos[0];
+      this.maraY = startPos[1];
+      this.maraGoalX = startPos[0];
+      this.maraGoalY = startPos[1];
+      this.maraFacing = 1;
+    }
+
+    // Smoothly step Mara toward either scene-driven playerPos or last tapped destination
+    if (snapshot.playerPos) {
+      this.maraGoalX = snapshot.playerPos[0];
+      this.maraGoalY = snapshot.playerPos[1];
+    }
+    const mdx = this.maraGoalX - this.maraX;
+    const mdy = this.maraGoalY - this.maraY;
+    const mdist = Math.hypot(mdx, mdy);
+    if (mdist > 0.01) {
+      const k = Math.min(1, Math.max(0.08, dt * 3.8));
+      this.maraX += mdx * k;
+      this.maraY += mdy * k;
+      if (Math.abs(mdx) > 0.015) this.maraFacing = mdx > 0 ? 1 : -1;
+      this.maraMood = "walk";
+    } else {
+      this.maraMood = snapshot.chapterComplete ? "celebrate" : "idle";
+    }
+
+    if (this.celebrationPulse > 0) {
+      this.celebrationPulse = Math.max(0, this.celebrationPulse - dt * 0.95);
+    }
+
+    // Draw cohesive, animated, relatable Saltmere illustrated scene for the current chapter!
+    const painter = SCENE_PAINTERS[snapshot.id];
+    const scale = clamp(Math.min(box.w / 920, box.h / 540), 0.56, 1.28);
+    if (painter) {
+      painter({
+        ctx,
+        box,
+        snap: snapshot,
+        atm,
+        time,
+        audio,
+        reducedMotion,
+        highContrast,
+        quality,
+        fontFamily,
+        maraPos: [this.maraX, this.maraY],
+        maraMood: this.maraMood,
+        maraFacing: this.maraFacing,
+        celebration: this.celebrationPulse,
+        scale,
+      });
+
+      // Radiant golden completion flourish ring when the chapter lantern lights
+      if (this.celebrationPulse > 0.02) {
+        const cx = box.x + box.w * 0.5;
+        const cy = box.y + box.h * 0.48;
+        const rp = 1 - this.celebrationPulse;
+        const rad = 28 + rp * Math.min(box.w, box.h) * 0.52;
+        ctx.save();
+        ctx.strokeStyle = `rgba(232, 184, 102, ${this.celebrationPulse * 0.85})`;
+        ctx.lineWidth = 3.2 * this.celebrationPulse;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.stroke();
+        const cg = ctx.createRadialGradient(cx, cy, 4, cx, cy, rad * 0.72);
+        cg.addColorStop(0, `rgba(255, 240, 198, ${this.celebrationPulse * 0.34})`);
+        cg.addColorStop(1, "rgba(255, 240, 198, 0)");
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      const hint = snapshot.targetHint ?? snapshot.bloomFocus;
+      this.drawLivingTargetCue(ctx, box, hint, snapshot.interactionKind ?? "tap", atm, audio, time, reducedMotion);
+
+      // Gentle ghost-hand gesture hint on first use (or after idle) so players understand immediately without reading!
+      if (!snapshot.chapterComplete && this.ghostHintAlpha > 0.05) {
+        drawGhostHandHint(
+          ctx,
+          box.x + hint[0] * box.w + 22,
+          box.y + hint[1] * box.h + 22,
+          snapshot.interactionKind ?? "tap",
+          time,
+          atm,
+          this.ghostHintAlpha * 0.86,
+          reducedMotion,
+        );
+        this.ghostHintAlpha = Math.max(0.08, this.ghostHintAlpha - dt * 0.04);
+      }
+
+      const hintVp: [number, number] = [
+        (box.x + hint[0] * box.w) / Math.max(1, this.width),
+        (box.y + hint[1] * box.h) / Math.max(1, this.height),
+      ];
+      this.drawBreezeAndLeadingFlow(ctx, dt, hintVp, atm, time, audio, reducedMotion, quality, pageMode);
+      this.drawVfxOverlay(ctx, box, atm, audio, time, reducedMotion);
+      return;
+    }
 
     const fillStyleFor = (fill: string | undefined, alpha: number): string => {
       switch (fill) {
@@ -838,6 +985,18 @@ export class InkSceneRenderer {
     ctx.lineTo(w, horizonY);
     ctx.stroke();
 
+    // Relatable animated coastal life on the Title Harbour: bobbing ferry, swaying washing line, Mara & sleepy cat!
+    const titleScale = clamp(Math.min(w / 1180, h / 720), 0.65, 1.25);
+    drawWoodenBoat(ctx, w * 0.36 + Math.sin(t * 0.4) * 14, horizonY + h * 0.06, titleScale * 0.85, t, atm, 0.82, true, reducedMotion);
+    drawWashingLine(ctx, w * 0.07, horizonY - h * 0.035, w * 0.19, horizonY - h * 0.03, t, atm, 4, reducedMotion);
+    drawMara(ctx, w * 0.23, horizonY, titleScale * 0.92, t, atm, {
+      facing: 1,
+      mood: "idle",
+      lanternGlow: 1.28,
+      reducedMotion,
+    });
+    drawHarbourCat(ctx, w * 0.275, horizonY, titleScale * 0.72, t, atm, reducedMotion);
+
     // Subtle pointer-following misty reflection ripple on the water
     if (this.pointerActive && this.pointerY > 0.52) {
       const px = this.pointerX * w;
@@ -900,13 +1059,32 @@ export class InkSceneRenderer {
     }
 
     // Soft calm horizon line below
-    const hy = h * 0.72;
+    const hy = h * 0.76;
     ctx.strokeStyle = atm.inkRgba(0.2);
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, hy);
     ctx.lineTo(w, hy);
     ctx.stroke();
+
+    // Hopeful animated dawn scene: Mara & Nora sharing morning warmth beside steaming tea cups, cat & lantern!
+    const endScale = clamp(Math.min(w / 1180, h / 720), 0.65, 1.22);
+    drawLantern(ctx, w * 0.5, Math.max(76, h * 0.14), endScale * 1.22, t, atm, true, "#e8b866", reducedMotion);
+    drawMara(ctx, w * 0.16, hy, endScale * 1.05, t, atm, {
+      facing: 1,
+      mood: "celebrate",
+      lanternGlow: 1.2,
+      reducedMotion,
+    });
+    drawTownsfolk(ctx, w * 0.84, hy, endScale * 1.05, "nora", t, atm, {
+      facing: -1,
+      react: "wave",
+      reducedMotion,
+    });
+    drawTeaCup(ctx, w * 0.22, hy - 4, endScale * 0.88, t, atm, true, reducedMotion);
+    drawTeaCup(ctx, w * 0.78, hy - 4, endScale * 0.88, t + 1.1, atm, true, reducedMotion);
+    drawHarbourCat(ctx, w * 0.28, hy, endScale * 0.82, t, atm, reducedMotion);
+    drawWoodenBoat(ctx, w * 0.68, hy + 18, endScale * 0.82, t, atm, 0.86, true, reducedMotion);
     ctx.restore();
   }
 

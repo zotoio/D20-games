@@ -1,6 +1,8 @@
 import {
   ACT_IDS,
   ACTS,
+  ACT_VISUALS,
+  CHAPTER_VISUALS,
   ENDING_IDS,
   MECHANICS,
   type MechanicId,
@@ -22,6 +24,7 @@ export class QuietHoursUi {
   private readonly engine: QuietHoursEngine;
   private readonly onUserGesture: () => void;
   private lastKey = "";
+  private showFullLetter = false;
 
   constructor(root: HTMLElement, engine: QuietHoursEngine, onUserGesture: () => void) {
     this.root = root;
@@ -67,6 +70,9 @@ export class QuietHoursUi {
       this.engine.settings.dyslexiaFont,
       this.engine.settings.highContrastInk,
       this.engine.settings.reducedMotion,
+      snapshot.goalCurrent ?? -1,
+      snapshot.chapterComplete ? 1 : 0,
+      this.showFullLetter ? 1 : 0,
     ].join("#");
 
     if (!force && key === this.lastKey) return;
@@ -185,31 +191,73 @@ export class QuietHoursUi {
     );
   }
 
-  /** Borderless floating top-left act & scene whisper — zero header bar, zero boxes. */
+  /** Borderless floating top-left act & scene whisper + diegetic 19-lantern coastal journey rope. */
   private renderTopWhisper(snapshot: SceneSnapshot): HTMLElement {
     const meta = MECHANICS[this.engine.state.currentSceneId];
     const act = ACTS[meta.actId];
+    const actVis = ACT_VISUALS[meta.actId];
     const pal = PALETTES[snapshot.liveEmotion];
     const density = this.engine.settings.textDensity;
 
-    const kids: HTMLElement[] = [
-      el("span", { className: "act-whisper", text: `${act.roman} · ${meta.number}/19` }),
+    const titleKids: HTMLElement[] = [
+      el("span", { className: "act-whisper", text: `${act.roman} · ${actVis.shortTitle}` }),
       el("h2", { className: "scene-whisper-title", text: meta.title }),
     ];
     if (density !== "minimal") {
-      kids.push(el("span", { className: "scene-whisper-loc", text: `${meta.location} · ${pal.label}` }));
+      titleKids.push(el("span", { className: "scene-whisper-loc", text: `${meta.location} · ${pal.label}` }));
     }
 
-    return el("header", { className: "top-whisper", dataPage: this.engine.page }, kids);
+    return el("header", { className: "top-whisper", dataPage: this.engine.page }, [
+      el("div", { className: "top-whisper-title" }, titleKids),
+      this.renderLanternRope(),
+    ]);
+  }
+
+  /** Delicate hanging rope of 19 lanterns grouped into Acts I–V showing overall journey progress. */
+  private renderLanternRope(): HTMLElement {
+    const s = this.engine.state;
+    const groups: HTMLElement[] = [];
+    for (const actId of ACT_IDS) {
+      const act = ACTS[actId];
+      const pips = act.scenes.map((sceneId) => {
+        const outcome = s.sceneOutcomes[sceneId];
+        const current = s.currentSceneId === sceneId;
+        const tone = outcome
+          ? outcome.stance === "honest" || outcome.stance === "reconciled"
+            ? "is-warm"
+            : "is-drift"
+          : "";
+        const btn = el("button", {
+          className: `rope-lantern ${current ? "is-current" : ""} ${tone}`,
+          type: "button",
+          ariaLabel: `${MECHANICS[sceneId].number}. ${MECHANICS[sceneId].title}`,
+          title: `${MECHANICS[sceneId].number}. ${MECHANICS[sceneId].title}`,
+        });
+        btn.addEventListener("click", () => {
+          this.onUserGesture();
+          this.engine.openModal("chapters");
+        });
+        return btn;
+      });
+      groups.push(
+        el("span", { className: "rope-group" }, [
+          el("span", { className: "rope-numeral", text: act.roman.replace("Act ", "") }),
+          ...pips,
+        ]),
+      );
+    }
+    return el("nav", { className: "lantern-rope", ariaLabel: "Journey progress" }, groups);
   }
 
   /**
-   * Borderless floating narrative & choice zone over a soft feathered bottom mist gradient.
-   * Respects Text Density: Minimal (default) / Balanced / Full.
+   * Borderless floating objective & choice mist zone.
+   * Minimal (default): crisp icon + 2–4 word goal chip + concise icon choices.
+   * Balanced / Full: reveals full opening prose & live dialogue transcript.
    */
   private renderBottomMist(snapshot: SceneSnapshot): HTMLElement {
     const id = this.engine.state.currentSceneId;
     const meta = MECHANICS[id];
+    const vis = CHAPTER_VISUALS[id];
     const narrative = SCENE_NARRATIVE[id];
     const density = this.engine.settings.textDensity;
     const openingText =
@@ -217,8 +265,22 @@ export class QuietHoursUi {
 
     const textStack: HTMLElement[] = [];
 
+    // Diegetic concise goal chip (always crystal clear at a glance!)
+    const done = Boolean(snapshot.chapterComplete);
+    const goalText = done
+      ? `${vis.doneShort}`
+      : snapshot.goalTarget && snapshot.goalTarget >= 2
+        ? `${vis.goalShort} · ${snapshot.goalCurrent ?? 0}/${snapshot.goalTarget}`
+        : vis.goalShort;
+    textStack.push(
+      el("div", { className: `goal-chip ${done ? "is-done" : ""}` }, [
+        el("span", { className: "goal-chip-icon", text: done ? "✦" : vis.goalIcon }),
+        el("span", { className: "goal-chip-text", text: goalText }),
+      ]),
+    );
+
     if (density === "minimal") {
-      // One tender living whisper line (prioritizing Nora's live rewind voice in Borrowed Hours)
+      // Keep Nora's live rewind reply visible in Borrowed Hours so players feel her memory immediately
       const featuredLine =
         id === "borrowed_hours"
           ? snapshot.liveDialogue[snapshot.liveDialogue.length - 1]
@@ -230,8 +292,6 @@ export class QuietHoursUi {
             document.createTextNode(`“${featuredLine.text}”`),
           ]),
         );
-      } else {
-        textStack.push(el("p", { className: "whisper-status", text: snapshot.statusLine }));
       }
     } else if (density === "balanced") {
       const latestLine = snapshot.liveDialogue[snapshot.liveDialogue.length - 1];
@@ -259,7 +319,16 @@ export class QuietHoursUi {
       textStack.push(this.renderMeterThreads(snapshot));
     }
 
-    const actionWhispers = snapshot.buttons.map((b) => {
+    // In minimal mode hide redundant helper buttons except Borrowed Hours dialogue beats
+    // and Gravity Garden item selectors so the scene feels tactile, clean, and direct!
+    const visibleButtons =
+      density === "minimal"
+        ? id === "borrowed_hours" || id === "local_gravity_garden" || id === "split_shift" || id === "ink_ground"
+          ? snapshot.buttons
+          : []
+        : snapshot.buttons;
+
+    const actionWhispers = visibleButtons.map((b) => {
       const cls = [
         "ink-action",
         "ink-action--compact",
@@ -279,17 +348,23 @@ export class QuietHoursUi {
 
     const choiceLinks = meta.effects.map((eff) => {
       const copy = narrative.choices[eff.id];
+      const cVis = vis.choices[eff.id];
       const suggested = snapshot.suggestedChoiceId === eff.id;
-      const kids: HTMLElement[] = [
-        el("span", { className: "choice-whisper-label", text: copy?.label ?? eff.id }),
-      ];
+      const kids: HTMLElement[] =
+        density === "minimal" && cVis
+          ? [
+              el("span", { className: "choice-icon", text: cVis.icon }),
+              el("span", { className: "choice-whisper-label", text: cVis.shortLabel }),
+              ...(suggested && done ? [el("span", { className: "choice-arrow", text: "→" })] : []),
+            ]
+          : [el("span", { className: "choice-whisper-label", text: copy?.label ?? eff.id })];
       if (density === "full" && copy?.detail) {
         kids.push(el("span", { className: "choice-whisper-detail", text: copy.detail }));
       }
       const btn = el(
         "button",
         {
-          className: `choice-whisper ${suggested ? "is-suggested" : ""}`,
+          className: `choice-whisper choice-pebble ${suggested ? "is-suggested" : ""} ${suggested && done ? "is-ready" : ""}`,
           type: "button",
         },
         kids,
@@ -307,7 +382,7 @@ export class QuietHoursUi {
       [
         el("div", { className: "mist-prose" }, textStack),
         el("div", { className: "mist-controls" }, [
-          el("div", { className: "action-whispers" }, actionWhispers),
+          ...(actionWhispers.length > 0 ? [el("div", { className: "action-whispers" }, actionWhispers)] : []),
           el("div", { className: "choice-whispers" }, choiceLinks),
         ]),
       ],
@@ -330,6 +405,8 @@ export class QuietHoursUi {
     const state = this.engine.state;
     const endingId = state.activeEnding ?? "honest_morning";
     const copy = ENDING_COPY[endingId];
+    const density = this.engine.settings.textDensity;
+    const expanded = this.showFullLetter || density !== "minimal";
     const notes = buildEndingMemoryNotes({
       truthsSpoken: state.truthsSpoken,
       debtsSettled: state.debtsSettled,
@@ -339,9 +416,32 @@ export class QuietHoursUi {
       noraRewinds: state.npcMemories.nora?.rewindsWitnessed ?? 0,
     });
 
+    const medallions = el("div", { className: "ending-medallions" }, [
+      el("span", { className: "ending-medallion" }, [
+        el("span", { className: "medallion-icon", text: "✦" }),
+        el("span", { className: "medallion-val", text: String(state.truthsSpoken) }),
+        el("span", { className: "medallion-label", text: "Truths" }),
+      ]),
+      el("span", { className: "ending-medallion" }, [
+        el("span", { className: "medallion-icon", text: "═" }),
+        el("span", { className: "medallion-val", text: String(state.debtsSettled) }),
+        el("span", { className: "medallion-label", text: "Mended" }),
+      ]),
+      el("span", { className: "ending-medallion" }, [
+        el("span", { className: "medallion-icon", text: "⌂" }),
+        el("span", { className: "medallion-val", text: String(state.roomsRemembered.length) }),
+        el("span", { className: "medallion-label", text: "Rooms" }),
+      ]),
+      el("span", { className: "ending-medallion" }, [
+        el("span", { className: "medallion-icon", text: "◷" }),
+        el("span", { className: "medallion-val", text: String(state.hoursBorrowed) }),
+        el("span", { className: "medallion-label", text: "Borrowed" }),
+      ]),
+    ]);
+
     const mapBtn = el("button", {
       className: "ink-action ink-action--primary",
-      text: "Walk another branch",
+      text: "Branches",
       type: "button",
     });
     mapBtn.addEventListener("click", () => {
@@ -351,26 +451,48 @@ export class QuietHoursUi {
 
     const restartBtn = el("button", {
       className: "ink-action",
-      text: "Begin again",
+      text: "Play again",
       type: "button",
     });
     restartBtn.addEventListener("click", () => {
       this.onUserGesture();
+      this.showFullLetter = false;
       this.engine.startNewJourney();
     });
 
+    const letterBtn =
+      density === "minimal"
+        ? el("button", {
+            className: "ink-action ink-action--whisper",
+            text: this.showFullLetter ? "Hide letter" : "Read letter",
+            type: "button",
+          })
+        : null;
+    if (letterBtn) {
+      letterBtn.addEventListener("click", () => {
+        this.onUserGesture();
+        this.showFullLetter = !this.showFullLetter;
+        this.sync(this.engine.snapshot(), true);
+      });
+    }
+
     return el("section", { className: "floating-ending", dataPage: "ending" }, [
       el("div", { className: "ending-scroll" }, [
-        el("p", { className: "whisper-kicker", text: copy.subtitle }),
+        el("p", { className: "whisper-kicker", text: `ENDING · ${state.unlockedEndings.length}/${ENDING_IDS.length}` }),
         el("h1", { className: "title-display", text: copy.title }),
         el("blockquote", { className: "ending-whisper-quote", text: copy.closingLine }),
-        ...copy.paragraphs.map((p) => el("p", { className: "ending-paragraph", text: p })),
-        el(
-          "ul",
-          { className: "memory-whispers" },
-          notes.map((n) => el("li", { text: n })),
-        ),
-        el("div", { className: "floating-actions" }, [mapBtn, restartBtn]),
+        medallions,
+        ...(expanded
+          ? [
+              ...copy.paragraphs.map((p) => el("p", { className: "ending-paragraph", text: p })),
+              el(
+                "ul",
+                { className: "memory-whispers" },
+                notes.map((n) => el("li", { text: n })),
+              ),
+            ]
+          : []),
+        el("div", { className: "floating-actions" }, [mapBtn, restartBtn, ...(letterBtn ? [letterBtn] : [])]),
         this.renderCareNote(true),
       ]),
     ]);

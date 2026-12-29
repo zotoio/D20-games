@@ -919,6 +919,27 @@ export class QuietHoursAudio {
     this.playActRelease();
   }
 
+  /** Warm ascending felt-piano & chime flourish when a chapter's lantern lights up. */
+  playCompletionFlourish(screenX = 0.5): void {
+    if (!this.started || !this.ctx || !this.ambientBus || this.muted || this.ambientIntensity <= 0.0001) return;
+    const now = this.ctx.currentTime;
+    const scale = this.ambientIntensity;
+    const pal = resolveHarmonicPalette(this.sceneCtx.actId, this.sceneCtx.endingId);
+    const rootPan = clamp((screenX - 0.5) * 0.9, -0.5, 0.5);
+    const notes = [
+      pal.melodyScale[0]!,
+      pal.melodyScale[2]!,
+      pal.melodyScale[4]!,
+      pal.melodyScale[6] ?? pal.susChord[3]!,
+    ];
+    notes.forEach((freq, idx) => {
+      const t = now + idx * 0.085;
+      const pan = clamp(rootPan + (idx - 1.5) * 0.24, -0.75, 0.75);
+      this.spawnFeltPianoNote(freq, (0.028 - idx * 0.002) * scale, pan, t, 2.2);
+      this.spawnChimeNote(freq * 2, t + 0.03, 1.5, 0.011 * scale, -pan);
+    });
+  }
+
   /** Soft stereo-panned melodic beckoning cue tied to active interaction's screen X. */
   playBeckonCue(screenX: number, hintStep = 0): void {
     if (!this.started || !this.ctx || !this.ambientBus || this.muted || this.ambientIntensity <= 0.0001) return;

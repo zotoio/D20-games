@@ -146,6 +146,9 @@ export function createBorrowedHours(_rng: SeededRng, initialState: NarrativeStat
         id: "borrowed_hours",
         progress: finishedBeats ? 1 : (beatIndex + 0.5) / 3,
         readyToResolve: finishedBeats || localRewinds >= 2,
+        chapterComplete: finishedBeats,
+        goalCurrent: finishedBeats ? 3 : beatIndex,
+        goalTarget: 3,
         suggestedChoiceId: localRewinds >= 2 || candidCount < 2 ? "rewind_until_safe" : "stay_in_present_talk",
         liveEmotion: emotion,
         statusLine:
@@ -297,6 +300,9 @@ export function createLocalGravityGarden(_rng: SeededRng, state: NarrativeState)
         id: "local_gravity_garden",
         progress: Math.min(1, stable.length / 3),
         readyToResolve: ready,
+        chapterComplete: ready,
+        goalCurrent: Math.min(3, stable.length),
+        goalTarget: 3,
         suggestedChoiceId: "harvest_constellation",
         liveEmotion: ready || honestRoute ? "grounded" : state.emotionalState,
         statusLine: ready

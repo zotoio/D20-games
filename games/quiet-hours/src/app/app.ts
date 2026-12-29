@@ -35,6 +35,8 @@ export class QuietHoursApp {
     targetY: number;
   } | null = null;
   private lastActIndex = 0;
+  private lastSceneId: MechanicId = "booked_floor";
+  private lastChapterComplete = false;
   private readonly isTouchCapable: boolean;
   private disposed = false;
 
@@ -134,6 +136,8 @@ export class QuietHoursApp {
       const snap = this.engine.snapshot();
       const target = snap.targetHint ?? snap.bloomFocus;
       if (this.engine.page === "play" && this.engine.modal === "none") {
+        this.renderer.setMaraWalkTarget(nx, ny);
+        this.renderer.setGhostHintActive(false);
         this.pendingClickProbe = {
           nx,
           ny,
@@ -317,7 +321,28 @@ export class QuietHoursApp {
     this.ui.sync(snap, true);
   }
 
+  private checkChapterCompletion(snap: ReturnType<QuietHoursEngine["snapshot"]>): void {
+    const complete = Boolean(snap.chapterComplete);
+    if (snap.id !== this.lastSceneId) {
+      this.lastSceneId = snap.id;
+      this.lastChapterComplete = complete;
+      this.renderer.setGhostHintActive(!complete);
+      return;
+    }
+    if (complete && !this.lastChapterComplete && this.engine.page === "play") {
+      const target = snap.targetHint ?? snap.bloomFocus;
+      this.renderer.triggerCelebration(target[0], target[1]);
+      this.renderer.setGhostHintActive(false);
+      this.audio.playCompletionFlourish(target[0]);
+    }
+    this.lastChapterComplete = complete;
+    if (!complete && this.engine.page === "play" && this.engine.modal === "none" && this.idleSeconds > 5.0) {
+      this.renderer.setGhostHintActive(true);
+    }
+  }
+
   private renderFrame(dt: number, snap: ReturnType<QuietHoursEngine["snapshot"]>): void {
+    this.checkChapterCompletion(snap);
     const actIndex = Math.max(0, ACT_IDS.indexOf(MECHANICS[snap.id].actId));
     this.lastActIndex = actIndex;
     const atm = this.renderer.render(

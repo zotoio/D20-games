@@ -174,6 +174,13 @@ export interface SceneSnapshot {
   readonly targetHint?: readonly [number, number];
   /** Subtle diegetic cue flavor so visuals communicate tap/drag/trace/hold/dial without walls of text. */
   readonly interactionKind?: InteractionKind;
+  /** Optional integer goal progress for crisp diegetic lantern pips (e.g. 2/3). */
+  readonly goalCurrent?: number;
+  readonly goalTarget?: number;
+  /** Optional chapter protagonist focal position [0..1] when driven directly by the scene. */
+  readonly playerPos?: readonly [number, number];
+  /** True once the core tactile interaction has reached a satisfying completion beat. */
+  readonly chapterComplete?: boolean;
   readonly rainOverride?: number;
   readonly mirrorSplit?: number;
   readonly audioHints?: SceneAudioHints;

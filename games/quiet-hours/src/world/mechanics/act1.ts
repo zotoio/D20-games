@@ -103,10 +103,17 @@ export function createBookedFloor(_rng: SeededRng, _state: NarrativeState): Scen
           });
         }
       }
+      const nextBoothIdx = reserved.findIndex((r, idx) => r && (idx === 1 || idx === 5 || idx === 9));
+      const hintIdx = openCount >= 3 ? cursor : nextBoothIdx >= 0 ? nextBoothIdx : Math.max(0, reserved.findIndex(Boolean));
+      const hx = 0.14 + (hintIdx % cols) * 0.18 + 0.08;
+      const hy = 0.22 + Math.floor(hintIdx / cols) * 0.2 + 0.085;
       return {
         id: "booked_floor",
-        progress: Math.min(1, moves / 3),
+        progress: Math.min(1, openCount / 3),
         readyToResolve: moves >= 1,
+        chapterComplete: openCount >= 3,
+        goalCurrent: Math.min(3, openCount),
+        goalTarget: 3,
         suggestedChoiceId: openCount >= 3 ? "honest_gaps" : "cram_every_seat",
         liveEmotion: emotion,
         statusLine:
@@ -124,8 +131,8 @@ export function createBookedFloor(_rng: SeededRng, _state: NarrativeState): Scen
         ],
         liveDialogue: SCENE_NARRATIVE.booked_floor.dialogue,
         primitives,
-        bloomFocus: [0.14 + (cursor % cols) * 0.18 + 0.08, 0.22 + Math.floor(cursor / cols) * 0.2 + 0.08],
-        targetHint: [0.14 + (cursor % cols) * 0.18 + 0.08, 0.22 + Math.floor(cursor / cols) * 0.2 + 0.08],
+        bloomFocus: [hx, hy],
+        targetHint: [hx, hy],
         interactionKind: "tap",
       };
     },
@@ -278,6 +285,9 @@ export function createSplitShift(_rng: SeededRng, _state: NarrativeState): Scene
         id: "split_shift",
         progress: reunited ? 1 : (Number(voiceDone) + Number(handsDone)) / 2,
         readyToResolve: reunited || (voiceDone && handsDone),
+        chapterComplete: reunited || (voiceDone && handsDone),
+        goalCurrent: reunited ? 2 : Number(voiceDone) + Number(handsDone),
+        goalTarget: 2,
         suggestedChoiceId: reunited ? "reunite_shift" : "keep_split",
         liveEmotion: emotion,
         statusLine: reunited
@@ -296,6 +306,7 @@ export function createSplitShift(_rng: SeededRng, _state: NarrativeState): Scene
         primitives,
         bloomFocus: reunited ? [0.5, 0.5] : activeHalf === "voice" ? [voiceX, voiceY] : [handsX, handsY],
         targetHint: reunited ? [0.5, 0.5] : !voiceDone ? [0.26, 0.34] : !handsDone ? [0.74, 0.34] : [0.5, 0.5],
+        playerPos: reunited ? [0.5, 0.56] : activeHalf === "voice" ? [voiceX, voiceY] : [handsX, handsY],
         interactionKind: "tap",
       };
     },
@@ -368,8 +379,11 @@ export function createDriftingStop(_rng: SeededRng, _state: NarrativeState): Sce
       ];
       return {
         id: "drifting_stop",
-        progress: touched ? 1 : 0.3,
+        progress: honest ? 1 : touched ? 0.65 : 0.15,
         readyToResolve: touched,
+        chapterComplete: honest,
+        goalCurrent: honest ? 1 : 0,
+        goalTarget: 1,
         suggestedChoiceId: honest ? "honest_timetable" : "comforting_lie",
         liveEmotion: emotion,
         statusLine: honest
@@ -388,7 +402,7 @@ export function createDriftingStop(_rng: SeededRng, _state: NarrativeState): Sce
         liveDialogue: SCENE_NARRATIVE.drifting_stop.dialogue,
         primitives,
         bloomFocus: [stopX, 0.5],
-        targetHint: [stopX, 0.5],
+        targetHint: honest ? [0.29, 0.52] : [0.5, 0.22],
         interactionKind: "dial",
       };
     },
@@ -534,6 +548,9 @@ export function createChoirOfMachines(rng: SeededRng, _state: NarrativeState): S
         id: "choir_of_machines",
         progress: done / notes.length,
         readyToResolve: done >= 4,
+        chapterComplete: done >= 6,
+        goalCurrent: Math.min(6, done),
+        goalTarget: 6,
         suggestedChoiceId: strayInstruments >= 3 ? "embrace_choir" : "drill_perfection",
         liveEmotion: emotion,
         statusLine:

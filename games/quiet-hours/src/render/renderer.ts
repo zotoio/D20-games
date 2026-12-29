@@ -75,6 +75,18 @@ export class QuietHoursRenderer {
     this.inkCanvas.triggerTransitionGust(dirX, dirY);
   }
 
+  setMaraWalkTarget(nx: number, ny: number): void {
+    this.inkCanvas.setMaraWalkTarget(nx, ny);
+  }
+
+  triggerCelebration(cx = 0.5, cy = 0.48): void {
+    this.inkCanvas.triggerCelebration(cx, cy);
+  }
+
+  setGhostHintActive(active: boolean): void {
+    this.inkCanvas.setGhostHintActive(active);
+  }
+
   getMovementEnergy(): number {
     return this.inkCanvas.getMovementEnergy();
   }

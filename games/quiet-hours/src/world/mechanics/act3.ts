@@ -103,10 +103,14 @@ export function createSwitchboardCity(_rng: SeededRng, _state: NarrativeState): 
       const streetLabel2 = pairs[0] === 0 ? "NO. 14 HOME" : "STRANGER'S QUAY";
       primitives.push({ kind: "rect", x: 0.6, y: 0.32, w: 0.28, h: 0.18, fill: pairs[1] === 1 ? "accent" : "wash2", alpha: 0.55, stroke: true, label: streetLabel1 });
       primitives.push({ kind: "rect", x: 0.6, y: 0.56, w: 0.28, h: 0.18, fill: pairs[0] === 0 ? "accent" : "danger", alpha: 0.55, stroke: true, label: streetLabel2 });
+      const nextMis = pairs.findIndex((p, i) => p !== i);
       return {
         id: "switchboard_city",
-        progress: Math.min(1, patches / 2),
+        progress: aligned / 4,
         readyToResolve: patches >= 1,
+        chapterComplete: aligned === 4,
+        goalCurrent: aligned,
+        goalTarget: 4,
         suggestedChoiceId: aligned >= 3 ? "honest_patch" : "detour_patch",
         liveEmotion: aligned === 4 ? "grounded" : "dissociated",
         statusLine:
@@ -121,7 +125,7 @@ export function createSwitchboardCity(_rng: SeededRng, _state: NarrativeState): 
         liveDialogue: SCENE_NARRATIVE.switchboard_city.dialogue,
         primitives,
         bloomFocus: [0.74, 0.48],
-        targetHint: [0.14 + (selectedTop ?? 0) * 0.1, selectedTop === null ? 0.3 : 0.68],
+        targetHint: [0.14 + (selectedTop ?? Math.max(0, nextMis)) * 0.1, selectedTop === null ? 0.3 : 0.68],
         interactionKind: "tap",
         audioHints: {
           crossPatchedCount: 4 - aligned,
@@ -222,6 +226,10 @@ export function createYouAreTheSmell(_rng: SeededRng, _state: NarrativeState): S
         id: "you_are_the_smell",
         progress: reachedKitchen || faded ? 1 : clamp((sx - 0.14) / 0.66, 0, 0.9),
         readyToResolve: reachedKitchen || faded,
+        chapterComplete: reachedKitchen || faded,
+        goalCurrent: reachedKitchen ? 1 : 0,
+        goalTarget: 1,
+        playerPos: [sx, sy],
         suggestedChoiceId: reachedKitchen ? "enter_kitchen_seen" : "fade_in_rain",
         liveEmotion: reachedKitchen ? "grounded" : "dissociated",
         statusLine: reachedKitchen
@@ -369,6 +377,10 @@ export function createInkGround(_rng: SeededRng, _state: NarrativeState): SceneS
         id: "ink_ground",
         progress: reachedStudy || erasedDoor ? 1 : Math.min(0.85, drawnCount / 10),
         readyToResolve: reachedStudy || erasedDoor || drawnCount >= 6,
+        chapterComplete: reachedStudy || erasedDoor,
+        goalCurrent: reachedStudy ? 1 : 0,
+        goalTarget: 1,
+        playerPos: [0.1 + px * 0.08, 0.2 + py * 0.1],
         suggestedChoiceId: reachedStudy ? "draw_to_study" : "erase_around_it",
         liveEmotion: reachedStudy ? "grounded" : "dissociated",
         statusLine: reachedStudy
@@ -473,8 +485,11 @@ export function createSymmetryThief(_rng: SeededRng, _state: NarrativeState): Sc
       }
       return {
         id: "symmetry_thief",
-        progress: moves > 0 ? 1 : 0.25,
+        progress: Math.min(1, stolenCount / 2),
         readyToResolve: moves >= 1,
+        chapterComplete: items[1]!.stolen,
+        goalCurrent: Math.min(2, stolenCount),
+        goalTarget: 2,
         suggestedChoiceId: items[1]!.stolen ? "accept_flawed_reflection" : "protect_the_mirror",
         liveEmotion: items[1]!.stolen ? "grounded" : "unspoken_storm",
         statusLine: items[1]!.stolen

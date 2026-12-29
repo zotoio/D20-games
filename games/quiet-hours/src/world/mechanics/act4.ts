@@ -107,6 +107,10 @@ export function createSaltAndSilence(_rng: SeededRng, _state: NarrativeState): S
         id: "salt_and_silence",
         progress: clamp((maraX - 0.14) / 0.7, 0, 1),
         readyToResolve: arrived || voice <= 15,
+        chapterComplete: arrived,
+        goalCurrent: Math.round(clamp((maraX - 0.14) / 0.7, 0, 1) * 3),
+        goalTarget: 3,
+        playerPos: [maraX, 0.56],
         suggestedChoiceId: !drinkerAwake && voice >= 35 ? "measured_voice" : "empty_the_well",
         liveEmotion: drinkerAwake ? "unspoken_storm" : arrived ? "grounded" : "dissociated",
         statusLine: drinkerAwake
@@ -270,6 +274,10 @@ export function createEchoCartographer(_rng: SeededRng, _state: NarrativeState):
         id: "echo_cartographer",
         progress: foundCount / 3,
         readyToResolve: foundCount >= 2 || shouts >= 1 || edgedQuiet,
+        chapterComplete: foundCount === 3,
+        goalCurrent: foundCount,
+        goalTarget: 3,
+        playerPos: [px, py],
         suggestedChoiceId: foundCount >= 2 ? "map_every_cairn" : "hug_the_dark",
         liveEmotion: foundCount === 3 ? "grounded" : "unspoken_storm",
         statusLine: `${foundCount}/3 drowned cairns charted. Shout (Space) paints chalk walls — then step clear of hunters.`,
@@ -385,8 +393,11 @@ export function createTideLedger(_rng: SeededRng, _state: NarrativeState): Scene
       });
       return {
         id: "tide_ledger",
-        progress: edits > 0 ? 1 : 0.3,
+        progress: balanced ? 1 : clamp((net + 5) / 5, 0.1, 0.9),
         readyToResolve: edits >= 1,
+        chapterComplete: balanced,
+        goalCurrent: rows.filter((r) => r.owed - r.drawn >= 0).length,
+        goalTarget: 3,
         suggestedChoiceId: balanced ? "settle_the_ledger" : "defer_the_debt",
         liveEmotion: balanced ? "grounded" : "unspoken_storm",
         statusLine: balanced
@@ -514,6 +525,9 @@ export function createUnreliableLighthouse(_rng: SeededRng, _state: NarrativeSta
         id: "unreliable_lighthouse",
         progress: ferryHome || allLit ? 1 : ships[0]!.progress,
         readyToResolve: ferryHome || allLit || lampStrain > 0.5,
+        chapterComplete: ferryHome || allLit,
+        goalCurrent: ferryHome ? 1 : allLit ? 1 : 0,
+        goalTarget: 1,
         suggestedChoiceId: wideMode && lampStrain > 0.5 ? "hold_whole_harbour" : "bring_one_home",
         liveEmotion: ferryHome ? "grounded" : wideMode ? "overbooked" : "dissociated",
         statusLine: wideMode

@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { RULES } from "../src/content/index.ts";
+import { RULES, SHARDS, shardCells } from "../src/content/index.ts";
 import { emptyGrid, fits, fullRows, clearRows, lowerOneRow, maxHeight, pressureOf } from "../src/world/board.ts";
 import { mapAcross, neighborsOf } from "../src/world/cube.ts";
 import {
   createSim,
   edgeCross,
+  ghostLanding,
   hardDrop,
   moveFocus,
   rotateCube,
@@ -12,6 +13,49 @@ import {
   setFocus,
   stepSim,
 } from "../src/world/sim.ts";
+
+const CLASSIC = [
+  "1111",
+  "11/11",
+  "100/111",
+  "001/111",
+  "010/111",
+  "011/110",
+  "110/011",
+];
+
+function seatSparkClear(sim: ReturnType<typeof createSim>): void {
+  const face = sim.faces.dawn;
+  for (let x = 0; x < RULES.cols; x++) face.grid[RULES.rows - 1]![x] = { shardId: "spark", affinity: "dawn" };
+  const cells = shardCells("spark", 0);
+  let maxY = 0;
+  for (const [, y] of cells) maxY = Math.max(maxY, y);
+  const landY = RULES.rows - 1 - maxY;
+  for (const [cx, cy] of cells) {
+    if (landY + cy === RULES.rows - 1) face.grid[RULES.rows - 1]![2 + cx] = null;
+  }
+  face.active = { id: "spark", rot: 0, x: 2, y: Math.max(0, landY - 1) };
+}
+
+function silhouette(cells: readonly (readonly [number, number])[]): string {
+  let minX = 99;
+  let minY = 99;
+  let maxX = -99;
+  let maxY = -99;
+  for (const [x, y] of cells) {
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x);
+    maxY = Math.max(maxY, y);
+  }
+  const rows: string[] = [];
+  for (let y = minY; y <= maxY; y++) {
+    let row = "";
+    for (let x = minX; x <= maxX; x++) row += cells.some(([cx, cy]) => cx === x && cy === y) ? "1" : "0";
+    rows.push(row);
+  }
+  return rows.join("/");
+}
 
 describe("cube topology", () => {
   it("gives every face four unique neighbours", () => {
@@ -28,14 +72,24 @@ describe("cube topology", () => {
   });
 });
 
+describe("original shards", () => {
+  it("does not reuse the seven classic falling-block silhouettes", () => {
+    for (const shard of SHARDS) {
+      for (const frame of shard.cells) {
+        expect(CLASSIC.includes(silhouette(frame))).toBe(false);
+      }
+    }
+  });
+});
+
 describe("board clears", () => {
   it("clears a full row and drops the stack", () => {
     const grid = emptyGrid();
-    for (let x = 0; x < RULES.cols; x++) grid[RULES.rows - 1]![x] = { shardId: "gem", affinity: "dawn" };
-    grid[RULES.rows - 2]![0] = { shardId: "needle", affinity: "tide" };
+    for (let x = 0; x < RULES.cols; x++) grid[RULES.rows - 1]![x] = { shardId: "spark", affinity: "dawn" };
+    grid[RULES.rows - 2]![0] = { shardId: "wedge", affinity: "tide" };
     expect(fullRows(grid)).toEqual([RULES.rows - 1]);
     expect(clearRows(grid, [RULES.rows - 1])).toBe(1);
-    expect(grid[RULES.rows - 1]![0]?.shardId).toBe("needle");
+    expect(grid[RULES.rows - 1]![0]?.shardId).toBe("wedge");
   });
 });
 
@@ -76,28 +130,42 @@ describe("facetfall simulation", () => {
   it("pushes a flush shard across an edge from chapter 3", () => {
     const sim = createSim(13, 3);
     const face = sim.faces.dawn;
-    face.active = { id: "gem", rot: 0, x: -1, y: 4 };
+    face.active = { id: "spark", rot: 0, x: 0, y: 4 };
     expect(fits(face.grid, face.active)).toBe(true);
     expect(edgeCross(sim, "left")).toBe(true);
     expect(sim.stats.edgeCrosses).toBe(1);
     expect(sim.focus).toBe("ember");
   });
 
+  it("queues a crossing shard instead of locking the destination piece", () => {
+    const sim = createSim(13, 3);
+    sim.faces.dawn.active = { id: "spark", rot: 0, x: 0, y: 4 };
+    sim.faces.ember.active = { id: "wedge", rot: 0, x: 2, y: 2 };
+    const destActive = { ...sim.faces.ember.active };
+    expect(edgeCross(sim, "left")).toBe(true);
+    expect(sim.faces.ember.active).toEqual(destActive);
+    expect(sim.faces.ember.queued).not.toBeNull();
+    expect(sim.faces.ember.grid.flat().some((cell) => cell !== null)).toBe(false);
+  });
+
   it("refuses edge crossing before chapter 3", () => {
     const sim = createSim(13, 1);
-    sim.faces.dawn.active = { id: "gem", rot: 0, x: -1, y: 4 };
+    sim.faces.dawn.active = { id: "spark", rot: 0, x: 0, y: 4 };
     expect(edgeCross(sim, "left")).toBe(false);
+  });
+
+  it("keeps affinity locked until chapter 4", () => {
+    const sim = createSim(21, 1);
+    seatSparkClear(sim);
+    hardDrop(sim);
+    expect(sim.events.some((event) => event.type === "clear")).toBe(true);
+    expect(sim.events.some((event) => event.type === "affinity")).toBe(false);
   });
 
   it("advances chapter after enough clears", () => {
     const sim = createSim(21, 1);
     sim.stats.lines = 6;
-    // Force a lock cycle by filling the floor except one gap, then drop.
-    for (let x = 0; x < RULES.cols; x++) {
-      sim.faces.dawn.grid[RULES.rows - 1]![x] = { shardId: "gem", affinity: "dawn" };
-    }
-    sim.faces.dawn.grid[RULES.rows - 1]![3] = null;
-    sim.faces.dawn.active = { id: "gem", rot: 0, x: 2, y: RULES.rows - 2 };
+    seatSparkClear(sim);
     hardDrop(sim);
     expect(sim.chapter).toBeGreaterThanOrEqual(1);
   });
@@ -121,21 +189,28 @@ describe("facetfall simulation", () => {
     expect(sim.focus).toBe("tide");
   });
 
+  it("drops a ghost shard to the landing row", () => {
+    const sim = createSim(5, 1);
+    const ghost = ghostLanding(sim.faces.dawn);
+    expect(ghost).not.toBeNull();
+    expect(ghost!.y).toBeGreaterThan(sim.faces.dawn.active!.y);
+  });
+
   it("lowers a rescued stack by dropping the bottom row", () => {
     const grid = emptyGrid();
-    for (let y = 4; y < RULES.rows; y++) grid[y]![0] = { shardId: "gem", affinity: "dawn" };
+    for (let y = 4; y < RULES.rows; y++) grid[y]![0] = { shardId: "spark", affinity: "dawn" };
     const before = maxHeight(grid);
     expect(lowerOneRow(grid)).toBe(true);
     expect(maxHeight(grid)).toBe(before - 1);
     expect(pressureOf(grid)).toBeLessThan(before / RULES.rows);
-    expect(grid[RULES.rows - 1]![0]?.shardId).toBe("gem");
+    expect(grid[RULES.rows - 1]![0]?.shardId).toBe("spark");
     expect(grid[4]![0]).toBeNull();
   });
 
   it("ends the run when an unfocused face tops out", () => {
     const sim = createSim(17, 2);
     for (let y = 0; y < RULES.rows; y++) {
-      for (let x = 0; x < RULES.cols; x++) sim.faces.tide.grid[y]![x] = { shardId: "gem", affinity: "tide" };
+      for (let x = 0; x < RULES.cols; x++) sim.faces.tide.grid[y]![x] = { shardId: "spark", affinity: "tide" };
     }
     sim.faces.tide.active = null;
     sim.faces.tide.topped = false;
@@ -147,26 +222,24 @@ describe("facetfall simulation", () => {
 
   it("leaves the destination unchanged when an edge cross fails", () => {
     const sim = createSim(19, 3);
-    sim.faces.dawn.active = { id: "gem", rot: 0, x: -1, y: 4 };
-    sim.faces.ember.active = { id: "needle", rot: 1, x: 1, y: 1 };
+    sim.faces.dawn.active = { id: "spark", rot: 0, x: 0, y: 4 };
+    sim.faces.ember.active = { id: "spark", rot: 1, x: 1, y: 1 };
     expect(fits(sim.faces.ember.grid, sim.faces.ember.active)).toBe(true);
     for (let y = 0; y < RULES.rows; y++) {
-      sim.faces.ember.grid[y]![RULES.cols - 1] = { shardId: "gem", affinity: "ember" };
-      sim.faces.ember.grid[y]![RULES.cols - 2] = { shardId: "gem", affinity: "ember" };
+      sim.faces.ember.grid[y]![RULES.cols - 1] = { shardId: "spark", affinity: "ember" };
+      sim.faces.ember.grid[y]![RULES.cols - 2] = { shardId: "spark", affinity: "ember" };
     }
     const before = sim.faces.ember.grid.map((row) => row.map((cell) => cell?.shardId ?? null));
     expect(edgeCross(sim, "left")).toBe(false);
-    expect(sim.faces.ember.active?.id).toBe("needle");
+    expect(sim.faces.ember.active?.id).toBe("spark");
+    expect(sim.faces.ember.queued).toBeNull();
     expect(sim.faces.ember.grid.map((row) => row.map((cell) => cell?.shardId ?? null))).toEqual(before);
-    expect(sim.faces.dawn.active?.id).toBe("gem");
+    expect(sim.faces.dawn.active?.id).toBe("spark");
   });
 
   it("keeps hard-drop clear events until the app drains them", () => {
     const sim = createSim(23, 1);
-    for (let x = 0; x < RULES.cols; x++) sim.faces.dawn.grid[RULES.rows - 1]![x] = { shardId: "gem", affinity: "dawn" };
-    sim.faces.dawn.grid[RULES.rows - 1]![3] = null;
-    sim.faces.dawn.grid[RULES.rows - 1]![4] = null;
-    sim.faces.dawn.active = { id: "gem", rot: 0, x: 2, y: RULES.rows - 2 };
+    seatSparkClear(sim);
     hardDrop(sim);
     expect(sim.events.some((event) => event.type === "clear")).toBe(true);
     stepSim(sim, 1 / 60);

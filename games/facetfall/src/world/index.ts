@@ -24,6 +24,7 @@ export {
   type FacetfallSim,
   type FacetfallStats,
   faceList,
+  ghostLanding,
   hardDrop,
   moveFocus,
   type ReplayFrame,
@@ -32,4 +33,5 @@ export {
   setFocus,
   type SimEvent,
   stepSim,
+  windowLeft,
 } from "./sim.ts";

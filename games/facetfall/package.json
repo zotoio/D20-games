@@ -11,7 +11,9 @@
     "test": "vitest run",
     "qa": "node scripts/qa.mjs",
     "qa:matrix": "node scripts/qa-matrix.mjs",
-    "film": "node scripts/film-intro.mjs"
+    "film": "node scripts/film-intro.mjs",
+    "film:play": "node scripts/film-play.mjs",
+    "qa:states": "node scripts/capture-states.mjs"
   },
   "dependencies": {
     "@demos/core": "workspace:*",

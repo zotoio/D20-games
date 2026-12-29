@@ -65,9 +65,10 @@ export const FACETFALL_MECHANICS: readonly MechanicDef<FacetfallGuideCtx>[] = [
     category: "move",
     summary: "Rotate the cube to light a different face. The last face falls into stasis.",
     unlockedWhen: (ctx) => ctx.sim.chapter >= 2,
+    triggerWhen: (ctx) => ctx.sim.chapter >= 2,
     steps: [
       {
-        glyph: { keyboard: "J / L", touch: "Swipe cube", gamepad: "LB / RB" },
+        glyph: { keyboard: "J / L", touch: "Swipe outside the well", gamepad: "LB / RB" },
         line: "Rotate the cube to another face.",
         completeWhen: (ctx) => ctx.rotatedCube || ctx.sim.stats.rotates > 0,
       },

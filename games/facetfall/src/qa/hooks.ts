@@ -1,6 +1,7 @@
 import type { FacetfallApp } from "../app/index.ts";
 import { audioBufferToWav, renderIntroMix } from "../audio/score.ts";
 import { emptyIntent } from "../game/input.ts";
+import { shardCells } from "../content/index.ts";
 import { createSim, hardDrop, rotateCube, setFocus, stepSim } from "../world/index.ts";
 
 export function attachTestHooks(app: FacetfallApp): void {
@@ -34,8 +35,11 @@ export function attachTestHooks(app: FacetfallApp): void {
       app.input.keys.clear();
       app.sim = createSim(app.sim.seed, chapter);
     },
+    setFilmCard(kind: "title" | "end" | null) {
+      app.setFilmCard(kind);
+    },
     paintWell() {
-      const shards = ["needle", "bend", "hook", "kite", "gem"] as const;
+      const shards = ["spark", "wedge", "chevron", "facet", "flame"] as const;
       for (const face of Object.values(app.sim.faces)) {
         if (!face.unlocked) continue;
         for (let y = 10; y < 16; y++) {
@@ -46,8 +50,8 @@ export function attachTestHooks(app: FacetfallApp): void {
         }
       }
     },
-    async renderIntroAudio() {
-      const rendered = await renderIntroMix(18);
+    async renderIntroAudio(seconds = 36) {
+      const rendered = await renderIntroMix(seconds);
       const raw = rendered.get() as AudioBuffer | undefined;
       if (!raw) throw new Error("intro mix produced no buffer");
       const wav = audioBufferToWav(raw);
@@ -58,10 +62,26 @@ export function attachTestHooks(app: FacetfallApp): void {
     },
     fillAndClear() {
       const face = app.sim.faces[app.sim.focus];
-      for (let x = 0; x < 8; x++) face.grid[15]![x] = { shardId: "gem", affinity: face.id };
-      face.grid[15]![3] = null;
-      face.active = { id: "gem", rot: 0, x: 2, y: 13 };
+      for (let y = 0; y < 16; y++) {
+        for (let x = 0; x < 8; x++) face.grid[y]![x] = null;
+      }
+      for (let x = 0; x < 8; x++) face.grid[15]![x] = { shardId: "spark", affinity: face.id };
+      const cells = shardCells("spark", 0);
+      let maxY = 0;
+      for (const [, y] of cells) maxY = Math.max(maxY, y);
+      const landY = 15 - maxY;
+      for (const [cx, cy] of cells) {
+        if (landY + cy === 15) face.grid[15]![2 + cx] = null;
+      }
+      face.active = { id: "spark", rot: 0, x: 2, y: Math.max(0, landY - 2) };
+      const before = app.sim.stats.lines;
       hardDrop(app.sim);
+      return { cleared: app.sim.stats.lines > before, lines: app.sim.stats.lines };
+    },
+    forceFinale(won: boolean) {
+      app.sim.won = won;
+      app.sim.over = !won;
+      app.presentFinale();
     },
     getDiagnostics() {
       return app.diagnostics();

@@ -10,6 +10,8 @@ Play: [facetfall.d20.zoto.io/play/](https://facetfall.d20.zoto.io/play/)
 
 ## Intro video
 
+Cinematic intro, 1920×1080, 36 s, stereo score, no HUD.
+
 <video src="media/facetfall-intro.mp4" poster="media/facetfall-poster.png" controls playsinline width="100%"></video>
 
 [![Watch the Facetfall intro](media/facetfall-poster.png)](media/facetfall-intro.mp4)
@@ -20,26 +22,27 @@ Play: [facetfall.d20.zoto.io/play/](https://facetfall.d20.zoto.io/play/)
 
 Facetfall is an original falling-shard puzzle. Crystal shards drop on the **lit focus face** of a glass cube. The other unlocked faces sit in **stasis** at about 10% speed, each with a pressure ring. Rotate the cube to change focus. Later chapters add edge crossing, affinity light, ring clears, and a six-face cube clear.
 
-This is not a Tetris product: original shard names, palette, cube board, UI, and sound.
+This is not a Tetris product: original shard names, crystal facets, cube board, UI, and sound.
 
 ## How six wells stay doable
 
 - One face is lit and runs at full speed. The rest crawl, so you can glance, not panic.
-- An unfolded cube net shows every face and a pressure bar.
-- Each face has its own colour, motif, and audio voice.
-- Warnings fire before a face tops out.
-- Affinity clears slow neighbours, lower a packed row, or gift a helpful shard.
+- An unfolded cube net shows every face and a pressure bar. Tap a face to focus it.
+- Each face has its own colour, motif, signature shard, and audio voice.
+- A ghost shard shows the landing, and the next shard is previewed.
+- Warnings fire before a face tops out. Ring and cube windows stay visible.
+- Affinity clears unlock in chapter 4: they slow neighbours, lower a packed row, or gift a helpful shard.
 - Chapters unlock faces one by one, with a show-how the first time a mechanic appears. Help stays on `H` / `?`.
 
 ## Controls
 
 | Input | Action |
 | --- | --- |
-| A D / arrows, drag | Move shard |
+| A D / arrows, swipe on the well | Move shard by cells |
 | W / Z / tap | Rotate shard |
 | S / down | Soft drop |
 | Space | Hard drop |
-| J L I K, swipe | Rotate cube |
+| J L I K, swipe outside the well, two-finger swipe | Rotate cube |
 | U O | Push across an edge |
 | H / ? | Help |
 | Esc / P | Pause |
@@ -58,9 +61,9 @@ Adaptive quality uses `@demos/quality` (capability tiers, governor, manual overr
 
 | Surface | Viewport | Quality | Result |
 | --- | --- | --- | --- |
-| Desktop Ultra | 1280×720 | Ultra (`gpu-ultra`, RTX 4090) | 60 fps, cube readable, help works |
-| iGPU laptop | 1920×1080 and 3840×2160 | Low (`qaGpu=Intel UHD Graphics 630`) | 60 fps fallback, all six faces drawn |
-| Phone portrait | 390×844 | Mobile | 60 fps, touch pad, net, swipe-ready layout |
-| Phone landscape | 844×390 | Mobile | 60 fps, coach beside the well, touch pad reachable |
+| Desktop Ultra | 1280×720 | Ultra (`gpu-ultra`, RTX 4090) | 60 fps, p90 16.7 ms |
+| iGPU laptop | 1920×1080 and 3840×2160 | Low (`qaGpu=Intel UHD Graphics 630`) | 60 fps, p90 16.7 ms |
+| Phone portrait | 390×844 | Mobile | 60 fps, pixelRatio 1.5 |
+| Phone landscape | 844×390 | Mobile | 60 fps, cube-forward layout |
 
-Evidence: `artifacts/qa/` and `artifacts/qa/matrix/`.
+Evidence: `docs/qa/`, `docs/qa/facetfall-play.mp4`, and `artifacts/qa/matrix/`.

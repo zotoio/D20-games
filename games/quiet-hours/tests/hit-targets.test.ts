@@ -2,7 +2,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { SeededRng } from "@demos/core";
 import { describe, expect, it } from "vitest";
-import { CHAPTER_VISUALS, MECHANIC_IDS, type MechanicId } from "../src/content/index.ts";
+import {
+  CAMERA_PROFILES,
+  CHAPTER_CAMERA_ARC,
+  CHAPTER_MEANINGS,
+  CHAPTER_VISUALS,
+  MECHANIC_IDS,
+  type MechanicId,
+} from "../src/content/index.ts";
 import {
   MECHANIC_REGISTRY,
   createInitialNarrativeState,
@@ -290,5 +297,29 @@ describe("Touch-only Minimal mode accessibility (all 19 chapters + zero scene-ID
       playTouch[id](sim);
       expect(sim.snapshot().chapterComplete, `Chapter ${id} must complete via touch alone in Minimal mode`).toBe(true);
     }
+  });
+
+  it("defines emotional meaning, whyMechanic, hopefulMessage, and concise completionLine for all 19 chapters", () => {
+    for (const id of MECHANIC_IDS) {
+      const m = CHAPTER_MEANINGS[id];
+      expect(m.experience.length, `${id}.experience`).toBeGreaterThan(8);
+      expect(m.whyMechanic.length, `${id}.whyMechanic`).toBeGreaterThan(12);
+      expect(m.hopefulMessage.length, `${id}.hopefulMessage`).toBeGreaterThan(12);
+      expect(m.completionLine.length, `${id}.completionLine`).toBeGreaterThan(6);
+      expect(m.completionLine.split(/\s+/).length, `${id}.completionLine must be concise`).toBeLessThanOrEqual(8);
+    }
+  });
+
+  it("keeps Mara in true first-person across all 19 chapters with varied FP framing profiles", () => {
+    const usedProfiles = new Set<string>();
+    for (const id of MECHANIC_IDS) {
+      const arc = CHAPTER_CAMERA_ARC[id];
+      expect(arc).toBeDefined();
+      const def = CAMERA_PROFILES[arc.profile];
+      expect(def.whyFraming.length).toBeGreaterThan(12);
+      expect(def.fpPresence, `${id} must stay in true first-person`).toBeGreaterThanOrEqual(0.88);
+      usedProfiles.add(arc.profile);
+    }
+    expect(usedProfiles.size).toBeGreaterThanOrEqual(5);
   });
 });

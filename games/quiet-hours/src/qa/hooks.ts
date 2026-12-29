@@ -5,6 +5,7 @@ export interface QuietHoursTestHooks {
   readonly app: QuietHoursApp;
   manual(on: boolean): void;
   step(seconds: number, draw?: boolean): void;
+  setDrawProgress(value: number | null): void;
   jumpToScene(id: MechanicId, emotion?: EmotionalState): void;
   invokeAction(actionId: string): void;
   commitChoice(choiceId: string): void;
@@ -46,6 +47,7 @@ export function attachTestHooks(app: QuietHoursApp): void {
     app,
     manual: (on) => app.setManual(on),
     step: (seconds, draw = true) => app.stepSeconds(seconds, draw),
+    setDrawProgress: (value) => app.renderer.setDrawProgressLock(value),
     jumpToScene: (id, emotion) => app.setSceneAndSnapEmotion(id, emotion),
     invokeAction: (actionId) => app.engine.invokeSceneAction(actionId),
     commitChoice: (choiceId) => app.engine.commitChoice(choiceId),

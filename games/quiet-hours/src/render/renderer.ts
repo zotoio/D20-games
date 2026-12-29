@@ -1,185 +1,605 @@
 import {
   type AudioEnergyBands,
   type BlendedAtmosphere,
+  CAMERA_PROFILES,
+  CHAPTER_CAMERA_ARC,
+  type CameraArcProfile,
   type EmotionalState,
+  MECHANICS,
+  type MechanicId,
   PALETTES,
-  RENDER_TUNING,
-  SILENT_ENERGY_BANDS,
   blendAtmosphere,
 } from "../content/index.ts";
 import type { GameSettings, GraphicsQuality, SceneSnapshot } from "../world/index.ts";
-import { InkSceneRenderer, type RenderPageMode } from "./ink-canvas.ts";
-import { type GpuStats, PaperGlRenderer } from "./paper-gl.ts";
+import * as THREE from "three";
+import { type CameraRig, createCameraRig } from "./camera-rig.ts";
+import { CHAPTER_3D_BUILDERS, type Chapter3DRig } from "./chapters3d.ts";
+import { type CharcoalPostProcessor, createCharcoalPostProcessor } from "./charcoal-post.ts";
+import { CHAPTER_ENVIRONMENT, type EnvironmentId, type EnvironmentRig, buildEnvironment } from "./environments.ts";
+import { type FirstPersonRig, createFirstPersonRig } from "./fp-rig.ts";
+import { type ParticleGuidanceSystem, createParticleGuidanceSystem } from "./particles.ts";
+import { type CharcoalSharedUniforms, createSharedUniforms } from "./shaders.ts";
+import { type SketchObjectMeta, setDrawProgressRecursive } from "./sketch-kit.ts";
 
+/**
+ * Realtime 3D First-Person Charcoal-on-Cotton-Paper renderer for Quiet Hours.
+ * - Mara is ALWAYS in true 3D first-person with sculpted hands, caged brass lantern & charcoal holder
+ * - Each chapter mounts its own distinct authored 3D coastal environment (cafe, terraced street,
+ *   bus kerb, printworks, stairwell, switchboard office, sea cave, salt flat, open-sea headland
+ *   lighthouse, kitchen, rooftop garden)
+ * - True 2-pass WebGL NPR charcoal post-processor (wobbly Sobel ink edges + double-stroke contour
+ *   + lighting-driven 4-layer cross-hatching + paper tooth + smudge + warm lantern glow)
+ * - Bold glowing amber-and-charcoal particle stream curving from Mara's lantern straight to the goal
+ */
 export class QuietHoursRenderer {
-  private readonly paperGl: PaperGlRenderer;
-  private readonly inkCanvas: InkSceneRenderer;
-  private fromEmotion: EmotionalState = "overbooked";
-  private targetEmotion: EmotionalState = "overbooked";
-  private blendT = 1;
+  private readonly glCanvas: HTMLCanvasElement;
+  private readonly overlayCanvas: HTMLCanvasElement;
+  private readonly overlayCtx: CanvasRenderingContext2D | null;
+  private readonly gl: THREE.WebGLRenderer;
+  private readonly scene: THREE.Scene;
+  private readonly camera: THREE.PerspectiveCamera;
+  private readonly cameraRig: CameraRig;
+  private readonly shared: CharcoalSharedUniforms;
+  private readonly post: CharcoalPostProcessor;
+  private readonly fpRig: FirstPersonRig;
+  private readonly particles: ParticleGuidanceSystem;
+  private readonly raycaster = new THREE.Raycaster();
+  private readonly ndcTmp = new THREE.Vector2();
+  private readonly projTmp = new THREE.Vector3();
+  private readonly toTargetTmp = new THREE.Vector3();
+  private readonly rightTmp = new THREE.Vector3();
+
+  private activeEnv: EnvironmentRig | null = null;
+  private activeEnvId: EnvironmentId | null = null;
+  private activeChapter: Chapter3DRig | null = null;
+  private activeChapterId: MechanicId | null = null;
+  private chapterDrawProgress = 0;
+  private completionBloom = 0;
+  private lastChapterComplete = false;
+  private lastTargetWorld = new THREE.Vector3(0, 1.5, -5.8);
+  private lastFocusWorld = new THREE.Vector3(0, 1.5, -6.0);
+  private hoveredMeta: SketchObjectMeta | null = null;
+
+  private fromEmo: EmotionalState = "overbooked";
+  private toEmo: EmotionalState = "overbooked";
+  private emoBlend = 1;
   private elapsed = 0;
+  private width = 1280;
+  private height = 720;
   private lastQuality: GraphicsQuality = "ultra";
-  private lastWidth = 960;
-  private lastHeight = 540;
-  private lastRawDpr = 1;
-  private pointerViewport: [number, number] = [0.5, 0.5];
+  private pointerX = 0.5;
+  private pointerY = 0.5;
+  private moveX = 0;
+  private moveZ = 0;
+  private thumbX = 0;
+  private thumbY = 0;
+  private lastMoveEnergy = 0;
+  private lastPageWasPlay = false;
+  private activeCameraProfile: CameraArcProfile = "fp_standing";
+  private lastCameraChapterId: MechanicId | null = null;
+  private lockedDrawProgress: number | null = null;
+  private perfSamples: number[] = [];
+  private disposed = false;
 
-  constructor(glCanvas: HTMLCanvasElement, inkCanvas: HTMLCanvasElement) {
-    this.paperGl = new PaperGlRenderer(glCanvas);
-    this.inkCanvas = new InkSceneRenderer(inkCanvas);
+  constructor(glCanvas: HTMLCanvasElement, overlayCanvas: HTMLCanvasElement) {
+    this.glCanvas = glCanvas;
+    this.overlayCanvas = overlayCanvas;
+    this.overlayCtx = overlayCanvas.getContext("2d");
+
+    this.gl = new THREE.WebGLRenderer({
+      canvas: glCanvas,
+      antialias: true,
+      alpha: false,
+      powerPreference: "high-performance",
+      preserveDrawingBuffer: true,
+    });
+    this.gl.outputColorSpace = THREE.SRGBColorSpace;
+    this.gl.toneMapping = THREE.NoToneMapping;
+
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(62, 16 / 9, 0.15, 180);
+    this.cameraRig = createCameraRig();
+    this.shared = createSharedUniforms();
+    this.post = createCharcoalPostProcessor(this.shared);
+    this.fpRig = createFirstPersonRig(this.shared);
+    this.particles = createParticleGuidanceSystem(this.shared);
+
+    this.scene.add(this.particles.root);
+    this.camera.add(this.fpRig.root);
+    this.scene.add(this.camera);
+
+    this.resize(window.innerWidth || 1280, window.innerHeight || 720, "ultra");
   }
 
-  private dprForQuality(rawDpr: number, quality: GraphicsQuality): number {
-    const cap = quality === "ultra" ? 2.0 : quality === "high" ? 1.5 : 1.0;
-    return Math.min(cap, Math.max(1, rawDpr));
-  }
-
-  resize(width: number, height: number, dpr: number, quality: GraphicsQuality = this.lastQuality): void {
-    this.lastWidth = width;
-    this.lastHeight = height;
-    this.lastRawDpr = dpr;
+  resize(width: number, height: number, quality: GraphicsQuality): void {
+    this.width = Math.max(1, width);
+    this.height = Math.max(1, height);
     this.lastQuality = quality;
-    const effDpr = this.dprForQuality(dpr, quality);
-    this.paperGl.resize(width, height, effDpr);
-    this.inkCanvas.resize(width, height, effDpr);
-  }
+    const rawDpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
+    const cap = quality === "ultra" ? 2.0 : quality === "high" ? 1.5 : 1.0;
+    const dpr = Math.min(cap, rawDpr);
 
-  clientToNormalized(clientX: number, clientY: number): [number, number] {
-    return this.inkCanvas.clientToNormalized(clientX, clientY);
-  }
+    this.gl.setPixelRatio(dpr);
+    this.gl.setSize(this.width, this.height, false);
+    this.post.resize(this.width, this.height, dpr);
+    this.camera.aspect = this.width / Math.max(1, this.height);
+    this.camera.fov = this.camera.aspect < 0.8 ? 78 : this.camera.aspect < 1.2 ? 68 : 62;
+    this.camera.updateProjectionMatrix();
 
-  updatePointerFromClient(clientX: number, clientY: number, active: boolean): [number, number] {
-    const [vx, vy] = this.inkCanvas.clientToViewport(clientX, clientY);
-    this.pointerViewport = [vx, vy];
-    this.inkCanvas.setPointer(vx, vy, active);
-    return this.inkCanvas.clientToNormalized(clientX, clientY);
-  }
-
-  spawnPointerRipple(nx: number, ny: number, hit: boolean): void {
-    this.inkCanvas.spawnPointerRipple(nx, ny, hit);
-  }
-
-  spawnGuidingFilament(fromX: number, fromY: number, toX: number, toY: number): void {
-    this.inkCanvas.spawnGuidingFilament(fromX, fromY, toX, toY);
-  }
-
-  recordDragTrail(nx: number, ny: number, active: boolean): void {
-    this.inkCanvas.recordDragTrail(nx, ny, active);
-  }
-
-  spawnBurst(nx: number, ny: number, count = 12): void {
-    this.inkCanvas.spawnBurst(nx, ny, count);
-  }
-
-  triggerTransitionGust(dirX = 1, dirY = -0.18): void {
-    this.inkCanvas.triggerTransitionGust(dirX, dirY);
-  }
-
-  setMaraWalkTarget(nx: number, ny: number): void {
-    this.inkCanvas.setMaraWalkTarget(nx, ny);
-  }
-
-  triggerCelebration(cx = 0.5, cy = 0.48): void {
-    this.inkCanvas.triggerCelebration(cx, cy);
-  }
-
-  setGhostHintActive(active: boolean): void {
-    this.inkCanvas.setGhostHintActive(active);
+    this.overlayCanvas.width = Math.max(1, Math.round(this.width * dpr));
+    this.overlayCanvas.height = Math.max(1, Math.round(this.height * dpr));
+    if (this.overlayCtx) {
+      this.overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
   }
 
   getStageAspect(): number {
-    const r = this.inkCanvas.getStageRect();
-    return r.w / Math.max(1, r.h);
+    return this.width / Math.max(1, this.height);
+  }
+
+  getHoveredMeta(): SketchObjectMeta | null {
+    return this.hoveredMeta;
+  }
+
+  /** QA helper: lock self-drawing charcoal reveal to an exact stage [0..1] (null resumes normal animation). */
+  setDrawProgressLock(value: number | null): void {
+    this.lockedDrawProgress = value === null ? null : Math.max(0, Math.min(1, value));
+    if (this.lockedDrawProgress !== null) {
+      this.chapterDrawProgress = this.lockedDrawProgress;
+    }
+  }
+
+  getCameraInfo(): {
+    x: number;
+    y: number;
+    z: number;
+    yaw: number;
+    pitch: number;
+    profile: CameraArcProfile;
+    environment: EnvironmentId | null;
+    drawProgress: number;
+  } {
+    return {
+      x: this.cameraRig.position.x,
+      y: this.cameraRig.position.y,
+      z: this.cameraRig.position.z,
+      yaw: this.cameraRig.yaw,
+      pitch: this.cameraRig.pitch,
+      profile: this.activeCameraProfile,
+      environment: this.activeEnvId,
+      drawProgress: this.chapterDrawProgress,
+    };
+  }
+
+  setMoveInput(moveX: number, moveZ: number, thumbX = 0, thumbY = 0): void {
+    this.moveX = moveX;
+    this.moveZ = moveZ;
+    this.thumbX = thumbX;
+    this.thumbY = thumbY;
+    this.lastMoveEnergy = Math.min(1, Math.hypot(moveX + thumbX, moveZ + thumbY));
+  }
+
+  applyLookDelta(dxPx: number, dyPx: number): void {
+    this.cameraRig.applyLookDelta(dxPx, dyPx);
+  }
+
+  setTargetEmotion(emotion: EmotionalState, snap = false): void {
+    if (snap) {
+      this.fromEmo = emotion;
+      this.toEmo = emotion;
+      this.emoBlend = 1;
+      return;
+    }
+    if (emotion !== this.toEmo) {
+      this.fromEmo = this.toEmo;
+      this.toEmo = emotion;
+      this.emoBlend = 0;
+    }
+  }
+
+  updatePointerFromClient(clientX: number, clientY: number, _active: boolean): [number, number] {
+    const rect = this.overlayCanvas.getBoundingClientRect();
+    const nx = THREE.MathUtils.clamp((clientX - rect.left) / Math.max(1, rect.width), 0, 1);
+    const ny = THREE.MathUtils.clamp((clientY - rect.top) / Math.max(1, rect.height), 0, 1);
+    this.pointerX = nx;
+    this.pointerY = ny;
+    this.hoveredMeta = this.raycastNorm(nx, ny);
+    return [nx, ny];
+  }
+
+  raycastClient(clientX: number, clientY: number): SketchObjectMeta | null {
+    const rect = this.overlayCanvas.getBoundingClientRect();
+    const nx = THREE.MathUtils.clamp((clientX - rect.left) / Math.max(1, rect.width), 0, 1);
+    const ny = THREE.MathUtils.clamp((clientY - rect.top) / Math.max(1, rect.height), 0, 1);
+    return this.raycastNorm(nx, ny);
+  }
+
+  raycastCenter(): SketchObjectMeta | null {
+    return this.raycastNorm(0.5, 0.5);
+  }
+
+  private raycastNorm(nx: number, ny: number): SketchObjectMeta | null {
+    if (!this.activeChapter) return null;
+    this.ndcTmp.set(nx * 2 - 1, -(ny * 2 - 1));
+    this.raycaster.setFromCamera(this.ndcTmp, this.camera);
+    const hits = this.raycaster.intersectObjects(this.activeChapter.interactables, true);
+    for (const h of hits) {
+      if (!h.object.visible) continue;
+      const meta = h.object.userData.sketchInteract as SketchObjectMeta | undefined;
+      if (meta) return meta;
+    }
+    return null;
+  }
+
+  getInteractableClientPoint(kind: SketchObjectMeta["kind"], index?: number, actionId?: string): { x: number; y: number } | null {
+    if (!this.activeChapter) return null;
+    for (const obj of this.activeChapter.interactables) {
+      const m = obj.userData.sketchInteract as SketchObjectMeta | undefined;
+      if (!m || m.kind !== kind) continue;
+      if (actionId && m.actionId !== actionId) continue;
+      if (index !== undefined && m.index !== index) continue;
+      obj.updateWorldMatrix(true, false);
+      const box = new THREE.Box3().setFromObject(obj);
+      box.getCenter(this.projTmp);
+      this.projTmp.project(this.camera);
+      if (this.projTmp.z > 1) return null;
+      return {
+        x: (this.projTmp.x * 0.5 + 0.5) * this.width,
+        y: (-this.projTmp.y * 0.5 + 0.5) * this.height,
+      };
+    }
+    return null;
+  }
+
+  triggerReachAndBurst(warm = true): void {
+    this.fpRig.triggerReach();
+    this.particles.spawnBurst(this.lastTargetWorld, 30, warm);
+  }
+
+  spawnPointerRipple(_nx: number, _ny: number, hit: boolean): void {
+    if (hit) this.fpRig.triggerReach();
+    this.particles.spawnBurst(this.lastTargetWorld, hit ? 32 : 12, hit);
+  }
+
+  spawnBurst(_nx: number, _ny: number, count = 18): void {
+    this.particles.spawnBurst(this.lastTargetWorld, count, true);
+  }
+
+  spawnGuidingFilament(_x1: number, _y1: number, _x2: number, _y2: number): void {
+    this.particles.spawnBurst(this.fpRig.lanternWorldPos, 10, true);
+  }
+
+  triggerCelebration(_nx: number, _ny: number): void {
+    this.completionBloom = 1.0;
+    this.particles.spawnBurst(this.lastFocusWorld, 68, true);
+  }
+
+  triggerTransitionGust(_dx: number, _dy: number): void {
+    this.particles.spawnBurst(this.fpRig.lanternWorldPos, 24, true);
+  }
+
+  setMaraWalkTarget(_nx: number, _ny: number): void {
+    this.fpRig.triggerReach();
+  }
+
+  setGhostHintActive(_on: boolean): void {
+    // Bold glowing 3D particle stream replaces legacy 2D ghost hand.
+  }
+
+  recordDragTrail(_nx: number, _ny: number, _down: boolean): void {
+    // Handled natively in 3D via Mara's lantern & particle stream.
   }
 
   getMovementEnergy(): number {
-    return this.inkCanvas.getMovementEnergy();
+    return this.lastMoveEnergy;
   }
 
-  setTargetEmotion(next: EmotionalState, snap = false): void {
-    if (snap) {
-      this.fromEmotion = next;
-      this.targetEmotion = next;
-      this.blendT = 1;
-      return;
+  private ensureEnvironment(envId: EnvironmentId): EnvironmentRig {
+    if (this.activeEnv && this.activeEnvId === envId) {
+      return this.activeEnv;
     }
-    if (next !== this.targetEmotion) {
-      this.fromEmotion = this.blendT > 0.5 ? this.targetEmotion : this.fromEmotion;
-      this.targetEmotion = next;
-      this.blendT = 0;
+    if (this.activeEnv) {
+      this.scene.remove(this.activeEnv.root);
+      this.activeEnv.dispose();
+      this.activeEnv = null;
     }
+    const env = buildEnvironment(envId, this.shared);
+    this.activeEnv = env;
+    this.activeEnvId = envId;
+    this.scene.add(env.root);
+    return env;
+  }
+
+  private ensureChapter(id: MechanicId): Chapter3DRig {
+    if (this.activeChapter && this.activeChapterId === id) {
+      return this.activeChapter;
+    }
+    if (this.activeChapter) {
+      this.scene.remove(this.activeChapter.root);
+      this.activeChapter.dispose();
+      this.activeChapter = null;
+    }
+    const rig = CHAPTER_3D_BUILDERS[id](this.shared);
+    this.activeChapter = rig;
+    this.activeChapterId = id;
+    this.scene.add(rig.root);
+    this.chapterDrawProgress = 0.08;
+    this.completionBloom = 0;
+    this.lastChapterComplete = false;
+    this.cameraRig.resetForChapter();
+    return rig;
   }
 
   render(
     dt: number,
     snapshot: SceneSnapshot,
     settings: GameSettings,
-    audioEnergy: AudioEnergyBands = SILENT_ENERGY_BANDS,
-    pageMode: RenderPageMode = "play",
-    actIndex = 0,
+    _audioEnergy: AudioEnergyBands,
+    page: "title" | "play" | "ending",
+    _actIndex: number,
   ): BlendedAtmosphere {
-    this.elapsed += dt;
     if (settings.graphicsQuality !== this.lastQuality) {
-      this.resize(this.lastWidth, this.lastHeight, this.lastRawDpr, settings.graphicsQuality);
+      this.resize(this.width, this.height, settings.graphicsQuality);
     }
-    const targetEmo: EmotionalState =
-      pageMode === "title" ? "dissociated" : pageMode === "ending" ? "grounded" : snapshot.liveEmotion;
-    this.setTargetEmotion(targetEmo);
-    this.blendT = Math.min(1, this.blendT + dt * RENDER_TUNING.atmosphereBlendRate);
 
+    const t0 = typeof performance !== "undefined" ? performance.now() : 0;
+    const clampedDt = Math.min(2.0, Math.max(0.001, dt));
+    const animDt = Math.min(0.05, clampedDt);
+    this.elapsed += clampedDt;
+
+    this.setTargetEmotion(page === "ending" ? "grounded" : snapshot.liveEmotion, false);
+    this.emoBlend = Math.min(1, this.emoBlend + clampedDt * 1.15);
     const atm = blendAtmosphere(
-      PALETTES[this.fromEmotion],
-      PALETTES[this.targetEmotion],
-      this.blendT,
+      PALETTES[this.fromEmo],
+      PALETTES[this.toEmo],
+      this.emoBlend,
       settings.highContrastInk,
       settings.reducedMotion,
     );
 
-    const focus: readonly [number, number] =
-      pageMode === "title"
-        ? [0.72, 0.36]
-        : pageMode === "ending"
-          ? [0.5, 0.56]
-          : (snapshot.targetHint ?? snapshot.bloomFocus);
-    const pageNum = pageMode === "title" ? 1.0 : pageMode === "ending" ? 2.0 : 0.0;
+    const isNowPlay = page === "play";
+    const envId: EnvironmentId = isNowPlay ? CHAPTER_ENVIRONMENT[snapshot.id] : "title_jetty";
+    const env = this.ensureEnvironment(envId);
+    const chapter = this.ensureChapter(snapshot.id);
 
-    this.paperGl.draw(
+    if (isNowPlay && !this.lastPageWasPlay) {
+      this.chapterDrawProgress = this.lockedDrawProgress ?? 0.08;
+      this.completionBloom = 0;
+      this.lastChapterComplete = false;
+      this.cameraRig.resetForChapter();
+    }
+    this.lastPageWasPlay = isNowPlay;
+    chapter.root.visible = isNowPlay;
+
+    if (this.lockedDrawProgress !== null) {
+      this.chapterDrawProgress = this.lockedDrawProgress;
+    } else if (isNowPlay) {
+      this.chapterDrawProgress = Math.min(1, this.chapterDrawProgress + clampedDt * (settings.reducedMotion ? 1.8 : 0.72));
+    } else {
+      this.chapterDrawProgress = 1.0;
+    }
+
+    if (snapshot.chapterComplete && !this.lastChapterComplete) {
+      this.triggerCelebration(0.5, 0.5);
+    }
+    this.lastChapterComplete = Boolean(snapshot.chapterComplete);
+    if (this.completionBloom > 0) {
+      this.completionBloom = Math.max(0, this.completionBloom - clampedDt * 0.55);
+    }
+
+    // Sync shared NPR shader uniforms
+    this.shared.uTime.value = this.elapsed;
+    this.shared.uPaperColor.value.set(atm.paperHex);
+    this.shared.uInkColor.value.set(atm.inkHex);
+    this.shared.uWashColor.value.set(atm.washPrimaryHex);
+    this.shared.uAccentColor.value.set(atm.accentHex);
+    this.shared.uFogColor.value.set(atm.paperHex);
+    this.shared.uFogDensity.value = 0.014 + atm.fogDensity * 0.018;
+    this.shared.uWalkRevealFar.value = envId === "sea_headland_lighthouse" || envId === "title_jetty" || envId === "salt_flat" ? 46.0 : 28.0;
+    this.shared.uReducedMotion.value = settings.reducedMotion ? 1 : 0;
+    this.shared.uHighContrast.value = settings.highContrastInk ? 1 : 0;
+
+    // True FIRST-PERSON camera framing on every single chapter!
+    const arc = CHAPTER_CAMERA_ARC[snapshot.id];
+    const profileKey: CameraArcProfile = isNowPlay ? arc.profile : "fp_standing";
+    const profile = CAMERA_PROFILES[profileKey];
+    const isPortrait = this.camera.aspect < 0.8;
+    const isSquare = this.camera.aspect < 1.2;
+    const fov = isPortrait ? profile.fovPortrait : isSquare ? (profile.fovDesktop + profile.fovPortrait) * 0.5 : profile.fovDesktop;
+    const off = isNowPlay ? arc.posOffset : undefined;
+    const targetPos: readonly [number, number, number] = isNowPlay
+      ? off
+        ? [profile.basePos[0] + off[0], profile.basePos[1] + off[1], profile.basePos[2] + off[2]]
+        : profile.basePos
+      : [0, 1.65, 2.2];
+    const targetPitch = isNowPlay
+      ? profile.basePitch + (arc.pitchOffset ?? 0)
+      : page === "ending"
+        ? 0.03
+        : -0.02;
+    const targetYaw = isNowPlay
+      ? profile.baseYaw
+      : Math.sin(this.elapsed * 0.16) * (settings.reducedMotion ? 0.02 : 0.08);
+
+    const profileChanged = profileKey !== this.activeCameraProfile || snapshot.id !== this.lastCameraChapterId;
+    const snapCamera = profileChanged && clampedDt >= 0.18;
+    this.activeCameraProfile = profileKey;
+    this.lastCameraChapterId = snapshot.id;
+    this.cameraRig.setTarget({ pos: targetPos, yaw: targetYaw, pitch: targetPitch, fov }, snapCamera);
+    // Mara's sculpted lantern & charcoal holder remain present in EVERY chapter!
+    this.fpRig.setPresence(isNowPlay ? profile.fpPresence : 0.78, snapCamera);
+
+    if (page === "title" || page === "ending") {
+      this.cameraRig.update(animDt, 0, 0, 0, 0, this.camera, settings.reducedMotion);
+    } else {
+      this.cameraRig.update(animDt, this.moveX, this.moveZ, this.thumbX, this.thumbY, this.camera, settings.reducedMotion);
+    }
+    this.shared.uCameraPos.value.copy(this.cameraRig.position);
+
+    this.fpRig.update(
+      animDt,
       this.elapsed,
-      atm,
-      focus,
-      pageMode === "play" ? snapshot.rainOverride : pageMode === "title" ? 0.22 : 0.0,
-      pageMode === "play" ? snapshot.mirrorSplit : undefined,
+      this.cameraRig.moveSpeed,
+      this.cameraRig.yawVel,
+      this.cameraRig.pitchVel,
       settings.reducedMotion,
-      settings.graphicsQuality,
-      audioEnergy,
-      this.pointerViewport,
-      pageNum,
+      this.camera.aspect,
+      this.camera.fov,
     );
-    this.inkCanvas.draw(
-      dt,
+
+    env.update(this.elapsed, atm.bloomWarmth, atm.vignette, settings.reducedMotion);
+    setDrawProgressRecursive(env.root, isNowPlay ? Math.max(0.2, this.chapterDrawProgress) : 1.0);
+
+    const syncRes = chapter.sync({
+      dt: Math.min(0.5, clampedDt),
+      time: this.elapsed,
+      drawProgress: this.chapterDrawProgress,
       snapshot,
-      atm,
+      hoveredMeta: this.hoveredMeta,
+      reducedMotion: settings.reducedMotion,
+      completionBloom: this.completionBloom,
+    });
+    this.lastFocusWorld.copy(syncRes.focusWorldPos);
+    this.lastTargetWorld.copy(syncRes.targetHintWorldPos);
+
+    this.particles.update(
+      clampedDt,
       this.elapsed,
-      audioEnergy,
-      pageMode,
-      settings.dyslexiaFont,
-      settings.highContrastInk,
+      this.fpRig.lanternWorldPos,
+      isNowPlay ? this.lastTargetWorld : new THREE.Vector3(5.5, 6.2, -28.0),
+      this.cameraRig.forward,
+      this.cameraRig.position,
+      snapshot.rainOverride ?? atm.rainAmount,
       settings.reducedMotion,
-      settings.graphicsQuality,
-      actIndex,
     );
+
+    // 2-pass NPR charcoal render (wobbly Sobel edges + 4-layer cross-hatch + paper tooth!)
+    this.post.render(this.gl, this.scene, this.camera, this.shared, this.chapterDrawProgress);
+    this.drawOverlay(atm, page);
+
+    if (t0 > 0) {
+      const ms = performance.now() - t0;
+      this.perfSamples.push(ms);
+      if (this.perfSamples.length > 60) this.perfSamples.shift();
+    }
     return atm;
   }
 
-  sampleFrame(): { mean: number; spread: number; colour: number; black: number; white: number } | null {
-    return this.paperGl.samplePixels();
+  private drawOverlay(atm: BlendedAtmosphere, page: "title" | "play" | "ending"): void {
+    const ctx = this.overlayCtx;
+    if (!ctx) return;
+    ctx.clearRect(0, 0, this.width, this.height);
+
+    if (page !== "play") return;
+
+    const rx = this.pointerX * this.width;
+    const ry = this.pointerY * this.height;
+    const hovered = Boolean(this.hoveredMeta);
+    ctx.save();
+    ctx.strokeStyle = hovered ? atm.accentHex : atm.inkRgba(0.45);
+    ctx.lineWidth = hovered ? 2.2 : 1.4;
+    ctx.beginPath();
+    ctx.arc(rx, ry, hovered ? 14 : 7, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = hovered ? "#ffd274" : atm.inkRgba(0.6);
+    ctx.beginPath();
+    ctx.arc(rx, ry, hovered ? 3.5 : 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    this.toTargetTmp.subVectors(this.lastTargetWorld, this.cameraRig.position).normalize();
+    const dot = this.cameraRig.forward.dot(this.toTargetTmp);
+    if (dot < 0.72) {
+      this.rightTmp.crossVectors(this.cameraRig.forward, this.camera.up).normalize();
+      const side = this.rightTmp.dot(this.toTargetTmp) >= 0 ? 1 : -1;
+      const ax = side > 0 ? this.width - 28 : 28;
+      const ay = this.height * 0.5;
+      ctx.save();
+      ctx.strokeStyle = atm.accentHex;
+      ctx.globalAlpha = THREE.MathUtils.clamp((0.72 - dot) * 1.4, 0.2, 0.85);
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(ax - side * 12, ay - 16);
+      ctx.lineTo(ax, ay);
+      ctx.lineTo(ax - side * 12, ay + 16);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
-  getGpuStats(): GpuStats {
-    return this.paperGl.getGpuStats();
+  sampleFrame(): { mean: number; spread: number; colour: number; black: number; white: number } | null {
+    const probe = document.createElement("canvas");
+    probe.width = 96;
+    probe.height = 54;
+    const ctx = probe.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(this.glCanvas, 0, 0, 96, 54);
+    const { data } = ctx.getImageData(0, 0, 96, 54);
+    let sum = 0;
+    let sumSq = 0;
+    let satSum = 0;
+    let black = 0;
+    let white = 0;
+    const n = data.length / 4;
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i]! / 255;
+      const g = data[i + 1]! / 255;
+      const b = data[i + 2]! / 255;
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      sum += lum;
+      sumSq += lum * lum;
+      satSum += Math.max(r, g, b) - Math.min(r, g, b);
+      if (lum < 0.04) black++;
+      if (lum > 0.96) white++;
+    }
+    const mean = sum / n;
+    return {
+      mean,
+      spread: Math.sqrt(Math.max(0, sumSq / n - mean * mean)),
+      colour: satSum / n,
+      black: black / n,
+      white: white / n,
+    };
+  }
+
+  getGpuStats(): { webglActive: boolean; programs: number; buffers: number; textures: number } {
+    const info = this.gl.info;
+    return {
+      webglActive: !this.gl.getContext().isContextLost(),
+      programs: info.programs?.length ?? 1,
+      buffers: info.memory.geometries,
+      textures: info.memory.textures,
+    };
+  }
+
+  getPerfStats(): { avgMs: number; fps: number; drawCalls: number; triangles: number } {
+    const avgMs =
+      this.perfSamples.length > 0 ? this.perfSamples.reduce((a, b) => a + b, 0) / this.perfSamples.length : 16.6;
+    return {
+      avgMs,
+      fps: avgMs > 0 ? Math.min(120, Math.round(1000 / Math.max(avgMs, 1))) : 60,
+      drawCalls: this.gl.info.render.calls,
+      triangles: this.gl.info.render.triangles,
+    };
   }
 
   dispose(): void {
-    this.paperGl.dispose();
+    if (this.disposed) return;
+    this.disposed = true;
+    if (this.activeChapter) {
+      this.scene.remove(this.activeChapter.root);
+      this.activeChapter.dispose();
+      this.activeChapter = null;
+    }
+    if (this.activeEnv) {
+      this.scene.remove(this.activeEnv.root);
+      this.activeEnv.dispose();
+      this.activeEnv = null;
+    }
+    this.fpRig.dispose();
+    this.particles.dispose();
+    this.post.dispose();
+    this.gl.dispose();
+    void MECHANICS;
   }
 }

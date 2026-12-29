@@ -25,6 +25,14 @@ export class QuietHoursApp {
   private foleyCount = 0;
   private choiceJustFired = false;
   private lastModal: string = "none";
+  private downClientX = 0;
+  private downClientY = 0;
+  private lastDragClientX = 0;
+  private lastDragClientY = 0;
+  private draggedFar = false;
+  private thumbX = 0;
+  private thumbY = 0;
+  private readonly heldMoveKeys = new Set<string>();
   private pendingClickProbe: {
     nx: number;
     ny: number;
@@ -45,7 +53,7 @@ export class QuietHoursApp {
   private readonly handleKeyUpBound: (ev: KeyboardEvent) => void;
   private readonly handlePointerDownBound: (ev: PointerEvent) => void;
   private readonly handlePointerMoveBound: (ev: PointerEvent) => void;
-  private readonly handlePointerUpBound: () => void;
+  private readonly handlePointerUpBound: (ev?: PointerEvent) => void;
   private readonly handleWindowBlurBound: () => void;
   private readonly handleTouchUnlockBound: () => void;
 
@@ -62,7 +70,12 @@ export class QuietHoursApp {
     this.audio = new QuietHoursAudio();
     this.audio.applySettings(this.engine.settings);
     this.renderer = new QuietHoursRenderer(glCanvas, inkCanvas);
-    this.ui = new QuietHoursUi(uiRoot, this.engine, () => this.unlockAudio());
+    this.ui = new QuietHoursUi(
+      uiRoot,
+      this.engine,
+      () => this.unlockAudio(),
+      (tx, ty) => this.setThumbstickInput(tx, ty),
+    );
 
     this.isTouchCapable =
       typeof window !== "undefined" ? probeTouchEnvironment() : false;
@@ -122,71 +135,96 @@ export class QuietHoursApp {
     this.handleKeyDownBound = (ev) => {
       this.unlockAudio();
       this.idleSeconds = 0;
+      this.heldMoveKeys.add(ev.code);
+      this.syncMoveInput();
+      if (this.engine.page === "play" && this.engine.modal === "none" && (ev.code === "Space" || ev.code === "Enter")) {
+        const hit = this.renderer.raycastCenter();
+        if (hit && this.handleSketchInteraction(hit)) {
+          ev.preventDefault();
+          return;
+        }
+      }
       if (this.engine.onKeyDown(ev.code)) {
         ev.preventDefault();
       }
     };
-    this.handleKeyUpBound = (ev) => this.engine.onKeyUp(ev.code);
+    this.handleKeyUpBound = (ev) => {
+      this.heldMoveKeys.delete(ev.code);
+      this.syncMoveInput();
+      this.engine.onKeyUp(ev.code);
+    };
     this.handlePointerDownBound = (ev) => {
       this.unlockAudio();
       this.idleSeconds = 0;
       this.pointerDown = true;
+      this.downClientX = ev.clientX;
+      this.downClientY = ev.clientY;
+      this.lastDragClientX = ev.clientX;
+      this.lastDragClientY = ev.clientY;
+      this.draggedFar = false;
       const [nx, ny] = this.renderer.updatePointerFromClient(ev.clientX, ev.clientY, true);
       this.recordPointerMotion(nx, ny);
-      const snap = this.engine.snapshot();
-      const target = snap.targetHint ?? snap.bloomFocus;
-      if (this.engine.page === "play" && this.engine.modal === "none") {
-        this.renderer.setMaraWalkTarget(nx, ny);
-        this.renderer.setGhostHintActive(false);
-        this.pendingClickProbe = {
-          nx,
-          ny,
-          beforeFoley: this.foleyCount,
-          beforeProgress: snap.progress,
-          beforeStatus: snap.statusLine,
-          targetX: target[0],
-          targetY: target[1],
-        };
-      }
-      this.renderer.recordDragTrail(nx, ny, true);
-      this.engine.setPointer(nx, ny, true, true, this.renderer.getStageAspect());
     };
     this.handlePointerMoveBound = (ev) => {
       const [nx, ny] = this.renderer.updatePointerFromClient(ev.clientX, ev.clientY, true);
       this.recordPointerMotion(nx, ny);
-      this.engine.setPointer(nx, ny, this.pointerDown, false, this.renderer.getStageAspect());
+      if (this.pointerDown && this.engine.page === "play" && this.engine.modal === "none") {
+        const totalDist = Math.hypot(ev.clientX - this.downClientX, ev.clientY - this.downClientY);
+        if (totalDist >= 14) {
+          this.draggedFar = true;
+        }
+        if (this.draggedFar) {
+          this.renderer.applyLookDelta(ev.clientX - this.lastDragClientX, ev.clientY - this.lastDragClientY);
+        }
+        this.lastDragClientX = ev.clientX;
+        this.lastDragClientY = ev.clientY;
+        this.idleSeconds = 0;
+      }
       if (this.engine.page === "play" && this.engine.modal === "none") {
+        const hovered = Boolean(this.renderer.getHoveredMeta());
         const snap = this.engine.snapshot();
         const kind = snap.interactionKind ?? "tap";
         const target = snap.targetHint ?? snap.bloomFocus;
-        const dist = Math.hypot(nx - target[0], ny - target[1]);
-        const proximity = Math.max(0, 1 - dist / 0.44);
-        const nowHovering = proximity >= 0.55;
-        if (nowHovering && !this.hoveringTarget && !this.pointerDown) {
+        if (hovered && !this.hoveringTarget && !this.pointerDown) {
           this.audio.playHoverSigh(target[0], kind);
         }
-        this.hoveringTarget = nowHovering;
-        this.audio.updateProximityResonance(proximity, nx, this.pointerDown);
+        this.hoveringTarget = hovered;
+        this.audio.updateProximityResonance(hovered ? 0.85 : 0.2, nx, this.pointerDown);
         this.audio.updateDragFoley(this.pointerVelocity, nx, this.pointerDown, kind);
-        if (this.pointerDown || this.pointerVelocity > 0.14) {
-          this.renderer.recordDragTrail(nx, ny, this.pointerDown);
-        }
-        if (this.pointerDown) this.idleSeconds = 0;
       } else {
         this.hoveringTarget = false;
         this.audio.updateProximityResonance(0, nx, false);
         this.audio.updateDragFoley(0, nx, false, "tap");
       }
     };
-    this.handlePointerUpBound = () => {
+    this.handlePointerUpBound = (ev?: PointerEvent) => {
+      const wasDown = this.pointerDown;
+      const wasDrag = this.draggedFar;
       this.pointerDown = false;
+      this.draggedFar = false;
       this.hoveringTarget = false;
       this.audio.updateProximityResonance(0, this.pointerX, false);
       this.audio.updateDragFoley(0, this.pointerX, false, "tap");
       this.engine.setPointer(this.pointerX, this.pointerY, false, false);
+
+      if (wasDown && !wasDrag && this.engine.page === "play" && this.engine.modal === "none") {
+        const cx = ev ? ev.clientX : this.downClientX;
+        const cy = ev ? ev.clientY : this.downClientY;
+        const hit = this.renderer.raycastClient(cx, cy);
+        if (hit) {
+          this.handleSketchInteraction(hit);
+        } else {
+          // Gentle fallback whisper ripple toward the active target (zero dead taps!)
+          this.renderer.spawnGuidingFilament(this.pointerX, this.pointerY, 0.5, 0.5);
+          this.audio.playGentleNudge(this.pointerX);
+        }
+      }
     };
     this.handleWindowBlurBound = () => {
       this.pointerDown = false;
+      this.draggedFar = false;
+      this.heldMoveKeys.clear();
+      this.syncMoveInput();
       this.pointerVelocity = 0;
       this.hoveringTarget = false;
       this.audio.updateProximityResonance(0, this.pointerX, false);
@@ -233,10 +271,57 @@ export class QuietHoursApp {
     this.audio.syncScene(snap, this.engine.state, this.pointerTelemetry(), this.engine.page === "ending");
   }
 
+  setThumbstickInput(tx: number, ty: number): void {
+    this.thumbX = tx;
+    this.thumbY = ty;
+    this.syncMoveInput();
+  }
+
+  private syncMoveInput(): void {
+    const mx =
+      (this.heldMoveKeys.has("KeyD") || this.heldMoveKeys.has("ArrowRight") ? 1 : 0) -
+      (this.heldMoveKeys.has("KeyA") || this.heldMoveKeys.has("ArrowLeft") ? 1 : 0);
+    const mz =
+      (this.heldMoveKeys.has("KeyS") || this.heldMoveKeys.has("ArrowDown") ? 1 : 0) -
+      (this.heldMoveKeys.has("KeyW") || this.heldMoveKeys.has("ArrowUp") ? 1 : 0);
+    this.renderer.setMoveInput(mx, mz, this.thumbX, this.thumbY);
+  }
+
+  private handleSketchInteraction(meta: { kind: string; actionId?: string; choiceId?: string; simClick?: readonly [number, number] }): boolean {
+    if (meta.kind === "choice" && meta.choiceId) {
+      this.renderer.triggerReachAndBurst(true);
+      this.engine.commitChoice(meta.choiceId);
+      return true;
+    }
+    if (meta.kind === "action" && meta.actionId) {
+      this.renderer.triggerReachAndBurst(true);
+      this.engine.invokeSceneAction(meta.actionId);
+      return true;
+    }
+    if (meta.kind === "target" && meta.simClick) {
+      const snap = this.engine.snapshot();
+      this.pendingClickProbe = {
+        nx: meta.simClick[0],
+        ny: meta.simClick[1],
+        beforeFoley: this.foleyCount,
+        beforeProgress: snap.progress,
+        beforeStatus: snap.statusLine,
+        targetX: meta.simClick[0],
+        targetY: meta.simClick[1],
+      };
+      this.renderer.triggerReachAndBurst(true);
+      this.engine.setPointer(meta.simClick[0], meta.simClick[1], true, true, this.renderer.getStageAspect());
+      // Step once immediately on direct raycast tap so even manual-clock/touch QA updates state right away
+      this.engine.setPointer(meta.simClick[0], meta.simClick[1], false, false, this.renderer.getStageAspect());
+      return true;
+    }
+    return false;
+  }
+
   resize(): void {
     const w = Math.max(1, window.innerWidth);
     const h = Math.max(1, window.innerHeight);
-    this.renderer.resize(w, h, window.devicePixelRatio || 1, this.engine.settings.graphicsQuality);
+    this.renderer.resize(w, h, this.engine.settings.graphicsQuality);
     if (!this.disposed) {
       this.renderFrame(0, this.engine.snapshot());
     }
@@ -295,7 +380,7 @@ export class QuietHoursApp {
       this.audio.step(SIM_DT, this.idleSeconds, hintX, this.renderer.getMovementEnergy());
     }
     if (draw) {
-      this.renderFrame(Math.min(seconds, 0.5), snap);
+      this.renderFrame(Math.min(seconds, 1.8), snap);
       this.ui.sync(snap);
     }
   }

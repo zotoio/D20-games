@@ -2,6 +2,7 @@ import {
   ACT_IDS,
   ACTS,
   ACT_VISUALS,
+  CHAPTER_MEANINGS,
   CHAPTER_VISUALS,
   ENDING_IDS,
   MECHANICS,
@@ -23,13 +24,20 @@ export class QuietHoursUi {
   private readonly root: HTMLElement;
   private readonly engine: QuietHoursEngine;
   private readonly onUserGesture: () => void;
+  private readonly onThumbstick?: (tx: number, ty: number) => void;
   private lastKey = "";
   private showFullLetter = false;
 
-  constructor(root: HTMLElement, engine: QuietHoursEngine, onUserGesture: () => void) {
+  constructor(
+    root: HTMLElement,
+    engine: QuietHoursEngine,
+    onUserGesture: () => void,
+    onThumbstick?: (tx: number, ty: number) => void,
+  ) {
     this.root = root;
     this.engine = engine;
     this.onUserGesture = onUserGesture;
+    this.onThumbstick = onThumbstick;
   }
 
   applyAccessibilityClasses(): void {
@@ -90,6 +98,9 @@ export class QuietHoursUi {
     } else {
       this.root.appendChild(this.renderTopWhisper(snapshot));
       this.root.appendChild(this.renderBottomMist(snapshot));
+      if (this.onThumbstick) {
+        this.root.appendChild(this.renderThumbstick());
+      }
     }
 
     if (this.engine.modal !== "none") {
@@ -213,6 +224,51 @@ export class QuietHoursUi {
     ]);
   }
 
+  /** Delicate feathered charcoal virtual thumbstick for mobile/touch movement (no opaque box!). */
+  private renderThumbstick(): HTMLElement {
+    const knob = el("span", { className: "fp-thumbstick-knob" });
+    const base = el("div", { className: "fp-thumbstick", ariaLabel: "Move Mara" }, [knob]);
+    let activeId: number | null = null;
+    let cx = 0;
+    let cy = 0;
+    const maxR = 32;
+
+    const reset = () => {
+      activeId = null;
+      knob.style.transform = "translate(0px, 0px)";
+      this.onThumbstick?.(0, 0);
+    };
+
+    base.addEventListener("pointerdown", (ev) => {
+      ev.stopPropagation();
+      this.onUserGesture();
+      activeId = ev.pointerId;
+      const r = base.getBoundingClientRect();
+      cx = r.left + r.width * 0.5;
+      cy = r.top + r.height * 0.5;
+      base.setPointerCapture(ev.pointerId);
+    });
+    base.addEventListener("pointermove", (ev) => {
+      if (activeId !== ev.pointerId) return;
+      ev.stopPropagation();
+      const dx = ev.clientX - cx;
+      const dy = ev.clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      const scale = dist > maxR ? maxR / dist : 1;
+      const sx = dx * scale;
+      const sy = dy * scale;
+      knob.style.transform = `translate(${sx}px, ${sy}px)`;
+      this.onThumbstick?.(sx / maxR, sy / maxR);
+    });
+    base.addEventListener("pointerup", (ev) => {
+      if (activeId === ev.pointerId) reset();
+    });
+    base.addEventListener("pointercancel", (ev) => {
+      if (activeId === ev.pointerId) reset();
+    });
+    return base;
+  }
+
   /** Delicate hanging rope of 19 lanterns grouped into Acts I–V showing overall journey progress. */
   private renderLanternRope(): HTMLElement {
     const s = this.engine.state;
@@ -258,6 +314,7 @@ export class QuietHoursUi {
     const id = this.engine.state.currentSceneId;
     const meta = MECHANICS[id];
     const vis = CHAPTER_VISUALS[id];
+    const meaning = CHAPTER_MEANINGS[id];
     const narrative = SCENE_NARRATIVE[id];
     const density = this.engine.settings.textDensity;
     const openingText =
@@ -279,6 +336,11 @@ export class QuietHoursUi {
       ]),
     );
 
+    // After completion, sketch the ONE short charcoal insight line naming the feeling/reframe.
+    if (done) {
+      textStack.push(el("p", { className: "completion-insight", text: meaning.completionLine }));
+    }
+
     if (density === "minimal") {
       // Content-driven featured live line (e.g. Nora's rewind reply in Borrowed Hours)
       const featuredLine = vis.showFeaturedDialogue
@@ -295,6 +357,7 @@ export class QuietHoursUi {
     } else if (density === "balanced") {
       const latestLine = snapshot.liveDialogue[snapshot.liveDialogue.length - 1];
       textStack.push(el("p", { className: "whisper-opening", text: openingText }));
+      textStack.push(el("p", { className: "whisper-meaning", text: `${meaning.experience} — ${meaning.hopefulMessage}` }));
       if (latestLine) {
         textStack.push(
           el("p", { className: "whisper-dialogue" }, [
@@ -307,6 +370,7 @@ export class QuietHoursUi {
       textStack.push(this.renderMeterThreads(snapshot));
     } else {
       textStack.push(el("p", { className: "whisper-opening", text: openingText }));
+      textStack.push(el("p", { className: "whisper-meaning", text: `${meaning.experience} · ${meaning.whyMechanic} ${meaning.hopefulMessage}` }));
       const dialogueList = snapshot.liveDialogue.map((line) =>
         el("p", { className: "whisper-dialogue" }, [
           el("span", { className: "speaker-whisper", text: `${SPEAKERS[line.speaker].name} · ` }),
@@ -584,8 +648,12 @@ export class QuietHoursUi {
       );
     }
 
+    const curMeaning = CHAPTER_MEANINGS[s.currentSceneId];
     return [
       flags,
+      el("h3", { className: "mist-subheading", text: `Why this chapter: ${MECHANICS[s.currentSceneId].title}` }),
+      el("p", { className: "whisper-meaning", text: `${curMeaning.experience}. ${curMeaning.whyMechanic}` }),
+      el("p", { className: "completion-insight", text: curMeaning.hopefulMessage }),
       el("h3", { className: "mist-subheading", text: "Pages written" }),
       entries,
       ...(npcNotes.length > 0

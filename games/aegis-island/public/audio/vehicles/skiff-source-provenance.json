@@ -10,6 +10,11 @@
     { "file": "jetski.mp3", "id": 212441, "author": "wjauch", "license": "CC0 1.0", "preview": "https://cdn.freesound.org/previews/212/212441_2449158-hq.mp3", "page": "https://freesound.org/people/wjauch/sounds/212441/" },
     { "file": "lcac.mp3", "id": 162251, "author": "qubodup", "license": "CC0 1.0", "preview": "https://cdn.freesound.org/previews/162/162251_71257-hq.mp3", "page": "https://freesound.org/people/qubodup/sounds/162251/" },
     { "file": "khivus_hover.mp3", "id": 556053, "author": "Walking.With.Microphones", "license": "CC0 1.0", "preview": "https://cdn.freesound.org/previews/556/556053_4835746-hq.mp3", "page": "https://freesound.org/people/Walking.With.Microphones/sounds/556053/" },
-    { "file": "water_bow.mp3", "id": 360631, "author": "Pfannkuchn", "license": "CC0 1.0", "preview": "https://cdn.freesound.org/previews/360/360631_627541-hq.mp3", "page": "https://freesound.org/people/Pfannkuchn/sounds/360631/" }
+    { "file": "water_bow.mp3", "id": 360631, "author": "Pfannkuchn", "license": "CC0 1.0", "preview": "https://cdn.freesound.org/previews/360/360631_627541-hq.mp3", "page": "https://freesound.org/people/Pfannkuchn/sounds/360631/" },
+    { "file": "outboard_accel.mp3", "id": 637202, "author": "kyles", "license": "CC0 1.0", "preview": "https://cdn.freesound.org/previews/637/637202_612689-hq.mp3", "page": "https://freesound.org/people/kyles/sounds/637202/" },
+    { "file": "outboard_speeds.mp3", "id": 637203, "author": "kyles", "license": "CC0 1.0", "preview": "https://cdn.freesound.org/previews/637/637203_612689-hq.mp3", "page": "https://freesound.org/people/kyles/sounds/637203/" },
+    { "file": "outboard_high.mp3", "id": 637744, "author": "kyles", "license": "CC0 1.0", "preview": "https://cdn.freesound.org/previews/637/637744_612689-hq.mp3", "page": "https://freesound.org/people/kyles/sounds/637744/" },
+    { "file": "hull_impact.mp3", "id": 865175, "author": "allsowill", "license": "CC0 1.0", "preview": "https://cdn.freesound.org/previews/865/865175_18104732-hq.mp3", "page": "https://freesound.org/people/allsowill/sounds/865175/" },
+    { "file": "water_boat.mp3", "id": 480838, "author": "craigsmith", "license": "CC0 1.0", "preview": "https://cdn.freesound.org/previews/480/480838_2524442-hq.mp3", "page": "https://freesound.org/people/craigsmith/sounds/480838/" }
   ]
 }

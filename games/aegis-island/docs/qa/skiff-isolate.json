@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-29T10:13:26.367Z",
+  "capturedAt": "2026-12-29T11:05:07.165Z",
   "rpm": 3100,
   "rpmOverride": 0.24359,
   "parts": {
@@ -15,19 +15,23 @@
   },
   "fullActiveBuffers": {
     "skiff_rpm_3_on.ogg": {
-      "gain": 0.5042,
+      "gain": 0.5601,
       "rate": 0.9989
     },
     "skiff_rpm_3_off.ogg": {
-      "gain": 0.0505,
+      "gain": 0.011,
       "rate": 0.9989
     },
+    "skiff_hull.ogg": {
+      "gain": 0.1679,
+      "rate": 0.98
+    },
     "skiff_cavitation.ogg": {
-      "gain": 0.3226,
-      "rate": 0.963
+      "gain": 0.2443,
+      "rate": 0.9715
     }
   },
-  "rawVsIsolateCorrelation": 0.9922,
-  "rawVsIsolateLagSamples": 1,
+  "rawVsIsolateCorrelation": 0.9902,
+  "rawVsIsolateLagSamples": 2,
   "montage": "games/aegis-island/docs/qa/skiff-isolate.mp3"
 }

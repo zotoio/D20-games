@@ -59,6 +59,31 @@ const SOURCES = {
     url: "https://cdn.freesound.org/previews/360/360631_627541-hq.mp3",
     page: "https://freesound.org/people/Pfannkuchn/sounds/360631/",
   },
+  "outboard_accel.mp3": {
+    id: 637202,
+    url: "https://cdn.freesound.org/previews/637/637202_612689-hq.mp3",
+    page: "https://freesound.org/people/kyles/sounds/637202/",
+  },
+  "outboard_speeds.mp3": {
+    id: 637203,
+    url: "https://cdn.freesound.org/previews/637/637203_612689-hq.mp3",
+    page: "https://freesound.org/people/kyles/sounds/637203/",
+  },
+  "outboard_high.mp3": {
+    id: 637744,
+    url: "https://cdn.freesound.org/previews/637/637744_612689-hq.mp3",
+    page: "https://freesound.org/people/kyles/sounds/637744/",
+  },
+  "hull_impact.mp3": {
+    id: 865175,
+    url: "https://cdn.freesound.org/previews/865/865175_18104732-hq.mp3",
+    page: "https://freesound.org/people/allsowill/sounds/865175/",
+  },
+  "water_boat.mp3": {
+    id: 480838,
+    url: "https://cdn.freesound.org/previews/480/480838_2524442-hq.mp3",
+    page: "https://freesound.org/people/craigsmith/sounds/480838/",
+  },
 };
 
 const ENGINE_BANK = /^(skiff_rpm_\d_(on|off)|skiff_idle|skiff_hover|skiff_turbine|skiff_hull|skiff_burble|skiff_boost)\.ogg$/;
@@ -341,6 +366,52 @@ function sourceHash(file) {
   return hashCache.get(file);
 }
 
+function buildOneShot(spec, outName, bitrate) {
+  const pcm = sourcePcm(spec.file);
+  const start = Math.floor(spec.start * SR);
+  const n = Math.floor(spec.duration * SR);
+  if (start + n > pcm.length) throw new Error(`${spec.file} @ ${spec.start}s one-shot exceeds source`);
+  const slice = pcm.subarray(start, start + n);
+  const out = new Float32Array(n);
+  let peak = 1e-9;
+  for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(slice[i] || 0));
+  const g = 0.7 / peak;
+  const fade = Math.floor(0.012 * SR);
+  for (let i = 0; i < n; i++) {
+    let env = 1;
+    if (i < fade) env = i / fade;
+    if (i > n - fade) env = (n - i) / fade;
+    out[i] = (slice[i] || 0) * g * env;
+  }
+  const outPath = encodeOpus(out, outName, bitrate);
+  const decoded = decodeMono(outPath);
+  const sourceSlice = pcm.subarray(start, start + decoded.length);
+  const corr = peakNormalizedCrossCorrelation(decoded, sourceSlice);
+  const metrics = spectralMetrics(decoded);
+  const meta = SOURCES[spec.file];
+  const dur = decoded.length / SR;
+  console.log(
+    `BUILT ${outName.padEnd(24)} ${dur.toFixed(3)}s  corr=${corr.toFixed(3)}  flat=${metrics.flatness.toFixed(4)}  cent=${metrics.centroid.toFixed(1)} Hz`,
+  );
+  if (corr < 0.8) throw new Error(`${outName} correlation ${corr.toFixed(3)} is below 0.8`);
+  return {
+    asset: outName,
+    sourceUrl: meta.url,
+    sourcePage: meta.page,
+    sourceId: meta.id,
+    sourceFile: spec.file,
+    sourceSha256: sourceHash(spec.file),
+    sourceOffsetSec: Number(spec.start.toFixed(4)),
+    pitchShift: 0,
+    correlation: Number(corr.toFixed(4)),
+    durationSec: Number(dur.toFixed(3)),
+    flatness: Number(metrics.flatness.toFixed(4)),
+    centroidHz: Number(metrics.centroid.toFixed(1)),
+    bytes: fs.statSync(outPath).size,
+    oneShot: true,
+  };
+}
+
 function buildAsset(spec, outName, bitrate) {
   const pcm = sourcePcm(spec.file);
   const start = Math.floor(spec.start * SR);
@@ -398,6 +469,8 @@ provenance.push(buildAsset(BANDS.hull, "skiff_hull.ogg", "80k"));
 provenance.push(buildAsset(BANDS.burble, "skiff_burble.ogg", "80k"));
 provenance.push(buildAsset(BANDS.cavitation, "skiff_cavitation.ogg", "96k"));
 provenance.push(buildAsset(BANDS.boost, "skiff_boost.ogg", "96k"));
+provenance.push(buildOneShot(BANDS.crashHull, "skiff_crash_hull.ogg", "96k"));
+provenance.push(buildOneShot(BANDS.crashSplash, "skiff_crash_splash.ogg", "96k"));
 
 for (const [alias, src] of [
   ["skiff_idle.ogg", "skiff_rpm_0_on.ogg"],

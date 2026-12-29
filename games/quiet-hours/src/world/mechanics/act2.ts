@@ -94,10 +94,14 @@ export function createMisheardStreet(_rng: SeededRng, _state: NarrativeState): S
       if (rippleAge < 1) {
         primitives.push({ kind: "ripple", x: 0.5, y: 0.22 + selected * 0.15, r: 0.06 + rippleAge * 0.25, alpha: 1 - rippleAge, tone: "accent" });
       }
+      const nextVerse = isReal.findIndex((v) => !v);
       return {
         id: "misheard_street",
         progress: Math.min(1, flips / 3),
         readyToResolve: flips >= 1,
+        chapterComplete: realCount === 3,
+        goalCurrent: realCount,
+        goalTarget: 3,
         suggestedChoiceId: realCount >= 2 ? "sing_real_street" : "keep_misheard_charm",
         liveEmotion: realCount >= 2 ? "unspoken_storm" : "dissociated",
         statusLine: `${realCount}/3 verses set to the real coastal ballad. Both streets tug at the mortar.`,
@@ -111,7 +115,7 @@ export function createMisheardStreet(_rng: SeededRng, _state: NarrativeState): S
         liveDialogue: SCENE_NARRATIVE.misheard_street.dialogue,
         primitives,
         bloomFocus: [0.5, 0.72],
-        targetHint: [0.5, 0.22 + selected * 0.15],
+        targetHint: [0.27 + (nextVerse >= 0 ? nextVerse : selected) * 0.23, 0.32],
         interactionKind: "tap",
       };
     },
@@ -214,10 +218,14 @@ export function createWrongLyricWeather(_rng: SeededRng, _state: NarrativeState)
         stroke: true,
         label: "KEY",
       });
+      const clearedClouds = chorus.filter((m) => m === 0).length;
       return {
         id: "wrong_lyric_weather",
         progress: Math.min(1, changes / 2),
         readyToResolve: changes >= 1,
+        chapterComplete: clear || keyFloated,
+        goalCurrent: keyFloated ? 3 : clearedClouds,
+        goalTarget: 3,
         suggestedChoiceId: keyFloated ? "flood_for_cellar" : "clear_the_squall",
         liveEmotion: clear ? "grounded" : "unspoken_storm",
         statusLine: keyFloated
@@ -237,7 +245,7 @@ export function createWrongLyricWeather(_rng: SeededRng, _state: NarrativeState)
         liveDialogue: SCENE_NARRATIVE.wrong_lyric_weather.dialogue,
         primitives,
         bloomFocus: [0.72, waterY],
-        targetHint: [0.5, 0.36],
+        targetHint: [0.5, 0.28 + Math.max(0, chorus.findIndex((m) => m !== 0)) * 0.11],
         interactionKind: "tap",
         rainOverride: floodLevel,
       };
@@ -348,6 +356,9 @@ export function createPeeledNumber(_rng: SeededRng, _state: NarrativeState): Sce
         id: "peeled_number",
         progress: swaps > 0 ? 1 : 0.35,
         readyToResolve: swaps >= 1,
+        chapterComplete: swaps >= 1,
+        goalCurrent: solisHome ? 1 : 0,
+        goalTarget: 1,
         suggestedChoiceId: solisHome ? "restore_fourteen" : "swap_homes",
         liveEmotion: solisHome ? "grounded" : "dissociated",
         statusLine:
@@ -463,6 +474,9 @@ export function createOneDigit(_rng: SeededRng, _state: NarrativeState): SceneSi
         id: "one_digit",
         progress: edited ? 1 : 0.25,
         readyToResolve: edited,
+        chapterComplete: edited,
+        goalCurrent: edited ? 1 : 0,
+        goalTarget: 1,
         suggestedChoiceId: seaRisk ? "edge_of_sea" : "steady_postcode",
         liveEmotion: seaRisk ? "unspoken_storm" : "grounded",
         statusLine: seaRisk
@@ -588,6 +602,9 @@ export function createMissingStair(_rng: SeededRng, _state: NarrativeState): Sce
         id: "missing_stair",
         progress: caughtWho ? 1 : 0.3,
         readyToResolve: caughtWho !== null,
+        chapterComplete: caughtWho !== null,
+        goalCurrent: caughtWho ? 1 : 0,
+        goalTarget: 1,
         suggestedChoiceId: caughtWho === "nora" ? "let_nora_notice" : "only_strangers_fall",
         liveEmotion: caughtWho === "nora" ? "grounded" : "unspoken_storm",
         statusLine:

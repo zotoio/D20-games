@@ -905,12 +905,25 @@ body.high-contrast .mist-overlay {
 
 @media (max-width: 720px) {
   .top-whisper {
-    top: max(12px, env(safe-area-inset-top));
-    left: max(14px, env(safe-area-inset-left));
-    right: 60px;
+    top: max(10px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+    right: 54px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+  }
+  .lantern-rope {
+    gap: 5px;
+  }
+  .rope-group {
+    gap: 3px;
+  }
+  .rope-lantern {
+    width: 7px;
+    height: 9px;
   }
   .bottom-mist {
-    padding: 26px 14px max(12px, env(safe-area-inset-bottom));
+    padding: 20px 12px max(12px, env(safe-area-inset-bottom));
     max-height: 46dvh;
   }
   .bottom-mist--minimal {
@@ -923,7 +936,229 @@ body.high-contrast .mist-overlay {
   .choice-whisper-label {
     font-size: 12.5px;
   }
+  .choice-pebble {
+    padding: 7px 14px;
+  }
+  .ending-medallions {
+    gap: 10px;
+  }
   .mist-overlay {
     padding: max(54px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom));
+  }
+}
+
+/* ==========================================================================
+   COHESIVE MINIMALIST REDESIGN — 19-Lantern Journey Rope, Goal Chip & Pebbles
+   ========================================================================== */
+.top-whisper-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.lantern-rope {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(247, 241, 230, 0.56);
+  position: relative;
+}
+
+.lantern-rope::before {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 50%;
+  height: 1px;
+  background: rgba(36, 43, 51, 0.16);
+  pointer-events: none;
+}
+
+.rope-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  position: relative;
+  z-index: 1;
+}
+
+.rope-numeral {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--qh-muted);
+  margin-right: 1px;
+  opacity: 0.72;
+}
+
+.rope-lantern {
+  pointer-events: auto;
+  cursor: pointer;
+  width: 8.5px;
+  height: 11px;
+  padding: 0;
+  border-radius: 50% 50% 45% 45%;
+  border: 1.2px solid rgba(36, 43, 51, 0.34);
+  background: rgba(250, 245, 236, 0.8);
+  transition: transform 180ms ease, background 220ms ease, box-shadow 220ms ease;
+}
+
+.rope-lantern.is-warm {
+  background: #e2ad54;
+  border-color: #8c5c20;
+  box-shadow: 0 0 8px rgba(232, 184, 102, 0.78);
+}
+
+.rope-lantern.is-drift {
+  background: #88a4ae;
+  border-color: #46606b;
+  box-shadow: 0 0 6px rgba(136, 164, 174, 0.55);
+}
+
+.rope-lantern.is-current {
+  transform: scale(1.32);
+  border-color: #b47824;
+  background: #f5d896;
+  box-shadow: 0 0 11px rgba(232, 184, 102, 0.92);
+  animation: lantern-pulse 2.2s ease-in-out infinite;
+}
+
+@keyframes lantern-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 7px rgba(232, 184, 102, 0.65);
+  }
+  50% {
+    box-shadow: 0 0 15px rgba(242, 196, 108, 1);
+  }
+}
+
+.goal-chip {
+  margin: 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(250, 245, 236, 0.84);
+  border: 1.2px solid rgba(36, 43, 51, 0.16);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--qh-ink);
+  transition: background 260ms ease, border-color 260ms ease, transform 260ms ease;
+}
+
+.goal-chip.is-done {
+  background: rgba(248, 232, 192, 0.94);
+  border-color: rgba(184, 130, 52, 0.62);
+  color: #5c3f14;
+  transform: scale(1.03);
+}
+
+.goal-chip-icon {
+  font-size: 13px;
+  color: var(--qh-gold);
+}
+
+.choice-pebble {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 20px;
+  min-height: 36px;
+  white-space: nowrap;
+  border-radius: 999px;
+  background: rgba(250, 245, 236, 0.86);
+  border: 1.2px solid rgba(36, 43, 51, 0.2);
+  transition: transform 180ms ease, background 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+}
+
+.choice-pebble:hover,
+.choice-pebble:focus-visible {
+  transform: translateY(-1px);
+  background: rgba(252, 244, 224, 0.96);
+  border-color: rgba(184, 130, 52, 0.58);
+}
+
+.choice-pebble.is-ready {
+  background: rgba(244, 218, 160, 0.94);
+  border-color: rgba(184, 130, 52, 0.82);
+  box-shadow: 0 3px 16px rgba(212, 158, 72, 0.34);
+}
+
+.choice-icon {
+  font-size: 13px;
+  color: var(--qh-gold);
+}
+
+.choice-arrow {
+  font-size: 13px;
+  font-weight: 700;
+  color: #6c4614;
+}
+
+.ending-medallions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  margin: 12px 0 6px;
+}
+
+.ending-medallion {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 74px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(250, 245, 236, 0.78);
+  border: 1.2px solid rgba(36, 43, 51, 0.12);
+}
+
+.medallion-icon {
+  font-size: 15px;
+  color: var(--qh-gold);
+}
+
+.medallion-val {
+  font-family: var(--qh-font-display);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--qh-ink);
+  line-height: 1.2;
+}
+
+.medallion-label {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--qh-muted);
+}
+
+@media (max-height: 460px) and (orientation: landscape) {
+  .top-whisper {
+    top: 8px;
+    flex-direction: row;
+    align-items: center;
+  }
+  .bottom-mist {
+    padding: 14px 16px 8px;
+    gap: 4px;
+  }
+  .choice-pebble {
+    padding: 5px 12px;
+  }
+  .goal-chip {
+    padding: 3px 10px;
+    font-size: 11px;
   }
 }

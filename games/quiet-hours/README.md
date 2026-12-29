@@ -20,19 +20,29 @@ The score is synthesized felt piano, coastal surf and rain, a foghorn drone, a r
 
 <video src="media/quiet-hours-intro.mp4" poster="media/quiet-hours-poster.png" controls playsinline width="100%"></video>
 
+## Cohesive Redesign (Minimal Text, Animated World, Clear Objectives)
+
+Quiet Hours uses **one unifying verb loop** across all 19 chapters: guide **Mara** and her brass lantern through foggy Saltmere, follow the golden dotted path and first-use ghost-hand gesture hint to the glowing everyday object, touch/click/drag to mend or make room for it, watch the chapter's lantern light up with a celebratory animation and organic felt-piano chord flourish, and pick a short icon-pill stance to step forward.
+
+- **19-Lantern Journey Rope:** A subtle top rope groups all 19 chapters into Acts I–V; each lantern glows warm amber or sea-glass as you progress and pulses on your current stop (click any lantern to open the Chapter Map).
+- **Graphical, Minimal Default Text:** Default `Text Density: Minimal` displays only a short Act + chapter title, a compact icon goal chip (e.g., `○ Clear 3 tables · 1/3` → `✦ Room to breathe`), and short pill choices. Optional `Balanced` and `Full` modes in Settings reveal the full literary prose, dialogue transcript, and meter threads from `src/narrative/`.
+- **Animated, Relatable Cast & Props:** Hand-inked charcoal-and-gouache **Mara** (idle breathing, blink, scarf sway, lantern glow, walk, reach, celebratory jump), townsfolk silhouettes (**Nora**, **Tomas**, **Mrs. Hale**, **Hector**, **Elinor**, **Calum**), harbour cat, wet dog, steaming tea cups & brass kettle, swaying washing line, bus stop shelter, coastal houses, bobbing wooden boats, brass pocket watch, door key, paper moth, and winter thyme.
+- **Organic Completion Flourish:** Every chapter completion triggers a golden ring burst, character celebration, and an ascending felt-piano & chime flourish (respecting exact `0.0` true silence when muted or `Ambient intensity = 0`).
+- **Gentle Ending Showcase:** Minimal ending screen presents the dawn harbour scene (Mara, Nora, tea cups, cat, drifting boat, floating lantern), one closing line, four icon-stat medallions, and an expandable **Read letter** toggle for the full epilogue paragraphs.
+
 ## Five Acts, Nineteen Mechanics, Four Endings
 
-Every mechanic in **Quiet Hours** is a lived psychological verb inside Mara's story rather than a standalone minigame. Persistent narrative memory flags (`truthsSpoken`, `debtsSettled`, `halvesReunited`, `hoursBorrowed`, `roomsRemembered`, `npcMemories`) ripple forward into later dialogue, street geometry, and four genuinely distinct endings: **The Honest Morning**, **The Borrowed Loop**, **The Quiet Fracture**, and **The Shared Harbour**.
+Every mechanic in **Quiet Hours** is a variation of the same hopeful core loop inside Mara's story rather than a standalone minigame. Persistent narrative memory flags (`truthsSpoken`, `debtsSettled`, `halvesReunited`, `hoursBorrowed`, `roomsRemembered`, `npcMemories`) ripple forward into later dialogue, street geometry, and four genuinely distinct endings: **The Honest Morning**, **The Borrowed Loop**, **The Quiet Fracture**, and **The Shared Harbour**.
 
-| Act | District | Theme | Playable Mechanics |
+| Act | Hopeful Frame | District & Theme | Playable Mechanics |
 | --- | --- | --- | --- |
-| **Act I** | The Overbooked District | Burnout, Masking & Over-Commitment | 1. Booked Floor · 2. Split Shift · 3. The Drifting Stop · 4. Choir of Machines |
-| **Act II** | The Misread Terrace | Miscommunication, Identity & Family Avoidance | 5. Misheard Street · 6. Wrong Lyric Weather · 7. Peeled Number · 8. One Digit · 9. The Missing Stair |
-| **Act III** | The Fogged Exchange | Dissociation, Hypervigilance & Memory | 10. Switchboard City · 11. You Are the Smell · 12. Ink Ground · 13. Symmetry Thief |
-| **Act IV** | The Salt Flats & Harbour | Grief, Scarcity & Attention | 14. Salt and Silence · 15. Echo Cartographer · 16. Tide Ledger · 17. The Unreliable Lighthouse |
-| **Act V** | The Quiet Orbit | Grounding, Repair & Branching Resolution | 18. Borrowed Hours · 19. Local Gravity Garden |
+| **Act I** | **Carry Less** | The Overbooked District — Burnout, Masking & Over-Commitment | 1. Booked Floor (clear 3 tables) · 2. Split Shift (merge or finish 2 rooms) · 3. The Drifting Stop (set bus to 22:10) · 4. Choir of Machines (tap 6 beats) |
+| **Act II** | **Say It Plain** | The Misread Terrace — Miscommunication, Identity & Family Avoidance | 5. Misheard Street (flip 3 signs) · 6. Wrong Lyric Weather (shift 3 clouds) · 7. Peeled Number (return brass 14) · 8. One Digit (roll to 4162) · 9. The Missing Stair (creak step 4) |
+| **Act III** | **Find Your Shape** | The Fogged Exchange — Dissociation, Hypervigilance & Memory | 10. Switchboard City (match 4 cords) · 11. You Are the Smell (drift to window) · 12. Ink Ground (draw floor right) · 13. Symmetry Thief (lift 2 reflections) |
+| **Act IV** | **Keep What Matters** | The Salt Flats & Harbour — Grief, Scarcity & Attention | 14. Salt and Silence (grow 3 reeds right) · 15. Echo Cartographer (light 3 cairns) · 16. Tide Ledger (lower 3 red tallies) · 17. The Unreliable Lighthouse (light ferry home) |
+| **Act V** | **Come Home** | The Quiet Orbit — Grounding, Repair & Branching Resolution | 18. Borrowed Hours (speak 3 beats) · 19. Local Gravity Garden (place 3 orbits) |
 
-## Screenshots (Ultra Renderer · 1280×800 WebGL)
+## Screenshots (Ultra Renderer · 1920×1080 WebGL)
 
 | Act I · Booked Floor (Overbooked) | Act III · Switchboard City (Drifting) |
 | --- | --- |

@@ -101,6 +101,8 @@ export class Vehicle implements Target {
   private gunCool = 0;
   private gunSide = 1;
   squat = 0;
+  /** Chase-cam land dip (0..1), driven by suspension landImpact and decayed each step. */
+  landDip = 0;
   private dustClock = 0;
   private smokeClock = 0;
   private stun = 0;
@@ -137,7 +139,7 @@ export class Vehicle implements Target {
     this.y = this.support(this.x, this.z, 1e4);
     this.vx = this.vy = this.vz = this.yawRate = 0;
     this.prevFwd = this.prevSide = 0;
-    this.throttle = this.steer = this.slip = this.squat = 0;
+    this.throttle = this.steer = this.slip = this.squat = this.landDip = 0;
     this.bodyHeave = this.bodyPitch = this.bodyRoll = 0;
     this.thrusterPitch = 0;
     this.thrusterYaw[0] = this.thrusterYaw[1] = 0;
@@ -342,30 +344,41 @@ export class Vehicle implements Target {
       const v0 = Math.hypot(this.vx, this.vz);
       const vn = this.vx * bestNx + this.vz * bestNz;
       if (vn < 0) {
-        // Only bounce on hard impacts; resting/sliding contact zeroes vn so the hull stays planted along the wall.
-        const hardImpact = -vn > 2.0;
-        const restitution = hardImpact ? 0.16 : 0;
-        const tx = -bestNz;
-        const tz = bestNx;
-        const vt = this.vx * tx + this.vz * tz;
-        const newVn = -vn * restitution;
-        // dt-scaled wall friction preserves tangential glide across 120 Hz ticks (never compounds 0.94^120).
-        const slideKeep = hardImpact ? 0.96 : Math.exp(-0.35 * dt);
-        let newVt = vt * slideKeep;
-        // Break dead-normal equilibrium with a gentle tangential slide in the natural torque direction.
-        if (Math.abs(vt) < Math.max(0.4, Math.abs(vn) * 0.25) && v0 > 0.3) {
-          const sign =
-            i.steer !== 0
-              ? Math.sign(i.steer)
-              : Math.abs(bestTorque) > 1e-5
-                ? Math.sign(bestTorque)
-                : vt !== 0
-                  ? Math.sign(vt)
-                  : 1;
-          newVt += sign * Math.min(2.0, Math.max(0.6, -vn * 0.35));
+        const hardImpact = -vn > 3.2;
+        if (hardImpact) {
+          // Hard bounce: low restitution + preserved tangential slide.
+          const tx = -bestNz;
+          const tz = bestNx;
+          const vt = this.vx * tx + this.vz * tz;
+          const newVn = -vn * 0.1;
+          let newVt = vt * 0.97;
+          if (Math.abs(vt) < Math.abs(vn) * 0.25) {
+            const sign = i.steer !== 0 ? Math.sign(i.steer) : Math.abs(bestTorque) > 1e-5 ? Math.sign(bestTorque) : 1;
+            newVt += sign * Math.min(2.8, -vn * 0.4);
+            this.yaw += sign * 0.045;
+          }
+          this.vx = bestNx * newVn + tx * newVt;
+          this.vz = bestNz * newVn + tz * newVt;
+        } else {
+          // Soft / sliding contact: derive velocity from the resolved displacement (old-main style)
+          // so the hull keeps gliding along the wall instead of wedging to a stop.
+          this.vx = (this.x - ox) / Math.max(dt, 1e-4);
+          this.vz = (this.z - oz) / Math.max(dt, 1e-4);
+          const v1 = Math.hypot(this.vx, this.vz);
+          if (v1 > v0 && v0 > 1e-4) {
+            this.vx *= v0 / v1;
+            this.vz *= v0 / v1;
+          }
+          // Extra yaw kick + tangential nudge breaks dead-normal equilibrium.
+          if (Math.abs(bestTorque) > 1e-5 || i.steer !== 0) {
+            const sign = i.steer !== 0 ? Math.sign(i.steer) : Math.sign(bestTorque);
+            this.yaw += sign * 0.04;
+            const tx = -bestNz;
+            const tz = bestNx;
+            this.vx += tx * sign * 1.2 * dt * 60;
+            this.vz += tz * sign * 1.2 * dt * 60;
+          }
         }
-        this.vx = bestNx * newVn + tx * newVt;
-        this.vz = bestNz * newVn + tz * newVt;
         const lost = Math.max(0, v0 - Math.hypot(this.vx, this.vz));
         const impact = Math.max(-vn, lost);
         if (impact > 4.5) {
@@ -401,24 +414,29 @@ export class Vehicle implements Target {
 
     // Fixed-step visual suspension spring + wheel spin (decoupled from render framerate!).
     this.spin -= (this.forwardSpeed / WHEEL_RADIUS) * dt;
+    const landBump = this.wheelSusp.landImpact > 2.2 ? -Math.min(2.4, this.wheelSusp.landImpact * 0.12) : 0;
     const susp = this.chassis.step({
       dt,
       speed: this.forwardSpeed,
       steer: this.steer,
       accel: accelFwd,
       grounded: this.grounded,
+      bump: landBump,
     });
     const wantRoll =
       this.def.drive === "wheels"
-        ? clamp(this.yawRate * this.forwardSpeed * 0.0052, -0.11, 0.11) + susp.roll * 0.32
+        ? clamp(this.yawRate * this.forwardSpeed * 0.0052, -0.11, 0.11) + susp.roll * 0.42
         : clamp(this.yawRate * this.forwardSpeed * 0.013, -0.48, 0.48) + susp.roll * 0.25;
     const wantPitch =
       this.def.drive === "wheels"
-        ? clamp(this.throttle * 0.036 + (this.boosting ? 0.03 : 0) - (this.braking ? 0.045 : 0), -0.075, 0.075) + susp.pitch * 0.26
+        ? clamp(this.throttle * 0.036 + (this.boosting ? 0.03 : 0) - (this.braking ? 0.045 : 0), -0.075, 0.075) +
+          susp.pitch * 0.38 -
+          this.squat * 0.16
         : clamp(-this.throttle * 0.075 - (this.boosting ? 0.045 : 0), -0.14, 0.12) + susp.pitch * 0.22;
-    this.bodyHeave = damp(this.bodyHeave, susp.heave * 0.26, 12, dt);
-    this.bodyPitch = damp(this.bodyPitch, wantPitch, 10, dt);
-    this.bodyRoll = damp(this.bodyRoll, wantRoll, 10, dt);
+    this.bodyHeave = damp(this.bodyHeave, susp.heave * 0.42 - this.squat * 0.12, 12, dt);
+    this.bodyPitch = damp(this.bodyPitch, wantPitch, 9, dt);
+    this.bodyRoll = damp(this.bodyRoll, wantRoll, 11, dt);
+    this.landDip = damp(this.landDip, 0, 3.6, dt);
 
     this.drive.wade(this, dt);
     if (!this.alive) return;
@@ -437,7 +455,7 @@ export class Vehicle implements Target {
 
   private effects(dt: number): void {
     this.dustClock -= dt;
-    this.squat = damp(this.squat, 0, 6.5, dt);
+    this.squat = damp(this.squat, 0, 3.2, dt);
     const v = this.speed;
     if (this.dustClock <= 0 && this.grounded && (v > 7 || (this.drive.floats && this.driver))) {
       this.dustClock = lerp(0.12, 0.028, clamp01(v / 30));

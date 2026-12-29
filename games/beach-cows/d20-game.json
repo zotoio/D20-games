@@ -1,0 +1,71 @@
+{
+  "slug": "beach-cows",
+  "title": "Beach Cows",
+  "tagline": "First-person Seaside Fair scramble: feed defensive cows, dodge rival shotguns, win the Golden Bell.",
+  "summary": "Stage 2 playable grey box in first person. A short farmyard intro leads to a sunny beach contest: feed Buttercup, Clover, and Barnaby eight times (each cow at least twice), beat rival farmers' score, then lead the herd through the marked gate before high tide for the Golden Bell. Seagulls steal food, the tide washes seaweed away, and Rival Jed and Rival Mae telegraph stylized non-graphic shotgun blasts. Detailed art, lighting, and the zoto-rendered MP4 intro video are deferred until after playtest.",
+  "genre": "3D First-Person Coastal Arcade",
+  "status": "prototype",
+  "released": "2026-12-28",
+  "order": 6,
+  "accent": "5BG 6.8/8",
+  "accentSecondary": "10YR 7.4/10",
+  "multiplayer": false,
+  "studioVersion": "D20 v1.2.0",
+  "highlights": [
+    "First-Person Grey Box (Pointer Lock + WASD)",
+    "Playable Farmyard → Beach Intro",
+    "Golden Bell Contest & Exit Gate",
+    "Tide-Washed Seaweed, Hay & Grass",
+    "Defensive Cows Chasing Seagulls",
+    "Rival Farmers with Telegraphed Shotguns",
+    "Adaptive Soundtrack via @demos/audio"
+  ],
+  "controls": [
+    { "keys": "Mouse", "action": "Look (click to lock; drag / edge-turn fallback)" },
+    { "keys": "W A S D / Arrows", "action": "Move relative to look" },
+    { "keys": "Space", "action": "Dodge-dash clear of rival shotgun cones" },
+    { "keys": "E", "action": "Toss food to a cow ahead (or walk close to auto-feed)" },
+    { "keys": "P / Esc", "action": "Pause or resume" },
+    { "keys": "M", "action": "Mute or unmute the adaptive soundtrack" },
+    { "keys": "R", "action": "Restart from the farmyard with a fresh seed" }
+  ],
+  "starterPrompts": [
+    {
+      "id": "beach-cows-shore",
+      "title": "First-person cows on a beach for the Golden Bell",
+      "target": "3D first-person coastal arcade · browser",
+      "prompt": "/D20-inception\n\nI want a playful first-person beach game where I feed three hungry cows seaweed washed up by the tide as well as hay and grass. Mood: sunny, grounded, a mix of calm grazing and hectic scrambles. Goal: keep the cows fed, beat rival farmers with telegraphed cartoonish shotguns, and lead the herd off the beach for the Seaside Fair Golden Bell — with a short farmyard intro where seagulls steal the breakfast hay."
+    }
+  ],
+  "prompts": [
+    {
+      "label": "Initial prompt",
+      "date": "2026-12-28",
+      "model": "Open Game Studio (zotoio/D20 v1.2.0)",
+      "kind": "verbatim",
+      "text": "how about we just feed the cows? It's on the beach. the cows are defensive and chase the seagulls as well. the seaweed's good, but also just normal cow food can be given. I should have competing farmers with shotguns on the beach. Just make it fun."
+    },
+    {
+      "label": "First-person camera",
+      "date": "2026-12-28",
+      "model": "Open Game Studio (zotoio/D20 v1.2.0)",
+      "kind": "verbatim",
+      "text": "So the mockup was pretty much like an overhead isometric view. Let's change it to be first person."
+    }
+  ],
+  "videos": [],
+  "screenshots": [
+    {
+      "src": "artifacts/qa/gameplay.png",
+      "alt": "Beach Cows Stage 2 first-person grey box with cow hunger bar, objectives panel, and rival shotgun warning",
+      "caption": "Stage 2 first-person grey box: Seaside Fair objectives, a hungry cow ahead, and Rival Jed aiming."
+    }
+  ],
+  "showcaseStory": "Beach Cows is a Stage 2 first-person playable grey box built on @demos/core, @demos/audio (Tone.js adaptive soundtrack), Three.js, and Zod. A playable farmyard intro leads into the Golden Bell beach contest. Detailed art, Stage 5 lighting, and the zoto-rendered MP4 intro video are deferred until after Andrew's first playtest.",
+  "showcaseToolIds": [
+    "d20-plugin",
+    "three",
+    "tone",
+    "playwright"
+  ]
+}

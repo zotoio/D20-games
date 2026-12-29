@@ -1,0 +1,136 @@
+{
+  "apiVersion": "spec-inception-spec-binding/v1",
+  "templateId": "d20-game-inception",
+  "handoffApiVersion": "spec-inception-handoff/v1",
+  "handoffPath": ".zoto/spec-system/inception/d20-game-inception.handoff.json",
+  "specDirectory": "specs/20261228-beach-cows",
+  "boundAt": "2026-12-28T06:16:39.407Z",
+  "planApproved": true,
+  "executionEnabled": true,
+  "briefArtifact": "artifacts/d20-inception-brief.md",
+  "planArtifact": "artifacts/d20-inception-plan.md",
+  "tier": "medium",
+  "createGuidance": {
+    "skillRef": "zoto-create-spec",
+    "generatorPreamble": "Use the captured D20 inception brief as authoritative for game-director stages 1–4 (Pitch, Grey box, Fun check, Game feel). Engineering subtasks must map to stages 2–8 per skills/game-director/SKILL.md §4 and cite artifacts/d20-inception-brief.md in the spec overview. Do not schedule paid/slow ai-asset-pipeline work before fun check (stage 3) passes.",
+    "subtaskAlignmentHint": "Stage 2–4 → greybox-and-feel; stage 5 → worlds-and-atmosphere (lighting on boxes); stage 6 → worlds-and-atmosphere + characters-and-animation + game-ai-yuka + procedural-levels; stage 7 → vfx-and-particles + audio-and-music; stage 8 → package-and-ship + intro video pipeline."
+  },
+  "executeGuidance": {
+    "skillRef": "zoto-execute-spec",
+    "assetPipelineAfterStageNumber": 3,
+    "userStopAfterStages": [
+      2,
+      4,
+      5
+    ],
+    "stages": [
+      {
+        "id": "stage-2-greybox",
+        "title": "Grey box",
+        "stageNumber": 2,
+        "skillRef": "greybox-and-feel",
+        "checkpoints": [
+          {
+            "id": "user-greybox-stop",
+            "label": "User checkpoint — show playable grey box",
+            "verification": "User played the grey build and confirmed controls/path per brief",
+            "skillRef": "game-director"
+          }
+        ]
+      },
+      {
+        "id": "stage-3-fun-check",
+        "title": "Fun check",
+        "stageNumber": 3,
+        "skillRef": "greybox-and-feel",
+        "checkpoints": [
+          {
+            "id": "fun-check-user",
+            "label": "User fun check (three rounds, wants a fourth)",
+            "verification": "Matches fun_success_criteria; only user can pass",
+            "skillRef": "game-director"
+          }
+        ]
+      },
+      {
+        "id": "stage-4-game-feel",
+        "title": "Game feel",
+        "stageNumber": 4,
+        "skillRef": "greybox-and-feel",
+        "checkpoints": [
+          {
+            "id": "user-feel-stop",
+            "label": "User checkpoint — feel review",
+            "verification": "feel_priorities validated in play",
+            "skillRef": "game-director"
+          }
+        ]
+      },
+      {
+        "id": "stage-5-lighting",
+        "title": "Lighting and reflections",
+        "stageNumber": 5,
+        "skillRef": "worlds-and-atmosphere",
+        "checkpoints": [
+          {
+            "id": "user-lighting-stop",
+            "label": "User checkpoint — lighting on boxes",
+            "verification": "One sun, sky, colour plan on grey geometry per brief",
+            "skillRef": "game-director"
+          }
+        ]
+      },
+      {
+        "id": "stage-6-world",
+        "title": "World and biomes",
+        "stageNumber": 6,
+        "skillRef": "worlds-and-atmosphere"
+      },
+      {
+        "id": "stage-7-vfx-audio",
+        "title": "VFX and adaptive audio",
+        "stageNumber": 7,
+        "skillRef": "vfx-and-particles"
+      },
+      {
+        "id": "stage-8-playtest-ship",
+        "title": "Playtest and intro video",
+        "stageNumber": 8,
+        "skillRef": "package-and-ship"
+      }
+    ],
+    "verificationCheckpoints": [
+      {
+        "id": "fun-recheck",
+        "label": "Fun check replay signal",
+        "verification": "Third-session replay intent matches fun_success_criteria from the brief",
+        "skillRef": "greybox-and-feel"
+      },
+      {
+        "id": "feel-latency",
+        "label": "Feel latency budget",
+        "verification": "Input-to-feedback path meets feel_priorities from the brief",
+        "skillRef": "greybox-and-feel"
+      },
+      {
+        "id": "asset-gate",
+        "label": "Asset pipeline gate",
+        "verification": "No paid/slow ai-asset-pipeline jobs started before stage 3 user sign-off",
+        "skillRef": "ai-asset-pipeline"
+      }
+    ]
+  },
+  "capturedSummary": {
+    "pitch_sentence": "You feed hungry cows on a beach while seagulls try to steal their food, defensive cows chase the seagulls away, and competing farmers with shotguns contest the food and cows on the sand.",
+    "pitch_stakes": "Avoid losing food to seagulls or rival farmers, cows getting too hungry and wandering off, the tide washing away food left near the water, and getting knocked back by competing farmers' telegraphed shotgun blasts. Defensive cows chase seagulls.",
+    "novelty_notes": "Keep the first version grounded, playful, and simple: feeding cows on a beach. The inventive twist is that defensive cows chase seagulls while competing farmers with stylized, non-graphic shotguns fight over the shoreline harvest.",
+    "player_fantasy": "Feeding cows seaweed washed up by the tide as well as normal cow food such as hay and grass, watching defensive cows chase away food-stealing seagulls, and outsmarting rival farmers carrying shotguns.",
+    "dimension": "Web browser game, using 3D with Three.js in D20-games like the existing games.",
+    "dimension_constraints": "Web only. No additional platform constraints specified.",
+    "greybox_scope": "One playable round on a single beach: collect seaweed and normal cow food (hay and grass), feed three cows, while defensive cows chase food-stealing seagulls, hungry cows wander off, the tide washes away food near the water, and computer-controlled competing farmers carrying shotguns compete for food and cows with clear warning telegraphs before firing.",
+    "rigor_tier": "Standard tier. Build a simple playable version first and avoid going into detail until Andrew has tried it.",
+    "feel_priorities": "A mix of calm and challenging moments. Simple responsive controls, clear telegraphs, a clear camera, and an adaptive soundtrack.",
+    "fun_success_criteria": "Andrew plays the first build and wants to replay another round.",
+    "fun_multiplayer_signal": "Single-player for the first version (with computer-controlled competing farmers)."
+  }
+}

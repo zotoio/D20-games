@@ -70,3 +70,20 @@ memories:
   - accessibility
   - branching
   file: memories/core/quiet-hours-architecture.memory.md
+- id: bchcw03
+  slug: beach-cows-greybox-decisions
+  title: Beach Cows Stage 2 grey-box design and rival shotgun telegraph decisions
+  description: 'Key gameplay, first-person, narrative, audio, and Stage 2 stop-gate decisions for games/beach-cows: Seaside
+    Fair intro, Golden Bell gate win, telegraphed rival shotguns, and deferred post-playtest polish.'
+  type: learning
+  strength: 1
+  references: 0
+  tags:
+  - beach-cows
+  - greybox
+  - d20
+  - first-person
+  - audio
+  - balance
+  - rival-farmers
+  file: memories/learning/beach-cows-greybox-decisions.memory.md

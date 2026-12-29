@@ -1,0 +1,68 @@
+schema_version: 1
+spec_id: 20261228-beach-cows
+phase: 3
+aggregate_state: completed
+started_at: "2026-12-28T06:20:00.000Z"
+updated_at: "2026-12-28T06:47:00.000Z"
+aggregate_progress:
+  total: 3
+  completed: 3
+  in_progress: 0
+  blocked: 0
+  failed: 0
+subtasks:
+  - subtask_id: "01"
+    state: completed
+    status_path: specs/20261228-beach-cows/status/subtask-01-beach-cows-sim-and-content-20261228.status.yml
+    last_heartbeat: "2026-12-28T06:34:00.000Z"
+  - subtask_id: "02"
+    state: completed
+    status_path: specs/20261228-beach-cows/status/subtask-02-beach-cows-greybox-3d-and-audio-20261228.status.yml
+    last_heartbeat: "2026-12-28T06:40:00.000Z"
+  - subtask_id: "03"
+    state: completed
+    status_path: specs/20261228-beach-cows/status/subtask-03-beach-cows-qa-docs-and-memory-20261228.status.yml
+    last_heartbeat: "2026-12-28T06:46:00.000Z"
+blockers: []
+definition_of_done_status:
+  - id: DoD01
+    text: All Stage 2 subtasks (01-03) completed and verified
+    done: true
+  - id: DoD02
+    text: D20 40-seed bot balance check (run_bots.mjs) passes all gates
+    done: true
+  - id: DoD03
+    text: pnpm check and pnpm check:plugins --require-installed pass
+    done: true
+  - id: DoD04
+    text: Browser QA verifies the playable core loop cleanly and captures a gameplay screenshot
+    done: true
+  - id: DoD05
+    text: Game README includes Andrew's verbatim prompts and deferred items; public-safe CRUX memory saved and indexed
+    done: true
+config_reloaded: []
+events:
+  - at: "2026-12-28T06:20:00.000Z"
+    kind: spec_started
+    message: Bound D20 inception handoff and started Stage 2 grey-box execution
+  - at: "2026-12-28T06:34:00.000Z"
+    kind: subtask_completed
+    message: Subtask 01 completed and passed all 6 40-seed bot balance gates
+  - at: "2026-12-28T06:40:00.000Z"
+    kind: subtask_completed
+    message: Subtask 02 completed grey-box 3D stage, adaptive audio, HUD, and showcase manifest
+  - at: "2026-12-28T06:46:00.000Z"
+    kind: subtask_completed
+    message: Subtask 03 completed tests, browser QA screenshot, docs, and CRUX memory
+  - at: "2026-12-28T06:47:00.000Z"
+    kind: checkpoint_reached
+    message: Stopped at Stage 2 user-greybox-stop checkpoint for Andrew's playtest; Stages 3-8 deferred
+extra:
+  checkpoint: user-greybox-stop
+  deferred_stages:
+    - stage-3-fun-check
+    - stage-4-game-feel
+    - stage-5-lighting-and-reflections
+    - stage-6-world-art
+    - stage-7-vfx-and-audio-polish
+    - stage-8-intro-video-mp4

@@ -1,6 +1,11 @@
 import * as THREE from "three";
 import type { CharcoalSharedUniforms } from "./shaders.ts";
 
+export interface CharcoalViewModelLayer {
+  readonly scene: THREE.Scene;
+  readonly camera: THREE.PerspectiveCamera;
+}
+
 export interface CharcoalPostProcessor {
   resize(width: number, height: number, dpr: number): void;
   render(
@@ -9,6 +14,7 @@ export interface CharcoalPostProcessor {
     camera: THREE.PerspectiveCamera,
     shared: CharcoalSharedUniforms,
     drawProgress: number,
+    vm?: CharcoalViewModelLayer,
   ): void;
   dispose(): void;
 }
@@ -236,29 +242,40 @@ export function createCharcoalPostProcessor(
       normalRT.setSize(w, h);
       postMat.uniforms.uResolution!.value.set(w, h);
     },
-    render(gl, scene, camera, _shared, drawProgress) {
+    render(gl, scene, camera, _shared, drawProgress, vm) {
       postMat.uniforms.uDrawProgress!.value = drawProgress;
 
-      // Pass A: Render full beauty color scene into colorRT
+      // Pass A: Render full beauty color scene into colorRT, then isolated viewmodel with cleared depth
       gl.setRenderTarget(colorRT);
       gl.clear(true, true, false);
       gl.render(scene, camera);
+      if (vm?.scene.visible) {
+        const prevAutoClear = gl.autoClear;
+        gl.autoClear = false;
+        gl.clearDepth();
+        gl.render(vm.scene, vm.camera);
+        gl.autoClear = prevAutoClear;
+      }
 
-      // Pass B: Render view-space normals & depth into normalRT (hide sky, particles, beams, signs)
+      // Pass B: Render view-space normals & depth into normalRT (hide sky, particles, beams, signs, flame/glass)
       hiddenDuringNormal.length = 0;
-      scene.traverse((obj) => {
-        if (!obj.visible) return;
-        const skip =
-          obj.userData.skipEdgePass === true ||
-          obj instanceof THREE.Points ||
-          obj instanceof THREE.Sprite ||
-          obj instanceof THREE.Line ||
-          obj instanceof THREE.LineSegments;
-        if (skip) {
-          obj.visible = false;
-          hiddenDuringNormal.push(obj);
-        }
-      });
+      const hideSkips = (target: THREE.Object3D) => {
+        target.traverse((obj) => {
+          if (!obj.visible) return;
+          const skip =
+            obj.userData.skipEdgePass === true ||
+            obj instanceof THREE.Points ||
+            obj instanceof THREE.Sprite ||
+            obj instanceof THREE.Line ||
+            obj instanceof THREE.LineSegments;
+          if (skip) {
+            obj.visible = false;
+            hiddenDuringNormal.push(obj);
+          }
+        });
+      };
+      hideSkips(scene);
+      if (vm?.scene.visible) hideSkips(vm.scene);
 
       const prevOverride = scene.overrideMaterial;
       const prevBg = scene.background;
@@ -270,6 +287,17 @@ export function createCharcoalPostProcessor(
       gl.render(scene, camera);
       scene.overrideMaterial = prevOverride;
       scene.background = prevBg;
+
+      if (vm?.scene.visible) {
+        const prevVmOverride = vm.scene.overrideMaterial;
+        const prevAutoClear = gl.autoClear;
+        vm.scene.overrideMaterial = normalMat;
+        gl.autoClear = false;
+        gl.clearDepth();
+        gl.render(vm.scene, vm.camera);
+        gl.autoClear = prevAutoClear;
+        vm.scene.overrideMaterial = prevVmOverride;
+      }
 
       for (const obj of hiddenDuringNormal) {
         obj.visible = true;

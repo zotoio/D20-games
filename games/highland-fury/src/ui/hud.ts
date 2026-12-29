@@ -27,6 +27,42 @@ export interface HallOfFameDisplayEntry {
   readonly date: string;
 }
 
+export type DismissAction =
+  | "none"
+  | "play"
+  | "closeIntroVideo"
+  | "closeLineage"
+  | "pause"
+  | "resume"
+  | "returnTitle";
+
+export interface ModalDismissState {
+  readonly screen: "title" | "play" | "paused" | "over";
+  readonly watchingIntroVideo: boolean;
+  readonly showLineage: boolean;
+}
+
+/** Resolves the Esc key action so nested overlays always dismiss before pausing. */
+export function resolveEscapeAction(state: ModalDismissState): DismissAction {
+  if (state.screen === "title") {
+    return state.watchingIntroVideo ? "closeIntroVideo" : "play";
+  }
+  if (state.showLineage) return "closeLineage";
+  if (state.screen === "paused") return "resume";
+  if (state.screen === "play") return "pause";
+  return "returnTitle";
+}
+
+/** Resolves close-button or backdrop tap/click dismissal for the active modal. */
+export function resolveOverlayDismissAction(state: ModalDismissState): DismissAction {
+  if (state.screen === "title") {
+    return state.watchingIntroVideo ? "closeIntroVideo" : "play";
+  }
+  if (state.screen === "paused") return "resume";
+  if (state.screen === "over") return "returnTitle";
+  return "none";
+}
+
 export interface HudCallbacks {
   readonly onPlay: (stageId?: StageId) => void;
   readonly onSelectStage: (stageId: StageId) => void;
@@ -37,7 +73,13 @@ export interface HudCallbacks {
   readonly onResume: () => void;
   readonly onToggleMute: () => void;
   readonly onToggleReducedMotion: () => void;
+  readonly onSetLookSensitivity: (value: number) => void;
   readonly onToggleLineage: () => void;
+  readonly onCloseLineage: () => void;
+  readonly onSetIntroVideo: (open: boolean) => void;
+  readonly onDismissOverlay: () => void;
+  readonly onDismissChapterBanner: () => void;
+  readonly onDismissToast: () => void;
   readonly onSelectBrush: (kind: BrushKind) => void;
   readonly onTriggerMooShockwave: () => void;
 }
@@ -52,7 +94,11 @@ export interface HudState {
   readonly hallOfFame: readonly HallOfFameDisplayEntry[];
   readonly muted: boolean;
   readonly reducedMotion: boolean;
+  readonly lookSensitivity: number;
   readonly showLineage: boolean;
+  readonly watchingIntroVideo: boolean;
+  readonly chapterBannerDismissed: boolean;
+  readonly touchMode: boolean;
   readonly pointerLocked: boolean;
   readonly bestFairValue: number;
   readonly bestScore: number;
@@ -91,6 +137,33 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+function bindBackdropDismiss(backdrop: HTMLElement, onDismiss: () => void): void {
+  let downOnBackdrop = false;
+  backdrop.addEventListener("pointerdown", (e) => {
+    downOnBackdrop = e.target === backdrop;
+  });
+  backdrop.addEventListener("pointercancel", () => {
+    downOnBackdrop = false;
+  });
+  backdrop.addEventListener("click", (e) => {
+    if (downOnBackdrop && e.target === backdrop) {
+      onDismiss();
+    }
+    downOnBackdrop = false;
+  });
+}
+
+function makeCloseButton(className: string, ariaLabel: string, onClick: () => void): HTMLButtonElement {
+  const btn = el("button", className, "×");
+  btn.type = "button";
+  btn.setAttribute("aria-label", ariaLabel);
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    onClick();
+  });
+  return btn;
+}
+
 /**
  * Clean, textContent-only DOM HUD, 5-Stage Campaign + Endless Weird Select,
  * Persistent Pedigree Hall of Fame, Swappable 1/2/3 Brushes, Herd Moo Shockwave,
@@ -123,6 +196,7 @@ export class HighlandHud {
   private readonly brushBtns: { kind: BrushKind; btn: HTMLButtonElement }[] = [];
   private readonly mooBtn: HTMLButtonElement;
 
+  private readonly lineageBackdrop: HTMLElement;
   private readonly lineagePanel: HTMLElement;
   private readonly lineagePerkBanner: HTMLElement;
   private readonly lineageBody: HTMLElement;
@@ -134,12 +208,12 @@ export class HighlandHud {
   private readonly carryStrip: HTMLElement;
   private readonly promptPill: HTMLElement;
   private readonly toastEl: HTMLElement;
+  private readonly toastTextEl: HTMLElement;
   private readonly crosshair: HTMLElement;
 
   private readonly overlay: HTMLElement;
   private readonly card: HTMLElement;
   private lastOverlayKey = "";
-  private watchingIntroVideo = false;
   private readonly callbacks: HudCallbacks;
 
   constructor(container: HTMLElement, callbacks: HudCallbacks) {
@@ -216,11 +290,15 @@ export class HighlandHud {
     controlsRow.append(this.lineageBtn, this.skipIntroBtn, this.motionBtn, this.muteBtn);
     this.topBar.append(leftGroup, rightGroup, controlsRow);
 
-    // Chapter / Seaside Fair objectives banner
+    // Chapter / Seaside Fair objectives banner (tap or × to dismiss until next chapter)
     this.chapterBanner = el("section", "chapter-banner");
+    const bannerTextWrap = el("div", "chapter-copy");
     this.chapterTitle = el("div", "chapter-title");
     this.chapterObj = el("div", "chapter-obj");
-    this.chapterBanner.append(this.chapterTitle, this.chapterObj);
+    bannerTextWrap.append(this.chapterTitle, this.chapterObj);
+    const bannerClose = makeCloseButton("banner-close-btn", "Hide objective banner", callbacks.onDismissChapterBanner);
+    this.chapterBanner.append(bannerTextWrap, bannerClose);
+    this.chapterBanner.addEventListener("click", callbacks.onDismissChapterBanner);
 
     // Judge-o-Matic Boss HP Bar (Stage 4)
     this.bossBar = el("div", "boss-bar");
@@ -252,10 +330,17 @@ export class HighlandHud {
     this.weirdToolbar.append(brushRow, this.mooBtn);
 
     // Gen 1 -> Gen 2 -> Gen 3 Highland Lineage & Weird Mutation Panel
+    this.lineageBackdrop = el("div", "lineage-backdrop");
+    this.lineageBackdrop.hidden = true;
+    bindBackdropDismiss(this.lineageBackdrop, callbacks.onCloseLineage);
+
     this.lineagePanel = el("aside", "lineage-panel");
     const lHeader = el("div", "lineage-head");
-    lHeader.append(el("span", "lineage-kicker", "HIGHLAND LINEAGE · WEIRD MUTATIONS"));
-    lHeader.append(el("span", "lineage-hint", "[L] expand tree · Brush [B] · 1/2/3 Brushes"));
+    const lHeadText = el("div", "lineage-head-text");
+    lHeadText.append(el("span", "lineage-kicker", "HIGHLAND LINEAGE · WEIRD MUTATIONS"));
+    lHeadText.append(el("span", "lineage-hint", "[L] expand tree · Brush [B] · 1/2/3 Brushes"));
+    const lClose = makeCloseButton("panel-close-btn", "Close lineage panel", callbacks.onCloseLineage);
+    lHeader.append(lHeadText, lClose);
     this.lineagePerkBanner = el("div", "lineage-perks");
     this.lineageBody = el("div", "lineage-body");
     this.lineagePanel.append(lHeader, this.lineagePerkBanner, this.lineageBody);
@@ -264,11 +349,19 @@ export class HighlandHud {
     this.crosshair = el("div", "crosshair");
     this.promptPill = el("div", "prompt-pill");
     this.toastEl = el("div", "toast-pill");
+    this.toastTextEl = el("span", "toast-text");
+    const toastClose = makeCloseButton("pill-close-btn", "Dismiss notification", callbacks.onDismissToast);
+    this.toastEl.append(this.toastTextEl, toastClose);
+    this.toastEl.addEventListener("click", callbacks.onDismissToast);
     this.carryStrip = el("div", "carry-strip");
 
     // Modal overlay (Title / Stage Select / Intro Film / Pause / Golden Bell Ceremony / Lose)
     this.overlay = el("div", "overlay");
+    this.overlay.hidden = true;
+    bindBackdropDismiss(this.overlay, callbacks.onDismissOverlay);
     this.card = el("div", "card");
+    this.card.setAttribute("role", "dialog");
+    this.card.setAttribute("aria-modal", "true");
     this.overlay.append(this.card);
 
     this.root.append(
@@ -277,6 +370,7 @@ export class HighlandHud {
       this.bossBar,
       this.anomalyPill,
       this.weirdToolbar,
+      this.lineageBackdrop,
       this.lineagePanel,
       this.crosshair,
       this.promptPill,
@@ -286,17 +380,28 @@ export class HighlandHud {
     );
   }
 
+  private releaseActiveMedia(): void {
+    const videos = this.card.querySelectorAll("video");
+    for (const v of videos) {
+      v.pause();
+      v.removeAttribute("src");
+      v.load();
+    }
+  }
+
   update(state: HudState): void {
     const { sim } = state;
     const playing = state.screen === "play";
     const stageDef = STAGES[sim.stageId];
 
+    this.root.classList.toggle("is-touch", state.touchMode);
     this.topBar.hidden = state.screen === "title";
-    this.chapterBanner.hidden = state.screen === "title";
-    this.lineagePanel.hidden = state.screen === "title";
-    this.weirdToolbar.hidden = !playing;
-    this.crosshair.hidden = !playing;
-    this.carryStrip.hidden = !playing;
+    this.chapterBanner.hidden = state.screen === "title" || state.chapterBannerDismissed;
+    this.lineagePanel.hidden = state.screen === "title" || (state.screen === "over" && !state.showLineage);
+    this.lineageBackdrop.hidden = !(state.showLineage && state.screen !== "title" && state.screen !== "over");
+    this.weirdToolbar.hidden = !playing || state.touchMode;
+    this.crosshair.hidden = !playing || state.showLineage;
+    this.carryStrip.hidden = !playing || state.touchMode;
 
     // Telemetry
     this.stageVal.textContent = stageDef.isEndless
@@ -384,19 +489,26 @@ export class HighlandHud {
     const lookHint = state.pointerLocked ? "" : " · Click view to look";
     this.carryStrip.textContent = `Brush: ${brushLabel} [1/2/3]   |   Forage (${sim.player.carryingFood.length}/${RULES.maxCarryFood}): ${foodLabels}   |   Seeds: ${sim.player.carryingSeeds}/${RULES.maxCarrySeeds}${calmTag}${lookHint}`;
 
-    // Context prompt
+    // Context prompt (non-blocking pill)
     const prompt = sim.getContextPrompt();
-    this.promptPill.hidden = !playing || !prompt.label;
+    this.promptPill.hidden = !playing || !prompt.label || state.showLineage;
     this.promptPill.textContent = prompt.label;
 
-    // Toast notification
-    this.toastEl.hidden = !playing || !state.toastText;
-    this.toastEl.textContent = state.toastText;
+    // Toast notification (tap or × to dismiss)
+    this.toastEl.hidden = !playing || !state.toastText || state.showLineage;
+    this.toastTextEl.textContent = state.toastText;
 
     // Modal overlay rendering (rebuilt only when key changes so buttons stay responsive)
-    const overlayKey = `${state.screen}:${sim.stageId}:${state.selectedStageId}:${state.unlockedStageIndex}:${state.clearedStages.join(",")}:${state.hallOfFame.length}:${sim.over ?? ""}:${sim.loseReason ?? ""}:${sim.endlessWave}:${state.bestFairValue}:${state.bestScore}:${state.reducedMotion}:${state.introVideoUrl ?? ""}:${this.watchingIntroVideo}`;
+    const overlayKey = `${state.screen}:${sim.stageId}:${state.selectedStageId}:${state.unlockedStageIndex}:${state.clearedStages.join(",")}:${state.hallOfFame.length}:${sim.over ?? ""}:${sim.loseReason ?? ""}:${sim.endlessWave}:${state.bestFairValue}:${state.bestScore}:${state.reducedMotion}:${state.muted}:${state.touchMode}:${state.introVideoUrl ?? ""}:${state.watchingIntroVideo}`;
     this.overlay.hidden = playing;
-    if (!playing && overlayKey !== this.lastOverlayKey) {
+    if (playing) {
+      if (this.lastOverlayKey !== "") {
+        this.releaseActiveMedia();
+        this.lastOverlayKey = "";
+      }
+      return;
+    }
+    if (overlayKey !== this.lastOverlayKey) {
       this.lastOverlayKey = overlayKey;
       this.renderOverlay(state);
     }
@@ -475,48 +587,84 @@ export class HighlandHud {
     }
   }
 
+  private createCardFrame(
+    kicker: string,
+    title: string,
+    titleClass = "",
+    closeLabel = "Close",
+  ): { body: HTMLElement; footer: HTMLElement } {
+    this.releaseActiveMedia();
+    this.card.textContent = "";
+
+    const header = el("div", "card-header");
+    const headText = el("div", "card-header-text");
+    headText.append(el("div", "card-kicker", kicker));
+    headText.append(el("h2", `card-title${titleClass ? ` ${titleClass}` : ""}`, title));
+    const closeBtn = makeCloseButton("modal-close-btn", closeLabel, this.callbacks.onDismissOverlay);
+    header.append(headText, closeBtn);
+
+    const body = el("div", "card-body");
+    const footer = el("div", "card-footer");
+    this.card.append(header, body, footer);
+    return { body, footer };
+  }
+
   private renderOverlay(state: HudState): void {
     const { sim } = state;
-    this.card.textContent = "";
     this.card.classList.toggle("card-wide", state.screen === "title" || (state.screen === "over" && sim.over === "win"));
 
     if (state.screen === "title") {
-      if (this.watchingIntroVideo && state.introVideoUrl) {
-        this.card.append(el("div", "card-kicker", "HIGHLAND FURY · INTRO FILM"));
-        this.card.append(el("h2", "card-title", "Dawn on the Wool-Felt Coast"));
+      if (state.watchingIntroVideo && state.introVideoUrl) {
+        const { body, footer } = this.createCardFrame(
+          "HIGHLAND FURY · INTRO FILM",
+          "Dawn on the Wool-Felt Coast",
+          "",
+          "Close intro film",
+        );
         const video = document.createElement("video");
         video.className = "intro-video";
         video.controls = true;
         video.playsInline = true;
         video.autoplay = true;
         video.src = state.introVideoUrl;
+        const errNote = el(
+          "p",
+          "intro-error",
+          "Intro film could not load on this connection. Tap Enter Coastal Croft to start playing straight away.",
+        );
+        errNote.hidden = true;
+        video.addEventListener("error", () => {
+          errNote.hidden = false;
+        });
         video.addEventListener("ended", () => {
-          this.watchingIntroVideo = false;
+          this.callbacks.onSetIntroVideo(false);
           this.callbacks.onPlay(state.selectedStageId);
         });
-        this.card.append(video);
+        body.append(video, errNote);
         const row = el("div", "btn-row");
         const skipBtn = el("button", "btn-primary", "Enter Coastal Croft");
         skipBtn.type = "button";
         skipBtn.addEventListener("click", () => {
-          this.watchingIntroVideo = false;
+          this.callbacks.onSetIntroVideo(false);
           this.callbacks.onPlay(state.selectedStageId);
         });
         const backBtn = el("button", "btn-secondary", "Back to Title");
         backBtn.type = "button";
         backBtn.addEventListener("click", () => {
-          this.watchingIntroVideo = false;
-          this.lastOverlayKey = "";
-          this.update(state);
+          this.callbacks.onSetIntroVideo(false);
         });
         row.append(skipBtn, backBtn);
-        this.card.append(row);
+        footer.append(row);
         return;
       }
 
-      this.card.append(el("div", "card-kicker", "OPEN GAME STUDIO · 5-STAGE WEIRD COASTAL CAMPAIGN"));
-      this.card.append(el("h1", "card-title", "HIGHLAND FURY"));
-      this.card.append(
+      const { body, footer } = this.createCardFrame(
+        "OPEN GAME STUDIO · 5-STAGE WEIRD COASTAL CAMPAIGN",
+        "HIGHLAND FURY",
+        "",
+        "Start playing",
+      );
+      body.append(
         el(
           "p",
           "card-lead",
@@ -543,26 +691,33 @@ export class HighlandHud {
         btn.addEventListener("click", () => this.callbacks.onSelectStage(sid));
         stageGrid.append(btn);
       }
-      this.card.append(stageGrid);
+      body.append(stageGrid);
 
       const selectedDef = STAGES[state.selectedStageId];
-      this.card.append(el("div", "best-line", `Selected: ${selectedDef.numberLabel} (${selectedDef.name}) — ${selectedDef.description}`));
+      body.append(el("div", "best-line", `Selected: ${selectedDef.numberLabel} (${selectedDef.name}) — ${selectedDef.description}`));
 
       const grid = el("div", "controls-grid");
-      const items: readonly [string, string][] = [
-        ["WASD + Mouse", "First-person walk & look"],
-        ["B / Right-Click · 1/2/3", "Brush bangs · Swap Oak, Amber Static & Kelp-Whisk"],
-        ["E", "Feed weird treats (Kelp Buns, Berries, Truffles) & plant seeds"],
-        ["V / Q", "Synchronized Herd Moo Shockwave (3+ brushed) · Bellow lure"],
-        ["F / Left-Click", "Highland Rage Charge (smash mowers & boss brass springs)"],
-        ["Space · Shift · L", "Dodge-dash (+Anger) · Calm aura · Weird Lineage tree"],
-      ];
+      const items: readonly [string, string][] = state.touchMode
+        ? [
+            ["Left Stick", "Walk around the pasture"],
+            ["Right Drag / Tap Cow", "Look around & brush shaggy bangs"],
+            ["1 / 2 / 3 · BRUSH", "Swap Oak, Amber Static & Kelp-Whisk"],
+            ["MOO · RAGE · DASH", "Herd shockwave · Charge · Dodge"],
+          ]
+        : [
+            ["WASD + Mouse", "First-person walk & look"],
+            ["B / Right-Click · 1/2/3", "Brush bangs · Swap Oak, Amber Static & Kelp-Whisk"],
+            ["E", "Feed weird treats (Kelp Buns, Berries, Truffles) & plant seeds"],
+            ["V / Q", "Synchronized Herd Moo Shockwave (3+ brushed) · Bellow lure"],
+            ["F / Left-Click", "Highland Rage Charge (smash mowers & boss brass springs)"],
+            ["Space · Shift · L", "Dodge-dash (+Anger) · Calm aura · Weird Lineage tree"],
+          ];
       for (const [k, v] of items) {
         const cell = el("div", "ctrl-cell");
         cell.append(el("kbd", "ctrl-key", k), el("span", "ctrl-desc", v));
         grid.append(cell);
       }
-      this.card.append(grid);
+      body.append(grid);
 
       // Persistent Pedigree Hall of Fame
       if (state.hallOfFame.length > 0 || state.bestScore > 0) {
@@ -583,7 +738,7 @@ export class HighlandHud {
           );
           hof.append(row);
         }
-        this.card.append(hof);
+        body.append(hof);
       }
 
       const row = el("div", "btn-row");
@@ -593,7 +748,7 @@ export class HighlandHud {
       row.append(playBtn);
 
       if (selectedDef.hasFarmIntro) {
-        const beachBtn = el("button", "btn-secondary", "Jump to Beach Pasture");
+        const beachBtn = el("button", "btn-secondary", "Jump to Beach");
         beachBtn.type = "button";
         beachBtn.addEventListener("click", () => {
           this.callbacks.onPlay(state.selectedStageId);
@@ -603,45 +758,74 @@ export class HighlandHud {
       }
 
       if (state.unlockedStageIndex < STAGE_IDS.length - 1) {
-        const unlockBtn = el("button", "btn-secondary", "Unlock All Stages");
+        const unlockBtn = el("button", "btn-secondary", "Unlock All");
         unlockBtn.type = "button";
         unlockBtn.addEventListener("click", this.callbacks.onUnlockAllStages);
         row.append(unlockBtn);
       }
 
       if (state.introVideoUrl) {
-        const filmBtn = el("button", "btn-secondary", "Watch Intro Film");
+        const filmBtn = el("button", "btn-secondary", "Intro Film");
         filmBtn.type = "button";
         filmBtn.addEventListener("click", () => {
-          this.watchingIntroVideo = true;
-          this.lastOverlayKey = "";
-          this.update(state);
+          this.callbacks.onSetIntroVideo(true);
         });
         row.append(filmBtn);
       }
 
-      this.card.append(row);
+      footer.append(row);
       return;
     }
 
     if (state.screen === "paused") {
-      this.card.append(el("div", "card-kicker", "PAUSED"));
-      this.card.append(el("h2", "card-title", "Catch Your Breath"));
-      this.card.append(
+      const { body, footer } = this.createCardFrame("PAUSED", "Catch Your Breath", "", "Resume game");
+      body.append(
         el("p", "card-lead", "The coastal anomalies wait. Resume to continue grooming your weird Highland lineage."),
       );
+      const prefsRow = el("div", "prefs-row");
+      const muteToggle = el("button", "chip-btn", state.muted ? "Audio: Muted" : "Audio: On");
+      muteToggle.type = "button";
+      muteToggle.addEventListener("click", this.callbacks.onToggleMute);
+      const motionToggle = el("button", "chip-btn", state.reducedMotion ? "Motion: Calm" : "Motion: Full");
+      motionToggle.type = "button";
+      motionToggle.addEventListener("click", this.callbacks.onToggleReducedMotion);
+      prefsRow.append(muteToggle, motionToggle);
+
+      const sensWrap = el("label", "sensitivity-control");
+      const sensHeader = el("span", "sensitivity-header");
+      const sensTitle = el("span", "", "Touch Look Sensitivity");
+      const sensVal = el("strong", "sensitivity-val", `${state.lookSensitivity.toFixed(1)}×`);
+      sensHeader.append(sensTitle, sensVal);
+      const sensSlider = document.createElement("input");
+      sensSlider.type = "range";
+      sensSlider.className = "sensitivity-slider";
+      sensSlider.min = "0.4";
+      sensSlider.max = "2.4";
+      sensSlider.step = "0.1";
+      sensSlider.value = state.lookSensitivity.toFixed(1);
+      sensSlider.setAttribute("aria-label", "Touch look sensitivity");
+      sensSlider.addEventListener("input", () => {
+        const next = Number.parseFloat(sensSlider.value);
+        if (Number.isFinite(next)) {
+          sensVal.textContent = `${next.toFixed(1)}×`;
+          this.callbacks.onSetLookSensitivity(next);
+        }
+      });
+      sensWrap.append(sensHeader, sensSlider);
+      body.append(prefsRow, sensWrap);
+
       const row = el("div", "btn-row");
-      const resumeBtn = el("button", "btn-primary", "Resume [P / Esc]");
+      const resumeBtn = el("button", "btn-primary", state.touchMode ? "Resume" : "Resume [P / Esc]");
       resumeBtn.type = "button";
       resumeBtn.addEventListener("click", this.callbacks.onResume);
-      const restartBtn = el("button", "btn-secondary", "Restart [R]");
+      const restartBtn = el("button", "btn-secondary", state.touchMode ? "Restart" : "Restart [R]");
       restartBtn.type = "button";
       restartBtn.addEventListener("click", this.callbacks.onRestart);
       const titleBtn = el("button", "btn-secondary", "Stage Select");
       titleBtn.type = "button";
       titleBtn.addEventListener("click", this.callbacks.onReturnTitle);
       row.append(resumeBtn, restartBtn, titleBtn);
-      this.card.append(row);
+      footer.append(row);
       return;
     }
 
@@ -655,12 +839,14 @@ export class HighlandHud {
     // Defeat / Endless Weird Mode Run Summary Card
     const stageDef = STAGES[sim.stageId];
     const mutCount = sim.uniqueMutations.length;
-    this.card.append(
-      el("div", "card-kicker", stageDef.isEndless ? `ENDLESS WEIRD MODE · WAVE ${sim.endlessWave}` : `${stageDef.numberLabel}: ${stageDef.name} · ROUND ENDED`),
-    );
     const copy = LOSE_COPY[sim.loseReason ?? "pasture"];
-    this.card.append(el("h2", "card-title lose-title", stageDef.isEndless ? `Endless Wave ${sim.endlessWave} Concluded` : copy.title));
-    this.card.append(el("p", "card-lead", copy.body));
+    const { body, footer } = this.createCardFrame(
+      stageDef.isEndless ? `ENDLESS WEIRD MODE · WAVE ${sim.endlessWave}` : `${stageDef.numberLabel}: ${stageDef.name} · ROUND ENDED`,
+      stageDef.isEndless ? `Endless Wave ${sim.endlessWave} Concluded` : copy.title,
+      "lose-title",
+      "Return to stage select",
+    );
+    body.append(el("p", "card-lead", copy.body));
 
     const stats = el("div", "end-stats");
     const pairs: readonly [string, string][] = [
@@ -676,7 +862,7 @@ export class HighlandHud {
       box.append(el("span", "stat-label", label), el("strong", "stat-val", val));
       stats.append(box);
     }
-    this.card.append(stats);
+    body.append(stats);
 
     const row = el("div", "btn-row");
     const againBtn = el("button", "btn-primary", "Play Again [R]");
@@ -686,22 +872,20 @@ export class HighlandHud {
     titleBtn.type = "button";
     titleBtn.addEventListener("click", this.callbacks.onReturnTitle);
     row.append(againBtn, titleBtn);
-    this.card.append(row);
+    footer.append(row);
   }
 
   private renderAwardCeremony(sim: HighlandFurySim): void {
     const stageDef = STAGES[sim.stageId];
     const nextStageId = STAGE_IDS[stageDef.index + 1];
     const mutCount = sim.uniqueMutations.length;
-    this.card.append(el("div", "card-kicker", `${stageDef.numberLabel}: ${stageDef.name} · GOLDEN BELL AWARD CEREMONY`));
-    this.card.append(
-      el(
-        "h2",
-        "card-title win-title",
-        stageDef.hasBoss ? "JUDGE-O-MATIC SMASHED! GOLDEN BELL CHAMPION!" : `${stageDef.name.toUpperCase()} CLEARED!`,
-      ),
+    const { body, footer } = this.createCardFrame(
+      `${stageDef.numberLabel}: ${stageDef.name} · GOLDEN BELL AWARD CEREMONY`,
+      stageDef.hasBoss ? "JUDGE-O-MATIC SMASHED! GOLDEN BELL CHAMPION!" : `${stageDef.name.toUpperCase()} CLEARED!`,
+      "win-title",
+      "Return to stage select",
     );
-    this.card.append(
+    body.append(
       el(
         "p",
         "card-lead",
@@ -723,7 +907,7 @@ export class HighlandHud {
       box.append(el("span", "stat-label", label), el("strong", "stat-val", val));
       stats.append(box);
     }
-    this.card.append(stats);
+    body.append(stats);
 
     // Per-cow Seaside Fair Judging Ledger (including Weird Mutations & Bloom Calves!)
     const ledger = el("div", "ceremony-ledger");
@@ -753,7 +937,7 @@ export class HighlandHud {
       row.append(left, mid, right);
       ledger.append(row);
     }
-    this.card.append(ledger);
+    body.append(ledger);
 
     const row = el("div", "btn-row");
     if (nextStageId) {
@@ -774,6 +958,6 @@ export class HighlandHud {
     titleBtn.type = "button";
     titleBtn.addEventListener("click", this.callbacks.onReturnTitle);
     row.append(againBtn, titleBtn);
-    this.card.append(row);
+    footer.append(row);
   }
 }

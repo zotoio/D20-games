@@ -46,7 +46,7 @@ export class Npc {
     const to = Math.atan2(-dx, -dz);
     this.yaw = dampAngle(this.yaw, this.talking || (near && Math.abs(wrapAngle(to - this.yaw)) > 0.9) ? to : near ? this.yaw : this.home, this.talking ? 5 : 2, dt);
     this.view.headYaw = near ? wrapAngle(to - this.yaw) : 0;
-    this.view.update(dt, { x: this.x, y: this.y, z: this.z, yaw: this.yaw, pitch: 0, vx: 0, vz: 0, crouch: false, air: false, seated: false, idle: true });
+    this.view.update(dt, { x: this.x, y: this.y, z: this.z, yaw: this.yaw, pitch: 0, vx: 0, vz: 0, crouch: false, air: false, seated: false, idle: !this.talking, talking: this.talking });
   }
 
   dispose(): void {

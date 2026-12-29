@@ -383,7 +383,10 @@ export class Fx {
     this.beams.add(a, b, C(hex, 5), width, life, 0);
   }
 
+  onMuzzle: ((p: THREE.Vector3Like) => void) | null = null;
+
   muzzle(p: THREE.Vector3Like, d: THREE.Vector3Like, k = 1, hex = 0xffb060): void {
+    this.onMuzzle?.(p);
     const col = C(hex, 6);
     this.particle({ x: p.x, y: p.y, z: p.z, vx: d.x * 2, vy: d.y * 2, vz: d.z * 2, life: 0.05, s0: 0.34 * k, s1: 0.5 * k, color: col, add: 1, cell: CELL_GLOW });
     for (let i = 0; i < 4; i++) this.particle({ x: p.x, y: p.y, z: p.z, vx: d.x * rand(6, 15) + rand(-2.2, 2.2), vy: d.y * rand(6, 15) + rand(-2.2, 2.2), vz: d.z * rand(6, 15) + rand(-2.2, 2.2), life: rand(0.05, 0.13), s0: 0.052 * k, s1: 0.018, color: col, add: 1, cell: CELL_SPARK, drag: 4 });

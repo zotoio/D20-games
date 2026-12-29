@@ -160,6 +160,148 @@ export interface CityLayout {
   radius: number;
 }
 
+export type ShopKind = "general" | "food" | "workshop" | "cafe" | "radio" | "pharmacy";
+export type FireKind = "brazier" | "cooking" | "barrel" | "wreck";
+export type CrowdRole = "walker" | "chat" | "shopkeeper" | "cafe" | "carrier" | "kid" | "tender";
+export type RoofKind = "gable" | "parapet" | "stepped" | "shed";
+export type WallMat = "plaster" | "brick" | "corrugated" | "painted_wood" | "concrete";
+export type StallGoods = "produce" | "fish" | "salvage" | "cloth" | "electronics" | "spices";
+
+export interface CityBuildingMeta {
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+  h: number;
+  d: number;
+  yaw: number;
+  roof: RoofKind;
+  wall: WallMat;
+  tint: number;
+  balconies: number;
+  hasStairs: boolean;
+  hasWaterTank: boolean;
+  hasChimney: boolean;
+  hasAntenna: boolean;
+  damage: number;
+  shutters: number;
+}
+
+export interface CityShop {
+  id: string;
+  kind: ShopKind;
+  sign: string;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  width: number;
+  awningColor: number;
+  interiorColor: number;
+  neonColor: number;
+}
+
+export interface CityStall {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  canopyColor: number;
+  goods: StallGoods;
+  hasLantern: boolean;
+}
+
+export interface CityFire {
+  id: string;
+  kind: FireKind;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  radius: number;
+  intensity: number;
+  smokeHeight: number;
+  shimmer: boolean;
+}
+
+export interface CityWire {
+  ax: number;
+  ay: number;
+  az: number;
+  bx: number;
+  by: number;
+  bz: number;
+  sag: number;
+  laundry: boolean;
+  stringBulbs: boolean;
+}
+
+export interface CitySteamVent {
+  x: number;
+  y: number;
+  z: number;
+  strength: number;
+}
+
+export interface CityFlag {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  color: number;
+  height: number;
+}
+
+export interface CityNeonSign {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  color: number;
+  label: string;
+  vertical: boolean;
+}
+
+export interface CityGullFlock {
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+  count: number;
+}
+
+export interface CityCrowdSpawn {
+  id: string;
+  role: CrowdRole;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  waypoints: { x: number; z: number }[];
+  suit: number;
+  armor: number;
+  accent: number;
+  skin: number;
+  scale: number;
+  speed: number;
+}
+
+export interface CityData {
+  marketCenter: { x: number; y: number; z: number; size: number };
+  buildings: CityBuildingMeta[];
+  shops: CityShop[];
+  stalls: CityStall[];
+  fires: CityFire[];
+  wires: CityWire[];
+  alleys: { x: number; y: number; z: number; yaw: number; len: number; width: number }[];
+  steamVents: CitySteamVent[];
+  flags: CityFlag[];
+  neonSigns: CityNeonSign[];
+  gulls: CityGullFlock[];
+  crowd: CityCrowdSpawn[];
+}
+
 export interface World {
   seed: number;
   height: Float32Array;
@@ -191,6 +333,7 @@ export interface World {
   npcs: NpcSite[];
   vehicles: VehicleSite[];
   spawn: { x: number; y: number; z: number; yaw: number };
+  cityData?: CityData;
 }
 
 /** Road distance is stored in 8 bits: value = (sd + ROAD_BIAS) / ROAD_SPAN. */

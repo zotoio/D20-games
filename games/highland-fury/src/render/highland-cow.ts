@@ -75,6 +75,7 @@ export interface HighlandCowRig {
   readonly kelpFronds: readonly THREE.Mesh[];
   readonly kelpMistRing: THREE.Mesh;
   readonly braidGroup: THREE.Group;
+  readonly braidTiara: THREE.Group;
   readonly tartanHalo: THREE.Mesh;
   readonly braidBells: readonly THREE.Mesh[];
   readonly cloudGroup: THREE.Group;
@@ -170,11 +171,12 @@ function createCurvedHornGeometry(
   for (let i = 0; i <= segs; i++) {
     const t = i / segs;
     const center = curve.getPointAt(t);
-    const ringRipple = 1 + Math.sin(t * Math.PI * 10) * 0.035 * (1 - t);
-    const radiusScale = Math.max(0.15, (1 - t * 0.85) * ringRipple);
-    const tipBlend = t < 0.58 ? 0 : (t - 0.58) / 0.42;
-    const ringShade = 0.5 + 0.5 * Math.sin(t * Math.PI * 11);
-    col.copy(ivory).lerp(bandWarm, ringShade * 0.28 * (1 - tipBlend)).lerp(tip, tipBlend * tipBlend);
+    const ringRipple = 1 + Math.sin(t * Math.PI * 8) * 0.025 * (1 - t);
+    // Blunt friendly rounded plush horn taper (never sharp spiky tips!)
+    const radiusScale = Math.max(0.42, (1 - t * 0.48) * Math.sqrt(Math.max(0.08, 1 - t * t * 0.55)) * ringRipple);
+    const tipBlend = t < 0.42 ? 0 : (t - 0.42) / 0.58;
+    const ringShade = 0.5 + 0.5 * Math.sin(t * Math.PI * 9);
+    col.copy(ivory).lerp(bandWarm, ringShade * 0.22 * (1 - tipBlend)).lerp(tip, tipBlend * 0.55);
 
     for (let j = 0; j <= radial; j++) {
       const idx = i * (radial + 1) + j;
@@ -342,11 +344,11 @@ export function buildHighlandCowRig(
     }),
   );
 
-  // GLOSSY wet expressive catchlight eyes ONLY on the cow's eyes (`roughness: 0.05`, `clearcoat: 1.0`)!
-  const eyeWhiteMat = keep(
+  // Cute plush glossy button eyes (NO staring white googly ring!): deep warm espresso base + chestnut iris + dual catchlights!
+  const eyeBaseMat = keep(
     new THREE.MeshPhysicalMaterial({
-      color: 0xfbf9f3,
-      roughness: 0.06,
+      color: 0x1a0d08,
+      roughness: 0.04,
       metalness: 0.0,
       clearcoat: 1.0,
       clearcoatRoughness: 0.02,
@@ -354,7 +356,7 @@ export function buildHighlandCowRig(
   );
   const irisMat = keep(
     new THREE.MeshPhysicalMaterial({
-      color: 0x5c341a,
+      color: 0x62371d,
       roughness: 0.05,
       metalness: 0.0,
       clearcoat: 1.0,
@@ -363,15 +365,25 @@ export function buildHighlandCowRig(
   );
   const pupilMat = keep(
     new THREE.MeshPhysicalMaterial({
-      color: 0x09090b,
+      color: 0x0b0604,
       roughness: 0.04,
       metalness: 0.0,
       clearcoat: 1.0,
       clearcoatRoughness: 0.015,
     }),
   );
-  const catchlightMat = keep(new THREE.MeshBasicMaterial({ color: 0xffffff }));
-  const lidRimMat = keep(new THREE.MeshStandardMaterial({ color: 0x351c11, roughness: 0.94, metalness: 0 }));
+  const catchlightMat = keep(new THREE.MeshBasicMaterial({ color: 0xfffcf5 }));
+  const lidRimMat = keep(new THREE.MeshStandardMaterial({ color: 0x4b2a19, roughness: 0.92, metalness: 0 }));
+  const blushMat = keep(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xe58a8a,
+      roughness: 0.92,
+      metalness: 0.0,
+      sheen: 0.5,
+      transparent: true,
+      opacity: 0.58,
+    }),
+  );
 
   const hornMat = keep(
     new THREE.MeshStandardMaterial({
@@ -556,41 +568,50 @@ export function buildHighlandCowRig(
   chin.scale.set(1.18, 0.56, 0.86);
   headGroup.add(chin);
 
-  const mouthCrease = new THREE.Mesh(keep(new THREE.BoxGeometry(0.22, 0.018, 0.04)), nostrilMat);
-  mouthCrease.position.set(0, -0.215, 0.485);
+  // Soft rounded smiling button crease on muzzle
+  const smileCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.075, -0.185, 0.475),
+    new THREE.Vector3(0, -0.215, 0.495),
+    new THREE.Vector3(0.075, -0.185, 0.475),
+  ]);
+  const mouthCrease = new THREE.Mesh(keep(new THREE.TubeGeometry(smileCurve, 10, 0.012, 6, false)), nostrilMat);
   headGroup.add(mouthCrease);
 
-  const nostrilGeo = keep(new THREE.SphereGeometry(0.038, 8, 7));
+  const nostrilGeo = keep(new THREE.SphereGeometry(0.032, 8, 7));
   for (const side of [-1, 1]) {
     const nos = new THREE.Mesh(nostrilGeo, nostrilMat);
-    nos.position.set(side * 0.098, -0.105, 0.5);
-    nos.scale.set(1.22, 0.72, 0.65);
-    nos.rotation.z = side * 0.28;
+    nos.position.set(side * 0.088, -0.115, 0.495);
+    nos.scale.set(1.18, 0.72, 0.65);
+    nos.rotation.z = side * 0.24;
     headGroup.add(nos);
   }
 
-  // Wide GLOSSY wet expressive eyes with warm chestnut iris ring, deep black pupil & crisp dual catchlights!
-  const eyeGeo = keep(new THREE.SphereGeometry(0.092, 16, 12));
-  const lidGeo = keep(new THREE.TorusGeometry(0.092, 0.013, 6, 16));
-  const irisGeo = keep(new THREE.SphereGeometry(0.06, 14, 10));
-  const pupilGeo = keep(new THREE.SphereGeometry(0.044, 12, 10));
-  const glintGeo = keep(new THREE.SphereGeometry(0.017, 7, 7));
-  const subGlintGeo = keep(new THREE.SphereGeometry(0.0085, 6, 6));
+  // Friendly plush button eyes (NO white googly ring!) + rosy cheek blush ovals!
+  const eyeGeo = keep(new THREE.SphereGeometry(0.082, 16, 12));
+  const lidGeo = keep(new THREE.TorusGeometry(0.084, 0.011, 6, 16, Math.PI));
+  const irisGeo = keep(new THREE.SphereGeometry(0.068, 14, 10));
+  const pupilGeo = keep(new THREE.SphereGeometry(0.052, 12, 10));
+  const glintGeo = keep(new THREE.SphereGeometry(0.022, 7, 7));
+  const subGlintGeo = keep(new THREE.SphereGeometry(0.011, 6, 6));
+  const blushGeo = keep(new THREE.SphereGeometry(0.065, 10, 8));
   for (const side of [-1, 1]) {
-    const eye = new THREE.Mesh(eyeGeo, eyeWhiteMat);
-    eye.position.set(side * 0.168, 0.058, 0.312);
+    const eye = new THREE.Mesh(eyeGeo, eyeBaseMat);
+    eye.position.set(side * 0.168, 0.052, 0.312);
     const lid = new THREE.Mesh(lidGeo, lidRimMat);
-    lid.position.set(side * 0.168, 0.06, 0.316);
-    lid.rotation.y = side * 0.25;
+    lid.position.set(side * 0.168, 0.06, 0.318);
+    lid.rotation.y = side * 0.22;
     const iris = new THREE.Mesh(irisGeo, irisMat);
-    iris.position.set(side * 0.172, 0.054, 0.366);
+    iris.position.set(side * 0.168, 0.04, 0.342);
     const pupil = new THREE.Mesh(pupilGeo, pupilMat);
-    pupil.position.set(side * 0.174, 0.052, 0.388);
+    pupil.position.set(side * 0.168, 0.048, 0.362);
     const glint = new THREE.Mesh(glintGeo, catchlightMat);
-    glint.position.set(side * 0.156, 0.08, 0.424);
+    glint.position.set(side * 0.15, 0.078, 0.398);
     const subGlint = new THREE.Mesh(subGlintGeo, catchlightMat);
-    subGlint.position.set(side * 0.19, 0.036, 0.422);
-    headGroup.add(eye, lid, iris, pupil, glint, subGlint);
+    subGlint.position.set(side * 0.188, 0.028, 0.394);
+    const blush = new THREE.Mesh(blushGeo, blushMat);
+    blush.position.set(side * 0.245, -0.055, 0.275);
+    blush.scale.set(1.25, 0.65, 0.45);
+    headGroup.add(eye, lid, iris, pupil, glint, subGlint, blush);
   }
 
   // Curved natural banded Highland horns (ivory -> charcoal tips)
@@ -830,31 +851,31 @@ export function buildHighlandCowRig(
       clearcoatRoughness: 0.18,
     }),
   );
-  const kelpCrownBand = new THREE.Mesh(keep(new THREE.TorusGeometry(0.24, 0.042, 8, 22)), kelpMat);
+  const kelpCrownBand = new THREE.Mesh(keep(new THREE.TorusGeometry(0.26, 0.042, 8, 22)), kelpMat);
   kelpCrownBand.rotation.x = Math.PI * 0.5;
-  kelpCrownBand.position.set(0, 1.32, 0.42);
+  kelpCrownBand.position.set(0, 1.24, 0.56);
   kelpCrownBand.castShadow = true;
   kelpGroup.add(kelpCrownBand);
 
-  const kelpFrondGeo = createCurvedKelpFrondGeometry(0.56, owned);
+  const kelpFrondGeo = createCurvedKelpFrondGeometry(0.54, owned);
   const kelpFronds: THREE.Mesh[] = [];
   const kelpTipPearlGeo = keep(new THREE.SphereGeometry(0.048, 10, 8));
   for (let i = 0; i < 6; i++) {
     const side = i < 3 ? -1 : 1;
     const tier = i % 3;
     const frond = new THREE.Mesh(kelpFrondGeo, kelpMat);
-    frond.position.set(side * (0.14 + tier * 0.09), 1.3, 0.4 + (tier === 1 ? 0.08 : -0.02));
-    frond.rotation.set(0.18 - tier * 0.08, side * 0.25, side * (-0.28 - tier * 0.24));
-    frond.scale.setScalar(0.82 + tier * 0.18);
+    frond.position.set(side * (0.16 + tier * 0.085), 1.22, 0.54 + (tier === 1 ? 0.06 : -0.04));
+    frond.rotation.set(0.18 - tier * 0.08, side * 0.25, side * (-0.3 - tier * 0.24));
+    frond.scale.setScalar(0.8 + tier * 0.16);
     frond.castShadow = true;
     const spore = new THREE.Mesh(kelpTipPearlGeo, kelpPearlMat);
-    spore.position.set(0.015, 0.56, 0.01);
+    spore.position.set(0.015, 0.54, 0.01);
     frond.add(spore);
     kelpGroup.add(frond);
     kelpFronds.push(frond);
   }
-  const pearl = new THREE.Mesh(keep(new THREE.SphereGeometry(0.062, 12, 10)), kelpPearlMat);
-  pearl.position.set(0, 1.4, 0.62);
+  const pearl = new THREE.Mesh(keep(new THREE.SphereGeometry(0.06, 12, 10)), kelpPearlMat);
+  pearl.position.set(0, 1.29, 0.78);
   kelpGroup.add(pearl);
   const kelpMistRing = new THREE.Mesh(
     keep(new THREE.TorusGeometry(0.95, 0.065, 8, 28)),
@@ -925,25 +946,27 @@ export function buildHighlandCowRig(
       metalness: 0.82,
     }),
   );
-  const braidArch = new THREE.Mesh(keep(new THREE.TorusGeometry(0.26, 0.034, 8, 20, Math.PI)), braidMat);
-  braidArch.position.set(0, 1.15, 0.52);
+  const braidTiara = new THREE.Group();
+  const braidArch = new THREE.Mesh(keep(new THREE.TorusGeometry(0.28, 0.036, 8, 20, Math.PI)), braidMat);
+  braidArch.position.set(0, 1.24, 0.56);
   braidArch.castShadow = true;
-  braidGroup.add(braidArch);
-  const plaitBeadGeo = keep(new THREE.SphereGeometry(0.042, 8, 7));
+  braidTiara.add(braidArch);
+  const plaitBeadGeo = keep(new THREE.SphereGeometry(0.044, 8, 7));
   for (let i = 0; i < 5; i++) {
     const t = (i + 0.5) / 5;
     const ang = t * Math.PI;
     const bead = new THREE.Mesh(plaitBeadGeo, braidMat);
-    bead.position.set(Math.cos(ang) * 0.26, 1.15 + Math.sin(ang) * 0.26, 0.53);
+    bead.position.set(Math.cos(ang) * 0.28, 1.24 + Math.sin(ang) * 0.28, 0.57);
     bead.scale.set(1.18, 0.88, 0.95);
-    braidGroup.add(bead);
+    braidTiara.add(bead);
   }
-  const bellGeo = keep(new THREE.ConeGeometry(0.044, 0.085, 10));
+  braidGroup.add(braidTiara);
+  const bellGeo = keep(new THREE.ConeGeometry(0.046, 0.088, 10));
   const clapperGeo = keep(new THREE.SphereGeometry(0.018, 7, 6));
   const braidBells: THREE.Mesh[] = [];
-  for (const bx of [-0.18, 0, 0.18]) {
+  for (const bx of [-0.22, 0, 0.22]) {
     const b = new THREE.Mesh(bellGeo, bellMat);
-    b.position.set(bx, 1.09 - Math.abs(bx) * 0.12, 0.6);
+    b.position.set(bx, 1.27 - Math.abs(bx) * 0.14, 0.68);
     b.castShadow = true;
     const clapper = new THREE.Mesh(clapperGeo, bellMat);
     clapper.position.set(0, -0.045, 0);
@@ -1100,6 +1123,7 @@ export function buildHighlandCowRig(
     kelpFronds,
     kelpMistRing,
     braidGroup,
+    braidTiara,
     tartanHalo,
     braidBells,
     cloudGroup,
@@ -1150,6 +1174,13 @@ export function attachOptionalCowGlb(
     coatTintRgb: rig.glbCoatTint,
     cloneMaterials: true,
   });
+  // Our sculpted plush GLB already has rounded wool tufts + sculpted 3D curtain bangs; hide flat overlapping hair cards
+  // so faces and silhouettes stay ultra-clean and adorable from every angle!
+  if (instance.fringeLeftNode && instance.fringeRightNode) {
+    rig.hairCoat.bangsLeft.visible = false;
+    rig.hairCoat.bangsRight.visible = false;
+    rig.hairCoat.group.visible = false;
+  }
   instance.root.name = "optional-hero-cow-glb";
   // `highland-cow.glb` faces local -X; rotating +PI/2 around Y aligns its snout and horns cleanly along +Z forward.
   instance.root.rotation.y = Math.PI * 0.5;
@@ -1212,9 +1243,9 @@ export function updateHighlandCowRig(
   }
 
   // Subtle sunlit warm sheen boost on the fringe & wool coat when freshly brushed
-  const glintBoost = rig.fringeBrushImpulse * 0.14;
-  rig.fringeMat.sheen = Math.min(1.0, 0.94 + glintBoost);
-  rig.woolMat.sheen = Math.min(1.0, 0.92 + glintBoost * 0.65);
+  const glintBoost = rig.fringeBrushImpulse * 0.12;
+  rig.fringeMat.sheen = Math.min(0.96, 0.84 + glintBoost);
+  rig.woolMat.sheen = Math.min(0.94, 0.82 + glintBoost * 0.65);
 
   // --- STEPPED STOP-MOTION PUPPET CADENCE (~12 Hz on twos, per-cow phase offset!) ---
   const motionScale = reducedMotion ? 0.35 : 1.0;
@@ -1334,8 +1365,10 @@ export function updateHighlandCowRig(
   }
 
   // Spinning miniature tartan halo shows on Braided Show-Bangs OR well-fluffed cows (>= 0.65)!
+  // The braided tiara headband & brass bells only show on actual `braidedBangs` mutated cows.
   const showHalo = hasBraid || state.groomed >= 0.65;
   rig.braidGroup.visible = showHalo;
+  rig.braidTiara.visible = hasBraid;
   if (showHalo) {
     rig.tartanHalo.rotation.z = renderTime * 1.35 * motionScale;
     rig.tartanHalo.position.y = 1.56 + Math.sin(renderTime * 2.8 + state.x) * 0.04 * motionScale;
@@ -1375,11 +1408,13 @@ export function updateHighlandCowRig(
 
   const part = rig.fringeSpringPos;
   const bristleRipple = rig.fringeBrushImpulse * Math.sin(renderTime * 26 + state.x) * 0.11 * motionScale;
+  const camDist = cameraPos.distanceTo(rig.root.position);
 
-  // Drive incoming rigged TRELLIS.2 + Blender 5.2.1 GLB animations (stepped at 12 Hz) + 60 fps `Cow_Fringe_Brushable`!
+  // Drive incoming rigged Blender 5.2.1 cute plush GLB animations (stepped at 12 Hz) + 60 fps expressions & bangs!
   if (rig.glbInstance) {
+    const isHappy = state.happyTimer > 0.08 || rig.fringeBrushImpulse > 0.22;
     const clip =
-      state.snortTimer > 0.05
+      state.snortTimer > 0.05 || isHappy
         ? "brush"
         : state.state === "chasing"
           ? "charge"
@@ -1390,17 +1425,74 @@ export function updateHighlandCowRig(
     rig.glbInstance.updateStepped(dt, STOP_MOTION.cowHz);
 
     if (rig.glbPivot) {
-      // Tactile 12 Hz stop-motion puppet sway, grazing nod, and charge lean for the photorealistic wool-felt GLB
-      const trotRoll = Math.sin(steppedBob) * 0.052 * motionScale;
+      // Charming stop-motion puppet sway, sleepy breathing, happy wiggle bounce & curious head tilt on approach!
+      const trotRoll = Math.sin(steppedBob) * 0.055 * motionScale;
       const snortTilt = steppedSnort > 0 ? -Math.sin((steppedSnort / 0.85) * Math.PI) * 0.11 : 0;
-      const chasePitch = state.state === "chasing" ? 0.14 : 0;
-      const idleBreath = Math.sin(puppetT * 1.6 + state.x) * 0.018 * motionScale;
-      rig.glbPivot.rotation.set(chasePitch + snortTilt + idleBreath, 0, trotRoll + quantizeAngle(state.headTilt * 0.35, 0.03));
+      const chasePitch = state.state === "chasing" ? 0.13 : 0;
+      const sleepySway = movedDist <= 0.008 ? Math.sin(puppetT * 1.35 + rig.puppetPhaseOffset * 9) * 0.026 * motionScale : 0;
+      const happyWiggle = isHappy ? Math.sin(puppetT * 10.5) * 0.068 * motionScale : 0;
+      const curiousTilt =
+        camDist < 5.5 && state.state !== "chasing"
+          ? Math.sin(rig.puppetPhaseOffset * 20 + state.x) * 0.065 * (1 - camDist / 5.5) * motionScale
+          : 0;
+      rig.glbPivot.rotation.set(
+        chasePitch + snortTilt + Math.sin(puppetT * 1.55 + state.x) * 0.016 * motionScale,
+        happyWiggle,
+        trotRoll + sleepySway + curiousTilt + quantizeAngle(state.headTilt * 0.35, 0.03),
+      );
     }
 
-    if (rig.glbInstance.fringeNode) {
-      // Silky 60 fps spring-damped parting + coastal sea-breeze micro-flutter on `Cow_Fringe_Brushable`
-      const breeze = Math.sin(renderTime * 2.8 + state.x) * (0.065 - Math.min(1, part) * 0.025) * motionScale;
+    // Idle blinks (~every 3.8–4.8s), happy `⌒ ⌒` squints when brushed, and rosy cheek blush bloom!
+    const blinkPeriod = 3.6 + (rig.puppetPhaseOffset % 1.4);
+    const blinkPhase = (renderTime + rig.puppetPhaseOffset * 13.7) % blinkPeriod;
+    const isBlinking = !isHappy && state.state !== "chasing" && blinkPhase < 0.17;
+    // Show soft wool eyelids during BOTH idle blinks AND happy squints so the espresso `^ ^` arcs shine cleanly!
+    const showClosedLid = isBlinking || isHappy;
+    if (rig.glbInstance.eyelidLeftNode) rig.glbInstance.eyelidLeftNode.visible = showClosedLid;
+    if (rig.glbInstance.eyelidRightNode) rig.glbInstance.eyelidRightNode.visible = showClosedLid;
+    if (rig.glbInstance.squintLeftNode) rig.glbInstance.squintLeftNode.visible = isHappy;
+    if (rig.glbInstance.squintRightNode) rig.glbInstance.squintRightNode.visible = isHappy;
+    const blushScale = isHappy ? 1.24 + Math.sin(renderTime * 8.0) * 0.08 : 0.85;
+    if (rig.glbInstance.blushLeftNode) {
+      rig.glbInstance.blushLeftNode.visible = isHappy || state.groomed >= 0.45;
+      rig.glbInstance.blushLeftNode.scale.setScalar(blushScale);
+    }
+    if (rig.glbInstance.blushRightNode) {
+      rig.glbInstance.blushRightNode.visible = isHappy || state.groomed >= 0.45;
+      rig.glbInstance.blushRightNode.scale.setScalar(blushScale);
+    }
+
+    // Note: Ear_L / Ear_R bones are already animated by the exported Blender NLA clips (idle flick, walk bob, brush joy).
+    // Avoid `+=` on bone rotations between stepped mixer frames to prevent drift accumulation.
+
+    // Silky 60 fps spring-damped parting curtain bangs!
+    const breeze = Math.sin(renderTime * 2.5 + state.x) * (0.048 - Math.min(1, part) * 0.018) * motionScale;
+    if (rig.glbInstance.fringeLeftNode && rig.glbInstance.fringeRightNode) {
+      const fl = rig.glbInstance.fringeLeftNode;
+      const fr = rig.glbInstance.fringeRightNode;
+      const lift = part * 0.042 + rig.fringeBrushImpulse * 0.018;
+      const spread = part * 0.055 + rig.fringeBrushImpulse * 0.018;
+      fl.position.set(
+        rig.glbInstance.fringeLeftBasePos.x,
+        rig.glbInstance.fringeLeftBasePos.y - spread,
+        rig.glbInstance.fringeLeftBasePos.z + lift,
+      );
+      fr.position.set(
+        rig.glbInstance.fringeRightBasePos.x,
+        rig.glbInstance.fringeRightBasePos.y + spread,
+        rig.glbInstance.fringeRightBasePos.z + lift,
+      );
+      fl.rotation.set(
+        rig.glbInstance.fringeLeftBaseRot.x - part * 0.18 - breeze - bristleRipple,
+        rig.glbInstance.fringeLeftBaseRot.y - part * 0.14,
+        rig.glbInstance.fringeLeftBaseRot.z + part * 0.12,
+      );
+      fr.rotation.set(
+        rig.glbInstance.fringeRightBaseRot.x + part * 0.18 + breeze + bristleRipple,
+        rig.glbInstance.fringeRightBaseRot.y + part * 0.14,
+        rig.glbInstance.fringeRightBaseRot.z - part * 0.12,
+      );
+    } else if (rig.glbInstance.fringeNode) {
       rig.glbInstance.fringeNode.rotation.set(
         rig.glbInstance.fringeBaseRot.x - part * 0.68 - rig.fringeBrushImpulse * 0.14,
         rig.glbInstance.fringeBaseRot.y + bristleRipple * 0.4,
@@ -1467,7 +1559,6 @@ export function updateHighlandCowRig(
   }
 
   // Update compact overhead billboard bars & live Fair Value tag (soft distance fade to avoid clutter!)
-  const camDist = cameraPos.distanceTo(rig.root.position);
   const tagAlpha = camDist > 26 ? 0 : camDist > 16 ? 1 - (camDist - 16) / 10 : 1;
   rig.barGroup.visible = tagAlpha > 0.04;
   rig.tagMat.opacity = tagAlpha;

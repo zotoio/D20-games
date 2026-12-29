@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { cloneSkinnedGlb, loadGlb, publicAssetUrl, type MaterialTintMap } from "@demos/render";
+import { cloneSkinnedGlb, loadGlb, publicAssetUrl, type MaterialTintMap, type SkinnedInstance } from "@demos/render";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { PAL } from "../palette.ts";
 import { heroAssets } from "./heroes.ts";
@@ -66,36 +66,52 @@ function buildCarriedRifle(w: Workshop, accent: THREE.Material): THREE.Group {
  * when preloaded, with automatic procedural fallback if offline/unloaded.
  */
 export function human(w: Workshop, id: string, suit: number, armor: number, accent: THREE.Material, look: Look = {}): Rig {
-  const commanderHero = heroAssets().commander;
-  const activeGlb = look.bare !== undefined && commanderHero ? commanderHero : humanGlbCache;
+  const heroes = heroAssets();
+  const npcKey = id.toLowerCase();
+  const npcPair: { lod0: GLTF | null; lod1: GLTF | null; isHero: boolean } | null =
+    npcKey === "okafor"
+      ? { lod0: heroes.npcOkafor ?? heroes.commander, lod1: heroes.npcOkaforLod1, isHero: true }
+      : npcKey === "rourke"
+        ? { lod0: heroes.npcRourke, lod1: heroes.npcRourkeLod1, isHero: true }
+        : npcKey === "moss"
+          ? { lod0: heroes.npcMoss, lod1: heroes.npcMossLod1, isHero: true }
+          : npcKey === "wick"
+            ? { lod0: heroes.npcWick, lod1: heroes.npcWickLod1, isHero: true }
+            : npcKey === "sable"
+              ? { lod0: heroes.npcSable, lod1: heroes.npcSableLod1, isHero: true }
+              : null;
+
+  const isBare = look.bare !== undefined;
+  const fallbackGlb = isBare
+    ? heroes.commander ?? humanGlbCache
+    : heroes.trooper ?? humanGlbCache;
+  const activeGlb = npcPair?.lod0 ?? fallbackGlb;
+  const activeLod1 = npcPair?.lod1 ?? (activeGlb === heroes.trooper ? heroes.trooperLod1 : null);
+
   if (activeGlb) {
-    const isCommander = activeGlb === commanderHero;
+    const isHero = Boolean(npcPair?.isHero) || activeGlb === heroes.commander;
+    const isTrooper = activeGlb === heroes.trooper;
     const root = new THREE.Group();
     w.contactShadow(root, 0.5, 0.46);
     const accentHex = (accent as THREE.MeshBasicMaterial).color?.getHex() ?? PAL.human;
-    const isBare = look.bare !== undefined;
-    const tints: MaterialTintMap = isCommander
+    const tints: MaterialTintMap = isHero
       ? {}
       : {
           suit_cloth: { color: suit },
           armor_plate: { color: armor },
           accent_glow: { color: accentHex, emissive: accentHex, emissiveIntensity: 2.2 },
         };
-    if (!isCommander) {
-      if (isBare) {
+    if (!isHero) {
+      if (isBare && !isTrooper) {
         tints.skin_face = { color: look.bare };
         tints.skin_lips = { color: new THREE.Color(look.bare).multiplyScalar(0.68).getHex() };
         tints.visor_goggles = { color: 0xd49c44, roughness: 0.08, metalness: 0.78 };
       } else {
-        // Armored combat helmet look for Chaos Bots and tactical troopers.
-        tints.skin_face = { color: 0x1b2026, roughness: 0.25, metalness: 0.55 };
-        tints.skin_lips = { color: 0x14181d, roughness: 0.3, metalness: 0.6 };
-        tints.hair_dark = { color: armor, roughness: 0.34, metalness: 0.25 };
+        // Armored ballistic helmet + reflective gold/amber visor (keep real suit/armor materials intact).
         tints.visor_goggles = { color: 0xdba958, roughness: 0.06, metalness: 0.92 };
       }
     }
-    const skinned = w.track(cloneSkinnedGlb(activeGlb, isCommander ? undefined : tints));
-    // Apply shadows & collect skin meshes for hit-flash feedback.
+    const skinned = w.track(cloneSkinnedGlb(activeGlb, isHero ? undefined : tints));
     const skin: THREE.Mesh[] = [];
     skinned.root.traverse((o) => {
       if (o instanceof THREE.Mesh) {
@@ -107,8 +123,20 @@ export function human(w: Workshop, id: string, suit: number, armor: number, acce
     });
     root.add(skinned.root);
 
-    // Mount carried multi-material pulse rifle directly onto the right-hand bone socket.
-    const handR = skinned.bones.get("Hand.R");
+    let skinnedLod1: SkinnedInstance | undefined;
+    if (activeLod1) {
+      skinnedLod1 = w.track(cloneSkinnedGlb(activeLod1, isHero ? undefined : tints));
+      skinnedLod1.root.visible = false;
+      skinnedLod1.root.traverse((o) => {
+        if (o instanceof THREE.Mesh) {
+          o.castShadow = true;
+          o.receiveShadow = true;
+          o.userData.baseMat = o.material;
+        }
+      });
+      root.add(skinnedLod1.root);
+    }
+
     const chest = skinned.bones.get("Chest");
     const head = skinned.bones.get("Head") ?? new THREE.Group();
     const hips = skinned.bones.get("Hips") ?? new THREE.Group();
@@ -128,20 +156,29 @@ export function human(w: Workshop, id: string, suit: number, armor: number, acce
     };
     if (look.armed) {
       const gun = buildCarriedRifle(w, accent);
-      if (handR) {
-        // Mount pulse rifle along the character's right forearm aimed slightly forward-down.
-        gun.position.set(-0.02, 0.14, 0.02);
-        gun.rotation.set(0.32, isCommander ? -0.18 : 0, 0);
-        handR.add(gun);
+      if (isHero) {
+        // Slung flat diagonally across her back (barrel strictly in the X-Y plane at z=+0.22, clear of neck/chest).
+        gun.position.set(0.04, 1.20, 0.22);
+        gun.rotation.order = "ZYX";
+        gun.rotation.set(Math.PI / 2, 0, -0.52);
+        root.add(gun);
       } else {
-        gun.position.set(0.14, 1.24, -0.32);
+        // Low-ready forward tactical carry for helmeted troopers / Chaos Bots.
+        gun.position.set(0.14, 1.24, -0.28);
+        gun.rotation.set(0.18, 0.22, 0.1);
         root.add(gun);
       }
       joints.gun = gun;
     }
-    skinned.play(look.armed ? "Aim" : "Idle", 0, 1);
-    skinned.update(Math.random() * 1.5);
-    return { root, joints, skin, eyes: [], skinned };
+    const initClip = look.armed ? "Aim" : "Idle";
+    const phase = Math.random() * 1.5;
+    skinned.play(initClip, 0, 1);
+    skinned.update(phase);
+    if (skinnedLod1) {
+      skinnedLod1.play(initClip, 0, 1);
+      skinnedLod1.update(phase);
+    }
+    return { root, joints, skin, eyes: [], skinned, skinnedLod1 };
   }
 
   const root = new THREE.Group();

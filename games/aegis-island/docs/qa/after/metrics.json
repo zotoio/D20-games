@@ -1,0 +1,170 @@
+{
+  "stage": "after",
+  "timestamp": "2026-12-29T07:14:01.847Z",
+  "gpu": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
+  "viewport": {
+    "width": 1920,
+    "height": 1080
+  },
+  "shots": {
+    "01-street-level": {
+      "calls": 6901,
+      "triangles": 57391816,
+      "geometries": 601,
+      "textures": 211,
+      "biome": "coast"
+    },
+    "02-market-square": {
+      "calls": 10338,
+      "triangles": 86686260,
+      "geometries": 617,
+      "textures": 211,
+      "biome": "coast"
+    },
+    "03-shop-window": {
+      "calls": 13311,
+      "triangles": 116109308,
+      "geometries": 634,
+      "textures": 211,
+      "biome": "coast"
+    },
+    "04-fires-dusk": {
+      "calls": 16695,
+      "triangles": 145170990,
+      "geometries": 634,
+      "textures": 211,
+      "biome": "coast"
+    },
+    "05-fires-night": {
+      "calls": 20078,
+      "triangles": 174393200,
+      "geometries": 634,
+      "textures": 211,
+      "biome": "coast"
+    },
+    "06-crowd-life": {
+      "calls": 23333,
+      "triangles": 203641498,
+      "geometries": 634,
+      "textures": 211,
+      "biome": "coast"
+    },
+    "07-rooftop": {
+      "calls": 27086,
+      "triangles": 232871492,
+      "geometries": 635,
+      "textures": 211,
+      "biome": "coast"
+    },
+    "08-approach": {
+      "calls": 30786,
+      "triangles": 261849718,
+      "geometries": 647,
+      "textures": 211,
+      "biome": "coast"
+    },
+    "09-alley-life": {
+      "calls": 32815,
+      "triangles": 290656538,
+      "geometries": 684,
+      "textures": 214,
+      "biome": "coast"
+    }
+  },
+  "perf": {
+    "ultra": {
+      "frames": 60,
+      "msPerFrame": 14.6,
+      "fps": 68.5,
+      "calls": 3695,
+      "triangles": 29339758,
+      "geometries": 741,
+      "textures": 214,
+      "cityStats": {
+        "buildings": 58,
+        "shops": 14,
+        "stalls": 12,
+        "wires": 24,
+        "flags": 12,
+        "gulls": 23,
+        "crowd": 48,
+        "riggedCrowd": 16,
+        "fires": 17,
+        "fireLights": 8,
+        "fireShadowLights": 1
+      }
+    },
+    "high": {
+      "frames": 60,
+      "msPerFrame": 13.18,
+      "fps": 75.9,
+      "calls": 3699,
+      "triangles": 29339734,
+      "geometries": 741,
+      "textures": 214,
+      "cityStats": {
+        "buildings": 58,
+        "shops": 14,
+        "stalls": 12,
+        "wires": 24,
+        "flags": 12,
+        "gulls": 23,
+        "crowd": 48,
+        "riggedCrowd": 16,
+        "fires": 17,
+        "fireLights": 8,
+        "fireShadowLights": 1
+      }
+    },
+    "medium": {
+      "frames": 60,
+      "msPerFrame": 13.72,
+      "fps": 72.9,
+      "calls": 3694,
+      "triangles": 29339746,
+      "geometries": 741,
+      "textures": 214,
+      "cityStats": {
+        "buildings": 58,
+        "shops": 14,
+        "stalls": 12,
+        "wires": 24,
+        "flags": 12,
+        "gulls": 23,
+        "crowd": 48,
+        "riggedCrowd": 16,
+        "fires": 17,
+        "fireLights": 8,
+        "fireShadowLights": 1
+      }
+    },
+    "low": {
+      "frames": 60,
+      "msPerFrame": 13.07,
+      "fps": 76.5,
+      "calls": 3696,
+      "triangles": 29339700,
+      "geometries": 741,
+      "textures": 214,
+      "cityStats": {
+        "buildings": 58,
+        "shops": 14,
+        "stalls": 12,
+        "wires": 24,
+        "flags": 12,
+        "gulls": 23,
+        "crowd": 48,
+        "riggedCrowd": 16,
+        "fires": 17,
+        "fireLights": 8,
+        "fireShadowLights": 1
+      }
+    }
+  },
+  "mobile": {
+    "calls": 3594,
+    "triangles": 19786701,
+    "screen": null
+  },
+  "errors": []
+}

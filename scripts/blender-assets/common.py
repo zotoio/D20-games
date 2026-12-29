@@ -522,36 +522,91 @@ def assign_rigid_or_blended_weights(arm_obj, parts_with_bone):
     return merged
 
 
+def _set_world_delta(pb, rx=0.0, ry=0.0, rz=0.0, pre_ry=0.0):
+    """Apply a desired rotation around character-space axes (+X pitch forward, +Y roll, +Z yaw)
+    regardless of the bone's rest roll. When `pre_ry != 0`, first rotates the rest arm around +Y
+    (lowering A-pose/T-pose arms to vertical hang), THEN applies (rx, ry, rz) in character space."""
+    pb.rotation_mode = "QUATERNION"
+    q_pose = Euler((rx, ry, rz), "XYZ").to_quaternion()
+    q_drop = Euler((0.0, pre_ry, 0.0), "XYZ").to_quaternion() if abs(pre_ry) > 1e-5 else None
+    q_world = (q_pose @ q_drop) if q_drop is not None else q_pose
+    rest_mat = pb.bone.matrix_local.to_3x3()
+    r_local = rest_mat.inverted() @ q_world.to_matrix() @ rest_mat
+    pb.rotation_quaternion = r_local.to_quaternion()
+
+
 def _set_pose_rot(pb, rx=0.0, ry=0.0, rz=0.0):
-    pb.rotation_mode = "XYZ"
-    pb.rotation_euler = Euler((rx, ry, rz), "XYZ")
+    _set_world_delta(pb, rx, ry, rz)
 
 
-def add_humanoid_animations(arm_obj, fps=24):
-    """Creates smooth looping biomechanical Actions (Idle, Walk, Run, Aim, Float, Work, Seat) as NLA strips."""
+def _ground_clip_on_mesh(arm_obj, mesh_obj, act, frames, mode="min"):
+    """Evaluate deformed mesh vertices across all frames of `act` and shift Hips world-Z
+    so standing clips never sink below z=0.000. `mode='min'` shifts by the lowest point across
+    all frames; `mode='per_frame'` locks the planted foot to z=0.000 on each frame."""
+    if mesh_obj is None:
+        return
+    arm_obj.animation_data.action = act
+    deps = bpy.context.evaluated_depsgraph_get()
+    hips = arm_obj.pose.bones.get("Hips")
+    if hips is None:
+        return
+    hips_rest_inv = hips.bone.matrix_local.to_3x3().inverted()
+
+    z_mins = []
+    for fi in range(frames + 1):
+        bpy.context.scene.frame_set(fi)
+        deps.update()
+        eval_obj = mesh_obj.evaluated_get(deps)
+        eval_mesh = eval_obj.to_mesh()
+        if len(eval_mesh.vertices) > 0:
+            mat_w = eval_obj.matrix_world
+            min_z = min((mat_w @ v.co).z for v in eval_mesh.vertices)
+        else:
+            min_z = 0.0
+        eval_obj.to_mesh_clear()
+        z_mins.append(min_z)
+
+    global_min = min(z_mins) if z_mins else 0.0
+    for fi in range(frames + 1):
+        bpy.context.scene.frame_set(fi)
+        shift_z = -z_mins[fi] if mode == "per_frame" else -global_min
+        if abs(shift_z) > 1e-5:
+            local_shift = hips_rest_inv @ Vector((0.0, 0.0, shift_z))
+            hips.location = hips.location + local_shift
+            hips.keyframe_insert(data_path="location", frame=fi)
+
+
+def add_humanoid_animations(arm_obj, fps=24, mesh_obj=None, arm_drop_l=0.0, arm_drop_r=0.0):
+    """Creates smooth looping biomechanical Actions (Idle, Walk, Run, Aim, Talk, Float, Work, Seat) as NLA strips."""
     bpy.context.scene.render.fps = fps
     bpy.context.view_layer.objects.active = arm_obj
     bpy.ops.object.mode_set(mode="POSE")
 
-    def build_action(act_name, frames, pose_fn):
+    def _arm_rot(pb, side, rx, ry, rz):
+        # +Y right-hand rule: R arm down = +drop, L arm down = -drop
+        _set_world_delta(pb, rx, ry, rz, pre_ry=(-arm_drop_l if side == "L" else arm_drop_r))
+
+    def build_action(act_name, frames, pose_fn, ground=None):
         act = bpy.data.actions.new(name=act_name)
         arm_obj.animation_data_create()
         arm_obj.animation_data.action = act
-        for pb in arm_obj.pose.bones:
-            pb.rotation_mode = "XYZ"
-            pb.location = (0.0, 0.0, 0.0)
-            pb.rotation_euler = (0.0, 0.0, 0.0)
+        hips = arm_obj.pose.bones.get("Hips")
+        hips_rest_inv = hips.bone.matrix_local.to_3x3().inverted() if hips else Matrix.Identity(3)
 
         for fi in range(frames + 1):
             t = (fi / frames) * math.tau
             for pb in arm_obj.pose.bones:
+                pb.rotation_mode = "QUATERNION"
                 pb.location = (0.0, 0.0, 0.0)
-                pb.rotation_euler = (0.0, 0.0, 0.0)
-            pose_fn(arm_obj.pose.bones, t)
+                pb.rotation_quaternion = (1.0, 0.0, 0.0, 0.0)
+            pose_fn(arm_obj.pose.bones, t, hips_rest_inv)
             for pb in arm_obj.pose.bones:
-                pb.keyframe_insert(data_path="rotation_euler", frame=fi)
+                pb.keyframe_insert(data_path="rotation_quaternion", frame=fi)
                 if pb.name == "Hips":
                     pb.keyframe_insert(data_path="location", frame=fi)
+
+        if ground and mesh_obj is not None:
+            _ground_clip_on_mesh(arm_obj, mesh_obj, act, frames, mode=ground)
 
         track = arm_obj.animation_data.nla_tracks.new()
         track.name = act_name
@@ -559,154 +614,191 @@ def add_humanoid_animations(arm_obj, fps=24):
         strip.name = act_name
         arm_obj.animation_data.action = None
 
-    # 1. Idle: organic breathing, subtle weight sway, natural arm hang & head glance.
-    def pose_idle(b, t):
+    def set_hips_world(b, hri, dx, dy, dz):
+        b["Hips"].location = hri @ Vector((dx, dy, dz))
+
+    # 1. Idle: organic breathing, subtle weight shift, relaxed arms slightly away from hips.
+    def pose_idle(b, t, hri):
         breath = math.sin(t)
         sway = math.sin(t * 0.5)
-        b["Hips"].location = (sway * 0.012, 0.0, breath * 0.006)
-        _set_pose_rot(b["Hips"], 0.0, sway * 0.02, 0.0)
-        _set_pose_rot(b["Spine"], breath * 0.022, -sway * 0.02, 0.0)
-        _set_pose_rot(b["Chest"], breath * 0.028, 0.0, math.sin(t) * 0.02)
-        _set_pose_rot(b["Head"], -breath * 0.02 + math.sin(t * 0.5) * 0.04, 0.0, math.cos(t * 0.5) * 0.09)
-        _set_pose_rot(b["UpperArm.L"], 0.05 + breath * 0.02, -0.06, 0.04)
-        _set_pose_rot(b["UpperArm.R"], 0.05 + breath * 0.02, 0.06, -0.04)
-        _set_pose_rot(b["ForeArm.L"], -0.18, 0.0, 0.0)
-        _set_pose_rot(b["ForeArm.R"], -0.18, 0.0, 0.0)
+        set_hips_world(b, hri, sway * 0.008, 0.0, breath * 0.004)
+        _set_world_delta(b["Hips"], 0.0, sway * 0.015, 0.0)
+        _set_world_delta(b["Spine"], breath * 0.018, -sway * 0.015, 0.0)
+        _set_world_delta(b["Chest"], breath * 0.024, 0.0, math.sin(t) * 0.015)
+        _set_world_delta(b["Neck"], -breath * 0.01, 0.0, math.cos(t * 0.5) * 0.03)
+        _set_world_delta(b["Head"], -breath * 0.015 + math.sin(t * 0.5) * 0.025, 0.0, math.cos(t * 0.5) * 0.06)
+        # Right-hand rule around +Y: v=(0,0,-1) rotates to x'=-sin(ry), so R arm outward = -ry, L arm outward = +ry
+        # Keep natural ~11deg clearance so hands never clip wide parkas, holsters, or thigh pouches.
+        _arm_rot(b["UpperArm.L"], "L", 0.06 + breath * 0.015, 0.20, 0.0)
+        _arm_rot(b["UpperArm.R"], "R", 0.06 + breath * 0.015, -0.20, 0.0)
+        _set_world_delta(b["ForeArm.L"], 0.18, 0.0, 0.0)
+        _set_world_delta(b["ForeArm.R"], 0.18, 0.0, 0.0)
+        _set_world_delta(b["Thigh.L"], 0.02, 0.02, 0.0)
+        _set_world_delta(b["Thigh.R"], -0.02, -0.02, 0.0)
 
     # 2. Walk: full 24-frame (1.0s) biomechanical stride with hip drop, counter-rotation & knee drive.
-    def pose_walk(b, t):
+    def pose_walk(b, t, hri):
         s = math.sin(t)
         c = math.cos(t)
-        bounce = abs(math.sin(t)) * 0.036 - 0.018
-        b["Hips"].location = (c * 0.022, 0.0, bounce)
-        _set_pose_rot(b["Hips"], 0.03, c * 0.055, s * 0.095)
-        _set_pose_rot(b["Spine"], 0.04, -c * 0.045, -s * 0.08)
-        _set_pose_rot(b["Chest"], 0.03, -c * 0.035, -s * 0.11)
-        _set_pose_rot(b["Head"], -0.04, 0.0, s * 0.06)
+        bounce = abs(math.sin(t)) * 0.032 - 0.012
+        set_hips_world(b, hri, c * 0.018, 0.0, bounce)
+        _set_world_delta(b["Hips"], 0.03, c * 0.04, s * 0.08)
+        _set_world_delta(b["Spine"], 0.035, -c * 0.035, -s * 0.07)
+        _set_world_delta(b["Chest"], 0.025, -c * 0.025, -s * 0.09)
+        _set_world_delta(b["Head"], -0.035, 0.0, s * 0.045)
 
         for side, ph in [("L", 0.0), ("R", math.pi)]:
             a = t + ph
-            swing = math.sin(a) * 0.52
-            knee = max(0.0, math.cos(a)) ** 1.3 * 0.88 + 0.08
-            ankle = -swing * 0.35 + max(0.0, -math.cos(a)) * 0.25
-            _set_pose_rot(b[f"Thigh.{side}"], swing, 0.0, 0.0)
-            _set_pose_rot(b[f"Shin.{side}"], -knee, 0.0, 0.0)
-            _set_pose_rot(b[f"Foot.{side}"], ankle, 0.0, 0.0)
+            swing = math.sin(a) * 0.44
+            knee = max(0.0, math.cos(a)) ** 1.3 * 0.72 + 0.06
+            ankle = -swing * 0.28 + max(0.0, -math.cos(a)) * 0.18
+            _set_world_delta(b[f"Thigh.{side}"], swing, 0.0, 0.0)
+            _set_world_delta(b[f"Shin.{side}"], -knee, 0.0, 0.0)
+            _set_world_delta(b[f"Foot.{side}"], ankle, 0.0, 0.0)
 
-            arm_sw = -math.sin(a) * 0.44
-            elbow = 0.22 + max(0.0, -math.sin(a)) * 0.32
-            sgn = -1.0 if side == "L" else 1.0
-            _set_pose_rot(b[f"UpperArm.{side}"], arm_sw, sgn * 0.07, 0.0)
-            _set_pose_rot(b[f"ForeArm.{side}"], elbow, 0.0, 0.0)
+            arm_sw = -math.sin(a) * 0.36
+            elbow = 0.24 + max(0.0, -math.sin(a)) * 0.28
+            sgn = 1.0 if side == "L" else -1.0
+            _arm_rot(b[f"UpperArm.{side}"], side, arm_sw, sgn * 0.08, 0.0)
+            _set_world_delta(b[f"ForeArm.{side}"], elbow, 0.0, 0.0)
 
     # 3. Run: athletic forward-leaning 16-frame (0.67s) sprint cycle.
-    def pose_run(b, t):
+    def pose_run(b, t, hri):
         s = math.sin(t)
         c = math.cos(t)
-        bounce = abs(math.sin(t)) * 0.075 - 0.035
-        b["Hips"].location = (c * 0.028, 0.0, bounce)
-        _set_pose_rot(b["Hips"], 0.11, c * 0.08, s * 0.14)
-        _set_pose_rot(b["Spine"], 0.12, -c * 0.06, -s * 0.12)
-        _set_pose_rot(b["Chest"], 0.09, -c * 0.05, -s * 0.16)
-        _set_pose_rot(b["Head"], -0.18, 0.0, s * 0.08)
+        bounce = abs(math.sin(t)) * 0.065 - 0.02
+        set_hips_world(b, hri, c * 0.022, 0.0, bounce)
+        _set_world_delta(b["Hips"], 0.10, c * 0.055, s * 0.12)
+        _set_world_delta(b["Spine"], 0.10, -c * 0.05, -s * 0.10)
+        _set_world_delta(b["Chest"], 0.08, -c * 0.04, -s * 0.14)
+        _set_world_delta(b["Head"], -0.16, 0.0, s * 0.06)
 
         for side, ph in [("L", 0.0), ("R", math.pi)]:
             a = t + ph
-            swing = math.sin(a) * 0.86 + 0.12
-            knee = max(0.0, math.cos(a)) ** 1.15 * 1.48 + 0.16
-            ankle = -swing * 0.3
-            _set_pose_rot(b[f"Thigh.{side}"], swing, 0.0, 0.0)
-            _set_pose_rot(b[f"Shin.{side}"], -knee, 0.0, 0.0)
-            _set_pose_rot(b[f"Foot.{side}"], ankle, 0.0, 0.0)
+            swing = math.sin(a) * 0.72 + 0.08
+            knee = max(0.0, math.cos(a)) ** 1.2 * 1.15 + 0.14
+            ankle = -swing * 0.26
+            _set_world_delta(b[f"Thigh.{side}"], swing, 0.0, 0.0)
+            _set_world_delta(b[f"Shin.{side}"], -knee, 0.0, 0.0)
+            _set_world_delta(b[f"Foot.{side}"], ankle, 0.0, 0.0)
 
-            arm_sw = -math.sin(a) * 0.85
-            sgn = -1.0 if side == "L" else 1.0
-            _set_pose_rot(b[f"UpperArm.{side}"], arm_sw, sgn * 0.11, 0.0)
-            _set_pose_rot(b[f"ForeArm.{side}"], 1.15 + max(0.0, -math.sin(a)) * 0.25, 0.0, 0.0)
+            arm_sw = -math.sin(a) * 0.70
+            sgn = 1.0 if side == "L" else -1.0
+            _arm_rot(b[f"UpperArm.{side}"], side, arm_sw, sgn * 0.10, 0.0)
+            _set_world_delta(b[f"ForeArm.{side}"], 1.05 + max(0.0, -math.sin(a)) * 0.20, 0.0, 0.0)
 
-    # 4. Aim: tactical ready rifle stance (both hands forward cradling weapon) with subtle breathing.
-    def pose_aim(b, t):
+    # 4. Aim: disciplined rifle-ready stance — arms cleanly FORWARD (+X pitch), NEVER splayed sideways!
+    def pose_aim(b, t, hri):
         breath = math.sin(t)
-        b["Hips"].location = (0.0, 0.0, -0.02 + breath * 0.005)
-        _set_pose_rot(b["Hips"], 0.04, 0.0, -0.18)
-        _set_pose_rot(b["Spine"], 0.05 + breath * 0.015, 0.0, 0.14)
-        _set_pose_rot(b["Chest"], 0.04 + breath * 0.015, 0.0, 0.16)
-        _set_pose_rot(b["Head"], -0.04, 0.0, -0.12)
-        _set_pose_rot(b["Thigh.L"], 0.16, 0.0, 0.06)
-        _set_pose_rot(b["Shin.L"], -0.22, 0.0, 0.0)
-        _set_pose_rot(b["Thigh.R"], -0.12, 0.0, -0.06)
-        _set_pose_rot(b["Shin.R"], -0.14, 0.0, 0.0)
-        _set_pose_rot(b["UpperArm.R"], 0.72 + breath * 0.015, 0.14, 0.0)
-        _set_pose_rot(b["ForeArm.R"], 0.96, 0.0, -0.32)
-        _set_pose_rot(b["UpperArm.L"], 1.10 + breath * 0.015, -0.32, 0.0)
-        _set_pose_rot(b["ForeArm.L"], 0.48, 0.0, 0.42)
+        set_hips_world(b, hri, 0.0, 0.0, breath * 0.004)
+        _set_world_delta(b["Hips"], 0.03, 0.0, -0.16)
+        _set_world_delta(b["Spine"], 0.05 + breath * 0.012, 0.0, 0.12)
+        _set_world_delta(b["Chest"], 0.04 + breath * 0.012, 0.0, 0.12)
+        _set_world_delta(b["Neck"], -0.02, 0.0, -0.04)
+        _set_world_delta(b["Head"], -0.04, 0.0, -0.08)
+        _set_world_delta(b["Thigh.L"], 0.16, -0.04, 0.04)
+        _set_world_delta(b["Shin.L"], -0.22, 0.0, 0.0)
+        _set_world_delta(b["Foot.L"], 0.06, 0.0, 0.0)
+        _set_world_delta(b["Thigh.R"], -0.14, 0.04, -0.04)
+        _set_world_delta(b["Shin.R"], -0.10, 0.0, 0.0)
+        _set_world_delta(b["Foot.R"], 0.20, 0.0, 0.0)
+        # Right arm: slightly forward & tucked in at chest, forearm raised holding pistol grip
+        _arm_rot(b["UpperArm.R"], "R", 0.52 + breath * 0.012, 0.06, 0.0)
+        _set_world_delta(b["ForeArm.R"], 0.88, 0.08, 0.0)
+        # Left arm: reached forward & angled across torso (-ry moves arm toward +X centerline)
+        _arm_rot(b["UpperArm.L"], "L", 0.78 + breath * 0.012, -0.16, 0.0)
+        _set_world_delta(b["ForeArm.L"], 0.62, -0.22, 0.0)
 
-    # 5. Float: zero-G / jetpack EVA hover.
-    def pose_float(b, t):
+    # 5. Talk: expressive conversational NPC loop (gentle head nods, relaxed open hand gestures).
+    def pose_talk(b, t, hri):
+        s = math.sin(t)
+        s2 = math.sin(t * 2.0)
+        c = math.cos(t)
+        set_hips_world(b, hri, c * 0.014, 0.0, s * 0.005)
+        _set_world_delta(b["Hips"], 0.0, c * 0.02, s * 0.03)
+        _set_world_delta(b["Spine"], 0.02 + s * 0.02, -c * 0.015, 0.0)
+        _set_world_delta(b["Chest"], 0.03 + s * 0.025, 0.0, c * 0.04)
+        _set_world_delta(b["Neck"], -0.02 + s2 * 0.03, 0.0, s * 0.05)
+        _set_world_delta(b["Head"], -0.03 + s2 * 0.055, c * 0.03, s * 0.09)
+        _arm_rot(b["UpperArm.R"], "R", 0.34 + s * 0.14, -0.20, 0.0)
+        _set_world_delta(b["ForeArm.R"], 0.72 + s2 * 0.18, 0.12, 0.0)
+        _arm_rot(b["UpperArm.L"], "L", 0.22 - s * 0.10, 0.20, 0.0)
+        _set_world_delta(b["ForeArm.L"], 0.52 - c * 0.14, -0.10, 0.0)
+        _set_world_delta(b["Thigh.L"], 0.03, 0.02, 0.0)
+        _set_world_delta(b["Thigh.R"], -0.02, -0.02, 0.0)
+
+    # 6. Float: zero-G / jetpack EVA hover.
+    def pose_float(b, t, hri):
         s = math.sin(t)
         c = math.cos(t)
-        b["Hips"].location = (0.0, 0.0, s * 0.04)
-        _set_pose_rot(b["Hips"], 0.12 + s * 0.05, c * 0.04, 0.0)
-        _set_pose_rot(b["Spine"], -0.06 + c * 0.03, 0.0, 0.0)
-        _set_pose_rot(b["Thigh.L"], 0.34 + s * 0.12, 0.0, 0.05)
-        _set_pose_rot(b["Shin.L"], -0.68 - c * 0.1, 0.0, 0.0)
-        _set_pose_rot(b["Thigh.R"], 0.34 - s * 0.12, 0.0, -0.05)
-        _set_pose_rot(b["Shin.R"], -0.68 + c * 0.1, 0.0, 0.0)
-        _set_pose_rot(b["UpperArm.L"], 0.42 + c * 0.1, -0.32, 0.0)
-        _set_pose_rot(b["ForeArm.L"], 0.55, 0.0, 0.0)
-        _set_pose_rot(b["UpperArm.R"], 0.42 - c * 0.1, 0.32, 0.0)
-        _set_pose_rot(b["ForeArm.R"], 0.55, 0.0, 0.0)
+        set_hips_world(b, hri, 0.0, 0.0, s * 0.04)
+        _set_world_delta(b["Hips"], 0.12 + s * 0.05, c * 0.04, 0.0)
+        _set_world_delta(b["Spine"], -0.06 + c * 0.03, 0.0, 0.0)
+        _set_world_delta(b["Thigh.L"], 0.34 + s * 0.12, 0.04, 0.0)
+        _set_world_delta(b["Shin.L"], -0.68 - c * 0.1, 0.0, 0.0)
+        _set_world_delta(b["Thigh.R"], 0.34 - s * 0.12, -0.04, 0.0)
+        _set_world_delta(b["Shin.R"], -0.68 + c * 0.1, 0.0, 0.0)
+        _arm_rot(b["UpperArm.L"], "L", 0.42 + c * 0.1, 0.22, 0.0)
+        _set_world_delta(b["ForeArm.L"], 0.55, 0.0, 0.0)
+        _arm_rot(b["UpperArm.R"], "R", 0.42 - c * 0.1, -0.22, 0.0)
+        _set_world_delta(b["ForeArm.R"], 0.55, 0.0, 0.0)
 
-    # 6. Work: station deck marshalling / console inspection gesture.
-    def pose_work(b, t):
+    # 7. Work: console inspection / deck marshalling gesture.
+    def pose_work(b, t, hri):
         s = math.sin(t)
-        b["Hips"].location = (math.sin(t * 0.5) * 0.015, 0.0, 0.0)
-        _set_pose_rot(b["Chest"], 0.05, 0.0, math.sin(t * 0.5) * 0.06)
-        _set_pose_rot(b["Head"], -0.06 + s * 0.05, 0.0, math.cos(t * 0.5) * 0.14)
-        _set_pose_rot(b["UpperArm.L"], 0.65 + s * 0.25, -0.22, 0.0)
-        _set_pose_rot(b["ForeArm.L"], 0.85 - s * 0.18, 0.0, 0.18)
-        _set_pose_rot(b["UpperArm.R"], 0.72 - s * 0.22, 0.22, 0.0)
-        _set_pose_rot(b["ForeArm.R"], 0.78 + s * 0.16, 0.0, -0.18)
+        set_hips_world(b, hri, math.sin(t * 0.5) * 0.012, 0.0, 0.0)
+        _set_world_delta(b["Chest"], 0.06, 0.0, math.sin(t * 0.5) * 0.05)
+        _set_world_delta(b["Head"], -0.08 + s * 0.04, 0.0, math.cos(t * 0.5) * 0.12)
+        _arm_rot(b["UpperArm.L"], "L", 0.65 + s * 0.18, -0.10, 0.0)
+        _set_world_delta(b["ForeArm.L"], 0.78 - s * 0.14, -0.16, 0.0)
+        _arm_rot(b["UpperArm.R"], "R", 0.68 - s * 0.16, 0.10, 0.0)
+        _set_world_delta(b["ForeArm.R"], 0.74 + s * 0.14, 0.16, 0.0)
 
-    # 7. Seat: helm / rover seated pilot posture.
-    def pose_seat(b, t):
+    # 8. Seat: helm / rover seated pilot posture.
+    def pose_seat(b, t, hri):
         breath = math.sin(t)
-        b["Hips"].location = (0.0, 0.0, -0.40)
-        _set_pose_rot(b["Spine"], -0.08 + breath * 0.015, 0.0, 0.0)
-        _set_pose_rot(b["Thigh.L"], 1.48, 0.0, 0.10)
-        _set_pose_rot(b["Shin.L"], -1.36, 0.0, 0.0)
-        _set_pose_rot(b["Thigh.R"], 1.48, 0.0, -0.10)
-        _set_pose_rot(b["Shin.R"], -1.36, 0.0, 0.0)
-        _set_pose_rot(b["UpperArm.L"], 0.64, -0.12, 0.0)
-        _set_pose_rot(b["ForeArm.L"], 0.76, 0.0, 0.18)
-        _set_pose_rot(b["UpperArm.R"], 0.64, 0.12, 0.0)
-        _set_pose_rot(b["ForeArm.R"], 0.76, 0.0, -0.18)
+        set_hips_world(b, hri, 0.0, 0.0, -0.40)
+        _set_world_delta(b["Spine"], -0.08 + breath * 0.015, 0.0, 0.0)
+        _set_world_delta(b["Thigh.L"], 1.48, 0.06, 0.0)
+        _set_world_delta(b["Shin.L"], -1.36, 0.0, 0.0)
+        _set_world_delta(b["Thigh.R"], 1.48, -0.06, 0.0)
+        _set_world_delta(b["Shin.R"], -1.36, 0.0, 0.0)
+        _arm_rot(b["UpperArm.L"], "L", 0.64, 0.06, 0.0)
+        _set_world_delta(b["ForeArm.L"], 0.76, -0.14, 0.0)
+        _arm_rot(b["UpperArm.R"], "R", 0.64, -0.06, 0.0)
+        _set_world_delta(b["ForeArm.R"], 0.76, 0.14, 0.0)
 
-    build_action("Idle", 48, pose_idle)
-    build_action("Walk", 24, pose_walk)
-    build_action("Run", 16, pose_run)
-    build_action("Aim", 36, pose_aim)
-    build_action("Float", 48, pose_float)
-    build_action("Work", 48, pose_work)
-    build_action("Seat", 36, pose_seat)
+    build_action("Idle", 48, pose_idle, ground="per_frame")
+    build_action("Walk", 24, pose_walk, ground="per_frame")
+    build_action("Run", 16, pose_run, ground="min")
+    build_action("Aim", 36, pose_aim, ground="per_frame")
+    build_action("Talk", 48, pose_talk, ground="per_frame")
+    build_action("Float", 48, pose_float, ground=None)
+    build_action("Work", 48, pose_work, ground="per_frame")
+    build_action("Seat", 36, pose_seat, ground=None)
 
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
-def export_glb(filepath, with_animations=True):
+def export_glb(filepath, with_animations=True, use_selection=False, draco=False):
     os.makedirs(os.path.dirname(filepath), exist_ok=True)
-    bpy.ops.export_scene.gltf(
+    kwargs = dict(
         filepath=filepath,
         export_format="GLB",
+        use_selection=use_selection,
         export_yup=True,
         export_texcoords=True,
         export_normals=True,
         export_materials="EXPORT",
         export_image_format="JPEG",
-        export_jpeg_quality=84,
+        export_jpeg_quality=88,
         export_animations=with_animations,
         export_nla_strips=with_animations,
         export_force_sampling=with_animations,
     )
+    if draco:
+        kwargs["export_draco_mesh_compression_enable"] = True
+        kwargs["export_draco_mesh_compression_level"] = 6
+    bpy.ops.export_scene.gltf(**kwargs)
     sz = os.path.getsize(filepath) / 1024.0
     print(f"[blender] Exported {filepath} ({sz:.1f} KB)")

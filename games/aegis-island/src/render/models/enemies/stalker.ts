@@ -94,15 +94,15 @@ export function stalker(w: Workshop): Rig {
     }
   });
   const skullFrame = w.mesh("stalker-head-f", w.carbon, (k) => {
-    k.box(0.385, 0.058, 0.205, C, [0, 0.02, 0.02], undefined, 0.015);
+    k.box(0.365, 0.058, 0.205, C, [0, 0.02, 0.02], undefined, 0.015);
     for (const s of [-1, 1]) {
-      k.box(0.046, 0.17, 0.36, D, [s * 0.125, -0.12, -0.17], [0.42, s * -0.12, 0], 0.012);
+      k.box(0.044, 0.155, 0.32, D, [s * 0.105, -0.095, -0.15], [0.36, s * -0.16, 0], 0.012);
     }
   });
   const skullChrome = w.mesh("stalker-head-c", w.chrome, (k) => {
     for (const s of [-1, 1]) {
-      k.box(0.032, 0.095, 0.19, S, [s * 0.14, -0.19, -0.34], [0.7, s * -0.22, 0], 0.008)
-        .cyl(0.024, 0.024, 0.06, S, [s * 0.165, 0.03, -0.08], [0, 0, Math.PI / 2], 12);
+      k.box(0.030, 0.085, 0.17, S, [s * 0.118, -0.165, -0.31], [0.62, s * -0.24, 0], 0.008)
+        .cyl(0.024, 0.024, 0.06, S, [s * 0.155, 0.03, -0.08], [0, 0, Math.PI / 2], 12);
     }
   });
   const skullLens = w.mesh("stalker-head-lens", w.sensorLens, (k) => k.box(0.32, 0.078, 0.07, 0xffffff, [0, 0.054, -0.315], undefined, 0.022), false);

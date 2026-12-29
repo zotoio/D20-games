@@ -16,6 +16,8 @@
   --gd-font-display: "Unbounded", system-ui, sans-serif;
   --gd-font-body: "Barlow Condensed", system-ui, sans-serif;
   --gd-font-mono: "IBM Plex Mono", monospace;
+  /* Keep the Help Codex above the game's Pause overlay (z-index: 100) since opening it pauses play. */
+  --gd-z-overlay: 110;
   /* Top-left safe spot: clear of HUD top strip, .hf-touch-top (top-right), sticks & actions (bottom) */
   --gd-launcher-top: max(72px, calc(env(safe-area-inset-top) + 62px));
   --gd-launcher-left: max(14px, env(safe-area-inset-left));
@@ -374,11 +376,11 @@
 /* Mobile portrait (390x844): ultra-compact sky-strip ribbon beside Help icon — leaves full herd & controls open */
 @media (max-width: 768px) {
   :root {
-    --gd-launcher-top: max(122px, calc(env(safe-area-inset-top) + 114px));
+    --gd-launcher-top: max(142px, calc(env(safe-area-inset-top) + 134px));
     --gd-launcher-left: max(10px, env(safe-area-inset-left));
   }
   .gd-coach-card {
-    top: max(122px, calc(env(safe-area-inset-top) + 114px));
+    top: max(142px, calc(env(safe-area-inset-top) + 134px));
     left: max(62px, calc(env(safe-area-inset-left) + 56px));
     right: max(10px, env(safe-area-inset-right));
     bottom: auto;
@@ -443,7 +445,7 @@
     font-size: 0.68em;
   }
   .gd-offer-card {
-    top: max(122px, calc(env(safe-area-inset-top) + 114px));
+    top: max(142px, calc(env(safe-area-inset-top) + 134px));
     left: max(62px, calc(env(safe-area-inset-left) + 56px));
     right: max(10px, env(safe-area-inset-right));
     bottom: auto;
@@ -463,11 +465,11 @@
 /* Mobile landscape (844x390): slim ribbon in pure sky strip between Help icon and PAUSE/HERD/CAM */
 @media (max-height: 460px) and (orientation: landscape) {
   :root {
-    --gd-launcher-top: max(74px, calc(env(safe-area-inset-top) + 66px));
+    --gd-launcher-top: max(58px, calc(env(safe-area-inset-top) + 50px));
     --gd-launcher-left: max(10px, env(safe-area-inset-left));
   }
   .gd-coach-card {
-    top: max(74px, calc(env(safe-area-inset-top) + 66px));
+    top: max(58px, calc(env(safe-area-inset-top) + 50px));
     left: max(62px, calc(env(safe-area-inset-left) + 56px));
     right: auto;
     bottom: auto;
@@ -523,7 +525,7 @@
     font-size: 0.66em;
   }
   .gd-offer-card {
-    top: max(74px, calc(env(safe-area-inset-top) + 66px));
+    top: max(58px, calc(env(safe-area-inset-top) + 50px));
     left: max(62px, calc(env(safe-area-inset-left) + 56px));
     right: auto;
     bottom: auto;

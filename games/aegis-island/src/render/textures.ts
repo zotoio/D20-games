@@ -357,6 +357,69 @@ const SURFACES = {
     o.rough = clamp01(0.64 - w * 0.28);
     o.metal = 0.04;
   },
+  plaster(u: number, v: number, o: Texel) {
+    const w = fbm(u, v, 5, 5, 191);
+    const damp = smoothstep(0.45, 0.85, fbm(u, v * 0.5, 4, 4, 193));
+    const fine = fbm(u, v, 24, 3, 197);
+    o.h = 0.45 + w * 0.35 + fine * 0.2 - damp * 0.18;
+    mix3(o, [0.58, 0.52, 0.43], [0.78, 0.72, 0.61], clamp01(o.h));
+    shade(o, 1 - damp * 0.22);
+    o.rough = clamp01(0.84 - damp * 0.16);
+    o.metal = 0;
+  },
+  brick(u: number, v: number, o: Texel) {
+    const rows = 10;
+    const cols = 5;
+    const row = Math.floor(v * rows);
+    const fu = (u * cols + (row % 2) * 0.5) % 1;
+    const fv = (v * rows) % 1;
+    const mortar = fu < 0.07 || fu > 0.93 || fv < 0.12 || fv > 0.88;
+    const n = fbm(u, v, 16, 3, 211);
+    o.h = mortar ? 0.15 + n * 0.15 : 0.62 + n * 0.35;
+    if (mortar) mix3(o, [0.46, 0.44, 0.4], [0.58, 0.55, 0.5], n);
+    else mix3(o, [0.38, 0.18, 0.13], [0.56, 0.27, 0.18], hash2(Math.floor(u * cols + (row % 2) * 0.5), row, 223));
+    o.rough = mortar ? 0.92 : 0.82;
+    o.metal = 0;
+  },
+  corrugated(u: number, v: number, o: Texel) {
+    const rib = 0.5 + 0.5 * Math.sin(u * Math.PI * 2 * 14);
+    const rust = smoothstep(0.56, 0.86, fbm(u, v, 7, 4, 229));
+    o.h = rib * 0.8 + fbm(u, v, 24, 2, 233) * 0.2;
+    mix3(o, [0.36, 0.39, 0.42], [0.58, 0.6, 0.61], rib * 0.6);
+    if (rust > 0.05) {
+      o.r = lerp(o.r, 0.44, rust * 0.72);
+      o.g = lerp(o.g, 0.21, rust * 0.72);
+      o.b = lerp(o.b, 0.1, rust * 0.72);
+    }
+    o.rough = clamp01(0.46 + rust * 0.42);
+    o.metal = clamp01(0.76 - rust * 0.68);
+  },
+  painted_wood(u: number, v: number, o: Texel) {
+    const plank = Math.floor(v * 6);
+    const gap = Math.abs(((v * 6) % 1) - 0.5) > 0.46;
+    const grain = fbm(u * 2, v * 12, 8, 4, 239);
+    const peel = smoothstep(0.62, 0.82, fbm(u, v, 9, 4, 241));
+    o.h = gap ? 0.12 : 0.55 + grain * 0.28 - peel * 0.18;
+    const raw = [0.32, 0.24, 0.16] as const;
+    mix3(o, [0.22, 0.39, 0.38], [0.34, 0.52, 0.5], hash2(0, plank, 251) * 0.7 + grain * 0.3);
+    if (peel > 0.05) {
+      o.r = lerp(o.r, raw[0], peel * 0.8);
+      o.g = lerp(o.g, raw[1], peel * 0.8);
+      o.b = lerp(o.b, raw[2], peel * 0.8);
+    }
+    o.rough = clamp01(0.66 + peel * 0.24);
+    o.metal = 0;
+  },
+  cobble(u: number, v: number, o: Texel) {
+    const c = cells(u, v, 9, 257);
+    const gap = smoothstep(0.08, 0.22, c.f2 - c.f1);
+    const n = fbm(u, v, 20, 3, 263);
+    o.h = gap * (0.62 + n * 0.32) + (1 - gap) * 0.18;
+    mix3(o, [0.22, 0.21, 0.19], [0.46, 0.43, 0.39], c.id * 0.65 + n * 0.35);
+    shade(o, 0.68 + gap * 0.36);
+    o.rough = clamp01(0.76 - gap * 0.14);
+    o.metal = 0;
+  },
 } satisfies Record<string, SurfaceFn>;
 
 export type SurfaceName = keyof typeof SURFACES;
@@ -379,6 +442,11 @@ const NORMAL_STRENGTH: Record<SurfaceName, number> = {
   cave_rock: 7.4,
   palm_bark: 5.2,
   lava_crust: 7.0,
+  plaster: 3.8,
+  brick: 5.6,
+  corrugated: 6.2,
+  painted_wood: 4.2,
+  cobble: 6.4,
 };
 
 const CAVITY_STRENGTH: Record<SurfaceName, number> = {
@@ -399,6 +467,11 @@ const CAVITY_STRENGTH: Record<SurfaceName, number> = {
   cave_rock: 1.45,
   palm_bark: 1.2,
   lava_crust: 1.4,
+  plaster: 1.05,
+  brick: 1.35,
+  corrugated: 1.15,
+  painted_wood: 1.1,
+  cobble: 1.45,
 };
 
 export function makeSurface(name: SurfaceName, size: number): Surface {

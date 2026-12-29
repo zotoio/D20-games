@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { detectTouchCapable } from "@demos/core";
+import { GuidanceDirector } from "@demos/guidance";
 import { Input } from "../src/game/input.ts";
-import { mapAegisStick } from "../src/ui/touch.ts";
+import { AEGIS_TOUCH_MECHANICS, type AegisTouchGuidanceCtx } from "../src/ui/guidance-registry.ts";
+import { mapAegisStick, shortPromptLabel } from "../src/ui/touch.ts";
 
 function fakeWindowAndDoc() {
   const winListeners = new Map<string, ((e: unknown) => void)[]>();
@@ -21,7 +23,7 @@ function fakeWindowAndDoc() {
 
   const win = { ...stubTarget(winListeners), innerWidth: 390, innerHeight: 844 };
   const doc = { ...stubTarget(docListeners), pointerLockElement: null, exitPointerLock };
-  const canvas = { ...stubTarget(canvasListeners), requestPointerLock } as unknown as HTMLCanvasElement;
+  const canvas = { ...stubTarget(canvasListeners), requestPointerLock, setPointerCapture: vi.fn() };
   return { win, doc, canvas, requestPointerLock, exitPointerLock };
 }
 
@@ -40,12 +42,25 @@ describe("Isle of Aegis touch controls", () => {
     expect(backRight.moveY).toBeCloseTo(-Math.SQRT1_2, 5);
   });
 
-  it("bypasses pointer lock in touch mode and routes analog stick, drag-look, and buttons", () => {
+  it("shortens contextual interact prompts cleanly for mobile buttons", () => {
+    expect(shortPromptLabel("Hack relay")).toBe("HACK");
+    expect(shortPromptLabel("Talk to Okafor")).toBe("TALK");
+    expect(shortPromptLabel("Open crate")).toBe("OPEN");
+    expect(shortPromptLabel("Drive Dune Rover")).toBe("DRIVE");
+    expect(shortPromptLabel("Inspect panel")).toBe("USE");
+  });
+
+  it("bypasses pointer lock in touch mode and routes stick, auto-sprint, crouch, radian look, and canvas fallback", () => {
     const { win, doc, canvas, requestPointerLock } = fakeWindowAndDoc();
     vi.stubGlobal("window", win);
     vi.stubGlobal("document", doc);
+    vi.stubGlobal("HTMLInputElement", class {});
+    vi.stubGlobal("HTMLTextAreaElement", class {});
+    vi.stubGlobal("HTMLSelectElement", class {});
     try {
-      const input = new Input(canvas);
+      const input = new Input(canvas as unknown as HTMLCanvasElement);
+      const modalityEvents: boolean[] = [];
+      input.onModalityChange = (_, active) => modalityEvents.push(active);
       expect(detectTouchCapable({ coarsePointer: true, maxTouchPoints: 0, hasTouchStart: false })).toBe(true);
 
       input.enableTouch();
@@ -53,9 +68,30 @@ describe("Isle of Aegis touch controls", () => {
       expect(input.touchMode).toBe(true);
       expect(requestPointerLock).not.toHaveBeenCalled();
 
-      input.setTouchMove(0.65, 0.9);
-      expect(input.moveX).toBeCloseTo(0.65, 5);
-      expect(input.moveY).toBeCloseTo(0.9, 5);
+      input.setTouchMove(0.2, 0.96, true);
+      expect(input.moveX).toBeCloseTo(0.2, 5);
+      expect(input.moveY).toBeCloseTo(0.96, 5);
+      expect(input.touchAutoSprint).toBe(true);
+
+      input.setTouchCrouch(true);
+      expect(input.touchCrouch).toBe(true);
+
+      input.addTouchLookRad(-0.25, 0.12);
+      const tLook = input.takeTouchLook();
+      expect(tLook.dYaw).toBeCloseTo(-0.25, 5);
+      expect(tLook.dPitch).toBeCloseTo(0.12, 5);
+      expect(input.takeTouchLook()).toEqual({ dYaw: 0, dPitch: 0 });
+
+      // Canvas fallback touch drag turns immediately without pointer lock
+      canvas.emit("pointerdown", { pointerType: "touch", pointerId: 7, clientX: 200, clientY: 300 });
+      canvas.emit("pointermove", { pointerType: "touch", pointerId: 7, clientX: 240, clientY: 280 });
+      const fallback = input.takeTouchLook();
+      expect(fallback.dYaw).toBeLessThan(0);
+      expect(fallback.dPitch).toBeGreaterThan(0);
+      // Lost pointer capture unsticks the fallback drag cleanly
+      canvas.emit("lostpointercapture", { pointerId: 7 });
+      canvas.emit("pointermove", { pointerType: "touch", pointerId: 7, clientX: 300, clientY: 260 });
+      expect(input.takeTouchLook()).toEqual({ dYaw: 0, dPitch: 0 });
 
       input.addTouchLook(20, -10, 1.5);
       const look = input.takeLook(1 / 60);
@@ -71,6 +107,13 @@ describe("Isle of Aegis touch controls", () => {
       expect(input.held("sprint")).toBe(true);
       expect(input.take("reload")).toBe(true);
 
+      // Physical key press switches out of touch mode automatically
+      win.emit("keydown", { code: "KeyW", target: null, repeat: false, preventDefault: vi.fn() });
+      expect(input.touchMode).toBe(false);
+      expect(input.touchAutoSprint).toBe(false);
+      expect(input.touchCrouch).toBe(false);
+      expect(modalityEvents).toContain(false);
+
       input.disengage();
       expect(input.fire).toBe(false);
       expect(input.aim).toBe(false);
@@ -80,5 +123,20 @@ describe("Isle of Aegis touch controls", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it("registers all Aegis mobile touch controls in the @demos/guidance help codex", () => {
+    const director = new GuidanceDirector<AegisTouchGuidanceCtx>({
+      gameId: "aegis-island-touch-test",
+      mechanics: AEGIS_TOUCH_MECHANICS,
+      storage: null,
+    });
+    director.update({ touchActive: true, riding: false, hasInteractPrompt: false }, 0, false);
+    const entries = director.getCodexEntries();
+    expect(entries.length).toBeGreaterThanOrEqual(6);
+    expect(entries.every((entry) => entry.status === "unlocked")).toBe(true);
+    expect(entries.map((entry) => entry.mechanic.id)).toEqual(
+      expect.arrayContaining(["touch-move-sprint", "touch-look", "touch-fire-ads", "touch-reload-swap", "touch-stance-use", "touch-vehicle"]),
+    );
   });
 });

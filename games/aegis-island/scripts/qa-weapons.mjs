@@ -50,7 +50,19 @@ async function shot(page, cdp, name) {
 }
 
 async function measurePerf(page, quality) {
-  await hooks(page, (h, q) => h.settings({ quality: q, autoScale: false }), quality);
+  await hooks(page, async (h, q) => {
+    const sp = h.app.stage.world.spawn;
+    h.settings({ quality: q, autoScale: false });
+    if (h.app.stage.options?.quality !== q) {
+      await h.app.regrade();
+    }
+    h.manual(true);
+    h.app.screens.hide();
+    h.app.hud.root.style.opacity = "0";
+    h.app.game.sys.garage.leave();
+    h.setState({ x: sp.x + 12, z: sp.z + 18, yaw: 0.45, time: 0.34, god: true });
+    h.app.game.sys.arsenal.weapons.equip("rifle");
+  }, quality);
   await settle(page, 0.6);
   const res = await hooks(page, (h) => {
     const gl = h.app.renderer.getContext();

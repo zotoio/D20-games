@@ -13,6 +13,8 @@ export interface Rig {
   eyes: THREE.Mesh[];
   /** Optional Blender SkinnedMesh + AnimationMixer rig (when GLB asset is loaded). */
   skinned?: SkinnedInstance;
+  /** Optional LOD1 SkinnedMesh swapped in when far from the camera. */
+  skinnedLod1?: SkinnedInstance;
 }
 
 const hdr = (hex: number, k: number) => {

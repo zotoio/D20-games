@@ -9,6 +9,10 @@ import { LAVA_LEVEL, SEA_LEVEL, type World } from "../world/types.ts";
 import { Climate } from "../world/weather.ts";
 import { Ambience } from "./ambience.ts";
 import { Atmosphere } from "./atmosphere.ts";
+import { CityAudio } from "./city-audio.ts";
+import { CityCrowd } from "./city-crowd.ts";
+import { CityFires } from "./city-fires.ts";
+import { CityLiving, preloadCityKitAssets } from "./city-living.ts";
 import { CreatureMeshes } from "./creatures/index.ts";
 import { Dressing } from "./dressing.ts";
 import { Foliage, type FoliageQuality } from "./foliage.ts";
@@ -92,6 +96,10 @@ export class Stage {
   private readonly caves: CaveMesh;
   private readonly foliage: Foliage;
   private readonly dressing: Dressing;
+  private readonly cityLiving: CityLiving;
+  private readonly cityFires: CityFires;
+  private readonly cityCrowd: CityCrowd;
+  private readonly cityAudio: CityAudio;
   private readonly atmosphere: Atmosphere;
   private readonly precipitation: Precipitation;
   private readonly craterGlow: THREE.PointLight;
@@ -131,8 +139,13 @@ export class Stage {
     this.structures = new Structures(world, this.lib);
     this.caves = new CaveMesh(world, this.lib);
     this.dressing = new Dressing(world, this.models, this.preset.dressing, options.shadows);
+    this.cityLiving = new CityLiving(world, this.lib, options.shadows);
+    this.cityFires = new CityFires(world, options.quality);
+    this.cityCrowd = new CityCrowd(world, this.models, options.quality);
+    this.cityAudio = new CityAudio(world);
     this.atmosphere = new Atmosphere(world, this.lib, this.preset.atmosphere);
     this.fx = new Fx(this.lib, world.lights, shared.uTime, shared.uWind, this.preset.particles, this.models.hard);
+    this.fx.onMuzzle = (p) => this.cityCrowd.notifyGunfire(p.x, p.z);
     this.precipitation = new Precipitation(this.preset.particles / 3000);
     // Warm upward caldera magma fill illuminating the volcanic spires & geothermal rim.
     this.craterGlow = new THREE.PointLight(0xff5a18, 90, world.volcano.rim * 3.4, 1.35);
@@ -144,6 +157,9 @@ export class Stage {
       this.ocean,
       this.lava,
       this.structures.group,
+      this.cityLiving.group,
+      this.cityFires.group,
+      this.cityCrowd.group,
       this.caves.group,
       this.foliage.group,
       this.dressing.group,
@@ -190,6 +206,11 @@ export class Stage {
       "leather",
       "palm_bark",
       "lava_crust",
+      "plaster",
+      "brick",
+      "corrugated",
+      "painted_wood",
+      "cobble",
     ] as const;
     await progress(0.05, "Loading photogrammetry surfaces");
     await lib.preload(options.quality, names, (f) => progress(0.05 + f * 0.55, "Loading photogrammetry surfaces"));
@@ -201,6 +222,7 @@ export class Stage {
       Foliage.create(world, tex, renderer, { ...preset.foliage, shadows: options.shadows }, aniso),
       preloadHumanGlb(),
       preloadHeroAssets(),
+      preloadCityKitAssets(),
     ]);
     await progress(0.85, "Cutting the caves");
     const collision = new CollisionWorld(world);
@@ -260,10 +282,10 @@ export class Stage {
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = this.viewCamera.aspect = aspect;
-    // Aspect-aware viewmodel FOV: widen on narrow portrait phones so the full weapon & gloved hands stay framed.
+    // Aspect-aware viewmodel FOV: widen on narrow portrait phones while preserving supported 40-80 settings on landscape.
     const baseFov = this.options.weaponFov;
     const portraitBoost = aspect < 1 ? Math.min(28, (1 / Math.max(aspect, 0.42) - 1) * 20) : 0;
-    this.viewCamera.fov = Math.min(92, Math.max(48, baseFov + portraitBoost));
+    this.viewCamera.fov = Math.min(92, baseFov + portraitBoost);
     this.camera.updateProjectionMatrix();
     this.viewCamera.updateProjectionMatrix();
     this.post?.setSize(w, h, ratio);
@@ -340,6 +362,9 @@ export class Stage {
     this.terrain.group.visible = !deep;
     this.structures.group.visible = true;
     this.structures.setDeep(deep);
+    this.cityLiving.group.visible = !deep;
+    this.cityFires.group.visible = !deep;
+    this.cityCrowd.group.visible = !deep;
     this.ocean.visible = !deep;
     this.lava.visible = !deep;
     this.caves.group.visible = this.world.mouths.some((m) => Math.hypot(m.x - cam.x, m.z - cam.z) < 160) || this.under > 0;
@@ -347,6 +372,12 @@ export class Stage {
     this.camera.updateMatrixWorld();
     this.foliage.update(this.camera, deep);
     this.dressing.update(cam, this.under);
+    if (!deep) {
+      this.cityLiving.update(dt, this.sky.night, cam);
+      this.cityFires.update(dt, cam, this.sky.night);
+      this.cityCrowd.update(dt, cam, shared.uTime.value);
+    }
+    this.cityAudio.update(dt, cam, w.wind, this.sky.night, this.under, this.options.master * this.options.ambience * 0.75);
     this.ocean.position.x = Math.round(cam.x / 40) * 40;
     this.ocean.position.z = Math.round(cam.z / 40) * 40;
 
@@ -375,6 +406,18 @@ export class Stage {
       fumaroles: this.dressing.fumaroles,
     }));
     this.fx.update(dt, cam, this.collision);
+  }
+
+  /** Summary of living city systems for QA inspection and preset verification. */
+  get cityStats() {
+    return {
+      ...this.cityLiving.counts,
+      crowd: this.cityCrowd.count,
+      riggedCrowd: this.cityCrowd.riggedCount,
+      fires: this.cityFires.activeCount,
+      fireLights: this.cityFires.lightBudget.total,
+      fireShadowLights: this.cityFires.lightBudget.shadows,
+    };
   }
 
   /** Summary of static & instanced world objects for diagnostics and QA reporting. */
@@ -428,6 +471,10 @@ export class Stage {
       m.material.dispose();
     }
     this.structures.dispose();
+    this.cityLiving.dispose();
+    this.cityFires.dispose();
+    this.cityCrowd.dispose();
+    this.cityAudio.dispose();
     this.caves.dispose();
     this.foliage.dispose();
     this.dressing.dispose();

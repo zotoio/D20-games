@@ -6,6 +6,8 @@ import type { Game } from "../game.ts";
 import type { Offer } from "../interaction.ts";
 import type { SaveData } from "../save.ts";
 import { System } from "../system.ts";
+import { resolveCapsuleVsVehicle } from "../../world/physics.ts";
+import { RADIUS } from "../player.ts";
 import { Vehicle } from "../vehicles/vehicle.ts";
 
 /** Where to step out, as metres right and back of the seat. The last one is used even if something is in the way. */
@@ -51,12 +53,30 @@ export class Garage extends System {
   }
 
   override tick(dt: number): void {
-    for (const v of this.vehicles) if (v !== this.riding && !(v.driver instanceof Bot && v.alive)) v.step(dt, null);
+    const p = this.game.player;
+    for (const v of this.vehicles) {
+      if (v !== this.riding && !(v.driver instanceof Bot && v.alive)) v.step(dt, null);
+      // Push on-foot player cleanly out of moving or parked vehicle hulls.
+      if (!this.riding && v.alive && p.alive) {
+        resolveCapsuleVsVehicle(p, RADIUS, p.h, {
+          x: v.x,
+          y: v.y,
+          z: v.z,
+          yaw: v.yaw,
+          vx: v.vx,
+          vz: v.vz,
+          halfW: v.def.radius * 0.92,
+          halfL: v.def.half + 0.55,
+          height: v.def.height,
+        });
+      }
+    }
   }
 
   override animate(dt: number, alpha: number): void {
     for (const v of this.vehicles) {
-      v.pose(dt);
+      const angles = this.game.sys.motion.easeAngles(v, alpha);
+      v.pose(dt, angles);
       this.game.sys.motion.ease(v, v.rig.root.position, alpha);
     }
   }
@@ -105,8 +125,24 @@ export class Garage extends System {
       const [side, back] = exit;
       const x = v.x + Math.cos(v.yaw) * side + Math.sin(v.yaw) * back;
       const z = v.z - Math.sin(v.yaw) * side + Math.cos(v.yaw) * back;
-      if (exit !== EXITS.at(-1) && !c.lineOfSight(v.x, v.y + 1.2, v.z, x, v.y + 1.2, z)) continue;
-      p.place(x, v.y + 0.4, z, p.yaw);
+      const gY = c.groundAt(x, z, v.y + 1.5, 1.2);
+      const isLast = exit === EXITS.at(-1);
+      if (!isLast && !c.lineOfSight(v.x, v.y + 1.2, v.z, x, gY + 1.2, z)) continue;
+      if (!isLast && Math.abs(gY - v.y) > 2.4) continue;
+      const body = { x, y: Math.max(gY, v.y - 0.5), z, vx: 0, vy: 0, vz: 0 };
+      c.resolve(body, RADIUS, p.h, 0.55);
+      p.place(body.x, body.y + 0.12, body.z, p.yaw);
+      resolveCapsuleVsVehicle(p, RADIUS, p.h, {
+        x: v.x,
+        y: v.y,
+        z: v.z,
+        yaw: v.yaw,
+        vx: v.vx,
+        vz: v.vz,
+        halfW: v.def.radius * 0.92,
+        halfL: v.def.half + 0.55,
+        height: v.def.height,
+      });
       break;
     }
     p.vx = v.vx * 0.5;

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { classifyHighlandTouchZone, detectTouchCapable, mapHighlandStick } from "../src/ui/touch.ts";
+import {
+  classifyHighlandTouchZone,
+  detectTouchCapable,
+  mapHighlandLook,
+  mapHighlandStick,
+} from "../src/ui/touch.ts";
 
 describe("Highland Fury mobile touch helpers", () => {
   it("maps thumbstick deadzone to zero movement", () => {
@@ -34,5 +39,21 @@ describe("Highland Fury mobile touch helpers", () => {
   it("re-exports @demos/core touch capability detection cleanly", () => {
     expect(detectTouchCapable({ maxTouchPoints: 5, coarsePointer: true, hasTouchStart: true })).toBe(true);
     expect(detectTouchCapable({ maxTouchPoints: 0, coarsePointer: false, hasTouchStart: false })).toBe(false);
+  });
+
+  it("maps right-half touch drags smoothly to yaw and pitch without the maxStep clamp bug", () => {
+    const turn = mapHighlandLook(100, -40, 1);
+    expect(turn.yaw).toBeGreaterThan(0.4);
+    expect(turn.pitch).toBeLessThan(-0.15);
+
+    const fast = mapHighlandLook(60, 0, 2);
+    const slow = mapHighlandLook(60, 0, 0.5);
+    expect(fast.yaw).toBeGreaterThan(slow.yaw * 3.5);
+
+    // Extreme single-event jumps are capped smoothly instead of snapping
+    const spike = mapHighlandLook(800, 800, 1);
+    const capped = mapHighlandLook(90, 90, 1);
+    expect(spike.yaw).toBeCloseTo(capped.yaw, 5);
+    expect(spike.pitch).toBeCloseTo(capped.pitch, 5);
   });
 });

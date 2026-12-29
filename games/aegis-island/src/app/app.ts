@@ -70,7 +70,11 @@ export class App implements Actions, ScreensHost {
     this.options = this.firstSettings();
     this.input = new Input(canvas);
     this.hud = new Hud(this.options, () => this.audio.play("radio", null));
-    this.touch = new TouchControls(this.input, () => this.audio.start());
+    this.touch = new TouchControls(this.input, {
+      settings: () => this.options,
+      onChange: (next) => this.change(next, true),
+      onAudio: () => this.audio.start(),
+    });
     this.screens = new Screens(this);
     ui.append(this.hud.root, this.touch.root, this.screens.root);
     const q = new URLSearchParams(location.search).get("seed");
@@ -393,6 +397,7 @@ export class App implements Actions, ScreensHost {
     this.audio.setLevels(this.options);
     this.input.configure(this.options);
     this.hud.configure(this.options);
+    this.touch.configure(this.options);
     this.game?.configure(this.rules());
   }
 
@@ -420,11 +425,12 @@ export class App implements Actions, ScreensHost {
       const live = !screens.view || !!screens.view.live || !!g.net;
       if (screens.view?.abandoned?.()) this.resume();
       g.frame(dt * g.settings.slowMotion, !screens.view, !live);
-      this.hud.root.classList.toggle("touch-on", this.touch.active);
+      this.hud.root.classList.toggle("touch-on", this.touch.active && !screens.view);
       this.hud.update(dt, g, this.map!, screens.view, !live);
       this.touch.update(g, !!screens.view);
       screens.view?.frame?.(dt);
     } else {
+      this.hud.root.classList.toggle("touch-on", false);
       this.touch.update(null, true);
       this.titleCamera.update(stage, dt);
       stage.showView = false;

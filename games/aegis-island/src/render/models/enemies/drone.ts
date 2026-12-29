@@ -46,7 +46,26 @@ export function drone(w: Workshop): Rig {
     );
     body.add(sideGlow);
     const joints: Rig["joints"] = { body, eyeGimbal, scanCone };
-    for (let i = 0; i < 4; i++) joints[`rotor${i}`] = new THREE.Group();
+    [
+      [-0.56, -0.34],
+      [0.56, -0.34],
+      [-0.56, 0.34],
+      [0.56, 0.34],
+    ].forEach(([x, z], i) => {
+      const r = w.joint(body, x!, 0.14, z!);
+      r.add(
+        w.mesh(
+          `drone-rotor-hero-${i}`,
+          w.carbon,
+          (k) =>
+            k.box(0.36, 0.01, 0.036, C, [0, 0, 0], [0.18, 0, 0], 0.003)
+              .box(0.036, 0.01, 0.36, C, [0, 0, 0], [0, 0, 0.18], 0.003),
+          false,
+        ),
+        w.mesh(`drone-hub-hero-${i}`, w.chrome, (k) => k.cyl(0.026, 0.028, 0.03, S, [0, 0.01, 0], undefined, 10), false),
+      );
+      joints[`rotor${i}`] = r;
+    });
     return { root, joints, skin, eyes: [eye, sideGlow] };
   }
 

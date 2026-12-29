@@ -17,8 +17,8 @@ export interface Drive {
   grip(v: Vehicle): number;
   /** How strongly steering turns it at this speed. */
   bite(forward: number, top: number): number;
-  /** Applies vertical speed and decides whether it is on the ground. */
-  settle(v: Vehicle, floor: number, dt: number): void;
+  /** Applies vertical speed using 4-corner wheel/cushion heights and decides whether grounded. */
+  settle(v: Vehicle, wheelGroundY: readonly [number, number, number, number], dt: number): void;
   /** What deep water does. */
   wade(v: Vehicle, dt: number): void;
   pose(v: Vehicle, dt: number): void;

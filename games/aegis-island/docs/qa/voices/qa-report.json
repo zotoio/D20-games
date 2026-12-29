@@ -13,8 +13,8 @@
     "targetLufs": -18.0,
     "truePeakLimitDbfs": -1.0,
     "totalClips": 47,
-    "totalBytes": 2544864,
-    "totalDuration": 361.61,
+    "totalBytes": 2540784,
+    "totalDuration": 362.33,
     "speakers": {
       "okafor": {
         "speakerId": "okafor-alto",
@@ -58,9 +58,9 @@
     "okafor": {
       "speakerId": "okafor-alto",
       "name": "Ines Okafor",
-      "f0MedianHz": 226.5,
-      "f0StdHz": 46.7,
-      "centroidHz": 2275.0
+      "f0MedianHz": 227.2,
+      "f0StdHz": 47.1,
+      "centroidHz": 2271.0
     },
     "rourke": {
       "speakerId": "rourke-baritone",
@@ -72,9 +72,9 @@
     "moss": {
       "speakerId": "moss-tenor",
       "name": "Dr. Sefa Moss",
-      "f0MedianHz": 107.1,
-      "f0StdHz": 17.5,
-      "centroidHz": 2587.0
+      "f0MedianHz": 106.2,
+      "f0StdHz": 17.1,
+      "centroidHz": 2564.0
     },
     "wick": {
       "speakerId": "wick-bass",
@@ -86,9 +86,9 @@
     "sable": {
       "speakerId": "sable-soprano",
       "name": "Sable",
-      "f0MedianHz": 231.2,
-      "f0StdHz": 40.2,
-      "centroidHz": 2814.0
+      "f0MedianHz": 234.5,
+      "f0StdHz": 43.2,
+      "centroidHz": 2849.0
     },
     "aegis": {
       "speakerId": "aegis-synth",
@@ -101,55 +101,55 @@
   "mfccTimbreCosineSimilarity": {
     "okafor": {
       "okafor": 1.0,
-      "rourke": 0.834,
-      "moss": 0.708,
-      "wick": 0.764,
-      "sable": 0.931,
+      "rourke": 0.832,
+      "moss": 0.715,
+      "wick": 0.762,
+      "sable": 0.92,
       "aegis": 0.985
     },
     "rourke": {
-      "okafor": 0.834,
+      "okafor": 0.832,
       "rourke": 1.0,
-      "moss": 0.958,
+      "moss": 0.959,
       "wick": 0.989,
-      "sable": 0.814,
+      "sable": 0.82,
       "aegis": 0.891
     },
     "moss": {
-      "okafor": 0.708,
-      "rourke": 0.958,
+      "okafor": 0.715,
+      "rourke": 0.959,
       "moss": 1.0,
-      "wick": 0.984,
-      "sable": 0.76,
-      "aegis": 0.783
+      "wick": 0.983,
+      "sable": 0.782,
+      "aegis": 0.79
     },
     "wick": {
-      "okafor": 0.764,
+      "okafor": 0.762,
       "rourke": 0.989,
-      "moss": 0.984,
+      "moss": 0.983,
       "wick": 1.0,
-      "sable": 0.763,
+      "sable": 0.771,
       "aegis": 0.829
     },
     "sable": {
-      "okafor": 0.931,
-      "rourke": 0.814,
-      "moss": 0.76,
-      "wick": 0.763,
+      "okafor": 0.92,
+      "rourke": 0.82,
+      "moss": 0.782,
+      "wick": 0.771,
       "sable": 1.0,
-      "aegis": 0.94
+      "aegis": 0.936
     },
     "aegis": {
       "okafor": 0.985,
       "rourke": 0.891,
-      "moss": 0.783,
+      "moss": 0.79,
       "wick": 0.829,
-      "sable": 0.94,
+      "sable": 0.936,
       "aegis": 1.0
     }
   },
   "summary": {
-    "meanWer": 0.044,
+    "meanWer": 0.045,
     "badAegisClips": [],
     "montageClips": [
       "npc:okafor:intro",
@@ -172,18 +172,18 @@
       "seed": 42,
       "wer": 0.0,
       "aegisBadPronunciation": false,
-      "f0MedianHz": 227.8,
-      "f0StdHz": 51.9,
-      "centroidHz": 2450.0,
-      "asr": "You made the beach. Good. EE just runs this island through four relays. One in the city, one on the old terraces, one down in the vault, and the big one in the crater. Cut the first three in any order. Then we climb.",
-      "spoken": "You made the beach. Good. EE-jiss runs this island through four relays. One in the city, one on the old terraces, one down in the vault, and the big one in the crater. Cut the first three in any order. Then we climb.",
+      "f0MedianHz": 248.5,
+      "f0StdHz": 57.3,
+      "centroidHz": 2374.0,
+      "asr": "You made the beach. Good. Aegis runs this island through four relays. One in the city, one on the old terraces, one down in the vault, and the big one in the crater. Cut the first three in any order. Then we climb.",
+      "spoken": "You made the beach. Good. Eejiss runs this island through four relays. One in the city, one on the old terraces, one down in the vault, and the big one in the crater. Cut the first three in any order. Then we climb.",
       "sampleRate": 24000,
-      "duration": 14.638,
-      "bytes": 112248,
+      "duration": 15.72,
+      "bytes": 110232,
       "lufs": -17.99,
-      "truePeakDbfs": -1.78,
-      "peakDbfs": -1.79,
-      "rmsDbfs": -18.42
+      "truePeakDbfs": -1.7,
+      "peakDbfs": -2.02,
+      "rmsDbfs": -18.51
     },
     {
       "id": "npc:okafor:alert",
@@ -463,21 +463,21 @@
       "character": "moss",
       "speakerId": "moss-tenor",
       "kind": "dialogue",
-      "seed": 808,
+      "seed": 271,
       "wer": 0.04,
       "aegisBadPronunciation": false,
-      "f0MedianHz": 100.9,
-      "f0StdHz": 16.4,
-      "centroidHz": 2584.0,
-      "asr": "Because every civilization that lived here left something worth reading, and EEGIS left terminals, read those two. You should know what you are switching off.",
-      "spoken": "Because every civilisation that lived here left something worth reading, and EE-jiss left terminals. Read those too. You should know what you are switching off.",
+      "f0MedianHz": 99.2,
+      "f0StdHz": 14.1,
+      "centroidHz": 2450.0,
+      "asr": "because every civilization that lived here left something worth reading and eagus left terminals read those two you should know what you are switching off",
+      "spoken": "Because every civilisation that lived here left something worth reading, and Eejiss left terminals. Read those too. You should know what you are switching off.",
       "sampleRate": 24000,
-      "duration": 11.566,
-      "bytes": 78144,
-      "lufs": -17.99,
-      "truePeakDbfs": -1.24,
-      "peakDbfs": -1.26,
-      "rmsDbfs": -17.98
+      "duration": 10.221,
+      "bytes": 69456,
+      "lufs": -18.0,
+      "truePeakDbfs": -1.28,
+      "peakDbfs": -1.29,
+      "rmsDbfs": -18.0
     },
     {
       "id": "npc:moss:gift",
@@ -652,21 +652,21 @@
       "character": "sable",
       "speakerId": "sable-soprano",
       "kind": "dialogue",
-      "seed": 808,
-      "wer": 0.057,
+      "seed": 137,
+      "wer": 0.086,
       "aegisBadPronunciation": false,
-      "f0MedianHz": 231.2,
-      "f0StdHz": 32.3,
-      "centroidHz": 2864.0,
-      "asr": "Stay on the road past this gate. The bright cracks are exactly what they look like. The next is stands in the middle of the lake on a causeway because EEGIS has a sense of theater.",
-      "spoken": "Stay on the road past this gate. The bright cracks are exactly what they look like. The nexus stands in the middle of the lake, on a causeway, because EE-jiss has a sense of theatre.",
+      "f0MedianHz": 234.5,
+      "f0StdHz": 47.3,
+      "centroidHz": 3042.0,
+      "asr": "Stay on the road pass this gate. The bright cracks are exactly what they look like. The next is stands in the middle of the lake on a causeway because Aegis has a sense of theater.",
+      "spoken": "Stay on the road past this gate. The bright cracks are exactly what they look like. The nexus stands in the middle of the lake, on a causeway, because Eejiss has a sense of theatre.",
       "sampleRate": 24000,
-      "duration": 10.499,
-      "bytes": 73560,
-      "lufs": -17.99,
-      "truePeakDbfs": -1.11,
-      "peakDbfs": -1.12,
-      "rmsDbfs": -18.74
+      "duration": 11.486,
+      "bytes": 80184,
+      "lufs": -18.0,
+      "truePeakDbfs": -1.06,
+      "peakDbfs": -1.06,
+      "rmsDbfs": -18.5
     },
     {
       "id": "npc:sable:nexus",

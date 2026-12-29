@@ -29,8 +29,8 @@ Key audio features:
   - 6 genuinely distinct voices via per-character VoiceDesign instructs
     (verified by F0, spectral centroid, and MFCC[1:13] timbre cosine distance).
   - Subtitle text in `manifest.json` stays 100% verbatim; TTS input maps "AEGIS" ->
-    "EE-jiss" (/ˈiː.dʒɪs/) so every speaker pronounces "EE-jis" cleanly without spelling
-    letters or saying "Ages"/"Egypt".
+    "Eejiss" (/ˈiː.dʒɪs/) so every speaker pronounces one word without letter-spelling
+    or saying "Ages"/"Egypt".
   - AEGIS is a synthetic radio voice: band-pass ~300 Hz–3.4 kHz, light bitcrush and
     ring-mod, subtle formant shift, short gated reverb, and squelch in/out.
     `manifest.radioBaked = true` instructs `src/audio/voices.ts` not to double-filter.
@@ -94,7 +94,7 @@ SENTENCE_PAUSE_SEC = 0.34
 AEGIS_SENTENCE_PAUSE_SEC = 0.40
 COMMA_PAUSE_SEC = 0.16
 AEGIS_PRONOUNCE = (
-    "If the name EE-jiss appears, pronounce it EE-jiss: long E as in see, then jiss. "
+    "If the name Eejiss appears, pronounce it as one word: long E as in see, then jiss. "
     "Never say AY-jis, ages, Egypt, or spell the letters."
 )
 
@@ -106,12 +106,12 @@ PLACEHOLDER_SPEECH = {
 # Phonetic spellings treated as equivalent to "aegis" during Whisper WER checks
 AEGIS_ACCEPTED_ASR = re.compile(
     r"\b(aegis|eejis|eejus|eejiss|eegis|eges|ejus|ejuz|egis|eajus|eagis|eagous|eagus|aegous|"
-    r"e-gis|e-jus|e\s+gis|e\s+jus|ee\s+jis|ee\s+jus|ee\s+jiss|ee-jiss|each\s+is|"
-    r"it\s+just|he\s+just|eat\s+just|ee\s+just|eeg\s+is)\b",
+    r"e-gis|e-jus)\b",
     re.IGNORECASE,
 )
 AEGIS_BAD_ASR = re.compile(
-    r"\b(egypt|ages|begas|a[\s.-]+e[\s.-]+g[\s.-]+i[\s.-]+s|e[\s.-]+e[\s.-]+j[s]?)\b",
+    r"\b(egypt|ages|begas|a[\s.-]+e[\s.-]+g[\s.-]+i[\s.-]+s|"
+    r"e[\s,.-]+e[\s,.-]+j\w*|ee?\s+just|e\s+just|ee\s+jis|eeg\s+is)\b",
     re.IGNORECASE,
 )
 
@@ -305,7 +305,7 @@ LINE_STYLE: dict[str, str] = {
     "npc:rourke:done": "Shaken, then generous. Let 'I cried' land, then offer the tickets.",
     "npc:moss:intro": "Gentle correction. Pause after 'Mind the step.' Soft outrage on the bolted relay.",
     "npc:moss:guards": "Careful field advice. Pause before 'If one crouches back.'",
-    "npc:moss:why": "Scholarly and grave. Pause before EE-jiss, then 'Read those too.'",
+    "npc:moss:why": "Scholarly and grave. Pause before Eejiss, then 'Read those too.'",
     "npc:moss:gift": "Dry humour. Pause before 'So am I.'",
     "npc:moss:again": "Quiet observation. Let 'B flat' sit.",
     "npc:moss:done": "Relief. Pause after 'Quiet.' Then the water, then the map.",
@@ -314,7 +314,7 @@ LINE_STYLE: dict[str, str] = {
     "npc:wick:card": "Reluctant help. Tick off chamber, bear right, stash.",
     "npc:wick:again": "Impatient reminder. Short and low.",
     "npc:wick:done": "Felt it in the teeth. Then a warning about the hairpins.",
-    "npc:sable:intro": "Clipped warning. Pause after the cracks. Dry on EE-jiss. Pronounce theatre, never fear.",
+    "npc:sable:intro": "Clipped warning. Pause after the cracks. Dry on Eejiss. Pronounce theatre, never fear.",
     "npc:sable:nexus": "Exact procedure. Stress 'Ninety seconds' and 'Do not back up.'",
     "npc:sable:trade": "Tired sales pitch. Pause before 'Best rifle on the island.'",
     "npc:sable:again": "Impatient. Two short beats.",
@@ -343,7 +343,7 @@ LINE_STYLE: dict[str, str] = {
 # TTS-only punctuation. Subtitles keep the original story text.
 LINE_TTS_PUNCT: dict[str, str] = {
     "npc:okafor:intro": (
-        "You made the beach. Good. EE-jiss runs this island through four relays. "
+        "You made the beach. Good. Eejiss runs this island through four relays. "
         "One in the city, one on the old terraces, one down in the vault, and the big one in the crater. "
         "Cut the first three in any order. Then we climb."
     ),
@@ -356,12 +356,12 @@ LINE_TTS_PUNCT: dict[str, str] = {
         "The relay is under the tall mast on the plaza. One mech, two drones, and a stalker that sleeps in the underpass."
     ),
     "npc:moss:why": (
-        "Because every civilisation that lived here left something worth reading, and EE-jiss left terminals. "
+        "Because every civilisation that lived here left something worth reading, and Eejiss left terminals. "
         "Read those too. You should know what you are switching off."
     ),
     "npc:sable:intro": (
         "Stay on the road past this gate. The bright cracks are exactly what they look like. "
-        "The nexus stands in the middle of the lake, on a causeway, because EE-jiss has a sense of theatre."
+        "The nexus stands in the middle of the lake, on a causeway, because Eejiss has a sense of theatre."
     ),
     "radio:relay:city:0": "District lighting offline. I had kept it on for them.",
     "radio:nexusHalf:0": "If I stop, the lights go out, and nobody will be here to see it.",
@@ -458,8 +458,8 @@ def text_for_tts(text: str, clip_id: str) -> str:
 
     spoken = LINE_TTS_PUNCT.get(clip_id, text)
     spoken = re.sub(r"\{(\w+)\}", _sub, spoken)
-    # Force "EE-jis" (/ˈiː.dʒɪs/) pronunciation. Subtitles keep the verbatim "AEGIS".
-    spoken = re.sub(r"\bAEGIS\b", "EE-jiss", spoken, flags=re.IGNORECASE)
+    # Force one-word "Eejiss" (/ˈiː.dʒɪs/) pronunciation. Subtitles keep the verbatim "AEGIS".
+    spoken = re.sub(r"\bAEGIS\b", "Eejiss", spoken, flags=re.IGNORECASE)
     spoken = re.sub(r"\bEMP\b", "E-M-P", spoken)
     spoken = spoken.replace(":", ",")
     spoken = re.sub(r"\s+", " ", spoken).strip()
@@ -1076,8 +1076,8 @@ def main() -> int:
         "npc:sable:intro": "Sable",
         "radio:start:0": "Okafor, human radio",
         "radio:relay:city:1": "Okafor, human radio",
-        "radio:relay:city:0": "EE-jiss, synthetic AI",
-        "radio:nexusHalf:0": "EE-jiss, synthetic AI",
+        "radio:relay:city:0": "Eejiss, synthetic AI",
+        "radio:nexusHalf:0": "Eejiss, synthetic AI",
     }
     montage_audio: dict[str, np.ndarray] = {}
 
@@ -1134,7 +1134,10 @@ def main() -> int:
             # Score the delivered clip, including AEGIS synth and human radio DSP.
             asr = transcribe(norm, SAMPLE_RATE)
             wer = word_error_rate(spoken, asr)
-            bad_aegis = bool("aegis" in item["text"].lower() and AEGIS_BAD_ASR.search(asr))
+            needs_aegis = "aegis" in item["text"].lower()
+            bad_aegis = bool(
+                needs_aegis and (AEGIS_BAD_ASR.search(asr) or not AEGIS_ACCEPTED_ASR.search(asr))
+            )
             take = acoustic_profile(raw.astype(np.float32), SAMPLE_RATE)
             take_f0 = take["f0MedianHz"]
             wick_high = char == "wick" and take_f0 > WICK_MAX_F0_HZ
@@ -1150,7 +1153,10 @@ def main() -> int:
                     norm_split = normalize_loudness(shaped_split, SAMPLE_RATE)
                     asr_split = transcribe(norm_split, SAMPLE_RATE)
                     wer_split = word_error_rate(spoken, asr_split)
-                    bad_split = bool("aegis" in item["text"].lower() and AEGIS_BAD_ASR.search(asr_split))
+                    bad_split = bool(
+                        needs_aegis
+                        and (AEGIS_BAD_ASR.search(asr_split) or not AEGIS_ACCEPTED_ASR.search(asr_split))
+                    )
                     # Require a clear WER win before replacing a whole-line take.
                     if wer_split + (0.45 if bad_split else 0.0) + 0.04 < wer + (0.45 if bad_aegis else 0.0):
                         raw, norm, asr, wer, bad_aegis, tail_ok = (

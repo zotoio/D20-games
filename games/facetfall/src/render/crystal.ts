@@ -1,35 +1,19 @@
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
-/** Bevelled hexagonal crystal facet. The hex face points +Z so a well reads as cut gems, not tiles. */
+/** Clean bevelled square glass block so cells lock onto a strict grid without visual gaps. */
 export function crystalGeometry(): THREE.BufferGeometry {
-  const shape = new THREE.Shape();
-  const radius = 0.5;
-  for (let i = 0; i < 6; i++) {
-    const a = (Math.PI / 3) * i - Math.PI / 6;
-    const x = Math.cos(a) * radius;
-    const y = Math.sin(a) * radius;
-    if (i === 0) shape.moveTo(x, y);
-    else shape.lineTo(x, y);
-  }
-  shape.closePath();
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: 1.08,
-    bevelEnabled: true,
-    bevelThickness: 0.22,
-    bevelSize: 0.16,
-    bevelSegments: 6,
-  });
-  geo.translate(0, 0, -0.54);
+  const geo = new RoundedBoxGeometry(1, 1, 0.62, 3, 0.13);
   geo.computeVertexNormals();
   return geo;
 }
 
 export function crystalCoreGeometry(): THREE.BufferGeometry {
-  const geo = crystalGeometry();
-  geo.scale(0.38, 0.38, 0.46);
+  const geo = new RoundedBoxGeometry(0.62, 0.62, 0.42, 2, 0.1);
+  geo.computeVertexNormals();
   return geo;
 }
 
 export function bevelBarGeometry(): THREE.BufferGeometry {
-  return new THREE.BoxGeometry(1.04, 0.048, 0.048);
+  return new THREE.BoxGeometry(1.06, 0.022, 0.022);
 }

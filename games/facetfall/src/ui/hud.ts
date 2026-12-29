@@ -226,7 +226,7 @@ export class Hud {
     this.banner.textContent = warn.length
       ? `${focus.name} is lit. Pressure rising on ${warn.join(", ")}.`
       : `${focus.name} is lit. ${chapter?.showHow ?? ""}`;
-    this.paintNext(sim.faces[sim.focus].nextId);
+    this.paintNext(sim.faces[sim.focus].nextId, sim.focus);
     for (const node of this.net.querySelectorAll<HTMLButtonElement>(".face")) {
       const id = node.dataset.face as FaceId;
       const face = sim.faces[id];
@@ -239,23 +239,33 @@ export class Hud {
     }
   }
 
-  private paintNext(id: string): void {
+  private paintNext(id: string, face: FaceId): void {
     const grid = this.next.querySelector<HTMLElement>("[data-role=next-grid]")!;
     grid.replaceChildren();
     const def = SHARD_BY_ID[id];
     if (!def) return;
     const cells = shardCells(id, 0);
-    let maxX = 0;
-    let maxY = 0;
+    let minX = 99;
+    let minY = 99;
+    let maxX = -99;
+    let maxY = -99;
     for (const [x, y] of cells) {
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
       maxX = Math.max(maxX, x);
       maxY = Math.max(maxY, y);
     }
-    grid.style.gridTemplateColumns = `repeat(${maxX + 1}, 10px)`;
-    for (let y = 0; y <= maxY; y++) {
-      for (let x = 0; x <= maxX; x++) {
-        const pip = el("span", cells.some(([cx, cy]) => cx === x && cy === y) ? "pip on" : "pip");
-        pip.style.background = cells.some(([cx, cy]) => cx === x && cy === y) ? FACE_BY_ID[def.affinity].hex : "transparent";
+    const cols = maxX - minX + 1;
+    grid.style.gridTemplateColumns = `repeat(${cols}, 11px)`;
+    const color = FACE_BY_ID[face].hex;
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        const hit = cells.some(([cx, cy]) => cx === x && cy === y);
+        const pip = el("span", hit ? "pip on" : "pip");
+        if (hit) {
+          pip.style.background = color;
+          pip.style.filter = `brightness(${1 + def.toneShift.l * 2.2})`;
+        }
         grid.appendChild(pip);
       }
     }

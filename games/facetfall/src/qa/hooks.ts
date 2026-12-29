@@ -1,7 +1,7 @@
 import type { FacetfallApp } from "../app/index.ts";
 import { audioBufferToWav, renderIntroMix } from "../audio/score.ts";
+import { RULES, shardCells, TETROMINO_IDS } from "../content/index.ts";
 import { emptyIntent } from "../game/input.ts";
-import { shardCells } from "../content/index.ts";
 import { createSim, edgeCross as crossEdge, hardDrop, rotateCube, setFocus, stepSim } from "../world/index.ts";
 
 export function attachTestHooks(app: FacetfallApp): void {
@@ -48,13 +48,28 @@ export function attachTestHooks(app: FacetfallApp): void {
     },
     seatFlush(edge: "left" | "right" = "right") {
       const face = app.sim.faces[app.sim.focus];
-      face.active = { id: "wedge", rot: 0, x: edge === "left" ? 0 : 6, y: 2 };
+      face.active = { id: "o", rot: 0, x: edge === "left" ? 0 : RULES.cols - 2, y: 2 };
       face.lockAcc = 0;
       return face.active;
     },
     fillAndClearFace(faceId: "dawn" | "tide" | "grove" | "ember" | "dusk" | "void") {
       setFocus(app.sim, faceId);
       return hooks.fillAndClear();
+    },
+    stageNearFullRow(gapCol = 4, activeId: "i" | "o" | "t" | "s" | "z" | "j" | "l" = "i", activeRot = 1, activeX = 2) {
+      const face = app.sim.faces[app.sim.focus];
+      for (let y = 0; y < RULES.rows; y++) {
+        for (let x = 0; x < RULES.cols; x++) face.grid[y]![x] = null;
+      }
+      const row = RULES.rows - 1;
+      for (let x = 0; x < RULES.cols; x++) {
+        if (x === gapCol) continue;
+        face.grid[row]![x] = { shardId: TETROMINO_IDS[x % TETROMINO_IDS.length]!, affinity: face.id };
+      }
+      face.active = { id: activeId, rot: activeRot, x: activeX, y: 0 };
+      face.fallAcc = 0;
+      face.lockAcc = 0;
+      return { row, gapCol, active: { ...face.active } };
     },
     forceChapter(chapter: number) {
       app.input.queued = emptyIntent();
@@ -65,13 +80,12 @@ export function attachTestHooks(app: FacetfallApp): void {
       app.setFilmCard(kind);
     },
     paintWell() {
-      const shards = ["spark", "wedge", "chevron", "facet", "flame"] as const;
       for (const face of Object.values(app.sim.faces)) {
         if (!face.unlocked) continue;
-        for (let y = 10; y < 16; y++) {
-          for (let x = 0; x < 8; x++) {
-            if ((x + y + face.id.length) % 3 === 0) continue;
-            face.grid[y]![x] = { shardId: shards[(x + y) % shards.length]!, affinity: face.id };
+        for (let y = Math.max(0, RULES.rows - 5); y < RULES.rows; y++) {
+          for (let x = 0; x < RULES.cols; x++) {
+            if ((x + y + face.id.length) % 4 === 0) continue;
+            face.grid[y]![x] = { shardId: TETROMINO_IDS[(x + y) % TETROMINO_IDS.length]!, affinity: face.id };
           }
         }
       }
@@ -88,18 +102,19 @@ export function attachTestHooks(app: FacetfallApp): void {
     },
     fillAndClear() {
       const face = app.sim.faces[app.sim.focus];
-      for (let y = 0; y < 16; y++) {
-        for (let x = 0; x < 8; x++) face.grid[y]![x] = null;
+      for (let y = 0; y < RULES.rows; y++) {
+        for (let x = 0; x < RULES.cols; x++) face.grid[y]![x] = null;
       }
-      for (let x = 0; x < 8; x++) face.grid[15]![x] = { shardId: "spark", affinity: face.id };
-      const cells = shardCells("spark", 0);
+      const row = RULES.rows - 1;
+      for (let x = 0; x < RULES.cols; x++) face.grid[row]![x] = { shardId: "o", affinity: face.id };
+      const cells = shardCells("i", 1);
       let maxY = 0;
       for (const [, y] of cells) maxY = Math.max(maxY, y);
-      const landY = 15 - maxY;
+      const landY = row - maxY;
       for (const [cx, cy] of cells) {
-        if (landY + cy === 15) face.grid[15]![2 + cx] = null;
+        if (landY + cy === row) face.grid[row]![2 + cx] = null;
       }
-      face.active = { id: "spark", rot: 0, x: 2, y: Math.max(0, landY - 2) };
+      face.active = { id: "i", rot: 1, x: 2, y: Math.max(0, landY - 2) };
       const before = app.sim.stats.lines;
       hardDrop(app.sim);
       app.flushSimEvents();

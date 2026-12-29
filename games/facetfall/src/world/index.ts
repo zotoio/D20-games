@@ -8,9 +8,11 @@ export {
   type ActiveShard,
   type Grid,
   type LockedCell,
+  type NearFullRow,
   lockShard,
   lowerOneRow,
   maxHeight,
+  nearFullRows,
   occupies,
   pressureOf,
 } from "./board.ts";

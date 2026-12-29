@@ -1,7 +1,7 @@
 /** Tunable Facetfall rules. World and game code read these fields; they never hard-code a face id. */
 export const RULES = {
-  cols: 8,
-  rows: 16,
+  cols: 10,
+  rows: 12,
   stasisRate: 0.1,
   fallInterval: 0.72,
   minFallInterval: 0.18,

@@ -113,6 +113,9 @@ export function attachTestHooks(app: FacetfallApp): void {
     getDiagnostics() {
       return app.diagnostics();
     },
+    lookGlass() {
+      return app.diagnostics().glass;
+    },
     look() {
       const canvas = app.canvas;
       const gl = canvas.getContext("webgl2") ?? canvas.getContext("webgl");

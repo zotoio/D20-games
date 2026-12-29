@@ -13,14 +13,20 @@ export function crystalGeometry(): THREE.BufferGeometry {
   }
   shape.closePath();
   const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.26,
+    depth: 1.08,
     bevelEnabled: true,
-    bevelThickness: 0.09,
-    bevelSize: 0.07,
-    bevelSegments: 2,
+    bevelThickness: 0.22,
+    bevelSize: 0.16,
+    bevelSegments: 6,
   });
-  geo.translate(0, 0, -0.13);
+  geo.translate(0, 0, -0.54);
   geo.computeVertexNormals();
+  return geo;
+}
+
+export function crystalCoreGeometry(): THREE.BufferGeometry {
+  const geo = crystalGeometry();
+  geo.scale(0.38, 0.38, 0.46);
   return geo;
 }
 

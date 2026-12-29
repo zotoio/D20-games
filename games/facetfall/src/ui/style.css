@@ -61,10 +61,10 @@ html, body {
 .hud.finale-mode .goal,
 .hud.finale-mode .timers,
 .hud.finale-mode .next,
-.hud.finale-mode .net,
-.hud.finale-mode .touch,
 .hud.finale-mode .help-btn,
 .hud.finale-mode .mute-btn { visibility: hidden; }
+.hud.finale-mode .net,
+.hud.finale-mode .touch { display: none; visibility: hidden; }
 body.finale-screen .gd-help-launcher,
 body.finale-screen .gd-coach-layer { display: none !important; }
 
@@ -289,7 +289,7 @@ body.title-screen .gd-coach-layer { display: none !important; }
   .mute-btn { top: calc(10px + var(--safe-t)); right: calc(66px + var(--safe-r)); }
   .stats { margin-right: 128px; max-width: 42vw; overflow: hidden; }
   :root {
-    --gd-coach-bottom: max(310px, calc(env(safe-area-inset-bottom) + 298px)) !important;
+    --gd-coach-bottom: max(318px, calc(env(safe-area-inset-bottom) + 306px)) !important;
     --gd-launcher-top: max(210px, calc(env(safe-area-inset-top) + 198px));
   }
   body .gd-help-launcher { display: none !important; }
@@ -299,8 +299,18 @@ body.title-screen .gd-coach-layer { display: none !important; }
     bottom: var(--gd-coach-bottom) !important;
     transform: none !important;
     width: min(280px, calc(100vw - 16px));
-    max-height: 92px;
+    max-height: 96px;
+    padding-bottom: 18px;
+    overflow: hidden;
   }
+  body .gd-skip-btn {
+    bottom: 6px;
+  }
+  .finale-overlay {
+    place-items: end center;
+    padding: 16px 12px max(28px, env(safe-area-inset-bottom));
+  }
+  .finale-overlay .card { width: min(520px, calc(100vw - 24px)); }
 }
 
 @media (orientation: portrait) and (max-height: 700px) {

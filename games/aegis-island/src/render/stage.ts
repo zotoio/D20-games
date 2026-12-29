@@ -59,6 +59,11 @@ const PRESETS: Record<Quality, Preset> = {
 const TINTS = Object.fromEntries(BIOME_IDS.map((b) => [b, { ...BIOMES[b].air, fog: new THREE.Color(BIOMES[b].air.fog) }])) as Record<BiomeId, Tint>;
 const LIT = new THREE.Color();
 const UNDERGROUND = new THREE.Color(0x0b1a1a);
+const VIEW_KEY_TINT = new THREE.Color(0xfff1dc);
+const VIEW_RIM_TINT = new THREE.Color(0x8ec4ff);
+const VIEW_FILL_TINT = new THREE.Color(0xe6f0fa);
+const VIEW_ENV_BIAS = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.18, 0.42, 0.12));
+const VIEW_SUN_DIR_TMP = new THREE.Vector3();
 
 /** Everything on screen for one island. Building a new island disposes this and makes another. */
 export class Stage {
@@ -107,9 +112,10 @@ export class Stage {
   private readonly caveViolet = new THREE.PointLight(0xb05cff, 0, 34, 1.5);
   private readonly pylonMats: THREE.Material[] = [];
   private readonly pylonMeshes: THREE.InstancedMesh[] = [];
-  private readonly viewSun = new THREE.DirectionalLight(0xffffff, 2);
-  private readonly viewHemi = new THREE.HemisphereLight(0xd8e8ff, 0x3b342c, 0.55);
-  private readonly viewRim = new THREE.DirectionalLight(0xaad6ff, 0.55);
+  private readonly viewSun = new THREE.DirectionalLight(0xfff1dc, 2.4);
+  private readonly viewHemi = new THREE.HemisphereLight(0xd8e8ff, 0x26221c, 0.36);
+  private readonly viewRim = new THREE.DirectionalLight(0x9ecaff, 1.35);
+  private readonly viewFill = new THREE.DirectionalLight(0xdceeff, 0.85);
   private readonly viewFlash = new THREE.PointLight(0xffb060, 0, 2.4);
   private post: Post | null = null;
   private options: GraphicsOptions;
@@ -170,8 +176,9 @@ export class Stage {
       this.fx.group,
     );
     this.buildPylons();
-    this.viewRim.position.set(-2.2, 1.4, 1.6);
-    this.viewScene.add(this.viewCamera, this.viewSun, this.viewSun.target, this.viewHemi, this.viewRim, this.viewRim.target, this.viewFlash);
+    this.viewRim.position.set(-2.4, 1.8, -1.2);
+    this.viewFill.position.set(-2.1, 0.65, 2.2);
+    this.viewScene.add(this.viewCamera, this.viewSun, this.viewSun.target, this.viewHemi, this.viewRim, this.viewRim.target, this.viewFill, this.viewFill.target, this.viewFlash);
     this.viewFlash.position.set(0.1, -0.05, -0.9);
     if (this.preset.post) this.post = new Post(renderer, this.scene, this.camera, this.viewScene, this.viewCamera, this.preset.samples);
     shared.uCity.value.set(world.city.x, world.city.z, world.city.radius);
@@ -284,7 +291,7 @@ export class Stage {
     this.camera.aspect = this.viewCamera.aspect = aspect;
     // Aspect-aware viewmodel FOV: widen on narrow portrait phones while preserving supported 40-80 settings on landscape.
     const baseFov = this.options.weaponFov;
-    const portraitBoost = aspect < 1 ? Math.min(28, (1 / Math.max(aspect, 0.42) - 1) * 20) : 0;
+    const portraitBoost = aspect < 1 ? Math.min(26, (1 / Math.max(aspect, 0.42) - 1) * 20) : 0;
     this.viewCamera.fov = Math.min(92, baseFov + portraitBoost);
     this.camera.updateProjectionMatrix();
     this.viewCamera.updateProjectionMatrix();
@@ -388,17 +395,22 @@ export class Stage {
       this.sunTarget = this.collision.raycast(cam.x, cam.y, cam.z, d.x, d.y, d.z, 160) ? 0.12 : 1;
     }
     this.sunlit = damp(this.sunlit, this.sunTarget, 6, dt);
-    this.viewSun.color.copy(this.sky.lightColor);
-    this.viewSun.intensity = this.sky.light.intensity * this.sunlit + this.precipitation.flash * this.options.flashes * open * 2;
-    this.viewSun.position.copy(this.sky.lightDir).transformDirection(this.camera.matrixWorldInverse).multiplyScalar(4);
+    // Crisp 3-point hero viewmodel lighting: oblique warm key, cool silhouette rim, grazing left-hand fill.
+    this.viewSun.color.copy(this.sky.lightColor).lerp(VIEW_KEY_TINT, 0.35);
+    this.viewSun.intensity = Math.max(1.55, this.sky.light.intensity * this.sunlit * 1.18) + this.precipitation.flash * this.options.flashes * open * 2;
+    VIEW_SUN_DIR_TMP.copy(this.sky.lightDir).transformDirection(this.camera.matrixWorldInverse).multiplyScalar(3.6);
+    this.viewSun.position.set(1.85, 1.55, 1.15).lerp(VIEW_SUN_DIR_TMP, 0.32);
     this.viewHemi.color.copy(this.sky.hemi.color);
-    this.viewHemi.groundColor.copy(this.sky.hemi.groundColor);
-    this.viewHemi.intensity = this.sky.hemi.intensity * 0.92;
-    this.viewRim.color.copy(this.sky.hemi.color).lerp(this.sky.lightColor, 0.35);
-    this.viewRim.intensity = (0.48 + 0.36 * (1 - this.sky.night)) * (1 - this.under * 0.5);
+    this.viewHemi.groundColor.copy(this.sky.hemi.groundColor).multiplyScalar(0.65);
+    this.viewHemi.intensity = Math.max(0.22, this.sky.hemi.intensity * 0.48);
+    this.viewRim.color.copy(this.sky.hemi.color).lerp(VIEW_RIM_TINT, 0.55);
+    this.viewRim.intensity = (1.15 + 0.55 * (1 - this.sky.night)) * (1 - this.under * 0.35);
+    this.viewFill.color.copy(this.sky.hemi.color).lerp(VIEW_FILL_TINT, 0.45);
+    this.viewFill.intensity = (0.72 + 0.35 * (1 - this.sky.night)) * (1 - this.under * 0.35);
     this.viewScene.environment = this.scene.environment;
-    this.viewScene.environmentIntensity = Math.max(0.18, this.sky.envIntensity * 1.25);
-    this.viewScene.environmentRotation.setFromQuaternion(this.camera.quaternion.clone().invert());
+    this.viewScene.environmentIntensity = Math.max(0.28, this.sky.envIntensity * 1.48);
+    // Offset env rotation obliquely so specular horizon bands trace receiver chamfers & knuckle shells.
+    this.viewScene.environmentRotation.setFromQuaternion(this.camera.quaternion.clone().invert().multiply(VIEW_ENV_BIAS));
     this.viewFlash.intensity *= Math.exp(-dt * 26);
     this.ambience.update(dt, () => ({
       fx: this.fx, world: this.world, eye: cam, biome: this.biome, under: this.under, light: this.fx.ambient, scale: (this.preset.particles / 3000) * this.options.particles,

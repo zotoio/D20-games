@@ -22,6 +22,8 @@ interface WeaponBinding {
   displayAccent: string;
   leftGrip: readonly [number, number, number];
   rightGrip: readonly [number, number, number];
+  leftRot: readonly [number, number, number];
+  rightRot: readonly [number, number, number];
 }
 
 const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
@@ -32,8 +34,10 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.22, 0, 0],
     displaySize: [0.036, 0.019],
     displayAccent: "#5df2e0",
-    leftGrip: [-0.018, -0.026, -0.195],
-    rightGrip: [0.028, -0.088, 0.056],
+    leftGrip: [-0.058, -0.022, -0.128],
+    rightGrip: [0.034, -0.034, 0.086],
+    leftRot: [0.04, 0.06, -0.08],
+    rightRot: [0.22, -0.18, 0.42],
   },
   scatter: {
     magKey: "Scatter_Mag",
@@ -42,8 +46,10 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.24, 0, 0],
     displaySize: [0.034, 0.018],
     displayAccent: "#f0c35a",
-    leftGrip: [-0.018, -0.022, -0.320],
-    rightGrip: [0.030, -0.090, 0.056],
+    leftGrip: [-0.064, -0.014, -0.172],
+    rightGrip: [0.036, -0.036, 0.084],
+    leftRot: [0.06, 0.08, -0.12],
+    rightRot: [0.22, -0.18, 0.42],
   },
   rail: {
     magKey: "Rail_Mag",
@@ -52,8 +58,10 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.18, 0, 0],
     displaySize: [0.035, 0.018],
     displayAccent: "#64f8ff",
-    leftGrip: [-0.020, -0.036, -0.225],
-    rightGrip: [0.030, -0.092, 0.072],
+    leftGrip: [-0.066, -0.012, -0.126],
+    rightGrip: [0.034, -0.028, 0.098],
+    leftRot: [0.06, 0.08, -0.10],
+    rightRot: [0.20, -0.16, 0.40],
   },
   arc: {
     magKey: "Arc_Mag",
@@ -62,8 +70,10 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.22, 0, 0],
     displaySize: [0.034, 0.018],
     displayAccent: "#f0c35a",
-    leftGrip: [-0.016, -0.092, -0.340],
-    rightGrip: [0.030, -0.088, 0.058],
+    leftGrip: [-0.082, -0.026, -0.148],
+    rightGrip: [0.030, -0.058, 0.070],
+    leftRot: [0.05, 0.06, -0.10],
+    rightRot: [0.16, -0.10, 0.36],
   },
 };
 
@@ -94,24 +104,30 @@ function tuneMaterial(m: THREE.Material): void {
     m.emissive.setHex(0x32f6e6);
     m.emissiveIntensity = 1.45;
   } else if (n.includes("Titanium")) {
-    m.color.setHex(0x88949e);
-    m.metalness = 0.80;
-    m.roughness = 0.30;
-    m.normalScale.set(0.14, 0.14);
-    m.envMapIntensity = 0.78;
+    m.color.setHex(0x98a4b0);
+    m.metalness = 0.88;
+    m.roughness = 0.25;
+    m.normalScale.set(0.38, 0.38);
+    m.envMapIntensity = 1.08;
+  } else if (n.includes("EdgeHighlight")) {
+    m.color.setHex(0xb8c2cc);
+    m.metalness = 0.94;
+    m.roughness = 0.22;
+    m.normalScale.set(0.28, 0.28);
+    m.envMapIntensity = 1.25;
   } else if (n.includes("Gunmetal")) {
     // Preserve custom 2048x2048 stencil decal albedo & chipped edge wear.
     m.color.setHex(0xffffff);
-    m.metalness = 0.58;
-    m.roughness = 0.42;
-    m.normalScale.set(0.28, 0.28);
-    m.envMapIntensity = 0.82;
+    m.metalness = 0.66;
+    m.roughness = 0.36;
+    m.normalScale.set(0.66, 0.66);
+    m.envMapIntensity = 1.05;
   } else if (n.includes("GunDark")) {
-    m.color.setHex(0x242a33);
-    m.metalness = 0.68;
-    m.roughness = 0.44;
-    m.normalScale.set(0.20, 0.20);
-    m.envMapIntensity = 0.76;
+    m.color.setHex(0x28303b);
+    m.metalness = 0.72;
+    m.roughness = 0.38;
+    m.normalScale.set(0.42, 0.42);
+    m.envMapIntensity = 0.96;
   } else if (n.includes("Copper")) {
     m.color.setHex(0xdc7c3e);
     m.metalness = 0.94;
@@ -142,41 +158,53 @@ function tuneMaterial(m: THREE.Material): void {
     m.metalness = 0.08;
     m.roughness = 0.50;
     m.envMapIntensity = 0.62;
+  } else if (n.includes("GloveCarbon")) {
+    // Knuckle shells must read as matte polymer, not chrome, under raking viewmodel sun.
+    m.color.setHex(0x2c3136);
+    m.metalness = 0.08;
+    m.roughness = 0.68;
+    m.normalScale.set(0.55, 0.55);
+    m.envMapIntensity = 0.28;
   } else if (n.includes("Carbon")) {
     m.color.setHex(0xffffff);
-    m.metalness = 0.22;
-    m.roughness = 0.34;
-    m.normalScale.set(0.45, 0.45);
-    m.envMapIntensity = 0.74;
+    m.metalness = 0.28;
+    m.roughness = 0.28;
+    m.normalScale.set(0.84, 0.84);
+    m.envMapIntensity = 0.94;
   } else if (n.includes("Rubber")) {
     m.color.setHex(0xffffff);
     m.metalness = 0.0;
     m.roughness = 0.90;
-    m.normalScale.set(0.55, 0.55);
-    m.envMapIntensity = 0.40;
+    m.normalScale.set(0.82, 0.82);
+    m.envMapIntensity = 0.38;
   } else if (n.includes("GloveLeather")) {
-    m.color.setHex(0xffffff);
+    m.color.setHex(0xb7b1a8);
     m.metalness = 0.0;
-    m.roughness = 0.62;
-    m.normalScale.set(0.65, 0.65);
-    m.envMapIntensity = 0.45;
+    m.roughness = 0.78;
+    m.normalScale.set(0.92, 0.92);
+    m.envMapIntensity = 0.32;
   } else if (n.includes("SleeveCordura")) {
     m.color.setHex(0xffffff);
     m.metalness = 0.0;
-    m.roughness = 0.88;
-    m.normalScale.set(0.55, 0.55);
-    m.envMapIntensity = 0.38;
+    m.roughness = 0.94;
+    m.normalScale.set(0.95, 0.95);
+    m.envMapIntensity = 0.22;
   } else if (n.includes("GloveArmor")) {
-    m.color.setHex(0x3a5656);
-    m.metalness = 0.56;
-    m.roughness = 0.38;
-    m.normalScale.set(0.18, 0.18);
-    m.envMapIntensity = 0.72;
+    m.color.setHex(0x2b3539);
+    m.metalness = 0.12;
+    m.roughness = 0.70;
+    m.normalScale.set(0.40, 0.40);
+    m.envMapIntensity = 0.32;
+  } else if (n.includes("GloveStitch")) {
+    m.color.setHex(0x4b4a3f);
+    m.metalness = 0.0;
+    m.roughness = 0.90;
+    m.envMapIntensity = 0.22;
   } else if (n.includes("GloveChrome")) {
-    m.color.setHex(0x9ca8b2);
-    m.metalness = 0.88;
-    m.roughness = 0.22;
-    m.envMapIntensity = 0.85;
+    m.color.setHex(0x8a949c);
+    m.metalness = 0.72;
+    m.roughness = 0.38;
+    m.envMapIntensity = 0.55;
   }
 }
 
@@ -223,19 +251,29 @@ export function weaponRig(w: Workshop, id: WeaponId): Rig {
 
   const left = w.joint(root, ...bind.leftGrip);
   const right = w.joint(root, ...bind.rightGrip);
+  left.rotation.set(...bind.leftRot);
+  right.rotation.set(...bind.rightRot);
   const hGlb = handsGlb(id);
   if (hGlb) {
-    const clonedHands = cloneStaticGlb(hGlb, { castShadow: false, receiveShadow: true, envMapIntensity: 0.65 });
+    const clonedHands = cloneStaticGlb(hGlb, { castShadow: false, receiveShadow: true, envMapIntensity: 0.42 });
     tuneHierarchy(clonedHands);
     const foundL = clonedHands.getObjectByName("Hand_L");
     const foundR = clonedHands.getObjectByName("Hand_R");
-    if (foundL) left.add(foundL);
-    else left.add(leftHand(w));
-    if (foundR) right.add(foundR);
-    else right.add(rightHand(w));
+    if (foundL) {
+      foundL.scale.setScalar(1.18);
+      left.add(foundL);
+    } else left.add(leftHand(w));
+    if (foundR) {
+      foundR.scale.setScalar(1.22);
+      right.add(foundR);
+    } else right.add(rightHand(w));
   } else {
-    left.add(leftHand(w));
-    right.add(rightHand(w));
+    const lh = leftHand(w);
+    const rh = rightHand(w);
+    lh.scale.setScalar(1.18);
+    rh.scale.setScalar(1.22);
+    left.add(lh);
+    right.add(rh);
   }
 
   const joints: Rig["joints"] = { muzzle, mag, slide, ads, left };

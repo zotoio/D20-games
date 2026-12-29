@@ -12,10 +12,10 @@ import {
 import "@demos/guidance/styles.css";
 import * as THREE from "three";
 import { FacetfallScore } from "../audio/index.ts";
-import { FACE_IDS } from "../content/index.ts";
+import { FACE_IDS, type FaceId } from "../content/index.ts";
 import { IntentReader } from "../game/index.ts";
 import { FacetfallStage } from "../render/index.ts";
-import { FACETFALL_MECHANICS, type FacetfallGuideCtx, Hud } from "../ui/index.ts";
+import { FACETFALL_MECHANICS, type FacetfallGuideCtx, Hud, ShowHowOverlay } from "../ui/index.ts";
 import {
   activePressure,
   createSim,
@@ -24,6 +24,7 @@ import {
   moveFocus,
   rotateCube,
   rotateFocusShard,
+  setFocus,
   stepSim,
   type FacetfallSim,
 } from "../world/index.ts";
@@ -42,12 +43,15 @@ export class FacetfallApp {
   rotatedCube = false;
   crossed = false;
   cleared = false;
+  film = false;
+  cinematic = false;
   private readonly stage: FacetfallStage;
   private readonly hud: Hud;
   private readonly score: FacetfallScore;
   private readonly governor: AdaptiveSession;
   private readonly guidance: GuidanceDirector<FacetfallGuideCtx>;
   readonly coach: GuidanceCoachView<FacetfallGuideCtx>;
+  private readonly showhow: ShowHowOverlay;
   private readonly codex: HelpCodex<FacetfallGuideCtx>;
   private last = 0;
   private acc = 0;
@@ -57,8 +61,13 @@ export class FacetfallApp {
   private orbitPitch = 0;
   private dragging = false;
   private lastPtr = { x: 0, y: 0 };
-  private swipe = { x: 0, y: 0, t: 0 };
+  private swipe = { x: 0, y: 0, t: 0, onWell: false, fingers: 1 };
   private gpuRenderer = "";
+  private stuckFor = 0;
+  private lastChapter = 1;
+  private timelapse = false;
+  private timelapseIndex = 0;
+  private filmCard: HTMLElement | null = null;
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement, seed = 1977) {
     this.canvas = canvas;
@@ -74,8 +83,7 @@ export class FacetfallApp {
     this.renderer.setPixelRatio(this.governor.pixelRatio);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.NoToneMapping;
-    this.stage = new FacetfallStage(budget);
+    this.stage = new FacetfallStage(budget, this.renderer);
     this.stage.resize(window.innerWidth, window.innerHeight);
     this.sim = createSim(seed, 1);
     this.score = new FacetfallScore();
@@ -89,7 +97,11 @@ export class FacetfallApp {
       onMute: () => this.toggleMute(),
       onExport: () => this.exportImage(),
       onIntent: (name) => this.touchIntent(name),
+      onFocus: (face) => this.focusFace(face),
+      onWatchIntro: () => this.watchIntro(),
+      onTimelapse: () => this.playTimelapse(),
     });
+    this.showhow = new ShowHowOverlay(ui);
     this.guidance = new GuidanceDirector<FacetfallGuideCtx>({
       gameId: "facetfall",
       mechanics: FACETFALL_MECHANICS,
@@ -105,14 +117,18 @@ export class FacetfallApp {
     });
     this.bind();
     this.hud.setTitleVisible(true);
+    document.body.classList.add("title-screen");
     this.loop(0);
   }
 
   start(): void {
-    void this.score.unlock();
+    void this.unlockAudio();
     this.screen = "play";
     this.hud.setTitleVisible(false);
+    document.body.classList.remove("title-screen");
     this.sim.paused = false;
+    this.stage.sculpture = false;
+    this.stage.cinematic = this.cinematic;
   }
 
   restart(): void {
@@ -122,6 +138,21 @@ export class FacetfallApp {
     this.hud.setTitleVisible(false);
     this.hud.setFinale(false, this.sim);
     this.hud.setPaused(false);
+    document.body.classList.remove("finale-screen");
+    this.stage.sculpture = false;
+    this.timelapse = false;
+      this.coach.setVisible(true);
+  }
+
+  presentFinale(): void {
+    this.sim.paused = false;
+    this.screen = "finale";
+    this.stage.sculpture = true;
+    this.hud.setPaused(false);
+    this.hud.setFinale(true, this.sim);
+    this.showhow.setMechanic(null);
+    this.coach.setVisible(false);
+    document.body.classList.add("finale-screen");
   }
 
   setPaused(on: boolean): void {
@@ -138,7 +169,7 @@ export class FacetfallApp {
   step(seconds: number, draw = true): void {
     const steps = Math.max(1, Math.round(seconds * 60));
     for (let i = 0; i < steps; i++) this.tick(1 / 60);
-    if (draw) this.draw(1 / 60);
+    if (draw) this.draw(Math.max(seconds, 1 / 60));
   }
 
   diagnostics() {
@@ -165,6 +196,34 @@ export class FacetfallApp {
     this.renderer.dispose();
   }
 
+  setFilmMode(on: boolean, cinematic = false): void {
+    this.film = on;
+    this.cinematic = cinematic;
+    this.stage.film = on;
+    this.stage.cinematic = cinematic;
+    this.hud.setTitleVisible(!on);
+    if (on) this.coach.setVisible(false);
+  }
+
+  setFilmCard(kind: "title" | "end" | null): void {
+    if (!this.filmCard) {
+      this.filmCard = document.createElement("div");
+      this.filmCard.className = "overlay film-card";
+      this.canvas.parentElement?.append(this.filmCard);
+    }
+    this.filmCard.replaceChildren();
+    if (!kind) {
+      this.filmCard.hidden = true;
+      return;
+    }
+    this.filmCard.hidden = false;
+    const h = document.createElement("h1");
+    h.textContent = "FACETFALL";
+    const p = document.createElement("p");
+    p.textContent = kind === "title" ? "Six wells. One lit face." : "Look back at the cube you held.";
+    this.filmCard.append(h, p);
+  }
+
   private ctx(): FacetfallGuideCtx {
     return {
       sim: this.sim,
@@ -176,7 +235,16 @@ export class FacetfallApp {
     };
   }
 
+  private async unlockAudio(): Promise<void> {
+    await this.score.unlock();
+    this.score.setMuted(this.muted);
+  }
+
   private tick(dt: number): void {
+    if (this.timelapse && this.screen === "finale") {
+      this.advanceTimelapse();
+      return;
+    }
     if (this.screen !== "play") return;
     this.sim.events = [];
     const intent = this.input.consume();
@@ -221,9 +289,33 @@ export class FacetfallApp {
     stepSim(this.sim, dt);
     this.handleEvents();
     this.guidance.update(this.ctx(), dt, this.codex.isOpen);
+    this.unstickGuidance(dt);
+    if (this.sim.chapter !== this.lastChapter) {
+      this.lastChapter = this.sim.chapter;
+      if (this.sim.chapter === 2) this.guidance.replay("rotate_cube");
+    }
     if (this.sim.won || this.sim.over) {
       this.screen = "finale";
+      this.stage.sculpture = true;
       this.hud.setFinale(true, this.sim);
+      this.showhow.setMechanic(null);
+      this.coach.setVisible(false);
+      document.body.classList.add("finale-screen");
+    }
+  }
+
+  private unstickGuidance(dt: number): void {
+    const active = this.guidance.getActiveGuide();
+    if (!active) {
+      this.stuckFor = 0;
+      this.showhow.setMechanic(null);
+      return;
+    }
+    this.showhow.setMechanic(this.film ? null : active.mechanic.id);
+    this.stuckFor += dt;
+    if (this.stuckFor > 11) {
+      this.guidance.skip();
+      this.stuckFor = 0;
     }
   }
 
@@ -236,11 +328,22 @@ export class FacetfallApp {
       if (event.type === "clear") {
         this.cleared = true;
         this.score.play("clear", face);
+        this.stage.pulse("clear", this.sim, face);
       }
       if (event.type === "warn") this.score.play("warn", face);
-      if (event.type === "affinity") this.score.play("affinity", face);
-      if (event.type === "ring") this.score.play("ring", face);
-      if (event.type === "cube") this.score.play("cube", face);
+      if (event.type === "affinity") {
+        this.score.play("affinity", face);
+        this.stage.pulse("affinity", this.sim, this.sim.focus);
+      }
+      if (event.type === "ring") {
+        this.score.play("ring", face);
+        this.stage.pulse("ring", this.sim, face);
+      }
+      if (event.type === "cube") {
+        this.score.play("cube", face);
+        this.stage.pulse("cube", this.sim, face);
+      }
+      if (event.type === "unlock") this.stage.pulse("unlock", this.sim, face);
       if (event.type === "edge") this.score.play("edge", face);
       this.guidance.notify({ type: event.type }, this.ctx());
     }
@@ -257,10 +360,14 @@ export class FacetfallApp {
     const budget = DEFAULT_BUDGETS[this.governor.preset];
     this.stage.applyQuality(budget, frame.view, frame.pixelRatio, this.renderer);
     this.stage.reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    this.stage.film = this.film;
+    this.stage.cinematic = this.cinematic;
     this.stage.setOrbit(this.orbitYaw, this.orbitPitch);
     this.stage.sync(this.sim, dt);
     this.stage.render(this.renderer);
-    this.hud.sync(this.sim);
+    if (!this.film) this.hud.sync(this.sim);
+    this.showhow.tick(dt);
+    this.showhow.place(this.stage.wellScreenRect(this.canvas));
   }
 
   private loop = (now: number): void => {
@@ -277,17 +384,63 @@ export class FacetfallApp {
   };
 
   private touchIntent(name: string): void {
+    void this.unlockAudio();
     if (name === "left") this.input.press("ArrowLeft");
     if (name === "right") this.input.press("ArrowRight");
     if (name === "rotR") this.input.press("ArrowUp");
+    if (name === "soft") this.input.press("ArrowDown");
     if (name === "hard") this.input.press("Space");
+    if (name === "pushL") this.input.press("KeyU");
+    if (name === "pushR") this.input.press("KeyO");
     if (name === "cubeL") this.input.press("KeyJ");
     if (name === "cubeR") this.input.press("KeyL");
+    if (name === "cubeU") this.input.press("KeyI");
+    if (name === "cubeD") this.input.press("KeyK");
+    if (name === "pause") this.input.press("Escape");
   }
 
   private toggleMute(): void {
+    void this.unlockAudio();
     this.muted = !this.muted;
     this.score.setMuted(this.muted);
+    this.hud.setMuted(this.muted);
+  }
+
+  private watchIntro(): void {
+    void this.unlockAudio();
+    this.hud.showIntro();
+  }
+
+  private focusFace(face: FaceId): void {
+    if (this.screen !== "play") return;
+    setFocus(this.sim, face);
+    this.rotatedCube = true;
+  }
+
+  private playTimelapse(): void {
+    this.timelapse = true;
+    this.timelapseIndex = 0;
+  }
+
+  private advanceTimelapse(): void {
+    const frames = this.sim.replay;
+    if (frames.length === 0) {
+      this.timelapse = false;
+      return;
+    }
+    const frame = frames[Math.min(this.timelapseIndex, frames.length - 1)]!;
+    this.sim.focus = frame.focus;
+    for (const id of FACE_IDS) {
+      const snap = frame.grids[id];
+      for (let y = 0; y < snap.length; y++) {
+        for (let x = 0; x < snap[y]!.length; x++) {
+          const shardId = snap[y]![x];
+          this.sim.faces[id].grid[y]![x] = shardId ? { shardId, affinity: id } : null;
+        }
+      }
+    }
+    this.timelapseIndex++;
+    if (this.timelapseIndex >= frames.length) this.timelapse = false;
   }
 
   private exportImage(): void {
@@ -299,8 +452,14 @@ export class FacetfallApp {
     a.click();
   }
 
+  private onWell(x: number, y: number): boolean {
+    const rect = this.stage.wellScreenRect(this.canvas);
+    return x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h;
+  }
+
   private bind(): void {
     window.addEventListener("keydown", (e) => {
+      void this.unlockAudio();
       this.input.press(e.code);
       if (e.code === "Space") e.preventDefault();
     });
@@ -310,9 +469,16 @@ export class FacetfallApp {
       this.stage.resize(window.innerWidth, window.innerHeight);
     });
     this.canvas.addEventListener("pointerdown", (e) => {
+      void this.unlockAudio();
       this.dragging = true;
       this.lastPtr = { x: e.clientX, y: e.clientY };
-      this.swipe = { x: e.clientX, y: e.clientY, t: performance.now() };
+      this.swipe = {
+        x: e.clientX,
+        y: e.clientY,
+        t: performance.now(),
+        onWell: this.onWell(e.clientX, e.clientY),
+        fingers: e.isPrimary ? 1 : 2,
+      };
       this.canvas.setPointerCapture(e.pointerId);
     });
     this.canvas.addEventListener("pointermove", (e) => {
@@ -323,6 +489,16 @@ export class FacetfallApp {
       if (this.screen === "finale") {
         this.orbitYaw += dx * 0.005;
         this.orbitPitch += dy * 0.005;
+        return;
+      }
+      if (this.screen === "play" && this.swipe.onWell && this.swipe.fingers === 1) {
+        if (Math.abs(dx) > 18) {
+          moveFocus(this.sim, dx > 0 ? "right" : "left");
+          this.moved = true;
+          this.lastPtr = { x: e.clientX, y: e.clientY };
+        } else if (dy > 22) {
+          moveFocus(this.sim, "soft");
+        }
       }
     });
     this.canvas.addEventListener("pointerup", (e) => {
@@ -331,18 +507,15 @@ export class FacetfallApp {
       const dy = e.clientY - this.swipe.y;
       const dt = performance.now() - this.swipe.t;
       if (this.screen !== "play") return;
-      if (Math.hypot(dx, dy) > 48 && dt < 500) {
+      const rotateCubeSwipe = !this.swipe.onWell || this.swipe.fingers > 1;
+      if (rotateCubeSwipe && Math.hypot(dx, dy) > 48 && dt < 500) {
         if (Math.abs(dx) > Math.abs(dy)) {
           rotateCube(this.sim, dx > 0 ? -1 : 1, 0);
-          this.rotatedCube = true;
         } else {
           rotateCube(this.sim, 0, dy > 0 ? -1 : 1);
-          this.rotatedCube = true;
         }
-      } else if (Math.abs(dx) > 18) {
-        moveFocus(this.sim, dx > 0 ? "right" : "left");
-        this.moved = true;
-      } else {
+        this.rotatedCube = true;
+      } else if (this.swipe.onWell && Math.abs(dx) < 18 && Math.abs(dy) < 18) {
         rotateFocusShard(this.sim, 1);
         this.rotatedShard = true;
       }

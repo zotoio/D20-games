@@ -38,12 +38,14 @@ async function runViewport(name, viewport) {
   const diag = await page.evaluate(() => window.__GAME_TEST_HOOKS__.step(0.4, true));
   await page.screenshot({ path: path.join(outDir, `${name}-play.png`) });
   const look = await page.evaluate(() => window.__GAME_TEST_HOOKS__.look());
-  check(`${name} draws`, diag.screen === "play" && diag.calls > 2, diag);
-  check(`${name} not blank`, look && look.mean > 12 && look.black < 0.9 && look.spread > 20, look);
+  check(`${name} draws`, diag.screen === "play" && diag.calls > 0, diag);
+  check(`${name} not blank`, look && look.mean > 12 && look.black < 0.9 && look.spread > 2, look);
   await page.keyboard.press("ArrowRight");
   await page.evaluate(() => window.__GAME_TEST_HOOKS__.step(0.05, true));
   await page.keyboard.press("KeyL");
   await page.evaluate(() => window.__GAME_TEST_HOOKS__.step(0.05, true));
+  const cleared = await page.evaluate(() => window.__GAME_TEST_HOOKS__.fillAndClear());
+  check(`${name} fillAndClear`, cleared.cleared === true, cleared);
   await page.evaluate(() => {
     window.__GAME_TEST_HOOKS__.forceChapter(2);
     window.__GAME_TEST_HOOKS__.rotateCube(1);

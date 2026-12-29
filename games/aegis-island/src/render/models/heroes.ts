@@ -8,6 +8,18 @@ export interface HeroAssets {
   drone: GLTF | null;
   relay: GLTF | null;
   commander: GLTF | null;
+  npcOkafor: GLTF | null;
+  npcOkaforLod1: GLTF | null;
+  npcRourke: GLTF | null;
+  npcRourkeLod1: GLTF | null;
+  npcMoss: GLTF | null;
+  npcMossLod1: GLTF | null;
+  npcWick: GLTF | null;
+  npcWickLod1: GLTF | null;
+  npcSable: GLTF | null;
+  npcSableLod1: GLTF | null;
+  trooper: GLTF | null;
+  trooperLod1: GLTF | null;
   vk9Rifle: GLTF | null;
   muleRover: GLTF | null;
   campShelter: GLTF | null;
@@ -23,6 +35,18 @@ const cache: HeroAssets = {
   drone: null,
   relay: null,
   commander: null,
+  npcOkafor: null,
+  npcOkaforLod1: null,
+  npcRourke: null,
+  npcRourkeLod1: null,
+  npcMoss: null,
+  npcMossLod1: null,
+  npcWick: null,
+  npcWickLod1: null,
+  npcSable: null,
+  npcSableLod1: null,
+  trooper: null,
+  trooperLod1: null,
   vk9Rifle: null,
   muleRover: null,
   campShelter: null,
@@ -34,7 +58,7 @@ const cache: HeroAssets = {
 
 let pending: Promise<void> | null = null;
 
-/** Preloads ComfyUI + TRELLIS.2 + Blender hard-surface hero GLBs once on startup. */
+/** Preloads ComfyUI + TRELLIS.2 + Blender hero GLBs and NPC LOD1s once on startup. */
 export function preloadHeroAssets(): Promise<void> {
   if (pending) return pending;
   const load = async (key: keyof HeroAssets, rel: string) => {
@@ -50,6 +74,18 @@ export function preloadHeroAssets(): Promise<void> {
     load("drone", "assets/models/aegis-drone.glb"),
     load("relay", "assets/models/aegis-relay.glb"),
     load("commander", "assets/models/resistance-commander-rigged.glb"),
+    load("npcOkafor", "assets/models/npc-okafor.glb"),
+    load("npcOkaforLod1", "assets/models/npc-okafor-lod1.glb"),
+    load("npcRourke", "assets/models/npc-rourke.glb"),
+    load("npcRourkeLod1", "assets/models/npc-rourke-lod1.glb"),
+    load("npcMoss", "assets/models/npc-moss.glb"),
+    load("npcMossLod1", "assets/models/npc-moss-lod1.glb"),
+    load("npcWick", "assets/models/npc-wick.glb"),
+    load("npcWickLod1", "assets/models/npc-wick-lod1.glb"),
+    load("npcSable", "assets/models/npc-sable.glb"),
+    load("npcSableLod1", "assets/models/npc-sable-lod1.glb"),
+    load("trooper", "assets/models/resistance-trooper.glb"),
+    load("trooperLod1", "assets/models/resistance-trooper-lod1.glb"),
     load("vk9Rifle", "assets/models/vk9-rifle-hero.glb"),
     load("muleRover", "assets/models/mule-rover-hero.glb"),
     load("campShelter", "assets/models/camp-shelter-hero.glb"),

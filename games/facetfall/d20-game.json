@@ -1,0 +1,85 @@
+{
+  "slug": "facetfall",
+  "title": "Facetfall",
+  "tagline": "A falling-shard puzzle on a glass cube: six wells, one lit face, and a campaign that teaches you to hold all of them.",
+  "summary": "Facetfall is an original falling-block puzzle. You play one lit focus face of a cube while the other faces wait in stasis at about a tenth of normal speed. Rotate the cube, push shards across seams, and send affinity light to neighbouring faces. Chapters unlock faces one by one until a finale cube clear, then a timelapse and an orbitable sculpture of the run.",
+  "genre": "Cube Falling-Shard Puzzle",
+  "status": "playable",
+  "listed": true,
+  "released": "2026-12-29",
+  "order": 7,
+  "accent": "5Y 7.4/10",
+  "accentSecondary": "5BG 6.8/8",
+  "multiplayer": false,
+  "studioVersion": "D20 v1.4.0",
+  "highlights": [
+    "Six-face cube board with stasis and pressure rings",
+    "Edge crossing, affinity light, ring clears, cube clear",
+    "Chapter arc from one face to six",
+    "Unfolded-cube net with glanceable pressure bars",
+    "Adaptive soundtrack and tactile WebAudio SFX",
+    "Adaptive quality tiers with Ultra 60 fps default"
+  ],
+  "controls": [
+    { "keys": "A D / Arrows", "action": "Move the falling shard" },
+    { "keys": "W / Z / Up", "action": "Rotate the shard" },
+    { "keys": "S / Down", "action": "Soft drop" },
+    { "keys": "Space", "action": "Hard drop" },
+    { "keys": "J L / I K", "action": "Rotate the cube to change focus" },
+    { "keys": "U / O", "action": "Push a flush shard across an edge" },
+    { "keys": "H / ?", "action": "Open help" },
+    { "keys": "Esc / P", "action": "Pause" }
+  ],
+  "starterPrompts": [
+    {
+      "id": "facetfall-cube-wells",
+      "title": "Falling shards on a cube",
+      "target": "Spatial puzzle · browser",
+      "prompt": "I want a falling-block puzzle played on the faces of a cube, so several wells run at once without becoming overwhelming. Mood: glass, light, and calm focus. Goal: keep every face alive, feel clever when a rescue lands, and look back at the finished cube."
+    }
+  ],
+  "prompts": [
+    {
+      "label": "Owner brief",
+      "date": "2026-12-29",
+      "model": "Grok 4.7",
+      "kind": "verbatim",
+      "text": "i want tetris, but inside a cube, so there are potentially 6 different tetris games going at once that have affinity and are designed and surfaced in a way that makes this complex task seem not overwhelming, challenging, but doable. the user has to work hard, but feel like a genius doing it and looking back at what they did. 6 tetris games is impossible in classical terms, so invent gameplay mechanics and arc that make this possible."
+    }
+  ],
+  "videos": [
+    {
+      "id": "intro",
+      "title": "Intro Film",
+      "duration": "0:18",
+      "caption": "1280x720 GPU intro rendered on RTX 4090: one lit well, cube turns, edge crossing, and a six-face finale. Adaptive Tone.js score, no voice.",
+      "src": "media/facetfall-intro.mp4",
+      "poster": "media/facetfall-poster.png"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "artifacts/media/desktop-play.png",
+      "alt": "Facetfall chapter 1 with Dawn lit on the glass cube",
+      "caption": "Chapter 1 · First Light — one lit well, glanceable net, and a show-how for steering a shard."
+    },
+    {
+      "src": "artifacts/media/desktop-rotated.png",
+      "alt": "Facetfall cube rotated so Tide is the lit focus face",
+      "caption": "Chapter 2 · Turn the Glass — rotating the cube lights Tide while Dawn waits in stasis."
+    },
+    {
+      "src": "artifacts/media/six-faces.png",
+      "alt": "Facetfall chapter 6 with all six cube faces unlocked",
+      "caption": "Chapter 6 · Whole Cube — six wells, pressure rings, and the unfolded net."
+    },
+    {
+      "src": "artifacts/media/mobile-play.png",
+      "alt": "Facetfall mobile portrait layout with touch controls",
+      "caption": "Mobile portrait — swipe and tap controls, safe-area HUD, and the cube net."
+    }
+  ],
+  "photosensitivityNote": "Facetfall uses steady face lighting and pressure rings. Reduced-motion shortens cube turns. No strobing.",
+  "showcaseStory": "Facetfall keeps six falling-shard wells readable with a lit focus face, stasis on the rest, a cube net, and a chapter arc that unlocks one face at a time.",
+  "showcaseToolIds": ["d20-plugin", "playwright"]
+}

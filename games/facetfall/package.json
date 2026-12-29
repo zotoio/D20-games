@@ -1,0 +1,37 @@
+{
+  "name": "facetfall",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5214",
+    "build": "tsc --noEmit && vite build",
+    "start": "vite preview --host 127.0.0.1 --port 5215",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "qa": "node scripts/qa.mjs",
+    "qa:matrix": "node scripts/qa-matrix.mjs",
+    "film": "node scripts/film-intro.mjs"
+  },
+  "dependencies": {
+    "@demos/core": "workspace:*",
+    "@demos/guidance": "workspace:*",
+    "@demos/quality": "workspace:*",
+    "@demos/showcase-ui": "workspace:*",
+    "@fontsource/barlow-condensed": "catalog:",
+    "@fontsource/ibm-plex-mono": "catalog:",
+    "@fontsource/unbounded": "catalog:",
+    "three": "catalog:",
+    "tone": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@demos/testkit": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/three": "catalog:",
+    "playwright": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

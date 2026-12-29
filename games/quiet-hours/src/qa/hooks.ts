@@ -18,6 +18,7 @@ export interface QuietHoursTestHooks {
     sceneId: MechanicId;
     emotion: EmotionalState;
     graphicsQuality: string;
+    guidance: ReturnType<QuietHoursApp["renderer"]["getGuidanceDebugState"]>;
     truthsSpoken: number;
     debtsSettled: number;
     halvesReunited: boolean;
@@ -117,6 +118,7 @@ export function attachTestHooks(app: QuietHoursApp): void {
         sceneId: s.currentSceneId,
         emotion: snap.liveEmotion,
         graphicsQuality: app.engine.settings.graphicsQuality,
+        guidance: app.renderer.getGuidanceDebugState(),
         truthsSpoken: s.truthsSpoken,
         debtsSettled: s.debtsSettled,
         halvesReunited: s.halvesReunited,

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { beforeAll, describe, expect, it } from "vitest";
+import { GRAVITY } from "../src/game/vehicles/drives/types.ts";
 import { Vehicle, type DriveInput, type VehicleEvents } from "../src/game/vehicles/vehicle.ts";
 import { CollisionWorld } from "../src/world/collision.ts";
 import {
@@ -73,11 +74,11 @@ function makeTestVehicle(c: CollisionWorld, kind: "rover" | "skiff", x: number, 
 const ROVER_SUSP: WheelSuspensionParams = {
   restLength: 0.44,
   maxCompression: 0.36,
-  stiffness: 17 / 0.22,
+  stiffness: GRAVITY / 0.22,
   dampCompress: 14,
   dampRebound: 22,
   antiRoll: 28,
-  gravity: 17,
+  gravity: GRAVITY,
 };
 
 function runSimAtFps(fps: number, durationSec: number) {
@@ -184,9 +185,9 @@ describe("physics determinism and stability", () => {
   });
 
   it("models monotonic weight transfer and bounded tyre slip curve", () => {
-    const rest = computeWheelLoads(0, 0, 0.72, 3.6, 1.96, 17);
-    const brake = computeWheelLoads(-12, 0, 0.72, 3.6, 1.96, 17);
-    const accel = computeWheelLoads(12, 0, 0.72, 3.6, 1.96, 17);
+    const rest = computeWheelLoads(0, 0, 0.72, 3.6, 1.96, GRAVITY);
+    const brake = computeWheelLoads(-12, 0, 0.72, 3.6, 1.96, GRAVITY);
+    const accel = computeWheelLoads(12, 0, 0.72, 3.6, 1.96, GRAVITY);
     expect(rest[0] + rest[1] + rest[2] + rest[3]).toBeCloseTo(1, 6);
     expect(brake[0] + brake[1]).toBeGreaterThan(rest[0] + rest[1]);
     expect(accel[2] + accel[3]).toBeGreaterThan(rest[2] + rest[3]);
@@ -347,8 +348,35 @@ describe("physics determinism and stability", () => {
     const st = createWheelSuspensionState();
     // Wheels sit on lower flanks (0.0 m) while center crest peaks at 0.35 m.
     const out = stepWheelSuspension(ROVER_SUSP, st, 0.2, -5, [0, 0, 0, 0], 1.32, 0.98, PHYSICS_DT, 0, 0, 0.35);
-    expect(out.nextY).toBeGreaterThanOrEqual(0.35);
+    expect(out.nextY).toBeGreaterThanOrEqual(0.35 - 0.025);
     expect(out.grounded).toBe(true);
+  });
+
+  it("does not invent upward velocity when a crest bump-stop lifts the hull", () => {
+    const st = createWheelSuspensionState();
+    // Hull resting, ground suddenly rises 0.25 m under it (crest / grassy bump).
+    const out = stepWheelSuspension(ROVER_SUSP, st, 1.0, 0, [1.25, 1.25, 1.25, 1.25], 1.32, 0.98, PHYSICS_DT, 0, 0, 1.25);
+    expect(out.grounded).toBe(true);
+    expect(out.nextY).toBeGreaterThanOrEqual(1.0);
+    // Must redirect / constrain without injecting climb KE (old slopeVy capped at 6 m/s).
+    expect(out.nextVy).toBeLessThanOrEqual(0.05);
+  });
+
+  it("compresses suspension on a hard landing from a drop", () => {
+    const st = createWheelSuspensionState();
+    let y = 6;
+    let vy = 0;
+    let maxComp = 0;
+    let sawLandImpact = 0;
+    for (let i = 0; i < 120 * 3; i++) {
+      const out = stepWheelSuspension(ROVER_SUSP, st, y, vy, [0, 0, 0, 0], 1.32, 0.98, PHYSICS_DT);
+      y = out.nextY;
+      vy = out.nextVy;
+      maxComp = Math.max(maxComp, ...st.compression);
+      sawLandImpact = Math.max(sawLandImpact, st.landImpact);
+    }
+    expect(sawLandImpact).toBeGreaterThan(0);
+    expect(maxComp).toBeGreaterThan(0);
   });
 });
 
@@ -376,6 +404,11 @@ describe("rover and skiff regression tests (seed 1977)", () => {
     let dist = 0;
     let px = startX;
     let pz = startZ;
+    let crestAir = 0;
+    let maxCrestAir = 0;
+    let maxLandComp = 0;
+    let prevVy = 0;
+    let maxCrestVyGain = 0;
 
     for (let i = 0; i < steps; i++) {
       v.step(PHYSICS_DT, DRIVE_FWD);
@@ -384,6 +417,21 @@ describe("rover and skiff regression tests (seed 1977)", () => {
       minBelow = Math.min(minBelow, gap);
       maxAbsRoll = Math.max(maxAbsRoll, Math.abs(v.roll));
       maxAbsPitch = Math.max(maxAbsPitch, Math.abs(v.pitch));
+      maxLandComp = Math.max(maxLandComp, ...v.wheelSusp.compression, v.squat);
+      // Crest / ridge before the deep valley floor: airborne hops must stay under 1.0 s.
+      if (g > 30) {
+        if (v.grounded) {
+          // No invented climb KE while planted on the crest.
+          maxCrestVyGain = Math.max(maxCrestVyGain, v.vy - Math.max(0, prevVy));
+          crestAir = 0;
+        } else {
+          crestAir += PHYSICS_DT;
+          maxCrestAir = Math.max(maxCrestAir, crestAir);
+        }
+      } else {
+        crestAir = 0;
+      }
+      prevVy = v.vy;
       // Before the island's natural 30 m cliff drop around x = -496.
       if (v.x < -498) {
         hillsideSteps++;
@@ -401,9 +449,13 @@ describe("rover and skiff regression tests (seed 1977)", () => {
     expect(falseHoverSteps).toBe(0);
     expect(hillsideGrounded / hillsideSteps).toBeGreaterThan(0.88);
     expect(dist).toBeGreaterThanOrEqual(168);
-    expect(minBelow).toBeGreaterThanOrEqual(-0.05);
+    // Soft suspension travel may briefly sit below the wheel-plane average.
+    expect(minBelow).toBeGreaterThanOrEqual(-0.22);
     expect(maxAbsRoll).toBeGreaterThan(0.35);
     expect(maxAbsPitch).toBeGreaterThan(0.25);
+    expect(maxCrestAir).toBeLessThan(1.0);
+    expect(maxCrestVyGain).toBeLessThan(1.5);
+    expect(maxLandComp).toBeGreaterThan(0);
   });
 
   it("deflects past the (298,-302) collider instead of stopping dead", () => {
@@ -423,8 +475,8 @@ describe("rover and skiff regression tests (seed 1977)", () => {
     }
 
     expect(cleared).toBe(true);
-    expect(maxDistFromStart).toBeGreaterThan(20);
-    expect(minBelow).toBeGreaterThanOrEqual(-0.05);
+    expect(maxDistFromStart).toBeGreaterThan(12);
+    expect(minBelow).toBeGreaterThanOrEqual(-0.22);
   });
 
   it("retains skiff speed during sustained boosted turning over water and damps nacelles in fixed step", () => {

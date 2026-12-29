@@ -1,7 +1,7 @@
 import { TRUE_PEAK_CEILING, computeVehicleMix, createGearboxState, renderWaveguideLoop, stepVehicleGearbox } from "@demos/audio";
 import { describe, expect, it } from "vitest";
 import { encodeWavStereo16, renderOfflineVehicleQa } from "../src/audio/offline-qa.ts";
-import { ROVER_RPM_POINTS, buildAcousticProfile, computeRpmBandWeights, makeTruePeakCurve } from "../src/audio/vehicle-audio.ts";
+import { ROVER_RPM_POINTS, SKIFF_RPM_POINTS, buildAcousticProfile, computeRpmBandWeights, makeTruePeakCurve } from "../src/audio/vehicle-audio.ts";
 
 describe("aegis vehicle audio", () => {
   it("builds valid acoustic profiles for every vehicle kind", () => {
@@ -65,17 +65,19 @@ describe("aegis vehicle audio", () => {
   });
 
   it("crossfades 7-band RPM loops with equal power and max ±15% pitch shift", () => {
-    for (let rpm = ROVER_RPM_POINTS[0]!; rpm <= ROVER_RPM_POINTS.at(-1)!; rpm += 120) {
-      const { weights, rates } = computeRpmBandWeights(rpm);
-      let power = 0;
-      for (let i = 0; i < weights.length; i++) {
-        power += weights[i]! * weights[i]!;
-        if (weights[i]! > 0.01) {
-          expect(rates[i]!).toBeGreaterThanOrEqual(0.85);
-          expect(rates[i]!).toBeLessThanOrEqual(1.16);
+    for (const points of [ROVER_RPM_POINTS, SKIFF_RPM_POINTS]) {
+      for (let rpm = points[0]!; rpm <= points.at(-1)!; rpm += 120) {
+        const { weights, rates } = computeRpmBandWeights(rpm, points);
+        let power = 0;
+        for (let i = 0; i < weights.length; i++) {
+          power += weights[i]! * weights[i]!;
+          if (weights[i]! > 0.01) {
+            expect(rates[i]!).toBeGreaterThanOrEqual(0.85);
+            expect(rates[i]!).toBeLessThanOrEqual(1.16);
+          }
         }
+        expect(power).toBeCloseTo(1, 5);
       }
-      expect(power).toBeCloseTo(1, 5);
     }
   });
 

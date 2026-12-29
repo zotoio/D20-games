@@ -12,13 +12,15 @@ fs.mkdirSync(tmpDir, { recursive: true });
 
 const SAMPLE_RATE = 48000;
 const STEP_DT = 1 / 60;
+const EXPECTED_ASSETS = 47;
+const skiffOnly = process.argv.includes("--skiff-only") || process.env.SKIFF_ONLY === "1";
 
 /**
  * Generates deterministic driving telemetry frames matching real game physics envelopes.
  * Every clip runs through the ACTUAL VehicleAudioBank + SampleVehicleVoice WebAudio graph
  * inside Chromium's OfflineAudioContext, with an OscillatorNode tripwire enabled.
  */
-const CLIPS = [
+const ALL_CLIPS = [
   {
     id: "vehicle-rover-drive-qa",
     label: "Rover 25s drive (road, gravel, grass, sand, skid, impacts, cave reverb)",
@@ -42,12 +44,13 @@ const CLIPS = [
   },
   {
     id: "vehicle-skiff-boost-qa",
-    label: "Skiff 10s water boost surge (sustained boost, filtered air surge, wind)",
+    label: "Skiff 10s water boost surge (sustained boost, broadband rush, wind)",
     duration: 10,
     kind: "skiff",
     logAt: [1.0, 3.5, 5.8, 8.6],
   },
 ];
+const CLIPS = skiffOnly ? ALL_CLIPS.filter((c) => c.kind === "skiff") : ALL_CLIPS;
 
 function writeWav(filePath, left, right, sampleRate) {
   const numSamples = left.length;
@@ -268,12 +271,14 @@ async function main() {
               let boost = false;
               let surface = "grass";
               let cave = false;
-              if (t < 2.2) { speed = 1.5; throttle = 0.15; surface = "grass"; }
-              else if (t < 7.5) { const k = (t - 2.2) / 5.3; speed = 3 + k * 23; throttle = 0.82; surface = "water"; }
-              else if (t < 13.5) { boost = t >= 9.6 && t <= 12.8; speed = boost ? 41 : 27; throttle = boost ? 1.0 : 0.78; surface = "water"; }
-              else if (t < 16.5) { speed = 22 * (1 - (t - 13.5) / 5); throttle = 0.2; surface = "rock"; }
+              // Idle → on-load accel → coast/burble → boost → rock skim → cave cruise → soft stop.
+              if (t < 2.2) { speed = 1.5; throttle = 0.12; surface = "grass"; }
+              else if (t < 7.0) { const k = (t - 2.2) / 4.8; speed = 3 + k * 24; throttle = 0.9; surface = "water"; }
+              else if (t < 9.4) { speed = 26; throttle = 0.05; surface = "water"; } // off-load burble
+              else if (t < 13.5) { boost = t >= 9.8 && t <= 12.6; speed = boost ? 42 : 28; throttle = boost ? 1.0 : 0.8; surface = "water"; }
+              else if (t < 16.5) { speed = 22 * (1 - (t - 13.5) / 5); throttle = 0.18; surface = "rock"; }
               else if (t < 20.5) { speed = 15; throttle = 0.55; surface = "water"; cave = true; }
-              else { speed = Math.max(0.5, 15 - (t - 20.5) * 3.4); throttle = 0.1; surface = "water"; cave = false; }
+              else { speed = Math.max(0.5, 15 - (t - 20.5) * 3.4); throttle = 0.08; surface = "water"; cave = false; }
               return {
                 input: { id: "qa-skiff", kind: "skiff", speed, forwardSpeed: speed, throttle, brake: 0, boost, slipRatio: 0.14, surface, airborne: false, mine: true, distance: 0, relativeSpeed: 0, pan: 0 },
                 cave,
@@ -369,8 +374,8 @@ async function main() {
       if (result.oscViolations > 0 || result.oscillatorNodesCreated > 0) {
         throw new Error(`FAIL: OscillatorNode detected in ${clip.id}! violations=${result.oscViolations}, bank=${result.oscillatorNodesCreated}`);
       }
-      if (result.loadedFilesCount !== 33) {
-        throw new Error(`FAIL: Expected 33 decoded assets, got ${result.loadedFilesCount}`);
+      if (result.loadedFilesCount !== EXPECTED_ASSETS) {
+        throw new Error(`FAIL: Expected ${EXPECTED_ASSETS} decoded assets, got ${result.loadedFilesCount}`);
       }
 
       const rawBuf = Buffer.concat(result.pcmChunks.map((c) => Buffer.from(c, "base64")));
@@ -425,6 +430,14 @@ async function main() {
     }
 
     const manifestPath = path.join(qaDir, "vehicle-audio-qa-manifest.json");
+    if (skiffOnly && fs.existsSync(manifestPath)) {
+      // Preserve prior rover clip entries when re-capturing skiff only.
+      const prior = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+      const kept = (prior.clips || []).filter((c) => !String(c.id).includes("skiff"));
+      manifest.clips = [...kept, ...manifest.clips];
+      manifest.skiffOnlyPass = true;
+      manifest.priorCapturedAt = prior.capturedAt;
+    }
     fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
     console.log(`\nWrote manifest: ${manifestPath}`);
     await context.close();

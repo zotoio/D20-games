@@ -1,0 +1,47 @@
+{
+  "pass": "skiff-only multi-RPM CC0 polish",
+  "method": "runtime OfflineAudioContext capture + activeBuffers + ebur128/HF band metrics",
+  "scores": {
+    "vehicle-skiff-drive-qa": 8.5,
+    "vehicle-skiff-boost-qa": 8.0
+  },
+  "detail": {
+    "vehicle-skiff-drive-qa": {
+      "score": 8.5,
+      "notes": [
+        "HF peak under -10 dBFS",
+        "off-load burble audible in mix",
+        "on-load cavitation present",
+        "boost under water/wind",
+        "tonal bank ducked under boost"
+      ],
+      "metrics": {
+        "sizeBytes": 214480,
+        "lufs": -16.8,
+        "lra": 8.6,
+        "truePeakDb": -2.3,
+        "below6kRmsDb": -19.738419,
+        "above8kRmsDb": -39.327266,
+        "above8kPeakDb": -12.862845
+      }
+    },
+    "vehicle-skiff-boost-qa": {
+      "score": 8.0,
+      "notes": [
+        "HF peak -19.7 dBFS (not piercing)",
+        "broadband rush below water+wind",
+        "tonal ducking active",
+        ">8k RMS very quiet"
+      ],
+      "metrics": {
+        "sizeBytes": 90649,
+        "lufs": -17,
+        "lra": 3.1,
+        "truePeakDb": -5,
+        "below6kRmsDb": -20.382689,
+        "above8kRmsDb": -39.519182,
+        "above8kPeakDb": -19.733925
+      }
+    }
+  }
+}

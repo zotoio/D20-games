@@ -1,7 +1,7 @@
 import { TRUE_PEAK_CEILING, computeVehicleMix, createGearboxState, renderWaveguideLoop, stepVehicleGearbox } from "@demos/audio";
 import { describe, expect, it } from "vitest";
 import { encodeWavStereo16, renderOfflineVehicleQa } from "../src/audio/offline-qa.ts";
-import { ROVER_RPM_POINTS, SKIFF_RPM_POINTS, buildAcousticProfile, computeRpmBandWeights, makeTruePeakCurve } from "../src/audio/vehicle-audio.ts";
+import { ROVER_RPM_POINTS, SKIFF_RATE_MAX, SKIFF_RATE_MIN, SKIFF_RPM_POINTS, buildAcousticProfile, chooseSkiffBand, computeRpmBandWeights, makeTruePeakCurve, skiffBandRate } from "../src/audio/vehicle-audio.ts";
 
 describe("aegis vehicle audio", () => {
   it("builds valid acoustic profiles for every vehicle kind", () => {
@@ -65,7 +65,7 @@ describe("aegis vehicle audio", () => {
   });
 
   it("crossfades 7-band RPM loops with equal power and max ±15% pitch shift", () => {
-    for (const points of [ROVER_RPM_POINTS, SKIFF_RPM_POINTS]) {
+    for (const points of [ROVER_RPM_POINTS]) {
       for (let rpm = points[0]!; rpm <= points.at(-1)!; rpm += 120) {
         const { weights, rates } = computeRpmBandWeights(rpm, points);
         let power = 0;
@@ -78,6 +78,18 @@ describe("aegis vehicle audio", () => {
         }
         expect(power).toBeCloseTo(1, 5);
       }
+    }
+  });
+
+  it("keeps skiff band rates within ±9% and selects one band", () => {
+    let band = 0;
+    for (let rpm = SKIFF_RPM_POINTS[0]!; rpm <= SKIFF_RPM_POINTS.at(-1)!; rpm += 80) {
+      band = chooseSkiffBand(rpm, band);
+      const rate = skiffBandRate(rpm, band);
+      expect(rate).toBeGreaterThanOrEqual(SKIFF_RATE_MIN);
+      expect(rate).toBeLessThanOrEqual(SKIFF_RATE_MAX);
+      expect(band).toBeGreaterThanOrEqual(0);
+      expect(band).toBeLessThan(SKIFF_RPM_POINTS.length);
     }
   });
 

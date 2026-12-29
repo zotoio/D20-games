@@ -12,7 +12,7 @@ fs.mkdirSync(tmpDir, { recursive: true });
 
 const SAMPLE_RATE = 48000;
 const STEP_DT = 1 / 60;
-const EXPECTED_ASSETS = 47;
+const EXPECTED_ASSETS = 49;
 const skiffOnly = process.argv.includes("--skiff-only") || process.env.SKIFF_ONLY === "1";
 
 /**
@@ -48,6 +48,13 @@ const ALL_CLIPS = [
     duration: 10,
     kind: "skiff",
     logAt: [1.0, 3.5, 5.8, 8.6],
+  },
+  {
+    id: "skiff-rev",
+    label: "Skiff 10s dry rev from idle to max and back, no water",
+    duration: 10,
+    kind: "skiff",
+    logAt: [0.4, 2.5, 5.0, 7.5, 9.6],
   },
 ];
 const CLIPS = skiffOnly ? ALL_CLIPS.filter((c) => c.kind === "skiff") : ALL_CLIPS;
@@ -286,6 +293,21 @@ async function main() {
                 manualBlowoff: 0,
               };
             }
+            if (id === "skiff-rev") {
+              // Slow dry rev: idle → max → idle, grass so the water layers stay muted.
+              let throttle = 0.08;
+              let speed = 1.2;
+              if (t < 1.0) { throttle = 0.08; speed = 1.2; }
+              else if (t < 5.0) { const k = (t - 1.0) / 4.0; throttle = 0.08 + k * 0.92; speed = 1.2 + k * 28; }
+              else if (t < 9.0) { const k = (t - 5.0) / 4.0; throttle = 1.0 - k * 0.92; speed = 29.2 - k * 28; }
+              else { throttle = 0.08; speed = 1.2; }
+              return {
+                input: { id: "qa-skiff", kind: "skiff", speed, forwardSpeed: speed, throttle, brake: 0, boost: false, slipRatio: 0.05, surface: "grass", airborne: false, mine: true, distance: 0, relativeSpeed: 0, pan: 0, rpmOverride: throttle },
+                cave: false,
+                crash: 0,
+                manualBlowoff: 0,
+              };
+            }
             // vehicle-skiff-boost-qa
             let speed = 18;
             let throttle = 0.55;
@@ -303,6 +325,7 @@ async function main() {
 
           const snapshots = [];
           const logTargets = [...clipDef.logAt];
+          const rateRanges = {};
           const steps = Math.floor(clipDef.duration / dt);
 
           // Drive the real VehicleAudioBank synchronously across [0, duration] at exact 60 Hz
@@ -317,6 +340,15 @@ async function main() {
               const st = stepTelemetry(clipDef.id, simT);
               bank.setCave(st.cave);
               bank.update(dt, [st.input]);
+              const live = bank.debugSnapshot().activeBuffers;
+              for (const [file, layer] of Object.entries(live)) {
+                if (!file.startsWith("skiff_") || layer.gain <= 0.02) continue;
+                const row = rateRanges[file] || { min: layer.rate, max: layer.rate, samples: 0 };
+                row.min = Math.min(row.min, layer.rate);
+                row.max = Math.max(row.max, layer.rate);
+                row.samples += 1;
+                rateRanges[file] = row;
+              }
               if (st.crash > 0) bank.playCrash(st.crash, st.crash > 0.7 ? 0.2 : -0.15, 0.92);
               if (st.manualBlowoff > 0) bank.playBlowoff(st.manualBlowoff, 0);
               if (logTargets.length > 0 && simT >= logTargets[0]) {
@@ -363,6 +395,7 @@ async function main() {
             oscViolations: window.__OSC_VIOLATIONS__.length,
             rawPeak: peak,
             snapshots,
+            rateRanges,
             recentOneShots: finalSnap.recentOneShots,
             pcmChunks: chunks,
             numSamples: left.length,
@@ -392,7 +425,22 @@ async function main() {
       const outSpec = path.join(qaDir, `${clip.id}-spec.png`);
       writeWav(rawWav, left, right, SAMPLE_RATE);
       encodeAndPlot(rawWav, outOgg, outSpec);
+      if (clip.id === "skiff-rev") {
+        const mp3 = path.join(qaDir, "skiff-rev.mp3");
+        const enc = spawnSync("ffmpeg", ["-y", "-v", "error", "-i", rawWav, "-ac", "1", "-ar", "48000", "-c:a", "libmp3lame", "-b:a", "160k", mp3], { encoding: "utf8" });
+        if (enc.status !== 0) throw new Error(`skiff-rev mp3 encode failed: ${enc.stderr}`);
+      }
       const metrics = measureClip(outOgg);
+      const rateReport = Object.entries(result.rateRanges || {}).map(([file, row]) => ({
+        file,
+        min: Number(row.min.toFixed(4)),
+        max: Number(row.max.toFixed(4)),
+        span: Number((row.max - row.min).toFixed(4)),
+        samples: row.samples,
+      }));
+      if (rateReport.length) {
+        console.log(`  rate ranges: ${rateReport.map((r) => `${r.file} ${r.min}-${r.max}`).join(", ")}`);
+      }
 
       console.log(`  OK rawPeak=${result.rawPeak.toFixed(3)} | I=${metrics.lufs} LUFS | LRA=${metrics.lra} | TP=${metrics.truePeakDb} dBTP | <6k=${metrics.below6kRmsDb} dB | >8k=${metrics.above8kRmsDb} dB (peak ${metrics.above8kPeakDb} dB)`);
       for (const s of result.snapshots) {
@@ -426,6 +474,7 @@ async function main() {
           activeBuffers: s.snap.activeBuffers,
         })),
         oneShots: result.recentOneShots,
+        rateRanges: rateReport,
       });
     }
 

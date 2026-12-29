@@ -1,0 +1,17 @@
+{
+  "bands": [
+    { "i": 0, "on": { "file": "outboard_accel.mp3", "start": 136.0 }, "off": { "file": "outboard_speeds.mp3", "start": 200.0 } },
+    { "i": 1, "on": { "file": "outboard_accel.mp3", "start": 148.0 }, "off": { "file": "outboard_speeds.mp3", "start": 236.0 } },
+    { "i": 2, "on": { "file": "outboard_accel.mp3", "start": 12.0 }, "off": { "file": "outboard_speeds.mp3", "start": 272.0 } },
+    { "i": 3, "on": { "file": "outboard_accel.mp3", "start": 20.0 }, "off": { "file": "outboard_speeds.mp3", "start": 296.0 } },
+    { "i": 4, "on": { "file": "outboard_accel.mp3", "start": 38.0 }, "off": { "file": "outboard_speeds.mp3", "start": 332.0 } },
+    { "i": 5, "on": { "file": "outboard_accel.mp3", "start": 46.0 }, "off": { "file": "outboard_speeds.mp3", "start": 368.0 } },
+    { "i": 6, "on": { "file": "outboard_accel.mp3", "start": 62.0 }, "off": { "file": "outboard_speeds.mp3", "start": 404.0 } }
+  ],
+  "hull": { "file": "khivus_hover.mp3", "start": 4.0 },
+  "burble": { "file": "boat_idle_rev.mp3", "start": 2.0 },
+  "cavitation": { "file": "water_bow.mp3", "start": 14.0 },
+  "boost": { "file": "outboard_high.mp3", "start": 48.0 },
+  "crashHull": { "file": "hull_impact.mp3", "start": 0.0, "duration": 1.15 },
+  "crashSplash": { "file": "water_boat.mp3", "start": 4.7, "duration": 1.2 }
+}

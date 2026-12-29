@@ -12,7 +12,7 @@ import {
 import { clearSavedState, loadSavedState, loadSettings, persistSettings, persistState } from "./storage.ts";
 
 export type PageId = "title" | "play" | "ending";
-export type ModalId = "none" | "journal" | "chapters" | "settings";
+export type ModalId = "none" | "journal" | "chapters" | "settings" | "help";
 
 export interface ChoiceCommitEvent {
   readonly choiceId: string;
@@ -138,7 +138,7 @@ export class QuietHoursEngine {
     }
   }
 
-  onKeyDown(code: string): boolean {
+  onKeyDown(code: string, key?: string): boolean {
     this.heldKeys.add(code);
     if (code === "Escape") {
       if (this.modal !== "none") this.openModal("none");
@@ -149,8 +149,13 @@ export class QuietHoursEngine {
       this.updateSettings({ muted: !this.settings.muted });
       return true;
     }
-    if (code === "KeyH") {
+    if (code === "KeyI") {
       this.updateSettings({ highContrastInk: !this.settings.highContrastInk });
+      return true;
+    }
+    if (this.page === "play" && (code === "KeyH" || key === "?")) {
+      if (this.modal === "help") this.openModal("none");
+      else if (this.modal === "none") this.openModal("help");
       return true;
     }
     if (code === "KeyJ" && this.page !== "title") {

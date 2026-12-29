@@ -2,6 +2,7 @@ import {
   ACT_IDS,
   ACTS,
   ACT_VISUALS,
+  CHAPTER_HELP,
   CHAPTER_MEANINGS,
   CHAPTER_VISUALS,
   ENDING_IDS,
@@ -19,6 +20,13 @@ import {
 } from "../narrative/index.ts";
 import type { GraphicsQuality, SceneSnapshot, TextDensity } from "../world/index.ts";
 import { clear, createCornerGlyphSvg, el } from "./dom.ts";
+import {
+  createBrushArrowSvg,
+  createGesturePictogramSvg,
+  createGoalPictogramSvg,
+  createHelpGlyphSvg,
+  createObjectPictogramSvg,
+} from "./help-pictograms.ts";
 
 export class QuietHoursUi {
   private readonly root: HTMLElement;
@@ -27,6 +35,8 @@ export class QuietHoursUi {
   private readonly onThumbstick?: (tx: number, ty: number) => void;
   private lastKey = "";
   private showFullLetter = false;
+  private readonly glintedChapters = new Set<MechanicId>();
+  private lastGlintChapter: MechanicId | null = null;
 
   constructor(
     root: HTMLElement,
@@ -43,6 +53,7 @@ export class QuietHoursUi {
   applyAccessibilityClasses(): void {
     document.body.classList.toggle("dyslexia", this.engine.settings.dyslexiaFont);
     document.body.classList.toggle("high-contrast", this.engine.settings.highContrastInk);
+    document.body.classList.toggle("reduced-motion", this.engine.settings.reducedMotion);
     document.body.setAttribute("data-density", this.engine.settings.textDensity);
   }
 
@@ -96,6 +107,7 @@ export class QuietHoursUi {
     } else if (this.engine.page === "ending" && state.activeEnding) {
       this.root.appendChild(this.renderEnding());
     } else {
+      this.root.appendChild(this.renderHelpGlyph());
       this.root.appendChild(this.renderTopWhisper(snapshot));
       this.root.appendChild(this.renderBottomMist(snapshot));
       if (this.onThumbstick) {
@@ -103,9 +115,138 @@ export class QuietHoursUi {
       }
     }
 
-    if (this.engine.modal !== "none") {
+    if (this.engine.modal === "help") {
+      this.root.appendChild(this.renderHelpOverlay());
+    } else if (this.engine.modal !== "none") {
       this.root.appendChild(this.renderMistOverlay());
     }
+  }
+
+  /** Hand-drawn corner help glyph (`H` or `?`) etched cleanly beneath the menu sigil. */
+  private renderHelpGlyph(): HTMLElement {
+    const open = this.engine.modal === "help";
+    const sceneId = this.engine.state.currentSceneId;
+    const shouldGlint =
+      !open &&
+      !this.engine.settings.reducedMotion &&
+      this.lastGlintChapter !== sceneId &&
+      !this.glintedChapters.has(sceneId);
+    if (shouldGlint) {
+      this.glintedChapters.add(sceneId);
+      this.lastGlintChapter = sceneId;
+    } else if (this.lastGlintChapter !== sceneId) {
+      this.lastGlintChapter = sceneId;
+    }
+    const helpBtn = el(
+      "button",
+      {
+        className: `help-glyph ${open ? "is-open" : ""} ${shouldGlint ? "is-glint" : ""}`.trim(),
+        ariaLabel: open ? "Close how to play overlay" : "How to play this chapter (H or ?)",
+        ariaExpanded: open ? "true" : "false",
+        title: "How to play (H or ?)",
+        type: "button",
+      },
+      [createHelpGlyphSvg()],
+    );
+    helpBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      this.onUserGesture();
+      this.engine.openModal(open ? "none" : "help");
+    });
+    return helpBtn;
+  }
+
+  /**
+   * Visual-first translucent charcoal help overlay for the CURRENT chapter.
+   * Respects textDensity strictly:
+   *   - minimal: pictograms ONLY (zero prose sentences)
+   *   - balanced: pictograms + ONE short chapter-specific line
+   *   - full: pictograms + short line + chapter's why/meaning from CHAPTER_MEANINGS
+   */
+  private renderHelpOverlay(): HTMLElement {
+    const id = this.engine.state.currentSceneId;
+    const meta = MECHANICS[id];
+    const help = CHAPTER_HELP[id];
+    const meaning = CHAPTER_MEANINGS[id];
+    const density = this.engine.settings.textDensity;
+
+    const pictoRow = el("div", { className: "help-picto-row" }, [
+      el(
+        "div",
+        {
+          className: "help-picto-step",
+          ariaLabel: `Gesture: ${help.gesture}`,
+        },
+        [createGesturePictogramSvg(help.gesture)],
+      ),
+      createBrushArrowSvg(190),
+      el(
+        "div",
+        {
+          className: "help-picto-step",
+          ariaLabel: `Object: ${help.objectLabel}`,
+        },
+        [createObjectPictogramSvg(help.objectGlyph)],
+      ),
+      createBrushArrowSvg(340),
+      el(
+        "div",
+        {
+          className: "help-picto-step is-goal",
+          ariaLabel: `Goal: ${help.goalLabel}`,
+        },
+        [createGoalPictogramSvg(help.goalGlyph)],
+      ),
+    ]);
+
+    const kids: HTMLElement[] = [pictoRow];
+    if (density === "balanced" || density === "full") {
+      kids.push(el("p", { className: "help-short-line", text: help.shortLine }));
+    }
+    if (density === "full") {
+      kids.push(
+        el("p", {
+          className: "help-meaning-line",
+          text: `${meaning.experience}. ${meaning.whyMechanic}`,
+        }),
+      );
+      kids.push(
+        el("p", {
+          className: "help-hopeful-line",
+          text: meaning.hopefulMessage,
+        }),
+      );
+    }
+
+    const sheet = el(
+      "div",
+      {
+        className: `help-sketch-band help-sketch-band--${density}`,
+        dataDensity: density,
+      },
+      kids,
+    );
+
+    const overlay = el(
+      "div",
+      {
+        className: "help-overlay",
+        role: "dialog",
+        ariaLabel: `How to play: ${meta.title}. Tap anywhere or press Escape to close.`,
+        dataModal: "help",
+        dataDensity: density,
+      },
+      [sheet],
+    );
+    overlay.addEventListener("pointerdown", (ev) => {
+      ev.stopPropagation();
+    });
+    overlay.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      this.onUserGesture();
+      this.engine.openModal("none");
+    });
+    return overlay;
   }
 
   /** Single tiny translucent corner glyph that breathes gently and opens the feathered mist menu. */

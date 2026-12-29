@@ -107,8 +107,9 @@ Full line-by-line editorial transcript: [DIALOGUE_SCRIPT.md](DIALOGUE_SCRIPT.md)
 | Branching dialogue & stance choices | `1` – `4` | Tap plinth or pill choice |
 | Branching Memory Ledger (Journal & chapter meanings) | `J` | Journal button |
 | Chapter & Act Map (replay any scene) | `C` | Click any lantern on the top rope |
+| How to Play (visual charcoal guide) | `H` or `?` | Corner `?` ember sigil (top-right) |
 | Mute / Unmute Audio | `M` | Audio toggle in top bar |
-| High-Contrast Ink Mode | `H` | Settings drawer (`Esc`) |
+| High-Contrast Ink Mode | `I` | Settings drawer (`Esc`) |
 | Settings, Text Density & Accessibility | `Esc` | Settings button in top bar |
 
 ## Accessibility

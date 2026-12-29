@@ -117,6 +117,10 @@ export class QuietHoursApp {
         if (nextModal === "none") this.audio.playMenuFoley("close");
         else if (this.lastModal === "none") this.audio.playMenuFoley("open");
         else this.audio.playMenuFoley("tab");
+        this.audio.setDucked(nextModal === "help");
+        if (nextModal === "help") {
+          this.renderer.pulseGuidance(1.0);
+        }
         this.lastModal = nextModal;
       }
       const snap = this.engine.snapshot();
@@ -144,7 +148,7 @@ export class QuietHoursApp {
           return;
         }
       }
-      if (this.engine.onKeyDown(ev.code)) {
+      if (this.engine.onKeyDown(ev.code, ev.key)) {
         ev.preventDefault();
       }
     };
@@ -411,19 +415,14 @@ export class QuietHoursApp {
     if (snap.id !== this.lastSceneId) {
       this.lastSceneId = snap.id;
       this.lastChapterComplete = complete;
-      this.renderer.setGhostHintActive(!complete);
       return;
     }
     if (complete && !this.lastChapterComplete && this.engine.page === "play") {
       const target = snap.targetHint ?? snap.bloomFocus;
       this.renderer.triggerCelebration(target[0], target[1]);
-      this.renderer.setGhostHintActive(false);
       this.audio.playCompletionFlourish(target[0]);
     }
     this.lastChapterComplete = complete;
-    if (!complete && this.engine.page === "play" && this.engine.modal === "none" && this.idleSeconds > 5.0) {
-      this.renderer.setGhostHintActive(true);
-    }
   }
 
   private renderFrame(dt: number, snap: ReturnType<QuietHoursEngine["snapshot"]>): void {
@@ -437,6 +436,10 @@ export class QuietHoursApp {
       this.audio.getAudioEnergy(),
       this.engine.page,
       actIndex,
+      {
+        idleSeconds: this.idleSeconds,
+        helpOpen: this.engine.modal === "help",
+      },
     );
     const rootStyle = document.documentElement.style;
     rootStyle.setProperty("--qh-paper", atm.paperHex);

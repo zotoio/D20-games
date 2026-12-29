@@ -182,6 +182,7 @@ export class QuietHoursAudio {
   private sceneCtx: AudioSceneContext = createDefaultSceneContext("overbooked");
   private started = false;
   private muted = false;
+  private ducked = false;
   private volume: number = AUDIO_DEFAULTS.masterVolume;
   private ambientIntensity: number = AUDIO_DEFAULTS.ambientIntensity;
   private prngSeed = 41821984;
@@ -872,9 +873,20 @@ export class QuietHoursAudio {
     this.volume = clamp(settings.masterVolume, 0, 1);
     this.ambientIntensity = clamp(settings.ambientIntensity, 0, 1);
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.04);
+      const target = this.muted ? 0 : this.volume * (this.ducked ? 0.38 : 1);
+      this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.04);
     }
     this.applyGraphTargets(0.08);
+  }
+
+  /** Softly fades audio when an organic overlay (such as the chapter help sheet) is open. */
+  setDucked(ducked: boolean): void {
+    if (this.ducked === ducked) return;
+    this.ducked = ducked;
+    if (this.masterGain && this.ctx) {
+      const target = this.muted ? 0 : this.volume * (this.ducked ? 0.38 : 1);
+      this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.14);
+    }
   }
 
   setEmotion(emotion: EmotionalState): void {

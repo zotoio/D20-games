@@ -32,8 +32,8 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.22, 0, 0],
     displaySize: [0.036, 0.019],
     displayAccent: "#5df2e0",
-    leftGrip: [-0.018, -0.026, -0.195],
-    rightGrip: [0.028, -0.088, 0.056],
+    leftGrip: [-0.030, -0.020, -0.172],
+    rightGrip: [0.028, -0.084, 0.056],
   },
   scatter: {
     magKey: "Scatter_Mag",
@@ -42,8 +42,8 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.24, 0, 0],
     displaySize: [0.034, 0.018],
     displayAccent: "#f0c35a",
-    leftGrip: [-0.018, -0.022, -0.320],
-    rightGrip: [0.030, -0.090, 0.056],
+    leftGrip: [-0.030, -0.018, -0.292],
+    rightGrip: [0.030, -0.086, 0.056],
   },
   rail: {
     magKey: "Rail_Mag",
@@ -52,8 +52,8 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.18, 0, 0],
     displaySize: [0.035, 0.018],
     displayAccent: "#64f8ff",
-    leftGrip: [-0.020, -0.036, -0.225],
-    rightGrip: [0.030, -0.092, 0.072],
+    leftGrip: [-0.032, -0.024, -0.205],
+    rightGrip: [0.030, -0.088, 0.072],
   },
   arc: {
     magKey: "Arc_Mag",
@@ -62,8 +62,8 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.22, 0, 0],
     displaySize: [0.034, 0.018],
     displayAccent: "#f0c35a",
-    leftGrip: [-0.016, -0.092, -0.340],
-    rightGrip: [0.030, -0.088, 0.058],
+    leftGrip: [-0.028, -0.070, -0.312],
+    rightGrip: [0.030, -0.084, 0.058],
   },
 };
 
@@ -94,24 +94,30 @@ function tuneMaterial(m: THREE.Material): void {
     m.emissive.setHex(0x32f6e6);
     m.emissiveIntensity = 1.45;
   } else if (n.includes("Titanium")) {
-    m.color.setHex(0x88949e);
-    m.metalness = 0.80;
-    m.roughness = 0.30;
-    m.normalScale.set(0.14, 0.14);
-    m.envMapIntensity = 0.78;
+    m.color.setHex(0x98a4b0);
+    m.metalness = 0.88;
+    m.roughness = 0.25;
+    m.normalScale.set(0.38, 0.38);
+    m.envMapIntensity = 1.08;
+  } else if (n.includes("EdgeHighlight")) {
+    m.color.setHex(0xb8c2cc);
+    m.metalness = 0.94;
+    m.roughness = 0.22;
+    m.normalScale.set(0.28, 0.28);
+    m.envMapIntensity = 1.25;
   } else if (n.includes("Gunmetal")) {
     // Preserve custom 2048x2048 stencil decal albedo & chipped edge wear.
     m.color.setHex(0xffffff);
-    m.metalness = 0.58;
-    m.roughness = 0.42;
-    m.normalScale.set(0.28, 0.28);
-    m.envMapIntensity = 0.82;
+    m.metalness = 0.66;
+    m.roughness = 0.36;
+    m.normalScale.set(0.66, 0.66);
+    m.envMapIntensity = 1.05;
   } else if (n.includes("GunDark")) {
-    m.color.setHex(0x242a33);
-    m.metalness = 0.68;
-    m.roughness = 0.44;
-    m.normalScale.set(0.20, 0.20);
-    m.envMapIntensity = 0.76;
+    m.color.setHex(0x28303b);
+    m.metalness = 0.72;
+    m.roughness = 0.38;
+    m.normalScale.set(0.42, 0.42);
+    m.envMapIntensity = 0.96;
   } else if (n.includes("Copper")) {
     m.color.setHex(0xdc7c3e);
     m.metalness = 0.94;
@@ -144,39 +150,44 @@ function tuneMaterial(m: THREE.Material): void {
     m.envMapIntensity = 0.62;
   } else if (n.includes("Carbon")) {
     m.color.setHex(0xffffff);
-    m.metalness = 0.22;
-    m.roughness = 0.34;
-    m.normalScale.set(0.45, 0.45);
-    m.envMapIntensity = 0.74;
+    m.metalness = 0.28;
+    m.roughness = 0.28;
+    m.normalScale.set(0.84, 0.84);
+    m.envMapIntensity = 0.94;
   } else if (n.includes("Rubber")) {
     m.color.setHex(0xffffff);
     m.metalness = 0.0;
     m.roughness = 0.90;
-    m.normalScale.set(0.55, 0.55);
-    m.envMapIntensity = 0.40;
+    m.normalScale.set(0.82, 0.82);
+    m.envMapIntensity = 0.38;
   } else if (n.includes("GloveLeather")) {
     m.color.setHex(0xffffff);
     m.metalness = 0.0;
-    m.roughness = 0.62;
-    m.normalScale.set(0.65, 0.65);
-    m.envMapIntensity = 0.45;
+    m.roughness = 0.56;
+    m.normalScale.set(1.05, 1.05);
+    m.envMapIntensity = 0.62;
   } else if (n.includes("SleeveCordura")) {
     m.color.setHex(0xffffff);
     m.metalness = 0.0;
-    m.roughness = 0.88;
-    m.normalScale.set(0.55, 0.55);
-    m.envMapIntensity = 0.38;
+    m.roughness = 0.92;
+    m.normalScale.set(0.95, 0.95);
+    m.envMapIntensity = 0.28;
   } else if (n.includes("GloveArmor")) {
-    m.color.setHex(0x3a5656);
-    m.metalness = 0.56;
-    m.roughness = 0.38;
-    m.normalScale.set(0.18, 0.18);
-    m.envMapIntensity = 0.72;
+    m.color.setHex(0x2b3539);
+    m.metalness = 0.28;
+    m.roughness = 0.58;
+    m.normalScale.set(0.45, 0.45);
+    m.envMapIntensity = 0.50;
+  } else if (n.includes("GloveStitch")) {
+    m.color.setHex(0xa8987e);
+    m.metalness = 0.0;
+    m.roughness = 0.88;
+    m.envMapIntensity = 0.28;
   } else if (n.includes("GloveChrome")) {
-    m.color.setHex(0x9ca8b2);
-    m.metalness = 0.88;
-    m.roughness = 0.22;
-    m.envMapIntensity = 0.85;
+    m.color.setHex(0xadb8c2);
+    m.metalness = 0.90;
+    m.roughness = 0.24;
+    m.envMapIntensity = 0.98;
   }
 }
 

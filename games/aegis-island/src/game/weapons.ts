@@ -230,9 +230,9 @@ export class WeaponView {
     const breathT = performance.now() * 0.0014;
     const breathX = Math.sin(breathT * 0.85) * 0.0032 * free;
     const breathY = Math.sin(breathT * 1.7) * 0.0042 * free;
-    const x = xBase * lerp(1, 0.34, narrow * (1 - a)) + spr.posX + breathX + Math.cos(phase) * 0.013 * this.bob * free;
-    const y = lerp(hip[1], -ads.y, a) + narrow * 0.022 * (1 - a) + spr.posY + breathY - Math.abs(Math.sin(phase)) * 0.015 * this.bob * free - p.land * 0.04;
-    const z = lerp(hip[2], -ads.z - 0.14, a) - narrow * 0.14 * (1 - a) + spr.posZ;
+    const x = xBase * lerp(1, 0.36, narrow * (1 - a)) + spr.posX + breathX + Math.cos(phase) * 0.013 * this.bob * free;
+    const y = lerp(hip[1], -ads.y, a) + narrow * 0.026 * (1 - a) + spr.posY + breathY - Math.abs(Math.sin(phase)) * 0.015 * this.bob * free - p.land * 0.04;
+    const z = lerp(hip[2], -ads.z - 0.14, a) - narrow * 0.11 * (1 - a) + spr.posZ;
     // Multi-stage reload: tilt in, drop & seat mag with left hand, rack slide/bolt, settle.
     const total = this.def.reload;
     const r = this.reloading > 0 ? 1 - this.reloading / total : 0;
@@ -241,9 +241,9 @@ export class WeaponView {
     const rack = this.reloading > 0 ? Math.sin(clamp((r - 0.72) / 0.18, 0, 1) * Math.PI) : 0;
     this.holder.position.set(x + tilt * 0.022, y - this.swap * 0.34 - tilt * 0.036 - this.sprint * 0.032, z + this.sprint * 0.05 + rack * 0.016);
     this.holder.rotation.set(
-      spr.rotX - this.swap * 0.9 + tilt * 0.35 - this.sprint * 0.28 + rack * 0.06,
-      lerp(0.02, 0, a) + spr.rotY + this.sprint * 0.62 + tilt * 0.12,
-      tilt * 0.42 + spr.rotZ + Math.cos(phase) * 0.013 * this.bob * free + this.sprint * 0.12,
+      spr.rotX - this.swap * 0.9 + tilt * 0.35 - this.sprint * 0.28 + rack * 0.06 + narrow * 0.03 * (1 - a),
+      lerp(0.065, 0, a) + narrow * 0.05 * (1 - a) + spr.rotY + this.sprint * 0.62 + tilt * 0.14,
+      tilt * 0.42 + lerp(-0.025, 0, a) + spr.rotZ + Math.cos(phase) * 0.013 * this.bob * free + this.sprint * 0.12,
     );
     const { mag, left, slide, display } = rig.joints;
     mag!.position.set(-drop * 0.05, -drop * 0.26, drop * 0.08);

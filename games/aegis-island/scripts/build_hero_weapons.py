@@ -163,70 +163,69 @@ def generate_all_textures() -> dict[str, dict[str, Path]]:
         Image.fromarray(_height_to_normal(h, strength=3.0)).save(rb["normal"])
         _save_orm(rb["orm"], 0.72 + 0.28 * diamond, np.clip(0.86 - 0.14 * diamond, 0.65, 0.96), np.zeros_like(h))
 
-    # 4. Pebbled Tactical Leather (for hero gloved hands!) with grip creases & stitching bands
+    # 4. Pebbled Tactical Leather (high-contrast grain + bold double saddle stitching!)
     gl = {k: TEX_DIR / f"glove_leather_{k}.png" for k in ("albedo", "normal", "orm")}
     sets["glove_leather"] = gl
     if need(*gl.values()):
-        n1 = _tileable_noise(TEX_RES, 160, 404)
-        n2 = _tileable_noise(TEX_RES, 64, 405)
+        n1 = _tileable_noise(TEX_RES, 144, 404)
+        n2 = _tileable_noise(TEX_RES, 56, 405)
         n3 = _tileable_noise(TEX_RES, 16, 406)
-        # Voronoi-like pebbled skin feel via smooth ridges
-        pebble = np.clip(np.sin(n1 * math.pi * 2.2) * 0.5 + 0.5, 0.0, 1.0)
-        crease = np.power(np.abs(np.sin((n2 + n3 * 0.4) * math.pi * 3.0)), 0.35)
-        h = np.clip(pebble * 0.42 + crease * 0.38 + n3 * 0.20, 0.0, 1.0)
-        img = Image.fromarray(np.clip(np.stack([0.095 + h * 0.065, 0.092 + h * 0.060, 0.090 + h * 0.056], axis=-1) * 255, 0, 255).astype(np.uint8))
+        pebble = np.clip(np.sin(n1 * math.pi * 2.4) * 0.5 + 0.5, 0.0, 1.0)
+        crease = np.power(np.abs(np.sin((n2 + n3 * 0.45) * math.pi * 3.2)), 0.30)
+        h = np.clip(pebble * 0.46 + crease * 0.36 + n3 * 0.18, 0.0, 1.0)
+        img = Image.fromarray(np.clip(np.stack([0.115 + h * 0.095, 0.110 + h * 0.088, 0.104 + h * 0.078], axis=-1) * 255, 0, 255).astype(np.uint8))
         h_img = Image.fromarray(np.clip(h * 255, 0, 255).astype(np.uint8), "L")
         draw = ImageDraw.Draw(img)
         hdraw = ImageDraw.Draw(h_img)
-        # Double reinforced saddle-stitching seam lines
+        # Double reinforced warm-tan saddle-stitching seam lines
         for sy in (512, 1024, 1536):
-            draw.line([(0, sy), (TEX_RES, sy)], fill=(18, 19, 20), width=6)
-            hdraw.line([(0, sy), (TEX_RES, sy)], fill=40, width=8)
-            for off in (-18, 18):
-                for sx in range(16, TEX_RES, 44):
-                    draw.line([(sx, sy + off), (sx + 24, sy + off)], fill=(108, 104, 96), width=5)
-                    hdraw.line([(sx, sy + off), (sx + 24, sy + off)], fill=235, width=6)
+            draw.line([(0, sy), (TEX_RES, sy)], fill=(16, 17, 18), width=8)
+            hdraw.line([(0, sy), (TEX_RES, sy)], fill=25, width=10)
+            for off in (-20, 20):
+                for sx in range(14, TEX_RES, 40):
+                    draw.line([(sx, sy + off), (sx + 24, sy + off)], fill=(168, 152, 126), width=6)
+                    hdraw.line([(sx, sy + off), (sx + 24, sy + off)], fill=250, width=8)
         img.save(gl["albedo"])
         h_arr = np.asarray(h_img, dtype=np.float32) / 255.0
-        Image.fromarray(_height_to_normal(h_arr, strength=2.6)).save(gl["normal"])
-        rough = np.clip(0.54 + (1.0 - h_arr) * 0.26, 0.36, 0.85)
-        _save_orm(gl["orm"], 0.72 + 0.28 * h_arr, rough, np.zeros_like(h_arr))
+        Image.fromarray(_height_to_normal(h_arr, strength=3.8)).save(gl["normal"])
+        rough = np.clip(0.48 + (1.0 - h_arr) * 0.28, 0.34, 0.84)
+        _save_orm(gl["orm"], 0.66 + 0.34 * h_arr, rough, np.zeros_like(h_arr))
 
-    # 5. Ballistic Cordura Tactical Sleeve Fabric with ripstop grid & seam stitching
+    # 5. Ballistic Cordura Tactical Sleeve Fabric (authentic matte ripstop nylon + subtle organic fold shading)
     sl = {k: TEX_DIR / f"sleeve_cordura_{k}.png" for k in ("albedo", "normal", "orm")}
     sets["sleeve_cordura"] = sl
     if need(*sl.values()):
         idx = np.arange(TEX_RES, dtype=np.float32)
         gx, gy = np.meshgrid(idx, idx)
-        # Tight woven ballistic nylon basketweave + ripstop reinforce grid
-        weave = 0.5 + 0.22 * np.sin(gx * 0.9) * np.cos(gy * 0.9)
-        rip_x = (np.mod(gx, 64.0) < 3.0).astype(np.float32)
-        rip_y = (np.mod(gy, 64.0) < 3.0).astype(np.float32)
-        rip = np.maximum(rip_x, rip_y) * 0.26
-        folds = _tileable_noise(TEX_RES, 12, 505)
+        # Tight woven ballistic nylon micro-basketweave + crisp ripstop grid
+        weave = 0.5 + 0.18 * np.sin(gx * 1.15) * np.cos(gy * 1.15)
+        rip_x = (np.mod(gx, 48.0) < 3.0).astype(np.float32)
+        rip_y = (np.mod(gy, 48.0) < 3.0).astype(np.float32)
+        rip = np.maximum(rip_x, rip_y) * 0.24
+        # Broad natural cloth crease noise (NO zebra sine stripes!)
+        folds = _tileable_noise(TEX_RES, 10, 505) * 0.55 + _tileable_noise(TEX_RES, 22, 507) * 0.45
         fine = _tileable_noise(TEX_RES, 128, 506)
-        h = np.clip(weave * 0.45 + rip + folds * 0.22 + fine * 0.10, 0.0, 1.0)
-        # Olive-drab tactical Cordura tone
-        r = np.clip(0.20 + h * 0.10 + folds * 0.04, 0, 1)
-        g = np.clip(0.23 + h * 0.11 + folds * 0.04, 0, 1)
-        b = np.clip(0.18 + h * 0.08 + folds * 0.03, 0, 1)
+        h = np.clip(weave * 0.36 + rip * 0.85 + folds * 0.24 + fine * 0.08, 0.0, 1.0)
+        # Grounded Ranger-Olive tactical nylon tone
+        r = np.clip(0.14 + h * 0.09 + folds * 0.025, 0, 1)
+        g = np.clip(0.17 + h * 0.10 + folds * 0.028, 0, 1)
+        b = np.clip(0.13 + h * 0.075 + folds * 0.020, 0, 1)
         img = Image.fromarray((np.stack([r, g, b], axis=-1) * 255).astype(np.uint8))
         h_img = Image.fromarray((h * 255).astype(np.uint8), "L")
         draw = ImageDraw.Draw(img)
         hdraw = ImageDraw.Draw(h_img)
-        # Reinforced cuff & elbow seam stitching
         for sy in (256, 1280):
-            draw.line([(0, sy), (TEX_RES, sy)], fill=(28, 32, 26), width=8)
-            hdraw.line([(0, sy), (TEX_RES, sy)], fill=45, width=10)
-            for sx in range(12, TEX_RES, 36):
-                draw.line([(sx, sy - 16), (sx + 18, sy - 16)], fill=(120, 126, 108), width=4)
-                draw.line([(sx, sy + 16), (sx + 18, sy + 16)], fill=(120, 126, 108), width=4)
-                hdraw.line([(sx, sy - 16), (sx + 18, sy - 16)], fill=230, width=5)
-                hdraw.line([(sx, sy + 16), (sx + 18, sy + 16)], fill=230, width=5)
+            draw.line([(0, sy), (TEX_RES, sy)], fill=(20, 24, 18), width=8)
+            hdraw.line([(0, sy), (TEX_RES, sy)], fill=35, width=10)
+            for sx in range(12, TEX_RES, 34):
+                draw.line([(sx, sy - 16), (sx + 18, sy - 16)], fill=(124, 122, 104), width=4)
+                draw.line([(sx, sy + 16), (sx + 18, sy + 16)], fill=(124, 122, 104), width=4)
+                hdraw.line([(sx, sy - 16), (sx + 18, sy - 16)], fill=235, width=5)
+                hdraw.line([(sx, sy + 16), (sx + 18, sy + 16)], fill=235, width=5)
         img.save(sl["albedo"])
         h_arr = np.asarray(h_img, dtype=np.float32) / 255.0
-        Image.fromarray(_height_to_normal(h_arr, strength=2.0)).save(sl["normal"])
-        _save_orm(sl["orm"], 0.78 + 0.22 * h_arr, np.clip(0.84 + (0.5 - h_arr) * 0.14, 0.70, 0.96), np.zeros_like(h_arr))
+        Image.fromarray(_height_to_normal(h_arr, strength=2.6)).save(sl["normal"])
+        _save_orm(sl["orm"], 0.74 + 0.26 * h_arr, np.clip(0.89 + (0.5 - h_arr) * 0.12, 0.80, 0.98), np.zeros_like(h_arr))
 
     # 6. Per-weapon 2K Parkerized Gunmetal with stenciled decals, fasteners, panel seams & edge wear
     weapon_decals = {
@@ -260,43 +259,43 @@ def generate_all_textures() -> dict[str, dict[str, Path]]:
             d_r = ImageDraw.Draw(r_img)
             d_m = ImageDraw.Draw(m_img)
 
-            # Machined panel seams & hex fastener rows
+            # Machined panel seams & hex fastener rows (sharper specular bevel lip!)
             for py in (440, 960, 1480):
-                d_alb.line([(0, py), (TEX_RES, py)], fill=(16, 18, 22), width=6)
-                d_alb.line([(0, py + 7), (TEX_RES, py + 7)], fill=(96, 106, 118), width=3)
-                d_h.line([(0, py), (TEX_RES, py)], fill=30, width=8)
-                d_h.line([(0, py + 7), (TEX_RES, py + 7)], fill=215, width=4)
-                d_r.line([(0, py + 7), (TEX_RES, py + 7)], fill=72, width=4)
-                d_m.line([(0, py + 7), (TEX_RES, py + 7)], fill=230, width=4)
+                d_alb.line([(0, py), (TEX_RES, py)], fill=(10, 12, 16), width=9)
+                d_alb.line([(0, py + 8), (TEX_RES, py + 8)], fill=(142, 156, 172), width=5)
+                d_h.line([(0, py), (TEX_RES, py)], fill=12, width=10)
+                d_h.line([(0, py + 8), (TEX_RES, py + 8)], fill=244, width=6)
+                d_r.line([(0, py + 8), (TEX_RES, py + 8)], fill=48, width=5)
+                d_m.line([(0, py + 8), (TEX_RES, py + 8)], fill=246, width=5)
             for px_i in range(96, TEX_RES, 256):
                 for py_i in (478, 1518):
-                    d_alb.ellipse([px_i - 12, py_i - 12, px_i + 12, py_i + 12], fill=(22, 26, 32), outline=(120, 130, 142), width=3)
-                    d_h.ellipse([px_i - 12, py_i - 12, px_i + 12, py_i + 12], fill=55, outline=220, width=3)
-                    d_m.ellipse([px_i - 12, py_i - 12, px_i + 12, py_i + 12], fill=225)
+                    d_alb.ellipse([px_i - 14, py_i - 14, px_i + 14, py_i + 14], fill=(16, 20, 26), outline=(168, 182, 198), width=4)
+                    d_h.ellipse([px_i - 14, py_i - 14, px_i + 14, py_i + 14], fill=36, outline=242, width=4)
+                    d_m.ellipse([px_i - 14, py_i - 14, px_i + 14, py_i + 14], fill=240)
 
-            # Realistic chipped metallic edge wear
-            for _ in range(220):
-                ex = rng.randint(0, TEX_RES - 60)
-                ey = rng.choice([438, 444, 958, 966, 1478, 1484, rng.randint(0, TEX_RES - 1)])
-                ew = rng.randint(12, 58)
-                col = rng.randint(135, 178)
-                d_alb.line([(ex, ey), (ex + ew, ey)], fill=(col, col + 6, col + 12), width=rng.randint(2, 4))
-                d_r.line([(ex, ey), (ex + ew, ey)], fill=58, width=3)
-                d_m.line([(ex, ey), (ex + ew, ey)], fill=242, width=3)
+            # Realistic chipped bare-metal edge wear along panel boundaries
+            for _ in range(360):
+                ex = rng.randint(0, TEX_RES - 80)
+                ey = rng.choice([436, 444, 448, 956, 964, 968, 1476, 1484, 1488, rng.randint(0, TEX_RES - 1)])
+                ew = rng.randint(14, 72)
+                col = rng.randint(162, 212)
+                d_alb.line([(ex, ey), (ex + ew, ey)], fill=(col, col + 6, col + 12), width=rng.randint(2, 5))
+                d_r.line([(ex, ey), (ex + ew, ey)], fill=42, width=4)
+                d_m.line([(ex, ey), (ex + ew, ey)], fill=252, width=4)
 
             # Crisp tactical stencil decals
             f_lg = _load_font(86)
             f_sm = _load_font(48, mono=True)
-            d_alb.text((150, 610), title, fill=(222, 228, 234), font=f_lg)
-            d_alb.text((154, 720), sub, fill=(176, 186, 198), font=f_sm)
+            d_alb.text((150, 610), title, fill=(232, 238, 244), font=f_lg)
+            d_alb.text((154, 720), sub, fill=(192, 202, 214), font=f_sm)
             d_alb.text((1260, 624), sel, fill=acc_rgb, font=f_sm)
-            d_alb.text((154, 1110), sn, fill=(166, 176, 188), font=f_sm)
+            d_alb.text((154, 1110), sn, fill=(180, 190, 204), font=f_sm)
             for cx in range(1260, 1780, 68):
                 d_alb.polygon([(cx, 1104), (cx + 34, 1104), (cx + 10, 1172), (cx - 24, 1172)], fill=acc_rgb)
 
             img.save(wd["albedo"])
-            Image.fromarray(_height_to_normal(np.asarray(h_img, dtype=np.float32) / 255.0, strength=2.2)).save(wd["normal"])
-            _save_orm(wd["orm"], np.full((TEX_RES, TEX_RES), 0.94, dtype=np.float32), np.asarray(r_img, dtype=np.float32) / 255.0, np.asarray(m_img, dtype=np.float32) / 255.0)
+            Image.fromarray(_height_to_normal(np.asarray(h_img, dtype=np.float32) / 255.0, strength=3.6)).save(wd["normal"])
+            _save_orm(wd["orm"], np.full((TEX_RES, TEX_RES), 0.92, dtype=np.float32), np.asarray(r_img, dtype=np.float32) / 255.0, np.asarray(m_img, dtype=np.float32) / 255.0)
 
     return sets
 
@@ -612,21 +611,22 @@ def export_pair(out_lod0: Path, out_lod1: Path, lod1_ratio: float = 0.42) -> tup
 
 def common_mats(tex: dict[str, dict[str, Path]], gun_key: str):
     return {
-        "gun": make_mat(f"Mat_{gun_key}_Gunmetal", tex[gun_key], metallic=0.62, roughness=0.42, normal_str=0.35, uv_scale=1.0),
-        "dark": make_mat("Mat_GunDark", tex["titanium"], base_color=(0.14, 0.16, 0.19, 1.0), metallic=0.70, roughness=0.46, normal_str=0.22, uv_scale=2.0),
-        "ti": make_mat("Mat_Titanium", tex["titanium"], metallic=0.88, roughness=0.28, normal_str=0.18, uv_scale=2.2),
+        "gun": make_mat(f"Mat_{gun_key}_Gunmetal", tex[gun_key], metallic=0.66, roughness=0.36, normal_str=0.64, uv_scale=1.0),
+        "dark": make_mat("Mat_GunDark", tex["titanium"], base_color=(0.14, 0.16, 0.19, 1.0), metallic=0.72, roughness=0.38, normal_str=0.40, uv_scale=2.0),
+        "ti": make_mat("Mat_Titanium", tex["titanium"], metallic=0.90, roughness=0.25, normal_str=0.36, uv_scale=2.2),
+        "edge": make_mat("Mat_EdgeHighlight", tex["titanium"], base_color=(0.68, 0.72, 0.76, 1.0), metallic=0.94, roughness=0.22, normal_str=0.28, uv_scale=3.0),
         "copper": make_mat("Mat_Copper", None, base_color=(0.86, 0.48, 0.24, 1.0), metallic=0.95, roughness=0.24),
         "brass": make_mat("Mat_Brass", None, base_color=(0.90, 0.72, 0.28, 1.0), metallic=0.94, roughness=0.26),
         "crimson": make_mat("Mat_CrimsonShell", None, base_color=(0.68, 0.16, 0.10, 1.0), metallic=0.05, roughness=0.32, coat=0.55),
-        "ceramic": make_mat("Mat_Ceramic", None, base_color=(0.56, 0.53, 0.45, 1.0), metallic=0.08, roughness=0.44, coat=0.4),
-        "olive": make_mat("Mat_OlivePaint", None, base_color=(0.24, 0.28, 0.20, 1.0), metallic=0.12, roughness=0.46, coat=0.35),
+        "ceramic": make_mat("Mat_Ceramic", tex["titanium"], base_color=(0.56, 0.53, 0.45, 1.0), metallic=0.14, roughness=0.44, coat=0.32, normal_str=0.32, uv_scale=2.0),
+        "olive": make_mat("Mat_OlivePaint", tex["titanium"], base_color=(0.24, 0.28, 0.20, 1.0), metallic=0.18, roughness=0.44, coat=0.28, normal_str=0.34, uv_scale=2.0),
         "walnut": make_mat("Mat_Walnut", None, base_color=(0.22, 0.14, 0.09, 1.0), metallic=0.0, roughness=0.52, coat=0.22),
-        "carbon": make_mat("Mat_Carbon", tex["carbon"], metallic=0.24, roughness=0.32, coat=0.35, normal_str=0.55, uv_scale=4.0),
-        "rubber": make_mat("Mat_Rubber", tex["rubber"], metallic=0.0, roughness=0.90, normal_str=0.65, uv_scale=5.0),
+        "carbon": make_mat("Mat_Carbon", tex["carbon"], metallic=0.28, roughness=0.28, coat=0.38, normal_str=0.78, uv_scale=4.2),
+        "rubber": make_mat("Mat_Rubber", tex["rubber"], metallic=0.0, roughness=0.90, normal_str=0.82, uv_scale=5.0),
         "glass_cyan": make_mat("Mat_OpticGlass", None, base_color=(0.14, 0.52, 0.58, 1.0), metallic=0.25, roughness=0.04, coat=1.0, alpha=0.22),
         "glass_scope": make_mat("Mat_ScopeGlass", None, base_color=(0.04, 0.16, 0.20, 1.0), metallic=0.55, roughness=0.02, coat=1.0, alpha=0.58),
-        "glow_cyan": make_mat("Mat_GlowCyan", None, base_color=(0.16, 0.96, 0.92, 1.0), emission=(0.16, 0.96, 0.92, 1.0), emission_strength=3.0),
-        "glow_amber": make_mat("Mat_GlowAmber", None, base_color=(1.0, 0.62, 0.14, 1.0), emission=(1.0, 0.62, 0.14, 1.0), emission_strength=2.8),
+        "glow_cyan": make_mat("Mat_GlowCyan", None, base_color=(0.16, 0.96, 0.92, 1.0), emission=(0.16, 0.96, 0.92, 1.0), emission_strength=2.6),
+        "glow_amber": make_mat("Mat_GlowAmber", None, base_color=(1.0, 0.62, 0.14, 1.0), emission=(1.0, 0.62, 0.14, 1.0), emission_strength=2.4),
         "bore": make_mat("Mat_BoreBlack", None, base_color=(0.015, 0.016, 0.018, 1.0), metallic=0.1, roughness=0.95),
     }
 
@@ -646,7 +646,14 @@ def build_vk9_rifle(tex: dict[str, dict[str, Path]]) -> None:
         (0.32, -0.072), (0.275, -0.078), (0.165, -0.022), (0.105, -0.028), (0.082, -0.142),
         (0.032, -0.142), (0.032, -0.036), (-0.026, -0.038), (-0.054, -0.054), (-0.125, -0.046),
     ]
-    add_extrude(col, "VK9_Receiver", pts_rec, 0.046, (0, 0, 0), m["gun"], rot=(0, math.pi / 2, 0), bevel=0.005, segs=3, uv_scale=2.2)
+    add_extrude(col, "VK9_Receiver", pts_rec, 0.046, (0, 0, 0), m["gun"], rot=(0, math.pi / 2, 0), bevel=0.0075, segs=3, uv_scale=2.2)
+    # Subtle flush machined chamfer highlight rails & countersunk hex fasteners
+    for s in (-1, 1):
+        add_box(col, f"VK9_EdgeTop_{s}", 0.0024, 0.0024, 0.365, (s * 0.0230, 0.054, -0.068), m["edge"], rot=(0, 0, math.pi / 4), bevel=0.0006)
+        add_box(col, f"VK9_EdgeShroud_{s}", 0.0022, 0.0022, 0.208, (s * 0.0282, 0.048, -0.166), m["edge"], rot=(0, 0, math.pi / 4), bevel=0.0006)
+        add_box(col, f"VK9_EdgeLow_{s}", 0.0022, 0.0022, 0.206, (s * 0.0282, -0.004, -0.166), m["edge"], rot=(0, 0, math.pi / 4), bevel=0.0006)
+        for bx in (-0.24, -0.18, -0.12, -0.06, 0.04, 0.11):
+            add_cyl(col, f"VK9_Bolt_{s}_{int(bx*100)}", 0.0030, 0.0030, 0.003, (s * 0.0278, 0.036, bx), m["edge"], rot=(0, 0, math.pi / 2), segs=6)
     # Picatinny top rail + 15 cross-slot lugs
     add_box(col, "VK9_TopRail", 0.026, 0.012, 0.36, (0, 0.062, -0.105), m["dark"], bevel=0.002)
     for i in range(15):
@@ -734,7 +741,12 @@ def build_breaker_scatter(tex: dict[str, dict[str, Path]]) -> None:
     m = common_mats(tex, "gun_scatter")
 
     # Heavy receiver & carved walnut/carbon stock
-    add_box(col, "Sc_Receiver", 0.070, 0.056, 0.258, (0, 0.022, -0.060), m["gun"], bevel=0.009, segs=3)
+    add_box(col, "Sc_Receiver", 0.070, 0.056, 0.258, (0, 0.022, -0.060), m["gun"], bevel=0.010, segs=3)
+    for s in (-1, 1):
+        add_box(col, f"Sc_EdgeTop_{s}", 0.0024, 0.0024, 0.244, (s * 0.0342, 0.049, -0.060), m["edge"], rot=(0, 0, math.pi / 4), bevel=0.0006)
+        add_box(col, f"Sc_EdgeBot_{s}", 0.0022, 0.0022, 0.244, (s * 0.0342, -0.004, -0.060), m["edge"], rot=(0, 0, math.pi / 4), bevel=0.0006)
+        for bz in (-0.15, -0.09, -0.03, 0.03):
+            add_cyl(col, f"Sc_Bolt_{s}_{int(bz*100)}", 0.0030, 0.0030, 0.003, (s * 0.0342, 0.024, bz), m["edge"], rot=(0, 0, math.pi / 2), segs=6)
     pts_stock = [
         (-0.21, -0.032), (-0.21, 0.052), (0.13, 0.056), (0.17, 0.034), (0.34, 0.004),
         (0.34, -0.104), (0.295, -0.104), (0.15, -0.032), (0.10, -0.032), (0.072, -0.136),
@@ -812,7 +824,12 @@ def build_longshore_rail(tex: dict[str, dict[str, Path]]) -> None:
         (-0.25, -0.022), (-0.25, 0.054), (0.19, 0.058), (0.37, 0.032), (0.37, -0.084), (0.32, -0.084),
         (0.18, -0.022), (0.12, -0.032), (0.092, -0.146), (0.045, -0.146), (0.045, -0.038), (-0.11, -0.054),
     ]
-    add_extrude(col, "Rl_Chassis", pts_ch, 0.054, (0, 0, 0), m["gun"], rot=(0, math.pi / 2, 0), bevel=0.006, segs=3, uv_scale=2.0)
+    add_extrude(col, "Rl_Chassis", pts_ch, 0.054, (0, 0, 0), m["gun"], rot=(0, math.pi / 2, 0), bevel=0.008, segs=3, uv_scale=2.0)
+    for s in (-1, 1):
+        add_box(col, f"Rl_EdgeTop_{s}", 0.0024, 0.0024, 0.420, (s * 0.0268, 0.054, -0.045), m["edge"], rot=(0, 0, math.pi / 4), bevel=0.0006)
+        add_box(col, f"Rl_EdgeBot_{s}", 0.0022, 0.0022, 0.340, (s * 0.0268, -0.018, -0.060), m["edge"], rot=(0, 0, math.pi / 4), bevel=0.0006)
+        for bz in (-0.21, -0.14, -0.06, 0.02, 0.11):
+            add_cyl(col, f"Rl_Bolt_{s}_{int(bz*100)}", 0.0030, 0.0030, 0.003, (s * 0.0268, 0.036, bz), m["edge"], rot=(0, 0, math.pi / 2), segs=6)
     add_box(col, "Rl_MuzzleDamp", 0.066, 0.088, 0.038, (0, 0.019, -0.842), m["dark"], bevel=0.005, segs=2)
     # Ceramic accelerator rail jackets, inner beds, stainless busbars & glowing plasma core
     for y in (0.046, -0.008):
@@ -892,7 +909,11 @@ def build_kiln_arc(tex: dict[str, dict[str, Path]]) -> None:
         (-0.17, -0.052), (-0.19, 0.054), (0.15, 0.062), (0.31, 0.022), (0.31, -0.084), (0.265, -0.084),
         (0.15, -0.022), (0.10, -0.032), (0.076, -0.140), (0.030, -0.140), (0.030, -0.052),
     ]
-    add_extrude(col, "Ar_Frame", pts_fr, 0.066, (0, 0, 0), m["olive"], rot=(0, math.pi / 2, 0), bevel=0.007, segs=3, uv_scale=2.0)
+    add_extrude(col, "Ar_Frame", pts_fr, 0.066, (0, 0, 0), m["olive"], rot=(0, math.pi / 2, 0), bevel=0.0085, segs=3, uv_scale=2.0)
+    for s in (-1, 1):
+        add_box(col, f"Ar_EdgeTop_{s}", 0.0024, 0.0024, 0.340, (s * 0.0326, 0.056, -0.020), m["edge"], rot=(0, 0, math.pi / 4), bevel=0.0006)
+        for bz in (-0.14, -0.06, 0.02, 0.10):
+            add_cyl(col, f"Ar_Bolt_{s}_{int(bz*100)}", 0.0032, 0.0032, 0.003, (s * 0.0328, 0.032, bz), m["edge"], rot=(0, 0, math.pi / 2), segs=6)
     # Heavy machined barrel shroud + deep bore + muzzle crown + thermal collars
     add_cyl(col, "Ar_Barrel", 0.048, 0.053, 0.328, (0, 0.020, -0.340), m["gun"], rot=(math.pi / 2, 0, 0), segs=32)
     add_cyl(col, "Ar_Bore", 0.038, 0.038, 0.016, (0, 0.020, -0.522), m["bore"], rot=(math.pi / 2, 0, 0), segs=26)
@@ -969,17 +990,246 @@ def build_emp_grenade(tex: dict[str, dict[str, Path]]) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 6. Sculpted Hero Tactical Gloved Hands (exact finger wraps per weapon!)
+# 6. Sculpted Hero Tactical Gloved Hands (true tapered folded sleeve, matte dorsal bracer, visible 3-phalanx wraps & raised stitching!)
 # ---------------------------------------------------------------------------
 def _hand_mats(tex: dict[str, dict[str, Path]]):
     return {
-        "leather": make_mat("Mat_GloveLeather", tex["glove_leather"], metallic=0.0, roughness=0.60, normal_str=0.80, uv_scale=3.0),
-        "cordura": make_mat("Mat_SleeveCordura", tex["sleeve_cordura"], metallic=0.0, roughness=0.88, normal_str=0.72, uv_scale=2.5),
-        "carbon": make_mat("Mat_GloveCarbon", tex["carbon"], metallic=0.26, roughness=0.28, coat=0.42, normal_str=0.62, uv_scale=4.5),
-        "armor": make_mat("Mat_GloveArmor", tex["titanium"], base_color=(0.24, 0.34, 0.34, 1.0), metallic=0.58, roughness=0.38, normal_str=0.22, uv_scale=2.0),
-        "chrome": make_mat("Mat_GloveChrome", tex["titanium"], metallic=0.92, roughness=0.22, normal_str=0.14, uv_scale=2.5),
-        "led": make_mat("Mat_GloveLED", None, base_color=(0.20, 0.96, 0.90, 1.0), emission=(0.20, 0.96, 0.90, 1.0), emission_strength=2.6),
+        "leather": make_mat("Mat_GloveLeather", tex["glove_leather"], metallic=0.0, roughness=0.56, normal_str=1.0, uv_scale=3.2),
+        "cordura": make_mat("Mat_SleeveCordura", tex["sleeve_cordura"], metallic=0.0, roughness=0.92, normal_str=0.95, uv_scale=2.4),
+        "carbon": make_mat("Mat_GloveCarbon", tex["carbon"], metallic=0.28, roughness=0.26, coat=0.45, normal_str=0.82, uv_scale=5.0),
+        # Matte gun-slate dorsal armor plate (NO glossy round specular blob!)
+        "armor": make_mat("Mat_GloveArmor", tex["titanium"], base_color=(0.17, 0.21, 0.23, 1.0), metallic=0.28, roughness=0.58, normal_str=0.45, uv_scale=2.2),
+        "stitch": make_mat("Mat_GloveStitch", None, base_color=(0.64, 0.58, 0.48, 1.0), metallic=0.0, roughness=0.88),
+        "chrome": make_mat("Mat_GloveChrome", tex["titanium"], metallic=0.90, roughness=0.24, normal_str=0.22, uv_scale=2.5),
+        "led": make_mat("Mat_GloveLED", None, base_color=(0.20, 0.96, 0.90, 1.0), emission=(0.20, 0.96, 0.90, 1.0), emission_strength=2.2),
     }
+
+
+def _arm_basis(arm_dir_t: Vector) -> tuple[Vector, Vector, Vector]:
+    """Return orthonormal right-handed Three.js basis (u_right, u_up, u_dir) along arm_dir."""
+    d = arm_dir_t.normalized()
+    up_ref = Vector((0, 1, 0))
+    if abs(d.dot(up_ref)) > 0.94:
+        up_ref = Vector((1, 0, 0))
+    right = up_ref.cross(d).normalized()
+    up = d.cross(right).normalized()
+    return right, up, d
+
+
+def _add_folded_sleeve(
+    col: bpy.types.Collection,
+    name: str,
+    p0: Vector,
+    arm_dir: Vector,
+    length: float,
+    rx0: float,
+    ry0: float,
+    rx1: float,
+    ry1: float,
+    mat: bpy.types.Material,
+    seam_mat: bpy.types.Material,
+    segs: int = 24,
+    rings: int = 16,
+    seed: float = 0.0,
+) -> list[bpy.types.Object]:
+    """
+    Lofted anatomically elliptical tapered forearm sleeve with sculpted organic fabric pleats,
+    diagonal elbow/wrist cloth folds, and a stitched outer seam welt — zero cylinders or doughnut rings!
+    """
+    right, up, d = _arm_basis(arm_dir)
+    bm = bmesh.new()
+    rows = []
+    for ri in range(rings + 1):
+        t = ri / rings
+        # Gentle forearm muscle taper (slightly fuller mid-forearm near elbow)
+        bulk = 1.0 + 0.09 * math.sin(math.pi * min(1.0, t * 1.15))
+        rx = (rx0 * (1.0 - t) + rx1 * t) * bulk
+        ry = (ry0 * (1.0 - t) + ry1 * t) * bulk
+        center = p0 + d * (t * length)
+        # Subtle wrist pinch near cuff (t < 0.14) and natural forearm drape sag
+        sag = -0.004 * math.sin(t * math.pi)
+        row = []
+        for si in range(segs):
+            ang = (si / segs) * math.tau
+            ca, sa = math.cos(ang), math.sin(ang)
+            # Multi-frequency sculpted diagonal cloth folds (deepest near wrist cuff & elbow crease)
+            fold_amp = 0.0022 + 0.0026 * (math.exp(-((t - 0.18) / 0.12) ** 2) + 0.7 * math.exp(-((t - 0.62) / 0.18) ** 2))
+            fold = (
+                math.sin(ang * 3.0 + t * 14.0 + seed) * 0.55
+                + math.cos(ang * 5.0 - t * 21.0 + seed * 1.7) * 0.30
+                + math.sin(t * 28.0 + ca * 2.2) * 0.35
+            ) * fold_amp
+            # Subtle bunched cuff collar lip right at t == 0
+            cuff_lip = 0.0028 * math.exp(-((t - 0.03) / 0.04) ** 2)
+            # Outer seam welt notch along side
+            seam = 0.0014 * math.exp(-((ang - 0.25) / 0.18) ** 2)
+            pt = center + right * (ca * (rx + fold + cuff_lip + seam)) + up * (sa * (ry + fold + cuff_lip) + sag)
+            row.append(bm.verts.new(tb(pt.x, pt.y, pt.z)))
+        rows.append(row)
+
+    for ri in range(rings):
+        for si in range(segs):
+            sj = (si + 1) % segs
+            bm.faces.new((rows[ri][si], rows[ri][sj], rows[ri + 1][sj], rows[ri + 1][si]))
+
+    # Cap both ends cleanly so mesh stays manifold
+    c0 = bm.verts.new(tb(*p0))
+    c1 = bm.verts.new(tb(*(p0 + d * length)))
+    for si in range(segs):
+        sj = (si + 1) % segs
+        bm.faces.new((c0, rows[0][sj], rows[0][si]))
+        bm.faces.new((c1, rows[-1][si], rows[-1][sj]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    # Continuous cylindrical UVs so ripstop Cordura weave & folds wrap seamlessly around the arm
+    uv_layer = mesh.uv_layers.new(name="UVMap")
+    for poly in mesh.polygons:
+        for li in poly.loop_indices:
+            v = mesh.vertices[mesh.loops[li].vertex_index].co
+            v_t = Vector((v.x, v.z, -v.y)) - p0
+            zt = v_t.dot(d)
+            xt = v_t.dot(right)
+            yt = v_t.dot(up)
+            u = (math.atan2(yt, xt) / math.tau + 0.5) * 1.6
+            vv = zt * 3.2
+            uv_layer.data[li].uv = (u, vv)
+    for p in mesh.polygons:
+        p.use_smooth = True
+    obj = bpy.data.objects.new(name, mesh)
+    obj.data.materials.append(mat)
+    col.objects.link(obj)
+
+    # Raised stitched outer seam welt dashes running along forearm side
+    out = [obj]
+    for si in range(9):
+        t = 0.08 + si * 0.055
+        if t > 0.92:
+            break
+        rx = (rx0 * (1.0 - t) + rx1 * t) * (1.0 + 0.09 * math.sin(math.pi * min(1.0, t * 1.15)))
+        sp = p0 + d * (t * length) + right * (rx + 0.0012) + up * 0.004
+        out.append(add_capsule_seg(col, f"{name}_Seam_{si}", tuple(sp), tuple(sp + d * 0.012), 0.0013, 0.0013, seam_mat, segs=6, rings=1))
+    return out
+
+
+def _add_stitch_row(
+    col: bpy.types.Collection,
+    name: str,
+    p0: Vector,
+    p1: Vector,
+    normal_dir: Vector,
+    mat: bpy.types.Material,
+    count: int = 5,
+    rad: float = 0.0012,
+) -> list[bpy.types.Object]:
+    """Tiny raised 3D saddle-stitch dashes catching raking light on leather knuckles & cuff."""
+    objs = []
+    span = p1 - p0
+    nrm = normal_dir.normalized()
+    for i in range(count):
+        t0 = (i + 0.12) / count
+        t1 = (i + 0.64) / count
+        a = p0 + span * t0 + nrm * 0.0008
+        b = p0 + span * t1 + nrm * 0.0008
+        objs.append(add_capsule_seg(col, f"{name}_{i}", tuple(a), tuple(b), rad, rad, mat, segs=6, rings=1))
+    return objs
+
+
+def _add_elliptical_strap(
+    col: bpy.types.Collection,
+    name: str,
+    center_t: Vector,
+    arm_dir_t: Vector,
+    rx: float,
+    ry: float,
+    thickness: float,
+    width: float,
+    mat: bpy.types.Material,
+    segs: int = 24,
+) -> bpy.types.Object:
+    """Build a flush elliptical Velcro cinch strap directly in Three.js arm-basis space (zero scale distortion)."""
+    right, up, d = _arm_basis(arm_dir_t)
+    bm = bmesh.new()
+    o0, o1, i0, i1 = [], [], [], []
+    hw = width * 0.5
+    for k in range(segs):
+        a = (k / segs) * math.tau
+        ca, sa = math.cos(a), math.sin(a)
+        p_in0 = center_t - d * hw + right * (ca * rx) + up * (sa * ry)
+        p_in1 = center_t + d * hw + right * (ca * rx) + up * (sa * ry)
+        p_out0 = center_t - d * hw + right * (ca * (rx + thickness)) + up * (sa * (ry + thickness))
+        p_out1 = center_t + d * hw + right * (ca * (rx + thickness)) + up * (sa * (ry + thickness))
+        i0.append(bm.verts.new(tb(*p_in0)))
+        i1.append(bm.verts.new(tb(*p_in1)))
+        o0.append(bm.verts.new(tb(*p_out0)))
+        o1.append(bm.verts.new(tb(*p_out1)))
+    for k in range(segs):
+        k2 = (k + 1) % segs
+        bm.faces.new((o0[k], o0[k2], o1[k2], o1[k]))
+        bm.faces.new((i0[k2], i0[k], i1[k], i1[k2]))
+        bm.faces.new((o0[k2], o0[k], i0[k], i0[k2]))
+        bm.faces.new((o1[k], o1[k2], i1[k2], i1[k]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    _box_uv(mesh, scale=6.0)
+    for p in mesh.polygons:
+        p.use_smooth = True
+    obj = bpy.data.objects.new(name, mesh)
+    obj.data.materials.append(mat)
+    col.objects.link(obj)
+    return obj
+
+
+def _add_dorsal_bracer(
+    col: bpy.types.Collection,
+    name: str,
+    w0: Vector,
+    arm_dir: Vector,
+    side: int,
+    m: dict[str, bpy.types.Material],
+) -> list[bpy.types.Object]:
+    """Flush matte beveled dorsal tactical armor plate + dual elliptical Velcro cinch straps + hex screws + recessed cyan telemetry."""
+    right, up, d = _arm_basis(arm_dir)
+    # In add_box, Three.js (X, Y, Z) maps to Blender (X, -Z, Y): so local X=right, Y=-d, Z=up (plate normal!)
+    arm_mat_b = Matrix((
+        tb(right.x, right.y, right.z),
+        tb(-d.x, -d.y, -d.z),
+        tb(up.x, up.y, up.z),
+    )).transposed()
+    arm_euler_b = arm_mat_b.to_euler("XYZ")
+
+    def _align(obj: bpy.types.Object) -> bpy.types.Object:
+        obj.rotation_euler = arm_euler_b
+        return obj
+
+    parts: list[bpy.types.Object] = []
+    # 1. Flush elliptical Velcro cinch straps wrapping EXACTLY around the wrist/sleeve cross-section
+    for dist, rx, ry, w_s in ((0.032, 0.031, 0.025, 0.014), (0.092, 0.035, 0.029, 0.014)):
+        sc = w0 + d * dist
+        parts.append(_add_elliptical_strap(col, f"{name}_Strap_{int(dist*1000)}", sc, d, rx, ry, 0.0028, w_s, m["leather"], segs=24))
+        bk = sc + up * (ry + 0.0022) + right * (side * 0.004)
+        parts.append(_align(add_box(col, f"{name}_Buckle_{int(dist*1000)}", 0.013, 0.0038, w_s + 0.002, tuple(bk), m["armor"], bevel=0.001, segs=2)))
+
+    # 2. Low-profile beveled matte dorsal armor plate seated 100% FLAT along the top of the forearm
+    plate_c = w0 + d * 0.068 + up * 0.0295
+    parts.append(_align(add_box(col, f"{name}_Plate", 0.034, 0.0062, 0.052, tuple(plate_c), m["armor"], bevel=0.0022, segs=2)))
+    parts.append(_align(add_box(col, f"{name}_PlateTrim", 0.026, 0.0030, 0.038, tuple(plate_c + up * 0.0028), m["carbon"], bevel=0.0010, segs=2)))
+    for sx in (-0.012, 0.012):
+        for sz in (-0.019, 0.019):
+            sp = plate_c + right * sx + d * sz + up * 0.0032
+            parts.append(_align(add_cyl(col, f"{name}_Screw_{sx>0}_{sz>0}", 0.0020, 0.0020, 0.0018, tuple(sp), m["chrome"], segs=8)))
+
+    # 3. Recessed 3-segment cyan telemetry bar flush on top of left support bracer plate
+    if side < 0:
+        for i in range(3):
+            lp = plate_c + right * (-0.0075 + i * 0.0075) + d * 0.002 + up * 0.0048
+            parts.append(_align(add_box(col, f"{name}_LED_{i}", 0.0050, 0.0018, 0.011, tuple(lp), m["led"], bevel=0)))
+
+    return parts
 
 
 def _build_sculpted_hand(
@@ -989,119 +1239,152 @@ def _build_sculpted_hand(
     m: dict[str, bpy.types.Material],
     curl: float = 0.72,
     trigger_flat: bool = False,
-    grip_spread: float = 0.022,
-    arm_pitch: float = -0.34,
-    arm_yaw: float = 0.28,
+    grip_spread: float = 0.021,
+    arm_pitch: float = -0.68,
+    arm_yaw: float = 0.22,
+    roll_deg: float = 0.0,
 ) -> bpy.types.Object:
     """
-    Build a seamless, anatomically sculpted gloved hand + wrist strap + bracer +
-    Cordura forearm sleeve extending smoothly backward from local (0,0,0).
+    Build a hero first-person gloved hand where ALL 3-phalanx fingers, segmented carbon knuckle shells,
+    raised 3D saddle stitching, flush matte dorsal bracer, and tapered pleated Cordura sleeve read
+    clearly at 1920x1080 desktop AND keep the sleeve tucked low on 390x844 mobile portrait!
     """
     parts: list[bpy.types.Object] = []
-    inward = -side  # fingers curl toward weapon centerline
+    inward = -side
 
-    # Sculpted metacarpal palm pad + rounded thenar (thumb base) eminence
-    parts.append(add_box(col, f"{name}_Palm", 0.072, 0.030, 0.088, (0, 0, 0), m["leather"], bevel=0.012, segs=3, uv_scale=4.0))
-    parts.append(add_box(col, f"{name}_PalmCushion", 0.058, 0.014, 0.064, (inward * 0.004, 0.014, -0.006), m["leather"], bevel=0.006, segs=2, uv_scale=4.0))
-    parts.append(add_capsule_seg(col, f"{name}_Thenar", (side * 0.016, 0.004, 0.026), (side * 0.034, 0.012, -0.008), 0.017, 0.015, m["leather"], segs=14, rings=4))
-
-    # Molded 2x2 twill carbon-fiber main knuckle guard shell
-    parts.append(add_box(col, f"{name}_KnuckleShell", 0.074, 0.014, 0.036, (0, -0.015, -0.020), m["carbon"], bevel=0.0055, segs=2, uv_scale=5.0))
-
-    # 4 articulated 3-phalanx fingers with exact curved grip wraps & phalanx knuckle armor
-    base_lens = [(0.032, 0.022, 0.018), (0.036, 0.024, 0.019), (0.033, 0.022, 0.018), (0.026, 0.018, 0.015)]
-    # Firing right hand wraps snugly around the narrow pistol grip front strap (never pokes through receiver left!)
-    scale_l = 0.62 if side > 0 else 0.90
-    finger_lens = [(a * scale_l, b * scale_l, c * scale_l) for a, b, c in base_lens]
-    finger_rads = [(0.0098, 0.0086, 0.0074), (0.0102, 0.0088, 0.0076), (0.0094, 0.0082, 0.0070), (0.0082, 0.0072, 0.0060)]
-    for i in range(4):
-        fz = -0.028 + i * grip_spread
-        is_index = (i == 0 and trigger_flat)
-        c1 = 0.14 if is_index else curl * 0.72
-        c2 = 0.35 if is_index else curl * 1.28
-        c3 = 0.65 if is_index else curl * 1.85
-        l1, l2, l3 = finger_lens[i]
-        r1, r2, r3 = finger_rads[i]
-
-        k0 = Vector((inward * 0.026, -0.002, fz))
-        # Phalanx 1
-        d1 = Vector((inward * math.cos(c1), math.sin(c1), -0.35 if is_index else -0.14)).normalized()
-        k1 = k0 + d1 * l1
-        parts.append(add_capsule_seg(col, f"{name}_F{i}A", k0, k1, r1, r1 * 0.92, m["leather"], segs=12, rings=3))
-        # Carbon phalanx guard plate on proximal knuckle
-        parts.append(add_box(col, f"{name}_FG{i}", 0.014, 0.009, 0.014, k0 + d1 * (l1 * 0.4) + Vector((0, -0.007, 0)), m["carbon"], bevel=0.003))
-        # Phalanx 2
-        d2 = Vector((inward * math.cos(c2), math.sin(c2), -0.38 if is_index else -0.06)).normalized()
-        k2 = k1 + d2 * l2
-        parts.append(add_capsule_seg(col, f"{name}_F{i}B", k1, k2, r2, r2 * 0.90, m["leather"], segs=12, rings=3))
-        # Phalanx 3 (fingertip)
-        d3 = Vector((inward * math.cos(c3), math.sin(c3), -0.22 if is_index else 0.04)).normalized()
-        k3 = k2 + d3 * l3
-        parts.append(add_capsule_seg(col, f"{name}_F{i}C", k2, k3, r3, r3 * 0.78, m["leather"], segs=12, rings=3))
-
-    # Articulated 2-phalanx sculpted thumb
-    t0 = Vector((side * 0.032, 0.008, -0.006))
-    t1 = t0 + Vector((side * 0.012, 0.022, -0.028))
-    t2 = t1 + Vector((inward * 0.010, 0.016, -0.022))
-    parts.append(add_capsule_seg(col, f"{name}_T1", t0, t1, 0.012, 0.0105, m["leather"], segs=12, rings=3))
-    parts.append(add_capsule_seg(col, f"{name}_T2", t1, t2, 0.010, 0.0082, m["leather"], segs=12, rings=3))
-
-    # Seamless wrist bridge -> cinched Velcro strap -> ribbed cuff -> armored bracer -> tapered Cordura sleeve!
-    # Built along a SINGLE coherent Three.js direction vector pointing smoothly backward (+Z), down (-Y), outward (side * +X)
-    # so zero gaps, zero twisted caps, and zero floating bracer plates can ever appear (even on tall portrait phones!).
-    w0 = Vector((side * 0.002, -0.008, 0.032))
-    arm_dir = Vector((side * math.sin(arm_yaw), math.sin(arm_pitch), math.cos(arm_pitch) * math.cos(arm_yaw))).normalized()
-    w1 = w0 + arm_dir * 0.052
-    w2 = w1 + arm_dir * 0.058
-    w3 = w2 + arm_dir * 0.440  # extends far past camera near plane so sleeve cap is NEVER visible!
-
-    parts.append(add_capsule_seg(col, f"{name}_Wrist", w0, w1, 0.032, 0.036, m["leather"], segs=22, rings=4))
-    parts.append(add_capsule_seg(col, f"{name}_Cuff", w1, w2, 0.037, 0.041, m["cordura"], segs=22, rings=4))
-    parts.append(add_capsule_seg(col, f"{name}_Sleeve", w2, w3, 0.041, 0.068, m["cordura"], segs=26, rings=8))
-
-    # Helper: align any cylinder/torus/box strictly to the exact Blender arm_dir axis
-    arm_dir_b = Vector(tb(*arm_dir)).normalized()
-    arm_q = Vector((0, 0, 1)).rotation_difference(arm_dir_b)
-
-    def _align_to_arm(obj: bpy.types.Object) -> bpy.types.Object:
-        obj.rotation_euler = arm_q.to_euler("XYZ")
-        return obj
-
-    # Cinched Velcro strap, stitched cuff collar & organic fabric crease rings (flush on arm!)
-    for dist, rr, th, mat_k in (
-        (0.030, 0.0355, 0.0050, "armor"),
-        (0.060, 0.0390, 0.0046, "cordura"),
-        (0.118, 0.0440, 0.0042, "cordura"),
-        (0.195, 0.0495, 0.0042, "cordura"),
-        (0.285, 0.0560, 0.0040, "cordura"),
-    ):
-        center = w0 + arm_dir * dist
-        parts.append(_align_to_arm(add_torus(col, f"{name}_Crease_{int(dist*1000)}", rr, th, tuple(center), m[mat_k], major=24, minor=10)))
-
-    # Flush forearm tactical bracer sleeve band + telemetry LED bar (wraps seamlessly around the forearm!)
-    bracer_c = w0 + arm_dir * 0.145
-    parts.append(_align_to_arm(add_tube(col, f"{name}_Bracer", 0.047, 0.051, 0.040, 0.044, 0.088, tuple(bracer_c), m["armor"], segs=24)))
     if side < 0:
-        led_pos = w0 + arm_dir * 0.132 + Vector((0.0, 0.046, 0.0))
-        parts.append(_align_to_arm(add_box(col, f"{name}_LED", 0.018, 0.004, 0.006, tuple(led_pos), m["led"], bevel=0)))
+        # ---- LEFT SUPPORT HAND: tight anatomical side-hugging C-clamp on the left face of the foregrip ----
+        # Back of hand faces outward-left-up so carbon knuckles, 3-phalanx fingers & stitching face the camera!
+        parts.append(add_box(col, f"{name}_Palm", 0.024, 0.068, 0.082, (-0.004, -0.004, 0.0), m["leather"], bevel=0.009, segs=3, uv_scale=4.0))
+        parts.append(add_box(col, f"{name}_PalmPad", 0.012, 0.056, 0.064, (0.008, -0.004, -0.004), m["leather"], bevel=0.005, segs=2, uv_scale=4.0))
+        # Molded 4-knuckle 2x2 carbon armor shell along the outer-left dorsal face (directly visible to camera!)
+        parts.append(add_box(col, f"{name}_KnuckleShell", 0.013, 0.070, 0.032, (-0.017, 0.002, -0.020), m["carbon"], bevel=0.0048, segs=3, uv_scale=5.2))
+        for i in range(4):
+            ky = -0.022 + i * 0.0155
+            parts.append(add_box(col, f"{name}_KCap_{i}", 0.009, 0.014, 0.018, (-0.022, ky, -0.022), m["carbon"], bevel=0.0036, segs=2, uv_scale=5.5))
+        # Bold raised warm-tan 3D saddle stitching rows facing directly toward the camera!
+        parts.extend(_add_stitch_row(col, f"{name}_StDorsalA", Vector((-0.017, -0.028, 0.004)), Vector((-0.017, 0.028, 0.004)), Vector((-1, 0, 0)), m["stitch"], count=6))
+        parts.extend(_add_stitch_row(col, f"{name}_StDorsalB", Vector((-0.016, -0.026, 0.022)), Vector((-0.016, 0.026, 0.022)), Vector((-1, 0, 0)), m["stitch"], count=6))
+
+        # 4 articulated 3-phalanx fingers curling cleanly UP & INWARD around the foregrip/handguard (NEVER floating!)
+        finger_lens = [(0.029, 0.022, 0.018), (0.033, 0.024, 0.019), (0.030, 0.022, 0.017), (0.025, 0.018, 0.015)]
+        finger_rads = [(0.0096, 0.0086, 0.0074), (0.0102, 0.0090, 0.0076), (0.0095, 0.0084, 0.0072), (0.0084, 0.0074, 0.0064)]
+        for i in range(4):
+            fz = -0.030 + i * grip_spread
+            l1, l2, l3 = finger_lens[i]
+            r1, r2, r3 = finger_rads[i]
+            k0 = Vector((-0.012, 0.026 - i * 0.002, fz))
+            # Phalanx 1 arches gently UP-INWARD hugging the handguard side bevel
+            d1 = Vector((0.36, 0.90, -0.14)).normalized()
+            k1 = k0 + d1 * l1
+            parts.append(add_capsule_seg(col, f"{name}_F{i}A", k0, k1, r1, r1 * 0.92, m["leather"], segs=12, rings=3))
+            parts.append(add_box(col, f"{name}_FG{i}", 0.0085, 0.014, 0.013, k0 + d1 * (l1 * 0.48) + Vector((-0.007, 0, 0)), m["carbon"], bevel=0.0028, segs=2))
+            # Phalanx 2 curves tightly over the upper-left rail shoulder
+            d2 = Vector((0.80, 0.56, -0.08)).normalized()
+            k2 = k1 + d2 * l2
+            parts.append(add_capsule_seg(col, f"{name}_F{i}B", k1, k2, r2, r2 * 0.90, m["leather"], segs=12, rings=3))
+            parts.append(add_box(col, f"{name}_FM{i}", 0.0068, 0.011, 0.010, k1 + d2 * (l2 * 0.46) + Vector((-0.005, 0.003, 0)), m["armor"], bevel=0.0020, segs=2))
+            # Phalanx 3 tucks cleanly down onto the opposite rail side
+            d3 = Vector((0.96, -0.14, 0.04)).normalized()
+            k3 = k2 + d3 * l3
+            parts.append(add_capsule_seg(col, f"{name}_F{i}C", k2, k3, r3, r3 * 0.78, m["leather"], segs=12, rings=3))
+
+        # Sculpted 2-phalanx thumb tucked snugly FORWARD along the lower-left foregrip rail (zero sticking out!)
+        t0 = Vector((0.006, 0.018, 0.012))
+        t1 = Vector((0.002, 0.028, -0.022))
+        t2 = Vector((0.012, 0.026, -0.052))
+        parts.append(add_capsule_seg(col, f"{name}_Thenar", (0.004, 0.002, 0.026), t0, 0.014, 0.012, m["leather"], segs=14, rings=4))
+        parts.append(add_capsule_seg(col, f"{name}_T1", t0, t1, 0.0115, 0.0102, m["leather"], segs=12, rings=3))
+        parts.append(add_box(col, f"{name}_TG", 0.0085, 0.012, 0.013, (t0 + t1) * 0.5 + Vector((-0.006, 0.003, 0)), m["carbon"], bevel=0.0026, segs=2))
+        parts.append(add_capsule_seg(col, f"{name}_T2", t1, t2, 0.0098, 0.0080, m["leather"], segs=12, rings=3))
+    else:
+        # ---- RIGHT FIRING HAND: crisp pistol grip wrap with dorsal knuckles, stitching & extended trigger finger ----
+        parts.append(add_box(col, f"{name}_Palm", 0.070, 0.026, 0.084, (0, 0, 0), m["leather"], bevel=0.010, segs=3, uv_scale=4.0))
+        parts.append(add_box(col, f"{name}_DorsalArch", 0.062, 0.012, 0.068, (0.004, -0.011, 0.004), m["leather"], bevel=0.0055, segs=2, uv_scale=4.0))
+        parts.append(add_box(col, f"{name}_PalmPad", 0.056, 0.013, 0.060, (-0.003, 0.013, -0.005), m["leather"], bevel=0.0055, segs=2, uv_scale=4.0))
+        parts.append(add_capsule_seg(col, f"{name}_Thenar", (0.016, 0.004, 0.026), (0.035, 0.012, -0.010), 0.016, 0.013, m["leather"], segs=14, rings=4))
+        parts.append(add_box(col, f"{name}_KnuckleShell", 0.072, 0.013, 0.032, (-0.002, -0.015, -0.020), m["carbon"], bevel=0.0050, segs=3, uv_scale=5.2))
+        for i in range(4):
+            kx = -0.025 + i * 0.017
+            parts.append(add_box(col, f"{name}_KCap_{i}", 0.013, 0.009, 0.018, (kx, -0.020, -0.022), m["carbon"], bevel=0.0038, segs=2, uv_scale=5.5))
+        parts.extend(_add_stitch_row(col, f"{name}_StDorsalA", Vector((-0.028, -0.017, 0.004)), Vector((0.028, -0.017, 0.004)), Vector((0, -1, 0)), m["stitch"], count=6))
+        parts.extend(_add_stitch_row(col, f"{name}_StDorsalB", Vector((-0.028, -0.015, 0.022)), Vector((0.028, -0.015, 0.022)), Vector((0, -1, 0)), m["stitch"], count=6))
+
+        base_lens = [(0.033, 0.023, 0.019), (0.037, 0.025, 0.020), (0.034, 0.023, 0.019), (0.027, 0.019, 0.016)]
+        finger_lens = [(a * 0.80, b * 0.80, c * 0.80) for a, b, c in base_lens]
+        finger_rads = [(0.0100, 0.0088, 0.0076), (0.0105, 0.0092, 0.0078), (0.0098, 0.0085, 0.0072), (0.0086, 0.0075, 0.0064)]
+        for i in range(4):
+            fz = -0.029 + i * grip_spread
+            is_index = (i == 0 and trigger_flat)
+            c1 = 0.12 if is_index else curl * 0.62
+            c2 = 0.30 if is_index else curl * 1.15
+            c3 = 0.56 if is_index else curl * 1.65
+            l1, l2, l3 = finger_lens[i]
+            r1, r2, r3 = finger_rads[i]
+            k0 = Vector((inward * 0.025, -0.003, fz))
+            d1 = Vector((inward * math.cos(c1), math.sin(c1), -0.34 if is_index else -0.10)).normalized()
+            k1 = k0 + d1 * l1
+            parts.append(add_capsule_seg(col, f"{name}_F{i}A", k0, k1, r1, r1 * 0.92, m["leather"], segs=12, rings=3))
+            parts.append(add_box(col, f"{name}_FG{i}", 0.015, 0.009, 0.014, k0 + d1 * (l1 * 0.44) + Vector((0, -0.0075, 0)), m["carbon"], bevel=0.0032, segs=2))
+            d2 = Vector((inward * math.cos(c2), math.sin(c2), -0.36 if is_index else -0.04)).normalized()
+            k2 = k1 + d2 * l2
+            parts.append(add_capsule_seg(col, f"{name}_F{i}B", k1, k2, r2, r2 * 0.90, m["leather"], segs=12, rings=3))
+            parts.append(add_box(col, f"{name}_FM{i}", 0.012, 0.007, 0.011, k1 + d2 * (l2 * 0.45) + Vector((0, -0.006, 0)), m["armor"], bevel=0.0022, segs=2))
+            d3 = Vector((inward * math.cos(c3), math.sin(c3), -0.22 if is_index else 0.05)).normalized()
+            k3 = k2 + d3 * l3
+            parts.append(add_capsule_seg(col, f"{name}_F{i}C", k2, k3, r3, r3 * 0.78, m["leather"], segs=12, rings=3))
+
+        t0 = Vector((0.031, 0.008, -0.004))
+        t1 = t0 + Vector((0.013, 0.023, -0.029))
+        t2 = t1 + Vector((-0.012, 0.017, -0.022))
+        parts.append(add_capsule_seg(col, f"{name}_T1", t0, t1, 0.0122, 0.0106, m["leather"], segs=12, rings=3))
+        parts.append(add_box(col, f"{name}_TG", 0.012, 0.009, 0.013, (t0 + t1) * 0.5 + Vector((0.005, -0.004, 0)), m["carbon"], bevel=0.0028, segs=2))
+        parts.append(add_capsule_seg(col, f"{name}_T2", t1, t2, 0.0102, 0.0082, m["leather"], segs=12, rings=3))
+
+    if abs(roll_deg) > 0.01:
+        hand_obj = join_objects(parts, f"{name}_HandOnly", col)
+        bpy.ops.object.select_all(action="DESELECT")
+        hand_obj.select_set(True)
+        bpy.context.view_layer.objects.active = hand_obj
+        hand_obj.rotation_euler = (0.0, math.radians(roll_deg), 0.0)
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+        parts = [hand_obj]
+
+    # Slim anatomical wrist bridge + flush matte dorsal bracer + tapered pleated Cordura forearm sleeve!
+    w0 = Vector((side * 0.004, -0.010, 0.032))
+    arm_dir = Vector((side * math.sin(arm_yaw), math.sin(arm_pitch), math.cos(arm_pitch) * math.cos(arm_yaw))).normalized()
+    w1 = w0 + arm_dir * 0.044
+    parts.append(add_capsule_seg(col, f"{name}_Wrist", w0, w1, 0.027, 0.029, m["leather"], segs=20, rings=4))
+    parts.extend(_add_dorsal_bracer(col, f"{name}_Bracer", w0, arm_dir, side, m))
+    parts.extend(_add_folded_sleeve(col, f"{name}_Sleeve", w1, arm_dir, 0.420, 0.032, 0.026, 0.048, 0.039, m["cordura"], m["stitch"], segs=24, rings=16, seed=1.3 if side < 0 else 4.1))
 
     return join_objects(parts, name, col)
 
 
 def build_hands_for_weapons(tex: dict[str, dict[str, Path]]) -> None:
+    # Left support hand sits flat-hugging the left foregrip wall (no roll distortion, zero detached thumb!);
+    # forearm sleeve drops steeply downward so mobile portrait (390x844) spotlights the hand & receiver.
     configs = {
-        "rifle": {"l_curl": 0.62, "l_spread": 0.022, "l_pitch": -0.34, "l_yaw": 0.34, "r_curl": 0.96},
-        "scatter": {"l_curl": 0.85, "l_spread": 0.023, "l_pitch": -0.32, "l_yaw": 0.30, "r_curl": 0.96},
-        "rail": {"l_curl": 0.58, "l_spread": 0.024, "l_pitch": -0.36, "l_yaw": 0.32, "r_curl": 0.94},
-        "arc": {"l_curl": 1.05, "l_spread": 0.021, "l_pitch": -0.28, "l_yaw": 0.36, "r_curl": 0.96},
+        "rifle": {"l_curl": 0.78, "l_spread": 0.021, "l_pitch": -0.78, "l_yaw": 0.22, "l_roll": 0.0, "r_curl": 0.96, "r_roll": 14.0},
+        "scatter": {"l_curl": 0.92, "l_spread": 0.022, "l_pitch": -0.74, "l_yaw": 0.20, "l_roll": 0.0, "r_curl": 0.96, "r_roll": 14.0},
+        "rail": {"l_curl": 0.72, "l_spread": 0.023, "l_pitch": -0.80, "l_yaw": 0.20, "l_roll": 0.0, "r_curl": 0.94, "r_roll": 14.0},
+        "arc": {"l_curl": 1.04, "l_spread": 0.020, "l_pitch": -0.70, "l_yaw": 0.22, "l_roll": 0.0, "r_curl": 0.96, "r_roll": 14.0},
     }
     for wid, cfg in configs.items():
         clear_scene()
         col = bpy.data.collections.new(f"Hands_{wid}")
         bpy.context.scene.collection.children.link(col)
         m = _hand_mats(tex)
-        _build_sculpted_hand(col, "Hand_L", -1, m, curl=cfg["l_curl"], trigger_flat=False, grip_spread=cfg["l_spread"], arm_pitch=cfg["l_pitch"], arm_yaw=cfg["l_yaw"])
-        _build_sculpted_hand(col, "Hand_R", +1, m, curl=cfg["r_curl"], trigger_flat=True, grip_spread=0.021, arm_pitch=-0.30, arm_yaw=0.22)
+        _build_sculpted_hand(
+            col, "Hand_L", -1, m,
+            curl=cfg["l_curl"], trigger_flat=False, grip_spread=cfg["l_spread"],
+            arm_pitch=cfg["l_pitch"], arm_yaw=cfg["l_yaw"], roll_deg=cfg["l_roll"],
+        )
+        _build_sculpted_hand(
+            col, "Hand_R", +1, m,
+            curl=cfg["r_curl"], trigger_flat=True, grip_spread=0.021,
+            arm_pitch=-0.46, arm_yaw=0.16, roll_deg=cfg["r_roll"],
+        )
         export_pair(OUT_MODELS / f"fp-hands-{wid}.glb", OUT_MODELS / f"fp-hands-{wid}-lod1.glb", lod1_ratio=0.45)
 
 

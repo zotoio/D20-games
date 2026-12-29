@@ -1,0 +1,38 @@
+{
+  "stage": "before",
+  "resolution": "1920x1080",
+  "mobile": "390x844",
+  "timestamp": "2026-12-29T07:40:15.860Z",
+  "gpu": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
+  "perf": {
+    "ultra": {
+      "frames": 45,
+      "msPerFrame": 16.84,
+      "fps": 59.4,
+      "calls": 1520,
+      "triangles": 27487352
+    },
+    "high": {
+      "frames": 45,
+      "msPerFrame": 10.02,
+      "fps": 99.8,
+      "calls": 1516,
+      "triangles": 27487048
+    },
+    "medium": {
+      "frames": 45,
+      "msPerFrame": 9.99,
+      "fps": 100.1,
+      "calls": 1520,
+      "triangles": 27487352
+    },
+    "low": {
+      "frames": 45,
+      "msPerFrame": 9.59,
+      "fps": 104.3,
+      "calls": 1521,
+      "triangles": 27489960
+    }
+  },
+  "errors": []
+}

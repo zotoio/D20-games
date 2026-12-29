@@ -2,7 +2,7 @@
 
 All external recordings in this directory were individually verified as **CC0 1.0 (Public Domain Dedication)** on Freesound before download. Waveguide engine loops (`rover_wg_*.ogg`) were pre-rendered from our TypeScript port of **Antonio-R1/engine-sound-generator** (**MIT License**).
 
-Total asset size: **~2.3 MB** across 49 gapless OGG/Opus files (48 kHz, 56–88 kbps VBR), lazy-loaded on interaction/vehicle mount. Legacy alias files `skiff_idle.ogg` / `skiff_hover.ogg` / `skiff_turbine.ogg` are copies of on-load RPM bands for older tooling and are not loaded by the runtime.
+Total asset size: **~3.4 MB** across 50 gapless OGG/Opus files loaded at runtime (48 kHz, 56–88 kbps VBR), plus three legacy alias copies. Lazy-loaded on interaction/vehicle mount. Legacy alias files `skiff_idle.ogg` / `skiff_hover.ogg` / `skiff_turbine.ogg` are copies of on-load RPM bands for older tooling and are not loaded by the runtime.
 
 ## Freesound CC0 1.0 Recordings
 
@@ -12,12 +12,19 @@ Total asset size: **~2.3 MB** across 49 gapless OGG/Opus files (48 kHz, 56–88 
 | `rover_4wd_low.ogg` | Toyota Hilux 4x4 low-mid load loop (23.0-27.3 s) | [Freesound - 4WD Engine & Rev.wav by Alex_hears_things](https://freesound.org/people/Alex_hears_things/sounds/379914/) | `Alex_hears_things` | CC0 1.0 |
 | `rover_4wd_mid.ogg` | Toyota Hilux 4x4 mid-high load loop (53.0-57.6 s) | [Freesound - 4WD Engine & Rev.wav by Alex_hears_things](https://freesound.org/people/Alex_hears_things/sounds/379914/) | `Alex_hears_things` | CC0 1.0 |
 | `rover_accel_high.ogg` | Car accelerating high-RPM load loop (24.0-28.4 s) | [Freesound - Acceleration 3.wav by biholao](https://freesound.org/people/biholao/sounds/370276/) | `biholao` | CC0 1.0 |
-| `skiff_rpm_*_on.ogg` | 10 s on-load RPM bank; every band is a different speed section of one outboard recording | [boat outboard motor accelerate by kyles](https://freesound.org/people/kyles/sounds/637202/) | `kyles` | CC0 1.0 |
-| `skiff_rpm_*_off.ogg` | 10 s off-load / coasting bank from a separate outboard recording | [boat outboard motor various speeds by kyles](https://freesound.org/people/kyles/sounds/637203/) | `kyles` | CC0 1.0 |
+| `skiff_rpm_0_on.ogg` | Idle on-load band | [fishing boat idle/rev by kyles](https://freesound.org/people/kyles/sounds/451400/) | `kyles` | CC0 1.0 |
+| `skiff_rpm_1_on.ogg` | Low on-load band | [130725_YachtIdleStart_F_4824.wav by blaukreuz](https://freesound.org/people/blaukreuz/sounds/195743/) | `blaukreuz` | CC0 1.0 |
+| `skiff_rpm_2_on.ogg` | Low-mid on-load band | [Motor 2 TASCAM_0245.wav by abricenop](https://freesound.org/people/abricenop/sounds/334173/) | `abricenop` | CC0 1.0 |
+| `skiff_rpm_3_on.ogg` | Mid on-load band | [boat outboard motor accelerate by kyles](https://freesound.org/people/kyles/sounds/637202/) | `kyles` | CC0 1.0 |
+| `skiff_rpm_4_on.ogg` | Mid-high on-load band | [Thailand outboard motor boat high speed various rising speeds and tones VERY LONG.flac by kyles](https://freesound.org/people/kyles/sounds/177702/) | `kyles` | CC0 1.0 |
+| `skiff_rpm_5_on.ogg` | High on-load band | [210314_0042_outboard.mp3 by titi2](https://freesound.org/people/titi2/sounds/564422/) | `titi2` | CC0 1.0 |
+| `skiff_rpm_6_on.ogg` | Top on-load band | [boat outboard motor various speeds by kyles](https://freesound.org/people/kyles/sounds/637203/) | `kyles` | CC0 1.0 |
+| `skiff_rpm_*_off.ogg` | Off-load / coast bands; each adjacent pair uses a different recording from the on-load bank | motor2, outboard speeds, Thai outboard, and outboard accelerate (see provenance) | various | CC0 1.0 |
 | `skiff_hull.ogg` | Low mechanical hull / hovercraft body rumble, used as the sub-300 Hz wash | [Inside Khivus-6 hovercraft by Walking.With.Microphones](https://freesound.org/people/Walking.With.Microphones/sounds/556053/) | `Walking.With.Microphones` | CC0 1.0 |
 | `skiff_cavitation.ogg` | On-throttle cavitation / wake, cut from the bow-wave recording | [Sailing boat bow wave by Pfannkuchn](https://freesound.org/people/Pfannkuchn/sounds/360631/) | `Pfannkuchn` | CC0 1.0 |
 | `skiff_burble.ogg` | Soft off-load / coasting burble, cut from the idle recording | [fishing boat idle/rev by kyles](https://freesound.org/people/kyles/sounds/451400/) | `kyles` | CC0 1.0 |
 | `skiff_boost.ogg` | Heavy full-throttle outboard loop for boost, held at or below recorded pitch | [outboard motor boat onboard high speed by kyles](https://freesound.org/people/kyles/sounds/637744/) | `kyles` | CC0 1.0 |
+| `skiff_whoosh.ogg` | Jet-boat whoosh layered under boost, low-passed below 3 kHz | [Jetski.wav by wjauch](https://freesound.org/people/wjauch/sounds/212441/) | `wjauch` | CC0 1.0 |
 | `skiff_crash_hull.ogg` | Hull thud one-shot for skiff collisions | [ship dock impact by allsowill](https://freesound.org/people/allsowill/sounds/865175/) | `allsowill` | CC0 1.0 |
 | `skiff_crash_splash.ogg` | Water splash one-shot for skiff collisions | [Water Against Wooden Boat by craigsmith](https://freesound.org/people/craigsmith/sounds/480838/) | `craigsmith` | CC0 1.0 |
 | `water_spray.ogg` | Close stereo bow wave water spray loop (8.0-12.6 s) | [Freesound - Sailing boat, bow wave (close perspective) by Pfannkuchn](https://freesound.org/people/Pfannkuchn/sounds/360631/) | `Pfannkuchn` | CC0 1.0 |
@@ -41,7 +48,7 @@ Total asset size: **~2.3 MB** across 49 gapless OGG/Opus files (48 kHz, 56–88 
 ## Processing Notes
 
 - Every looping file uses equal-power tail-to-head crossfading to eliminate loop seams.
-- Skiff engine, boost, and cavitation loops are direct cuts from downloaded Freesound HQ MP3 previews. Processing is limited to trim, gain, and an equal-power loop crossfade at zero crossings. On-load bands share one recording and off-load bands share another; the runtime plays only one band from each bank at a time. Collision one-shots are a hull thud and a water splash.
+- Skiff engine, boost, whoosh, and cavitation loops are direct cuts from downloaded Freesound HQ MP3 previews. Processing is limited to trim, gain, and an equal-power loop crossfade at zero crossings. Each on-load RPM band is a different recording. Adjacent bands crossfade with equal-power curves, and the runtime never plays two loops from the same source at once. Collision one-shots are a hull thud and a water splash.
 - Per-asset source URL, source SHA-256, offset, and cross-correlation are recorded in `docs/qa/skiff-provenance.json`.
 - One-shot impacts are loudnormed to `-16 LUFS` / `-2.0 dBTP` before Opus encoding.
 - No Stable Audio 3 or non-CC0/non-MIT assets are used.

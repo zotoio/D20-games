@@ -1,7 +1,7 @@
 import { TRUE_PEAK_CEILING, computeVehicleMix, createGearboxState, renderWaveguideLoop, stepVehicleGearbox } from "@demos/audio";
 import { describe, expect, it } from "vitest";
 import { encodeWavStereo16, renderOfflineVehicleQa } from "../src/audio/offline-qa.ts";
-import { ROVER_RPM_POINTS, SKIFF_RATE_MAX, SKIFF_RATE_MIN, SKIFF_RPM_POINTS, buildAcousticProfile, chooseSkiffBand, computeRpmBandWeights, makeTruePeakCurve, skiffBandRate } from "../src/audio/vehicle-audio.ts";
+import { ROVER_RPM_POINTS, SKIFF_OFF_SOURCE_IDS, SKIFF_ON_SOURCE_IDS, SKIFF_RATE_MAX, SKIFF_RATE_MIN, SKIFF_RPM_POINTS, buildAcousticProfile, computeRpmBandWeights, computeSkiffBandWeights, makeTruePeakCurve, skiffBandRate, suppressSkiffSharedSources } from "../src/audio/vehicle-audio.ts";
 
 describe("aegis vehicle audio", () => {
   it("builds valid acoustic profiles for every vehicle kind", () => {
@@ -81,17 +81,39 @@ describe("aegis vehicle audio", () => {
     }
   });
 
-  it("keeps skiff band rates at recorded pitch and selects one band", () => {
-    let band = 0;
-    for (let rpm = SKIFF_RPM_POINTS[0]!; rpm <= SKIFF_RPM_POINTS.at(-1)!; rpm += 80) {
-      band = chooseSkiffBand(rpm, band);
-      const rate = skiffBandRate(rpm, band);
-      expect(rate).toBeGreaterThanOrEqual(SKIFF_RATE_MIN);
-      expect(rate).toBeLessThanOrEqual(SKIFF_RATE_MAX);
-      expect(rate).toBeCloseTo(1, 5);
-      expect(band).toBeGreaterThanOrEqual(0);
-      expect(band).toBeLessThan(SKIFF_RPM_POINTS.length);
+  it("crossfades skiff bands with equal power and keeps recorded pitch", () => {
+    for (let rpm = SKIFF_RPM_POINTS[0]!; rpm <= SKIFF_RPM_POINTS.at(-1)!; rpm += 40) {
+      const { weights } = computeSkiffBandWeights(rpm);
+      let power = 0;
+      let active = 0;
+      for (let i = 0; i < weights.length; i++) {
+        power += weights[i]! * weights[i]!;
+        if (weights[i]! > 0.02) active += 1;
+        expect(skiffBandRate(rpm, i)).toBeGreaterThanOrEqual(SKIFF_RATE_MIN);
+        expect(skiffBandRate(rpm, i)).toBeLessThanOrEqual(SKIFF_RATE_MAX);
+        expect(skiffBandRate(rpm, i)).toBeCloseTo(1, 5);
+      }
+      expect(power).toBeCloseTo(1, 5);
+      expect(active).toBeGreaterThanOrEqual(1);
+      expect(active).toBeLessThanOrEqual(2);
     }
+    const mid = Math.sqrt(SKIFF_RPM_POINTS[2]! * SKIFF_RPM_POINTS[3]!);
+    const { weights } = computeSkiffBandWeights(mid);
+    expect(weights[2]!).toBeGreaterThan(0.2);
+    expect(weights[3]!).toBeGreaterThan(0.2);
+  });
+
+  it("never keeps two skiff layers from the same recording", () => {
+    for (let i = 0; i < SKIFF_RPM_POINTS.length - 1; i++) {
+      expect(SKIFF_ON_SOURCE_IDS[i]).not.toBe(SKIFF_ON_SOURCE_IDS[i + 1]);
+      expect(SKIFF_OFF_SOURCE_IDS[i]).not.toBe(SKIFF_OFF_SOURCE_IDS[i + 1]);
+      expect(SKIFF_ON_SOURCE_IDS[i]).not.toBe(SKIFF_OFF_SOURCE_IDS[i]);
+    }
+    const gains = [0.4, 0.7, 0.2];
+    suppressSkiffSharedSources(gains, [637203, 637203, 177702]);
+    expect(gains[0]).toBe(0);
+    expect(gains[1]).toBe(0.7);
+    expect(gains[2]).toBe(0.2);
   });
 
   it("renders a finite, bounded 4-stroke waveguide loop deterministically", () => {

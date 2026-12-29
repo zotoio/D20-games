@@ -26,7 +26,8 @@
     { "keys": "Space / Enter", "action": "Primary mechanic verb (shout echo, tap beat, toggle lyric, rewind hour, place orbit body)" },
     { "keys": "1–4", "action": "Select dialogue choices or scene stance actions" },
     { "keys": "J / C", "action": "Toggle Branching Memory Journal / Chapter & Act Map" },
-    { "keys": "M / H", "action": "Mute procedural audio / toggle High-Contrast Ink mode" },
+    { "keys": "H / ?", "action": "Open visual-first per-chapter how-to-play charcoal overlay" },
+    { "keys": "M / I", "action": "Mute procedural audio / toggle High-Contrast Ink mode" },
     { "keys": "Esc", "action": "Open settings, accessibility, and save controls" }
   ],
   "starterPrompts": [

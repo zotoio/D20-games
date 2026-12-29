@@ -102,7 +102,7 @@ export const CHAPTER_CAMERA_ARC = table<MechanicId, ChapterCameraArc>({
   // Act III — Find Your Shape
   switchboard_city: { profile: "fp_intimate", posOffset: [0, 0.16, 0.55], pitchOffset: 0.06 },
   you_are_the_smell: { profile: "fp_standing", posOffset: [0, 0.04, 1.05] },
-  ink_ground: { profile: "fp_overlook", posOffset: [0, 0.55, 0.65], pitchOffset: -0.14 },
+  ink_ground: { profile: "fp_overlook", posOffset: [0, 0.72, 1.35], pitchOffset: -0.18 },
   symmetry_thief: { profile: "fp_overlook", posOffset: [0, -0.08, 0.65], pitchOffset: 0.02 },
 
   // Act IV — Keep What Matters

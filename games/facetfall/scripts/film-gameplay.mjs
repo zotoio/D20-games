@@ -30,18 +30,23 @@ const baseUrl = server.resolvedUrls.local[0].replace(/\/$/, "");
 async function playThrough(page) {
   await page.waitForFunction(() => window.__GAME_TEST_HOOKS__.getDiagnostics().screen === "play");
   const wait = (ms) => page.waitForTimeout(ms);
+  await wait(1800);
   await page.keyboard.press("ArrowRight");
+  await wait(900);
+  await page.keyboard.press("ArrowLeft");
   await wait(700);
   await page.keyboard.press("ArrowUp");
-  await wait(500);
-  await page.keyboard.press("Space");
   await wait(800);
+  await page.keyboard.press("Space");
+  await wait(1400);
   await page.evaluate(() => window.__GAME_TEST_HOOKS__.fillAndClear());
-  await wait(1100);
+  await wait(1800);
   await page.evaluate(() => window.__GAME_TEST_HOOKS__.forceChapter(2));
-  await wait(700);
+  await wait(1100);
   await page.keyboard.press("KeyL");
-  await wait(1200);
+  await wait(1800);
+  await page.keyboard.press("KeyJ");
+  await wait(1600);
   await page.evaluate(() => window.__GAME_TEST_HOOKS__.forceChapter(3));
   await wait(500);
   await page.evaluate(() => {
@@ -60,11 +65,11 @@ async function playThrough(page) {
     await wait(400);
   }
   const edgeCrosses = await page.evaluate(() => window.__GAME_TEST_HOOKS__.app.sim.stats.edgeCrosses);
-  await wait(800);
+  await wait(1400);
   await page.evaluate(() => window.__GAME_TEST_HOOKS__.forceChapter(4));
-  await wait(500);
+  await wait(900);
   await page.evaluate(() => window.__GAME_TEST_HOOKS__.fillAndClear());
-  await wait(1300);
+  await wait(2000);
   await page.evaluate(() => window.__GAME_TEST_HOOKS__.forceChapter(5));
   await wait(400);
   for (const face of ["dawn", "tide", "grove", "ember"]) {
@@ -78,7 +83,7 @@ async function playThrough(page) {
     await page.evaluate((id) => window.__GAME_TEST_HOOKS__.fillAndClearFace(id), face);
     await wait(500);
   }
-  await wait(1600);
+  await wait(10800);
   const stats = await page.evaluate(() => window.__GAME_TEST_HOOKS__.app.sim.stats);
   return { ...stats, edgeCrosses: Math.max(stats.edgeCrosses, edgeCrosses) };
 }
@@ -200,6 +205,11 @@ async function recordCut({ name, contextOptions, outFile, width, height, posterF
   const info = probe(outFile);
   if (!/1920x1080|1080x1920/.test(info) || !/60 fps|59\.|60\.00/.test(info)) {
     throw new Error(`${name}: unexpected encode\n${info}`);
+  }
+  const duration = /Duration:\s*(\d+):(\d+):([\d.]+)/.exec(info);
+  const seconds = duration ? Number(duration[1]) * 3600 + Number(duration[2]) * 60 + Number(duration[3]) : 0;
+  if (seconds < 30 || seconds > 45) {
+    throw new Error(`${name}: film duration ${seconds.toFixed(2)}s is outside 30-45s`);
   }
   if (!/Audio: aac/.test(info)) throw new Error(`${name}: missing AAC soundtrack\n${info}`);
   assertLoud(outFile);

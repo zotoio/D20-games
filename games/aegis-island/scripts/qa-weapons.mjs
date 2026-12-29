@@ -109,9 +109,9 @@ async function captureWeaponSet(page, cdp, prefix, bucket) {
     await settle(page, 0.45);
     await shot(page, cdp, `${prefix}${wId}-hip`);
 
-    const cov = await hooks(page, (h, lbl) => h.debugHands(true, lbl), `${prefix}${wId}-hip`);
-    bucket[wId] = cov;
-    console.log(`[${stage}] cov ${prefix}${wId}-hip: glove=${cov.glovePct}% (L=${cov.gloveLeftPct}% R=${cov.gloveRightPct}%) sleeve=${cov.sleevePct}% wpn=${cov.weaponPct}% fov=${cov.weaponFov}`);
+    const hipCov = await hooks(page, (h, lbl) => h.debugHands(true, lbl), `${prefix}${wId}-hip`);
+    bucket[wId] = { hip: hipCov };
+    console.log(`[${stage}] cov ${prefix}${wId}-hip: glove=${hipCov.glovePct}% (L=${hipCov.gloveLeftPct}% R=${hipCov.gloveRightPct}%) sleeve=${hipCov.sleevePct}% wpn=${hipCov.weaponPct}% fov=${hipCov.weaponFov}`);
     await shot(page, cdp, `debug-${prefix}${wId}-hip`);
     await hooks(page, (h) => h.debugHands(false));
 
@@ -124,6 +124,11 @@ async function captureWeaponSet(page, cdp, prefix, bucket) {
       });
     }
     await shot(page, cdp, `${prefix}${wId}-ads`);
+    const adsCov = await hooks(page, (h, lbl) => h.debugHands(true, lbl), `${prefix}${wId}-ads`);
+    bucket[wId].ads = adsCov;
+    console.log(`[${stage}] cov ${prefix}${wId}-ads: glove=${adsCov.glovePct}% (L=${adsCov.gloveLeftPct}% R=${adsCov.gloveRightPct}%) sleeve=${adsCov.sleevePct}% wpn=${adsCov.weaponPct}% fov=${adsCov.weaponFov}`);
+    await shot(page, cdp, `debug-${prefix}${wId}-ads`);
+    await hooks(page, (h) => h.debugHands(false));
 
     // Reload mid-frame (shows left hand sweeping mag + right hand bracing grip + RLD SYNC!)
     await hooks(page, (h, id) => {
@@ -140,6 +145,11 @@ async function captureWeaponSet(page, cdp, prefix, bucket) {
       });
     }
     await shot(page, cdp, `${prefix}${wId}-reload`);
+    const relCov = await hooks(page, (h, lbl) => h.debugHands(true, lbl), `${prefix}${wId}-reload`);
+    bucket[wId].reload = relCov;
+    console.log(`[${stage}] cov ${prefix}${wId}-reload: glove=${relCov.glovePct}% (L=${relCov.gloveLeftPct}% R=${relCov.gloveRightPct}%) sleeve=${relCov.sleevePct}% wpn=${relCov.weaponPct}% fov=${relCov.weaponFov}`);
+    await shot(page, cdp, `debug-${prefix}${wId}-reload`);
+    await hooks(page, (h) => h.debugHands(false));
     await settle(page, 2.5);
   }
 }
@@ -248,11 +258,13 @@ try {
   }
   report.errors = errors;
   for (const wId of ["rifle", "scatter", "rail", "arc"]) {
-    const dc = report.coverage.desktop[wId];
-    const mc = report.coverage.mobile[wId];
-    if (dc && dc.glovePct < MIN_GLOVE_PCT) report.assertions.push(`FAIL desktop ${wId}: glovePct ${dc.glovePct}% < ${MIN_GLOVE_PCT}%`);
-    if (mc && mc.glovePct < MIN_GLOVE_PCT) report.assertions.push(`FAIL mobile ${wId}: glovePct ${mc.glovePct}% < ${MIN_GLOVE_PCT}%`);
-    if (mc && mc.sleevePct > MAX_MOBILE_SLEEVE_PCT) report.assertions.push(`FAIL mobile ${wId}: sleevePct ${mc.sleevePct}% > ${MAX_MOBILE_SLEEVE_PCT}%`);
+    for (const pose of ["hip", "ads", "reload"]) {
+      const dc = report.coverage.desktop[wId]?.[pose];
+      const mc = report.coverage.mobile[wId]?.[pose];
+      if (dc && dc.glovePct < MIN_GLOVE_PCT) report.assertions.push(`FAIL desktop ${wId} ${pose}: glovePct ${dc.glovePct}% < ${MIN_GLOVE_PCT}%`);
+      if (mc && mc.glovePct < MIN_GLOVE_PCT) report.assertions.push(`FAIL mobile ${wId} ${pose}: glovePct ${mc.glovePct}% < ${MIN_GLOVE_PCT}%`);
+      if (mc && mc.sleevePct > MAX_MOBILE_SLEEVE_PCT) report.assertions.push(`FAIL mobile ${wId} ${pose}: sleevePct ${mc.sleevePct}% > ${MAX_MOBILE_SLEEVE_PCT}%`);
+    }
   }
   await writeFile(path.join(outDir, "metrics.json"), JSON.stringify(report, null, 2));
   console.log(`[${stage}] Done. errors=${errors.length} assertionFailures=${report.assertions.length}`);

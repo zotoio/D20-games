@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LINEAGE_TRAIT_IDS, type LineageTraitId } from "./lineage.ts";
 
 /** Every tunable constant for Beach Cows, with explicit units. */
 export const RULES = {
@@ -34,7 +35,7 @@ export const RULES = {
   /** Fixed simulation timestep, in seconds (60 Hz). */
   fixedStepSeconds: 1 / 60,
   /** Beach contest duration after arrival (until high tide forces a leave-or-lose), in seconds. */
-  roundSeconds: 110,
+  roundSeconds: 115,
   /** Grace window before rival farmers begin aiming shotguns on the beach, in seconds. */
   firstShotgunGraceSeconds: 6.5,
 
@@ -75,10 +76,47 @@ export const RULES = {
   tossAimHalfAngle: 0.85,
   /** Minimum total player feedings required before the exit gate can open. */
   minFeedsToWin: 8,
-  /** Minimum feedings each individual cow must receive from the player before the gate can open. */
+  /** Minimum feedings each core cow must receive from the player before the gate can open. */
   minFeedsPerCow: 2,
   /** Maximum number of cows allowed to wander off before losing immediately (lose if >= 2). */
   maxCowsLostBeforeLose: 2,
+
+  /** Brushing reach from player to cow, in metres. */
+  brushRadius: 3.8,
+  /** Half-angle of the first-person brush aim cone, in radians. */
+  brushAimHalfAngle: 0.82,
+  /** Cooldown between brush strokes, in seconds. */
+  brushCooldownSeconds: 0.42,
+  /** Visual duration of the first-person brush sweep stroke, in seconds. */
+  brushStrokeSeconds: 0.36,
+  /** Base friendship added per brush stroke (0..100). */
+  brushFriendshipGain: 15,
+  /** Base coat gloss added per brush stroke (0..1). */
+  brushGlossGain: 0.2,
+  /** Gentle contest score gained per brush stroke, in points. */
+  brushScorePoints: 4,
+  /** Time window to chain brush strokes into a rising Groom Groove combo, in seconds. */
+  brushComboWindowSeconds: 3.4,
+  /** Coat gloss threshold where a Highland cow's parted bangs unlock retro coastal shades (0..1). */
+  shadesGlossThreshold: 0.6,
+  /** Coat gloss threshold where a Highland cow earns the spinning Show-Ring Crown (0..1). */
+  crownGlossThreshold: 0.88,
+  /** Bonus score when unlocking a Highland cow's Shades or Show-Ring Crown tier, in points. */
+  glamourTierBonusPoints: 10,
+  /** Small friendship gain when the player personally feeds a cow. */
+  feedFriendshipGain: 6,
+  /** Slow coat gloss wear per second when not being brushed. */
+  glossDecayPerSecond: 0.006,
+  /** Minimum friendship two cows must both reach to welcome a new calf in the herd. */
+  calfFriendshipThreshold: 64,
+  /** Minimum hunger both parent cows need to welcome a calf. */
+  calfHungerThreshold: 42,
+  /** Maximum active cows on screen at once (3 core + up to 2 calves). */
+  maxActiveCows: 5,
+  /** Bonus score when a new pedigree calf joins the herd. */
+  calfBornScoreBonus: 24,
+  /** Base Gold value for newly born calves before lineage/friendship/gloss multipliers. */
+  calfBaseValue: 130,
 
   /** Hunger value below which feeding grants a rescue bonus (out of 100). */
   hungryRescueThreshold: 32,
@@ -143,21 +181,41 @@ export const RULES = {
   endingSeconds: 5.5,
 } as const;
 
-export const SAVE_STORAGE_KEY = "beach-cows:v1:save";
+export const SAVE_STORAGE_KEY = "beach-cows:v2:save";
 
-/** Strict Zod schema for persisted local best score and preferences. */
+const LineageTraitSchema = z.enum(LINEAGE_TRAIT_IDS as [LineageTraitId, ...LineageTraitId[]]);
+
+export const LineageNodeSchema = z.strictObject({
+  id: z.string().min(1).max(48),
+  name: z.string().min(1).max(32),
+  generation: z.number().int().min(1).max(12),
+  parentIds: z.tuple([z.string().min(1).max(48), z.string().min(1).max(48)]).nullable(),
+  trait: LineageTraitSchema,
+  coatColor: z.number().int().min(0).max(0xffffff),
+  patchColor: z.number().int().min(0).max(0xffffff),
+  friendship: z.number().min(0).max(100),
+  gloss: z.number().min(0).max(1),
+  value: z.number().int().min(0).max(1_000_000),
+  isCalf: z.boolean(),
+});
+
+/** Strict Zod schema for persisted local best score, preferences, and multi-generation cow lineage. */
 export const BeachCowsSaveSchema = z.strictObject({
-  version: z.literal(1),
+  version: z.literal(2),
   bestScore: z.number().int().min(0).max(1_000_000),
+  bestHerdValue: z.number().int().min(0).max(10_000_000),
   muted: z.boolean(),
   reducedMotion: z.boolean(),
+  lineage: z.array(LineageNodeSchema).max(24),
 });
 
 export type BeachCowsSave = z.infer<typeof BeachCowsSaveSchema>;
 
 export const DEFAULT_SAVE: BeachCowsSave = {
-  version: 1,
+  version: 2,
   bestScore: 0,
+  bestHerdValue: 0,
   muted: false,
   reducedMotion: false,
+  lineage: [],
 };

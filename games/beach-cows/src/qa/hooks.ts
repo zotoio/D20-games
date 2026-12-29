@@ -19,6 +19,50 @@ export function installHooks(app: App): void {
       skipToBeach: () => {
         app.skipToBeach();
       },
+      brush: () => {
+        app.setScriptInput({ brush: true });
+        app.frame(1 / 30, true);
+      },
+      toggleLineage: () => {
+        app.toggleLineage();
+      },
+      setCinematicCamera: (
+        cam: {
+          x: number;
+          y: number;
+          z: number;
+          lookX: number;
+          lookY: number;
+          lookZ: number;
+          fov?: number;
+          hideHands?: boolean;
+        } | null,
+      ) => {
+        app.stage.setCinematicCamera(cam);
+      },
+      setHudVisible: (visible: boolean) => {
+        const ui = document.querySelector<HTMLElement>("#ui");
+        if (ui) ui.style.opacity = visible ? "1" : "0";
+      },
+      lookAt: (x: number, z: number, pitch = -0.1) => {
+        const dx = x - app.sim.player.x;
+        const dz = z - app.sim.player.z;
+        app.sim.player.yaw = Math.atan2(-dx, -dz);
+        app.sim.player.pitch = pitch;
+        app.stage.sync({
+          elapsed: app.sim.elapsed,
+          chapter: app.sim.chapter,
+          gateOpen: app.sim.gateOpen,
+          tideZ: app.sim.tideZ,
+          tideRising: app.sim.tideRising,
+          player: app.sim.player,
+          cows: app.sim.cows,
+          foods: app.sim.foods,
+          seagulls: app.sim.seagulls,
+          rivals: app.sim.rivals,
+        });
+        app.stage.render();
+      },
       playBot: (botName: "idle" | "careful" | "greedy", seconds: number, render = true) => {
         const dt = 1 / 60;
         const steps = Math.max(1, Math.round(seconds / dt));
@@ -54,6 +98,13 @@ export function installHooks(app: App): void {
           timeLeft: Number(sim.timeLeft.toFixed(2)),
           score: sim.score,
           rivalScore: sim.rivalScore,
+          herdValue: sim.herdValue,
+          brushStrokes: sim.brushStrokes,
+          calvesBorn: sim.calvesBorn,
+          lineageCount: sim.lineage.length,
+          lineageOpen: app.lineageOpen,
+          maxCowGloss: Number(Math.max(...sim.cows.map((c) => c.gloss)).toFixed(2)),
+          maxCowFriendship: Math.round(Math.max(...sim.cows.map((c) => c.friendship))),
           playerFeeds: sim.playerFeeds,
           rivalFeeds: sim.rivalFeeds,
           cowChases: sim.cowChases,
@@ -71,6 +122,7 @@ export function installHooks(app: App): void {
           playerYaw: Number(sim.player.yaw.toFixed(2)),
           playerPitch: Number(sim.player.pitch.toFixed(2)),
           geometries: memory.geometries,
+          textures: memory.textures,
           calls: render.calls,
           audioBpm: app.audio.score.tune.bpm,
           audioMuted: app.audio.isMuted,

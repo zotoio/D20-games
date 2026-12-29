@@ -80,4 +80,11 @@ graph TD
 - [x] Game README includes Andrew's verbatim prompts and notes deferred lighting/art/MP4 intro video; public-safe CRUX memory saved and indexed
 
 ## Execution Notes
-Stage 2 grey-box execution only; pause at `user-greybox-stop` checkpoint after Subtask 03 for Andrew's playtest.
+Stage 2 grey-box execution completed on `cursor/beach-cows-greybox-adad` (PR #24, preserved untouched for playtesting).
+
+### Follow-Up Requirements (Stacked Branch `cursor/beach-cows-gloss-lineage-adad` / PR #26)
+- Andrew: *"Make it pitch photo gloss and build. Another key mechanic is brushing cows to make them more friendly and therefore much more valuable. And for their lineage"*
+- Andrew (2026-12-28 6:44 PM AEDT): *"Also, all cows must have highland style shape including horns and hair over eyes ready for brushing."*
+  - Every cow and calf uses an unmistakable Scottish Highland cow silhouette: shaggy layered coat locks, wide curved sweeping Highland horns on adults (smaller curved horn buds on calves, with subtle deterministic lineage variation), and long fringe/hair hanging over the eyes ready for brushing.
+  - Brushing (`F` / Left-Click) visibly parts and combs the eye fringe neat, sleekens the shaggy coat locks, and raises PBR `MeshPhysicalMaterial` `clearcoat` / specular sheen alongside Friendship (`0–100%`) and Fair Value (`$`).
+  - Pitch-ready real-engine trailer (`videos/pitch-trailer.mp4`) captured directly from the production build and cut to a beat-locked 120 BPM sequenced coastal soundtrack (`scripts/pitch-music.mjs`, `scripts/pitch-video.mjs`).

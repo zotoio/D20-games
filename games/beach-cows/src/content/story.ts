@@ -1,4 +1,4 @@
-/** Playable story chapters for Beach Cows (farm breakfast → beach contest → Golden Bell). */
+/** Playable story chapters for Beach Cows (farm breakfast -> beach contest -> Golden Bell). */
 export type Chapter =
   | "farm_feed"
   | "gull_raid"
@@ -19,7 +19,7 @@ export const CHAPTERS = {
   farm_feed: {
     id: "farm_feed",
     title: "Farm Breakfast",
-    prompt: "Pick up hay and feed a cow — you're heading to the Seaside Fair for the Golden Bell!",
+    prompt: "Pick up hay, feed a cow (E), and brush their coat (F) to boost friendship & value before the Seaside Fair!",
   },
   gull_raid: {
     id: "gull_raid",
@@ -34,22 +34,22 @@ export const CHAPTERS = {
   beach_arrive: {
     id: "beach_arrive",
     title: "Seaside Fair Beach",
-    prompt: "Rival farmers arrive with shotguns — the Golden Bell contest is on!",
+    prompt: "Rival farmers arrive with shotguns — feed, brush for gloss & lineage, and win the Golden Bell!",
   },
   beach_play: {
     id: "beach_play",
     title: "Golden Bell Contest",
-    prompt: "Feed each cow at least twice (8 feeds total) and beat the rivals' score.",
+    prompt: "Feed each cow at least twice (8 feeds total), brush for high value & calves, and beat the rivals.",
   },
   gate_open: {
     id: "gate_open",
     title: "Farm Truck Arrived",
-    prompt: "The marked gate is open! Lead your cows to the north gate before high tide.",
+    prompt: "The marked gate is open! Lead your glossy herd to the north gate before high tide.",
   },
   ending: {
     id: "ending",
     title: "Golden Bell!",
-    prompt: "Your herd wins the Golden Bell — and a cow chases off a sneaky seagull!",
+    prompt: "Your prized herd wins the Golden Bell — and a cow chases off a sneaky seagull!",
   },
 } as const satisfies Record<Chapter, ChapterBeat>;
 

@@ -1,10 +1,10 @@
 {
   "slug": "beach-cows",
   "title": "Beach Cows",
-  "tagline": "First-person Seaside Fair scramble: feed defensive cows, dodge rival shotguns, win the Golden Bell.",
-  "summary": "Stage 2 playable grey box in first person. A short farmyard intro leads to a sunny beach contest: feed Buttercup, Clover, and Barnaby eight times (each cow at least twice), beat rival farmers' score, then lead the herd through the marked gate before high tide for the Golden Bell. Seagulls steal food, the tide washes seaweed away, and Rival Jed and Rival Mae telegraph stylized non-graphic shotgun blasts. Detailed art, lighting, and the zoto-rendered MP4 intro video are deferred until after playtest.",
+  "tagline": "First-person Seaside Fair scramble: brush glossy cows, grow a prize bloodline, dodge rival shotguns, win the Golden Bell.",
+  "summary": "Pitch-ready photo-gloss 3D first-person coastal arcade game. Lead Buttercup, Clover, and Barnaby from a red-barn farmyard down to the Seaside Fair beach contest: forage tide-washed seaweed, hay, and grass; brush cows to boost friendship, visibly polish their PBR clearcoat sheen, and multiply Fair Value; welcome multi-generation calves that inherit traits and markings across rounds; and dodge Rival Jed and Rival Mae's telegraphed shotguns before high tide.",
   "genre": "3D First-Person Coastal Arcade",
-  "status": "prototype",
+  "status": "playable",
   "released": "2026-12-28",
   "order": 6,
   "accent": "5BG 6.8/8",
@@ -12,29 +12,31 @@
   "multiplayer": false,
   "studioVersion": "D20 v1.2.0",
   "highlights": [
-    "First-Person Grey Box (Pointer Lock + WASD)",
-    "Playable Farmyard → Beach Intro",
-    "Golden Bell Contest & Exit Gate",
-    "Tide-Washed Seaweed, Hay & Grass",
-    "Defensive Cows Chasing Seagulls",
-    "Rival Farmers with Telegraphed Shotguns",
+    "Photo-Gloss PBR Cows with Dynamic Clearcoat Sheen",
+    "Cow Brushing (Friendship, Coat Gloss & Fair Value)",
+    "Multi-Generation Family Tree & Persistent Bloodlines",
+    "Golden-Hour PMREM Sky Reflections & Reflective Ocean",
+    "Playable Farmyard → Beach Intro & Golden Bell Finale",
+    "Defensive Cows Chasing Seagulls & Rival Shotguns",
     "Adaptive Soundtrack via @demos/audio"
   ],
   "controls": [
     { "keys": "Mouse", "action": "Look (click to lock; drag / edge-turn fallback)" },
     { "keys": "W A S D / Arrows", "action": "Move relative to look" },
-    { "keys": "Space", "action": "Dodge-dash clear of rival shotgun cones" },
+    { "keys": "F / Left-Click", "action": "Brush a nearby cow to raise friendship, coat gloss, and value" },
     { "keys": "E", "action": "Toss food to a cow ahead (or walk close to auto-feed)" },
+    { "keys": "Space", "action": "Dodge-dash clear of rival shotgun cones" },
+    { "keys": "L", "action": "Toggle the Herd Family Tree overlay" },
     { "keys": "P / Esc", "action": "Pause or resume" },
     { "keys": "M", "action": "Mute or unmute the adaptive soundtrack" },
-    { "keys": "R", "action": "Restart from the farmyard with a fresh seed" }
+    { "keys": "R", "action": "Restart from the farmyard with a fresh seed (keeps bloodline)" }
   ],
   "starterPrompts": [
     {
       "id": "beach-cows-shore",
-      "title": "First-person cows on a beach for the Golden Bell",
+      "title": "First-person glossy cows & family lineage at the Seaside Fair",
       "target": "3D first-person coastal arcade · browser",
-      "prompt": "/D20-inception\n\nI want a playful first-person beach game where I feed three hungry cows seaweed washed up by the tide as well as hay and grass. Mood: sunny, grounded, a mix of calm grazing and hectic scrambles. Goal: keep the cows fed, beat rival farmers with telegraphed cartoonish shotguns, and lead the herd off the beach for the Seaside Fair Golden Bell — with a short farmyard intro where seagulls steal the breakfast hay."
+      "prompt": "/D20-inception\n\nI want a pitch-ready photo-gloss first-person beach game where I feed and brush cows to make them friendlier, visibly glossier, and far more valuable, grow their multi-generation family lineage, beat rival farmers with telegraphed shotguns, and win the Seaside Fair Golden Bell."
     }
   ],
   "prompts": [
@@ -51,17 +53,57 @@
       "model": "Open Game Studio (zotoio/D20 v1.2.0)",
       "kind": "verbatim",
       "text": "So the mockup was pretty much like an overhead isometric view. Let's change it to be first person."
+    },
+    {
+      "label": "Photo gloss, brushing & lineage",
+      "date": "2026-12-28",
+      "model": "Open Game Studio (zotoio/D20 v1.2.0)",
+      "kind": "verbatim",
+      "text": "Make it pitch photo gloss and build. Another key mechanic is brushing cows to make them more friendly and therefore much more valuable. And for their lineage"
+    },
+    {
+      "label": "Highland cows",
+      "date": "2026-12-28",
+      "model": "Open Game Studio (zotoio/D20 v1.2.0)",
+      "kind": "verbatim",
+      "text": "Also, all cows must have highland style shape including horns and hair over eyes ready for brushing."
+    },
+    {
+      "label": "Flash quality & left-field flair",
+      "date": "2026-12-28",
+      "model": "Open Game Studio (zotoio/D20 v1.2.0)",
+      "kind": "verbatim",
+      "text": "make it flash quality, fun, and left field in a good way."
     }
   ],
-  "videos": [],
+  "videos": [
+    {
+      "id": "pitch-trailer",
+      "title": "Pitch Trailer",
+      "duration": "0:36",
+      "caption": "720p30 real-engine capture cut to a 120 BPM sequenced coastal soundtrack: red-barn farmyard intro, real-time cow brushing into gleaming PBR photo-gloss, Gen 2 calf birth & Family Tree, rival shotgun dodge, cattle truck gate escort, and the Golden Bell finale.",
+      "src": "videos/pitch-trailer.mp4",
+      "poster": "artifacts/media/trailer-poster.jpg"
+    }
+  ],
   "screenshots": [
     {
-      "src": "artifacts/qa/gameplay.png",
-      "alt": "Beach Cows Stage 2 first-person grey box with cow hunger bar, objectives panel, and rival shotgun warning",
-      "caption": "Stage 2 first-person grey box: Seaside Fair objectives, a hungry cow ahead, and Rival Jed aiming."
+      "src": "artifacts/media/pitch-beach-gloss.png",
+      "alt": "Beach Cows pitch photo-gloss first-person gameplay with gleaming brushed cows, Gen 2 calf, reflective ocean, and live Herd Friendship & Value HUD",
+      "caption": "Photo-gloss beach contest: brushed Buttercup gleaming with clearcoat sky reflections beside Gen 2 calf Pebble."
+    },
+    {
+      "src": "artifacts/media/pitch-farm-intro.png",
+      "alt": "Beach Cows farmyard intro with clapboard red barn, wooden fence, founder cows, and first-person wooden grooming brush",
+      "caption": "Farmyard intro: red clapboard barn, founder herd, and wooden grooming brush."
+    },
+    {
+      "src": "artifacts/media/pitch-lineage-tree.png",
+      "alt": "Beach Cows interactive Herd Family Tree overlay displaying Gen 1 founders and Gen 2 pedigree calves with inherited traits, coat gloss, and Fair Value",
+      "caption": "Herd Family Tree (L): multi-generation pedigree, inherited traits, friendship, coat gloss, and Fair Value."
     }
   ],
-  "showcaseStory": "Beach Cows is a Stage 2 first-person playable grey box built on @demos/core, @demos/audio (Tone.js adaptive soundtrack), Three.js, and Zod. A playable farmyard intro leads into the Golden Bell beach contest. Detailed art, Stage 5 lighting, and the zoto-rendered MP4 intro video are deferred until after Andrew's first playtest.",
+  "showcaseStory": "Beach Cows is a pitch-ready photo-gloss first-person 3D browser game built on @demos/core, @demos/render, @demos/audio (Tone.js adaptive soundtrack), Three.js, and Zod. Brush cows for gleaming PBR clearcoat hides and higher Fair Value, breed multi-generation calves that persist across rounds, and win the Seaside Fair Golden Bell.",
   "showcaseToolIds": [
     "d20-plugin",
     "three",

@@ -1,0 +1,142 @@
+/* Highland Fury stop-motion wool-felt & stitched card theme for @demos/guidance */
+:root {
+  --gd-surface: rgba(41, 33, 25, 0.94);
+  --gd-surface-alt: rgba(58, 46, 35, 0.92);
+  --gd-ink: #f7efe0;
+  --gd-muted: #d2c3aa;
+  --gd-accent: #c96830;
+  --gd-accent-2: #e9c45d;
+  --gd-success: #82ba60;
+  --gd-danger: #d95540;
+  --gd-border: rgba(233, 196, 93, 0.56);
+  --gd-stitch: rgba(247, 239, 224, 0.36);
+  --gd-backdrop: rgba(19, 25, 22, 0.76);
+  --gd-radius: 14px;
+  --gd-font-display: "Unbounded", system-ui, sans-serif;
+  --gd-font-body: "Barlow Condensed", system-ui, sans-serif;
+  --gd-font-mono: "IBM Plex Mono", monospace;
+  /* Top-left safe spot: clear of HUD top strip, .hf-touch-top (top-right), sticks & actions (bottom) */
+  --gd-launcher-top: max(74px, calc(env(safe-area-inset-top) + 64px));
+  --gd-launcher-left: max(14px, env(safe-area-inset-left));
+  --gd-coach-bottom: max(118px, calc(env(safe-area-inset-bottom) + 108px));
+}
+
+/* Felt signpost + stitched button flair */
+.gd-help-launcher {
+  border-style: dashed;
+  box-shadow: 0 0 0 2px rgba(233, 196, 93, 0.48), 0 8px 20px rgba(0, 0, 0, 0.42);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.gd-codex-close,
+.gd-replay-btn,
+.gd-skip-btn,
+.gd-scale-btn,
+.gd-offer-btn,
+.gd-offer-dismiss {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.gd-coach-card {
+  /* Desktop: tucked neatly beneath the Help launcher, zero overlap with crosshair, toolbar, boss bar or lineage */
+  top: max(128px, calc(env(safe-area-inset-top) + 118px));
+  left: max(14px, env(safe-area-inset-left));
+  bottom: auto;
+  transform: none;
+  width: min(360px, calc(100vw - 28px));
+  border-style: dashed;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 244, 214, 0.14),
+    0 0 0 2px var(--gd-border),
+    0 14px 32px rgba(0, 0, 0, 0.48);
+}
+
+.gd-offer-card {
+  top: max(128px, calc(env(safe-area-inset-top) + 118px));
+  left: max(14px, env(safe-area-inset-left));
+  bottom: auto;
+  transform: none;
+  max-width: min(360px, calc(100vw - 28px));
+  border-radius: 14px;
+}
+
+/* Cute Highland cow felt badge gently nudging beside the signpost pictogram */
+.hf-nudge-cow {
+  width: 28px;
+  height: 28px;
+  position: absolute;
+  top: -12px;
+  left: -10px;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+  animation: hf-cow-nudge 1.9s ease-in-out infinite;
+}
+
+@keyframes hf-cow-nudge {
+  0%, 100% { transform: rotate(-6deg) translateY(0); }
+  50% { transform: rotate(8deg) translateY(-3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hf-nudge-cow {
+    animation: none !important;
+  }
+}
+
+/* Mobile portrait (390x844): keep Help launcher top-left away from .hf-touch-top (top-right) & bottom controls */
+@media (max-width: 768px) {
+  :root {
+    --gd-launcher-top: max(112px, calc(env(safe-area-inset-top) + 104px));
+    --gd-launcher-left: max(12px, env(safe-area-inset-left));
+  }
+  .gd-coach-card {
+    top: max(164px, calc(env(safe-area-inset-top) + 156px));
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(366px, calc(100vw - 24px));
+  }
+  .gd-offer-card {
+    top: max(164px, calc(env(safe-area-inset-top) + 156px));
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100vw - 24px);
+  }
+  /* Prevent narrow mobile banners from squashing to a vertical 70px strip or covering touch controls */
+  .chapter-banner {
+    display: none;
+  }
+  .hud-actions {
+    display: none;
+  }
+  .weird-toolbar {
+    display: none;
+  }
+}
+
+/* Mobile landscape (844x390): compact upper-center clear of top-right pills & lower thumb controls */
+@media (max-height: 460px) and (orientation: landscape) {
+  :root {
+    --gd-launcher-top: max(62px, calc(env(safe-area-inset-top) + 52px));
+    --gd-launcher-left: max(12px, env(safe-area-inset-left));
+  }
+  .gd-coach-card {
+    top: max(62px, calc(env(safe-area-inset-top) + 52px));
+    left: max(64px, calc(env(safe-area-inset-left) + 52px));
+    bottom: auto;
+    transform: none;
+    width: min(360px, calc(100vw - 220px));
+    padding: 6px 10px;
+  }
+  .gd-offer-card {
+    top: max(62px, calc(env(safe-area-inset-top) + 52px));
+    left: max(64px, calc(env(safe-area-inset-left) + 52px));
+    bottom: auto;
+    transform: none;
+  }
+  .chapter-banner,
+  .hud-actions,
+  .weird-toolbar,
+  .carry-strip,
+  .lineage-panel:not(.expanded) {
+    display: none;
+  }
+}

@@ -242,6 +242,13 @@ export interface StageSnapshot {
     readonly targetZ: number;
     readonly bobPhase: number;
   };
+  /** Optional guidance woolly outline pulse around the current tutorial world target. */
+  readonly guidanceTarget?: {
+    readonly x: number;
+    readonly z: number;
+    readonly radius?: number;
+    readonly color?: number;
+  } | null;
 }
 
 interface MowerRig {
@@ -411,6 +418,10 @@ export class HighlandStage {
   private readonly gateBanner: THREE.Sprite;
   private readonly truckGroup: THREE.Group;
   private readonly goldenBell: THREE.Group;
+  private readonly guidanceBeacon: THREE.Group;
+  private readonly guidanceRingMat: THREE.MeshBasicMaterial;
+  private readonly guidanceArrow: THREE.Mesh;
+  private readonly guidanceArrowMat: THREE.MeshBasicMaterial;
 
   constructor(renderer: THREE.WebGLRenderer, layout: CoastLayout) {
     this.renderer = renderer;
@@ -839,6 +850,34 @@ export class HighlandStage {
     this.goldenBell.position.set(RULES.gateX, gateY, RULES.gateZ);
     this.goldenBell.visible = false;
     this.scene.add(this.goldenBell);
+
+    // 7b. Reusable woolly outline pulse ring & floating felt arrow for @demos/guidance show-how targets
+    this.guidanceBeacon = new THREE.Group();
+    this.guidanceBeacon.visible = false;
+    this.guidanceRingMat = this.keep(
+      new THREE.MeshBasicMaterial({
+        color: 0xf2c95c,
+        transparent: true,
+        opacity: 0.78,
+        depthWrite: false,
+      }),
+    );
+    const guideRing = new THREE.Mesh(this.keep(new THREE.TorusGeometry(1, 0.085, 8, 28)), this.guidanceRingMat);
+    guideRing.rotation.x = Math.PI * 0.5;
+    guideRing.position.y = 0.22;
+    this.guidanceArrowMat = this.keep(
+      new THREE.MeshBasicMaterial({
+        color: 0xfff0b8,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+      }),
+    );
+    this.guidanceArrow = new THREE.Mesh(this.keep(new THREE.ConeGeometry(0.24, 0.55, 6)), this.guidanceArrowMat);
+    this.guidanceArrow.rotation.x = Math.PI;
+    this.guidanceArrow.position.y = 2.65;
+    this.guidanceBeacon.add(guideRing, this.guidanceArrow);
+    this.scene.add(this.guidanceBeacon);
 
     // 8. Build Needle-Felted Highland Cow Rigs (5 base herd + 2 pooled Gen 3 bloom-calf rigs up to RULES.maxHerdSize!)
     const bloomCalfKind = COW_KINDS[COW_KINDS.length - 1]!;
@@ -2747,6 +2786,27 @@ export class HighlandStage {
     if (this.goldenBell.visible) {
       const bellT = quantizeStopMotion(snap.elapsed, STOP_MOTION.cowHz);
       this.goldenBell.rotation.z = Math.sin(bellT * 3.8) * 0.14 * motion;
+    }
+
+    // Update @demos/guidance woolly outline pulse ring & floating felt arrow
+    const gt = snap.guidanceTarget;
+    if (gt) {
+      this.guidanceBeacon.visible = true;
+      const gy = terrainHeight(gt.x, gt.z);
+      const baseR = gt.radius ?? 1.45;
+      const pulse = snap.reducedMotion ? 1.0 : 1.0 + Math.sin(renderTime * 4.4) * 0.09;
+      this.guidanceBeacon.position.set(gt.x, gy, gt.z);
+      const ring = this.guidanceBeacon.children[0]!;
+      ring.scale.set(baseR * pulse, baseR * pulse, 1);
+      const color = gt.color ?? 0xf2c95c;
+      this.guidanceRingMat.color.setHex(color);
+      this.guidanceRingMat.opacity = snap.reducedMotion ? 0.72 : 0.56 + Math.sin(renderTime * 4.4) * 0.24;
+      this.guidanceArrowMat.color.setHex(color);
+      this.guidanceArrow.position.y =
+        Math.max(2.35, baseR * 0.9 + 1.55) + (snap.reducedMotion ? 0 : Math.sin(renderTime * 3.8) * 0.22);
+      this.guidanceArrow.rotation.y = snap.reducedMotion ? 0 : renderTime * 1.1;
+    } else {
+      this.guidanceBeacon.visible = false;
     }
 
     // Update Highland Cows (12 Hz stepped stop-motion puppet poses + 60 fps layered shaggy hair coat + weird mutations!)

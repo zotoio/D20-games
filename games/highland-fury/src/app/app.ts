@@ -1,4 +1,5 @@
 import { FixedLoop } from "@demos/core";
+import { GuidanceCoachView, GuidanceDirector, HelpCodex } from "@demos/guidance";
 import * as THREE from "three";
 import { HighlandAudio } from "../audio/sound.ts";
 import { PALETTE } from "../content/palette.ts";
@@ -22,10 +23,35 @@ import { HighlandFurySim, type SimInput } from "../game/sim.ts";
 import { type LoadedOptionalAssets, loadOptionalAssets } from "../render/optional-assets.ts";
 import { HighlandStage, type StageSnapshot } from "../render/stage.ts";
 import { computeSlowMoTimeScale, STOP_MOTION } from "../render/stop-motion.ts";
+import {
+  HIGHLAND_MECHANICS,
+  resolveGuidanceWorldTarget,
+  type HighlandGuidanceCtx,
+} from "../ui/guidance-registry.ts";
 import { HighlandHud } from "../ui/hud.ts";
 import { HighlandTouchControls } from "../ui/touch.ts";
 import { LookControls } from "./look.ts";
 import { loadSave, recordRunInSave, type SaveData, writeSave } from "./storage.ts";
+
+function createNudgeCowBadge(): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const mk = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>) => {
+    const node = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+    return node;
+  };
+  const svg = mk("svg", { viewBox: "0 0 36 36", class: "hf-nudge-cow", "aria-hidden": "true" });
+  svg.append(
+    mk("path", { d: "M6 12 Q4 5 11 9", fill: "none", stroke: "#ece0c6", "stroke-width": 3, "stroke-linecap": "round" }),
+    mk("path", { d: "M30 12 Q32 5 25 9", fill: "none", stroke: "#ece0c6", "stroke-width": 3, "stroke-linecap": "round" }),
+    mk("circle", { cx: 18, cy: 19, r: 11, fill: "#c96830" }),
+    mk("path", { d: "M9 17 Q18 11 27 17 Q22 21 18 17 Q14 21 9 17 Z", fill: "#b05121" }),
+    mk("ellipse", { cx: 18, cy: 25, rx: 6.5, ry: 4.2, fill: "#e6c3ab" }),
+    mk("circle", { cx: 13.5, cy: 20, r: 1.5, fill: "#1e1612" }),
+    mk("circle", { cx: 22.5, cy: 20, r: 1.5, fill: "#1e1612" }),
+  );
+  return svg;
+}
 
 export type ScreenMode = "title" | "play" | "paused" | "over";
 
@@ -41,6 +67,9 @@ export class HighlandFuryApp {
   private readonly look: LookControls;
   private readonly hud: HighlandHud;
   private readonly touch: HighlandTouchControls;
+  readonly guidance: GuidanceDirector<HighlandGuidanceCtx>;
+  readonly coach: GuidanceCoachView<HighlandGuidanceCtx>;
+  readonly codex: HelpCodex<HighlandGuidanceCtx>;
   private readonly fixed = new FixedLoop();
   private readonly keys = new Set<string>();
   private readonly abort = new AbortController();
@@ -74,6 +103,10 @@ export class HighlandFuryApp {
   private introVideoUrl: string | null = null;
   private optionalAssets: LoadedOptionalAssets | null = null;
   private optionalAssetsPromise: Promise<LoadedOptionalAssets> | null = null;
+  private pausedByCodex = false;
+  private movedDistance = 0;
+  private lookedDelta = 0;
+  private calmSeconds = 0;
   private disposed = false;
 
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, initialSeed: number) {
@@ -146,7 +179,11 @@ export class HighlandFuryApp {
         if (cowId === null) return false;
         const brushed = this.sim.brushCowById(cowId);
         if (brushed) {
-          this.processEvents(this.sim.drainEvents());
+          const drained = this.sim.drainEvents();
+          this.processEvents(drained);
+          const gCtx = this.buildGuidanceCtx();
+          for (const ev of drained) this.guidance.notify({ type: ev.type }, gCtx);
+          this.guidance.update(gCtx, 0, this.screen !== "play");
           this.syncHud();
         }
         return brushed;
@@ -181,6 +218,52 @@ export class HighlandFuryApp {
       },
     });
     uiRoot.appendChild(this.touch.root);
+
+    this.guidance = new GuidanceDirector<HighlandGuidanceCtx>({
+      gameId: "highland-fury",
+      mechanics: HIGHLAND_MECHANICS,
+      onChange: (change) => {
+        if (change.reason === "master" && this.screen === "play") {
+          void this.audio.unlock().then(() => this.audio.playMoo("happy", 900));
+          const target = resolveGuidanceWorldTarget(this.guidance.getActiveGuide(), this.sim);
+          const bx = target?.x ?? this.sim.player.x;
+          const bz = target?.z ?? this.sim.player.z;
+          this.stage.spawnBurst("wool", bx, 1.05, bz, PALETTE.coatGingerHex);
+          this.setToast(`Learned: ${change.mechanic?.title ?? "New trick"}!`);
+        }
+      },
+    });
+
+    this.coach = new GuidanceCoachView(this.guidance, {
+      container: uiRoot,
+      createMascot: () => createNudgeCowBadge(),
+    });
+
+    this.codex = new HelpCodex(this.guidance, {
+      container: uiRoot,
+      title: "Highland Fury · Field Guide",
+      subtitle: "Wool-felt mechanics, mutations & live controls · Replay anytime",
+      onOpenChange: (open) => {
+        if (open) {
+          this.coach.setVisible(false);
+          if (this.screen === "play") {
+            this.pausedByCodex = true;
+            this.setPaused(true);
+          }
+        } else {
+          if (this.pausedByCodex) {
+            this.pausedByCodex = false;
+            if (this.screen === "paused") this.setPaused(false);
+          }
+          this.syncGuidanceVisibility();
+        }
+        this.syncHud();
+      },
+      onReplay: () => {
+        if (this.screen === "paused") this.setPaused(false);
+        this.syncGuidanceVisibility();
+      },
+    });
 
     this.bindEvents();
     this.handleResize();
@@ -281,6 +364,9 @@ export class HighlandFuryApp {
     this.realElapsed = 0;
     this.shakeIntensity = 0;
     this.dustTrailCooldown = 0;
+    this.movedDistance = 0;
+    this.lookedDelta = 0;
+    this.calmSeconds = 0;
     this.look.setEngaged(true);
     void this.audio.unlock();
     if (this.optionalAssets) {
@@ -317,7 +403,11 @@ export class HighlandFuryApp {
   selectBrush(kind: BrushKind): void {
     if (this.sim.player.activeBrush === kind) return;
     this.sim.selectBrush(kind);
-    this.processEvents(this.sim.drainEvents());
+    const drained = this.sim.drainEvents();
+    this.processEvents(drained);
+    const gCtx = this.buildGuidanceCtx();
+    for (const ev of drained) this.guidance.notify({ type: ev.type }, gCtx);
+    this.guidance.update(gCtx, 0, this.screen !== "play");
     this.renderFrame();
     this.syncHud();
   }
@@ -325,10 +415,15 @@ export class HighlandFuryApp {
   triggerMooShockwave(): boolean {
     const fired = this.sim.triggerMooShockwave();
     if (fired) {
-      this.processEvents(this.sim.drainEvents());
+      const drained = this.sim.drainEvents();
+      this.processEvents(drained);
+      const gCtx = this.buildGuidanceCtx();
+      for (const ev of drained) this.guidance.notify({ type: ev.type }, gCtx);
+      this.guidance.update(gCtx, 0, this.screen !== "play");
       this.renderFrame();
       this.syncHud();
     } else if (this.screen === "play") {
+      this.guidance.recordFailure("herd_moo_shockwave");
       this.setToast(
         this.sim.player.mooShockwaveCooldown > 0
           ? `Moo Shockwave recharging (${Math.ceil(this.sim.player.mooShockwaveCooldown)}s)`
@@ -344,7 +439,11 @@ export class HighlandFuryApp {
     const cow = this.sim.cows[cowIndex];
     if (!cow) return false;
     const added = this.sim.grantMutation(cow, mutation);
-    this.processEvents(this.sim.drainEvents());
+    const drained = this.sim.drainEvents();
+    this.processEvents(drained);
+    const gCtx = this.buildGuidanceCtx();
+    for (const ev of drained) this.guidance.notify({ type: ev.type }, gCtx);
+    this.guidance.update(gCtx, 0, this.screen !== "play");
     this.renderFrame();
     this.syncHud();
     return added;
@@ -449,6 +548,11 @@ export class HighlandFuryApp {
       showLineage: this.showLineage,
       introVideoAvailable: Boolean(this.introVideoUrl),
       assetsReady: Boolean(this.optionalAssets),
+      guidanceActive: this.guidance.getActiveGuide()?.mechanic.id ?? null,
+      guidanceUnlockedCount: this.guidance.getCodexEntries().filter((e) => e.progress.unlocked).length,
+      guidanceMasteredCount: this.guidance.getCodexEntries().filter((e) => e.progress.mastered).length,
+      guidanceTotalCount: this.guidance.getMechanics().length,
+      codexOpen: this.codex.isOpen,
       audio: this.audio.diagnostics,
       ...gpu,
     };
@@ -458,6 +562,9 @@ export class HighlandFuryApp {
     this.disposed = true;
     if (this.rafId !== null) cancelAnimationFrame(this.rafId);
     this.abort.abort();
+    this.coach.dispose();
+    this.codex.dispose();
+    this.guidance.dispose();
     this.look.dispose();
     this.touch.dispose();
     this.stage.dispose();
@@ -489,6 +596,7 @@ export class HighlandFuryApp {
           return;
         }
         if (e.code === "KeyP" || e.code === "Escape") {
+          if (this.codex.isOpen) return;
           if (this.screen === "play") this.setPaused(true);
           else if (this.screen === "paused") this.setPaused(false);
           return;
@@ -547,6 +655,7 @@ export class HighlandFuryApp {
   private startLoop(): void {
     const loop = (nowMs: number) => {
       this.rafId = requestAnimationFrame(loop);
+      this.codex.pollGamepad();
       if (this.manualMode) {
         this.lastRafMs = nowMs;
         return;
@@ -614,8 +723,23 @@ export class HighlandFuryApp {
     if (this.screen !== "play") return;
 
     const input = this.overrideInput ?? this.readPlayerInput(dt);
+    const prevX = this.sim.player.x;
+    const prevZ = this.sim.player.z;
+    const prevYaw = this.sim.player.yaw;
+    const prevPitch = this.sim.player.pitch;
     this.sim.step(dt, input);
-    this.processEvents(this.sim.drainEvents());
+    const stepMove = Math.hypot(this.sim.player.x - prevX, this.sim.player.z - prevZ);
+    if (stepMove > 0.0005 && stepMove < 2.5) this.movedDistance += stepMove;
+    this.lookedDelta +=
+      Math.abs(this.sim.player.yaw - prevYaw) + Math.abs(this.sim.player.pitch - prevPitch);
+    if (this.sim.player.calm) this.calmSeconds += dt;
+    const drained = this.sim.drainEvents();
+    this.processEvents(drained);
+    const gCtx = this.buildGuidanceCtx();
+    for (const ev of drained) {
+      this.guidance.notify({ type: ev.type }, gCtx);
+    }
+    this.guidance.update(gCtx, dt, this.screen !== "play" || this.codex.isOpen);
 
     // Emit periodic hoof dust puffs during Highland Rage Charge & Barnacle charge!
     if (this.dustTrailCooldown <= 0) {
@@ -955,6 +1079,28 @@ export class HighlandFuryApp {
       this.sim.mooShockwaveReady,
       Math.max(0, BRUSH_KINDS.indexOf(this.sim.player.activeBrush)),
     );
+    this.syncGuidanceVisibility();
+  }
+
+  private buildGuidanceCtx(): HighlandGuidanceCtx {
+    return {
+      sim: this.sim,
+      showLineage: this.showLineage,
+      unlockedStageIndex: this.save.unlockedStageIndex,
+      movedDistance: this.movedDistance,
+      lookedDelta: this.lookedDelta,
+      calmSeconds: this.calmSeconds,
+    };
+  }
+
+  private syncGuidanceVisibility(): void {
+    const showCoach = this.screen === "play" && !this.codex.isOpen;
+    this.coach.setVisible(showCoach);
+    this.codex.setLauncherVisible(true);
+    if (showCoach) {
+      this.guidance.update(this.buildGuidanceCtx(), 0, false);
+    }
+    this.coach.sync();
   }
 
   private buildSnapshot(): StageSnapshot {
@@ -1000,6 +1146,10 @@ export class HighlandFuryApp {
       seagulls: this.sim.seagulls,
       rivalFarmers: this.sim.rivalFarmers,
       rivalBull: this.sim.rivalBull,
+      guidanceTarget:
+        this.screen === "play" && !this.codex.isOpen
+          ? resolveGuidanceWorldTarget(this.guidance.getActiveGuide(), this.sim)
+          : null,
     };
   }
 }

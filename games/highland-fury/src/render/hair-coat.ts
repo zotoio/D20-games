@@ -111,7 +111,7 @@ function buildMergedCardsGeometry(specs: readonly CardSpec[]): THREE.BufferGeome
 }
 
 /**
- * Builds a lifelike layered shaggy Highland cow hair-card coat (92 curved alpha-cutout locks!)
+ * Builds a lifelike layered shaggy Highland cow hair-card coat (outer plush shell + curved alpha-cutout locks!)
  * with GPU vertex-shader coastal wind sway, movement velocity lag, anisotropic-feel sheen,
  * backlit warm rim light, and brushable parting eye-bangs (dossan).
  *
@@ -255,6 +255,19 @@ export function buildHighlandHairCoat(
         rotY: side * (Math.PI * 0.5 + rng.range(-0.16, 0.16)),
         rotZ: rng.range(-0.04, 0.04),
         curl: rng.range(0.015, 0.042),
+        phase: rng.range(0, Math.PI * 2),
+      });
+      // Outer plush shell sits just past the GLB barrel so the silhouette reads ultra-wooley.
+      bodySpecs.push({
+        x: side * rng.range(0.5, 0.58),
+        y: rng.range(0.78, 1.02),
+        z: z + rng.range(-0.03, 0.03),
+        width: rng.range(0.26, 0.34),
+        length: rng.range(0.4, 0.54),
+        rotX: rng.range(-0.08, 0.08),
+        rotY: side * (Math.PI * 0.5 + rng.range(-0.18, 0.18)),
+        rotZ: side * rng.range(0.04, 0.12),
+        curl: rng.range(0.03, 0.06),
         phase: rng.range(0, Math.PI * 2),
       });
     }

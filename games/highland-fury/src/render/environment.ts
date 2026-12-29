@@ -1007,7 +1007,7 @@ export interface DriftingCloudEntry {
 }
 
 /**
- * Builds 10 surreal multi-lobe needle-felted wool clouds drifting gently over the Highland coast!
+ * Builds 10 surreal sheep-shaped needle-felted wool clouds drifting gently over the Highland coast!
  * Warm backlit wool Fresnel sheen makes them look like hanging macro craft puppets in the sky.
  */
 export function buildDriftingWoolClouds(
@@ -1032,7 +1032,19 @@ export function buildDriftingWoolClouds(
   });
   applyWoolFresnelRim(cloudMat, 0xffebd0, 0.62, 2.0);
   const lobeGeo = new THREE.IcosahedronGeometry(1.15, 1);
-  owned.push(bumpTex, normalTex, cloudMat, lobeGeo);
+  const faceMat = new THREE.MeshPhysicalMaterial({
+    color: 0xf3e2c8,
+    roughness: 0.94,
+    metalness: 0,
+    sheen: 0.9,
+    sheenColor: new THREE.Color(0xfff4e4),
+  });
+  const eyeMat = new THREE.MeshPhysicalMaterial({ color: 0x1c1612, roughness: 0.28, clearcoat: 0.7 });
+  const faceGeo = new THREE.SphereGeometry(0.72, 12, 10);
+  const earGeo = new THREE.SphereGeometry(0.28, 8, 6);
+  const eyeGeo = new THREE.SphereGeometry(0.12, 8, 6);
+  const hoofGeo = new THREE.CapsuleGeometry(0.11, 0.34, 3, 6);
+  owned.push(bumpTex, normalTex, cloudMat, lobeGeo, faceMat, eyeMat, faceGeo, earGeo, eyeGeo, hoofGeo);
 
   const entries: DriftingCloudEntry[] = [];
   for (let i = 0; i < 10; i++) {
@@ -1047,6 +1059,32 @@ export function buildDriftingWoolClouds(
       m.position.set(rx, ry, rz);
       m.scale.set(rng.range(0.95, 1.55), rng.range(0.62, 1.05), rng.range(0.85, 1.25));
       grp.add(m);
+    }
+    // Sheep-cloud faces on both ends, floppy ears, and dangling knit hooves so any camera angle reads surreal.
+    for (const faceZ of [-1.55, 1.55]) {
+      const face = new THREE.Mesh(faceGeo, faceMat);
+      face.position.set(0, 0.02, faceZ);
+      face.scale.set(1.05, 0.95, 0.9);
+      grp.add(face);
+      const tuft = new THREE.Mesh(faceGeo, cloudMat);
+      tuft.position.set(0, 0.48, faceZ * 0.78);
+      tuft.scale.set(0.78, 0.58, 0.66);
+      grp.add(tuft);
+      for (const side of [-1, 1]) {
+        const ear = new THREE.Mesh(earGeo, faceMat);
+        ear.position.set(side * 0.62, 0.16, faceZ);
+        ear.scale.set(0.72, 1.2, 0.48);
+        ear.rotation.z = side * 0.62;
+        grp.add(ear);
+        const eye = new THREE.Mesh(eyeGeo, eyeMat);
+        eye.position.set(side * 0.22, 0.06, faceZ + Math.sign(faceZ) * 0.52);
+        grp.add(eye);
+      }
+    }
+    for (let h = 0; h < 4; h++) {
+      const hoof = new THREE.Mesh(hoofGeo, faceMat);
+      hoof.position.set((h < 2 ? -1 : 1) * 0.55, -1.05, h % 2 === 0 ? -0.45 : 0.55);
+      grp.add(hoof);
     }
     const baseX = -38 + i * 8.4 + rng.range(-2.5, 2.5);
     const baseY = rng.range(11.5, 17.5);

@@ -1443,7 +1443,7 @@ export class HighlandStage {
       this.bullDizzyGroup.add(star);
     }
     // Attach lifelike dark-peat & mahogany shaggy Highland hair cards onto Rival Bull Barnacle!
-    this.bullHairCoat = buildHighlandHairCoat(0x38241c, 0x6e4732, layout.seed + 991, this.owned, 1.0);
+    this.bullHairCoat = buildHighlandHairCoat(0x38241c, 0x6e4732, layout.seed + 991, this.owned, 1.14);
     this.bullScaleGroup.add(this.bullHairCoat.group);
 
     // Diegetic golden brush-target ring on the turf under the nearest brushable cow (clear visual gameplay cue!)
@@ -1721,14 +1721,14 @@ export class HighlandStage {
 
     // Popping 3D Stop-Motion Judging Scorecards (`11/10`, `TOO FLUFFY!`, `ILLEGALLY WOOLEY!`)
     const cardSpecs: readonly [string, string, string][] = [
-      ["11/10", "ABSURDLY FLUFFY!", "#c94232"],
-      ["TOO", "WOOLEY!", "#2a6f8a"],
-      ["12/10", "ILLEGALLY SOFT!", "#8c3c94"],
+      ["11/10", "TOO FLUFFY!", "#c94232"],
+      ["TOO", "FLUFFY!", "#2a6f8a"],
+      ["ILLEGALLY", "WOOLEY!", "#8c3c94"],
       ["OH MY", "WOOLNESS!", "#b87a1c"],
     ];
     const paddleStickGeo = this.keep(new THREE.CylinderGeometry(0.045, 0.05, 0.9, 6));
     const paddleStickMat = this.keep(new THREE.MeshStandardMaterial({ color: 0x7c5c3e, roughness: 0.9 }));
-    const cardGeo = this.keep(new THREE.BoxGeometry(1.5, 1.04, 0.07));
+    const cardGeo = this.keep(new THREE.BoxGeometry(2.15, 1.48, 0.08));
     for (let i = 0; i < cardSpecs.length; i++) {
       const [head, sub, hex] = cardSpecs[i]!;
       const grp = new THREE.Group();
@@ -2383,7 +2383,7 @@ export class HighlandStage {
     sc.velY = 3.2;
     sc.rotZ = (this.bossScorecardCursor % 2 === 0 ? 1 : -1) * 0.24;
     sc.group.visible = true;
-    sc.group.position.set((this.bossScorecardCursor % 2 === 0 ? 1 : -1) * 1.45, 3.85, 0.65);
+    sc.group.position.set((this.bossScorecardCursor % 2 === 0 ? 1 : -1) * 2.7, 2.55, 1.35);
     sc.group.rotation.set(0, 0, sc.rotZ);
   }
 

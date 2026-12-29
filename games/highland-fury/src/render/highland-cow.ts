@@ -714,7 +714,7 @@ export function buildHighlandCowRig(
   tagSprite.scale.set(1.2, 0.31, 1);
   barGroup.add(tagSprite);
 
-  // --- LIFELIKE LAYERED SHAGGY HIGHLAND HAIR COAT (92 curved alpha-cutout hair cards + GPU wind sway & parting eye-bangs!) ---
+  // --- LIFELIKE LAYERED SHAGGY HIGHLAND HAIR COAT (outer plush wool shell + GPU wind sway & parting eye-bangs!) ---
   const hairCoat = buildHighlandHairCoat(def.coatHex, def.woolAccentHex, seed, owned, 1.0);
   scaleGroup.add(hairCoat.group);
 
@@ -1256,9 +1256,9 @@ export function updateHighlandCowRig(
   if (steppedMoo > 0) {
     const mooWave = Math.sin(steppedMoo * 14) * 0.08 * motionScale;
     rig.scaleGroup.scale.set(
-      def.scale * (0.94 + fluffPuff - mooWave * 0.5),
-      def.scale * (1.06 + fluffPuff * 0.6 + mooWave * 0.9),
-      def.scale * (1.16 + fluffPuff * 0.7 + Math.min(1, steppedMoo * 1.4) * 0.12 + mooWave),
+      def.scale * (0.9 + fluffPuff - mooWave * 0.55),
+      def.scale * (1.18 + fluffPuff * 0.6 + mooWave * 1.15),
+      def.scale * (1.22 + fluffPuff * 0.7 + Math.min(1, steppedMoo * 1.4) * 0.16 + mooWave),
     );
     rig.scaleGroup.rotation.x = -0.24 * Math.min(1, steppedMoo * 1.4);
   } else {

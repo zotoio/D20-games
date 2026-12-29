@@ -1,0 +1,215 @@
+{
+  "method": "median STFT spectral flatness and centroid, 2048/1024, 48 kHz mono; correlation from docs/qa/skiff-provenance.json",
+  "files": [
+    {
+      "file": "skiff_boost.ogg",
+      "durationSec": 9.945,
+      "flatness": 0.0431,
+      "centroidHz": 2682.2,
+      "correlation": 0.996,
+      "sourceUrl": "https://cdn.freesound.org/previews/177/177702_612689-hq.mp3",
+      "sourceOffsetSec": 832.0282,
+      "rms": 0.1969
+    },
+    {
+      "file": "skiff_burble.ogg",
+      "durationSec": 8.859,
+      "flatness": 0.0214,
+      "centroidHz": 1174.7,
+      "correlation": 0.9922,
+      "sourceUrl": "https://cdn.freesound.org/previews/451/451400_612689-hq.mp3",
+      "sourceOffsetSec": 2.0161,
+      "rms": 0.0431
+    },
+    {
+      "file": "skiff_cavitation.ogg",
+      "durationSec": 9.164,
+      "flatness": 0.0885,
+      "centroidHz": 5094.8,
+      "correlation": 0.9822,
+      "sourceUrl": "https://cdn.freesound.org/previews/360/360631_627541-hq.mp3",
+      "sourceOffsetSec": 14.0263,
+      "rms": 0.0968
+    },
+    {
+      "file": "skiff_hover.ogg",
+      "durationSec": 11.454,
+      "flatness": 0.0058,
+      "centroidHz": 1256.6,
+      "correlation": 0.9972,
+      "sourceUrl": "https://cdn.freesound.org/previews/451/451400_612689-hq.mp3",
+      "sourceOffsetSec": 10.0196,
+      "rms": 0.0596
+    },
+    {
+      "file": "skiff_hull.ogg",
+      "durationSec": 11.118,
+      "flatness": 0.0063,
+      "centroidHz": 644.4,
+      "correlation": 0.9933,
+      "sourceUrl": "https://cdn.freesound.org/previews/556/556053_4835746-hq.mp3",
+      "sourceOffsetSec": 4.0137,
+      "rms": 0.1743
+    },
+    {
+      "file": "skiff_idle.ogg",
+      "durationSec": 9.815,
+      "flatness": 0.0076,
+      "centroidHz": 1126.5,
+      "correlation": 0.9968,
+      "sourceUrl": "https://cdn.freesound.org/previews/195/195743_623488-hq.mp3",
+      "sourceOffsetSec": 48.0295,
+      "rms": 0.1657
+    },
+    {
+      "file": "skiff_rpm_0_off.ogg",
+      "durationSec": 10.197,
+      "flatness": 0.0092,
+      "centroidHz": 1128.6,
+      "correlation": 0.9926,
+      "sourceUrl": "https://cdn.freesound.org/previews/451/451400_612689-hq.mp3",
+      "sourceOffsetSec": 0.0289,
+      "rms": 0.043
+    },
+    {
+      "file": "skiff_rpm_0_on.ogg",
+      "durationSec": 9.815,
+      "flatness": 0.0076,
+      "centroidHz": 1126.5,
+      "correlation": 0.9968,
+      "sourceUrl": "https://cdn.freesound.org/previews/195/195743_623488-hq.mp3",
+      "sourceOffsetSec": 48.0295,
+      "rms": 0.1657
+    },
+    {
+      "file": "skiff_rpm_1_off.ogg",
+      "durationSec": 9.431,
+      "flatness": 0.0102,
+      "centroidHz": 1038.5,
+      "correlation": 0.9918,
+      "sourceUrl": "https://cdn.freesound.org/previews/195/195743_623488-hq.mp3",
+      "sourceOffsetSec": 10.0246,
+      "rms": 0.1659
+    },
+    {
+      "file": "skiff_rpm_1_on.ogg",
+      "durationSec": 8.806,
+      "flatness": 0.0155,
+      "centroidHz": 1321.1,
+      "correlation": 0.9949,
+      "sourceUrl": "https://cdn.freesound.org/previews/334/334173_5905170-hq.mp3",
+      "sourceOffsetSec": 26.0115,
+      "rms": 0.2051
+    },
+    {
+      "file": "skiff_rpm_2_off.ogg",
+      "durationSec": 11.397,
+      "flatness": 0.0385,
+      "centroidHz": 2562.8,
+      "correlation": 0.9927,
+      "sourceUrl": "https://cdn.freesound.org/previews/177/177702_612689-hq.mp3",
+      "sourceOffsetSec": 1200.0194,
+      "rms": 0.1726
+    },
+    {
+      "file": "skiff_rpm_2_on.ogg",
+      "durationSec": 9.702,
+      "flatness": 0.0374,
+      "centroidHz": 2898.7,
+      "correlation": 0.9894,
+      "sourceUrl": "https://cdn.freesound.org/previews/564/564422_311479-hq.mp3",
+      "sourceOffsetSec": 4.018,
+      "rms": 0.188
+    },
+    {
+      "file": "skiff_rpm_3_off.ogg",
+      "durationSec": 9.267,
+      "flatness": 0.0017,
+      "centroidHz": 2361.5,
+      "correlation": 0.9904,
+      "sourceUrl": "https://cdn.freesound.org/previews/162/162251_71257-hq.mp3",
+      "sourceOffsetSec": 62.0262,
+      "rms": 0.1283
+    },
+    {
+      "file": "skiff_rpm_3_on.ogg",
+      "durationSec": 11.454,
+      "flatness": 0.0058,
+      "centroidHz": 1256.6,
+      "correlation": 0.9972,
+      "sourceUrl": "https://cdn.freesound.org/previews/451/451400_612689-hq.mp3",
+      "sourceOffsetSec": 10.0196,
+      "rms": 0.0596
+    },
+    {
+      "file": "skiff_rpm_4_off.ogg",
+      "durationSec": 9.992,
+      "flatness": 0.0082,
+      "centroidHz": 1283.2,
+      "correlation": 0.9949,
+      "sourceUrl": "https://cdn.freesound.org/previews/451/451400_612689-hq.mp3",
+      "sourceOffsetSec": 34.01,
+      "rms": 0.0694
+    },
+    {
+      "file": "skiff_rpm_4_on.ogg",
+      "durationSec": 9.469,
+      "flatness": 0.0425,
+      "centroidHz": 2600,
+      "correlation": 0.9962,
+      "sourceUrl": "https://cdn.freesound.org/previews/177/177702_612689-hq.mp3",
+      "sourceOffsetSec": 848.0253,
+      "rms": 0.2309
+    },
+    {
+      "file": "skiff_rpm_5_off.ogg",
+      "durationSec": 8.743,
+      "flatness": 0.0338,
+      "centroidHz": 2256.2,
+      "correlation": 0.9925,
+      "sourceUrl": "https://cdn.freesound.org/previews/177/177702_612689-hq.mp3",
+      "sourceOffsetSec": 8.0181,
+      "rms": 0.0974
+    },
+    {
+      "file": "skiff_rpm_5_on.ogg",
+      "durationSec": 8.987,
+      "flatness": 0.0019,
+      "centroidHz": 2422,
+      "correlation": 0.9915,
+      "sourceUrl": "https://cdn.freesound.org/previews/162/162251_71257-hq.mp3",
+      "sourceOffsetSec": 12.0189,
+      "rms": 0.2089
+    },
+    {
+      "file": "skiff_rpm_6_off.ogg",
+      "durationSec": 10.782,
+      "flatness": 0.0469,
+      "centroidHz": 2751.6,
+      "correlation": 0.9961,
+      "sourceUrl": "https://cdn.freesound.org/previews/177/177702_612689-hq.mp3",
+      "sourceOffsetSec": 736.0165,
+      "rms": 0.1878
+    },
+    {
+      "file": "skiff_rpm_6_on.ogg",
+      "durationSec": 11.512,
+      "flatness": 0.0059,
+      "centroidHz": 1157.2,
+      "correlation": 0.9956,
+      "sourceUrl": "https://cdn.freesound.org/previews/451/451400_612689-hq.mp3",
+      "sourceOffsetSec": 52.0204,
+      "rms": 0.0583
+    },
+    {
+      "file": "skiff_turbine.ogg",
+      "durationSec": 8.987,
+      "flatness": 0.0019,
+      "centroidHz": 2422,
+      "correlation": 0.9915,
+      "sourceUrl": "https://cdn.freesound.org/previews/162/162251_71257-hq.mp3",
+      "sourceOffsetSec": 12.0189,
+      "rms": 0.2089
+    }
+  ]
+}

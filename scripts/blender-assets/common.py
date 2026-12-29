@@ -569,11 +569,129 @@ def _ground_clip_on_mesh(arm_obj, mesh_obj, act, frames, mode="min"):
     global_min = min(z_mins) if z_mins else 0.0
     for fi in range(frames + 1):
         bpy.context.scene.frame_set(fi)
-        shift_z = -z_mins[fi] if mode == "per_frame" else -global_min
+        if mode == "per_frame":
+            shift_z = -z_mins[fi]
+        elif mode == "flight":
+            # Plant a stance foot, but leave a short flight phase so a run can leave the ground.
+            shift_z = -z_mins[fi] if z_mins[fi] < 0.028 else -min(0.0, z_mins[fi] - 0.028)
+        else:
+            shift_z = -global_min
         if abs(shift_z) > 1e-5:
             local_shift = hips_rest_inv @ Vector((0.0, 0.0, shift_z))
             hips.location = hips.location + local_shift
             hips.keyframe_insert(data_path="location", frame=fi)
+
+
+def _stance_spans(heights, frames, slack):
+    """Contiguous planted windows, wrapping the loop so a stance across frame 0 stays one span."""
+    planted = [h <= (min(heights) + slack) for h in heights[:frames]]
+    if not any(planted):
+        return []
+    spans = []
+    i = 0
+    while i < frames:
+        if not planted[i]:
+            i += 1
+            continue
+        start = i
+        while i < frames and planted[i]:
+            i += 1
+        spans.append([start, i - 1])
+    merged = []
+    for span in spans:
+        if merged and span[0] - merged[-1][1] <= 2:
+            merged[-1][1] = span[1]
+        else:
+            merged.append(span)
+    if len(merged) >= 2 and merged[0][0] == 0 and merged[-1][1] == frames - 1:
+        first = merged.pop(0)
+        last = merged.pop(-1)
+        merged.append([last[0], first[1] + frames])
+    return merged
+
+
+def _bake_leg(arm_obj, side, frame):
+    names = (f"Thigh.{side}", f"Shin.{side}", f"Foot.{side}")
+    bpy.context.view_layer.update()
+    visual = {name: arm_obj.pose.bones[name].matrix.copy() for name in names}
+    for name in names:
+        pb = arm_obj.pose.bones[name]
+        for c in pb.constraints:
+            c.mute = True
+    bpy.context.view_layer.update()
+    for name in names:
+        pb = arm_obj.pose.bones[name]
+        pb.matrix = visual[name]
+        bpy.context.view_layer.update()
+        pb.rotation_mode = "QUATERNION"
+        pb.keyframe_insert(data_path="rotation_quaternion", frame=frame)
+    for name in names:
+        for c in arm_obj.pose.bones[name].constraints:
+            c.mute = False
+
+
+def _linearize_stance(arm_obj, act, frames, slack=0.016):
+    """Keep each planted foot travelling backward at a constant speed so playback can match ground."""
+    arm_obj.animation_data.action = act
+    bpy.context.view_layer.update()
+    samples = {"L": [], "R": []}
+    for fi in range(frames + 1):
+        bpy.context.scene.frame_set(fi)
+        bpy.context.view_layer.update()
+        for side in ("L", "R"):
+            foot = arm_obj.pose.bones.get(f"Foot.{side}")
+            samples[side].append((arm_obj.matrix_world @ foot.head).copy())
+
+    targets = {}
+    for side in ("L", "R"):
+        empty = bpy.data.objects.new(f"Plant.{side}", None)
+        bpy.context.scene.collection.objects.link(empty)
+        targets[side] = empty
+        shin = arm_obj.pose.bones.get(f"Shin.{side}")
+        if shin is None:
+            continue
+        ik = shin.constraints.new("IK")
+        ik.target = empty
+        ik.chain_count = 2
+        ik.use_tail = True
+        ik.mute = True
+
+    for side in ("L", "R"):
+        pts = samples[side]
+        spans = _stance_spans([p.z for p in pts], frames, slack)
+        ik = next((c for c in arm_obj.pose.bones[f"Shin.{side}"].constraints if c.type == "IK"), None)
+        for start, end in spans:
+            if end - start < 2 or ik is None:
+                continue
+            p0 = pts[start]
+            p1 = pts[end] if end <= frames else pts[end - frames]
+            for fi in range(start, end + 1):
+                u = (fi - start) / (end - start)
+                src = pts[fi] if fi <= frames else pts[fi - frames]
+                frame = fi if fi <= frames else fi - frames
+                bpy.context.scene.frame_set(frame)
+                ik.mute = True
+                bpy.context.view_layer.update()
+                targets[side].location = Vector((src.x, p0.y + (p1.y - p0.y) * u, src.z))
+                ik.mute = False
+                _bake_leg(arm_obj, side, frame)
+            if start == 0 or end >= frames:
+                bpy.context.scene.frame_set(0)
+                bpy.context.view_layer.update()
+                for bone_name in (f"Thigh.{side}", f"Shin.{side}", f"Foot.{side}"):
+                    pb = arm_obj.pose.bones[bone_name]
+                    pb.keyframe_insert(data_path="rotation_quaternion", frame=0)
+                    pb.keyframe_insert(data_path="rotation_quaternion", frame=frames)
+
+    for side in ("L", "R"):
+        shin = arm_obj.pose.bones.get(f"Shin.{side}")
+        if shin:
+            for c in list(shin.constraints):
+                if c.type == "IK":
+                    shin.constraints.remove(c)
+        empty = targets.get(side)
+        if empty:
+            bpy.data.objects.remove(empty, do_unlink=True)
 
 
 def add_humanoid_animations(arm_obj, fps=24, mesh_obj=None, arm_drop_l=0.0, arm_drop_r=0.0):
@@ -607,6 +725,8 @@ def add_humanoid_animations(arm_obj, fps=24, mesh_obj=None, arm_drop_l=0.0, arm_
 
         if ground and mesh_obj is not None:
             _ground_clip_on_mesh(arm_obj, mesh_obj, act, frames, mode=ground)
+        if act_name in ("Walk", "Run"):
+            _linearize_stance(arm_obj, act, frames, slack=0.048 if act_name == "Walk" else 0.07)
 
         track = arm_obj.animation_data.nla_tracks.new()
         track.name = act_name
@@ -636,56 +756,73 @@ def add_humanoid_animations(arm_obj, fps=24, mesh_obj=None, arm_drop_l=0.0, arm_
         _set_world_delta(b["Thigh.L"], 0.02, 0.02, 0.0)
         _set_world_delta(b["Thigh.R"], -0.02, -0.02, 0.0)
 
-    # 2. Walk: full 24-frame (1.0s) biomechanical stride with hip drop, counter-rotation & knee drive.
+    # 2. Walk: 28-frame (~1.17s, 2.4 m/s) stride. Contact at t=0 / π, knee flexes in swing.
     def pose_walk(b, t, hri):
         s = math.sin(t)
         c = math.cos(t)
-        bounce = abs(math.sin(t)) * 0.032 - 0.012
-        set_hips_world(b, hri, c * 0.018, 0.0, bounce)
-        _set_world_delta(b["Hips"], 0.03, c * 0.04, s * 0.08)
-        _set_world_delta(b["Spine"], 0.035, -c * 0.035, -s * 0.07)
-        _set_world_delta(b["Chest"], 0.025, -c * 0.025, -s * 0.09)
-        _set_world_delta(b["Head"], -0.035, 0.0, s * 0.045)
+        # Pelvis drops through mid-stance and rises over the vault, matching a planted walk.
+        drop = max(0.0, math.cos(t - 0.42)) ** 1.15 + max(0.0, math.cos(t - 0.42 + math.pi)) ** 1.15
+        bounce = 0.010 - 0.018 * drop
+        set_hips_world(b, hri, s * 0.016, 0.0, bounce)
+        _set_world_delta(b["Hips"], 0.025, c * 0.035, s * 0.07)
+        _set_world_delta(b["Spine"], 0.04, -c * 0.03, -s * 0.06)
+        _set_world_delta(b["Chest"], 0.03, -c * 0.028, -s * 0.08)
+        _set_world_delta(b["Head"], -0.04, 0.0, s * 0.035)
 
         for side, ph in [("L", 0.0), ("R", math.pi)]:
             a = t + ph
-            swing = math.sin(a) * 0.44
-            knee = max(0.0, math.cos(a)) ** 1.3 * 0.72 + 0.06
-            ankle = -swing * 0.28 + max(0.0, -math.cos(a)) * 0.18
-            _set_world_delta(b[f"Thigh.{side}"], swing, 0.0, 0.0)
+            thigh = math.cos(a) * 0.52 + 0.02
+            stance_absorb = 0.16 * max(0.0, math.cos(a - 0.38))
+            swing_flex = max(0.0, -math.sin(a)) ** 1.12 * 0.92
+            knee = 0.10 + stance_absorb + swing_flex
+            ankle = (
+                0.10 * max(0.0, math.cos(a))
+                - 0.22 * max(0.0, -math.cos(a))
+                + 0.16 * max(0.0, math.sin(a))
+            )
+            _set_world_delta(b[f"Thigh.{side}"], thigh, 0.0, 0.0)
             _set_world_delta(b[f"Shin.{side}"], -knee, 0.0, 0.0)
             _set_world_delta(b[f"Foot.{side}"], ankle, 0.0, 0.0)
 
-            arm_sw = -math.sin(a) * 0.36
-            elbow = 0.24 + max(0.0, -math.sin(a)) * 0.28
+            arm_sw = -math.cos(a) * 0.34
+            elbow = 0.26 + max(0.0, -math.cos(a)) * 0.30
             sgn = 1.0 if side == "L" else -1.0
             _arm_rot(b[f"UpperArm.{side}"], side, arm_sw, sgn * 0.08, 0.0)
             _set_world_delta(b[f"ForeArm.{side}"], elbow, 0.0, 0.0)
 
-    # 3. Run: athletic forward-leaning 16-frame (0.67s) sprint cycle.
+    # 3. Run: 18-frame (0.75s, 5.6 m/s) athletic cycle with swing-phase knee drive and flight.
     def pose_run(b, t, hri):
         s = math.sin(t)
         c = math.cos(t)
-        bounce = abs(math.sin(t)) * 0.065 - 0.02
-        set_hips_world(b, hri, c * 0.022, 0.0, bounce)
-        _set_world_delta(b["Hips"], 0.10, c * 0.055, s * 0.12)
-        _set_world_delta(b["Spine"], 0.10, -c * 0.05, -s * 0.10)
-        _set_world_delta(b["Chest"], 0.08, -c * 0.04, -s * 0.14)
-        _set_world_delta(b["Head"], -0.16, 0.0, s * 0.06)
+        drop = max(0.0, math.cos(t - 0.38)) ** 1.2 + max(0.0, math.cos(t - 0.38 + math.pi)) ** 1.2
+        flight = max(0.0, math.sin(t * 2.0)) ** 1.4
+        bounce = 0.006 - 0.026 * drop + 0.018 * flight
+        set_hips_world(b, hri, s * 0.018, 0.0, bounce)
+        _set_world_delta(b["Hips"], 0.08, c * 0.05, s * 0.10)
+        _set_world_delta(b["Spine"], 0.11, -c * 0.045, -s * 0.09)
+        _set_world_delta(b["Chest"], 0.09, -c * 0.04, -s * 0.12)
+        _set_world_delta(b["Head"], -0.14, 0.0, s * 0.045)
 
         for side, ph in [("L", 0.0), ("R", math.pi)]:
             a = t + ph
-            swing = math.sin(a) * 0.72 + 0.08
-            knee = max(0.0, math.cos(a)) ** 1.2 * 1.15 + 0.14
-            ankle = -swing * 0.26
-            _set_world_delta(b[f"Thigh.{side}"], swing, 0.0, 0.0)
+            thigh = math.cos(a) * 0.92 + 0.04
+            stance_absorb = 0.22 * max(0.0, math.cos(a - 0.32))
+            swing_flex = max(0.0, -math.sin(a)) ** 1.05 * 1.38
+            knee = 0.16 + stance_absorb + swing_flex
+            ankle = (
+                0.08 * max(0.0, math.cos(a))
+                - 0.28 * max(0.0, -math.cos(a - 0.15))
+                + 0.20 * max(0.0, math.sin(a))
+            )
+            _set_world_delta(b[f"Thigh.{side}"], thigh, 0.0, 0.0)
             _set_world_delta(b[f"Shin.{side}"], -knee, 0.0, 0.0)
             _set_world_delta(b[f"Foot.{side}"], ankle, 0.0, 0.0)
 
-            arm_sw = -math.sin(a) * 0.70
+            arm_sw = -math.cos(a) * 0.68
+            elbow = 0.92 + max(0.0, -math.cos(a)) * 0.28
             sgn = 1.0 if side == "L" else -1.0
             _arm_rot(b[f"UpperArm.{side}"], side, arm_sw, sgn * 0.10, 0.0)
-            _set_world_delta(b[f"ForeArm.{side}"], 1.05 + max(0.0, -math.sin(a)) * 0.20, 0.0, 0.0)
+            _set_world_delta(b[f"ForeArm.{side}"], elbow, 0.0, 0.0)
 
     # 4. Aim: disciplined rifle-ready stance — arms cleanly FORWARD (+X pitch), NEVER splayed sideways!
     def pose_aim(b, t, hri):
@@ -769,8 +906,8 @@ def add_humanoid_animations(arm_obj, fps=24, mesh_obj=None, arm_drop_l=0.0, arm_
         _set_world_delta(b["ForeArm.R"], 0.76, 0.14, 0.0)
 
     build_action("Idle", 48, pose_idle, ground="per_frame")
-    build_action("Walk", 24, pose_walk, ground="per_frame")
-    build_action("Run", 16, pose_run, ground="min")
+    build_action("Walk", 28, pose_walk, ground="per_frame")
+    build_action("Run", 18, pose_run, ground="flight")
     build_action("Aim", 36, pose_aim, ground="per_frame")
     build_action("Talk", 48, pose_talk, ground="per_frame")
     build_action("Float", 48, pose_float, ground=None)

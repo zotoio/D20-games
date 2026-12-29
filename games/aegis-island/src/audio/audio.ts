@@ -2,10 +2,12 @@ import { TRUE_PEAK_CEILING, computeDuckingFactor, type SurfaceKind } from "@demo
 import { clamp, clamp01 } from "@demos/core";
 import { BIOMES, UNDERGROUND, type BiomeId } from "../content/biomes.ts";
 import type { Settings } from "../content/settings/index.ts";
+import type { RadioLine } from "../content/story/index.ts";
 import type { VehicleKind } from "../content/vehicles.ts";
 import { Score } from "./score.ts";
 import { RATE, SOUNDS, renderBed, type Bed } from "./synth.ts";
 import { VehicleAudioBank, makeTruePeakCurve, type VehicleBankSnapshot, type VehicleVoiceInput } from "./vehicle-audio.ts";
+import { Voices, npcClipId, radioClipId } from "./voices.ts";
 
 export interface EngineState {
   id?: string;
@@ -47,13 +49,13 @@ export interface AudioScene {
 const BEDS: readonly Bed[] = ["wind", "sea", "jungle", "night", "city", "lava", "cave", "rain"];
 const MAX_VOICES = 40;
 
-type Bus = "sfx" | "place" | "weather" | "wild" | "engine" | "ui";
-const BUSES: readonly Bus[] = ["sfx", "place", "weather", "wild", "engine", "ui"];
-const LEVEL_OF = { sfx: "sfx", place: "ambience", weather: "weatherVolume", wild: "wildlifeVolume", engine: "engineVolume", ui: "uiVolume" } as const satisfies Record<Bus, keyof Settings>;
+type Bus = "sfx" | "place" | "weather" | "wild" | "engine" | "ui" | "voice";
+const BUSES: readonly Bus[] = ["sfx", "place", "weather", "wild", "engine", "ui", "voice"];
+const LEVEL_OF = { sfx: "sfx", place: "ambience", weather: "weatherVolume", wild: "wildlifeVolume", engine: "engineVolume", ui: "uiVolume", voice: "voiceVolume" } as const satisfies Record<Bus, keyof Settings>;
 const UI = new Set(["click", "hover", "denied", "radio", "pickup", "discover", "hack-tick", "hack-good", "hack-bad"]);
 const busOf = (name: string): Bus => (name.startsWith("call-") ? "wild" : name.startsWith("thunder") ? "weather" : name.startsWith("horn") || name === "shift" || name === "blowoff" || name.startsWith("suspension") ? "engine" : UI.has(name) ? "ui" : "sfx");
 const MIX = { wide: { threshold: -5, ratio: 2.2, makeup: 1 }, normal: { threshold: -14, ratio: 5, makeup: 1 }, night: { threshold: -32, ratio: 12, makeup: 1.5 } } as const;
-export type AudioLevels = Pick<Settings, "master" | "sfx" | "music" | "ambience" | "weatherVolume" | "wildlifeVolume" | "engineVolume" | "uiVolume" | "dynamics" | "mono" | "heartbeat" | "combatMusic">;
+export type AudioLevels = Pick<Settings, "master" | "sfx" | "music" | "ambience" | "weatherVolume" | "wildlifeVolume" | "engineVolume" | "uiVolume" | "voiceVolume" | "dynamics" | "mono" | "heartbeat" | "combatMusic">;
 
 /** All sound in the game, synthesised at load. Silent until the first click, as browsers require. */
 export class Audio {
@@ -64,18 +66,36 @@ export class Audio {
   private ceiling!: WaveShaperNode;
   private readonly bus = {} as Record<Bus, GainNode>;
   private world!: BiquadFilterNode;
+  private duck!: GainNode;
   private echo!: GainNode;
   private beds = new Map<Bed, GainNode>();
   private readonly cache = new Map<string, AudioBuffer[]>();
   private readonly last = new Map<string, number>();
   private vehicleBank: VehicleAudioBank | null = null;
   private score: Score | null = null;
-  private levels: AudioLevels = { master: 0.8, sfx: 0.9, music: 0.7, ambience: 0.9, weatherVolume: 0.9, wildlifeVolume: 0.9, engineVolume: 0.9, uiVolume: 0.9, dynamics: "normal", mono: false, heartbeat: true, combatMusic: true };
+  private readonly voicePlayer: Voices;
+  private levels: AudioLevels = { master: 0.8, sfx: 0.9, music: 0.7, ambience: 0.9, weatherVolume: 0.9, wildlifeVolume: 0.9, engineVolume: 0.9, uiVolume: 0.9, voiceVolume: 1, dynamics: "normal", mono: false, heartbeat: true, combatMusic: true };
   private ear = { x: 0, y: 0, z: 0, yaw: 0 };
   private voices = 0;
   private heartbeat = 0;
   private transientDuck = 0;
+  private voiceDuck = 1;
   private muted = false;
+
+  constructor() {
+    this.voicePlayer = new Voices(
+      () => this.ctx,
+      () => this.bus.voice ?? null,
+      (active) => this.applyVoiceDuck(active),
+    );
+  }
+
+  private applyVoiceDuck(active: boolean): void {
+    this.voiceDuck = active ? 0.48 : 1;
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.duck?.gain.setTargetAtTime(active ? 0.58 : 1, t, active ? 0.12 : 0.42);
+  }
 
   get running(): boolean {
     return this.ctx?.state === "running";
@@ -109,9 +129,10 @@ export class Audio {
     this.master.connect(this.comp).connect(this.limiter).connect(this.ceiling).connect(ctx.destination);
 
     this.world = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 18000, Q: 0.4 });
-    this.world.connect(this.master);
-    // Menus stay clear when the rest of the mix is muffled by water or low health.
-    for (const b of BUSES) (this.bus[b] = new GainNode(ctx)).connect(b === "ui" ? this.master : this.world);
+    this.duck = new GainNode(ctx, { gain: 1 });
+    this.world.connect(this.duck).connect(this.master);
+    // Menus and voices stay clear when the rest of the mix is muffled by water or low health.
+    for (const b of BUSES) (this.bus[b] = new GainNode(ctx)).connect(b === "ui" || b === "voice" ? this.master : this.world);
     const delay = new DelayNode(ctx, { delayTime: 0.13, maxDelayTime: 0.5 });
     const tone = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 1500 });
     const feed = new GainNode(ctx, { gain: 0.42 });
@@ -141,10 +162,43 @@ export class Audio {
     this.vehicleBank.ensureLoaded();
     this.score = new Score(ctx, this.master);
     this.setLevels(this.levels);
+    void this.voicePlayer.preloadManifest();
+  }
+
+  playNpcLine(npcId: string, nodeId: string): Promise<number | null> {
+    this.voicePlayer.stop("radio");
+    if (this.muted || this.levels.voiceVolume <= 0 || this.levels.master <= 0) {
+      this.voicePlayer.stop("dialogue");
+      return Promise.resolve(null);
+    }
+    return this.voicePlayer.play(npcClipId(npcId, nodeId), { channel: "dialogue" });
+  }
+
+  stopNpcLine(): void {
+    this.voicePlayer.stop("dialogue");
+  }
+
+  playRadioLine(line: RadioLine): Promise<number | null> {
+    if (this.muted || this.levels.voiceVolume <= 0 || this.levels.master <= 0) {
+      this.voicePlayer.stop("radio");
+      return Promise.resolve(null);
+    }
+    const id = radioClipId(line);
+    if (!id) return Promise.resolve(null);
+    return this.voicePlayer.play(id, { channel: "radio", radio: line.hostile ? "aegis" : "human" });
+  }
+
+  stopRadioLine(): void {
+    this.voicePlayer.stop("radio");
+  }
+
+  stopVoices(): void {
+    this.voicePlayer.stop();
   }
 
   setMuted(on: boolean): void {
     this.muted = on;
+    if (on) this.voicePlayer.stop();
     if (!this.ctx) return;
     if (on) void this.ctx.suspend();
     else void this.ctx.resume();
@@ -152,6 +206,7 @@ export class Audio {
 
   setLevels(l: AudioLevels): void {
     this.levels = { ...l };
+    if (l.voiceVolume <= 0 || l.master <= 0) this.voicePlayer.stop();
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     const mix = MIX[l.dynamics];
@@ -304,10 +359,12 @@ export class Audio {
 
     const engineEnergy = this.vehicleBank?.update(dt, voiceInputs) ?? 0;
 
-    // Smoothly decay transient ducking and duck the adaptive score beneath loud engines/impacts.
+    // Smoothly decay transient ducking and duck the adaptive score beneath loud engines/impacts/voices.
     this.transientDuck = Math.max(0, this.transientDuck - dt * 0.9);
     const duckEnergy = Math.max(this.transientDuck, engineEnergy * 0.55 * this.levels.engineVolume);
-    this.score?.setDuck(computeDuckingFactor(duckEnergy, 7.5), duckEnergy > 0.2 ? 0.08 : 0.42);
+    const vehicleDuck = computeDuckingFactor(duckEnergy, 7.5);
+    const scoreDuck = Math.min(vehicleDuck, this.voiceDuck);
+    this.score?.setDuck(scoreDuck, duckEnergy > 0.2 || this.voiceDuck < 1 ? 0.08 : 0.42);
   }
 
   /** Title screen: just the sea and the slow score. */
@@ -317,6 +374,7 @@ export class Audio {
 
   hush(): void {
     this.vehicleBank?.hush();
+    this.voicePlayer.stop();
     this.score?.setDuck(1, 0.2);
   }
 }

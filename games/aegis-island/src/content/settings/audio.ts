@@ -9,7 +9,8 @@ export const AUDIO = {
     weatherVolume: range("Rain, wind and thunder", 0.9, 0, 1, 0.05, pct),
     wildlifeVolume: range("Creatures", 0.9, 0, 1, 0.05, pct),
     engineVolume: range("Vehicles", 0.9, 0, 1, 0.05, pct),
-    uiVolume: range("Menus and radio", 0.9, 0, 1, 0.05, pct),
+    uiVolume: range("Menus and alerts", 0.9, 0, 1, 0.05, pct),
+    voiceVolume: range("Voices and radio", 1, 0, 1, 0.05, pct),
   }),
   ...put("audio", "Mix", {
     dynamics: choice("Loud and quiet", "normal", [["wide", "Wide"], ["normal", "Normal"], ["night", "Night"]], "Night keeps explosions close to speech level"),

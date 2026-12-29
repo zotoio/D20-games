@@ -12,6 +12,15 @@ export function defaultSettings(): Settings {
   return { ...Object.fromEntries(SETTING_IDS.map((id) => [id, defOf(id).def])), keys: cloneKeys(DEFAULT_KEYS) } as Settings;
 }
 
+/** OS-level reduced motion. Camera bob and weapon sway honour this even if sliders stay up. */
+export function prefersReducedMotion(): boolean {
+  return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+export function motionGain(slider: number): number {
+  return prefersReducedMotion() ? 0 : slider;
+}
+
 const FIELD = new Map<SettingId, z.ZodType>(
   SETTING_IDS.map((id) => {
     const d = defOf(id);

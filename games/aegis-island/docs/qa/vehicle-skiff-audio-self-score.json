@@ -1,17 +1,10 @@
 {
-  "pass": "skiff comb-filter / load / boost / crash fix",
-  "method": "runtime OfflineAudioContext capture, activeBuffers, spectral flux, envelope modulation, cepstrum",
-  "crashAt0_14": "QA impulse 0.58 crossed the heavy-crash threshold (>0.55), so crash_thump + crash_heavy + crash_metal fired. Now impulse 0.34 uses the medium stack, and skiff collisions are ducked to 0.28 of the engine bus.",
-  "scores": {
-    "vehicle-skiff-drive-qa": 7.5,
-    "vehicle-skiff-boost-qa": 7.5
+  "pass": "simplify the skiff runtime mix so the recorded loops survive playback",
+  "listenCheck": "This VM has no ALSA card, so ffplay could not open an output device. games/aegis-island/docs/qa/skiff-isolate.mp3 is (a) raw skiff_rpm_3_on, (b) the runtime engine bus with only band 3 held at 3100 RPM, (c) the full drive mix at the same RPM. Peak normalized correlation of (a) versus (b) is 0.9922. Independent listening is still required.",
+  "metrics": {
+    "vehicle-skiff-drive-qa": { "lufs": -18.3, "truePeakDb": -2.8 },
+    "vehicle-skiff-boost-qa": { "lufs": -17.6, "truePeakDb": -4.2 },
+    "skiff-isolate": { "rawVsIsolateCorrelation": 0.9922 }
   },
-  "selfCheck": {
-    "driveCoastEnvMod": { "before": 0.183, "after": 0.081 },
-    "driveOnloadEnvMod": { "before": 0.212, "after": 0.04 },
-    "driveCoastFluxStd": { "before": 10.062, "after": 3.984 },
-    "driveOnloadFluxStd": { "before": 13.469, "after": 3.08 },
-    "boostEnvMod": { "before": 0.086, "after": 0.073 },
-    "crashPeakDb": { "before": -3.3, "after": -15.4 }
-  }
+  "note": "No listening score is claimed here. The isolate correlation is the graph check: if (b) did not match (a), the runtime path would be altering the recording."
 }

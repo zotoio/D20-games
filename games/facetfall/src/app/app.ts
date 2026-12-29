@@ -61,7 +61,6 @@ export class FacetfallApp {
   private orbitYaw = 0;
   private orbitPitch = 0;
   private dragging = false;
-  private lastPtr = { x: 0, y: 0 };
   private swipe = { x: 0, y: 0, t: 0, onWell: false, fingers: 1 };
   private readonly pointers = new Map<number, { x: number; y: number }>();
   private wellDrag = { x: 0, y: 0 };
@@ -494,7 +493,6 @@ export class FacetfallApp {
       void this.unlockAudio();
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       this.dragging = true;
-      this.lastPtr = { x: e.clientX, y: e.clientY };
       this.wellDrag = { x: 0, y: 0 };
       this.swipe = {
         x: e.clientX,
@@ -507,17 +505,17 @@ export class FacetfallApp {
     });
     this.canvas.addEventListener("pointermove", (e) => {
       if (!this.dragging) return;
+      const previous = this.pointers.get(e.pointerId) ?? { x: e.clientX, y: e.clientY };
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      const dx = e.clientX - this.lastPtr.x;
-      const dy = e.clientY - this.lastPtr.y;
-      this.lastPtr = { x: e.clientX, y: e.clientY };
+      const dx = e.clientX - previous.x;
+      const dy = e.clientY - previous.y;
       if (this.screen === "finale") {
         this.orbitYaw += dx * 0.005;
         this.orbitPitch += dy * 0.005;
         return;
       }
       if (this.screen !== "play") return;
-      if (this.pointers.size >= 2) {
+      if (this.pointers.size >= 2 || this.swipe.fingers > 1) {
         this.swipe.fingers = 2;
         return;
       }
@@ -576,8 +574,8 @@ export class FacetfallApp {
     if (!face.active) return false;
     const cells = occupies(face.active);
     const rect = this.stage.wellScreenRect(this.canvas);
-    const outwardLeft = cells.some(([cx]) => cx <= 0) && (x < rect.x + 8 || dx < -36);
-    const outwardRight = cells.some(([cx]) => cx >= RULES.cols - 1) && (x > rect.x + rect.w - 8 || dx > 36);
+    const outwardLeft = cells.some(([cx]) => cx <= 0) && dx < -28 && (x < rect.x + 12 || dx < -36);
+    const outwardRight = cells.some(([cx]) => cx >= RULES.cols - 1) && dx > 28 && (x > rect.x + rect.w - 12 || dx > 36);
     if (outwardLeft && Math.abs(dx) >= Math.abs(dy) && edgeCross(this.sim, "left")) {
       this.crossed = true;
       return true;

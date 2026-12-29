@@ -107,6 +107,10 @@ export class Hud {
       b.addEventListener("pointercancel", () => {
         if (name === "soft") handlers.onRelease?.(name);
       });
+      b.addEventListener("click", (event) => {
+        if (event.detail !== 0 || name === "soft") return;
+        handlers.onIntent(name);
+      });
       touch.appendChild(b);
     }
     const help = el("button", "help-btn", "?");

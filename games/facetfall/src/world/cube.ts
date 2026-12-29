@@ -65,16 +65,20 @@ export function linkOf(face: FaceId, edge: EdgeId): EdgeLink {
   return LINKS[face][edge];
 }
 
+function clamp(v: number, max: number): number {
+  return Math.max(0, Math.min(max - 1, v));
+}
+
 export function mapAcross(face: FaceId, edge: EdgeId, x: number, y: number): { face: FaceId; x: number; y: number } {
   const link = LINKS[face][edge];
   const cols = RULES.cols;
   const rows = RULES.rows;
   const depth = edge === "left" ? x : edge === "right" ? cols - 1 - x : edge === "top" ? y : rows - 1 - y;
   const along = edge === "left" || edge === "right" ? (link.reverse ? rows - 1 - y : y) : link.reverse ? cols - 1 - x : x;
-  if (link.edge === "left") return { face: link.face, x: depth, y: along };
-  if (link.edge === "right") return { face: link.face, x: cols - 1 - depth, y: along };
-  if (link.edge === "top") return { face: link.face, x: along, y: depth };
-  return { face: link.face, x: along, y: rows - 1 - depth };
+  if (link.edge === "left") return { face: link.face, x: clamp(depth, cols), y: clamp(along, rows) };
+  if (link.edge === "right") return { face: link.face, x: clamp(cols - 1 - depth, cols), y: clamp(along, rows) };
+  if (link.edge === "top") return { face: link.face, x: clamp(along, cols), y: clamp(depth, rows) };
+  return { face: link.face, x: clamp(along, cols), y: clamp(rows - 1 - depth, rows) };
 }
 
 export function oppositeEdge(edge: EdgeId): EdgeId {

@@ -177,14 +177,102 @@ async function runDesktopAudio() {
   await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__));
   await page.getByRole("button", { name: "Play" }).click();
   await page.waitForFunction(() => window.__GAME_TEST_HOOKS__.getDiagnostics().screen === "play");
-  for (let i = 0; i < 10; i++) {
-    await page.keyboard.press(i % 2 ? "ArrowRight" : "ArrowLeft");
-  }
+
+  // Desktop keyboard real line-clear test: stage 4 rows with a 1-col gap at x=6, steer/rotate/drop via keyboard.
+  await page.evaluate(() => {
+    const app = window.__GAME_TEST_HOOKS__.app;
+    const face = app.sim.faces.dawn;
+    for (let y = 0; y < face.grid.length; y++) {
+      for (let x = 0; x < face.grid[y].length; x++) face.grid[y][x] = null;
+    }
+    const cols = face.grid[0].length;
+    for (let y = face.grid.length - 4; y < face.grid.length; y++) {
+      for (let x = 0; x < cols; x++) {
+        if (x === 6) continue;
+        face.grid[y][x] = { shardId: "o", affinity: "dawn" };
+      }
+    }
+    face.active = { id: "i", rot: 0, x: 2, y: 0 };
+    face.fallAcc = 0;
+    face.lockAcc = 0;
+  });
+  const before = await page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics().lines);
+  await page.keyboard.press("ArrowRight");
+  await page.waitForTimeout(80);
+  const movedX = await page.evaluate(() => window.__GAME_TEST_HOOKS__.app.sim.faces.dawn.active.x);
+  if (movedX !== 3) throw new Error(`desktop: expected +1 column on ArrowRight, got x=${movedX}`);
   await page.keyboard.press("ArrowUp");
+  await page.waitForTimeout(80);
+  await page.keyboard.press("ArrowRight");
+  await page.waitForTimeout(80);
+  await page.keyboard.press("Space");
+  await page.waitForFunction((b) => window.__GAME_TEST_HOOKS__.getDiagnostics().lines >= b + 4, before, { timeout: 2500 });
+  const deskCleared = await page.evaluate(() => {
+    const face = window.__GAME_TEST_HOOKS__.app.sim.faces.dawn;
+    const last4Empty = face.grid.slice(-4).every((row) => row.every((c) => c === null));
+    return { lines: window.__GAME_TEST_HOOKS__.getDiagnostics().lines, last4Empty };
+  });
+  if (!deskCleared.last4Empty) throw new Error(`desktop: cleared rows did not empty ${JSON.stringify(deskCleared)}`);
+
   await stressAudio(page);
   assertNoAudioErrors("desktop", errors);
   await context.close();
-  console.log("ok   desktop audio console");
+  console.log("ok   desktop keyboard line-clear & audio console");
+}
+
+async function runPortraitTouchLineClear() {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    deviceScaleFactor: 2,
+  });
+  const page = await context.newPage();
+  const errors = [];
+  collectConsole(page, errors);
+  await page.goto(`${baseUrl}/play/?qa=1&seed=1977`);
+  await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__));
+  await page.getByRole("button", { name: "Play" }).tap();
+  await page.waitForFunction(() => window.__GAME_TEST_HOOKS__.getDiagnostics().screen === "play");
+  await waitForFrontWell(page, "touch-clear start");
+
+  await page.evaluate(() => {
+    const app = window.__GAME_TEST_HOOKS__.app;
+    const face = app.sim.faces.dawn;
+    for (let y = 0; y < face.grid.length; y++) {
+      for (let x = 0; x < face.grid[y].length; x++) face.grid[y][x] = null;
+    }
+    const cols = face.grid[0].length;
+    for (let y = face.grid.length - 4; y < face.grid.length; y++) {
+      for (let x = 0; x < cols; x++) {
+        if (x === 6) continue;
+        face.grid[y][x] = { shardId: "o", affinity: "dawn" };
+      }
+    }
+    face.active = { id: "i", rot: 0, x: 2, y: 0 };
+    face.fallAcc = 0;
+    face.lockAcc = 0;
+  });
+  const before = await page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics().lines);
+  await page.getByRole("button", { name: "▶", exact: true }).tap();
+  await page.waitForTimeout(100);
+  const xAfterTap = await page.evaluate(() => window.__GAME_TEST_HOOKS__.app.sim.faces.dawn.active.x);
+  if (xAfterTap !== 3) throw new Error(`390x844 touch: one tap must equal one column, expected x=3 got ${xAfterTap}`);
+  await page.getByRole("button", { name: "⟳", exact: true }).tap();
+  await page.waitForTimeout(100);
+  await page.getByRole("button", { name: "▶", exact: true }).tap();
+  await page.waitForTimeout(100);
+  await page.getByRole("button", { name: "⤓", exact: true }).tap();
+  await page.waitForFunction((b) => window.__GAME_TEST_HOOKS__.getDiagnostics().lines >= b + 4, before, { timeout: 2500 });
+  const cleared = await page.evaluate(() => {
+    const face = window.__GAME_TEST_HOOKS__.app.sim.faces.dawn;
+    const last4Empty = face.grid.slice(-4).every((row) => row.every((c) => c === null));
+    return { lines: window.__GAME_TEST_HOOKS__.getDiagnostics().lines, last4Empty };
+  });
+  if (!cleared.last4Empty) throw new Error(`390x844 touch: cleared rows did not empty ${JSON.stringify(cleared)}`);
+  assertNoAudioErrors("390x844 touch line-clear", errors);
+  await context.close();
+  console.log("ok   390x844 touch line-clear (1 tap = 1 col)");
 }
 
 async function runProfile(profile) {
@@ -325,6 +413,7 @@ async function runNarrowLayouts() {
 
 try {
   await runDesktopAudio();
+  await runPortraitTouchLineClear();
   for (const profile of profiles) await runProfile(profile);
   await runNarrowLayouts();
 } finally {

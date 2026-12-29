@@ -20,10 +20,41 @@ function ghostHand(): SVGSVGElement {
   return svg;
 }
 
+/** Minimal 4-cell glass T-piece silhouette matching the square grid style. */
+function ghostPiece(): HTMLElement {
+  const wrap = document.createElement("div");
+  wrap.className = "ghost-shard";
+  for (const [x, y] of [
+    [1, 0],
+    [0, 1],
+    [1, 1],
+    [2, 1],
+  ]) {
+    const cell = document.createElement("span");
+    cell.className = "ghost-cell";
+    cell.style.gridColumn = String(x + 1);
+    cell.style.gridRow = String(y + 1);
+    wrap.append(cell);
+  }
+  return wrap;
+}
+
+function ghostRowHint(): HTMLElement {
+  const row = document.createElement("div");
+  row.className = "ghost-row";
+  for (let i = 0; i < 6; i++) {
+    const cell = document.createElement("span");
+    cell.className = i === 3 ? "ghost-row-cell gap" : "ghost-row-cell";
+    row.append(cell);
+  }
+  return row;
+}
+
 export class ShowHowOverlay {
   readonly root: HTMLElement;
   private readonly hand: SVGSVGElement;
   private readonly shard: HTMLElement;
+  private readonly rowHint: HTMLElement;
   private mechanic = "";
   private t = 0;
 
@@ -32,21 +63,22 @@ export class ShowHowOverlay {
     this.root.className = "showhow";
     this.root.hidden = true;
     this.hand = ghostHand();
-    this.shard = document.createElement("div");
-    this.shard.className = "ghost-shard";
-    this.root.append(this.shard, this.hand);
+    this.shard = ghostPiece();
+    this.rowHint = ghostRowHint();
+    this.root.append(this.rowHint, this.shard, this.hand);
     host.append(this.root);
   }
 
   setMechanic(id: string | null): void {
     this.mechanic = id ?? "";
     this.root.hidden = !id;
+    this.rowHint.hidden = id !== "clear";
   }
 
   place(rect: { x: number; y: number; w: number; h: number }): void {
     if (!this.mechanic) return;
     this.root.style.left = `${rect.x + rect.w * 0.5}px`;
-    this.root.style.top = `${rect.y + rect.h * 0.38}px`;
+    this.root.style.top = `${rect.y + rect.h * 0.44}px`;
   }
 
   tick(dt: number): void {
@@ -54,26 +86,28 @@ export class ShowHowOverlay {
     this.t += dt;
     const wave = (Math.sin(this.t * 2.4) + 1) / 2;
     if (this.mechanic === "drop") {
-      this.shard.style.transform = `translate(${(wave - 0.5) * 96}px, ${8 + wave * 28}px)`;
-      this.hand.style.transform = `translate(${(wave - 0.5) * 96}px, ${42 + wave * 28}px)`;
+      this.shard.style.transform = `translate(${(wave - 0.5) * 68}px, ${wave * 18}px)`;
+      this.hand.style.transform = `translate(${(wave - 0.5) * 68}px, ${48 + wave * 18}px)`;
     } else if (this.mechanic === "rotate_shard") {
       this.shard.style.transform = `rotate(${wave * 90}deg)`;
-      this.hand.style.transform = `translate(42px, 30px) rotate(${wave * 40}deg)`;
-    } else if (this.mechanic === "rotate_cube") {
-      this.shard.style.transform = `translate(${wave * 80}px, 0)`;
-      this.hand.style.transform = `translate(${18 + wave * 100}px, 44px)`;
-    } else if (this.mechanic === "edge_cross") {
-      this.shard.style.transform = `translate(${wave * 110}px, 10px)`;
-      this.hand.style.transform = `translate(${wave * 110}px, 46px)`;
-    } else if (this.mechanic === "affinity") {
-      this.shard.style.transform = `scale(${0.8 + wave * 0.45})`;
-      this.hand.style.transform = `translate(${wave * 70}px, ${-wave * 24}px)`;
+      this.hand.style.transform = `translate(32px, 34px) rotate(${wave * 32}deg)`;
     } else if (this.mechanic === "clear") {
-      this.shard.style.transform = `translateY(${wave * 54}px) scale(${1 + wave * 0.15})`;
-      this.hand.style.transform = `translate(28px, ${36 + wave * 54}px)`;
+      const drop = Math.min(1, wave * 1.25);
+      this.shard.style.transform = `translateY(${drop * 42}px)`;
+      this.hand.style.transform = `translate(22px, ${44 + drop * 42}px)`;
+      this.rowHint.classList.toggle("flashing", drop > 0.85);
+    } else if (this.mechanic === "rotate_cube") {
+      this.shard.style.transform = `translate(${(wave - 0.5) * 72}px, 0)`;
+      this.hand.style.transform = `translate(${(wave - 0.5) * 90}px, 48px)`;
+    } else if (this.mechanic === "edge_cross") {
+      this.shard.style.transform = `translate(${wave * 84}px, 4px)`;
+      this.hand.style.transform = `translate(${wave * 84}px, 48px)`;
+    } else if (this.mechanic === "affinity") {
+      this.shard.style.transform = `scale(${0.86 + wave * 0.3})`;
+      this.hand.style.transform = `translate(${wave * 56}px, ${-wave * 18}px)`;
     } else {
-      this.shard.style.transform = `translateY(${wave * 40}px)`;
-      this.hand.style.transform = `translate(28px, ${34 + wave * 40}px)`;
+      this.shard.style.transform = `translateY(${wave * 30}px)`;
+      this.hand.style.transform = `translate(22px, ${40 + wave * 30}px)`;
     }
   }
 }

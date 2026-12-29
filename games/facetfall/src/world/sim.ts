@@ -3,10 +3,12 @@ import {
   CHAPTERS,
   FACE_BY_ID,
   FACE_IDS,
+  normalizeRot,
   RULES,
   SHARD_BY_ID,
-  SHARDS,
   shardCells,
+  srsKicks,
+  TETROMINO_IDS,
   type EdgeId,
   type FaceId,
 } from "../content/index.ts";
@@ -46,6 +48,7 @@ export interface SimEvent {
   readonly face?: FaceId;
   readonly amount?: number;
   readonly cells?: readonly (readonly [number, number])[];
+  readonly rows?: readonly number[];
 }
 
 export interface FacetfallStats {
@@ -93,12 +96,9 @@ function emptyStats(): FacetfallStats {
   return { score: 0, lines: 0, ringClears: 0, cubeClears: 0, rescues: 0, edgeCrosses: 0, affinityGifts: 0, rotates: 0 };
 }
 
-function bagFor(faceId: FaceId, chapter: number, rng: SeededRng): string[] {
-  const maxSize = chapter < 4 ? 4 : 5;
-  const ids = SHARDS.filter((s) => s.size <= maxSize && (!s.signature || s.signature === faceId)).map((s) => s.id);
-  const bag = [...ids];
-  const signature = SHARDS.find((s) => s.signature === faceId && s.size <= maxSize);
-  if (signature) bag.push(signature.id);
+/** Standard 7-bag shuffle: every bag contains all seven tetrominoes once. */
+export function drawBag(rng: SeededRng): string[] {
+  const bag = [...TETROMINO_IDS];
   for (let i = bag.length - 1; i > 0; i--) {
     const j = rng.int(0, i);
     const tmp = bag[i]!;
@@ -108,26 +108,32 @@ function bagFor(faceId: FaceId, chapter: number, rng: SeededRng): string[] {
   return bag;
 }
 
-function spawnX(id: string, rot: number): number {
+function spawnPos(id: string, rot: number): { x: number; y: number } {
   const cells = shardCells(id, rot);
-  let min = 99;
-  let max = -99;
-  for (const [x] of cells) {
-    if (x < min) min = x;
-    if (x > max) max = x;
+  let minX = 99;
+  let maxX = -99;
+  let minY = 99;
+  for (const [x, y] of cells) {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
   }
-  return Math.floor((RULES.cols - (max - min + 1)) / 2) - min;
+  return {
+    x: Math.floor((RULES.cols - (maxX - minX + 1)) / 2) - minX,
+    y: -minY,
+  };
 }
 
-function takeFromBag(face: FaceState, chapter: number, rng: SeededRng): string {
-  if (face.bag.length === 0) face.bag = bagFor(face.id, chapter, rng);
+function takeFromBag(face: FaceState, rng: SeededRng): string {
+  if (face.bag.length === 0) face.bag = drawBag(rng);
   return face.bag.pop()!;
 }
 
-function spawnShard(face: FaceState, chapter: number, rng: SeededRng): boolean {
+function spawnShard(face: FaceState, rng: SeededRng): boolean {
   const id = face.nextId;
-  face.nextId = takeFromBag(face, chapter, rng);
-  const shard: ActiveShard = { id, rot: 0, x: spawnX(id, 0), y: -1 };
+  face.nextId = takeFromBag(face, rng);
+  const { x, y } = spawnPos(id, 0);
+  const shard: ActiveShard = { id, rot: 0, x, y };
   if (!fits(face.grid, shard)) {
     face.topped = true;
     face.active = null;
@@ -157,21 +163,21 @@ function admitQueued(sim: FacetfallSim, face: FaceState): boolean {
 
 function spawnOrTopOut(sim: FacetfallSim, face: FaceState, rng: SeededRng): boolean {
   if (face.queued) return admitQueued(sim, face);
-  if (spawnShard(face, sim.chapter, rng)) return true;
+  if (spawnShard(face, rng)) return true;
   emit(sim, { type: "topout", face: face.id });
   sim.over = true;
   return false;
 }
 
-function makeFace(id: FaceId, unlocked: boolean, chapter: number, rng: SeededRng): FaceState {
+function makeFace(id: FaceId, unlocked: boolean, rng: SeededRng): FaceState {
   const face: FaceState = {
     id,
     unlocked,
     grid: emptyGrid(),
     active: null,
     queued: null,
-    nextId: "spark",
-    bag: bagFor(id, chapter, rng.fork(id)),
+    nextId: "i",
+    bag: drawBag(rng.fork(id)),
     fallAcc: 0,
     lockAcc: 0,
     slowUntil: 0,
@@ -180,8 +186,8 @@ function makeFace(id: FaceId, unlocked: boolean, chapter: number, rng: SeededRng
     topped: false,
     lastClearAt: -999,
   };
-  face.nextId = takeFromBag(face, chapter, rng.fork(`${id}-next`));
-  if (unlocked) spawnShard(face, chapter, rng.fork(`${id}-spawn`));
+  face.nextId = takeFromBag(face, rng.fork(`${id}-next`));
+  if (unlocked) spawnShard(face, rng.fork(`${id}-spawn`));
   return face;
 }
 
@@ -191,7 +197,7 @@ export function createSim(seed = 1977, chapter = 1): FacetfallSim {
   const unlockedCount = CHAPTERS[Math.max(0, chapter - 1)]!.faces;
   for (let i = 0; i < FACE_IDS.length; i++) {
     const id = FACE_IDS[i]!;
-    faces[id] = makeFace(id, i < unlockedCount, chapter, rng);
+    faces[id] = makeFace(id, i < unlockedCount, rng);
   }
   return {
     seed,
@@ -245,32 +251,31 @@ function tryMove(face: FaceState, dx: number, dy: number): boolean {
 
 function tryRotate(face: FaceState, dir: number): boolean {
   if (!face.active) return false;
-  const def = SHARD_BY_ID[face.active.id]!;
-  const rot = face.active.rot + dir;
-  const kicks = [0, -1, 1, -2, 2];
-  for (const kick of kicks) {
-    const next = { ...face.active, rot, x: face.active.x + kick };
+  const fromRot = normalizeRot(face.active.rot);
+  const toRot = normalizeRot(fromRot + (dir >= 0 ? 1 : -1));
+  const kicks = srsKicks(face.active.id, fromRot, toRot);
+  for (const [dx, dy] of kicks) {
+    const next = { ...face.active, rot: toRot, x: face.active.x + dx, y: face.active.y + dy };
     if (fits(face.grid, next)) {
       face.active = next;
       face.lockAcc = 0;
       return true;
     }
   }
-  void def;
   return false;
 }
 
 function giftHelpful(sim: FacetfallSim, face: FaceState): void {
   if (!face.active) return;
-  const holes: number[] = [];
+  const filledCounts: number[] = [];
   for (let x = 0; x < RULES.cols; x++) {
     let filled = 0;
     for (let y = 0; y < RULES.rows; y++) if (face.grid[y]![x]) filled++;
-    holes.push(filled);
+    filledCounts.push(filled);
   }
   let best = 0;
-  for (let x = 1; x < RULES.cols; x++) if (holes[x]! < holes[best]!) best = x;
-  const candidate: ActiveShard = { id: "spark", rot: 1, x: Math.max(0, Math.min(RULES.cols - 1, best)), y: -1 };
+  for (let x = 1; x < RULES.cols; x++) if (filledCounts[x]! < filledCounts[best]!) best = x;
+  const candidate: ActiveShard = { id: "i", rot: 1, x: Math.max(0, Math.min(RULES.cols - 3, best - 2)), y: 0 };
   if (fits(face.grid, candidate)) {
     face.active = candidate;
     sim.stats.affinityGifts++;
@@ -329,7 +334,7 @@ function lockActive(sim: FacetfallSim, face: FaceState): void {
   const def = SHARD_BY_ID[face.active.id]!;
   const resonant = def.affinity === face.id;
   const cells = occupies(face.active).filter(([, y]) => y >= 0);
-  lockShard(face.grid, face.active, def.affinity);
+  lockShard(face.grid, face.active, face.id);
   face.active = null;
   emit(sim, { type: "lock", face: face.id, cells });
   const rows = fullRows(face.grid);
@@ -342,7 +347,7 @@ function lockActive(sim: FacetfallSim, face: FaceState): void {
     face.clears += n;
     sim.stats.lines += n;
     sim.stats.score += n * 100 * n * (resonant ? 2 : 1);
-    emit(sim, { type: "clear", face: face.id, amount: n, cells: cleared });
+    emit(sim, { type: "clear", face: face.id, amount: n, cells: cleared, rows: [...rows] });
     if (resonant) emit(sim, { type: "resonate", face: face.id });
     applyAffinity(sim, face.id, n);
     noteClear(sim, face.id);
@@ -475,6 +480,18 @@ function flushAgainst(face: FaceState, edge: EdgeId): boolean {
   return cells.some(([, y]) => y >= RULES.rows - 1);
 }
 
+function buildIncoming(source: FaceId, edge: EdgeId, active: ActiveShard): ActiveShard {
+  const rot = normalizeRot(active.rot);
+  const mapped = occupies({ ...active, rot }).map(([x, y]) => mapAcross(source, edge, x, y));
+  const local = occupies({ id: active.id, rot, x: 0, y: 0 });
+  return {
+    id: active.id,
+    rot,
+    x: Math.min(...mapped.map((c) => c.x)) - Math.min(...local.map((c) => c[0])),
+    y: Math.min(...mapped.map((c) => c.y)) - Math.min(...local.map((c) => c[1])),
+  };
+}
+
 export function edgeReady(sim: FacetfallSim, edge: EdgeId): boolean {
   if (sim.chapter < 3) return false;
   const face = sim.faces[sim.focus];
@@ -482,14 +499,7 @@ export function edgeReady(sim: FacetfallSim, edge: EdgeId): boolean {
   const link = linkOf(sim.focus, edge);
   const dest = sim.faces[link.face];
   if (!dest.unlocked || dest.topped || dest.queued) return false;
-  const mapped = occupies(face.active).map(([x, y]) => mapAcross(sim.focus, edge, x, y));
-  const local = occupies({ ...face.active, x: 0, y: 0 });
-  const incoming: ActiveShard = {
-    id: face.active.id,
-    rot: face.active.rot,
-    x: Math.min(...mapped.map((c) => c.x)) - Math.min(...local.map((c) => c[0])),
-    y: Math.min(...mapped.map((c) => c.y)) - Math.min(...local.map((c) => c[1])),
-  };
+  const incoming = buildIncoming(sim.focus, edge, face.active);
   return fits(dest.grid, incoming);
 }
 
@@ -500,14 +510,7 @@ export function edgeCross(sim: FacetfallSim, edge: EdgeId): boolean {
   const link = linkOf(sim.focus, edge);
   const dest = sim.faces[link.face];
   if (!dest.unlocked || dest.topped) return false;
-  const mapped = occupies(face.active).map(([x, y]) => mapAcross(sim.focus, edge, x, y));
-  const local = occupies({ ...face.active, x: 0, y: 0 });
-  const incoming: ActiveShard = {
-    id: face.active.id,
-    rot: face.active.rot,
-    x: Math.min(...mapped.map((c) => c.x)) - Math.min(...local.map((c) => c[0])),
-    y: Math.min(...mapped.map((c) => c.y)) - Math.min(...local.map((c) => c[1])),
-  };
+  const incoming = buildIncoming(sim.focus, edge, face.active);
   if (dest.queued) return false;
   if (!fits(dest.grid, incoming)) return false;
   if (dest.active) {

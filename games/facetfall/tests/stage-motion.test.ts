@@ -9,7 +9,7 @@ import {
 
 describe("unused emissive cores", () => {
   it("hides leftover active cores from the live falling-cell count", () => {
-    const liveActiveCount = 3;
+    const liveActiveCount = 4;
     const start = unusedActiveCoreStart(liveActiveCount);
     expect(start).toBe(LOCKED_CORE_SLOTS + liveActiveCount);
     expect(start).toBeLessThan(CORE_INSTANCE_COUNT);
@@ -26,23 +26,23 @@ describe("unused emissive cores", () => {
 });
 
 describe("shard tween respawn", () => {
-  it("interpolates a downward fall of the same shard", () => {
-    let vis = advanceShardTween(undefined, 3, 2, 0.016, "spark", false);
-    vis = advanceShardTween(vis, 3, 3, 0.016, "spark", false);
+  it("interpolates a downward fall of the same piece", () => {
+    let vis = advanceShardTween(undefined, 3, 2, 0.016, "t", false);
+    vis = advanceShardTween(vis, 3, 3, 0.016, "t", false);
     expect(vis.toY).toBe(3);
     expect(vis.y).toBeGreaterThan(2);
     expect(vis.y).toBeLessThan(3);
     expect(vis.t).toBeLessThan(1);
   });
 
-  it("resets when a same-definition shard respawns at the top of the well", () => {
-    let vis = advanceShardTween(undefined, 3, 12, 0.016, "spark", false);
-    vis = advanceShardTween(vis, 3, 13, 0.08, "spark", false);
-    vis = advanceShardTween(vis, 3, -1, 0.016, "spark", false);
+  it("resets when a same-definition piece respawns at the top of the well", () => {
+    let vis = advanceShardTween(undefined, 3, 10, 0.016, "t", false);
+    vis = advanceShardTween(vis, 3, 11, 0.08, "t", false);
+    vis = advanceShardTween(vis, 3, 0, 0.016, "t", false);
     expect(vis.x).toBe(3);
-    expect(vis.y).toBe(-1);
-    expect(vis.fromY).toBe(-1);
-    expect(vis.toY).toBe(-1);
+    expect(vis.y).toBe(0);
+    expect(vis.fromY).toBe(0);
+    expect(vis.toY).toBe(0);
     expect(vis.t).toBe(1);
   });
 });

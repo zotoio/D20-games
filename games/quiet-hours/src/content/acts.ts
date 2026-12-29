@@ -3,26 +3,7 @@ import type { EmotionalState } from "./palette.ts";
 
 export type ActId = "act1" | "act2" | "act3" | "act4" | "act5";
 
-export type MechanicId =
-  | "booked_floor"
-  | "split_shift"
-  | "drifting_stop"
-  | "choir_of_machines"
-  | "misheard_street"
-  | "wrong_lyric_weather"
-  | "peeled_number"
-  | "one_digit"
-  | "missing_stair"
-  | "switchboard_city"
-  | "you_are_the_smell"
-  | "ink_ground"
-  | "symmetry_thief"
-  | "salt_and_silence"
-  | "echo_cartographer"
-  | "tide_ledger"
-  | "unreliable_lighthouse"
-  | "borrowed_hours"
-  | "local_gravity_garden";
+export type MechanicId = "unquiet_bed" | "crowded_table" | "dark_hall" | "storm_pane" | "open_door";
 
 export interface ActDef {
   readonly number: number;
@@ -36,43 +17,43 @@ export interface ActDef {
 export const ACTS = table<ActId, ActDef>({
   act1: {
     number: 1,
-    roman: "Act I",
-    title: "The Overbooked District",
-    district: "Harbour Road & The Printworks",
+    roman: "Night I",
+    title: "The Unquiet Bed",
+    district: "Bedroom · before midnight",
     defaultEmotion: "overbooked",
-    scenes: ["booked_floor", "split_shift", "drifting_stop", "choir_of_machines"],
+    scenes: ["unquiet_bed"],
   },
   act2: {
     number: 2,
-    roman: "Act II",
-    title: "The Misread Terrace",
-    district: "Salt Terrace & No. 14",
-    defaultEmotion: "unspoken_storm",
-    scenes: ["misheard_street", "wrong_lyric_weather", "peeled_number", "one_digit", "missing_stair"],
+    roman: "Night II",
+    title: "The Crowded Table",
+    district: "Kitchen · unfinished day",
+    defaultEmotion: "overbooked",
+    scenes: ["crowded_table"],
   },
   act3: {
     number: 3,
-    roman: "Act III",
-    title: "The Fogged Exchange",
-    district: "Coastal Switchboard & Municipal Archive",
+    roman: "Night III",
+    title: "The Dark Hall",
+    district: "Hall · other windows",
     defaultEmotion: "dissociated",
-    scenes: ["switchboard_city", "you_are_the_smell", "ink_ground", "symmetry_thief"],
+    scenes: ["dark_hall"],
   },
   act4: {
     number: 4,
-    roman: "Act IV",
-    title: "The Salt Flats & Harbour",
-    district: "Saltmere Head, Sea-Caves & Quay",
+    roman: "Night IV",
+    title: "The Storm Pane",
+    district: "Rain on the glass",
     defaultEmotion: "unspoken_storm",
-    scenes: ["salt_and_silence", "echo_cartographer", "tide_ledger", "unreliable_lighthouse"],
+    scenes: ["storm_pane"],
   },
   act5: {
     number: 5,
-    roman: "Act V",
-    title: "The Quiet Orbit",
-    district: "No. 14 Kitchen & Rooftop Garden",
+    roman: "Dawn",
+    title: "The Open Door",
+    district: "Step · morning",
     defaultEmotion: "grounded",
-    scenes: ["borrowed_hours", "local_gravity_garden"],
+    scenes: ["open_door"],
   },
 });
 

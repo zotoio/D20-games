@@ -312,7 +312,7 @@ export class QuietHoursUi {
   private renderTitle(): HTMLElement {
     const enterBtn = el("button", {
       className: "ink-action ink-action--primary",
-      text: "Step into Saltmere",
+      text: "Begin the night",
       type: "button",
     });
     enterBtn.addEventListener("click", () => {
@@ -347,11 +347,11 @@ export class QuietHoursUi {
 
     return el("section", { className: "floating-title", dataPage: "title" }, [
       el("div", { className: "title-stack" }, [
-        el("p", { className: "whisper-kicker", text: "SALTMERE" }),
+        el("p", { className: "whisper-kicker", text: "ONE NIGHT" }),
         el("h1", { className: "title-display", text: "Quiet Hours" }),
         el("p", {
           className: "title-poetic",
-          text: "A foggy coastal town, a soft lantern, and a slow walk home.",
+          text: "A small coastal home, a restless night, and a walk toward dawn.",
         }),
         el("div", { className: "floating-actions" }, actions),
       ]),
@@ -382,7 +382,7 @@ export class QuietHoursUi {
     );
   }
 
-  /** Borderless floating top-left act & scene whisper + diegetic 19-lantern coastal journey rope. */
+  /** Borderless floating top-left act and scene whisper plus a five-lantern night journey rope. */
   private renderTopWhisper(snapshot: SceneSnapshot): HTMLElement {
     const meta = MECHANICS[this.engine.state.currentSceneId];
     const act = ACTS[meta.actId];
@@ -398,8 +398,10 @@ export class QuietHoursUi {
       titleKids.push(el("span", { className: "scene-whisper-loc", text: `${meta.location} · ${pal.label}` }));
     }
 
+    const goal = SCENE_NARRATIVE[this.engine.state.currentSceneId].objective;
     return el("header", { className: "top-whisper", dataPage: this.engine.page }, [
       el("div", { className: "top-whisper-title" }, titleKids),
+      el("p", { className: "stage-goal-line", text: goal }),
       this.renderLanternRope(),
     ]);
   }
@@ -449,7 +451,7 @@ export class QuietHoursUi {
     return base;
   }
 
-  /** Delicate hanging rope of 19 lanterns grouped into Acts I–V showing overall journey progress. */
+  /** Delicate hanging rope of five lanterns, one per room, showing progress toward dawn. */
   private renderLanternRope(): HTMLElement {
     const s = this.engine.state;
     const groups: HTMLElement[] = [];
@@ -600,7 +602,7 @@ export class QuietHoursUi {
       return btn;
     });
 
-    const choiceLinks = meta.effects.map((eff) => {
+    const choiceLinks = meta.effects.length <= 1 ? [] : meta.effects.map((eff) => {
       const copy = narrative.choices[eff.id];
       const cVis = vis.choices[eff.id];
       const suggested = snapshot.suggestedChoiceId === eff.id;
@@ -657,7 +659,7 @@ export class QuietHoursUi {
 
   private renderEnding(): HTMLElement {
     const state = this.engine.state;
-    const endingId = state.activeEnding ?? "honest_morning";
+    const endingId = state.activeEnding ?? "dawn";
     const copy = ENDING_COPY[endingId];
     const density = this.engine.settings.textDensity;
     const expanded = this.showFullLetter || density !== "minimal";
@@ -756,7 +758,7 @@ export class QuietHoursUi {
   private renderMistOverlay(): HTMLElement {
     const closeBtn = el("button", {
       className: "ink-action ink-action--whisper",
-      text: "Return to Saltmere",
+      text: "Return to the night",
       type: "button",
     });
     closeBtn.addEventListener("click", () => this.engine.openModal("none"));

@@ -110,7 +110,7 @@ export function renderDialogueScriptMarkdown(): string {
       }
       lines.push("");
 
-      if (id === "borrowed_hours") {
+      if ((id as string) === "borrowed_hours") {
         lines.push("#### Borrowed Hours — Rewind-Reactive Kitchen Table Beats", "");
         for (const beat of BORROWED_BEATS) {
           lines.push(`**Beat ${beat.index + 1}:** *${beat.prompt}*`, "");

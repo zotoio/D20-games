@@ -33,28 +33,23 @@ export interface ActCopy {
 
 export const ACT_COPY: Readonly<Record<ActId, ActCopy>> = {
   act1: {
-    theme: "Shift slips, empty booths, and timetables nobody trusts",
-    introLine:
-      "Down on Harbour Road, concrete only stays underfoot while someone's initials are pencilled beside the hour.",
+    theme: "A restless bedroom and the first hint of outside",
+    introLine: "The night starts in a room that will not settle.",
   },
   act2: {
-    theme: "Half-remembered choruses, loose brass numerals, and a fourth step nobody names",
-    introLine:
-      "Salt Terrace remembers the old harbour ballad slightly off-key, and nobody on the lane wants to be the first to stop humming.",
+    theme: "An overfull table and a shelf for what can wait",
+    introLine: "The day is still sitting in the kitchen.",
   },
   act3: {
-    theme: "Braided switchboard cords, alley drafts, charcoal margins, and basin glass",
-    introLine:
-      "When a hallway gets too narrow to stand in, Mara knows four quieter ways around the front door.",
+    theme: "A dark hall and windows that can answer",
+    introLine: "Someone else is awake across the lane.",
   },
   act4: {
-    theme: "Rationed breath, drowned cairns, red-ink tides, and one lantern over thick water",
-    introLine:
-      "Every high tide leaves a wet invoice on the shingle. Out past the breakwater, silence weighs more than salt.",
+    theme: "Rain on one pane and a slow breath",
+    introLine: "The same worry keeps striking the glass.",
   },
   act5: {
-    theme: "A ticking kitchen table and a flat slate roof at dawn",
-    introLine:
-      "Two hours before first ferry, Mara has a pocket watch that charges interest and a clay roof lantern that keeps small stones aloft.",
+    theme: "An open door and morning on the step",
+    introLine: "Dawn is already in the doorway.",
   },
 };

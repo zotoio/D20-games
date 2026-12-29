@@ -20,9 +20,11 @@ export class LookControls {
     const o = { signal: this.abort.signal };
 
     canvas.addEventListener(
-      "mousedown",
+      "pointerdown",
       (e) => {
         if (!this.engaged) return;
+        // Never request pointer lock from touch or pen taps — it hijacks every HUD/modal tap on mobile!
+        if (e.pointerType !== "mouse") return;
         if (e.button === 0 && !this.locked) this.requestLock();
       },
       o,

@@ -20,7 +20,18 @@ export interface HighlandTouchCallbacks {
   readonly onSelectBrushSlot: (slot: 1 | 2 | 3) => void;
   readonly onTogglePause: () => void;
   readonly onToggleLineage: () => void;
+  readonly onSkipIntro: () => void;
 }
+
+export const TOUCH_LOOK_SENSITIVITY_MIN = 0.4;
+export const TOUCH_LOOK_SENSITIVITY_MAX = 2.4;
+export const TOUCH_LOOK_SENSITIVITY_DEFAULT = 1;
+const BASE_YAW_RAD_PER_PX = 0.0052;
+const BASE_PITCH_RAD_PER_PX = 0.0042;
+const MAX_LOOK_STEP_PX = 90;
+const STICK_RADIUS_PX = 52;
+const TAP_MAX_TRAVEL_PX = 14;
+const TAP_MAX_MS = 350;
 
 /** Maps a thumbstick pixel offset to Highland Fury axes (forward+, strafe right+). */
 export function mapHighlandStick(
@@ -32,9 +43,26 @@ export function mapHighlandStick(
   return { forward: v.y === 0 ? 0 : -v.y, strafe: v.x, mag: v.mag };
 }
 
-/** Classifies a touch X coordinate into left (movement) or right (look / direct brush) zone. */
+/** Maps a touch drag delta in pixels to clamped yaw/pitch radians (smooth, jump-free). */
+export function mapHighlandLook(
+  dx: number,
+  dy: number,
+  sensitivity = TOUCH_LOOK_SENSITIVITY_DEFAULT,
+): { yaw: number; pitch: number } {
+  const safeSens = Number.isFinite(sensitivity)
+    ? Math.max(TOUCH_LOOK_SENSITIVITY_MIN, Math.min(TOUCH_LOOK_SENSITIVITY_MAX, sensitivity))
+    : TOUCH_LOOK_SENSITIVITY_DEFAULT;
+  // Pass MAX_LOOK_STEP_PX (in pixels) as maxStep — never pitch sensitivity!
+  const px = mapTouchLook(dx, dy, safeSens, MAX_LOOK_STEP_PX);
+  return {
+    yaw: px.x * BASE_YAW_RAD_PER_PX,
+    pitch: px.y * BASE_PITCH_RAD_PER_PX,
+  };
+}
+
+/** Classifies a touch X coordinate into left half (floating thumbstick) or right half (look / tap-to-brush). */
 export function classifyHighlandTouchZone(clientX: number, viewportWidth: number): "left" | "right" {
-  return splitTouchZone(clientX, viewportWidth, 0.44);
+  return splitTouchZone(clientX, viewportWidth, 0.5);
 }
 
 /** Re-exported touch detection helper honoring `@demos/core`. */
@@ -53,31 +81,44 @@ function makeEl<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+function safeCapture(el: Element, pointerId: number): void {
+  try {
+    el.setPointerCapture(pointerId);
+  } catch {
+    // Synthetic or already-released pointers can throw here; ignore safely.
+  }
+}
+
 /**
- * Mobile browser & touchscreen controls for Highland Fury:
- * - Left virtual thumbstick (`mapThumbstick`) for 360-degree herding/movement
- * - Right zone drag-to-look (`splitTouchZone` + `mapTouchLook`)
- * - Direct touch brushing/dragging directly onto cows on the 3D canvas!
- * - Ergonomic contextual tap buttons (Moo Shockwave / Dash / Brush / Feed / Rage / Cam / 1-2-3 / Pause / Lineage)
- * - Passive `touchstart` audio unlock
+ * Mobile FPS touchscreen controls for Highland Fury:
+ * - Left half: floating virtual thumbstick (appears wherever the left thumb lands, with deadzone)
+ * - Right half: smooth yaw + pitch drag-to-look bound directly on the 3D canvas (no blocking div!)
+ * - Multi-touch safe: separate pointerIds for simultaneous move + look
+ * - Quick tap on right half directly brushes the targeted cow
+ * - Thumb-reachable >=56px action buttons (primary BRUSH, FEED, DASH, MOO, contextual RAGE)
+ * - Compact 1/2/3 brush chips and small PAUSE / HERD / CAM / SKIP top pills
+ * - Safe pointer reset on hide, tab blur, visibilitychange, and orientation changes
  */
 export class HighlandTouchControls {
   readonly root: HTMLDivElement;
   private readonly cb: HighlandTouchCallbacks;
   private readonly canvas: HTMLCanvasElement;
   private readonly abort = new AbortController();
-  private readonly stickZone: HTMLDivElement;
   private readonly stickBase: HTMLDivElement;
   private readonly stickKnob: HTMLSpanElement;
-  private readonly lookZone: HTMLDivElement;
+  private readonly skipBtn: HTMLButtonElement;
   private readonly mooBtn: HTMLButtonElement;
+  private readonly rageBtn: HTMLButtonElement;
   private readonly brushBtns: HTMLButtonElement[] = [];
   private enabled: boolean;
+  private visible = false;
+  private sensitivity = TOUCH_LOOK_SENSITIVITY_DEFAULT;
   private stickId: number | null = null;
-  private stickOrigin = { x: 0, y: 0, r: 54 };
+  private stickOrigin = { x: 0, y: 0, r: STICK_RADIUS_PX };
   private lookId: number | null = null;
   private lookLast = { x: 0, y: 0 };
-  private lastBrushTouchMs = 0;
+  private lookTravel = 0;
+  private lookStartMs = 0;
 
   constructor(canvas: HTMLCanvasElement, cb: HighlandTouchCallbacks) {
     this.canvas = canvas;
@@ -85,21 +126,20 @@ export class HighlandTouchControls {
     this.enabled = probeTouchEnvironment();
 
     this.stickKnob = makeEl("span", "hf-touch-knob");
-    this.stickBase = makeEl("div", "hf-touch-stick-base");
+    this.stickBase = makeEl("div", "hf-touch-stick-base", undefined, "Floating movement thumbstick");
     this.stickBase.appendChild(this.stickKnob);
-    this.stickZone = makeEl("div", "hf-touch-stick-zone", undefined, "Movement thumbstick");
-    this.stickZone.appendChild(this.stickBase);
-
-    this.lookZone = makeEl("div", "hf-touch-look-zone", undefined, "Drag to look or swipe over a cow to brush");
 
     const topBar = makeEl("div", "hf-touch-top");
+    this.skipBtn = makeEl("button", "hf-touch-pill hf-touch-skip", "SKIP", "Skip intro to beach");
+    this.skipBtn.type = "button";
+    this.skipBtn.hidden = true;
     const pauseBtn = makeEl("button", "hf-touch-pill", "PAUSE", "Pause game");
     pauseBtn.type = "button";
     const lineageBtn = makeEl("button", "hf-touch-pill", "HERD", "Toggle lineage panel");
     lineageBtn.type = "button";
     const camBtn = makeEl("button", "hf-touch-pill", "CAM", "Recenter camera");
     camBtn.type = "button";
-    topBar.append(pauseBtn, lineageBtn, camBtn);
+    topBar.append(this.skipBtn, pauseBtn, lineageBtn, camBtn);
 
     const brushBar = makeEl("div", "hf-touch-brushes");
     for (const [slot, label] of [
@@ -109,133 +149,202 @@ export class HighlandTouchControls {
     ] as const) {
       const b = makeEl("button", "hf-touch-pill hf-touch-brush-slot", label, `Equip brush ${slot}`);
       b.type = "button";
-      b.addEventListener("pointerdown", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        this.cb.onAudioUnlock();
-        this.cb.onSelectBrushSlot(slot);
-      }, { signal: this.abort.signal });
+      b.addEventListener(
+        "pointerdown",
+        (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          this.cb.onAudioUnlock();
+          this.cb.onSelectBrushSlot(slot);
+        },
+        { signal: this.abort.signal },
+      );
       brushBar.appendChild(b);
       this.brushBtns.push(b);
     }
 
     const actions = makeEl("div", "hf-touch-actions");
+    this.rageBtn = makeEl("button", "hf-touch-btn hf-touch-rage", "RAGE", "Rage charge");
+    this.rageBtn.type = "button";
+    this.rageBtn.hidden = true;
     const feedBtn = makeEl("button", "hf-touch-btn hf-touch-feed", "FEED", "Feed or plant");
     feedBtn.type = "button";
     const dashBtn = makeEl("button", "hf-touch-btn hf-touch-dash", "DASH", "Dodge dash");
     dashBtn.type = "button";
-    const rageBtn = makeEl("button", "hf-touch-btn hf-touch-rage", "RAGE", "Rage charge");
-    rageBtn.type = "button";
     this.mooBtn = makeEl("button", "hf-touch-btn hf-touch-moo", "MOO", "Herd Moo Shockwave");
     this.mooBtn.type = "button";
     const brushBtn = makeEl("button", "hf-touch-btn hf-touch-brush", "BRUSH", "Brush Highland cow");
     brushBtn.type = "button";
-    actions.append(feedBtn, dashBtn, rageBtn, this.mooBtn, brushBtn);
+    actions.append(this.rageBtn, feedBtn, dashBtn, this.mooBtn, brushBtn);
 
     this.root = makeEl("div", "hf-touch-ui");
     this.root.hidden = true;
-    this.root.append(this.lookZone, this.stickZone, topBar, brushBar, actions);
+    this.root.append(this.stickBase, topBar, brushBar, actions);
 
     const sig = { signal: this.abort.signal };
-    const bindTap = (btn: HTMLButtonElement, fn: () => void) => {
-      btn.addEventListener("pointerdown", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        this.cb.onAudioUnlock();
-        fn();
-      }, sig);
+    const bindActionTap = (btn: HTMLButtonElement, fn: () => void) => {
+      btn.addEventListener(
+        "pointerdown",
+        (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          this.cb.onAudioUnlock();
+          fn();
+        },
+        sig,
+      );
+    };
+    // Modal-opening pills trigger on click so releasing a finger never clicks through onto the new modal.
+    const bindUiClick = (btn: HTMLButtonElement, fn: () => void) => {
+      btn.addEventListener(
+        "click",
+        (e) => {
+          e.stopPropagation();
+          this.cb.onAudioUnlock();
+          fn();
+        },
+        sig,
+      );
     };
 
-    bindTap(pauseBtn, () => this.cb.onTogglePause());
-    bindTap(lineageBtn, () => this.cb.onToggleLineage());
-    bindTap(camBtn, () => this.cb.onRecenterCamera());
-    bindTap(brushBtn, () => this.cb.onBrush());
-    bindTap(feedBtn, () => this.cb.onFeed());
-    bindTap(this.mooBtn, () => this.cb.onMooShockwave());
-    bindTap(dashBtn, () => this.cb.onDash());
-    bindTap(rageBtn, () => this.cb.onCharge());
+    bindUiClick(this.skipBtn, () => this.cb.onSkipIntro());
+    bindUiClick(pauseBtn, () => this.cb.onTogglePause());
+    bindUiClick(lineageBtn, () => this.cb.onToggleLineage());
+    bindActionTap(camBtn, () => this.cb.onRecenterCamera());
+    bindActionTap(brushBtn, () => this.cb.onBrush());
+    bindActionTap(feedBtn, () => this.cb.onFeed());
+    bindActionTap(this.mooBtn, () => this.cb.onMooShockwave());
+    bindActionTap(dashBtn, () => this.cb.onDash());
+    bindActionTap(this.rageBtn, () => this.cb.onCharge());
 
     // Passive audio unlock on first touch anywhere (iOS Safari / mobile Chrome requirement!)
-    window.addEventListener("touchstart", () => {
-      this.cb.onAudioUnlock();
-    }, { passive: true, signal: this.abort.signal });
+    window.addEventListener(
+      "touchstart",
+      () => {
+        this.cb.onAudioUnlock();
+      },
+      { passive: true, signal: this.abort.signal },
+    );
 
-    // Left virtual movement thumbstick
-    this.stickZone.addEventListener("pointerdown", (e) => {
-      if (this.stickId !== null) return;
-      e.preventDefault();
-      this.cb.onAudioUnlock();
-      const rect = this.stickBase.getBoundingClientRect();
-      this.stickId = e.pointerId;
-      this.stickOrigin = {
-        x: rect.left + rect.width * 0.5,
-        y: rect.top + rect.height * 0.5,
-        r: Math.max(40, rect.width * 0.5),
-      };
-      this.stickZone.setPointerCapture(e.pointerId);
-      this.updateStick(e.clientX, e.clientY);
-    }, sig);
-
-    this.stickZone.addEventListener("pointermove", (e) => {
-      if (e.pointerId !== this.stickId) return;
-      e.preventDefault();
-      this.updateStick(e.clientX, e.clientY);
-    }, sig);
-
-    const endStick = (e: PointerEvent) => {
-      if (e.pointerId !== this.stickId) return;
-      this.stickId = null;
-      this.stickKnob.style.transform = "translate3d(0,0,0)";
-      this.cb.onMove(0, 0);
+    // Block iOS Safari pinch-zoom gestures during active touch gameplay.
+    const blockPinch = (e: Event) => {
+      if (this.visible) e.preventDefault();
     };
-    this.stickZone.addEventListener("pointerup", endStick, sig);
-    this.stickZone.addEventListener("pointercancel", endStick, sig);
+    window.addEventListener("gesturestart", blockPinch, { passive: false, signal: this.abort.signal });
+    window.addEventListener("gesturechange", blockPinch, { passive: false, signal: this.abort.signal });
 
-    // Right look zone + direct touch brushing/dragging on Highland cows!
-    this.lookZone.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      this.cb.onAudioUnlock();
-      const rect = this.canvas.getBoundingClientRect();
-      const ndcX = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
-      const ndcY = -(((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1);
-      // Direct tap on a cow triggers an instant tactile brush stroke!
-      if (this.cb.onDirectBrushAtNdc(ndcX, ndcY)) {
-        this.lastBrushTouchMs = performance.now();
+    window.addEventListener("blur", () => this.cancelActivePointers(), sig);
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+        if (document.hidden) this.cancelActivePointers();
+      },
+      sig,
+    );
+
+    // Unified multi-touch FPS input directly on the 3D canvas:
+    // - Left half spawns a floating virtual thumbstick under the thumb
+    // - Right half smoothly rotates camera yaw + pitch (quick tap brushes the targeted cow)
+    this.canvas.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (!this.visible || !this.enabled || e.pointerType === "mouse") return;
+        this.cb.onAudioUnlock();
+        const zone = classifyHighlandTouchZone(e.clientX, window.innerWidth);
+        if (zone === "left") {
+          if (this.stickId !== null) return;
+          this.stickId = e.pointerId;
+          const margin = STICK_RADIUS_PX + 10;
+          const cx = Math.max(margin, Math.min(window.innerWidth - margin, e.clientX));
+          const cy = Math.max(margin, Math.min(window.innerHeight - margin, e.clientY));
+          this.stickOrigin = { x: cx, y: cy, r: STICK_RADIUS_PX };
+          this.stickBase.classList.add("floating");
+          this.stickBase.style.left = `${cx}px`;
+          this.stickBase.style.top = `${cy}px`;
+          this.stickKnob.style.transform = "translate3d(0,0,0)";
+          safeCapture(this.canvas, e.pointerId);
+          this.updateStick(e.clientX, e.clientY);
+          return;
+        }
+        if (this.lookId === null) {
+          this.lookId = e.pointerId;
+          this.lookLast = { x: e.clientX, y: e.clientY };
+          this.lookTravel = 0;
+          this.lookStartMs = performance.now();
+          safeCapture(this.canvas, e.pointerId);
+        }
+      },
+      sig,
+    );
+
+    this.canvas.addEventListener(
+      "pointermove",
+      (e) => {
+        if (e.pointerId === this.stickId) {
+          e.preventDefault();
+          this.updateStick(e.clientX, e.clientY);
+          return;
+        }
+        if (e.pointerId === this.lookId) {
+          e.preventDefault();
+          const dx = e.clientX - this.lookLast.x;
+          const dy = e.clientY - this.lookLast.y;
+          this.lookLast = { x: e.clientX, y: e.clientY };
+          this.lookTravel += Math.hypot(dx, dy);
+          const look = mapHighlandLook(dx, dy, this.sensitivity);
+          this.cb.onLookDelta(look.yaw, look.pitch);
+        }
+      },
+      sig,
+    );
+
+    const endPointer = (e: PointerEvent, allowTapBrush: boolean) => {
+      if (e.pointerId === this.stickId) {
+        this.resetStick();
+        return;
       }
-      if (this.lookId === null) {
-        this.lookId = e.pointerId;
-        this.lookLast = { x: e.clientX, y: e.clientY };
-        this.lookZone.setPointerCapture(e.pointerId);
-      }
-    }, sig);
-
-    this.lookZone.addEventListener("pointermove", (e) => {
-      if (e.pointerId !== this.lookId) return;
-      e.preventDefault();
-      const dx = e.clientX - this.lookLast.x;
-      const dy = e.clientY - this.lookLast.y;
-      this.lookLast = { x: e.clientX, y: e.clientY };
-      const look = mapTouchLook(dx, dy, 0.0042, 0.0036);
-      this.cb.onLookDelta(look.x, look.y);
-
-      // Rubbing/dragging a finger directly across a cow brushes her shaggy hair continuously!
-      const now = performance.now();
-      if (now - this.lastBrushTouchMs > 180) {
-        const rect = this.canvas.getBoundingClientRect();
-        const ndcX = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
-        const ndcY = -(((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1);
-        if (this.cb.onDirectBrushAtNdc(ndcX, ndcY)) {
-          this.lastBrushTouchMs = now;
+      if (e.pointerId === this.lookId) {
+        const wasQuickTap =
+          allowTapBrush && this.lookTravel < TAP_MAX_TRAVEL_PX && performance.now() - this.lookStartMs < TAP_MAX_MS;
+        this.lookId = null;
+        this.lookTravel = 0;
+        if (wasQuickTap && this.visible) {
+          const rect = this.canvas.getBoundingClientRect();
+          const ndcX = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+          const ndcY = -(((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1);
+          this.cb.onDirectBrushAtNdc(ndcX, ndcY);
         }
       }
-    }, sig);
-
-    const endLook = (e: PointerEvent) => {
-      if (e.pointerId !== this.lookId) return;
-      this.lookId = null;
     };
-    this.lookZone.addEventListener("pointerup", endLook, sig);
-    this.lookZone.addEventListener("pointercancel", endLook, sig);
+    this.canvas.addEventListener("pointerup", (e) => endPointer(e, true), sig);
+    this.canvas.addEventListener("pointercancel", (e) => endPointer(e, false), sig);
+    this.canvas.addEventListener("lostpointercapture", (e) => endPointer(e, false), sig);
+  }
+
+  get isEnabled(): boolean {
+    if (!this.enabled) this.enabled = probeTouchEnvironment();
+    return this.enabled;
+  }
+
+  setSensitivity(value: number): void {
+    this.sensitivity = Number.isFinite(value)
+      ? Math.max(TOUCH_LOOK_SENSITIVITY_MIN, Math.min(TOUCH_LOOK_SENSITIVITY_MAX, value))
+      : TOUCH_LOOK_SENSITIVITY_DEFAULT;
+  }
+
+  private resetStick(): void {
+    this.stickId = null;
+    this.stickBase.classList.remove("floating");
+    this.stickBase.style.left = "";
+    this.stickBase.style.top = "";
+    this.stickKnob.style.transform = "translate3d(0,0,0)";
+    this.cb.onMove(0, 0);
+  }
+
+  cancelActivePointers(): void {
+    this.resetStick();
+    this.lookId = null;
+    this.lookTravel = 0;
   }
 
   private updateStick(clientX: number, clientY: number): void {
@@ -249,9 +358,17 @@ export class HighlandTouchControls {
     this.cb.onMove(mapped.forward, mapped.strafe);
   }
 
-  sync(visible: boolean, mooReady: boolean, activeBrushIndex: number): void {
-    if (!this.enabled) this.enabled = probeTouchEnvironment();
-    this.root.hidden = !(this.enabled && visible);
+  sync(visible: boolean, mooReady: boolean, rageReady: boolean, activeBrushIndex: number, isIntro = false): void {
+    const nextEnabled = this.isEnabled;
+    const shouldShow = nextEnabled && visible;
+    if (this.visible && !shouldShow) {
+      this.cancelActivePointers();
+    }
+    this.visible = shouldShow;
+    this.root.hidden = !shouldShow;
+    this.skipBtn.hidden = !(shouldShow && isIntro);
+    this.rageBtn.hidden = !rageReady;
+    this.rageBtn.classList.toggle("ready", rageReady);
     this.mooBtn.classList.toggle("ready", mooReady);
     for (let i = 0; i < this.brushBtns.length; i++) {
       this.brushBtns[i]!.classList.toggle("active", i === activeBrushIndex);
@@ -259,6 +376,7 @@ export class HighlandTouchControls {
   }
 
   dispose(): void {
+    this.cancelActivePointers();
     this.abort.abort();
     this.root.remove();
   }

@@ -188,7 +188,7 @@ export class FacetfallApp {
   }
 
   wellRect(): { x: number; y: number; w: number; h: number } {
-    return this.stage.wellScreenRect(this.canvas);
+    return this.stage.wellScreenRect(this.canvas, this.sim.focus);
   }
 
   cubeRect(): { x: number; y: number; w: number; h: number } {
@@ -411,13 +411,14 @@ export class FacetfallApp {
     this.stage.render(this.renderer);
     if (!this.film) this.hud.sync(this.sim);
     this.showhow.tick(dt);
-    this.showhow.place(this.stage.wellScreenRect(this.canvas));
+    this.showhow.place(this.stage.wellScreenRect(this.canvas, this.sim.focus));
   }
 
   private loop = (now: number): void => {
     this.raf = requestAnimationFrame(this.loop);
     if (this.manual) return;
-    const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 1 / 60;
+    const rawDt = this.last ? (now - this.last) / 1000 : 1 / 60;
+    const dt = Math.min(0.1, rawDt);
     this.last = now;
     this.acc += dt;
     while (this.acc >= 1 / 60) {
@@ -426,7 +427,7 @@ export class FacetfallApp {
     }
     if (this.governor.targetFps >= 60) {
       this.paceAcc = 0;
-      this.draw(dt);
+      this.draw(Math.min(0.25, rawDt));
       return;
     }
     const needsProbe = this.governor.targetFps < 40 || this.governor.governor.currentStep > 0;
@@ -439,7 +440,7 @@ export class FacetfallApp {
     }
     if (now < this.probeUntil) {
       this.paceAcc = 0;
-      this.draw(dt);
+      this.draw(Math.min(0.25, rawDt));
       return;
     }
     this.probeUntil = 0;
@@ -447,7 +448,7 @@ export class FacetfallApp {
     this.paceAcc += dt;
     if (this.paceAcc + 0.001 < budget) return;
     const stamp = performance.now();
-    const presented = this.lastPresent > 0 ? Math.min(0.1, (stamp - this.lastPresent) / 1000) : budget;
+    const presented = this.lastPresent > 0 ? Math.min(0.25, (stamp - this.lastPresent) / 1000) : budget;
     this.paceAcc = Math.min(this.paceAcc - budget, budget);
     this.draw(presented);
   };
@@ -541,7 +542,7 @@ export class FacetfallApp {
   }
 
   private onWell(x: number, y: number): boolean {
-    const rect = this.stage.wellScreenRect(this.canvas);
+    const rect = this.stage.wellScreenRect(this.canvas, this.sim.focus);
     return x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h;
   }
 
@@ -587,7 +588,7 @@ export class FacetfallApp {
         return;
       }
       if (!this.swipe.onWell) return;
-      const rect = this.stage.wellScreenRect(this.canvas);
+      const rect = this.stage.wellScreenRect(this.canvas, this.sim.focus);
       const cell = Math.max(18, rect.w / RULES.cols);
       this.wellDrag.x += dx;
       this.wellDrag.y += dy;
@@ -654,7 +655,7 @@ export class FacetfallApp {
     const face = this.sim.faces[this.sim.focus];
     if (!face.active) return false;
     const cells = occupies(face.active);
-    const rect = this.stage.wellScreenRect(this.canvas);
+    const rect = this.stage.wellScreenRect(this.canvas, this.sim.focus);
     const outwardLeft = cells.some(([cx]) => cx <= 0) && dx < -28 && (x < rect.x + 12 || dx < -36);
     const outwardRight = cells.some(([cx]) => cx >= RULES.cols - 1) && dx > 28 && (x > rect.x + rect.w - 12 || dx > 36);
     if (outwardLeft && Math.abs(dx) >= Math.abs(dy) && edgeCross(this.sim, "left")) {

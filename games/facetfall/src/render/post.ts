@@ -91,11 +91,11 @@ export class FacetfallPost {
       this.ssao.uniforms.cameraNear.value = camera.near;
       this.ssao.uniforms.cameraFar.value = camera.far;
       this.ssao.uniforms.resolution.value.set(w, h);
-      this.ssao.uniforms.intensity.value = budget.id === "ultra" ? 0.42 : 0.28;
+      this.ssao.uniforms.intensity.value = budget.id === "ultra" ? 0.12 : 0.1;
       this.composer.addPass(this.ssao);
     }
     if (budget.bloomEnabled) {
-      this.bloom = new UnrealBloomPass(new THREE.Vector2(w, h), budget.id === "ultra" ? 0.22 : 0.08, 0.22, 0.78);
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(w, h), budget.id === "ultra" ? 0.32 : 0.14, 0.22, 0.78);
       this.composer.addPass(this.bloom);
     }
     if (budget.id === "ultra") {

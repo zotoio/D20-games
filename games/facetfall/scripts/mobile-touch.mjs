@@ -12,7 +12,12 @@ await server.listen();
 const baseUrl = server.resolvedUrls.local[0].replace(/\/$/, "");
 const browser = await chromium.launch({
   headless: true,
-  args: ["--enable-gpu", "--use-gl=angle", "--use-angle=vulkan", "--disable-focus-on-load"],
+  args: [
+    "--disable-focus-on-load",
+    ...(process.env.FACETFALL_SWIFTSHADER
+      ? ["--use-gl=angle", "--use-angle=swiftshader"]
+      : ["--enable-gpu", "--use-gl=angle", "--use-angle=vulkan"]),
+  ],
   ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}),
 });
 
@@ -63,20 +68,73 @@ async function assertLayout(page, label) {
     const overlap = await page.evaluate(() => {
       const cube = window.__GAME_TEST_HOOKS__.cubeRect();
       const hits = [];
-      for (const sel of [".net", ".gd-coach-card", ".next", ".goal", ".timers"]) {
+      const boxOf = (sel) => {
         const node = document.querySelector(sel);
-        if (!node) continue;
+        if (!node) return null;
         const box = node.getBoundingClientRect();
-        if (box.width < 1 || box.height < 1) continue;
-        const overlapX = Math.min(cube.x + cube.w, box.right) - Math.max(cube.x, box.left);
-        const overlapY = Math.min(cube.y + cube.h, box.bottom) - Math.max(cube.y, box.top);
-        if (overlapX > 2 && overlapY > 2) hits.push(sel);
+        if (box.width < 1 || box.height < 1) return null;
+        const style = getComputedStyle(node);
+        if (style.display === "none" || style.visibility === "hidden") return null;
+        return box;
+      };
+      const overlaps = (a, b) => {
+        const overlapX = Math.min(a.x + a.w, b.right) - Math.max(a.x, b.left);
+        const overlapY = Math.min(a.y + a.h, b.bottom) - Math.max(a.y, b.top);
+        return overlapX > 2 && overlapY > 2;
+      };
+      for (const sel of [".net", ".gd-coach-card", ".next", ".goal", ".timers"]) {
+        const box = boxOf(sel);
+        if (!box) continue;
+        if (overlaps(cube, box)) hits.push(`${sel} covers the cube`);
+      }
+      const pairs = [
+        [".gd-coach-card", ".net"],
+        [".next", ".banner"],
+        [".goal", ".net"],
+        [".timers", ".net"],
+      ];
+      for (const [a, b] of pairs) {
+        const left = boxOf(a);
+        const right = boxOf(b);
+        if (left && right && overlaps({ x: left.left, y: left.top, w: left.width, h: left.height }, right)) {
+          hits.push(`${a} overlaps ${b}`);
+        }
       }
       return { well: cube, hits };
     });
     if (overlap.hits.length) {
-      throw new Error(`${label}: ${overlap.hits.join(", ")} covers the play area ${JSON.stringify(overlap.well)}`);
+      throw new Error(`${label}: ${overlap.hits.join(", ")} ${JSON.stringify(overlap.well)}`);
     }
+  }
+}
+
+function assertGovernorPolicy(label, play) {
+  if (play.override !== "auto") return;
+  const presets = new Set(["low", "mobile", "medium", "high", "ultra"]);
+  if (!presets.has(play.quality) || play.quality !== play.startQuality) {
+    throw new Error(`${label}: governor preset ${play.quality} does not match boot policy ${play.startQuality}`);
+  }
+  if (play.quality === "mobile") {
+    if (play.fpsPolicy !== "pace" || (play.targetFps !== 30 && play.targetFps !== 40)) {
+      throw new Error(`${label}: mobile policy expected pace at 30 or 40 fps, got ${play.fpsPolicy} ${play.targetFps}`);
+    }
+    return;
+  }
+  if (play.fpsPolicy !== "quality") {
+    throw new Error(`${label}: ${play.quality} policy expected quality pacing, got ${play.fpsPolicy}`);
+  }
+}
+
+async function waitForFrontWell(page, label) {
+  try {
+    await page.waitForFunction(() => {
+      const well = window.__GAME_TEST_HOOKS__.wellRect();
+      const cube = window.__GAME_TEST_HOOKS__.cubeRect();
+      return well.w > 120 && well.h > 120 && well.w > cube.w * 0.45;
+    }, null, { timeout: 4000 });
+  } catch {
+    const well = await page.evaluate(() => window.__GAME_TEST_HOOKS__.wellRect());
+    throw new Error(`${label}: focus well stayed edge-on ${JSON.stringify(well)}`);
   }
 }
 
@@ -91,11 +149,10 @@ async function runProfile(profile) {
   await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__));
   await page.getByRole("button", { name: "Play" }).tap();
   await page.waitForFunction(() => window.__GAME_TEST_HOOKS__.getDiagnostics().screen === "play");
+  await waitForFrontWell(page, `${profile.name} start`);
 
   const play = await page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics());
-  if (play.override === "auto" && play.quality !== "mobile") {
-    throw new Error(`${profile.name}: expected mobile quality, got ${play.quality}`);
-  }
+  assertGovernorPolicy(profile.name, play);
 
   const well = await page.evaluate(() => window.__GAME_TEST_HOOKS__.wellRect());
   const cx = well.x + well.w * 0.5;
@@ -115,6 +172,7 @@ async function runProfile(profile) {
     window.__GAME_TEST_HOOKS__.app.sim.paused = false;
     window.__GAME_TEST_HOOKS__.app.rotatedCube = false;
   });
+  await waitForFrontWell(page, `${profile.name} rotate`);
   const wellRotate = await page.evaluate(() => window.__GAME_TEST_HOOKS__.wellRect());
   const outsideY = wellRotate.y + wellRotate.h * 0.5;
   const outsideX = Math.max(8, wellRotate.x - 18);
@@ -132,6 +190,7 @@ async function runProfile(profile) {
     window.__GAME_TEST_HOOKS__.seatFlush("right");
     window.__GAME_TEST_HOOKS__.app.crossed = false;
   });
+  await waitForFrontWell(page, `${profile.name} edge`);
   const well2 = await page.evaluate(() => window.__GAME_TEST_HOOKS__.wellRect());
   await touchSwipe(page, well2.x + well2.w - 18, well2.y + well2.h * 0.35, well2.x + well2.w + 56, well2.y + well2.h * 0.35);
   try {
@@ -173,7 +232,10 @@ async function runNarrowLayouts() {
     await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__));
     await page.getByRole("button", { name: "Play" }).tap();
     await page.waitForFunction(() => window.__GAME_TEST_HOOKS__.getDiagnostics().screen === "play");
-    await assertLayout(page, viewport.name);
+    await assertLayout(page, `${viewport.name} chapter 1`);
+    await page.evaluate(() => window.__GAME_TEST_HOOKS__.forceChapter(2));
+    await page.waitForTimeout(250);
+    await assertLayout(page, `${viewport.name} chapter 2`);
     const cubeShare = await page.evaluate(() => {
       const well = window.__GAME_TEST_HOOKS__.wellRect();
       return well.h / window.innerHeight;

@@ -35,9 +35,17 @@ export class FacetfallScore {
   private readonly pad: Tone.PolySynth;
   private readonly lead: Tone.Synth;
   private readonly noise: Tone.NoiseSynth;
+  private readonly thud: Tone.MembraneSynth;
+  private readonly glass: Tone.MetalSynth;
+  private readonly whoosh: Tone.NoiseSynth;
+  private readonly shatter: Tone.NoiseSynth;
   private loop: Tone.Loop | null = null;
   private step = 0;
   private lastVoiceAt = 0;
+  private lastBpm = 96;
+  private lastTension = 0;
+  private unlocking: Promise<void> | null = null;
+  private tensionOsc: Tone.PolySynth;
   private telemetry: ScoreTelemetry = { activeFaces: 1, pressure: 0, focus: "dawn", intensity: 0.2 };
 
   constructor() {
@@ -61,6 +69,30 @@ export class FacetfallScore {
       envelope: { attack: 0.001, decay: 0.08, sustain: 0, release: 0.04 },
     }).connect(this.sfx);
     this.noise.volume.value = -18;
+    this.thud = new Tone.MembraneSynth({
+      pitchDecay: 0.04,
+      octaves: 3.2,
+      envelope: { attack: 0.001, decay: 0.22, sustain: 0, release: 0.12 },
+    }).connect(this.sfx);
+    this.thud.volume.value = -10;
+    this.glass = new Tone.MetalSynth({
+      envelope: { attack: 0.001, decay: 0.16, release: 0.08 },
+      harmonicity: 5.1,
+      modulationIndex: 16,
+      resonance: 2800,
+      octaves: 0.8,
+    }).connect(this.sfx);
+    this.glass.volume.value = -18;
+    this.whoosh = new Tone.NoiseSynth({
+      noise: { type: "brown" },
+      envelope: { attack: 0.01, decay: 0.18, sustain: 0, release: 0.08 },
+    }).connect(this.sfx);
+    this.whoosh.volume.value = -16;
+    this.shatter = new Tone.NoiseSynth({
+      noise: { type: "white" },
+      envelope: { attack: 0.001, decay: 0.28, sustain: 0, release: 0.16 },
+    }).connect(this.sfx);
+    this.shatter.volume.value = -14;
     const types: OscillatorType[] = ["triangle", "sine", "sawtooth", "sine", "square", "triangle"];
     FACE_ORDER.forEach((id, i) => {
       const pan = new Tone.Panner([-0.7, 0.55, -0.4, 0.4, -0.2, 0.25][i]!).connect(this.music);
@@ -72,23 +104,37 @@ export class FacetfallScore {
       this.voices.push({ synth, pan });
       void id;
     });
-    const tensionOsc = new Tone.PolySynth(Tone.Synth, {
+    this.tensionOsc = new Tone.PolySynth(Tone.Synth, {
       oscillator: { type: "sawtooth" },
       envelope: { attack: 0.3, decay: 0.2, sustain: 0.5, release: 0.6 },
     }).connect(this.tension);
-    tensionOsc.volume.value = -16;
-    tensionOsc.triggerAttack(["A3", "Eb4", "G4"]);
+    this.tensionOsc.volume.value = -16;
   }
 
   async unlock(): Promise<void> {
     if (this.started) return;
+    if (this.unlocking) return this.unlocking;
+    this.unlocking = this.begin();
+    try {
+      await this.unlocking;
+    } finally {
+      this.unlocking = null;
+    }
+  }
+
+  private async begin(): Promise<void> {
     await Tone.start();
-    this.started = true;
+    if (this.started) return;
     const transport = Tone.getTransport();
     transport.bpm.value = 96;
+    this.lastBpm = 96;
     this.loop = new Tone.Loop((time) => this.tick(time), "8n").start(0);
     transport.start();
-    this.pad.triggerAttack(PROGRESSION[0]!, Tone.now() + 0.02);
+    const now = Tone.now() + 0.02;
+    this.pad.triggerAttack(PROGRESSION[0]!, now);
+    this.tensionOsc.triggerAttack(["A3", "Eb4", "G4"], now);
+    this.started = true;
+    this.applyTelemetry();
   }
 
   get unlocked(): boolean {
@@ -105,13 +151,28 @@ export class FacetfallScore {
 
   setMuted(muted: boolean): void {
     this.muted = muted;
+    if (!this.started) return;
     this.master.gain.rampTo(muted ? 0 : 0.78, 0.05);
   }
 
   setTelemetry(t: ScoreTelemetry): void {
     this.telemetry = t;
-    Tone.getTransport().bpm.rampTo(90 + t.activeFaces * 3 + t.pressure * 16, 0.4);
-    this.tension.gain.rampTo(t.pressure > 0.55 ? 0.18 + t.pressure * 0.35 : 0.02, 0.3);
+    if (!this.started) return;
+    this.applyTelemetry();
+  }
+
+  private applyTelemetry(): void {
+    const t = this.telemetry;
+    const bpm = 90 + t.activeFaces * 3 + t.pressure * 16;
+    const tension = t.pressure > 0.55 ? 0.18 + t.pressure * 0.35 : 0.02;
+    if (Math.abs(bpm - this.lastBpm) > 0.35) {
+      this.lastBpm = bpm;
+      Tone.getTransport().bpm.rampTo(bpm, 0.4);
+    }
+    if (Math.abs(tension - this.lastTension) > 0.01) {
+      this.lastTension = tension;
+      this.tension.gain.rampTo(tension, 0.3);
+    }
   }
 
   play(kind: "shift" | "rotate" | "lock" | "clear" | "warn" | "affinity" | "ring" | "cube" | "edge", face: FaceId): void {
@@ -124,11 +185,15 @@ export class FacetfallScore {
       this.noise.triggerAttackRelease("32n", when, 0.08);
     } else if (kind === "rotate") {
       voice.synth.triggerAttackRelease([hz * 2, hz * 2.5], "16n", when, 0.2);
+      this.glass.triggerAttackRelease("32n", when, 0.22);
     } else if (kind === "lock") {
       this.lead.triggerAttackRelease(hz, "16n", when, 0.28);
-      this.noise.triggerAttackRelease("16n", when, 0.12);
+      this.thud.triggerAttackRelease(hz * 0.5, "16n", when, 0.7);
+      this.noise.triggerAttackRelease("16n", when, 0.16);
     } else if (kind === "clear") {
       voice.synth.triggerAttackRelease([hz, hz * 1.5, hz * 2, hz * 2.5], "8n", when, 0.32);
+      this.shatter.triggerAttackRelease("8n", when, 0.45);
+      this.glass.triggerAttackRelease("16n", when + 0.03, 0.18);
     } else if (kind === "warn") {
       voice.synth.triggerAttackRelease(hz * 0.75, "8n", when, 0.22);
     } else if (kind === "affinity") {
@@ -139,6 +204,8 @@ export class FacetfallScore {
       this.pad.triggerAttackRelease(["A3", "E4", "A4", "C#5", "E5"], "1n", when, 0.45);
     } else {
       voice.synth.triggerAttackRelease(hz * 1.33, "16n", when, 0.22);
+      this.whoosh.triggerAttackRelease("8n", when, 0.4);
+      this.glass.triggerAttackRelease("32n", when + 0.04, 0.16);
     }
   }
 
@@ -150,10 +217,15 @@ export class FacetfallScore {
     this.pad.dispose();
     this.lead.dispose();
     this.noise.dispose();
+    this.thud.dispose();
+    this.glass.dispose();
+    this.whoosh.dispose();
+    this.shatter.dispose();
     for (const v of this.voices) {
       v.synth.dispose();
       v.pan.dispose();
     }
+    this.tensionOsc.dispose();
     this.tension.dispose();
     this.music.dispose();
     this.sfx.dispose();

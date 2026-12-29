@@ -10,13 +10,13 @@ Play: [facetfall.d20.zoto.io/play/](https://facetfall.d20.zoto.io/play/)
 
 ## Gameplay video
 
-Live 1920×1080 60 fps capture on RTX 4090, with the adaptive soundtrack and SFX. The cube wakes across chapters, a shard is pushed across an edge, affinity light fires, then a ring clear and the cube clear.
+Live 1920×1080 60 fps capture on RTX 4090, about 36 seconds, with the adaptive soundtrack and physical land, rotate, push, and clear sounds. The cube wakes across chapters, a shard is pushed across an edge, affinity light fires, then a ring clear and the cube clear.
 
 <video src="media/facetfall-gameplay.mp4" poster="media/facetfall-gameplay-poster.png" controls playsinline width="100%"></video>
 
 [Watch gameplay MP4](media/facetfall-gameplay.mp4)
 
-Portrait phone cut, 1080×1920, recorded in Pixel emulation:
+Portrait phone cut, 1080×1920 and about 36 seconds, recorded in Pixel emulation:
 
 <video src="media/facetfall-gameplay-portrait.mp4" poster="media/facetfall-gameplay-portrait-poster.png" controls playsinline width="360"></video>
 

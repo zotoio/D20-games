@@ -8,18 +8,32 @@ export interface ScoreTelemetry {
   intensity: number;
 }
 
-const FACE_ORDER: FaceId[] = ["dawn", "tide", "grove", "ember", "dusk", "void"];
+const FACE_ORDER: FaceId[] = ["dawn", "tide", "ember", "grove", "dusk", "void"];
+const PROGRESSION: string[][] = [
+  ["A2", "E3", "A3", "C4"],
+  ["F2", "C3", "F3", "A3"],
+  ["C2", "G2", "C3", "E3"],
+  ["G2", "D3", "G3", "B3"],
+];
 
-/** Adaptive cube score: one voice per face, layers open as more faces wake up. */
+interface FaceVoice {
+  synth: Tone.PolySynth;
+  pan: Tone.Panner;
+}
+
+/** Adaptive stereo cube score: one instrument per face, harmony that moves, tension stems, tactile SFX. */
 export class FacetfallScore {
   private started = false;
   private muted = false;
-  private readonly master = new Tone.Gain(0.72).toDestination();
-  private readonly music = new Tone.Gain(0.55).connect(this.master);
-  private readonly sfx = new Tone.Gain(0.9).connect(this.master);
-  private readonly voices: Tone.PolySynth[] = [];
+  private readonly master = new Tone.Gain(0.78).toDestination();
+  private readonly music = new Tone.Gain(0.58).connect(this.master);
+  private readonly sfx = new Tone.Gain(0.92).connect(this.master);
+  private readonly tension = new Tone.Gain(0).connect(this.music);
+  private readonly voices: FaceVoice[] = [];
   private readonly bass: Tone.MonoSynth;
   private readonly pad: Tone.PolySynth;
+  private readonly lead: Tone.Synth;
+  private readonly noise: Tone.NoiseSynth;
   private loop: Tone.Loop | null = null;
   private step = 0;
   private lastVoiceAt = 0;
@@ -27,23 +41,42 @@ export class FacetfallScore {
 
   constructor() {
     this.bass = new Tone.MonoSynth({
-      oscillator: { type: "sawtooth" },
-      envelope: { attack: 0.02, decay: 0.2, sustain: 0.4, release: 0.3 },
-      filterEnvelope: { attack: 0.01, decay: 0.2, sustain: 0.3, release: 0.4, baseFrequency: 80, octaves: 2.2 },
-    }).connect(this.music);
-    this.pad = new Tone.PolySynth(Tone.Synth, {
       oscillator: { type: "triangle" },
-      envelope: { attack: 0.4, decay: 0.3, sustain: 0.6, release: 1.2 },
+      envelope: { attack: 0.02, decay: 0.18, sustain: 0.45, release: 0.28 },
+      filterEnvelope: { attack: 0.01, decay: 0.16, sustain: 0.4, release: 0.3, baseFrequency: 180, octaves: 2.4 },
     }).connect(this.music);
-    for (const id of FACE_ORDER) {
-      const voice = new Tone.PolySynth(Tone.Synth, {
-        oscillator: { type: "sine" },
-        envelope: { attack: 0.01, decay: 0.18, sustain: 0.05, release: 0.2 },
-      }).connect(this.sfx);
-      voice.set({ volume: -8 });
-      this.voices.push(voice);
+    this.bass.volume.value = -8;
+    this.pad = new Tone.PolySynth(Tone.Synth, {
+      oscillator: { type: "sine" },
+      envelope: { attack: 0.5, decay: 0.3, sustain: 0.7, release: 1.4 },
+    }).connect(this.music);
+    this.pad.volume.value = -10;
+    this.lead = new Tone.Synth({
+      oscillator: { type: "triangle" },
+      envelope: { attack: 0.01, decay: 0.16, sustain: 0.08, release: 0.2 },
+    }).connect(this.sfx);
+    this.noise = new Tone.NoiseSynth({
+      noise: { type: "pink" },
+      envelope: { attack: 0.001, decay: 0.08, sustain: 0, release: 0.04 },
+    }).connect(this.sfx);
+    this.noise.volume.value = -18;
+    const types: OscillatorType[] = ["triangle", "sine", "sawtooth", "sine", "square", "triangle"];
+    FACE_ORDER.forEach((id, i) => {
+      const pan = new Tone.Panner([-0.7, 0.55, -0.4, 0.4, -0.2, 0.25][i]!).connect(this.music);
+      const synth = new Tone.PolySynth(Tone.Synth, {
+        oscillator: { type: types[i]! },
+        envelope: { attack: 0.02, decay: 0.18, sustain: 0.12, release: 0.28 },
+      }).connect(pan);
+      synth.volume.value = -12;
+      this.voices.push({ synth, pan });
       void id;
-    }
+    });
+    const tensionOsc = new Tone.PolySynth(Tone.Synth, {
+      oscillator: { type: "sawtooth" },
+      envelope: { attack: 0.3, decay: 0.2, sustain: 0.5, release: 0.6 },
+    }).connect(this.tension);
+    tensionOsc.volume.value = -16;
+    tensionOsc.triggerAttack(["A3", "Eb4", "G4"]);
   }
 
   async unlock(): Promise<void> {
@@ -51,20 +84,25 @@ export class FacetfallScore {
     await Tone.start();
     this.started = true;
     const transport = Tone.getTransport();
-    transport.bpm.value = 92;
+    transport.bpm.value = 96;
     this.loop = new Tone.Loop((time) => this.tick(time), "8n").start(0);
     transport.start();
-    this.pad.triggerAttack(["A2", "E3", "B3"], Tone.now() + 0.02);
+    this.pad.triggerAttack(PROGRESSION[0]!, Tone.now() + 0.02);
+  }
+
+  get unlocked(): boolean {
+    return this.started;
   }
 
   setMuted(muted: boolean): void {
     this.muted = muted;
-    this.master.gain.rampTo(muted ? 0 : 0.72, 0.05);
+    this.master.gain.rampTo(muted ? 0 : 0.78, 0.05);
   }
 
   setTelemetry(t: ScoreTelemetry): void {
     this.telemetry = t;
-    Tone.getTransport().bpm.rampTo(88 + t.activeFaces * 4 + t.pressure * 18, 0.4);
+    Tone.getTransport().bpm.rampTo(90 + t.activeFaces * 3 + t.pressure * 16, 0.4);
+    this.tension.gain.rampTo(t.pressure > 0.55 ? 0.18 + t.pressure * 0.35 : 0.02, 0.3);
   }
 
   play(kind: "shift" | "rotate" | "lock" | "clear" | "warn" | "affinity" | "ring" | "cube" | "edge", face: FaceId): void {
@@ -72,15 +110,27 @@ export class FacetfallScore {
     const voice = this.voices[FACE_ORDER.indexOf(face)] ?? this.voices[0]!;
     const hz = FACE_BY_ID[face].voiceHz;
     const when = this.nextTime();
-    if (kind === "shift") voice.triggerAttackRelease(hz, "32n", when);
-    else if (kind === "rotate") voice.triggerAttackRelease(hz * 1.25, "16n", when);
-    else if (kind === "lock") voice.triggerAttackRelease(hz * 0.5, "16n", when);
-    else if (kind === "clear") voice.triggerAttackRelease([hz, hz * 1.5, hz * 2], "8n", when);
-    else if (kind === "warn") voice.triggerAttackRelease(hz * 0.75, "8n", when);
-    else if (kind === "affinity") voice.triggerAttackRelease(hz * 1.125, "8n", when);
-    else if (kind === "ring") this.pad.triggerAttackRelease(["A3", "C#4", "E4", "G#4"], "2n", when);
-    else if (kind === "cube") this.pad.triggerAttackRelease(["A3", "E4", "A4", "C#5"], "1n", when);
-    else voice.triggerAttackRelease(hz * 1.33, "16n", when);
+    if (kind === "shift") {
+      voice.synth.triggerAttackRelease(hz * 2, "32n", when, 0.18);
+      this.noise.triggerAttackRelease("32n", when, 0.08);
+    } else if (kind === "rotate") {
+      voice.synth.triggerAttackRelease([hz * 2, hz * 2.5], "16n", when, 0.2);
+    } else if (kind === "lock") {
+      this.lead.triggerAttackRelease(hz, "16n", when, 0.28);
+      this.noise.triggerAttackRelease("16n", when, 0.12);
+    } else if (kind === "clear") {
+      voice.synth.triggerAttackRelease([hz, hz * 1.5, hz * 2, hz * 2.5], "8n", when, 0.32);
+    } else if (kind === "warn") {
+      voice.synth.triggerAttackRelease(hz * 0.75, "8n", when, 0.22);
+    } else if (kind === "affinity") {
+      voice.synth.triggerAttackRelease([hz * 1.25, hz * 1.5, hz * 2], "8n", when, 0.26);
+    } else if (kind === "ring") {
+      this.pad.triggerAttackRelease(["A3", "C#4", "E4", "G#4", "B4"], "2n", when, 0.4);
+    } else if (kind === "cube") {
+      this.pad.triggerAttackRelease(["A3", "E4", "A4", "C#5", "E5"], "1n", when, 0.45);
+    } else {
+      voice.synth.triggerAttackRelease(hz * 1.33, "16n", when, 0.22);
+    }
   }
 
   dispose(): void {
@@ -89,7 +139,13 @@ export class FacetfallScore {
     Tone.getTransport().cancel();
     this.bass.dispose();
     this.pad.dispose();
-    for (const v of this.voices) v.dispose();
+    this.lead.dispose();
+    this.noise.dispose();
+    for (const v of this.voices) {
+      v.synth.dispose();
+      v.pan.dispose();
+    }
+    this.tension.dispose();
     this.music.dispose();
     this.sfx.dispose();
     this.master.dispose();
@@ -104,54 +160,62 @@ export class FacetfallScore {
 
   private tick(time: number): void {
     const t = this.telemetry;
-    const roots = [55, 55, 65.4, 73.4];
-    const root = roots[this.step % roots.length]!;
-    this.bass.triggerAttackRelease(root, "8n", time, 0.5 + t.pressure * 0.3);
-    if (t.activeFaces >= 2 && this.step % 2 === 0) {
-      this.voices[1]!.triggerAttackRelease(FACE_BY_ID.tide.voiceHz, "16n", time + 0.01, 0.15);
+    const chord = PROGRESSION[Math.floor(this.step / 8) % PROGRESSION.length]!;
+    const root = chord[0]!;
+    this.bass.triggerAttackRelease(root, "8n", time, 0.42 + t.pressure * 0.2);
+    if (this.step % 8 === 0) {
+      this.pad.triggerAttackRelease(chord, "2n", time, 0.22);
     }
-    if (t.activeFaces >= 4 && this.step % 4 === 2) {
-      this.voices[3]!.triggerAttackRelease(FACE_BY_ID.ember.voiceHz * 2, "16n", time + 0.012, 0.12);
+    const faceCount = Math.max(1, t.activeFaces);
+    for (let i = 0; i < faceCount; i++) {
+      if ((this.step + i) % 2 !== 0) continue;
+      const id = FACE_ORDER[i]!;
+      const hz = FACE_BY_ID[id].voiceHz * (i % 2 === 0 ? 2 : 1.5);
+      this.voices[i]!.synth.triggerAttackRelease(hz, "16n", time + 0.01 * i, 0.1 + t.intensity * 0.08);
     }
-    if (t.pressure > 0.7) this.voices[0]!.triggerAttackRelease(FACE_BY_ID[t.focus].voiceHz * 0.5, "8n", time + 0.014, 0.2);
+    if (t.pressure > 0.7) {
+      this.voices[0]!.synth.triggerAttackRelease(FACE_BY_ID[t.focus].voiceHz * 3, "16n", time + 0.02, 0.12);
+    }
     this.step++;
   }
 }
 
-/** Offline adaptive mix for the intro film. No voice, no third-party samples. */
-export async function renderIntroMix(seconds = 18): Promise<Tone.ToneAudioBuffer> {
+/** Offline adaptive mix for the intro film. Stereo, no voice, no third-party samples. */
+export async function renderIntroMix(seconds = 36): Promise<Tone.ToneAudioBuffer> {
   return Tone.Offline(() => {
-    const master = new Tone.Gain(0.7).toDestination();
+    const master = new Tone.Gain(0.72).toDestination();
     const bass = new Tone.MonoSynth({
-      oscillator: { type: "sawtooth" },
-      envelope: { attack: 0.02, decay: 0.18, sustain: 0.35, release: 0.25 },
+      oscillator: { type: "triangle" },
+      envelope: { attack: 0.02, decay: 0.16, sustain: 0.4, release: 0.24 },
     }).connect(master);
     const pad = new Tone.PolySynth(Tone.Synth, {
-      oscillator: { type: "triangle" },
-      envelope: { attack: 0.3, decay: 0.2, sustain: 0.55, release: 0.8 },
+      oscillator: { type: "sine" },
+      envelope: { attack: 0.35, decay: 0.2, sustain: 0.6, release: 0.9 },
     }).connect(master);
-    const voices = FACE_ORDER.map((id) => {
-      const voice = new Tone.Synth({ oscillator: { type: "sine" }, envelope: { attack: 0.01, decay: 0.16, sustain: 0.04, release: 0.18 } }).connect(
-        master,
-      );
-      voice.volume.value = -10;
+    const voices = FACE_ORDER.map((id, i) => {
+      const pan = new Tone.Panner([-0.65, 0.5, -0.35, 0.35, -0.15, 0.2][i]!).connect(master);
+      const voice = new Tone.Synth({
+        oscillator: { type: i % 2 === 0 ? "triangle" : "sine" },
+        envelope: { attack: 0.01, decay: 0.16, sustain: 0.05, release: 0.18 },
+      }).connect(pan);
+      voice.volume.value = -9;
       void id;
       return voice;
     });
-    pad.triggerAttack(["A2", "E3", "B3"], 0.05);
-    const step = 60 / 92 / 2;
-    const roots = [55, 55, 65.4, 73.4];
+    pad.triggerAttack(PROGRESSION[0]!, 0.05);
+    const step = 60 / 96 / 2;
     for (let t = 0, i = 0; t < seconds - 0.2; t += step, i++) {
-      const faces = t < 4 ? 1 : t < 8 ? 2 : t < 13 ? 4 : 6;
-      const pressure = Math.min(1, t / seconds);
-      bass.triggerAttackRelease(roots[i % roots.length]!, "8n", t, 0.45 + pressure * 0.25);
-      voices[0]!.triggerAttackRelease(FACE_BY_ID.dawn.voiceHz, "16n", t + 0.01, 0.12);
-      if (faces >= 2) voices[1]!.triggerAttackRelease(FACE_BY_ID.tide.voiceHz, "16n", t + 0.03, 0.1);
-      if (faces >= 4) voices[3]!.triggerAttackRelease(FACE_BY_ID.ember.voiceHz * 2, "16n", t + 0.05, 0.09);
-      if (faces >= 6 && i % 4 === 0) voices[5]!.triggerAttackRelease(FACE_BY_ID.void.voiceHz, "8n", t + 0.07, 0.08);
+      const faces = t < 6 ? 1 : t < 12 ? 2 : t < 18 ? 3 : t < 24 ? 4 : t < 30 ? 5 : 6;
+      const chord = PROGRESSION[Math.floor(i / 8) % PROGRESSION.length]!;
+      bass.triggerAttackRelease(chord[0]!, "8n", t, 0.4);
+      if (i % 8 === 0) pad.triggerAttackRelease(chord, "2n", t, 0.2);
+      for (let f = 0; f < faces; f++) {
+        if ((i + f) % 2 !== 0) continue;
+        voices[f]!.triggerAttackRelease(FACE_BY_ID[FACE_ORDER[f]!].voiceHz * 2, "16n", t + 0.012 * f, 0.11);
+      }
     }
-    pad.triggerRelease(["A2", "E3", "B3"], seconds - 0.4);
-  }, seconds);
+    pad.triggerRelease(PROGRESSION[0]!, seconds - 0.4);
+  }, seconds, 2);
 }
 
 export function audioBufferToWav(buffer: AudioBuffer): ArrayBuffer {

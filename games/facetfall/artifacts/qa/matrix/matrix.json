@@ -21,7 +21,7 @@
       "won": false,
       "quality": "ultra",
       "override": "auto",
-      "calls": 34,
+      "calls": 1,
       "faces": 6,
       "helpOpen": false
     },
@@ -70,7 +70,7 @@
       "won": false,
       "quality": "low",
       "override": "auto",
-      "calls": 34,
+      "calls": 42,
       "faces": 6,
       "helpOpen": false
     },
@@ -79,7 +79,7 @@
       "preset": "low",
       "override": "auto",
       "stepIndex": 0,
-      "p90Ms": 16.700000000000728,
+      "p90Ms": 16.700000000000273,
       "pixelRatio": 1,
       "settled": true,
       "reasons": [
@@ -119,7 +119,7 @@
       "won": false,
       "quality": "low",
       "override": "auto",
-      "calls": 34,
+      "calls": 42,
       "faces": 6,
       "helpOpen": false
     },
@@ -128,7 +128,7 @@
       "preset": "low",
       "override": "auto",
       "stepIndex": 0,
-      "p90Ms": 16.700000000000728,
+      "p90Ms": 16.700000000000273,
       "pixelRatio": 1,
       "settled": true,
       "reasons": [
@@ -168,7 +168,7 @@
       "won": false,
       "quality": "mobile",
       "override": "auto",
-      "calls": 34,
+      "calls": 42,
       "faces": 6,
       "helpOpen": false
     },
@@ -217,7 +217,7 @@
       "won": false,
       "quality": "mobile",
       "override": "auto",
-      "calls": 34,
+      "calls": 42,
       "faces": 6,
       "helpOpen": false
     },

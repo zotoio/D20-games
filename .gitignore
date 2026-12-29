@@ -8,4 +8,6 @@ dist-runtime/
 **/artifacts/tmp/
 **/artifacts/film/
 **/artifacts/intro-frames/
+**/artifacts/play-frames/
 **/artifacts/intro.wav
+**/artifacts/play.wav

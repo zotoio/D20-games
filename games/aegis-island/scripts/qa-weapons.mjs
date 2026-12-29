@@ -4,12 +4,11 @@ import { chromium } from "playwright";
 import { ARGS, hooks, open, serve, waitScreen } from "./lib.mjs";
 
 /**
- * Headless Chrome GPU QA for ALL Isle of Aegis first-person viewmodels:
- * - Hip, ADS, and mid-reload close-ups for every weapon (rifle, scatter, rail, arc)
- * - Portrait mobile aspect check (390x844) for aspect-aware placement
- * - Animated sequence frames (optional clip encoded with ffmpeg) showing idle sway,
- *   firing (muzzle flash + shell ejection + recoil), ADS, reload, and weapon swap.
- * - FPS check on RTX 4090 Vulkan with console error gate.
+ * Headless Chrome GPU QA for ALL Isle of Aegis first-person viewmodels (v2):
+ * - 1920x1080 Full-HD hip, ADS, and mid-reload close-ups for every weapon
+ * - 390x844 mobile portrait framing check for rifle + scatter + rail + arc
+ * - Animated sequence frames (--clip)
+ * - Real per-preset rebuilt GPU perf (ultra / high / medium / low) with console error gate
  *
  * Usage:
  *   QA_GPU=1 node scripts/qa-weapons.mjs before
@@ -17,11 +16,18 @@ import { ARGS, hooks, open, serve, waitScreen } from "./lib.mjs";
  */
 const stage = process.argv[2] === "after" ? "after" : "before";
 const makeClip = process.argv.includes("--clip");
+const assertCov = process.argv.includes("--assert");
+const outBase = process.env.QA_OUT_DIR ?? "docs/qa/weapons-v2";
+const DESK_W = Number(process.env.QA_W ?? 1920);
+const DESK_H = Number(process.env.QA_H ?? 1080);
+const MIN_GLOVE_PCT = 6.0;
+const MAX_MOBILE_SLEEVE_PCT = 15.0;
+
 const root = path.resolve(import.meta.dirname, "..");
-const outDir = path.join(root, "docs/qa/weapons", stage);
+const outDir = path.join(root, outBase, stage);
 await mkdir(outDir, { recursive: true });
 
-const port = Number(process.env.CAPTURE_PORT ?? 5491);
+const port = Number(process.env.CAPTURE_PORT ?? 5495);
 const server = await serve(port);
 const executablePath = process.env.CHROME_PATH;
 const browser = await chromium.launch({
@@ -88,10 +94,68 @@ async function measurePerf(page, quality) {
   return res;
 }
 
-const report = { stage, timestamp: new Date().toISOString(), gpu: "", perf: {}, errors: [] };
+const report = { stage, resolution: `${DESK_W}x${DESK_H}`, mobile: "390x844", timestamp: new Date().toISOString(), gpu: "", coverage: { desktop: {}, mobile: {} }, coverageRows: [], assertions: [], perf: {}, errors: [] };
+
+async function captureWeaponSet(page, cdp, prefix, bucket) {
+  const weapons = ["rifle", "scatter", "rail", "arc"];
+  for (const wId of weapons) {
+    await hooks(page, (h, id) => {
+      const wv = h.app.game.sys.arsenal.weapons;
+      wv.equip(id);
+      h.app.game.player.pitch = 0.01;
+      wv.aim = 0;
+      wv.reloading = 0;
+    }, wId);
+    await settle(page, 0.45);
+    await shot(page, cdp, `${prefix}${wId}-hip`);
+
+    const hipCov = await hooks(page, (h, lbl) => h.debugHands(true, lbl), `${prefix}${wId}-hip`);
+    bucket[wId] = { hip: hipCov };
+    console.log(`[${stage}] cov ${prefix}${wId}-hip: glove=${hipCov.glovePct}% (L=${hipCov.gloveLeftPct}% R=${hipCov.gloveRightPct}%) sleeve=${hipCov.sleevePct}% wpn=${hipCov.weaponPct}% fov=${hipCov.weaponFov}`);
+    await shot(page, cdp, `debug-${prefix}${wId}-hip`);
+    await hooks(page, (h) => h.debugHands(false));
+
+    // ADS close-up
+    for (let k = 0; k < 22; k++) {
+      await hooks(page, (h) => {
+        const wv = h.app.game.sys.arsenal.weapons;
+        wv.step(1 / 30, false, true);
+        wv.animate(1 / 30, 0, 0);
+      });
+    }
+    await shot(page, cdp, `${prefix}${wId}-ads`);
+    const adsCov = await hooks(page, (h, lbl) => h.debugHands(true, lbl), `${prefix}${wId}-ads`);
+    bucket[wId].ads = adsCov;
+    console.log(`[${stage}] cov ${prefix}${wId}-ads: glove=${adsCov.glovePct}% (L=${adsCov.gloveLeftPct}% R=${adsCov.gloveRightPct}%) sleeve=${adsCov.sleevePct}% wpn=${adsCov.weaponPct}% fov=${adsCov.weaponFov}`);
+    await shot(page, cdp, `debug-${prefix}${wId}-ads`);
+    await hooks(page, (h) => h.debugHands(false));
+
+    // Reload mid-frame (shows left hand sweeping mag + right hand bracing grip + RLD SYNC!)
+    await hooks(page, (h, id) => {
+      const wv = h.app.game.sys.arsenal.weapons;
+      wv.aim = 0;
+      wv.inv.ammo[id].mag = Math.max(1, wv.inv.ammo[id].mag - 2);
+      wv.reload();
+    }, wId);
+    for (let k = 0; k < 14; k++) {
+      await hooks(page, (h) => {
+        const wv = h.app.game.sys.arsenal.weapons;
+        wv.step(1 / 30, false, false);
+        wv.animate(1 / 30, 0, 0);
+      });
+    }
+    await shot(page, cdp, `${prefix}${wId}-reload`);
+    const relCov = await hooks(page, (h, lbl) => h.debugHands(true, lbl), `${prefix}${wId}-reload`);
+    bucket[wId].reload = relCov;
+    console.log(`[${stage}] cov ${prefix}${wId}-reload: glove=${relCov.glovePct}% (L=${relCov.gloveLeftPct}% R=${relCov.gloveRightPct}%) sleeve=${relCov.sleevePct}% wpn=${relCov.weaponPct}% fov=${relCov.weaponFov}`);
+    await shot(page, cdp, `debug-${prefix}${wId}-reload`);
+    await hooks(page, (h) => h.debugHands(false));
+    await settle(page, 2.5);
+  }
+}
 
 try {
-  const { page, errors } = await open(browser, `${server.base}/play/?qa=1&seed=1977`, { width: 1280, height: 720 });
+  const { page, errors } = await open(browser, `${server.base}/play/?qa=1&seed=1977`, { width: DESK_W, height: DESK_H });
   const cdp = await page.context().newCDPSession(page);
   await waitScreen(page, "title", 180_000);
   await hooks(page, (h) => {
@@ -111,7 +175,7 @@ try {
   await page.waitForTimeout(800);
   await settle(page, 0.6);
 
-  // Move to a crisp sunlit spot looking across camp toward mountains.
+  // Move to a crisp sunlit spot with raking sunlight from upper-right to carve bevels & glove detail.
   await hooks(page, (h) => {
     const sp = h.app.stage.world.spawn;
     h.app.hud.root.style.opacity = "0";
@@ -121,65 +185,20 @@ try {
   });
   await settle(page, 0.5);
 
-  const weapons = ["rifle", "scatter", "rail", "arc"];
-  for (const wId of weapons) {
-    await hooks(page, (h, id) => {
-      const wv = h.app.game.sys.arsenal.weapons;
-      wv.equip(id);
-      h.app.game.player.pitch = 0.01;
-      wv.aim = 0;
-      wv.reloading = 0;
-    }, wId);
-    await settle(page, 0.55);
-    await shot(page, cdp, `${wId}-hip`);
+  await captureWeaponSet(page, cdp, "", report.coverage.desktop);
 
-    // ADS close-up — drive WeaponView step(aim=true) directly so optic aligns on camera center
-    for (let k = 0; k < 22; k++) {
-      await hooks(page, (h) => {
-        const wv = h.app.game.sys.arsenal.weapons;
-        wv.step(1 / 30, false, true);
-        wv.animate(1 / 30, 0, 0);
-      });
-    }
-    await shot(page, cdp, `${wId}-ads`);
-
-    // Reload mid-frame
-    await hooks(page, (h, id) => {
-      const wv = h.app.game.sys.arsenal.weapons;
-      wv.aim = 0;
-      wv.inv.ammo[id].mag = Math.max(1, wv.inv.ammo[id].mag - 2);
-      wv.reload();
-    }, wId);
-    for (let k = 0; k < 14; k++) {
-      await hooks(page, (h) => {
-        const wv = h.app.game.sys.arsenal.weapons;
-        wv.step(1 / 30, false, false);
-        wv.animate(1 / 30, 0, 0);
-      });
-    }
-    await shot(page, cdp, `${wId}-reload`);
-
-    // Finish reload cleanly
-    await settle(page, 2.5);
-  }
-
-  // Mobile portrait check (390x844) for VK-9 + Scattergun
+  // Full mobile portrait check (390x844) for ALL 4 weapons (hip, ads, reload + debug boxes)
   await page.setViewportSize({ width: 390, height: 844 });
   await hooks(page, (h) => {
-    h.app.game.stage.resize(390, 844);
-    h.app.game.sys.arsenal.weapons.equip("rifle");
-    h.app.game.sys.arsenal.weapons.aim = 0;
+    h.app.game.stage.resize();
   });
-  await settle(page, 0.55);
-  await shot(page, cdp, "mobile-rifle-hip");
-  await hooks(page, (h) => h.app.game.sys.arsenal.weapons.equip("scatter"));
-  await settle(page, 0.55);
-  await shot(page, cdp, "mobile-scatter-hip");
+  await settle(page, 0.45);
+  await captureWeaponSet(page, cdp, "mobile-", report.coverage.mobile);
 
   // Restore desktop viewport for perf & optional animated clip
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.setViewportSize({ width: DESK_W, height: DESK_H });
   await hooks(page, (h) => {
-    h.app.game.stage.resize(1280, 720);
+    h.app.game.stage.resize();
     h.app.game.sys.arsenal.weapons.equip("rifle");
   });
   await settle(page, 0.55);
@@ -190,11 +209,10 @@ try {
     let frameIdx = 0;
     const grab = async () => {
       await hooks(page, (h) => h.app.game.stage.render());
-      const { data } = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 86 });
+      const { data } = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 84 });
       await writeFile(path.join(framesDir, `f_${String(frameIdx++).padStart(4, "0")}.jpg`), Buffer.from(data, "base64"));
     };
     const dt = 1 / 24;
-    // 1. VK-9 burst fire (recoil + muzzle flash + shell ejection)
     for (let i = 0; i < 16; i++) {
       const fire = i >= 2 && i <= 11;
       await hooks(page, (h, f) => {
@@ -205,7 +223,6 @@ try {
       }, { dt, fire });
       await grab();
     }
-    // 2. VK-9 ADS
     for (let i = 0; i < 14; i++) {
       await hooks(page, (h, f) => {
         const wv = h.app.game.sys.arsenal.weapons;
@@ -215,7 +232,6 @@ try {
       }, { dt, i });
       await grab();
     }
-    // 3. VK-9 Reload
     await hooks(page, (h) => {
       const wv = h.app.game.sys.arsenal.weapons;
       wv.inv.ammo.rifle.mag = 12;
@@ -230,19 +246,6 @@ try {
       }, { dt });
       await grab();
     }
-    // 4. Swap to Scattergun -> Fire -> Swap to Rail -> Fire -> Swap to Arc -> Fire
-    for (const nextId of ["scatter", "rail", "arc"]) {
-      await hooks(page, (h, id) => h.app.game.sys.arsenal.weapons.equip(id), nextId);
-      for (let i = 0; i < 24; i++) {
-        await hooks(page, (h, f) => {
-          const wv = h.app.game.sys.arsenal.weapons;
-          wv.step(f.dt, f.i === 14, false);
-          wv.animate(f.dt, 0, 0);
-          h.app.game.stage.update(f.dt, 0);
-        }, { dt, i });
-        await grab();
-      }
-    }
     console.log(`[${stage}] captured ${frameIdx} clip frames in ${framesDir}`);
   }
 
@@ -254,9 +257,64 @@ try {
     report.perf[q] = await measurePerf(page, q);
   }
   report.errors = errors;
+  report.coverageRows = [];
+  for (const wId of ["rifle", "scatter", "rail", "arc"]) {
+    const desktopPoses = report.coverage.desktop[wId] ?? {};
+    const mobilePoses = report.coverage.mobile[wId] ?? {};
+    const deskGloves = [];
+    const mobGloves = [];
+    const mobSleeves = [];
+    for (const pose of ["hip", "ads", "reload"]) {
+      const dc = desktopPoses[pose];
+      const mc = mobilePoses[pose];
+      if (dc) {
+        report.coverageRows.push({
+          viewport: "desktop",
+          resolution: `${DESK_W}x${DESK_H}`,
+          weapon: wId,
+          pose,
+          glovePct: dc.glovePct,
+          sleevePct: dc.sleevePct,
+        });
+        deskGloves.push(dc.glovePct);
+        if (dc.glovePct < MIN_GLOVE_PCT) report.assertions.push(`FAIL desktop ${wId} ${pose}: glovePct ${dc.glovePct}% < ${MIN_GLOVE_PCT}%`);
+      } else {
+        report.assertions.push(`FAIL desktop ${wId} ${pose}: missing coverage`);
+      }
+      if (mc) {
+        report.coverageRows.push({
+          viewport: "mobile",
+          resolution: "390x844",
+          weapon: wId,
+          pose,
+          glovePct: mc.glovePct,
+          sleevePct: mc.sleevePct,
+        });
+        mobGloves.push(mc.glovePct);
+        mobSleeves.push(mc.sleevePct);
+        if (mc.glovePct < MIN_GLOVE_PCT) report.assertions.push(`FAIL mobile ${wId} ${pose}: glovePct ${mc.glovePct}% < ${MIN_GLOVE_PCT}%`);
+        if (mc.sleevePct > MAX_MOBILE_SLEEVE_PCT) report.assertions.push(`FAIL mobile ${wId} ${pose}: sleevePct ${mc.sleevePct}% > ${MAX_MOBILE_SLEEVE_PCT}%`);
+      } else {
+        report.assertions.push(`FAIL mobile ${wId} ${pose}: missing coverage`);
+      }
+    }
+    // Shallow aliases so parsers that read coverage.desktop[weapon].glovePct still see a number.
+    if (deskGloves.length) {
+      desktopPoses.glovePct = Math.min(...deskGloves);
+      desktopPoses.sleevePct = desktopPoses.hip?.sleevePct ?? desktopPoses.ads?.sleevePct ?? desktopPoses.reload?.sleevePct;
+    }
+    if (mobGloves.length) {
+      mobilePoses.glovePct = Math.min(...mobGloves);
+      mobilePoses.sleevePct = Math.max(...mobSleeves);
+    }
+  }
   await writeFile(path.join(outDir, "metrics.json"), JSON.stringify(report, null, 2));
-  console.log(`[${stage}] Done. errors=${errors.length}`);
+  console.log(`[${stage}] Done. errors=${errors.length} assertionFailures=${report.assertions.length}`);
   if (errors.length) console.log(errors);
+  if (report.assertions.length) {
+    console.log(report.assertions.join("\n"));
+    if (assertCov) process.exitCode = 1;
+  }
 } finally {
   await browser.close();
   server.stop();

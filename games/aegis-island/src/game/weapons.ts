@@ -3,6 +3,7 @@ import { clamp, damp, lerp } from "@demos/core";
 import { WeaponMotionSpring } from "@demos/render";
 import { WEAPONS, WEAPON_IDS, damageScale, type LobShot, type Weapon, type WeaponId } from "../content/weapons.ts";
 import type { Rig } from "../render/models/index.ts";
+import { poseSkinnedHands } from "../render/models/weapons/fps-arms.ts";
 import type { Stage } from "../render/stage.ts";
 import type { Combat, P3, Target } from "./combat.ts";
 import type { Player } from "./player.ts";
@@ -266,6 +267,9 @@ export class WeaponView {
     if (updateDisplay) {
       const ammo = this.inv.ammo[this.current];
       updateDisplay(ammo.mag, this.def.mag, this.reloading > 0);
+    }
+    if (rig.root.getObjectByName("Armature_L")) {
+      poseSkinnedHands(rig.root, this.current, this.aim, r);
     }
   }
 

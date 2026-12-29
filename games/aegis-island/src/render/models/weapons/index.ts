@@ -4,6 +4,7 @@ import type { WeaponId } from "../../../content/weapons.ts";
 import { handsGlb, weaponGlb } from "../heroes.ts";
 import type { Rig, Workshop } from "../workshop.ts";
 import { arc } from "./arc.ts";
+import { attachSkinnedHands } from "./fps-arms.ts";
 import { leftHand, rightHand } from "./hands.ts";
 import type { WeaponModel } from "./model.ts";
 import { attachAmmoDisplay } from "./optic.ts";
@@ -34,10 +35,10 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.22, 0, 0],
     displaySize: [0.036, 0.019],
     displayAccent: "#5df2e0",
-    leftGrip: [-0.058, -0.022, -0.128],
-    rightGrip: [0.034, -0.034, 0.086],
-    leftRot: [0.04, 0.06, -0.08],
-    rightRot: [0.22, -0.18, 0.42],
+    leftGrip: [-0.062, -0.038, -0.155],
+    rightGrip: [0.018, -0.088, 0.052],
+    leftRot: [1.57, -0.18, -0.55],
+    rightRot: [-0.3, 1.57, 0],
   },
   scatter: {
     magKey: "Scatter_Mag",
@@ -46,10 +47,10 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.24, 0, 0],
     displaySize: [0.034, 0.018],
     displayAccent: "#f0c35a",
-    leftGrip: [-0.064, -0.014, -0.172],
-    rightGrip: [0.036, -0.036, 0.084],
-    leftRot: [0.06, 0.08, -0.12],
-    rightRot: [0.22, -0.18, 0.42],
+    leftGrip: [-0.055, -0.032, -0.300],
+    rightGrip: [0.018, -0.088, 0.050],
+    leftRot: [1.57, -0.18, -0.55],
+    rightRot: [-0.3, 1.57, 0],
   },
   rail: {
     magKey: "Rail_Mag",
@@ -58,10 +59,10 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.18, 0, 0],
     displaySize: [0.035, 0.018],
     displayAccent: "#64f8ff",
-    leftGrip: [-0.066, -0.012, -0.126],
-    rightGrip: [0.034, -0.028, 0.098],
-    leftRot: [0.06, 0.08, -0.10],
-    rightRot: [0.20, -0.16, 0.40],
+    leftGrip: [-0.058, -0.036, -0.210],
+    rightGrip: [0.018, -0.088, 0.064],
+    leftRot: [1.57, -0.18, -0.55],
+    rightRot: [-0.3, 1.57, 0],
   },
   arc: {
     magKey: "Arc_Mag",
@@ -70,10 +71,10 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.22, 0, 0],
     displaySize: [0.034, 0.018],
     displayAccent: "#f0c35a",
-    leftGrip: [-0.082, -0.026, -0.148],
-    rightGrip: [0.030, -0.058, 0.070],
-    leftRot: [0.05, 0.06, -0.10],
-    rightRot: [0.16, -0.10, 0.36],
+    leftGrip: [-0.058, -0.040, -0.300],
+    rightGrip: [0.018, -0.088, 0.056],
+    leftRot: [1.57, -0.18, -0.55],
+    rightRot: [-0.3, 1.57, 0],
   },
 };
 
@@ -254,7 +255,10 @@ export function weaponRig(w: Workshop, id: WeaponId): Rig {
   left.rotation.set(...bind.leftRot);
   right.rotation.set(...bind.rightRot);
   const hGlb = handsGlb(id);
-  if (hGlb) {
+  const skinned = Boolean(hGlb?.scene.getObjectByName("Armature_L") && hGlb.scene.getObjectByName("Armature_R"));
+  if (hGlb && skinned) {
+    attachSkinnedHands(hGlb, left, right, id);
+  } else if (hGlb) {
     const clonedHands = cloneStaticGlb(hGlb, { castShadow: false, receiveShadow: true, envMapIntensity: 0.42 });
     tuneHierarchy(clonedHands);
     const foundL = clonedHands.getObjectByName("Hand_L");

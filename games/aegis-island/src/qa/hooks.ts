@@ -106,8 +106,8 @@ export function installHooks(app: App): void {
       const handSideOf = (obj: THREE.Object3D): "L" | "R" | null => {
         let cur: THREE.Object3D | null = obj;
         while (cur) {
-          if (cur.name === "Hand_L") return "L";
-          if (cur.name === "Hand_R") return "R";
+          if (cur.name === "Hand_L" || cur.name === "Armature_L" || cur.name === "Sleeve_L" || cur.name === "Cuff_L" || cur.name === "WristCap_L") return "L";
+          if (cur.name === "Hand_R" || cur.name === "Armature_R" || cur.name === "Sleeve_R" || cur.name === "Cuff_R" || cur.name === "WristCap_R") return "R";
           cur = cur.parent;
         }
         return null;
@@ -116,7 +116,7 @@ export function installHooks(app: App): void {
         const list = Array.isArray(m) ? m : [m];
         return list.some((x) => {
           const n = x?.name ?? "";
-          return n.includes("GloveLeather") || n.includes("GloveCarbon") || n.includes("GloveStitch");
+          return n.includes("GloveLeather") || n.includes("GloveCarbon") || n.includes("GloveStitch") || n.includes("GloveFabric");
         });
       };
 
@@ -245,7 +245,7 @@ export function installHooks(app: App): void {
       addBox(cov.boxL, "#22ff66", `Hand_L glove ${cov.gloveLeftPct}%`);
       addBox(cov.boxR, "#22e6ff", `Hand_R glove ${cov.gloveRightPct}%`);
       const hud = document.createElement("div");
-      hud.textContent = `${label ? label + " | " : ""}${cov.resolution} fov=${cov.weaponFov}° | glove=${cov.glovePct}% (L ${cov.gloveLeftPct}% / R ${cov.gloveRightPct}%) | sleeve=${cov.sleevePct}% | wpn=${cov.weaponPct}%`;
+      hud.textContent = `${label ? `${label} | ` : ""}${cov.resolution} fov=${cov.weaponFov}° | glove=${cov.glovePct}% (L ${cov.gloveLeftPct}% / R ${cov.gloveRightPct}%) | sleeve=${cov.sleevePct}% | wpn=${cov.weaponPct}%`;
       hud.style.cssText = "position:fixed;left:12px;top:12px;background:rgba(0,0,0,0.82);color:#fff;font-size:12px;font-weight:600;padding:6px 10px;border:1px solid rgba(255,255,255,0.28);border-radius:4px;";
       overlay.appendChild(hud);
       document.body.appendChild(overlay);

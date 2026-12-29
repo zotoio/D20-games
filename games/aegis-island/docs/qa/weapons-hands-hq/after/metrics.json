@@ -1,0 +1,895 @@
+{
+  "stage": "after",
+  "resolution": "1920x1080",
+  "mobile": "390x844",
+  "timestamp": "2026-12-29T15:15:21.950Z",
+  "gpu": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
+  "coverage": {
+    "desktop": {
+      "rifle": {
+        "hip": {
+          "resolution": "1920x1080",
+          "sampleSize": "480x270",
+          "weaponFov": 68,
+          "glovePct": 7.81,
+          "gloveLeftPct": 4.68,
+          "gloveRightPct": 3.13,
+          "sleevePct": 1.35,
+          "sleeveLeftPct": 1.35,
+          "sleeveRightPct": 0,
+          "weaponPct": 18.87,
+          "boxL": {
+            "x": 804,
+            "y": 456,
+            "w": 328,
+            "h": 500,
+            "visible": true
+          },
+          "boxR": {
+            "x": 992,
+            "y": 588,
+            "w": 448,
+            "h": 416,
+            "visible": true
+          }
+        },
+        "ads": {
+          "resolution": "1920x1080",
+          "sampleSize": "480x270",
+          "weaponFov": 68,
+          "glovePct": 7.47,
+          "gloveLeftPct": 4.42,
+          "gloveRightPct": 3.05,
+          "sleevePct": 1.47,
+          "sleeveLeftPct": 1.47,
+          "sleeveRightPct": 0,
+          "weaponPct": 21.77,
+          "boxL": {
+            "x": 780,
+            "y": 444,
+            "w": 308,
+            "h": 500,
+            "visible": true
+          },
+          "boxR": {
+            "x": 940,
+            "y": 568,
+            "w": 464,
+            "h": 424,
+            "visible": true
+          }
+        },
+        "reload": {
+          "resolution": "1920x1080",
+          "sampleSize": "480x270",
+          "weaponFov": 68,
+          "glovePct": 13.64,
+          "gloveLeftPct": 9.03,
+          "gloveRightPct": 4.61,
+          "sleevePct": 1.19,
+          "sleeveLeftPct": 1.19,
+          "sleeveRightPct": 0,
+          "weaponPct": 24.41,
+          "boxL": {
+            "x": 680,
+            "y": 324,
+            "w": 516,
+            "h": 668,
+            "visible": true
+          },
+          "boxR": {
+            "x": 960,
+            "y": 448,
+            "w": 432,
+            "h": 476,
+            "visible": true
+          }
+        },
+        "glovePct": 7.47,
+        "sleevePct": 1.35
+      },
+      "scatter": {
+        "hip": {
+          "resolution": "1920x1080",
+          "sampleSize": "480x270",
+          "weaponFov": 68,
+          "glovePct": 7.47,
+          "gloveLeftPct": 2.97,
+          "gloveRightPct": 4.5,
+          "sleevePct": 1.86,
+          "sleeveLeftPct": 1.86,
+          "sleeveRightPct": 0,
+          "weaponPct": 16.53,
+          "boxL": {
+            "x": 776,
+            "y": 472,
+            "w": 284,
+            "h": 352,
+            "visible": true
+          },
+          "boxR": {
+            "x": 984,
+            "y": 584,
+            "w": 504,
+            "h": 432,
+            "visible": true
+          }
+        },
+        "ads": {
+          "resolution": "1920x1080",
+          "sampleSize": "480x270",
+          "weaponFov": 68,
+          "glovePct": 7.33,
+          "gloveLeftPct": 2.72,
+          "gloveRightPct": 4.61,
+          "sleevePct": 1.92,
+          "sleeveLeftPct": 1.92,
+          "sleeveRightPct": 0,
+          "weaponPct": 18.74,
+          "boxL": {
+            "x": 776,
+            "y": 468,
+            "w": 252,
+            "h": 352,
+            "visible": true
+          },
+          "boxR": {
+            "x": 944,
+            "y": 576,
+            "w": 516,
+            "h": 436,
+            "visible": true
+          }
+        },
+        "reload": {
+          "resolution": "1920x1080",
+          "sampleSize": "480x270",
+          "weaponFov": 68,
+          "glovePct": 10.73,
+          "gloveLeftPct": 4.63,
+          "gloveRightPct": 6.11,
+          "sleevePct": 2.29,
+          "sleeveLeftPct": 2.29,
+          "sleeveRightPct": 0,
+          "weaponPct": 20.49,
+          "boxL": {
+            "x": 672,
+            "y": 356,
+            "w": 384,
+            "h": 440,
+            "visible": true
+          },
+          "boxR": {
+            "x": 960,
+            "y": 472,
+            "w": 544,
+            "h": 488,
+            "visible": true
+          }
+        },
+        "glovePct": 7.33,
+        "sleevePct": 1.86
+      },
+      "rail": {
+        "hip": {
+          "resolution": "1920x1080",
+          "sampleSize": "480x270",
+          "weaponFov": 68,
+          "glovePct": 7.88,
+          "gloveLeftPct": 4.02,
+          "gloveRightPct": 3.86,
+          "sleevePct": 1.69,
+          "sleeveLeftPct": 1.69,
+          "sleeveRightPct": 0,
+          "weaponPct": 27.35,
+          "boxL": {
+            "x": 788,
+            "y": 452,
+            "w": 292,
+            "h": 440,
+            "visible": true
+          },
+          "boxR": {
+            "x": 996,
+            "y": 576,
+            "w": 332,
+            "h": 456,
+            "visible": true
+          }
+        },
+        "ads": {
+          "resolution": "1920x1080",
+          "sampleSize": "480x270",
+          "weaponFov": 68,
+          "glovePct": 7.48,
+          "gloveLeftPct": 3.74,
+          "gloveRightPct": 3.74,
+          "sleevePct": 1.86,
+          "sleeveLeftPct": 1.86,
+          "sleeveRightPct": 0,
+          "weaponPct": 30.94,
+          "boxL": {
+            "x": 776,
+            "y": 436,
+            "w": 276,
+            "h": 440,
+            "visible": true
+          },
+          "boxR": {
+            "x": 952,
+            "y": 544,
+            "w": 328,
+            "h": 468,
+            "visible": true
+          }
+        },
+        "reload": {
+          "resolution": "1920x1080",
+          "sampleSize": "480x270",
+          "weaponFov": 68,
+          "glovePct": 12.27,
+          "gloveLeftPct": 6.31,
+          "gloveRightPct": 5.95,
+          "sleevePct": 2.15,
+          "sleeveLeftPct": 2.15,
+          "sleeveRightPct": 0,
+          "weaponPct": 28.82,
+          "boxL": {
+            "x": 696,
+            "y": 316,
+            "w": 396,
+            "h": 548,
+            "visible": true
+          },
+          "boxR": {
+            "x": 976,
+            "y": 436,
+            "w": 448,
+            "h": 524,
+            "visible": true
+          }
+        },
+        "glovePct": 7.48,
+        "sleevePct": 1.69
+      },
+      "arc": {
+        "hip": {
+          "resolution": "1920x1080",
+          "sampleSize": "480x270",
+          "weaponFov": 68,
+          "glovePct": 7.32,
+          "gloveLeftPct": 2.54,
+          "gloveRightPct": 4.78,
+          "sleevePct": 1.94,
+          "sleeveLeftPct": 1.94,
+          "sleeveRightPct": 0,
+          "weaponPct": 21.29,
+          "boxL": {
+            "x": 772,
+            "y": 460,
+            "w": 280,
+            "h": 364,
+            "visible": true
+          },
+          "boxR": {
+            "x": 1000,
+            "y": 540,
+            "w": 492,
+            "h": 472,
+            "visible": true
+          }
+        },
+        "ads": {
+          "resolution": "1920x1080",
+          "sampleSize": "480x270",
+          "weaponFov": 68,
+          "glovePct": 7.07,
+          "gloveLeftPct": 2.32,
+          "gloveRightPct": 4.76,
+          "sleevePct": 1.97,
+          "sleeveLeftPct": 1.97,
+          "sleeveRightPct": 0,
+          "weaponPct": 24.36,
+          "boxL": {
+            "x": 764,
+            "y": 460,
+            "w": 256,
+            "h": 364,
+            "visible": true
+          },
+          "boxR": {
+            "x": 948,
+            "y": 536,
+            "w": 492,
+            "h": 484,
+            "visible": true
+          }
+        },
+        "reload": {
+          "resolution": "1920x1080",
+          "sampleSize": "480x270",
+          "weaponFov": 68,
+          "glovePct": 10.93,
+          "gloveLeftPct": 4.21,
+          "gloveRightPct": 6.72,
+          "sleevePct": 2.41,
+          "sleeveLeftPct": 2.41,
+          "sleeveRightPct": 0,
+          "weaponPct": 24.73,
+          "boxL": {
+            "x": 688,
+            "y": 348,
+            "w": 368,
+            "h": 440,
+            "visible": true
+          },
+          "boxR": {
+            "x": 992,
+            "y": 420,
+            "w": 552,
+            "h": 544,
+            "visible": true
+          }
+        },
+        "glovePct": 7.07,
+        "sleevePct": 1.94
+      }
+    },
+    "mobile": {
+      "rifle": {
+        "hip": {
+          "resolution": "390x844",
+          "sampleSize": "195x422",
+          "weaponFov": 91.3,
+          "glovePct": 10.65,
+          "gloveLeftPct": 6.27,
+          "gloveRightPct": 4.38,
+          "sleevePct": 7.17,
+          "sleeveLeftPct": 7.17,
+          "sleeveRightPct": 0,
+          "weaponPct": 14.95,
+          "boxL": {
+            "x": 70,
+            "y": 370,
+            "w": 146,
+            "h": 250,
+            "visible": true
+          },
+          "boxR": {
+            "x": 140,
+            "y": 434,
+            "w": 222,
+            "h": 210,
+            "visible": true
+          }
+        },
+        "ads": {
+          "resolution": "390x844",
+          "sampleSize": "195x422",
+          "weaponFov": 91.3,
+          "glovePct": 10.29,
+          "gloveLeftPct": 5.99,
+          "gloveRightPct": 4.3,
+          "sleevePct": 7.4,
+          "sleeveLeftPct": 7.4,
+          "sleeveRightPct": 0,
+          "weaponPct": 16.62,
+          "boxL": {
+            "x": 68,
+            "y": 366,
+            "w": 136,
+            "h": 250,
+            "visible": true
+          },
+          "boxR": {
+            "x": 126,
+            "y": 428,
+            "w": 228,
+            "h": 212,
+            "visible": true
+          }
+        },
+        "reload": {
+          "resolution": "390x844",
+          "sampleSize": "195x422",
+          "weaponFov": 91.3,
+          "glovePct": 18.88,
+          "gloveLeftPct": 12.25,
+          "gloveRightPct": 6.62,
+          "sleevePct": 7.24,
+          "sleeveLeftPct": 7.24,
+          "sleeveRightPct": 0,
+          "weaponPct": 22.78,
+          "boxL": {
+            "x": 2,
+            "y": 312,
+            "w": 236,
+            "h": 334,
+            "visible": true
+          },
+          "boxR": {
+            "x": 110,
+            "y": 378,
+            "w": 204,
+            "h": 238,
+            "visible": true
+          }
+        },
+        "glovePct": 10.29,
+        "sleevePct": 7.4
+      },
+      "scatter": {
+        "hip": {
+          "resolution": "390x844",
+          "sampleSize": "195x422",
+          "weaponFov": 91.3,
+          "glovePct": 10.09,
+          "gloveLeftPct": 3.8,
+          "gloveRightPct": 6.28,
+          "sleevePct": 3.95,
+          "sleeveLeftPct": 3.95,
+          "sleeveRightPct": 0,
+          "weaponPct": 11.29,
+          "boxL": {
+            "x": 78,
+            "y": 386,
+            "w": 112,
+            "h": 180,
+            "visible": true
+          },
+          "boxR": {
+            "x": 144,
+            "y": 448,
+            "w": 236,
+            "h": 216,
+            "visible": true
+          }
+        },
+        "ads": {
+          "resolution": "390x844",
+          "sampleSize": "195x422",
+          "weaponFov": 91.3,
+          "glovePct": 9.83,
+          "gloveLeftPct": 3.3,
+          "gloveRightPct": 6.53,
+          "sleevePct": 4.02,
+          "sleeveLeftPct": 4.02,
+          "sleeveRightPct": 0,
+          "weaponPct": 12.73,
+          "boxL": {
+            "x": 78,
+            "y": 380,
+            "w": 96,
+            "h": 178,
+            "visible": true
+          },
+          "boxR": {
+            "x": 126,
+            "y": 430,
+            "w": 244,
+            "h": 222,
+            "visible": true
+          }
+        },
+        "reload": {
+          "resolution": "390x844",
+          "sampleSize": "195x422",
+          "weaponFov": 91.3,
+          "glovePct": 14.67,
+          "gloveLeftPct": 5.98,
+          "gloveRightPct": 8.69,
+          "sleevePct": 4.67,
+          "sleeveLeftPct": 4.67,
+          "sleeveRightPct": 0,
+          "weaponPct": 16.6,
+          "boxL": {
+            "x": 14,
+            "y": 322,
+            "w": 158,
+            "h": 220,
+            "visible": true
+          },
+          "boxR": {
+            "x": 108,
+            "y": 378,
+            "w": 282,
+            "h": 246,
+            "visible": true
+          }
+        },
+        "glovePct": 9.83,
+        "sleevePct": 4.67
+      },
+      "rail": {
+        "hip": {
+          "resolution": "390x844",
+          "sampleSize": "195x422",
+          "weaponFov": 91.3,
+          "glovePct": 10.31,
+          "gloveLeftPct": 5.2,
+          "gloveRightPct": 5.11,
+          "sleevePct": 6.05,
+          "sleeveLeftPct": 6.05,
+          "sleeveRightPct": 0,
+          "weaponPct": 18.88,
+          "boxL": {
+            "x": 72,
+            "y": 366,
+            "w": 128,
+            "h": 222,
+            "visible": true
+          },
+          "boxR": {
+            "x": 142,
+            "y": 426,
+            "w": 152,
+            "h": 228,
+            "visible": true
+          }
+        },
+        "ads": {
+          "resolution": "390x844",
+          "sampleSize": "195x422",
+          "weaponFov": 91.3,
+          "glovePct": 9.76,
+          "gloveLeftPct": 4.76,
+          "gloveRightPct": 5.01,
+          "sleevePct": 6.23,
+          "sleeveLeftPct": 6.23,
+          "sleeveRightPct": 0,
+          "weaponPct": 21.92,
+          "boxL": {
+            "x": 72,
+            "y": 362,
+            "w": 120,
+            "h": 220,
+            "visible": true
+          },
+          "boxR": {
+            "x": 126,
+            "y": 412,
+            "w": 242,
+            "h": 236,
+            "visible": true
+          }
+        },
+        "reload": {
+          "resolution": "390x844",
+          "sampleSize": "195x422",
+          "weaponFov": 91.3,
+          "glovePct": 16.23,
+          "gloveLeftPct": 8.31,
+          "gloveRightPct": 7.92,
+          "sleevePct": 6.96,
+          "sleeveLeftPct": 6.96,
+          "sleeveRightPct": 0,
+          "weaponPct": 23.39,
+          "boxL": {
+            "x": 18,
+            "y": 296,
+            "w": 176,
+            "h": 272,
+            "visible": true
+          },
+          "boxR": {
+            "x": 114,
+            "y": 348,
+            "w": 208,
+            "h": 264,
+            "visible": true
+          }
+        },
+        "glovePct": 9.76,
+        "sleevePct": 6.96
+      },
+      "arc": {
+        "hip": {
+          "resolution": "390x844",
+          "sampleSize": "195x422",
+          "weaponFov": 91.3,
+          "glovePct": 9.69,
+          "gloveLeftPct": 3.27,
+          "gloveRightPct": 6.42,
+          "sleevePct": 4.31,
+          "sleeveLeftPct": 4.31,
+          "sleeveRightPct": 0,
+          "weaponPct": 15.56,
+          "boxL": {
+            "x": 66,
+            "y": 372,
+            "w": 114,
+            "h": 184,
+            "visible": true
+          },
+          "boxR": {
+            "x": 132,
+            "y": 410,
+            "w": 226,
+            "h": 236,
+            "visible": true
+          }
+        },
+        "ads": {
+          "resolution": "390x844",
+          "sampleSize": "195x422",
+          "weaponFov": 91.3,
+          "glovePct": 9.44,
+          "gloveLeftPct": 2.96,
+          "gloveRightPct": 6.49,
+          "sleevePct": 4.41,
+          "sleeveLeftPct": 4.41,
+          "sleeveRightPct": 0,
+          "weaponPct": 17.08,
+          "boxL": {
+            "x": 70,
+            "y": 376,
+            "w": 104,
+            "h": 182,
+            "visible": true
+          },
+          "boxR": {
+            "x": 120,
+            "y": 408,
+            "w": 222,
+            "h": 244,
+            "visible": true
+          }
+        },
+        "reload": {
+          "resolution": "390x844",
+          "sampleSize": "195x422",
+          "weaponFov": 91.3,
+          "glovePct": 14.23,
+          "gloveLeftPct": 5.52,
+          "gloveRightPct": 8.71,
+          "sleevePct": 4.94,
+          "sleeveLeftPct": 4.94,
+          "sleeveRightPct": 0,
+          "weaponPct": 21.15,
+          "boxL": {
+            "x": 10,
+            "y": 316,
+            "w": 156,
+            "h": 220,
+            "visible": true
+          },
+          "boxR": {
+            "x": 96,
+            "y": 350,
+            "w": 274,
+            "h": 274,
+            "visible": true
+          }
+        },
+        "glovePct": 9.44,
+        "sleevePct": 4.94
+      }
+    }
+  },
+  "coverageRows": [
+    {
+      "viewport": "desktop",
+      "resolution": "1920x1080",
+      "weapon": "rifle",
+      "pose": "hip",
+      "glovePct": 7.81,
+      "sleevePct": 1.35
+    },
+    {
+      "viewport": "mobile",
+      "resolution": "390x844",
+      "weapon": "rifle",
+      "pose": "hip",
+      "glovePct": 10.65,
+      "sleevePct": 7.17
+    },
+    {
+      "viewport": "desktop",
+      "resolution": "1920x1080",
+      "weapon": "rifle",
+      "pose": "ads",
+      "glovePct": 7.47,
+      "sleevePct": 1.47
+    },
+    {
+      "viewport": "mobile",
+      "resolution": "390x844",
+      "weapon": "rifle",
+      "pose": "ads",
+      "glovePct": 10.29,
+      "sleevePct": 7.4
+    },
+    {
+      "viewport": "desktop",
+      "resolution": "1920x1080",
+      "weapon": "rifle",
+      "pose": "reload",
+      "glovePct": 13.64,
+      "sleevePct": 1.19
+    },
+    {
+      "viewport": "mobile",
+      "resolution": "390x844",
+      "weapon": "rifle",
+      "pose": "reload",
+      "glovePct": 18.88,
+      "sleevePct": 7.24
+    },
+    {
+      "viewport": "desktop",
+      "resolution": "1920x1080",
+      "weapon": "scatter",
+      "pose": "hip",
+      "glovePct": 7.47,
+      "sleevePct": 1.86
+    },
+    {
+      "viewport": "mobile",
+      "resolution": "390x844",
+      "weapon": "scatter",
+      "pose": "hip",
+      "glovePct": 10.09,
+      "sleevePct": 3.95
+    },
+    {
+      "viewport": "desktop",
+      "resolution": "1920x1080",
+      "weapon": "scatter",
+      "pose": "ads",
+      "glovePct": 7.33,
+      "sleevePct": 1.92
+    },
+    {
+      "viewport": "mobile",
+      "resolution": "390x844",
+      "weapon": "scatter",
+      "pose": "ads",
+      "glovePct": 9.83,
+      "sleevePct": 4.02
+    },
+    {
+      "viewport": "desktop",
+      "resolution": "1920x1080",
+      "weapon": "scatter",
+      "pose": "reload",
+      "glovePct": 10.73,
+      "sleevePct": 2.29
+    },
+    {
+      "viewport": "mobile",
+      "resolution": "390x844",
+      "weapon": "scatter",
+      "pose": "reload",
+      "glovePct": 14.67,
+      "sleevePct": 4.67
+    },
+    {
+      "viewport": "desktop",
+      "resolution": "1920x1080",
+      "weapon": "rail",
+      "pose": "hip",
+      "glovePct": 7.88,
+      "sleevePct": 1.69
+    },
+    {
+      "viewport": "mobile",
+      "resolution": "390x844",
+      "weapon": "rail",
+      "pose": "hip",
+      "glovePct": 10.31,
+      "sleevePct": 6.05
+    },
+    {
+      "viewport": "desktop",
+      "resolution": "1920x1080",
+      "weapon": "rail",
+      "pose": "ads",
+      "glovePct": 7.48,
+      "sleevePct": 1.86
+    },
+    {
+      "viewport": "mobile",
+      "resolution": "390x844",
+      "weapon": "rail",
+      "pose": "ads",
+      "glovePct": 9.76,
+      "sleevePct": 6.23
+    },
+    {
+      "viewport": "desktop",
+      "resolution": "1920x1080",
+      "weapon": "rail",
+      "pose": "reload",
+      "glovePct": 12.27,
+      "sleevePct": 2.15
+    },
+    {
+      "viewport": "mobile",
+      "resolution": "390x844",
+      "weapon": "rail",
+      "pose": "reload",
+      "glovePct": 16.23,
+      "sleevePct": 6.96
+    },
+    {
+      "viewport": "desktop",
+      "resolution": "1920x1080",
+      "weapon": "arc",
+      "pose": "hip",
+      "glovePct": 7.32,
+      "sleevePct": 1.94
+    },
+    {
+      "viewport": "mobile",
+      "resolution": "390x844",
+      "weapon": "arc",
+      "pose": "hip",
+      "glovePct": 9.69,
+      "sleevePct": 4.31
+    },
+    {
+      "viewport": "desktop",
+      "resolution": "1920x1080",
+      "weapon": "arc",
+      "pose": "ads",
+      "glovePct": 7.07,
+      "sleevePct": 1.97
+    },
+    {
+      "viewport": "mobile",
+      "resolution": "390x844",
+      "weapon": "arc",
+      "pose": "ads",
+      "glovePct": 9.44,
+      "sleevePct": 4.41
+    },
+    {
+      "viewport": "desktop",
+      "resolution": "1920x1080",
+      "weapon": "arc",
+      "pose": "reload",
+      "glovePct": 10.93,
+      "sleevePct": 2.41
+    },
+    {
+      "viewport": "mobile",
+      "resolution": "390x844",
+      "weapon": "arc",
+      "pose": "reload",
+      "glovePct": 14.23,
+      "sleevePct": 4.94
+    }
+  ],
+  "assertions": [],
+  "perf": {
+    "ultra": {
+      "frames": 45,
+      "msPerFrame": 12.16,
+      "fps": 82.2,
+      "calls": 1609,
+      "triangles": 27550196
+    },
+    "high": {
+      "frames": 45,
+      "msPerFrame": 11.8,
+      "fps": 84.8,
+      "calls": 1596,
+      "triangles": 27546290
+    },
+    "medium": {
+      "frames": 45,
+      "msPerFrame": 12.24,
+      "fps": 81.7,
+      "calls": 1596,
+      "triangles": 27546290
+    },
+    "low": {
+      "frames": 45,
+      "msPerFrame": 12.08,
+      "fps": 82.8,
+      "calls": 1596,
+      "triangles": 27546290
+    }
+  },
+  "errors": []
+}

@@ -96,6 +96,11 @@ describe("Hero First-Person Weapons & Sculpted Gloves (PR C)", () => {
       expect(hero.nodeNames.some((n) => n.includes(w.slide))).toBe(true);
       expect(hands.nodeNames.some((n) => n.includes("Hand_L"))).toBe(true);
       expect(hands.nodeNames.some((n) => n.includes("Hand_R"))).toBe(true);
+      expect(hands.nodeNames.some((n) => n.includes("Armature_L"))).toBe(true);
+      expect(hands.nodeNames.some((n) => n.includes("Armature_R"))).toBe(true);
+      expect(hands.matNames.some((n) => n.includes("GloveLeather"))).toBe(true);
+      expect(hands.matNames.some((n) => n.includes("GloveFabric"))).toBe(true);
+      expect(hands.matNames.some((n) => n.includes("GloveCarbon"))).toBe(true);
 
       // No duplicate image bloat
       expect(hero.imageCount).toBeLessThanOrEqual(16);

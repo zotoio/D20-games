@@ -88,16 +88,33 @@ export class Post {
   private readonly grade: ShaderPass;
   private readonly output = new OutputPass();
   private readonly world: RenderPass;
+  private readonly vmPass: RenderPass | null;
 
-  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, samples: number) {
+  constructor(
+    renderer: THREE.WebGLRenderer,
+    scene: THREE.Scene,
+    camera: THREE.Camera,
+    samples: number,
+    vmScene?: THREE.Scene,
+    vmCamera?: THREE.Camera,
+  ) {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     this.composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples }));
     this.world = new RenderPass(scene, camera);
+    // Isolated first-person viewmodel pass rendered after depth clear so hands/tools never clip walls or hulls.
+    if (vmScene && vmCamera) {
+      this.vmPass = new RenderPass(vmScene, vmCamera);
+      this.vmPass.clear = false;
+      this.vmPass.clearDepth = true;
+    } else {
+      this.vmPass = null;
+    }
     // Selective HDR bloom: high threshold preserves crisp sunlit ice/interiors while letting true emissives halo.
     this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.30, 0.46, 1.18);
     this.bloom.materialHighPassFilter.fragmentShader = GLOWS;
     this.grade = new ShaderPass(Grade);
-    for (const p of [this.world, this.bloom, this.output, this.grade]) this.composer.addPass(p);
+    const passes = this.vmPass ? [this.world, this.vmPass, this.bloom, this.output, this.grade] : [this.world, this.bloom, this.output, this.grade];
+    for (const p of passes) this.composer.addPass(p);
   }
 
   setSize(w: number, h: number, ratio: number): void {
@@ -127,7 +144,8 @@ export class Post {
   }
 
   dispose(): void {
-    for (const p of [this.world, this.bloom, this.output, this.grade]) p.dispose();
+    const passes = this.vmPass ? [this.world, this.vmPass, this.bloom, this.output, this.grade] : [this.world, this.bloom, this.output, this.grade];
+    for (const p of passes) p.dispose();
     this.composer.dispose();
   }
 }

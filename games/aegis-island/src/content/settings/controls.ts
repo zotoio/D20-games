@@ -18,6 +18,13 @@ export const CONTROLS = {
     toggleCrouch: toggle("Press to crouch, press again to stand", false),
     autoReload: toggle("Reload when the magazine is empty", true),
   }),
+  ...put("controls", "Touch", {
+    touchSensitivity: range("Touch look sensitivity", 1.6, 0.4, 4, 0.1, times),
+    touchInvertY: toggle("Invert touch vertical look", false),
+    touchAimAssist: toggle("Touch aim assist", true, "Light slowdown and magnetism near targets on touch only"),
+    touchHaptics: toggle("Touch haptics", true, "Short vibrations on supported phones"),
+    touchAutoSprint: toggle("Push stick forward to sprint", true),
+  }),
   ...put("controls", "Camera", {
     fov: range("Field of view", 78, 60, 115, 1, whole),
     fovKick: range("Speed widens the view", 1, 0, 2, 0.1, orOff(pct)),

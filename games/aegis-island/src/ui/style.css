@@ -2,6 +2,7 @@
 @import "@fontsource/barlow-condensed/600.css";
 @import "@fontsource/barlow-condensed/700.css";
 @import "@fontsource/ibm-plex-mono/500.css";
+@import "@demos/guidance/styles.css";
 
 :root {
   --bone: #ece7da;
@@ -590,7 +591,23 @@ nav { display: flex; flex-direction: column; gap: 6px; }
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
 }
 .touch-drawer-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font: 700 12px/1 "IBM Plex Mono", monospace; letter-spacing: 0.08em; color: var(--teal); }
+.touch-drawer-actions { display: flex; gap: 6px; }
+.touch-drawer-guide { font: 700 11px/1 "IBM Plex Mono", monospace; background: rgba(236, 231, 218, 0.14); color: var(--bone); border: 1px solid rgba(236, 231, 218, 0.4); padding: 5px 9px; cursor: pointer; }
 .touch-drawer-close { font: 700 11px/1 "IBM Plex Mono", monospace; background: var(--teal); color: #05201e; border: 0; padding: 5px 10px; cursor: pointer; }
+.touch-ui {
+  --gd-surface: rgba(13, 19, 21, 0.96);
+  --gd-surface-alt: rgba(22, 32, 36, 0.92);
+  --gd-ink: #ece7da;
+  --gd-muted: #b7b9b1;
+  --gd-accent: #3fd0c0;
+  --gd-accent-2: #f0c35a;
+  --gd-border: rgba(63, 208, 192, 0.45);
+  --gd-stitch: rgba(236, 231, 218, 0.2);
+  --gd-radius: 6px;
+  --gd-font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --gd-font-body: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --gd-font-mono: "IBM Plex Mono", monospace;
+}
 .touch-drawer-row { display: grid; grid-template-columns: auto 1fr 38px; gap: 8px; align-items: center; font-size: 15px; margin-bottom: 8px; }
 .touch-drawer-row output { font: 500 13px "IBM Plex Mono", monospace; text-align: right; color: var(--bone); }
 .touch-drawer-row input[type="range"] { touch-action: pan-x; }

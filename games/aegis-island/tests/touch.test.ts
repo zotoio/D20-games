@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { detectTouchCapable } from "@demos/core";
+import { GuidanceDirector } from "@demos/guidance";
 import { Input } from "../src/game/input.ts";
+import { AEGIS_TOUCH_MECHANICS, type AegisTouchGuidanceCtx } from "../src/ui/guidance-registry.ts";
 import { mapAegisStick, shortPromptLabel } from "../src/ui/touch.ts";
 
 function fakeWindowAndDoc() {
@@ -121,5 +123,20 @@ describe("Isle of Aegis touch controls", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it("registers all Aegis mobile touch controls in the @demos/guidance help codex", () => {
+    const director = new GuidanceDirector<AegisTouchGuidanceCtx>({
+      gameId: "aegis-island-touch-test",
+      mechanics: AEGIS_TOUCH_MECHANICS,
+      storage: null,
+    });
+    director.update({ touchActive: true, riding: false, hasInteractPrompt: false }, 0, false);
+    const entries = director.getCodexEntries();
+    expect(entries.length).toBeGreaterThanOrEqual(6);
+    expect(entries.every((entry) => entry.status === "unlocked")).toBe(true);
+    expect(entries.map((entry) => entry.mechanic.id)).toEqual(
+      expect.arrayContaining(["touch-move-sprint", "touch-look", "touch-fire-ads", "touch-reload-swap", "touch-stance-use", "touch-vehicle"]),
+    );
   });
 });

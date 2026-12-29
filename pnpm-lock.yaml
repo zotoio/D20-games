@@ -145,6 +145,9 @@ importers:
       '@demos/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@demos/guidance':
+        specifier: workspace:*
+        version: link:../../packages/guidance
       '@demos/render':
         specifier: workspace:*
         version: link:../../packages/render

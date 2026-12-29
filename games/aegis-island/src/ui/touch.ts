@@ -13,8 +13,7 @@ import { WEAPON_IDS, type WeaponId } from "../content/weapons.ts";
 import type { Game } from "../game/game.ts";
 import type { Input } from "../game/input.ts";
 import { el } from "./dom.ts";
-
-// TODO(@demos/guidance): register mobile touch FPS controls in the guidance help codex once @demos/guidance lands on main.
+import { createAegisTouchCodex } from "./guidance-registry.ts";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -119,6 +118,7 @@ export class TouchControls {
   private readonly radial: HTMLElement;
   private readonly radialSlices: HTMLElement[] = [];
   private readonly drawer: HTMLElement;
+  private readonly codex: ReturnType<typeof createAegisTouchCodex>;
   private readonly drawerRefs: {
     sens: HTMLInputElement;
     sensOut: HTMLElement;
@@ -287,6 +287,14 @@ export class TouchControls {
     autoSprint.checked = s.touchAutoSprint;
     this.drawerRefs = { sens, sensOut, invert, assist, haptics, autoSprint };
 
+    const guideBtn = el("button", { type: "button", class: "touch-drawer-guide", "aria-label": "Open touch controls guide" }, "GUIDE");
+    guideBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.setDrawer(false);
+      this.codex.codex.open();
+    }, { signal: this.abort.signal });
+
     const closeBtn = el("button", { type: "button", class: "touch-drawer-close", "aria-label": "Close touch settings" }, "DONE");
     closeBtn.addEventListener("pointerdown", (e) => {
       e.preventDefault();
@@ -297,7 +305,7 @@ export class TouchControls {
     this.drawer = el(
       "div",
       { class: "touch-drawer", hidden: true, role: "dialog", "aria-label": "Touch controls settings" },
-      el("div", { class: "touch-drawer-head" }, el("b", {}, "TOUCH CONTROLS"), closeBtn),
+      el("div", { class: "touch-drawer-head" }, el("b", {}, "TOUCH CONTROLS"), el("div", { class: "touch-drawer-actions" }, guideBtn, closeBtn)),
       el("label", { class: "touch-drawer-row" }, el("span", {}, "Sensitivity"), sens, sensOut),
       el("label", { class: "touch-drawer-check" }, invert, el("span", {}, "Invert Y look")),
       el("label", { class: "touch-drawer-check" }, assist, el("span", {}, "Aim assist (touch only)")),
@@ -316,6 +324,8 @@ export class TouchControls {
       this.radial,
       this.drawer,
     );
+
+    this.codex = createAegisTouchCodex(this.root);
 
     this.bind();
     this.bindDrawer();
@@ -915,6 +925,7 @@ export class TouchControls {
 
   dispose(): void {
     if (this.swapTimer !== null) clearTimeout(this.swapTimer);
+    this.codex.codex.dispose();
     this.abort.abort();
     this.root.remove();
   }

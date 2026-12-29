@@ -1,8 +1,10 @@
 import type { AdaptiveView, QualityBudget } from "@demos/quality";
 import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { FACE_BY_ID, FACE_IDS, RULES, SHARD_BY_ID, type FaceId } from "../content/index.ts";
 import { edgeReady, ghostLanding, occupies, type FacetfallSim } from "../world/index.ts";
-import { bevelBarGeometry, crystalGeometry } from "./crystal.ts";
+import { bevelBarGeometry, crystalCoreGeometry, crystalGeometry } from "./crystal.ts";
 import { causticTexture, cubeGlassMaterial, fakeGlassMaterial, paintCaustics, richGlass, shardGlassMaterial } from "./glass.ts";
 import { FacetfallPost } from "./post.ts";
 
@@ -38,8 +40,9 @@ export class FacetfallStage {
   cinematic = false;
   cinematicTime = 0;
   film = false;
-  private readonly cells: THREE.InstancedMesh;
-  private readonly shards: THREE.InstancedMesh;
+  private cells: THREE.InstancedMesh;
+  private shards: THREE.InstancedMesh;
+  private cores: THREE.InstancedMesh;
   private readonly ghosts: THREE.InstancedMesh;
   private readonly rings: THREE.Mesh[] = [];
   private readonly wells: THREE.Mesh[] = [];
@@ -56,8 +59,12 @@ export class FacetfallStage {
   private vfxLife = 0;
   private unlockFlash = 0;
   private readonly spin = new THREE.Vector3();
-  private readonly shardVis = new Map<FaceId, { x: number; y: number; vx: number; vy: number; piece: string }>();
+  private readonly shardVis = new Map<
+    FaceId,
+    { x: number; y: number; fromX: number; fromY: number; toX: number; toY: number; t: number; dur: number; piece: string }
+  >();
   private squash = 0;
+  private squashAge = 1;
   private arc: { from: FaceId; to: FaceId; t: number } | null = null;
   private caustic: THREE.Mesh | null = null;
   private causticMap: THREE.CanvasTexture | null = null;
@@ -65,12 +72,21 @@ export class FacetfallStage {
   private arcMesh: THREE.Mesh | null = null;
   private lockCells = new Set<string>();
   private pendingLock = new Set<string>();
+  private landAnim: {
+    face: FaceId;
+    cells: { x: number; y: number; fromX: number; fromY: number }[];
+    t: number;
+    dur: number;
+  } | null = null;
+  private readonly landPose = new Map<string, { x: number; y: number }>();
   budget: QualityBudget;
   private readonly post = new FacetfallPost();
   private envMap: THREE.Texture | null = null;
   private glass: THREE.Mesh;
+  private rimShell: THREE.Mesh;
   private frame: THREE.Group;
   private key: THREE.DirectionalLight;
+  private rim: THREE.DirectionalLight;
   private width = 1280;
   private height = 720;
   private pixelRatio = 1;
@@ -84,8 +100,8 @@ export class FacetfallStage {
     this.scene.background = new THREE.Color("#071018");
     this.scene.fog = new THREE.FogExp2("#071018", 0.012 * budget.fogDensityScale);
 
-    const hemi = new THREE.HemisphereLight("#d7ecff", "#24180f", 0.38);
-    this.key = new THREE.DirectionalLight("#ffe2b0", 2.7);
+    const hemi = new THREE.HemisphereLight("#d7ecff", "#24180f", 0.42);
+    this.key = new THREE.DirectionalLight("#ffe2b0", 3.1);
     this.key.position.set(2.8, 3.8, 2.4);
     this.key.castShadow = budget.id !== "low";
     this.key.shadow.mapSize.set(budget.shadowMapSize, budget.shadowMapSize);
@@ -96,13 +112,15 @@ export class FacetfallStage {
     this.key.shadow.camera.top = 2.4;
     this.key.shadow.camera.bottom = -2.4;
     this.key.shadow.bias = -0.0008;
-    const rim = new THREE.DirectionalLight("#8fe4ff", 2.15);
-    rim.position.set(-2.8, 1.1, -2.2);
-    const fill = new THREE.PointLight("#f0b429", 0.55, 8, 2);
+    this.key.shadow.radius = 6;
+    this.rim = new THREE.DirectionalLight("#8fe4ff", 2.4);
+    this.rim.position.set(-2.8, 1.1, -2.2);
+    const rim = this.rim;
+    const fill = new THREE.PointLight("#f0b429", 0.28, 8, 2);
     fill.position.set(0.2, 0.4, 2.4);
-    const causticA = new THREE.PointLight("#9fe7ff", 2.1, 4.6, 2);
+    const causticA = new THREE.PointLight("#9fe7ff", 1.15, 4.6, 2);
     causticA.position.set(0.7, 0.55, 0.9);
-    const causticB = new THREE.PointLight("#ffd27a", 1.35, 3.8, 2);
+    const causticB = new THREE.PointLight("#ffd27a", 0.7, 3.8, 2);
     causticB.position.set(-0.65, -0.4, 0.85);
     this.scene.add(hemi, this.key, rim, fill, causticA, causticB, this.cube);
 
@@ -110,13 +128,15 @@ export class FacetfallStage {
 
     const ultra = budget.id === "ultra" || budget.id === "high";
     const rich = richGlass(budget);
-    this.glass = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.12, 1.12), cubeGlassMaterial(budget));
+    this.glass = new THREE.Mesh(this.cubeGeometry(rich), cubeGlassMaterial(budget));
     this.glass.renderOrder = 2;
+    this.glass.castShadow = false;
     this.cube.add(this.glass);
 
-    const rimShell = new THREE.Mesh(new THREE.BoxGeometry(1.148, 1.148, 1.148), fakeGlassMaterial("#f2fbff", 0.09));
-    rimShell.renderOrder = 3;
-    this.cube.add(rimShell);
+    this.rimShell = new THREE.Mesh(new THREE.BoxGeometry(1.148, 1.148, 1.148), fakeGlassMaterial("#f2fbff", 0.09));
+    this.rimShell.renderOrder = 3;
+    this.rimShell.visible = !rich;
+    this.cube.add(this.rimShell);
 
     const occluder = new THREE.Mesh(
       new THREE.BoxGeometry(0.97, 0.97, 0.97),
@@ -130,7 +150,7 @@ export class FacetfallStage {
       new THREE.MeshBasicMaterial({
         map: this.causticMap,
         transparent: true,
-        opacity: rich ? 0.78 : 0.28,
+        opacity: rich ? 0.46 : 0.22,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       }),
@@ -172,6 +192,7 @@ export class FacetfallStage {
       bar.rotation.set(rx, ry, rz);
       this.frame.add(bar);
     }
+    this.frame.visible = !rich;
     this.cube.add(this.frame);
 
     const cellGeo = crystalGeometry();
@@ -180,6 +201,25 @@ export class FacetfallStage {
     this.cells.castShadow = ultra;
     this.cells.receiveShadow = ultra;
     this.shards = new THREE.InstancedMesh(cellGeo, shardGlassMaterial(budget, true), 48);
+    this.shards.castShadow = ultra;
+    this.cores = new THREE.InstancedMesh(
+      crystalCoreGeometry(),
+      new THREE.MeshStandardMaterial({
+        color: "#ffffff",
+        emissive: "#ffffff",
+        emissiveIntensity: 0.62,
+        roughness: 0.18,
+        metalness: 0,
+        transparent: true,
+        opacity: 0.88,
+      }),
+      6 * RULES.cols * RULES.rows + 48,
+    );
+    this.cores.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.dummy.scale.setScalar(0.0001);
+    this.dummy.updateMatrix();
+    for (let i = 0; i < this.cores.count; i++) this.cores.setMatrixAt(i, this.dummy.matrix);
+    this.cores.instanceMatrix.needsUpdate = true;
     this.ghosts = new THREE.InstancedMesh(
       cellGeo,
       new THREE.MeshBasicMaterial({ color: "#d7fbff", transparent: true, opacity: 0.22, depthWrite: false }),
@@ -187,8 +227,9 @@ export class FacetfallStage {
     );
     this.cells.renderOrder = 6;
     this.shards.renderOrder = 7;
-    this.ghosts.renderOrder = 8;
-    this.cube.add(this.cells, this.shards, this.ghosts);
+    this.cores.renderOrder = 8;
+    this.ghosts.renderOrder = 9;
+    this.cube.add(this.cells, this.shards, this.cores, this.ghosts);
 
     for (const id of FACE_IDS) {
       const pose = FACE_POSE[id];
@@ -232,7 +273,7 @@ export class FacetfallStage {
           roughness: 0.82,
           metalness: 0.02,
           transparent: true,
-          opacity: 0.72,
+          opacity: 0.28,
           side: THREE.FrontSide,
           depthWrite: false,
         }),
@@ -266,7 +307,7 @@ export class FacetfallStage {
 
     const floor = new THREE.Mesh(
       new THREE.CircleGeometry(3.4, 48),
-      new THREE.ShadowMaterial({ opacity: 0.28 }),
+      new THREE.ShadowMaterial({ opacity: 0.42 }),
     );
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -1.15;
@@ -274,7 +315,7 @@ export class FacetfallStage {
     this.scene.add(floor);
 
     const stars = new THREE.BufferGeometry();
-    const count = Math.round(520 * budget.particleScale);
+    const count = Math.round(780 * budget.particleScale);
     const pos = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
       pos[i * 3] = (hash(i) - 0.5) * 18;
@@ -282,7 +323,11 @@ export class FacetfallStage {
       pos[i * 3 + 2] = (hash(i + 17) - 0.5) * 18;
     }
     stars.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    this.scene.add(new THREE.Points(stars, new THREE.PointsMaterial({ color: "#d7ecff", size: 0.026 })));
+    this.scene.add(new THREE.Points(stars, new THREE.PointsMaterial({ color: "#d5e4f2", size: 0.028, sizeAttenuation: true })));
+
+    const sky = refractionSky();
+    sky.position.set(0.0, 0.0, -1.55);
+    this.scene.add(sky);
 
     const nebula = new THREE.Mesh(
       new THREE.SphereGeometry(16, 32, 20),
@@ -302,30 +347,16 @@ export class FacetfallStage {
 
   bindEnvironment(renderer: THREE.WebGLRenderer): void {
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const studio = new THREE.Scene();
-    studio.add(new THREE.HemisphereLight("#f4fbff", "#1a120c", 0.4));
-    const panel = (color: string, x: number, y: number, z: number, w: number, h: number) => {
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color }));
-      mesh.position.set(x, y, z);
-      mesh.lookAt(0, 0, 0);
-      studio.add(mesh);
-    };
-    panel("#fff6e4", 4, 3, 2, 3.2, 2.2);
-    panel("#9fe7ff", -4, 1.2, -1, 2.6, 3.4);
-    panel("#ffd2a1", 0, -3, 2, 4, 1.4);
-    this.envMap = pmrem.fromScene(studio, 0.02).texture;
+    const room = new RoomEnvironment();
+    this.envMap = pmrem.fromScene(room, 0.04).texture;
     this.scene.environment = this.envMap;
+    room.dispose();
     pmrem.dispose();
-    studio.traverse((obj) => {
-      const mesh = obj as THREE.Mesh;
-      mesh.geometry?.dispose();
-      const mat = mesh.material;
-      if (mat && !Array.isArray(mat)) mat.dispose();
-    });
     renderer.shadowMap.enabled = this.budget.id !== "low";
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = this.budget.id === "ultra" ? 1.02 : 1;
+    renderer.toneMappingExposure = this.budget.id === "ultra" ? 0.84 : 1;
+    renderer.transmissionResolutionScale = 1;
   }
 
   applyQuality(budget: QualityBudget, view: AdaptiveView, pixelRatio: number, renderer: THREE.WebGLRenderer): void {
@@ -341,8 +372,39 @@ export class FacetfallStage {
     if (this.scene.fog instanceof THREE.FogExp2) this.scene.fog.density = 0.022 * budget.fogDensityScale * view.fogScale;
     this.key.castShadow = budget.id !== "low";
     renderer.shadowMap.enabled = this.key.castShadow;
-    if (changed) this.post.configure(renderer, this.scene, this.camera, budget, this.width, this.height);
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.transmissionResolutionScale = 1;
+    if (changed) {
+      this.rebuildGlass(budget);
+      this.post.configure(renderer, this.scene, this.camera, budget, this.width, this.height);
+    }
     this.post.resize(this.width, this.height, floored);
+  }
+
+  lookGlass(): Record<string, unknown> {
+    const glass = this.glass.material as THREE.MeshPhysicalMaterial;
+    const shard = this.shards.material as THREE.MeshPhysicalMaterial;
+    return {
+      budget: this.budget.id,
+      post: this.post.enabled,
+      envMap: Boolean(this.scene.environment),
+      glassType: glass.type,
+      transmission: glass.transmission ?? 0,
+      thickness: glass.thickness ?? 0,
+      ior: glass.ior ?? 0,
+      roughness: glass.roughness ?? 0,
+      clearcoat: glass.clearcoat ?? 0,
+      geometry: this.glass.geometry.type,
+      frameVisible: this.frame.visible,
+      shardType: shard.type,
+      shardTransmission: shard.transmission ?? 0,
+      shardRoughness: shard.roughness ?? 0,
+      squash: this.squash,
+      squashAge: this.squashAge,
+      lockCells: this.lockCells.size,
+      transmissionResolutionScale: 1,
+      attenuationDistance: glass.attenuationDistance ?? 0,
+    };
   }
 
   resize(width: number, height: number): void {
@@ -355,7 +417,7 @@ export class FacetfallStage {
     const z = portrait ? (shortPortrait ? 7.2 : 7.15) : landscapeShort ? 2.22 : 2.92;
     this.camera.position.set(portrait ? 0.42 : 0.68, portrait ? 0.36 : landscapeShort ? 0.22 : 0.34, z);
     this.camera.position.x = portrait && shortPortrait ? 0.28 : this.camera.position.x;
-    this.camera.lookAt(0, portrait ? (shortPortrait ? -0.55 : -0.66) : landscapeShort ? 0.0 : 0.02, 0);
+    this.camera.lookAt(0, portrait ? (shortPortrait ? -0.72 : -0.92) : landscapeShort ? 0.0 : 0.02, 0);
     this.camera.updateProjectionMatrix();
     this.post.resize(width, height, this.pixelRatio);
   }
@@ -416,12 +478,36 @@ export class FacetfallStage {
     return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
   }
 
-  pulse(kind: "clear" | "affinity" | "unlock" | "ring" | "cube" | "lock" | "edge", sim: FacetfallSim, face?: FaceId): void {
+  pulse(
+    kind: "clear" | "affinity" | "unlock" | "ring" | "cube" | "lock" | "edge",
+    sim: FacetfallSim,
+    face?: FaceId,
+    cells?: readonly (readonly [number, number])[],
+  ): void {
     this.vfxLife = kind === "cube" || kind === "ring" ? 1.1 : 0.7;
     if (kind === "unlock") this.unlockFlash = 1;
     if (kind === "lock" && face) {
-      this.squash = 1;
-      this.lockCells = new Set(this.pendingLock);
+      const landed = cells?.length ? cells : [...this.pendingLock].map((key) => key.split(":").slice(1).map(Number) as [number, number]);
+      this.lockCells = new Set(landed.map(([x, y]) => `${face}:${x}:${y}`));
+      const vis = this.shardVis.get(face);
+      const originX = landed.length ? Math.min(...landed.map(([x]) => x)) : 0;
+      const originY = landed.length ? Math.min(...landed.map(([, y]) => y)) : 0;
+      const fromX = vis?.x ?? originX;
+      const fromY = vis?.y ?? originY;
+      const travel = Math.max(Math.abs(originX - fromX), Math.abs(originY - fromY));
+      this.landAnim = {
+        face,
+        cells: landed.map(([x, y]) => ({
+          x,
+          y,
+          fromX: fromX + (x - originX),
+          fromY: fromY + (y - originY),
+        })),
+        t: 0,
+        dur: Math.min(0.24, Math.max(0.07, 0.07 * Math.max(1, travel))),
+      };
+      this.squash = 0;
+      this.squashAge = 1;
     }
     if (kind === "clear" && face) this.spawnBurst(face, sim);
     if (kind === "affinity" && face) this.aimBeams(face);
@@ -442,7 +528,9 @@ export class FacetfallStage {
     }
     this.settleCube(dt);
     if (this.causticMap && !this.reducedMotion) paintCaustics(this.causticMap, sim.time);
-    this.squash = Math.max(0, this.squash - dt * 1.55);
+    this.stepLandAnim(dt);
+    this.squashAge += dt;
+    this.squash = this.landAnim ? 0 : this.landingSquash();
 
     const camDir = new THREE.Vector3();
     this.camera.getWorldDirection(camDir);
@@ -459,21 +547,39 @@ export class FacetfallStage {
           const sideMud = !this.sculpture && id !== sim.focus && facing > -0.12 && facing < 0.28;
           const visible = Boolean(locked) && face.unlocked && !sideMud;
           const land = this.squash > 0 && this.lockCells.has(`${id}:${x}:${y}`) ? this.squash : 0;
-          this.placeOnFace(pose, x, y, visible ? 0.03 : 0.01, visible ? (back ? 0.9 : 1) : 0.0001, land, land * 0.045);
+          const falling = this.landPose.get(`${id}:${x}:${y}`);
+          this.placeOnFace(
+            pose,
+            falling?.x ?? x,
+            falling?.y ?? y,
+            visible ? 0.03 : 0.01,
+            visible ? (back ? 0.9 : 1) : 0.0001,
+            land,
+            land * 0.045,
+          );
           this.cells.setMatrixAt(i, this.dummy.matrix);
           if (locked) this.color.set(FACE_BY_ID[locked.affinity].hex);
           else this.color.set("#101820");
-          if (id === sim.focus && locked) this.color.offsetHSL(0, 0.04, 0.04);
+          if (locked) this.color.offsetHSL(0, 0.28, -0.02);
           if (id !== sim.focus) {
-            this.color.offsetHSL(0, -0.42, 0.04);
-            this.color.multiplyScalar(0.26);
+            this.color.offsetHSL(0, -0.25, -0.02);
+            this.color.multiplyScalar(0.42);
           }
           if (back && locked) {
             this.color.set("#9eb4c4");
-            this.color.offsetHSL(0, -0.2, 0.08);
-            this.color.multiplyScalar(0.62);
+            this.color.multiplyScalar(0.7);
           }
           this.cells.setColorAt(i, this.color);
+          if (visible) {
+            this.dummy.scale.multiplyScalar(0.62);
+            this.dummy.updateMatrix();
+            this.cores.setMatrixAt(i, this.dummy.matrix);
+            this.cores.setColorAt(i, this.color);
+          } else {
+            this.dummy.scale.setScalar(0.0001);
+            this.dummy.updateMatrix();
+            this.cores.setMatrixAt(i, this.dummy.matrix);
+          }
           i++;
         }
       }
@@ -487,9 +593,9 @@ export class FacetfallStage {
       const well = this.wells[FACE_IDS.indexOf(id)]!;
       const wellMat = well.material as THREE.MeshStandardMaterial;
       wellMat.color.set(id === sim.focus ? "#102033" : "#0b141e");
-      wellMat.opacity = id === sim.focus ? 0.26 : back ? 0.05 : 0.08;
+      wellMat.opacity = id === sim.focus ? 0.04 : back ? 0.03 : 0.04;
       const plate = this.plates[FACE_IDS.indexOf(id)]!;
-      (plate.material as THREE.MeshStandardMaterial).opacity = face.unlocked ? (id === sim.focus ? 0.28 : back ? 0.04 : 0.05) : 0.03;
+      (plate.material as THREE.MeshStandardMaterial).opacity = face.unlocked ? (id === sim.focus ? 0.035 : back ? 0.02 : 0.03) : 0.015;
     }
     this.cells.instanceMatrix.needsUpdate = true;
     if (this.cells.instanceColor) this.cells.instanceColor.needsUpdate = true;
@@ -507,20 +613,24 @@ export class FacetfallStage {
       if (!this.sculpture && id !== sim.focus && facing > -0.12 && facing < 0.28) continue;
       const pose = FACE_POSE[id];
       const def = SHARD_BY_ID[face.active.id]!;
-      const vis = this.springShard(id, face.active.x, face.active.y, dt, face.active.id);
+      const vis = this.tweenShard(id, face.active.x, face.active.y, dt, face.active.id);
       const bob = this.reducedMotion ? 0 : Math.sin(sim.time * 6) * 0.004;
-      const squash = id === sim.focus ? this.squash * 0.55 : 0;
+      const squash = id === sim.focus ? this.squash * 0.35 : 0;
       for (const [x, y] of occupies({ ...face.active, x: vis.x, y: vis.y })) {
         if (y < 0) continue;
-        this.placeOnFace(pose, x, y, 0.045 + bob, 1, squash);
+        this.placeOnFace(pose, x, y, 0.07 + bob, 1, squash);
         this.shards.setMatrixAt(g, this.dummy.matrix);
         this.color.set(FACE_BY_ID[def.affinity].hex);
-        this.color.offsetHSL(0, 0.08, 0.18);
+        this.color.offsetHSL(0, 0.3, -0.01);
         if (id !== sim.focus) {
-          this.color.offsetHSL(0, -0.4, 0.02);
-          this.color.multiplyScalar(0.3);
+          this.color.offsetHSL(0, -0.25, -0.04);
+          this.color.multiplyScalar(0.45);
         }
         this.shards.setColorAt(g, this.color);
+        this.dummy.scale.multiplyScalar(0.62);
+        this.dummy.updateMatrix();
+        this.cores.setMatrixAt(6 * RULES.cols * RULES.rows + g, this.dummy.matrix);
+        this.cores.setColorAt(6 * RULES.cols * RULES.rows + g, this.color);
         g++;
       }
     }
@@ -531,6 +641,13 @@ export class FacetfallStage {
     }
     this.shards.instanceMatrix.needsUpdate = true;
     if (this.shards.instanceColor) this.shards.instanceColor.needsUpdate = true;
+    for (let c = 6 * RULES.cols * RULES.rows + g; c < this.cores.count; c++) {
+      this.dummy.scale.setScalar(0.0001);
+      this.dummy.updateMatrix();
+      this.cores.setMatrixAt(c, this.dummy.matrix);
+    }
+    this.cores.instanceMatrix.needsUpdate = true;
+    if (this.cores.instanceColor) this.cores.instanceColor.needsUpdate = true;
 
     let gh = 0;
     const focus = sim.faces[sim.focus];
@@ -556,7 +673,9 @@ export class FacetfallStage {
     this.vfxLife = Math.max(0, this.vfxLife - dt);
     this.unlockFlash = Math.max(0, this.unlockFlash - dt);
     for (const beam of this.beams) {
-      (beam.material as THREE.MeshBasicMaterial).opacity = this.vfxLife > 0 ? Math.min(0.85, this.vfxLife) : 0;
+      const beamMat = beam.material as THREE.MeshBasicMaterial;
+      if (this.vfxLife <= 0) beamMat.opacity = 0;
+      else if (beamMat.opacity > 0) beamMat.opacity = Math.min(0.85, this.vfxLife);
     }
     for (const burst of this.bursts) {
       burst.life -= dt;
@@ -596,41 +715,106 @@ export class FacetfallStage {
     const angle = 2 * Math.acos(Math.min(1, Math.abs(delta.w)));
     const s = Math.sqrt(Math.max(1e-8, 1 - delta.w * delta.w));
     const axis = angle < 1e-4 ? new THREE.Vector3() : new THREE.Vector3(delta.x / s, delta.y / s, delta.z / s);
-    const accel = axis.multiplyScalar(angle * 22).addScaledVector(this.spin, -5.2);
+    const accel = axis.multiplyScalar(angle * 42).addScaledVector(this.spin, -8.2);
     this.spin.addScaledVector(accel, dt);
     const step = this.spin.length() * dt;
     if (step > 1e-5) {
-      const dq = new THREE.Quaternion().setFromAxisAngle(this.spin.clone().normalize(), Math.min(step, angle + 0.02));
+      const dq = new THREE.Quaternion().setFromAxisAngle(this.spin.clone().normalize(), Math.min(step, 0.28));
       this.cube.quaternion.premultiply(dq).normalize();
     }
-    if (angle < 0.002 && this.spin.length() < 0.02) this.cube.quaternion.copy(this.targetQuat);
+    if (angle < 0.0015 && this.spin.length() < 0.015) this.cube.quaternion.copy(this.targetQuat);
   }
 
-  private springShard(id: FaceId, x: number, y: number, dt: number, piece: string): { x: number; y: number } {
+  private tweenShard(id: FaceId, x: number, y: number, dt: number, piece: string): { x: number; y: number } {
     let vis = this.shardVis.get(id);
-    if (!vis || vis.piece !== piece || y < vis.y - 1.5) {
-      vis = { x, y, vx: 0, vy: 0, piece };
+    if (!vis || vis.piece !== piece) {
+      vis = { x, y, fromX: x, fromY: y, toX: x, toY: y, t: 1, dur: 0.07, piece };
       this.shardVis.set(id, vis);
+    }
+    if (vis.toX !== x || vis.toY !== y) {
+      vis.fromX = vis.x;
+      vis.fromY = vis.y;
+      vis.toX = x;
+      vis.toY = y;
+      vis.t = 0;
+      const travel = Math.max(Math.abs(x - vis.fromX), Math.abs(y - vis.fromY), 1);
+      vis.dur = Math.min(0.28, 0.07 * travel);
     }
     if (this.reducedMotion || dt > 0.25) {
       vis.x = x;
       vis.y = y;
-      vis.vx = 0;
-      vis.vy = 0;
+      vis.t = 1;
       return vis;
     }
-    let left = dt;
-    while (left > 1e-4) {
-      const h = Math.min(left, 1 / 60);
-      vis.vx += (x - vis.x) * 42 * h;
-      vis.vy += (y - vis.y) * 36 * h;
-      vis.vx *= Math.exp(-h * 6.5);
-      vis.vy *= Math.exp(-h * 6);
-      vis.x += vis.vx * h;
-      vis.y += vis.vy * h;
-      left -= h;
-    }
+    vis.t = Math.min(1, vis.t + dt / vis.dur);
+    const ease = 1 - (1 - vis.t) ** 3;
+    vis.x = vis.fromX + (vis.toX - vis.fromX) * ease;
+    vis.y = vis.fromY + (vis.toY - vis.fromY) * ease;
     return vis;
+  }
+
+  private stepLandAnim(dt: number): void {
+    this.landPose.clear();
+    const anim = this.landAnim;
+    if (!anim) return;
+    if (this.reducedMotion || dt > 0.25) {
+      this.landAnim = null;
+      this.squash = 1;
+      this.squashAge = 0;
+      return;
+    }
+    anim.t = Math.min(1, anim.t + dt / anim.dur);
+    const ease = 1 - (1 - anim.t) ** 3;
+    for (const cell of anim.cells) {
+      this.landPose.set(`${anim.face}:${cell.x}:${cell.y}`, {
+        x: cell.fromX + (cell.x - cell.fromX) * ease,
+        y: cell.fromY + (cell.y - cell.fromY) * ease,
+      });
+    }
+    if (anim.t >= 1) {
+      this.landAnim = null;
+      this.landPose.clear();
+      this.squash = 1;
+      this.squashAge = 0;
+    }
+  }
+
+  private landingSquash(): number {
+    if (this.reducedMotion || this.squashAge >= 0.25) return 0;
+    if (this.squashAge < 0.05) return 1;
+    const u = (this.squashAge - 0.05) / 0.2;
+    const spring = Math.exp(-u * 2.15) * (0.5 + 0.5 * Math.cos(u * Math.PI));
+    return Math.max(0, spring);
+  }
+
+  private cubeGeometry(rich: boolean): THREE.BufferGeometry {
+    return rich ? new RoundedBoxGeometry(1.12, 1.12, 1.12, 8, 0.17) : new THREE.BoxGeometry(1.12, 1.12, 1.12);
+  }
+
+  private rebuildGlass(budget: QualityBudget): void {
+    const rich = richGlass(budget);
+    const ultra = budget.id === "ultra" || budget.id === "high";
+    const prevGlass = this.glass.material;
+    const prevGeo = this.glass.geometry;
+    this.glass.geometry = this.cubeGeometry(rich);
+    this.glass.material = cubeGlassMaterial(budget);
+    prevGeo.dispose();
+    if (Array.isArray(prevGlass)) prevGlass.forEach((mat) => mat.dispose());
+    else prevGlass.dispose();
+    this.rimShell.visible = !rich;
+    this.frame.visible = !rich;
+    const prevCells = this.cells.material;
+    const prevShards = this.shards.material;
+    this.cells.material = shardGlassMaterial(budget, false);
+    this.shards.material = shardGlassMaterial(budget, true);
+    this.cells.castShadow = ultra;
+    this.cells.receiveShadow = ultra;
+    this.shards.castShadow = ultra;
+    if (Array.isArray(prevCells)) prevCells.forEach((mat) => mat.dispose());
+    else prevCells.dispose();
+    if (Array.isArray(prevShards)) prevShards.forEach((mat) => mat.dispose());
+    else prevShards.dispose();
+    if (this.caustic) (this.caustic.material as THREE.MeshBasicMaterial).opacity = rich ? 0.46 : 0.22;
   }
 
   private syncEdgeGlow(sim: FacetfallSim): void {
@@ -755,6 +939,7 @@ export class FacetfallStage {
       beam.scale.set(1, from.distanceTo(to), 1);
       beam.lookAt(to);
       beam.rotateX(Math.PI / 2);
+      (beam.material as THREE.MeshBasicMaterial).opacity = 0.85;
       i++;
       if (i >= this.beams.length) break;
     }
@@ -773,10 +958,10 @@ export class FacetfallStage {
     const ly = WELL_H / 2 - (y + 0.5) * PITCH_Y + lift;
     this.dummy.position.set(lx, ly, depth);
     this.dummy.rotation.set(0, 0, 0);
-    const gem = Math.min(CELL_X, CELL_Y) * 0.94 * scale;
-    const wide = 1 + squash * 0.62;
-    const flat = 1 - squash * 0.58;
-    this.dummy.scale.set(gem * wide, gem * flat, gem * 0.85 * wide);
+    const gem = Math.min(CELL_X, CELL_Y) * 1.02 * scale;
+    const wide = 1 + squash * 0.12;
+    const flat = 1 - squash * 0.15;
+    this.dummy.scale.set(gem * wide, gem * flat, gem * 1.48 * wide);
     void CELL_Z;
     this.dummy.updateMatrix();
     const face = new THREE.Matrix4().compose(pose.pos, new THREE.Quaternion().setFromEuler(pose.rot), new THREE.Vector3(1, 1, 1));
@@ -784,6 +969,64 @@ export class FacetfallStage {
     this.dummy.matrix.decompose(this.dummy.position, this.dummy.quaternion, this.dummy.scale);
     this.dummy.updateMatrix();
   }
+}
+
+function refractionSky(): THREE.Mesh {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 1024;
+  const ctx = canvas.getContext("2d")!;
+  const sky = ctx.createLinearGradient(0, 0, 0, 1024);
+  sky.addColorStop(0, "#0a1c30");
+  sky.addColorStop(0.5, "#16344c");
+  sky.addColorStop(1, "#0b1824");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 1024, 1024);
+  for (let i = 0; i < 16; i++) {
+    const x = hash(i + 3) * 1024;
+    const y = hash(i + 19) * 1024;
+    const r = 70 + hash(i + 41) * 180;
+    const glow = ctx.createRadialGradient(x, y, 6, x, y, r);
+    const hue = i % 3 === 0 ? "90, 170, 220" : i % 3 === 1 ? "196, 128, 72" : "88, 96, 168";
+    glow.addColorStop(0, `rgba(${hue}, 0.72)`);
+    glow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "rgba(206, 236, 255, 0.92)";
+  ctx.lineWidth = 22;
+  ctx.beginPath();
+  ctx.moveTo(20, 430);
+  ctx.bezierCurveTo(260, 360, 520, 560, 1000, 470);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(255, 206, 140, 0.78)";
+  ctx.lineWidth = 16;
+  ctx.beginPath();
+  ctx.moveTo(30, 690);
+  ctx.bezierCurveTo(300, 610, 640, 790, 1000, 680);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(168, 206, 255, 0.7)";
+  ctx.lineWidth = 14;
+  ctx.beginPath();
+  ctx.moveTo(40, 250);
+  ctx.bezierCurveTo(280, 180, 620, 340, 980, 220);
+  ctx.stroke();
+  for (let i = 0; i < 180; i++) {
+    const x = 24 + hash(i + 4) * 976;
+    const y = 24 + hash(i + 21) * 976;
+    const r = (i % 9 === 0 ? 3.4 : 1.6) + hash(i + 8) * 2.1;
+    ctx.fillStyle = i % 5 === 0 ? "rgba(255, 226, 164, 0.98)" : "rgba(226, 240, 252, 0.96)";
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.Mesh(
+    new THREE.PlaneGeometry(9.2, 9.2),
+    new THREE.MeshBasicMaterial({ map, transparent: false }),
+  );
 }
 
 function softField(inner: string, outer: string, width: number, height: number): THREE.Mesh {
@@ -815,7 +1058,7 @@ function motifTexture(id: FaceId): THREE.CanvasTexture {
   ctx.clearRect(0, 0, 256, 256);
   ctx.strokeStyle = FACE_BY_ID[id].hex;
   ctx.fillStyle = FACE_BY_ID[id].hex;
-  ctx.globalAlpha = 0.85;
+  ctx.globalAlpha = 0.45;
   ctx.lineWidth = 6;
   ctx.translate(128, 128);
   if (id === "dawn") {

@@ -89,6 +89,7 @@ async function assertLayout(page, label) {
       }
       const pairs = [
         [".gd-coach-card", ".net"],
+        [".gd-skip-btn", ".net"],
         [".next", ".banner"],
         [".goal", ".net"],
         [".timers", ".net"],
@@ -218,6 +219,7 @@ async function runNarrowLayouts() {
   for (const viewport of [
     { name: "390x844 portrait", width: 390, height: 844 },
     { name: "412x915 portrait", width: 412, height: 915 },
+    { name: "540x960 portrait", width: 540, height: 960 },
     { name: "360x640 portrait", width: 360, height: 640 },
     { name: "640x360 landscape", width: 640, height: 360 },
   ]) {
@@ -236,6 +238,27 @@ async function runNarrowLayouts() {
     await page.evaluate(() => window.__GAME_TEST_HOOKS__.forceChapter(2));
     await page.waitForTimeout(250);
     await assertLayout(page, `${viewport.name} chapter 2`);
+    await page.evaluate(() => window.__GAME_TEST_HOOKS__.forceFinale(true));
+    await page.waitForTimeout(200);
+    const finaleHit = await page.evaluate(() => {
+      const card = document.querySelector(".finale-overlay .card");
+      if (!card) return "missing finale card";
+      const box = card.getBoundingClientRect();
+      if (box.bottom > window.innerHeight + 1 || box.top < -1) return "finale card leaves the viewport";
+      const buttons = [...document.querySelectorAll(".touch button, .net .face")].filter((node) => {
+        const style = getComputedStyle(node);
+        const rect = node.getBoundingClientRect();
+        return style.display !== "none" && style.visibility !== "hidden" && rect.width > 0 && rect.height > 0;
+      });
+      for (const node of buttons) {
+        const rect = node.getBoundingClientRect();
+        const overlapX = Math.min(box.right, rect.right) - Math.max(box.left, rect.left);
+        const overlapY = Math.min(box.bottom, rect.bottom) - Math.max(box.top, rect.top);
+        if (overlapX > 2 && overlapY > 2) return `finale card overlaps ${node.textContent}`;
+      }
+      return "";
+    });
+    if (finaleHit) throw new Error(`${viewport.name}: ${finaleHit}`);
     const cubeShare = await page.evaluate(() => {
       const well = window.__GAME_TEST_HOOKS__.wellRect();
       return well.h / window.innerHeight;

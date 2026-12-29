@@ -72,6 +72,8 @@ export class FacetfallApp {
   private gpuRenderer = "";
   private stuckFor = 0;
   private lastChapter = 1;
+  private lastCalls = 0;
+  private lastTriangles = 0;
   private timelapse = false;
   private timelapseIndex = 0;
   private filmCard: HTMLElement | null = null;
@@ -97,6 +99,7 @@ export class FacetfallApp {
     this.renderer.setPixelRatio(this.governor.pixelRatio);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.info.autoReset = false;
     this.stage = new FacetfallStage(budget, this.renderer);
     this.stage.resize(window.innerWidth, window.innerHeight);
     this.sim = createSim(seed, 1);
@@ -215,7 +218,10 @@ export class FacetfallApp {
       targetFps: this.governor.targetFps,
       fpsPolicy: this.governor.fpsPolicy,
       frameP90Ms: this.frameP90(),
-      calls: this.renderer.info.render.calls,
+      calls: this.lastCalls,
+      triangles: this.lastTriangles,
+      gpu: this.gpuRenderer,
+      glass: this.stage.lookGlass(),
       faces: FACE_IDS.filter((id) => this.sim.faces[id].unlocked).length,
       helpOpen: this.codex.isOpen,
     };
@@ -360,10 +366,10 @@ export class FacetfallApp {
     for (const event of this.sim.events) {
       const face = event.face ?? this.sim.focus;
       if (event.type === "shift") this.score.play("shift", face);
-      if (event.type === "rotate_shard") this.score.play("rotate", face);
+      if (event.type === "rotate_shard" || event.type === "rotate_cube") this.score.play("rotate", face);
       if (event.type === "lock") {
         this.score.play("lock", face);
-        this.stage.pulse("lock", this.sim, face);
+        this.stage.pulse("lock", this.sim, face, event.cells);
       }
       if (event.type === "clear") {
         this.cleared = true;
@@ -408,7 +414,10 @@ export class FacetfallApp {
     this.stage.cinematic = this.cinematic;
     this.stage.setOrbit(this.orbitYaw, this.orbitPitch);
     this.stage.sync(this.sim, dt);
+    this.renderer.info.reset();
     this.stage.render(this.renderer);
+    this.lastCalls = this.renderer.info.render.calls;
+    this.lastTriangles = this.renderer.info.render.triangles;
     if (!this.film) this.hud.sync(this.sim);
     this.showhow.tick(dt);
     this.showhow.place(this.stage.wellScreenRect(this.canvas, this.sim.focus));

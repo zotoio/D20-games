@@ -27,8 +27,8 @@ export class FacetfallScore {
   private muted = false;
   private tap: MediaStreamAudioDestinationNode | null = null;
   private readonly master = new Tone.Gain(0.78).toDestination();
-  private readonly music = new Tone.Gain(0.58).connect(this.master);
-  private readonly sfx = new Tone.Gain(0.92).connect(this.master);
+  private readonly music = new Tone.Gain(0.62).connect(this.master);
+  private readonly sfx = new Tone.Gain(0.31).connect(this.master);
   private readonly tension = new Tone.Gain(0).connect(this.music);
   private readonly voices: FaceVoice[] = [];
   private readonly bass: Tone.MonoSynth;
@@ -61,38 +61,39 @@ export class FacetfallScore {
     }).connect(this.music);
     this.pad.volume.value = -10;
     this.lead = new Tone.Synth({
-      oscillator: { type: "triangle" },
-      envelope: { attack: 0.01, decay: 0.16, sustain: 0.08, release: 0.2 },
+      oscillator: { type: "square" },
+      envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.03 },
     }).connect(this.sfx);
+    this.lead.volume.value = -1;
     this.noise = new Tone.NoiseSynth({
-      noise: { type: "pink" },
-      envelope: { attack: 0.001, decay: 0.08, sustain: 0, release: 0.04 },
+      noise: { type: "white" },
+      envelope: { attack: 0.001, decay: 0.035, sustain: 0, release: 0.02 },
     }).connect(this.sfx);
-    this.noise.volume.value = -18;
+    this.noise.volume.value = -3;
     this.thud = new Tone.MembraneSynth({
-      pitchDecay: 0.04,
-      octaves: 3.2,
-      envelope: { attack: 0.001, decay: 0.22, sustain: 0, release: 0.12 },
+      pitchDecay: 0.03,
+      octaves: 2.4,
+      envelope: { attack: 0.001, decay: 0.12, sustain: 0, release: 0.06 },
     }).connect(this.sfx);
-    this.thud.volume.value = -10;
+    this.thud.volume.value = -8;
     this.glass = new Tone.MetalSynth({
-      envelope: { attack: 0.001, decay: 0.16, release: 0.08 },
+      envelope: { attack: 0.001, decay: 0.22, release: 0.12 },
       harmonicity: 5.1,
-      modulationIndex: 16,
-      resonance: 2800,
-      octaves: 0.8,
+      modulationIndex: 22,
+      resonance: 4200,
+      octaves: 1.1,
     }).connect(this.sfx);
-    this.glass.volume.value = -18;
+    this.glass.volume.value = -3;
     this.whoosh = new Tone.NoiseSynth({
       noise: { type: "brown" },
-      envelope: { attack: 0.01, decay: 0.18, sustain: 0, release: 0.08 },
+      envelope: { attack: 0.012, decay: 0.22, sustain: 0, release: 0.1 },
     }).connect(this.sfx);
-    this.whoosh.volume.value = -16;
+    this.whoosh.volume.value = -1;
     this.shatter = new Tone.NoiseSynth({
       noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 0.28, sustain: 0, release: 0.16 },
+      envelope: { attack: 0.001, decay: 0.32, sustain: 0, release: 0.18 },
     }).connect(this.sfx);
-    this.shatter.volume.value = -14;
+    this.shatter.volume.value = -2;
     const types: OscillatorType[] = ["triangle", "sine", "sawtooth", "sine", "square", "triangle"];
     FACE_ORDER.forEach((id, i) => {
       const pan = new Tone.Panner([-0.7, 0.55, -0.4, 0.4, -0.2, 0.25][i]!).connect(this.music);
@@ -181,31 +182,34 @@ export class FacetfallScore {
     const hz = FACE_BY_ID[face].voiceHz;
     const when = this.nextTime();
     if (kind === "shift") {
-      voice.synth.triggerAttackRelease(hz * 2, "32n", when, 0.18);
-      this.noise.triggerAttackRelease("32n", when, 0.08);
+      this.lead.triggerAttackRelease(1860, 0.035, when, 0.9);
+      this.noise.triggerAttackRelease(0.035, when, 0.6);
     } else if (kind === "rotate") {
-      voice.synth.triggerAttackRelease([hz * 2, hz * 2.5], "16n", when, 0.2);
-      this.glass.triggerAttackRelease("32n", when, 0.22);
+      this.whoosh.triggerAttackRelease(0.24, when, 1);
+      this.lead.triggerAttackRelease(740, 0.07, when + 0.02, 0.4);
     } else if (kind === "lock") {
-      this.lead.triggerAttackRelease(hz, "16n", when, 0.28);
-      this.thud.triggerAttackRelease(hz * 0.5, "16n", when, 0.7);
-      this.noise.triggerAttackRelease("16n", when, 0.16);
+      this.glass.triggerAttackRelease(1480, 0.18, when, 0.9);
+      this.thud.triggerAttackRelease(hz * 0.5, 0.1, when, 0.45);
     } else if (kind === "clear") {
-      voice.synth.triggerAttackRelease([hz, hz * 1.5, hz * 2, hz * 2.5], "8n", when, 0.32);
-      this.shatter.triggerAttackRelease("8n", when, 0.45);
-      this.glass.triggerAttackRelease("16n", when + 0.03, 0.18);
+      this.shatter.triggerAttackRelease(0.28, when, 0.95);
+      this.glass.triggerAttackRelease(2100, 0.16, when + 0.02, 0.55);
+      this.glass.triggerAttackRelease(2800, 0.12, when + 0.07, 0.35);
     } else if (kind === "warn") {
       voice.synth.triggerAttackRelease(hz * 0.75, "8n", when, 0.22);
     } else if (kind === "affinity") {
       voice.synth.triggerAttackRelease([hz * 1.25, hz * 1.5, hz * 2], "8n", when, 0.26);
     } else if (kind === "ring") {
-      this.pad.triggerAttackRelease(["A3", "C#4", "E4", "G#4", "B4"], "2n", when, 0.4);
+      this.shatter.triggerAttackRelease(0.36, when, 0.8);
+      this.glass.triggerAttackRelease(980, 0.28, when, 0.7);
+      this.lead.triggerAttackRelease(1320, 0.12, when + 0.04, 0.4);
     } else if (kind === "cube") {
-      this.pad.triggerAttackRelease(["A3", "E4", "A4", "C#5", "E5"], "1n", when, 0.45);
+      this.shatter.triggerAttackRelease(0.42, when, 0.9);
+      this.glass.triggerAttackRelease(660, 0.4, when, 0.75);
+      this.pad.triggerAttackRelease(["A3", "E4", "A4", "C#5", "E5"], "1n", when, 0.28);
     } else {
-      voice.synth.triggerAttackRelease(hz * 1.33, "16n", when, 0.22);
-      this.whoosh.triggerAttackRelease("8n", when, 0.4);
-      this.glass.triggerAttackRelease("32n", when + 0.04, 0.16);
+      this.whoosh.triggerAttackRelease(0.26, when, 0.9);
+      this.noise.triggerAttackRelease(0.08, when + 0.04, 0.35);
+      this.glass.triggerAttackRelease(1180, 0.1, when + 0.08, 0.4);
     }
   }
 

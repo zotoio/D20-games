@@ -7,6 +7,7 @@ Playable browser games in one pnpm workspace, built to the conventions of [zotoi
 | [**Isle of Aegis**](games/aegis-island/README.md) (flagship) | `games/aegis-island` | Open-world sci-fi FPS on a procedural volcanic island, solo or online |
 | [**Helios Drift**](games/helios-drift/README.md) | `games/helios-drift` | Space sim with four walkable ships and eight worlds, and no faster-than-light travel |
 | [**Prism Overdrive**](games/prism-overdrive/README.md) | `games/prism-overdrive` | Psychedelic hover racer in which the road, the lens and the music answer to how you drive |
+| [**Facetfall**](games/facetfall/README.md) | `games/facetfall` | Falling-shard puzzle on a glass cube with six stasis wells and a chapter arc |
 
 ![The Citadel District on High](games/aegis-island/artifacts/media/city.jpg)
 
@@ -36,6 +37,14 @@ Playable browser games in one pnpm workspace, built to the conventions of [zotoi
 
 [Watch MP4](games/prism-overdrive/media/prism-overdrive-intro.mp4)
 
+### Facetfall
+
+<video src="games/facetfall/media/facetfall-intro.mp4" poster="games/facetfall/media/facetfall-poster.png" controls playsinline width="100%"></video>
+
+[![Watch the Facetfall intro video](games/facetfall/media/facetfall-poster.png)](games/facetfall/media/facetfall-intro.mp4)
+
+[Watch MP4](games/facetfall/media/facetfall-intro.mp4)
+
 ### All of them
 
 | Video | Length | What it shows |
@@ -46,6 +55,7 @@ Playable browser games in one pnpm workspace, built to the conventions of [zotoi
 | [Intro playing in the game](games/helios-drift/videos/intro-playback.mp4) | 1:24 | Screen recording at 60 fps, made just before the last fixes to the title card |
 | [Intro picture master](games/helios-drift/videos/intro-master-silent.mp4) | 1:10 | Silent, for re-editing |
 | [Prism Overdrive intro](games/prism-overdrive/media/prism-overdrive-intro.mp4) | 1:17 | Three circuits, four-tier drifts, water-skimming, inverted corkscrew and Overdrive drop |
+| [Facetfall intro](games/facetfall/media/facetfall-intro.mp4) | 0:18 | Glass cube wells, cube turns, edge crossing, and a six-face finale with adaptive score |
 
 They add about 400 MB to a clone. To leave them out until you need them:
 

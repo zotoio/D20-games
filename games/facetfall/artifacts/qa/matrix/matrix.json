@@ -1,0 +1,222 @@
+[
+  {
+    "label": "desktop-ultra",
+    "viewport": {
+      "width": 1280,
+      "height": 720
+    },
+    "elapsedMs": 8,
+    "diag": {
+      "screen": "play",
+      "chapter": 6,
+      "focus": "dawn",
+      "lines": 0,
+      "score": 0,
+      "over": false,
+      "won": false,
+      "quality": "ultra",
+      "override": "auto",
+      "calls": 34,
+      "faces": 6,
+      "helpOpen": false
+    },
+    "quality": {
+      "startPreset": "ultra",
+      "preset": "ultra",
+      "override": "auto",
+      "stepIndex": 0,
+      "p90Ms": 83.30000000000001,
+      "pixelRatio": 1,
+      "settled": true,
+      "reasons": [
+        "gpu-ultra"
+      ],
+      "view": {
+        "resolutionScale": 1,
+        "dprCap": 1,
+        "postScale": 1,
+        "particleScale": 1,
+        "shadowScale": 1,
+        "farScale": 1,
+        "fogScale": 1,
+        "lodBias": 1
+      }
+    }
+  },
+  {
+    "label": "laptop-uhd630",
+    "viewport": {
+      "width": 1920,
+      "height": 1080
+    },
+    "elapsedMs": 8,
+    "diag": {
+      "screen": "play",
+      "chapter": 6,
+      "focus": "dawn",
+      "lines": 0,
+      "score": 0,
+      "over": false,
+      "won": false,
+      "quality": "low",
+      "override": "auto",
+      "calls": 34,
+      "faces": 6,
+      "helpOpen": false
+    },
+    "quality": {
+      "startPreset": "low",
+      "preset": "low",
+      "override": "auto",
+      "stepIndex": 0,
+      "p90Ms": 49.9,
+      "pixelRatio": 1,
+      "settled": true,
+      "reasons": [
+        "gpu-low"
+      ],
+      "view": {
+        "resolutionScale": 1,
+        "dprCap": 1,
+        "postScale": 0,
+        "particleScale": 0.35,
+        "shadowScale": 1,
+        "farScale": 0.55,
+        "fogScale": 1.35,
+        "lodBias": 0.6
+      }
+    }
+  },
+  {
+    "label": "laptop-uhd630-4k",
+    "viewport": {
+      "width": 3840,
+      "height": 2160
+    },
+    "elapsedMs": 8,
+    "diag": {
+      "screen": "play",
+      "chapter": 6,
+      "focus": "dawn",
+      "lines": 0,
+      "score": 0,
+      "over": false,
+      "won": false,
+      "quality": "low",
+      "override": "auto",
+      "calls": 34,
+      "faces": 6,
+      "helpOpen": false
+    },
+    "quality": {
+      "startPreset": "low",
+      "preset": "low",
+      "override": "auto",
+      "stepIndex": 0,
+      "p90Ms": 33.26800000000001,
+      "pixelRatio": 1,
+      "settled": true,
+      "reasons": [
+        "gpu-low"
+      ],
+      "view": {
+        "resolutionScale": 1,
+        "dprCap": 1,
+        "postScale": 0,
+        "particleScale": 0.35,
+        "shadowScale": 1,
+        "farScale": 0.55,
+        "fogScale": 1.35,
+        "lodBias": 0.6
+      }
+    }
+  },
+  {
+    "label": "phone-portrait",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "elapsedMs": 8,
+    "diag": {
+      "screen": "play",
+      "chapter": 6,
+      "focus": "dawn",
+      "lines": 0,
+      "score": 0,
+      "over": false,
+      "won": false,
+      "quality": "mobile",
+      "override": "auto",
+      "calls": 34,
+      "faces": 6,
+      "helpOpen": false
+    },
+    "quality": {
+      "startPreset": "mobile",
+      "preset": "mobile",
+      "override": "auto",
+      "stepIndex": 0,
+      "p90Ms": 33.3,
+      "pixelRatio": 1.5,
+      "settled": true,
+      "reasons": [
+        "mobile-device"
+      ],
+      "view": {
+        "resolutionScale": 1,
+        "dprCap": 1.5,
+        "postScale": 0,
+        "particleScale": 0.45,
+        "shadowScale": 1,
+        "farScale": 0.42,
+        "fogScale": 1.65,
+        "lodBias": 0.5
+      }
+    }
+  },
+  {
+    "label": "phone-landscape",
+    "viewport": {
+      "width": 844,
+      "height": 390
+    },
+    "elapsedMs": 11,
+    "diag": {
+      "screen": "play",
+      "chapter": 6,
+      "focus": "dawn",
+      "lines": 0,
+      "score": 0,
+      "over": false,
+      "won": false,
+      "quality": "mobile",
+      "override": "auto",
+      "calls": 34,
+      "faces": 6,
+      "helpOpen": false
+    },
+    "quality": {
+      "startPreset": "mobile",
+      "preset": "mobile",
+      "override": "auto",
+      "stepIndex": 0,
+      "p90Ms": 50.00000000000001,
+      "pixelRatio": 1.5,
+      "settled": true,
+      "reasons": [
+        "mobile-device"
+      ],
+      "view": {
+        "resolutionScale": 1,
+        "dprCap": 1.5,
+        "postScale": 0,
+        "particleScale": 0.45,
+        "shadowScale": 1,
+        "farScale": 0.42,
+        "fogScale": 1.65,
+        "lodBias": 0.5
+      }
+    }
+  }
+]

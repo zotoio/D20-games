@@ -45,6 +45,7 @@ export interface SimEvent {
   readonly type: string;
   readonly face?: FaceId;
   readonly amount?: number;
+  readonly cells?: readonly (readonly [number, number])[];
 }
 
 export interface FacetfallStats {
@@ -327,9 +328,10 @@ function lockActive(sim: FacetfallSim, face: FaceState): void {
   if (!face.active) return;
   const def = SHARD_BY_ID[face.active.id]!;
   const resonant = def.affinity === face.id;
+  const cells = occupies(face.active).filter(([, y]) => y >= 0);
   lockShard(face.grid, face.active, def.affinity);
   face.active = null;
-  emit(sim, { type: "lock", face: face.id });
+  emit(sim, { type: "lock", face: face.id, cells });
   const rows = fullRows(face.grid);
   if (rows.length > 0) {
     const n = clearRows(face.grid, rows);

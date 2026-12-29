@@ -119,6 +119,29 @@ async function recordCut({ name, contextOptions, outFile, width, height, posterF
   else await page.getByRole("button", { name: "Play" }).click();
   await page.waitForFunction(() => window.__GAME_TEST_HOOKS__.getDiagnostics().screen === "play");
   await page.evaluate(() => window.__GAME_TEST_HOOKS__.app.setQuality("ultra"));
+  await page.waitForTimeout(350);
+  const ultraDump = await page.evaluate(() => {
+    const diagnostics = window.__GAME_TEST_HOOKS__.getDiagnostics();
+    const canvas = document.querySelector("canvas");
+    const gl = canvas?.getContext("webgl2") ?? canvas?.getContext("webgl");
+    const debug = gl?.getExtension("WEBGL_debug_renderer_info");
+    return {
+      ...diagnostics,
+      renderer: debug && gl ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : diagnostics.gpu,
+      capturedAt: new Date().toISOString(),
+    };
+  });
+  if (ultraDump.quality !== "ultra" || ultraDump.glass?.transmission !== 1 || !ultraDump.glass?.envMap) {
+    throw new Error(`${name}: film capture is not on Ultra glass ${JSON.stringify(ultraDump)}`);
+  }
+  if ((ultraDump.calls ?? 0) < 40 || (ultraDump.triangles ?? 0) < 10000) {
+    throw new Error(`${name}: renderer.info was not captured during Ultra film ${ultraDump.calls}/${ultraDump.triangles}`);
+  }
+  if (!/4090|NVIDIA/i.test(String(ultraDump.renderer))) {
+    throw new Error(`${name}: film capture is not on the hardware GPU ${ultraDump.renderer}`);
+  }
+  await mkdir(path.join(root, "docs/qa"), { recursive: true });
+  await writeFile(path.join(root, "docs/qa", `film-ultra-${name}.json`), `${JSON.stringify(ultraDump, null, 2)}\n`);
   await page.evaluate(() => {
     const stream = window.__GAME_TEST_HOOKS__.captureAudio();
     const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm";
@@ -132,7 +155,7 @@ async function recordCut({ name, contextOptions, outFile, width, height, posterF
   });
   await client.send("Page.startScreencast", {
     format: "jpeg",
-    quality: 78,
+    quality: 92,
     maxWidth: width,
     maxHeight: height,
     everyNthFrame: 1,

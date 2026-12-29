@@ -247,6 +247,19 @@ describe("facetfall simulation", () => {
     expect(sim.faces.dawn.active?.id).toBe("spark");
   });
 
+  it("records the landed cells on a hard-drop lock", () => {
+    const sim = createSim(23, 1);
+    const face = sim.faces.dawn;
+    face.active = { id: "spark", rot: 0, x: 2, y: 0 };
+    hardDrop(sim);
+    const lock = sim.events.find((event) => event.type === "lock");
+    expect(lock?.cells?.length).toBeGreaterThan(0);
+    for (const [x, y] of lock?.cells ?? []) {
+      expect(face.grid[y]![x]?.shardId).toBe("spark");
+    }
+    expect(lock?.cells?.some(([, y]) => y === 0)).toBe(false);
+  });
+
   it("keeps hard-drop clear events until the app drains them", () => {
     const sim = createSim(23, 1);
     seatSparkClear(sim);

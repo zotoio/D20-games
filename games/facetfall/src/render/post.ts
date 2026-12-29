@@ -1,6 +1,5 @@
 import type { QualityBudget } from "@demos/quality";
 import * as THREE from "three";
-import { BokehPass } from "three/addons/postprocessing/BokehPass.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
@@ -50,7 +49,6 @@ const SsaoShader = {
 export class FacetfallPost {
   private composer: EffectComposer | null = null;
   private bloom: UnrealBloomPass | null = null;
-  private bokeh: BokehPass | null = null;
   private ssao: ShaderPass | null = null;
   private depthTarget: THREE.WebGLRenderTarget | null = null;
   enabled = false;
@@ -95,12 +93,8 @@ export class FacetfallPost {
       this.composer.addPass(this.ssao);
     }
     if (budget.bloomEnabled) {
-      this.bloom = new UnrealBloomPass(new THREE.Vector2(w, h), budget.id === "ultra" ? 0.32 : 0.14, 0.22, 0.78);
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(w, h), budget.id === "ultra" ? 0.22 : 0.12, 0.18, 0.94);
       this.composer.addPass(this.bloom);
-    }
-    if (budget.id === "ultra") {
-      this.bokeh = new BokehPass(scene, camera, { focus: 2.9, aperture: 0.00012, maxblur: 0.008 });
-      this.composer.addPass(this.bokeh);
     }
     this.composer.addPass(new OutputPass());
   }
@@ -124,7 +118,6 @@ export class FacetfallPost {
     this.depthTarget?.dispose();
     this.composer = null;
     this.bloom = null;
-    this.bokeh = null;
     this.ssao = null;
     this.depthTarget = null;
     this.enabled = false;

@@ -15,8 +15,16 @@ interface HandPose {
 }
 
 interface WeaponPoses {
-  L: { hip: HandPose; ads: HandPose; reload: HandPose };
+  L: { hip: HandPose; ads: HandPose; reload: HandPose; travel: HandPose; bolt: HandPose };
   R: { hip: HandPose; ads: HandPose; reload: HandPose };
+}
+
+export interface ReloadMotion {
+  mag: number;
+  bolt: number;
+  wrap: number;
+  drop: number;
+  rack: number;
 }
 
 interface PalmAxes {
@@ -39,7 +47,9 @@ const RIFLE: WeaponPoses = {
   L: {
     hip: { Index: [62, 76, 46], Middle: [74, 88, 56], Ring: [78, 92, 58], Little: [72, 86, 54], Thumb: [52, 64, 40] },
     ads: { Index: [64, 78, 48], Middle: [76, 90, 58], Ring: [80, 94, 60], Little: [74, 88, 56], Thumb: [54, 66, 42] },
-    reload: { Index: [48, 60, 36], Middle: [58, 70, 42], Ring: [60, 72, 44], Little: [54, 66, 40], Thumb: [36, 46, 28] },
+    travel: { Index: [18, 22, 12], Middle: [22, 26, 14], Ring: [24, 28, 16], Little: [20, 24, 14], Thumb: [16, 20, 12] },
+    reload: { Index: [74, 88, 54], Middle: [82, 96, 62], Ring: [86, 98, 64], Little: [80, 94, 58], Thumb: [56, 68, 42] },
+    bolt: { Index: [22, 14, 8], Middle: [58, 70, 42], Ring: [64, 76, 46], Little: [60, 72, 42], Thumb: [30, 38, 20] },
   },
   R: {
     hip: { Index: [6, 8, 4], Middle: [72, 86, 54], Ring: [78, 92, 58], Little: [74, 88, 54], Thumb: [46, 58, 34] },
@@ -62,7 +72,9 @@ const ARC: WeaponPoses = {
   L: {
     hip: { Index: [64, 78, 48], Middle: [76, 90, 58], Ring: [80, 94, 60], Little: [74, 88, 56], Thumb: [54, 68, 42] },
     ads: { Index: [66, 80, 50], Middle: [78, 92, 60], Ring: [82, 96, 62], Little: [76, 90, 58], Thumb: [56, 70, 44] },
-    reload: { Index: [42, 52, 30], Middle: [50, 62, 36], Ring: [52, 64, 38], Little: [46, 58, 34], Thumb: [28, 38, 20] },
+    travel: RIFLE.L.travel,
+    reload: { Index: [64, 78, 48], Middle: [74, 88, 54], Ring: [78, 92, 56], Little: [72, 86, 52], Thumb: [46, 58, 34] },
+    bolt: RIFLE.L.bolt,
   },
   R: RIFLE.R,
 };
@@ -157,13 +169,32 @@ function applyHandPose(root: THREE.Object3D, side: "L" | "R", pose: HandPose): v
   applyCurl(boneOf(root, `Thumb_Distal_${side}`), THUMB_FLEX_AXIS[side], dist, THUMB_FLEX[side]);
 }
 
-function magGrabAmount(reload: number): number {
+function smooth01(t: number): number {
+  const x = THREE.MathUtils.clamp(t, 0, 1);
+  return x * x * (3 - 2 * x);
+}
+
+function span(r: number, a: number, b: number): number {
+  if (b <= a) return r >= b ? 1 : 0;
+  return smooth01((r - a) / (b - a));
+}
+
+/** Support-hand reload: reach the mag, wrap it, ride the drop/seat, then slap the bolt. */
+export function reloadMotion(reload: number): ReloadMotion {
   const r = THREE.MathUtils.clamp(reload, 0, 1);
-  if (r <= 0) return 0;
-  if (r < 0.16) return r / 0.16;
-  if (r < 0.74) return 1;
-  if (r < 0.92) return 1 - (r - 0.74) / 0.18;
-  return 0;
+  if (r <= 0) return { mag: 0, bolt: 0, wrap: 0, drop: 0, rack: 0 };
+  const magIn = span(r, 0.02, 0.18);
+  const magOut = span(r, 0.88, 1);
+  const boltIn = span(r, 0.70, 0.80);
+  const boltOut = span(r, 0.88, 0.98);
+  const mag = magIn * (1 - magOut) * (1 - boltIn);
+  const bolt = boltIn * (1 - boltOut);
+  const wrap = span(r, 0.12, 0.22) * (1 - span(r, 0.68, 0.78));
+  const dropUp = span(r, 0.50, 0.60);
+  const dropDown = span(r, 0.64, 0.74);
+  const drop = dropUp * (1 - dropDown);
+  const rack = Math.sin(span(r, 0.78, 0.90) * Math.PI);
+  return { mag, bolt, wrap, drop, rack };
 }
 
 function worldPos(obj: THREE.Object3D, out: THREE.Vector3): THREE.Vector3 {
@@ -390,41 +421,76 @@ function socketOf(root: THREE.Object3D, name: string): THREE.Object3D | null {
   return root.getObjectByName(name) ?? null;
 }
 
+function blendSocket(
+  root: THREE.Object3D,
+  from: THREE.Object3D,
+  to: THREE.Object3D,
+  t: number,
+): THREE.Object3D {
+  let blended = root.userData.magBlend as THREE.Object3D | undefined;
+  if (!blended) {
+    blended = new THREE.Object3D();
+    blended.name = "MagBlendSocket";
+    root.add(blended);
+    root.userData.magBlend = blended;
+  }
+  from.updateWorldMatrix(true, false);
+  to.updateWorldMatrix(true, false);
+  const fromP = from.getWorldPosition(scratch.a);
+  const toP = to.getWorldPosition(scratch.b);
+  const worldP = fromP.clone().lerp(toP, t);
+  blended.position.copy(root.worldToLocal(worldP));
+  const fromQ = from.getWorldQuaternion(scratch.q);
+  const toQ = to.getWorldQuaternion(scratch.q2);
+  const worldQ = fromQ.clone().slerp(toQ, t);
+  const parentQ = root.getWorldQuaternion(new THREE.Quaternion());
+  blended.quaternion.copy(parentQ.invert()).multiply(worldQ);
+  const fromFinger = (from.userData.fingerDir as THREE.Vector3 | undefined) ?? scratch.c.set(0, 0, -1);
+  const toFinger = (to.userData.fingerDir as THREE.Vector3 | undefined) ?? fromFinger;
+  const fromPalm = (from.userData.palmNormal as THREE.Vector3 | undefined) ?? scratch.d.set(0, 1, 0);
+  const toPalm = (to.userData.palmNormal as THREE.Vector3 | undefined) ?? fromPalm;
+  const finger = (blended.userData.fingerDir as THREE.Vector3 | undefined) ?? new THREE.Vector3();
+  const palm = (blended.userData.palmNormal as THREE.Vector3 | undefined) ?? new THREE.Vector3();
+  finger.copy(fromFinger).lerp(toFinger, t).normalize();
+  palm.copy(fromPalm).lerp(toPalm, t).normalize();
+  blended.userData.fingerDir = finger;
+  blended.userData.palmNormal = palm;
+  blended.updateWorldMatrix(true, false);
+  return blended;
+}
+
 /** Drive hip / ADS / reload finger curls and IK-seat both palms on the grip sockets. */
 export function poseSkinnedHands(root: THREE.Object3D, id: WeaponId, aim: number, reload: number): void {
   const poses = POSES[id];
   const adsT = THREE.MathUtils.clamp(aim, 0, 1);
   const relT = THREE.MathUtils.clamp(reload, 0, 1);
-  const grab = magGrabAmount(relT);
+  const motion = reloadMotion(relT);
   for (const side of ["L", "R"] as const) {
     const hip = lerpPose(poses[side].hip, poses[side].ads, adsT);
-    const pose = lerpPose(hip, poses[side].reload, side === "L" ? grab : relT * 0.35);
+    if (side === "R") {
+      applyHandPose(root, side, lerpPose(hip, poses.R.reload, relT * 0.35));
+      continue;
+    }
+    const reached = lerpPose(poses.L.travel, poses.L.reload, motion.wrap);
+    const slapped = lerpPose(reached, poses.L.bolt, motion.bolt);
+    const pose = lerpPose(hip, slapped, Math.max(motion.mag, motion.bolt, motion.wrap * 0.35));
     applyHandPose(root, side, pose);
   }
 
   const gripL = socketOf(root, "GripSocket_L");
   const gripR = socketOf(root, "GripSocket_R");
   const mag = socketOf(root, "MagSocket");
+  const bolt = socketOf(root, "BoltSocket");
   const armL = root.getObjectByName("Armature_L");
   const armR = root.getObjectByName("Armature_R");
   if (armL && gripL) {
-    const target = gripL;
-    if (mag && grab > 0.001) {
-      let blended = root.userData.magBlend as THREE.Object3D | undefined;
-      if (!blended) {
-        blended = new THREE.Object3D();
-        blended.name = "MagBlendSocket";
-        root.add(blended);
-        root.userData.magBlend = blended;
-      }
-      blended.position.lerpVectors(gripL.position, mag.position, grab);
-      blended.quaternion.slerpQuaternions(gripL.quaternion, mag.quaternion, grab);
-      blended.userData.fingerDir = mag.userData.fingerDir ?? gripL.userData.fingerDir;
-      blended.userData.palmNormal = mag.userData.palmNormal ?? gripL.userData.palmNormal;
-      blended.updateWorldMatrix(true, false);
-      solveArmIk(root, armL, blended, "L");
+    if (bolt && motion.bolt > 0.001) {
+      const from = mag && motion.mag > 0.2 ? mag : gripL;
+      solveArmIk(root, armL, blendSocket(root, from, bolt, motion.bolt), "L");
+    } else if (mag && motion.mag > 0.001) {
+      solveArmIk(root, armL, blendSocket(root, gripL, mag, motion.mag), "L");
     } else {
-      solveArmIk(root, armL, target, "L");
+      solveArmIk(root, armL, gripL, "L");
     }
   }
   if (armR && gripR) solveArmIk(root, armR, gripR, "R");

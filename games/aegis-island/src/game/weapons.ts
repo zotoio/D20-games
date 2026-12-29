@@ -3,7 +3,7 @@ import { clamp, damp, lerp } from "@demos/core";
 import { WeaponMotionSpring } from "@demos/render";
 import { WEAPONS, WEAPON_IDS, damageScale, type LobShot, type Weapon, type WeaponId } from "../content/weapons.ts";
 import type { Rig } from "../render/models/index.ts";
-import { poseSkinnedHands } from "../render/models/weapons/fps-arms.ts";
+import { poseSkinnedHands, reloadMotion } from "../render/models/weapons/fps-arms.ts";
 import type { Stage } from "../render/stage.ts";
 import type { Combat, P3, Target } from "./combat.ts";
 import type { Player } from "./player.ts";
@@ -247,9 +247,10 @@ export class WeaponView {
     // Reload: roll the weapon in so the support hand can leave the handguard and work the magazine.
     const total = this.def.reload;
     const r = this.reloading > 0 ? 1 - this.reloading / total : 0;
-    const tilt = this.reloading > 0 ? Math.sin(Math.min(1, r * 3.2) * Math.PI * 0.5) * (r > 0.82 ? (1 - r) / 0.18 : 1) : 0;
-    const drop = this.reloading > 0 ? Math.sin(clamp((r - 0.12) / 0.56, 0, 1) * Math.PI) : 0;
-    const rack = this.reloading > 0 ? Math.sin(clamp((r - 0.72) / 0.18, 0, 1) * Math.PI) : 0;
+    const motion = reloadMotion(r);
+    const tilt = this.reloading > 0 ? Math.sin(Math.min(1, r * 3.2) * Math.PI * 0.5) * (r > 0.88 ? (1 - r) / 0.12 : 1) : 0;
+    const drop = this.reloading > 0 ? motion.drop : 0;
+    const rack = this.reloading > 0 ? motion.rack : 0;
     this.holder.position.set(x - tilt * 0.034, y - this.swap * 0.34 + tilt * 0.074 - this.sprint * 0.032, z + this.sprint * 0.05 + tilt * 0.056 + rack * 0.010);
     this.holder.rotation.set(
       spr.rotX - this.swap * 0.9 + tilt * 0.28 - this.sprint * 0.28 + rack * 0.04 + narrow * 0.02 * (1 - a),
@@ -264,7 +265,7 @@ export class WeaponView {
       magGrip.position.set(magBase.x + mag!.position.x, magBase.y + mag!.position.y, magBase.z + mag!.position.z);
     }
     const slidePull = Math.max(this.slide, rack);
-    // Skinned IK blends GripSocket_L onto MagSocket; keep the handguard socket planted.
+    // Skinned IK walks GripSocket_L to MagSocket, then BoltSocket; keep the handguard socket planted.
     left!.position.set(base.x, base.y + rack * 0.012, base.z + slidePull * feel.slide.hand);
     slide!.position.z = slidePull * feel.slide.travel;
     if (feel.drum) mag!.rotation.z = damp(mag!.rotation.z, (this.inv.ammo[this.current].mag * Math.PI * 2) / feel.drum, 12, dt);

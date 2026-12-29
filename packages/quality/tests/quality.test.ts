@@ -225,6 +225,29 @@ describe("AdaptiveGovernor hysteresis", () => {
     expect(gov.currentStep).toBeGreaterThanOrEqual(1);
   });
 
+  it("records game-loop frame intervals for QA", async () => {
+    const { AdaptiveSession } = await import("../src/index.ts");
+    const session = new AdaptiveSession({
+      storageKey: "test.trace",
+      override: "auto",
+      gpuRenderer: "ANGLE (NVIDIA, NVIDIA GeForce RTX 4090)",
+      basePixelRatio: 1,
+      storage: { getItem: () => null, setItem: () => {} },
+    });
+    const host = globalThis as typeof globalThis & { window?: { __ADAPTIVE_QUALITY__?: { frameCount?: number; frameTrace?: number[] } } };
+    const previous = host.window;
+    host.window = {};
+    try {
+      session.step(1 / 60);
+      session.step(1 / 30);
+      expect(session.preset).toBe("ultra");
+      expect(host.window.__ADAPTIVE_QUALITY__?.frameCount).toBe(2);
+      expect(host.window.__ADAPTIVE_QUALITY__?.frameTrace).toEqual([16.67, 33.33]);
+    } finally {
+      host.window = previous;
+    }
+  });
+
   it("disables stepping when the player picks a manual override", () => {
     const gov = new AdaptiveGovernor({ preset: "low", override: "low", basePixelRatio: 1 });
     for (let i = 0; i < 240; i++) gov.step(0.04);

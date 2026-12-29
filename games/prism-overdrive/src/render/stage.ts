@@ -44,7 +44,7 @@ export class Stage {
   applyQuality(q: QualityPresetId): void {
     this._quality = q;
     const isLite = q === "mobile" || q === "low";
-    this.camera.far = isLite ? 2600 : q === "medium" ? 5500 : 9000;
+    this.camera.far = q === "mobile" ? 1200 : isLite ? 1800 : q === "medium" ? 5500 : 9000;
     this.camera.updateProjectionMatrix();
     this.post.setLite(isLite);
     if (this.scenery) {
@@ -55,7 +55,7 @@ export class Stage {
 
   applyAdaptive(view: AdaptiveView, pixelRatio: number): void {
     const isLite = this._quality === "mobile" || this._quality === "low";
-    const baseFar = isLite ? 2600 : this._quality === "medium" ? 5500 : 9000;
+    const baseFar = this._quality === "mobile" ? 1200 : isLite ? 1800 : this._quality === "medium" ? 5500 : 9000;
     const far = baseFar * view.farScale;
     if (Math.abs(this.camera.far - far) > 8) {
       this.camera.far = far;
@@ -89,7 +89,7 @@ export class Stage {
     const isLite = this._quality === "mobile" || this._quality === "low";
     scenery.shared.uniforms.uHaze.value = this.baseHaze * (isLite ? 1.85 : this._quality === "medium" ? 1.3 : 1.0);
     this.scene.add(scenery.object);
-    this.reflections = new Reflections(this.renderer, scenery.shared, this.scene);
+    this.reflections = new Reflections(this.renderer, scenery.shared, this.scene, isLite);
   }
 
   private sweep(): void {
@@ -106,7 +106,7 @@ export class Stage {
 
   resize(): void {
     const [w, h] = [window.innerWidth || 1, window.innerHeight || 1];
-    const cap = this._quality === "mobile" ? 1.5 : this._quality === "low" ? 1.0 : this._quality === "medium" ? 1.35 : this._quality === "high" ? 1.75 : 2.0;
+    const cap = this._quality === "mobile" ? 1.0 : this._quality === "low" ? 1.0 : this._quality === "medium" ? 1.35 : this._quality === "high" ? 1.75 : 2.0;
     this.renderer.setPixelRatio(Math.min(cap, Math.min(window.devicePixelRatio || 1, cap) * this.scale));
     this.post.size(w, h);
     this.camera.aspect = w / h;

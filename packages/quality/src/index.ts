@@ -46,6 +46,7 @@ export {
   publishAdaptiveQa,
   readQaGpuOverride,
   type AdaptiveBoot,
+  type AdaptiveQaTrace,
   type AdaptiveSessionOptions,
 } from "./session.ts";
 export { DEFAULT_BUDGETS, effectivePixelRatio, MOBILE_PRESET } from "./preset.ts";

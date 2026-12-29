@@ -162,6 +162,19 @@ async function enterGame(game, page) {
 }
 
 async function keepPlaying(game, page) {
+  if (game === "facetfall") {
+    await page
+      .evaluate(() => {
+        const hooks = window.__GAME_TEST_HOOKS__;
+        const screen = hooks?.app?.screen;
+        if (screen === "finale" || screen === "title") {
+          hooks.restart?.();
+          hooks.start?.();
+        }
+      })
+      .catch(() => {});
+    return;
+  }
   if (game !== "fury-fluff") return;
   await page
     .evaluate(() => {
@@ -176,7 +189,37 @@ async function keepPlaying(game, page) {
     .catch(() => {});
 }
 
+function summarizeFrames(times) {
+  const sorted = [...times].sort((a, b) => a - b);
+  const avg = times.length ? times.reduce((s, v) => s + v, 0) / times.length : 0;
+  const p90 = sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.9) - 1)] : 0;
+  return {
+    frames: times.length,
+    fps: avg > 0 ? Math.round((1000 / avg) * 10) / 10 : 0,
+    avgMs: Math.round(avg * 100) / 100,
+    p90Ms: Math.round(p90 * 100) / 100,
+    trace: times.filter((_, i) => i % 8 === 0).slice(0, 80),
+  };
+}
+
 async function sampleFps(page, seconds) {
+  const mark = await page.evaluate(() => {
+    const qa = window.__ADAPTIVE_QUALITY__;
+    return {
+      frameCount: qa?.frameCount ?? 0,
+      hasTrace: Array.isArray(qa?.frameTrace),
+    };
+  });
+  if (mark.hasTrace) {
+    await page.waitForTimeout(seconds * 1000);
+    const times = await page.evaluate((started) => {
+      const qa = window.__ADAPTIVE_QUALITY__;
+      const gained = Math.max(0, (qa?.frameCount ?? 0) - started);
+      const trace = qa?.frameTrace ?? [];
+      return trace.slice(-gained).filter((dt) => dt > 0 && dt < 2000);
+    }, mark.frameCount);
+    return { ...summarizeFrames(times), source: "game-loop" };
+  }
   return page.evaluate(async (duration) => {
     const times = [];
     let last = performance.now();
@@ -202,6 +245,7 @@ async function sampleFps(page, seconds) {
       avgMs: Math.round(avg * 100) / 100,
       p90Ms: Math.round(p90 * 100) / 100,
       trace: times.filter((_, i) => i % 8 === 0).slice(0, 80),
+      source: "raf",
     };
   }, seconds);
 }
@@ -277,7 +321,8 @@ for (const profile of profiles) {
         }
         await keepPlaying(game, page);
         const settled = await readAdaptive(page);
-        const late = await sampleFps(page, 4);
+        await page.waitForTimeout(1000);
+        const late = await sampleFps(page, 6);
         await page.screenshot({ path: path.join(gameDir, `${profile.id}-settled.jpg`), type: "jpeg", quality: 80, timeout: 60000 });
         return {
           profile: profile.id,
@@ -293,6 +338,7 @@ for (const profile of profiles) {
           early,
           late,
           errors: errors.length,
+          errorMessages: errors.slice(0, 4),
         };
       };
       try {

@@ -92,10 +92,16 @@ export async function bootAdaptiveQualityAsync(options: AdaptiveSessionOptions):
   };
 }
 
+export interface AdaptiveQaTrace {
+  frameCount: number;
+  frameTrace: number[];
+}
+
 /** QA snapshot written to `window.__ADAPTIVE_QUALITY__`. */
-export function publishAdaptiveQa(boot: AdaptiveBoot, frame: AdaptiveFrame): void {
-  if (typeof window === "undefined") return;
-  (window as Window & { __ADAPTIVE_QUALITY__?: unknown }).__ADAPTIVE_QUALITY__ = {
+export function publishAdaptiveQa(boot: AdaptiveBoot, frame: AdaptiveFrame, trace?: AdaptiveQaTrace): void {
+  const host = globalThis as typeof globalThis & { window?: Window & { __ADAPTIVE_QUALITY__?: unknown } };
+  if (!host.window) return;
+  host.window.__ADAPTIVE_QUALITY__ = {
     startPreset: boot.startPreset,
     preset: boot.preset,
     override: boot.override,
@@ -105,6 +111,8 @@ export function publishAdaptiveQa(boot: AdaptiveBoot, frame: AdaptiveFrame): voi
     settled: frame.settled,
     reasons: boot.reasons,
     view: frame.view,
+    frameCount: trace?.frameCount ?? 0,
+    frameTrace: trace?.frameTrace ?? [],
   };
 }
 
@@ -117,6 +125,8 @@ export class AdaptiveSession {
   private readonly storage: StorageLike | null | undefined;
   private lastPersist = -1;
   private basePixelRatio: number;
+  private frameCount = 0;
+  private readonly frameTrace: number[] = [];
 
   constructor(options: AdaptiveSessionOptions, boot = bootAdaptiveQuality(options)) {
     this.storageKey = options.storageKey;
@@ -172,6 +182,11 @@ export class AdaptiveSession {
   }
 
   step(dtSec: number): AdaptiveFrame {
+    if (Number.isFinite(dtSec) && dtSec > 0 && dtSec <= 1) {
+      this.frameCount += 1;
+      this.frameTrace.push(Math.round(dtSec * 100000) / 100);
+      if (this.frameTrace.length > 480) this.frameTrace.shift();
+    }
     let frame = this.governor.step(dtSec);
     if (this.boot.override === "auto" && frame.exhausted) {
       const next = DEMOTE[this.boot.preset];
@@ -181,7 +196,7 @@ export class AdaptiveSession {
         frame = { ...this.governor.step(Math.min(dtSec, 0.016)), changed: true, direction: "down", exhausted: false };
       }
     }
-    publishAdaptiveQa(this.boot, frame);
+    publishAdaptiveQa(this.boot, frame, { frameCount: this.frameCount, frameTrace: this.frameTrace.slice() });
     if (this.boot.override === "auto" && frame.settled && frame.stepIndex !== this.lastPersist) {
       saveSettledLevel(
         this.settledKey,
@@ -194,17 +209,21 @@ export class AdaptiveSession {
   }
 
   publish(): void {
-    publishAdaptiveQa(this.boot, {
-      view: this.governor.currentView,
-      pixelRatio: this.governor.pixelRatio,
-      p90Ms: 0,
-      stepIndex: this.governor.currentStep,
-      changed: false,
-      direction: "hold",
-      settled: true,
-      governorEnabled: this.governor.governorEnabled,
-      exhausted: false,
-    });
+    publishAdaptiveQa(
+      this.boot,
+      {
+        view: this.governor.currentView,
+        pixelRatio: this.governor.pixelRatio,
+        p90Ms: 0,
+        stepIndex: this.governor.currentStep,
+        changed: false,
+        direction: "hold",
+        settled: true,
+        governorEnabled: this.governor.governorEnabled,
+        exhausted: false,
+      },
+      { frameCount: this.frameCount, frameTrace: this.frameTrace.slice() },
+    );
   }
 
   private makeGovernor(): AdaptiveGovernor {

@@ -37,7 +37,7 @@ function frame(dtSec: number) {
 }
 ```
 
-`AdaptiveSession.step` publishes `window.__ADAPTIVE_QUALITY__` for QA. First-person hands stay at LOD0 in the game renderer; `view.lodBias` is for world meshes only.
+`AdaptiveSession.step` publishes `window.__ADAPTIVE_QUALITY__` for QA, including `frameCount` and a recent `frameTrace` of game-loop intervals in milliseconds. First-person hands stay at LOD0 in the game renderer; `view.lodBias` is for world meshes only.
 
 ## Auto preset
 

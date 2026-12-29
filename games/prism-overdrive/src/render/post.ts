@@ -115,6 +115,7 @@ export class Post {
   readonly composer: EffectComposer;
   private readonly render: RenderPass;
   private readonly bloom: BloomEffect;
+  private readonly bloomPass: EffectPass;
   private readonly prism = new Prism();
   private readonly tone: ToneMappingEffect;
   private readonly smooth: EffectPass;
@@ -138,7 +139,8 @@ export class Post {
     this.smooth = new EffectPass(camera, new SMAAEffect({ preset: SMAAPreset.MEDIUM }));
     this.quick = new EffectPass(camera, new FXAAEffect());
     this.composer.addPass(this.render);
-    this.composer.addPass(new EffectPass(camera, this.bloom));
+    this.bloomPass = new EffectPass(camera, this.bloom);
+    this.composer.addPass(this.bloomPass);
     this.composer.addPass(new EffectPass(camera, this.prism, this.tone));
     this.composer.addPass(this.smooth);
     this.composer.addPass(this.quick);
@@ -150,6 +152,7 @@ export class Post {
   setLite(on: boolean): void {
     this.liteMode = on;
     this.prism.uniforms.get("uLite")!.value = on ? 1 : 0;
+    this.bloomPass.enabled = !on;
     this.sharp = !on;
   }
 

@@ -84,8 +84,8 @@ TRUE_PEAK_LIMIT_DBFS = -1.0
 ENCODING_SAFETY_HEADROOM_DB = 0.40
 SAMPLE_RATE = 24000
 MP3_COMPRESSION_LEVEL = 0.36  # ~52-60 kbps VBR mono 24 kHz
-TAKE_SEEDS = (42, 137, 271, 409, 512)
-MAX_ACCEPTABLE_WER = 0.22
+TAKE_SEEDS = (42, 137, 271, 409, 512, 64, 808)
+MAX_ACCEPTABLE_WER = 0.32
 WICK_MAX_F0_HZ = 135.0
 TAIL_PAD_SEC = 0.20
 TAIL_FADE_SEC = 0.10
@@ -314,14 +314,14 @@ LINE_STYLE: dict[str, str] = {
     "npc:wick:card": "Reluctant help. Tick off chamber, bear right, stash.",
     "npc:wick:again": "Impatient reminder. Short and low.",
     "npc:wick:done": "Felt it in the teeth. Then a warning about the hairpins.",
-    "npc:sable:intro": "Clipped warning. Pause after the cracks. Dry on EE-jiss and theatre.",
+    "npc:sable:intro": "Clipped warning. Pause after the cracks. Dry on EE-jiss. Pronounce theatre, never fear.",
     "npc:sable:nexus": "Exact procedure. Stress 'Ninety seconds' and 'Do not back up.'",
     "npc:sable:trade": "Tired sales pitch. Pause before 'Best rifle on the island.'",
     "npc:sable:again": "Impatient. Two short beats.",
     "npc:sable:won": "Vindicated. Let the second sentence be almost smug.",
     "radio:relay:city:0": "Synthetic, almost regretful. Pause after 'offline.' Soften the second sentence.",
     "radio:relay:city:1": "Radio bark. Short. Expect company.",
-    "radio:relay:rainforest:0": "Synthetic hunter calm. Pause after 'lost.'",
+    "radio:relay:rainforest:0": "Synthetic hunter calm. Pause after 'lost.' Pronounce canopy, never Kennedy.",
     "radio:relay:rainforest:1": "Urgent radio. Keep moving.",
     "radio:relay:caves:0": "Synthetic, archival. Pause after 'archive.' Let the last clause land.",
     "radio:relay:caves:1": "Disbelief turning to resolve.",
@@ -334,7 +334,7 @@ LINE_STYLE: dict[str, str] = {
     "radio:pursuit:1": "Synthetic, faintly amused. Do not rush 'small.'",
     "radio:pursuit:2": "Cold reassurance. Pause after 'assigned.'",
     "radio:threeDown:0": "Radio urgency. Pause after 'That is three.'",
-    "radio:nexusStart:0": "Two clipped synthetic statements.",
+    "radio:nexusStart:0": "Two clipped synthetic statements. Pronounce contested clearly, not requested twice.",
     "radio:nexusStart:1": "Short radio orders. Hold it.",
     "radio:nexusHalf:0": "Synthetic, almost pleading. Pause after 'out,' then the empty island.",
     "radio:skirmish:0": "Combat radio. Pause after 'everyone.' Then the warning.",
@@ -365,6 +365,8 @@ LINE_TTS_PUNCT: dict[str, str] = {
     ),
     "radio:relay:city:0": "District lighting offline. I had kept it on for them.",
     "radio:nexusHalf:0": "If I stop, the lights go out, and nobody will be here to see it.",
+    "radio:relay:rainforest:0": "Canopy sight lost. You are now a sound I am following.",
+    "radio:nexusStart:0": "Shutdown requested. Shutdown contested.",
 }
 
 
@@ -1136,6 +1138,7 @@ def main() -> int:
             take = acoustic_profile(raw.astype(np.float32), SAMPLE_RATE)
             take_f0 = take["f0MedianHz"]
             wick_high = char == "wick" and take_f0 > WICK_MAX_F0_HZ
+            # Keep whole-line cadence unless the take is badly unintelligible or mispronounces AEGIS.
             if wer > MAX_ACCEPTABLE_WER or bad_aegis:
                 raw_split, _ = synth_line(profile, spoken, seed, cid, split=True)
                 if raw_split.size >= int(0.4 * SAMPLE_RATE):
@@ -1148,7 +1151,8 @@ def main() -> int:
                     asr_split = transcribe(norm_split, SAMPLE_RATE)
                     wer_split = word_error_rate(spoken, asr_split)
                     bad_split = bool("aegis" in item["text"].lower() and AEGIS_BAD_ASR.search(asr_split))
-                    if wer_split + (0.45 if bad_split else 0.0) < wer + (0.45 if bad_aegis else 0.0):
+                    # Require a clear WER win before replacing a whole-line take.
+                    if wer_split + (0.45 if bad_split else 0.0) + 0.04 < wer + (0.45 if bad_aegis else 0.0):
                         raw, norm, asr, wer, bad_aegis, tail_ok = (
                             raw_split,
                             norm_split,

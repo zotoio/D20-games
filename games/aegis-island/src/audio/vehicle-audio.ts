@@ -41,9 +41,10 @@ export function chooseSkiffBand(rpm: number, current: number, points: readonly n
   return best;
 }
 
-export function skiffBandRate(rpm: number, band: number, doppler = 1, points: readonly number[] = SKIFF_RPM_POINTS): number {
-  const native = points[clamp(Math.round(band), 0, points.length - 1)]!;
-  return clamp((rpm / native) * doppler, SKIFF_RATE_MIN, SKIFF_RATE_MAX);
+export function skiffBandRate(_rpm: number, _band: number, doppler = 1, _points: readonly number[] = SKIFF_RPM_POINTS): number {
+  // Each band is already a different recorded speed. Pitching it toward the game RPM
+  // parked the rate on the ±9% clamp and made revs sound like a short sample.
+  return clamp(doppler, SKIFF_RATE_MIN, SKIFF_RATE_MAX);
 }
 
 /** Computes equal-power crossfade weights and strictly clamped playback rates (±15%) for a multi-loop RPM bank. */
@@ -300,8 +301,11 @@ class SampleVehicleVoice {
   private readonly boostBody: BiquadFilterNode;
   private skiffOnBand = 0;
   private skiffOffBand = 0;
+  private skiffOnPrev = 0;
+  private skiffOffPrev = 0;
   private skiffOnHold = 0;
   private skiffOffHold = 0;
+  private skiffRpm = 1200;
   private readonly airLp: BiquadFilterNode;
   private readonly windLp: BiquadFilterNode;
   private readonly panner: StereoPannerNode;
@@ -495,6 +499,8 @@ class SampleVehicleVoice {
       this.setPair(this.skiffBoostPair, 0, this.skiffBoostPair.lastRate, t, tcFast);
       this.skiffOnHold = 0;
       this.skiffOffHold = 0;
+      this.skiffOnPrev = this.skiffOnBand;
+      this.skiffOffPrev = this.skiffOffBand;
     } else {
       // Mute combustion loops.
       for (let i = 0; i < ROVER_RPM_POINTS.length; i++) {
@@ -524,8 +530,11 @@ class SampleVehicleVoice {
         this.reverbSend.gain.setTargetAtTime(0, t, tcMed);
       } else {
         // One on-load band and one off-load band. Adjacent bands share a recording,
-        // so a handoff silences the old band before the next one rises.
-        const actualRpm = this.profile.idleRpm + m.rpm * (this.profile.redlineRpm - this.profile.idleRpm);
+        // so a handoff fades the old band out before the next one rises.
+        const targetRpm = this.profile.idleRpm + m.rpm * (this.profile.redlineRpm - this.profile.idleRpm);
+        const rpmFollow = 1 - Math.exp(-dt / 0.2);
+        this.skiffRpm += (targetRpm - this.skiffRpm) * rpmFollow;
+        const actualRpm = this.skiffRpm;
         const load = clamp01(m.load);
         const loadX = clamp01((load - 0.08) / 0.84);
         const onMix = Math.sin(loadX * Math.PI * 0.5);
@@ -534,41 +543,53 @@ class SampleVehicleVoice {
         const engVol = 0.58 + 0.2 * m.rpm + 0.1 * load;
         const tcRate = 0.2;
         const tcBand = 0.08;
+        const handoffSec = 0.1;
 
         const nextOn = chooseSkiffBand(actualRpm, this.skiffOnBand);
         if (nextOn !== this.skiffOnBand) {
+          this.skiffOnPrev = this.skiffOnBand;
           this.skiffOnBand = nextOn;
-          this.skiffOnHold = 0.05;
+          this.skiffOnHold = handoffSec;
         }
         const nextOff = chooseSkiffBand(actualRpm, this.skiffOffBand);
         if (nextOff !== this.skiffOffBand) {
+          this.skiffOffPrev = this.skiffOffBand;
           this.skiffOffBand = nextOff;
-          this.skiffOffHold = 0.05;
+          this.skiffOffHold = handoffSec;
         }
         this.skiffOnHold = Math.max(0, this.skiffOnHold - dt);
         this.skiffOffHold = Math.max(0, this.skiffOffHold - dt);
 
-        const onRate = skiffBandRate(actualRpm, this.skiffOnBand, doppler);
-        const offRate = skiffBandRate(actualRpm, this.skiffOffBand, doppler);
-        // Boost holds the engine rate and hands the mix to the heavier full-throttle loop.
-        const onGain = this.skiffOnHold > 0 ? 0 : onMix * engVol * 0.78 * (1 - 0.62 * boostAmt);
-        const offGain = this.skiffOffHold > 0 ? 0 : offMix * engVol * 0.4 * (1 - 0.7 * boostAmt);
+        const heldRate = skiffBandRate(actualRpm, this.skiffOnBand, doppler);
+        // Boost never raises playbackRate. The engine stays at recorded pitch or slightly under.
+        const onRate = boostAmt > 0 ? Math.min(heldRate, 1) : heldRate;
+        const offRate = Math.min(skiffBandRate(actualRpm, this.skiffOffBand, doppler), 1);
+        const onGain = onMix * engVol * 0.78 * (1 - 0.78 * boostAmt);
+        const offGain = offMix * engVol * 0.36 * (1 - 0.8 * boostAmt);
+        const onFade = this.skiffOnHold > 0 ? this.skiffOnHold / handoffSec : 0;
+        const offFade = this.skiffOffHold > 0 ? this.skiffOffHold / handoffSec : 0;
 
         for (let i = 0; i < SKIFF_RPM_POINTS.length; i++) {
-          this.setPair(this.skiffOnPairs[i]!, i === this.skiffOnBand ? onGain : 0, i === this.skiffOnBand ? onRate : this.skiffOnPairs[i]!.lastRate, t, tcBand, tcRate);
-          this.setPair(this.skiffOffPairs[i]!, i === this.skiffOffBand ? offGain : 0, i === this.skiffOffBand ? offRate : this.skiffOffPairs[i]!.lastRate, t, tcBand, tcRate);
+          let onBandGain = 0;
+          if (this.skiffOnHold > 0 && i === this.skiffOnPrev) onBandGain = onGain * onFade;
+          else if (this.skiffOnHold === 0 && i === this.skiffOnBand) onBandGain = onGain;
+          let offBandGain = 0;
+          if (this.skiffOffHold > 0 && i === this.skiffOffPrev) offBandGain = offGain * offFade;
+          else if (this.skiffOffHold === 0 && i === this.skiffOffBand) offBandGain = offGain;
+          this.setPair(this.skiffOnPairs[i]!, onBandGain, i === this.skiffOnBand || i === this.skiffOnPrev ? onRate : this.skiffOnPairs[i]!.lastRate, t, tcBand, tcRate);
+          this.setPair(this.skiffOffPairs[i]!, offBandGain, i === this.skiffOffBand || i === this.skiffOffPrev ? offRate : this.skiffOffPairs[i]!.lastRate, t, tcBand, tcRate);
         }
 
         const coast = offMix > 0.45 && boostAmt === 0;
         this.setPair(this.skiffBurblePair, coast ? 0.26 * offMix : 0, 1, t, 0.12, tcRate);
-        const washGain = v.surface === "water" || boostAmt > 0 ? 0.06 + 0.12 * load + 0.36 * boostAmt : 0;
-        this.setPair(this.skiffHullPair, washGain, clamp(0.98 * doppler, 0.92, 1.0), t, 0.12, tcRate);
+        const washGain = v.surface === "water" || boostAmt > 0 ? 0.08 + 0.1 * load + 0.48 * boostAmt : 0;
+        this.setPair(this.skiffHullPair, washGain, clamp(0.94 * doppler, 0.9, 1.0), t, 0.12, tcRate);
         const waterGain = v.surface === "water" ? (0.16 + speedNorm * 0.22) * (v.boost ? 0.72 : 1) : 0;
         this.setPair(this.skiffCavitationPair, waterGain, clamp((0.96 + speedNorm * 0.03) * doppler, 0.92, 1.02), t, tcMed, tcRate);
         this.skiffCavLp.frequency.setTargetAtTime(v.boost ? 1800 : 4200, t, 0.12);
 
-        this.skiffBody.gain.setTargetAtTime(1.4 + load * 1.4 + (v.boost ? 2.4 : 0), t, tcMed);
-        this.skiffLp.frequency.setTargetAtTime(v.boost ? 3600 : 9000, t, 0.12);
+        this.skiffBody.gain.setTargetAtTime(1.4 + load * 1.4 + (v.boost ? 3.2 : 0), t, tcMed);
+        this.skiffLp.frequency.setTargetAtTime(v.boost ? 3200 : 9000, t, 0.12);
         this.skiffOffLp.frequency.setTargetAtTime(coast ? 1800 : 2400, t, 0.12);
         this.boostLp.frequency.setTargetAtTime(3200, t, 0.08);
         this.boostBody.gain.setTargetAtTime(v.boost ? 6.4 : 3.2, t, 0.08);

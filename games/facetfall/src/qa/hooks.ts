@@ -30,6 +30,18 @@ export function attachTestHooks(app: FacetfallApp): void {
     hardDrop() {
       hardDrop(app.sim);
     },
+    wellRect() {
+      return app.wellRect();
+    },
+    cubeRect() {
+      return app.cubeRect();
+    },
+    seatFlush(edge: "left" | "right" = "right") {
+      const face = app.sim.faces[app.sim.focus];
+      face.active = { id: "wedge", rot: 0, x: edge === "left" ? 0 : 6, y: 2 };
+      face.lockAcc = 0;
+      return face.active;
+    },
     forceChapter(chapter: number) {
       app.input.queued = emptyIntent();
       app.input.keys.clear();

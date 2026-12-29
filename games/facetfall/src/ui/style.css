@@ -246,57 +246,118 @@ body.title-screen .gd-coach-layer { display: none !important; }
   .banner { grid-row: 2; max-width: calc(100vw - 28px); margin-top: 4px; }
   .goal { grid-row: 3; }
   .timers { grid-row: 3; grid-column: 2; }
-  .next { grid-row: 4; grid-column: 1; justify-self: start; }
-  .net {
-    grid-column: 2;
-    grid-row: 4 / 6;
-    align-self: start;
-    justify-self: end;
-    transform: scale(0.58);
-    transform-origin: right top;
+  .banner { grid-column: 1 / -1; }
+  .next {
+    position: absolute;
+    grid-column: auto;
+    grid-row: auto;
+    right: calc(12px + var(--safe-r));
+    top: calc(58px + var(--safe-t));
+    padding: 4px 6px;
+    z-index: 3;
   }
+  .net {
+    grid-column: 1 / -1;
+    grid-row: 6;
+    justify-self: center;
+    align-self: end;
+    transform: none;
+    grid-template-columns: repeat(4, 48px);
+    grid-template-rows: repeat(3, 48px);
+    gap: 4px;
+    padding: 6px;
+    margin-bottom: 6px;
+  }
+  .net .face { width: 48px; height: 48px; }
   .touch { display: grid; grid-row: 7; grid-template-columns: repeat(6, minmax(48px, 1fr)); }
+  .touch button { min-width: 48px; min-height: 48px; }
   .help-btn { display: inline-flex; align-items: center; justify-content: center; top: calc(10px + var(--safe-t)); right: calc(10px + var(--safe-r)); }
   .mute-btn { top: calc(10px + var(--safe-t)); right: calc(66px + var(--safe-r)); }
   .stats { margin-right: 128px; max-width: 42vw; overflow: hidden; }
   :root {
-    --gd-coach-bottom: max(168px, calc(env(safe-area-inset-bottom) + 156px));
+    --gd-coach-bottom: max(308px, calc(env(safe-area-inset-bottom) + 296px)) !important;
     --gd-launcher-top: max(210px, calc(env(safe-area-inset-top) + 198px));
   }
   body .gd-help-launcher { display: none !important; }
   body .gd-coach-card {
     left: max(8px, env(safe-area-inset-left)) !important;
     right: auto !important;
+    bottom: var(--gd-coach-bottom) !important;
     transform: none !important;
     width: min(280px, calc(100vw - 16px));
-    max-height: 118px;
+    max-height: 92px;
+  }
+}
+
+@media (orientation: portrait) and (max-height: 700px) {
+  .hud { gap: 4px; padding-left: 6px; padding-right: 6px; }
+  .brand { font-size: 14px; }
+  .stats { font-size: 10px; margin-right: 112px; max-width: 38vw; }
+  .banner, .goal, .timers { display: none; }
+  .next { top: calc(52px + var(--safe-t)); }
+  .net {
+    position: absolute;
+    grid-column: auto;
+    grid-row: auto;
+    left: auto;
+    right: 6px;
+    top: calc(112px + var(--safe-t));
+    bottom: auto;
+    transform: none;
+    margin: 0;
+    z-index: 4;
+    grid-template-columns: 48px;
+    grid-template-rows: repeat(6, 48px);
+    gap: 4px;
+    padding: 6px;
+  }
+  .net .face { grid-column: 1 !important; }
+  .net .face[data-face="dusk"] { grid-row: 1 !important; }
+  .net .face[data-face="ember"] { grid-row: 2 !important; }
+  .net .face[data-face="dawn"] { grid-row: 3 !important; }
+  .net .face[data-face="tide"] { grid-row: 4 !important; }
+  .net .face[data-face="grove"] { grid-row: 5 !important; }
+  .net .face[data-face="void"] { grid-row: 6 !important; }
+  .touch { gap: 4px; }
+  :root { --gd-coach-bottom: max(168px, calc(env(safe-area-inset-bottom) + 160px)) !important; }
+  body .gd-coach-card {
+    width: min(240px, calc(100vw - 16px));
+    max-height: 56px;
+    top: auto !important;
+    bottom: var(--gd-coach-bottom) !important;
   }
 }
 
 @media (max-height: 460px) and (orientation: landscape) {
-  .hud { grid-template-columns: auto 1fr auto; grid-template-rows: auto 1fr auto; padding-top: 6px; padding-bottom: 6px; }
+  .hud { grid-template-columns: auto 1fr auto; grid-template-rows: auto 1fr auto; padding: 4px 4px 4px 4px; gap: 4px; }
   .brand { grid-column: 1; font-size: 14px; }
   .stats { grid-column: 3; grid-row: 1; margin-right: 118px; }
   .banner { display: none; }
   .goal, .timers, .next { display: none; }
-  .net { grid-column: 3; grid-row: 2; transform: scale(0.72); transform-origin: right center; }
+  .net {
+    grid-column: 3;
+    grid-row: 2;
+    transform: none;
+    grid-template-columns: repeat(4, 48px);
+    grid-template-rows: repeat(3, 48px);
+  }
   .touch {
     grid-column: 1 / -1;
     grid-row: 3;
     display: grid;
     grid-template-columns: repeat(12, minmax(48px, 1fr));
+    gap: 2px;
   }
-  .net { transform: scale(0.62); transform-origin: right center; }
-  .touch button { min-width: 48px; min-height: 48px; font-size: 12px; padding: 0 4px; }
+  .touch button { min-width: 48px; min-height: 48px; font-size: 11px; padding: 0 2px; }
   :root {
-    --gd-coach-bottom: max(62px, calc(env(safe-area-inset-bottom) + 56px));
+    --gd-coach-bottom: max(62px, calc(env(safe-area-inset-bottom) + 56px)) !important;
     --gd-launcher-top: max(52px, calc(env(safe-area-inset-top) + 44px));
   }
   body .gd-coach-card {
     left: max(12px, env(safe-area-inset-left));
     right: auto;
     top: auto;
-    bottom: var(--gd-coach-bottom);
+    bottom: var(--gd-coach-bottom) !important;
     transform: none;
     height: auto;
     max-height: min(46vh, 176px);

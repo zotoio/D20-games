@@ -8,11 +8,12 @@
     "build": "tsc --noEmit && vite build",
     "start": "vite preview --host 127.0.0.1 --port 5215",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run && node scripts/mobile-touch.mjs",
     "qa": "node scripts/qa.mjs",
     "qa:matrix": "node scripts/qa-matrix.mjs",
     "film": "node scripts/film-intro.mjs",
     "film:play": "node scripts/film-play.mjs",
+    "test:mobile": "node scripts/mobile-touch.mjs",
     "qa:states": "node scripts/capture-states.mjs"
   },
   "dependencies": {

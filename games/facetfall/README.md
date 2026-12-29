@@ -38,12 +38,12 @@ This is not a Tetris product: original shard names, crystal facets, cube board, 
 
 | Input | Action |
 | --- | --- |
-| A D / arrows, swipe on the well | Move shard by cells |
-| W / Z / tap | Rotate shard |
-| S / down | Soft drop |
-| Space | Hard drop |
+| A D / arrows, swipe or drag on the well | Move shard by cells |
+| W / Z / tap on the well | Rotate shard |
+| S / down, drag down on the well | Soft drop |
+| Space, swipe down on the well | Hard drop |
 | J L I K, swipe outside the well, two-finger swipe | Rotate cube |
-| U O | Push across an edge |
+| U O, flick the shard off the well edge, ⇤ ⇥ buttons | Push across an edge |
 | H / ? | Help |
 | Esc / P | Pause |
 
@@ -51,7 +51,7 @@ This is not a Tetris product: original shard names, crystal facets, cube board, 
 
 ```bash
 pnpm --filter facetfall dev    # http://127.0.0.1:5214
-pnpm --filter facetfall test
+pnpm --filter facetfall test    # unit tests plus iPhone/Pixel touch suite
 pnpm --filter facetfall qa
 ```
 

@@ -70,31 +70,40 @@ export function createPaperSkyMaterial(shared: CharcoalSharedUniforms): THREE.Sh
       uniform float uVignette;
       varying vec3 vWorldDir;
 
-      float hash21(vec2 p) {
-        p = fract(p * vec2(123.34, 456.21));
-        p += dot(p, p + 45.32);
-        return fract(p.x * p.y);
+      float hash31(vec3 p) {
+        p = fract(p * 0.1031);
+        p += dot(p, p.zyx + 31.32);
+        return fract((p.x + p.y) * p.z);
       }
 
-      float noise(vec2 p) {
-        vec2 i = floor(p);
-        vec2 f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
+      float noise3(vec3 p) {
+        vec3 i = floor(p);
+        vec3 f = fract(p);
+        f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+        float n000 = hash31(i + vec3(0.0, 0.0, 0.0));
+        float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
+        float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
+        float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
+        float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
+        float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
+        float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
+        float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
         return mix(
-          mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
-          mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
-          f.y
+          mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y),
+          mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y),
+          f.z
         );
       }
 
       void main() {
         vec3 dir = normalize(vWorldDir);
         float h = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
-        float drift = uTime * 0.012 * (1.0 - uReducedMotion * 0.85);
+        float drift = uTime * 0.018 * (1.0 - uReducedMotion * 0.85);
 
-        vec2 uv = vec2(atan(dir.z, dir.x) * 2.4, dir.y * 5.2);
-        float clouds = noise(uv * 2.2 + vec2(drift, 0.0)) * 0.65 + noise(uv * 5.1 - vec2(drift * 0.6, 0.0)) * 0.35;
-        float streak = noise(vec2(uv.x * 1.4 + drift * 0.4, uv.y * 14.0));
+        // Seamless 3D spherical cloud & wash noise (zero atan seam or vertical cell bands)
+        vec3 pCloud = vec3(dir.x * 2.6 + drift, dir.y * 5.6, dir.z * 2.6 - drift * 0.5);
+        float clouds = noise3(pCloud) * 0.55 + noise3(pCloud * 2.15 + vec3(3.7, -1.9, 5.2)) * 0.30 + noise3(pCloud * 4.3 - vec3(2.1, 4.4, 1.3)) * 0.15;
+        float streak = noise3(vec3(dir.x * 2.2 + drift * 0.4, dir.y * 12.0, dir.z * 2.2));
 
         // Bare cotton-paper sky tinted lightly by emotional Munsell wash
         vec3 skyTop = mix(uPaperColor, uWashColor, 0.28 - uWarmth * 0.14);

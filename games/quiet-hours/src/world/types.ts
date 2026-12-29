@@ -156,6 +156,34 @@ export interface SceneAudioHints {
   readonly orbits?: readonly OrbitAudioBody[];
 }
 
+export interface SceneSnapshot {
+  readonly id: MechanicId;
+  readonly progress: number; // 0..1
+  readonly readyToResolve: boolean;
+  readonly suggestedChoiceId: string;
+  readonly liveEmotion: EmotionalState;
+  readonly statusLine: string;
+  readonly meters: readonly SceneMeter[];
+  readonly buttons: readonly SceneActionButton[];
+  readonly liveDialogue: readonly DialogueLine[];
+  readonly primitives: readonly DrawPrimitive[];
+  readonly bloomFocus: readonly [number, number];
+  readonly rainOverride?: number;
+  readonly mirrorSplit?: number;
+  readonly audioHints?: SceneAudioHints;
+}
+
+export interface SceneSim {
+  readonly id: MechanicId;
+  step(dt: number, input: SceneInput, emitFoley: (cue: FoleyCue) => void): void;
+  invokeAction(actionId: string, emitFoley: (cue: FoleyCue) => void): void;
+  snapshot(): SceneSnapshot;
+  /** Deterministic headless action used by bots/tests to explore a branch cleanly. */
+  driveForStance(stance: "honest" | "avoidant", emitFoley: (cue: FoleyCue) => void): void;
+}
+
+export type MechanicFactory = (rng: SeededRng, state: NarrativeState) => SceneSim;
+
 export const REACTIVITY_WAVEFORM_LEN = 32;
 
 /** Zero-allocation per-frame audio reactivity snapshot driving the 60 fps WebGL & charcoal ink renderer. */
@@ -193,31 +221,3 @@ export function createAudioReactivityFrame(): MutableAudioReactivityFrame {
     waveform: new Float32Array(REACTIVITY_WAVEFORM_LEN),
   };
 }
-
-export interface SceneSnapshot {
-  readonly id: MechanicId;
-  readonly progress: number; // 0..1
-  readonly readyToResolve: boolean;
-  readonly suggestedChoiceId: string;
-  readonly liveEmotion: EmotionalState;
-  readonly statusLine: string;
-  readonly meters: readonly SceneMeter[];
-  readonly buttons: readonly SceneActionButton[];
-  readonly liveDialogue: readonly DialogueLine[];
-  readonly primitives: readonly DrawPrimitive[];
-  readonly bloomFocus: readonly [number, number];
-  readonly rainOverride?: number;
-  readonly mirrorSplit?: number;
-  readonly audioHints?: SceneAudioHints;
-}
-
-export interface SceneSim {
-  readonly id: MechanicId;
-  step(dt: number, input: SceneInput, emitFoley: (cue: FoleyCue) => void): void;
-  invokeAction(actionId: string, emitFoley: (cue: FoleyCue) => void): void;
-  snapshot(): SceneSnapshot;
-  /** Deterministic headless action used by bots/tests to explore a branch cleanly. */
-  driveForStance(stance: "honest" | "avoidant", emitFoley: (cue: FoleyCue) => void): void;
-}
-
-export type MechanicFactory = (rng: SeededRng, state: NarrativeState) => SceneSim;

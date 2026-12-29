@@ -65,15 +65,15 @@ export const NarrativeStateSchema = z.strictObject({
 
 export type NarrativeState = z.infer<typeof NarrativeStateSchema>;
 
-export const TEXT_DENSITIES = ["minimal", "balanced", "full"] as const;
-export type TextDensity = (typeof TEXT_DENSITIES)[number];
+export const TextDensitySchema = z.enum(["minimal", "balanced", "full"]);
+export type TextDensity = z.infer<typeof TextDensitySchema>;
 
 export const SettingsSchema = z.strictObject({
   muted: z.boolean(),
   masterVolume: z.number().min(0).max(1),
   ambientIntensity: z.number().min(0).max(1).default(AUDIO_DEFAULTS.ambientIntensity),
   graphicsQuality: z.enum(["ultra", "high", "standard"]).default("ultra"),
-  textDensity: z.enum(["minimal", "balanced", "full"]).default("minimal"),
+  textDensity: TextDensitySchema.default("minimal"),
   dyslexiaFont: z.boolean(),
   highContrastInk: z.boolean(),
   reducedMotion: z.boolean(),

@@ -12,8 +12,8 @@ import {
 import {
   type GraphicsQuality,
   type SceneSnapshot,
-  TEXT_DENSITIES,
   type TextDensity,
+  TextDensitySchema,
 } from "../world/index.ts";
 import { clear, el } from "./dom.ts";
 
@@ -244,7 +244,7 @@ export class QuietHoursUi {
       }
     });
 
-    const densityItems = TEXT_DENSITIES.map((d, idx) => {
+    const densityItems = TextDensitySchema.options.map((d, idx) => {
       const active = this.engine.settings.textDensity === d;
       const b = el("button", {
         className: `ink-opt${active ? " active" : ""}`,
@@ -641,7 +641,7 @@ export class QuietHoursUi {
   private renderSettingsBody(): HTMLElement {
     const s = this.engine.settings;
 
-    const densityBtns = TEXT_DENSITIES.map((d) => {
+    const densityBtns = TextDensitySchema.options.map((d) => {
       const b = el("button", {
         className: `ink-opt${s.textDensity === d ? " active" : ""}`,
         text: DENSITY_LABELS[d],

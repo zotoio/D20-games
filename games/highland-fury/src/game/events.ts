@@ -11,6 +11,7 @@ export type SimEvent =
       readonly brushKind: BrushKind;
       readonly groomed: number;
       readonly value: number;
+      readonly combo: number;
       readonly x: number;
       readonly z: number;
       readonly coatHex: number;

@@ -29,6 +29,8 @@ export interface SceneInput {
   secondaryPressed: boolean;
   lanePressed: number; // 0..3 or -1
   digitPressed: number; // 1..4 or 0
+  /** Optional stage width/height aspect ratio so circular hit tests match rendered circles. */
+  stageAspect?: number;
 }
 
 export function emptyInput(): SceneInput {
@@ -156,6 +158,8 @@ export interface SceneAudioHints {
   readonly orbits?: readonly OrbitAudioBody[];
 }
 
+export type InteractionKind = "tap" | "drag" | "trace" | "hold" | "dial";
+
 export interface SceneSnapshot {
   readonly id: MechanicId;
   readonly progress: number; // 0..1
@@ -168,6 +172,17 @@ export interface SceneSnapshot {
   readonly liveDialogue: readonly DialogueLine[];
   readonly primitives: readonly DrawPrimitive[];
   readonly bloomFocus: readonly [number, number];
+  /** Primary live interaction target in normalized [0..1] scene coordinates for beckoning cues & guiding filaments. */
+  readonly targetHint?: readonly [number, number];
+  /** Subtle diegetic cue flavor so visuals communicate tap/drag/trace/hold/dial without walls of text. */
+  readonly interactionKind?: InteractionKind;
+  /** Optional integer goal progress for crisp diegetic lantern pips (e.g. 2/3). */
+  readonly goalCurrent?: number;
+  readonly goalTarget?: number;
+  /** Optional chapter protagonist focal position [0..1] when driven directly by the scene. */
+  readonly playerPos?: readonly [number, number];
+  /** True once the core tactile interaction has reached a satisfying completion beat. */
+  readonly chapterComplete?: boolean;
   readonly rainOverride?: number;
   readonly mirrorSplit?: number;
   readonly audioHints?: SceneAudioHints;
@@ -183,41 +198,3 @@ export interface SceneSim {
 }
 
 export type MechanicFactory = (rng: SeededRng, state: NarrativeState) => SceneSim;
-
-export const REACTIVITY_WAVEFORM_LEN = 32;
-
-/** Zero-allocation per-frame audio reactivity snapshot driving the 60 fps WebGL & charcoal ink renderer. */
-export interface AudioReactivityFrame {
-  readonly bass: number; // 0..1 sub-drone, foghorn, tide heave
-  readonly mid: number; // 0..1 felt piano, reeds, vocal warmth
-  readonly high: number; // 0..1 rain shimmer, chimes, salt spray
-  readonly rms: number; // 0..1 overall loudness envelope
-  readonly transient: number; // 0..1 sudden attack/chime/click pulse
-  readonly breath: number; // 0..1 gentle coastal breathing curve
-  readonly live: boolean; // true when sampled from a live WebAudio AnalyserNode
-  readonly waveform: Float32Array; // fixed 32-sample (-1..1) tide-ink waveform thread
-}
-
-export interface MutableAudioReactivityFrame {
-  bass: number;
-  mid: number;
-  high: number;
-  rms: number;
-  transient: number;
-  breath: number;
-  live: boolean;
-  readonly waveform: Float32Array;
-}
-
-export function createAudioReactivityFrame(): MutableAudioReactivityFrame {
-  return {
-    bass: 0.14,
-    mid: 0.12,
-    high: 0.08,
-    rms: 0.12,
-    transient: 0,
-    breath: 0.5,
-    live: false,
-    waveform: new Float32Array(REACTIVITY_WAVEFORM_LEN),
-  };
-}

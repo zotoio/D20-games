@@ -1,37 +1,37 @@
 import { clamp } from "@demos/core";
+import { AUDIO_DEFAULTS, type EmotionalState, GUIDANCE_TUNING, type MechanicId } from "../content/index.ts";
+import type { FoleyCue, GameSettings, InteractionKind, NarrativeState, SceneSnapshot } from "../world/index.ts";
 import {
-  AUDIO_DEFAULTS,
-  type ActId,
-  type EmotionalState,
-  type EndingId,
-  type MechanicId,
-} from "../content/index.ts";
-import type { DrawPrimitive, FoleyCue, GameSettings, NarrativeState, SceneSnapshot } from "../world/index.ts";
-import {
+  buildCharcoalGrainBuffer,
   buildClickNoiseBuffer,
+  buildFeltHammerBuffer,
+  buildPaperRustleBuffer,
+  buildPebbleTapBuffer,
   buildPinkNoiseBuffer,
   buildReverseChimeBuffer,
   buildSeaCaveImpulse,
   buildStoneHallImpulse,
+  buildWoodCreakBuffer,
+  buildWoodTapBuffer,
 } from "./dsp.ts";
 import {
-  type HarmonicPalette,
-  type MusicalGuidanceCue,
-  type ScorePage,
-  TITLE_PALETTE,
-  computeMusicalGuidanceCue,
-  pickInKeyPitch,
-  pickMotifNote,
-  resolveHarmonicPalette,
-} from "./score.ts";
+  type MenuFoleyAction,
+  type OrganicFoleyLayer,
+  computeDragFoleyPlan,
+  computeInteractionFoleyProfile,
+  computeMenuFoleyPlan,
+  computeOffTargetNudgePlan,
+  computeOrganicVariation,
+  computeProximitySighPlan,
+  computeTransitionGustPlan,
+} from "./organic.ts";
 import {
-  type AudioReactivityFrame,
+  type AudioEnergyBands,
   type AudioSceneContext,
   IDLE_POINTER_TELEMETRY,
-  type MutableAudioReactivityFrame,
   type PointerAudioTelemetry,
+  SILENT_ENERGY_BANDS,
   type StemWeights,
-  analyzeAnalyserBins,
   computeChoirPolyrhythm,
   computeEchoParameters,
   computeGroundedChimeBloom,
@@ -39,11 +39,10 @@ import {
   computeOrbitPartials,
   computeRewindWeirdness,
   computeStemTargets,
-  computeSyntheticReactivity,
-  createAudioReactivityFrame,
   createDefaultSceneContext,
   createStemWeights,
   extractAudioSceneContext,
+  resolveHarmonicPalette,
   stepStemWeights,
 } from "./state.ts";
 
@@ -58,6 +57,12 @@ interface OrbitVoiceSlot {
   readonly panner: PannerLike;
 }
 
+export interface FoleyContext {
+  readonly screenX?: number;
+  readonly interactionKind?: InteractionKind;
+  readonly progress?: number;
+}
+
 export interface AudioDiagnostics {
   readonly running: boolean;
   readonly muted: boolean;
@@ -65,37 +70,23 @@ export interface AudioDiagnostics {
   readonly ambientIntensity: number;
   readonly activeEmotion: EmotionalState;
   readonly activeScene: MechanicId;
+  readonly activeKeyId: string;
   readonly stemWeights: StemWeights;
   readonly rewindCount: number;
   readonly strayVoices: number;
   readonly crossPatchedCount: number;
   readonly activeOrbitVoices: number;
-  readonly analyserAttached: boolean;
-  readonly activeKey: string;
-  readonly guidanceProximity: number;
-  readonly musicBusActive: boolean;
-  readonly reactivity: {
-    readonly bass: number;
-    readonly mid: number;
-    readonly high: number;
-    readonly rms: number;
-    readonly transient: number;
-    readonly breath: number;
-    readonly live: boolean;
-  };
+  readonly foleyEvents: number;
+  readonly lastFoleyLayer: OrganicFoleyLayer | null;
+  readonly lastPitchCents: number;
+  readonly dragActive: boolean;
+  readonly dragGain: number;
+  readonly proxGain: number;
+  readonly energy: AudioEnergyBands;
 }
 
-const OVERBOOKED_CHORDS: readonly (readonly number[])[] = [
-  [146.83, 174.61, 220.0, 261.63, 329.63], // Dm9
-  [164.81, 196.0, 246.94, 293.66, 369.99], // Em9
-  [110.0, 130.81, 164.81, 196.0, 246.94], // Am9
-  [98.0, 116.54, 146.83, 174.61, 220.0], // Gm9
-];
-
 const CLOCKWORK_INTERVALS: readonly number[] = [0.24, 0.24, 0.19, 0.31, 0.22, 0.29];
-const DISSOCIATED_CLOUD_NOTES: readonly number[] = [587.33, 659.25, 739.99, 830.61, 880.0, 1108.73];
 const STORM_FOGHORN_NOTES: readonly number[] = [65.41, 73.42, 82.41, 87.31];
-const GROUNDED_PIANO_NOTES: readonly number[] = [293.66, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99, 440.0];
 
 function makePanner(ctx: AudioContext): PannerLike {
   if (typeof ctx.createStereoPanner === "function") {
@@ -126,52 +117,12 @@ function makePanner(ctx: AudioContext): PannerLike {
 export class QuietHoursAudio {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
-  private analyser: AnalyserNode | null = null;
   private ambientBus: GainNode | null = null;
-  private musicBus: GainNode | null = null;
   private foleyGain: GainNode | null = null;
   private mechanicBus: GainNode | null = null;
-
-  // Emotive proximity harmonic resonance & subtle ghostly wordless coastal choir breath
-  private proximityOscA: OscillatorNode | null = null;
-  private proximityOscB: OscillatorNode | null = null;
-  private proximityFilter: BiquadFilterNode | null = null;
-  private proximityGain: GainNode | null = null;
-  private proximityPanner: PannerLike | null = null;
-  private ghostFormantA: BiquadFilterNode | null = null;
-  private ghostFormantB: BiquadFilterNode | null = null;
-  private ghostChoirGain: GainNode | null = null;
-
-  // Adaptive 5-Act + 4-Ending musical score & spatial guidance state
-  private scorePage: ScorePage = "title";
-  private palette: HarmonicPalette = TITLE_PALETTE;
-  private guidanceCue: MusicalGuidanceCue = {
-    hasTarget: false,
-    targetX: 0.5,
-    targetY: 0.5,
-    pan: 0,
-    proximity: 0,
-    waitingTension: 0,
-    proximityChordHz: [293.66, 440.0],
-    beckonDyadHz: [369.99, 659.25],
-  };
-  private motifAcc = 0;
-  private motifStep = 0;
-  private celloAcc = 0;
-  private beckonAcc = 0;
-  private lastSceneProgress = 0;
-  private lastReadyToResolve = false;
-  private lastGuidedSceneKey = "";
-  private welcomePlayed = false;
-
-  // Pre-allocated zero-GC per-frame FFT & time-domain analysis buffers
-  private freqBins = new Uint8Array(128);
-  private timeBins = new Uint8Array(256);
-  private readonly reactivity: MutableAudioReactivityFrame = createAudioReactivityFrame();
-  private foleyImpulse = 0;
-  private reactivityClock = 0;
-  private lastHoverDetentTime = -1;
-  private lastRustleTime = -1;
+  private analyser: AnalyserNode | null = null;
+  private fftBins: Uint8Array<ArrayBuffer> | null = null;
+  private smoothedBands: AudioEnergyBands = SILENT_ENERGY_BANDS;
 
   // Spatial FX send buses
   private stoneHallSend: GainNode | null = null;
@@ -186,7 +137,26 @@ export class QuietHoursAudio {
   // 4 Continuous Morphing Emotional Stem gain nodes
   private stemNodes: Record<EmotionalState, GainNode> | null = null;
   private stormRainGain: GainNode | null = null;
+  private airGain: GainNode | null = null;
   private airShimmerFilter: BiquadFilterNode | null = null;
+
+  // Subtle proximity resonance voice (swells gently on hover/proximity/drag toward active target)
+  private proxOscA: OscillatorNode | null = null;
+  private proxOscB: OscillatorNode | null = null;
+  private proxGain: GainNode | null = null;
+  private proxAirGain: GainNode | null = null;
+  private proxFilter: BiquadFilterNode | null = null;
+  private proxPan: PannerLike | null = null;
+
+  // Continuous velocity-reactive charcoal-on-cotton-paper + coastal breeze drag foley bus
+  private dragGain: GainNode | null = null;
+  private dragPaperGain: GainNode | null = null;
+  private dragCharcoalGain: GainNode | null = null;
+  private dragBreezeGain: GainNode | null = null;
+  private dragFormantFilter: BiquadFilterNode | null = null;
+  private dragToothFilter: BiquadFilterNode | null = null;
+  private dragBreezeFilter: BiquadFilterNode | null = null;
+  private dragPan: PannerLike | null = null;
 
   // Continuous mechanic-weirdness nodes
   private radioStaticGain: GainNode | null = null;
@@ -198,6 +168,12 @@ export class QuietHoursAudio {
 
   // Shared procedural buffers & persistent source nodes for clean teardown
   private clickBuf: AudioBuffer | null = null;
+  private feltHammerBuf: AudioBuffer | null = null;
+  private pinkBuf: AudioBuffer | null = null;
+  private paperBuf: AudioBuffer | null = null;
+  private woodTapBuf: AudioBuffer | null = null;
+  private pebbleBuf: AudioBuffer | null = null;
+  private woodCreakBuf: AudioBuffer | null = null;
   private persistentSources: AudioScheduledSourceNode[] = [];
 
   // Adaptive state & deterministic PRNG
@@ -209,12 +185,27 @@ export class QuietHoursAudio {
   private volume: number = AUDIO_DEFAULTS.masterVolume;
   private ambientIntensity: number = AUDIO_DEFAULTS.ambientIntensity;
   private prngSeed = 41821984;
+  private variationCounter = 1;
+  private foleyEvents = 0;
+  private lastFoleyLayer: OrganicFoleyLayer | null = null;
+  private lastPitchCents = 0;
+  private lastDragActive = false;
+  private lastDragGain = 0;
+  private lastProxGain = 0;
+  private lastHoverSighTime = -10;
+  private lastGustTime = -10;
 
   // Generative scheduling accumulators
   private tickAcc = 0;
   private tickStep = 0;
   private pianoAcc = 0;
   private pianoStep = 0;
+  private celloAcc = 0;
+  private celloStep = 0;
+  private glassAcc = 0;
+  private glassStep = 0;
+  private choirPadAcc = 0;
+  private choirPadStep = 0;
   private cloudAcc = 0;
   private cloudStep = 0;
   private foghornAcc = 0;
@@ -227,6 +218,9 @@ export class QuietHoursAudio {
   private pressAcc = 0;
   private pressStep = 0;
   private mirrorAcc = 0;
+  private idleShimmerAcc = 0;
+  private waitingShimmerCooldown = 0;
+  private lastBeckonTime = -10;
   private choirVoiceAccs: number[] = new Array<number>(8).fill(0);
 
   private nextRand(): number {
@@ -263,13 +257,29 @@ export class QuietHoursAudio {
   private buildGraph(ctx: AudioContext): void {
     const pinkBuf = buildPinkNoiseBuffer(ctx);
     const clickBuf = buildClickNoiseBuffer(ctx);
+    const feltHammerBuf = buildFeltHammerBuffer(ctx);
+    const paperBuf = buildPaperRustleBuffer(ctx);
+    const charcoalBuf = buildCharcoalGrainBuffer(ctx);
+    const woodTapBuf = buildWoodTapBuffer(ctx);
+    const pebbleBuf = buildPebbleTapBuffer(ctx);
+    const woodCreakBuf = buildWoodCreakBuffer(ctx);
     const stoneIr = buildStoneHallImpulse(ctx);
     const caveIr = buildSeaCaveImpulse(ctx);
     const sources: AudioScheduledSourceNode[] = [];
 
-    // Master chain with gentle safety dynamics limiter
+    // Master chain with gentle safety dynamics limiter + real-time AnalyserNode for audio-reactive visuals
     const master = ctx.createGain();
     master.gain.value = this.muted ? 0 : this.volume;
+
+    const analyser: AnalyserNode | null =
+      typeof ctx.createAnalyser === "function"
+        ? (() => {
+            const an = ctx.createAnalyser();
+            an.fftSize = 256;
+            an.smoothingTimeConstant = 0.82;
+            return an;
+          })()
+        : null;
 
     const outputBus: AudioNode =
       typeof ctx.createDynamicsCompressor === "function"
@@ -288,37 +298,23 @@ export class QuietHoursAudio {
             sum.connect(master);
             return sum;
           })();
-    // Master output bus -> live AnalyserNode (fftSize 256, smoothing 0.82) -> destination
-    if (typeof ctx.createAnalyser === "function") {
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 256;
-      analyser.smoothingTimeConstant = 0.82;
+    if (analyser) {
       master.connect(analyser);
       analyser.connect(ctx.destination);
-      this.analyser = analyser;
-      if (this.freqBins.length !== analyser.frequencyBinCount) {
-        this.freqBins = new Uint8Array(analyser.frequencyBinCount);
-      }
-      if (this.timeBins.length !== analyser.fftSize) {
-        this.timeBins = new Uint8Array(analyser.fftSize);
-      }
     } else {
       master.connect(ctx.destination);
-      this.analyser = null;
     }
 
-    // Core mix buses
+    // Core mix buses — ALL buses drop cleanly to exact 0 when muted or ambientIntensity === 0
+    const isSilent = this.muted || this.ambientIntensity <= 0.0001;
     const ambientBus = ctx.createGain();
-    ambientBus.gain.value = AUDIO_DEFAULTS.musicVolume;
-    const musicBus = ctx.createGain();
-    musicBus.gain.value = AUDIO_DEFAULTS.musicVolume * 1.12;
+    ambientBus.gain.value = isSilent ? 0 : AUDIO_DEFAULTS.musicVolume;
     const foleyGain = ctx.createGain();
-    foleyGain.gain.value = AUDIO_DEFAULTS.foleyVolume;
+    foleyGain.gain.value = isSilent ? 0 : AUDIO_DEFAULTS.foleyVolume;
     const mechanicBus = ctx.createGain();
-    mechanicBus.gain.value = AUDIO_DEFAULTS.musicVolume * 0.92;
+    mechanicBus.gain.value = isSilent ? 0 : AUDIO_DEFAULTS.musicVolume * 0.92;
 
     ambientBus.connect(outputBus);
-    musicBus.connect(outputBus);
     foleyGain.connect(outputBus);
     mechanicBus.connect(outputBus);
 
@@ -725,12 +721,105 @@ export class QuietHoursAudio {
       orbitSlots.push({ osc, gain, panner });
     }
 
+    // D) Subtle hover/proximity/drag bowed-glass & acoustic string harmonic sigh (panned to pointer X)
+    const proxOscA = ctx.createOscillator();
+    const proxOscB = ctx.createOscillator();
+    proxOscA.type = "sine";
+    proxOscB.type = "triangle";
+    proxOscA.frequency.value = 293.66;
+    proxOscB.frequency.value = 440.0;
+    const proxFilter = ctx.createBiquadFilter();
+    proxFilter.type = "lowpass";
+    proxFilter.frequency.value = 620;
+    proxFilter.Q.value = 0.9;
+    const proxGain = ctx.createGain();
+    proxGain.gain.value = 0;
+    const proxPan = makePanner(ctx);
+    proxOscA.connect(proxFilter);
+    proxOscB.connect(proxFilter);
+    proxFilter.connect(proxGain);
+    proxGain.connect(proxPan.node);
+    proxPan.node.connect(ambientBus);
+    proxPan.node.connect(stoneHallSend);
+    proxOscA.start();
+    proxOscB.start();
+    sources.push(proxOscA, proxOscB);
+
+    const proxAirSrc = ctx.createBufferSource();
+    proxAirSrc.buffer = pinkBuf;
+    proxAirSrc.loop = true;
+    const proxAirFilt = ctx.createBiquadFilter();
+    proxAirFilt.type = "bandpass";
+    proxAirFilt.frequency.value = 920;
+    proxAirFilt.Q.value = 2.6;
+    const proxAirGain = ctx.createGain();
+    proxAirGain.gain.value = 0;
+    proxAirSrc.connect(proxAirFilt);
+    proxAirFilt.connect(proxAirGain);
+    proxAirGain.connect(proxPan.node);
+    proxAirSrc.start(0, 1.3);
+    sources.push(proxAirSrc);
+
+    // E) Continuous velocity-reactive charcoal-on-cotton-paper & coastal breeze drag foley bus
+    const dragGain = ctx.createGain();
+    dragGain.gain.value = 0;
+    const dragPan = makePanner(ctx);
+    dragGain.connect(dragPan.node);
+    dragPan.node.connect(foleyGain);
+    dragPan.node.connect(stoneHallSend);
+
+    const dragPaperSrc = ctx.createBufferSource();
+    dragPaperSrc.buffer = pinkBuf;
+    dragPaperSrc.loop = true;
+    const dragFormantFilter = ctx.createBiquadFilter();
+    dragFormantFilter.type = "bandpass";
+    dragFormantFilter.frequency.value = 680;
+    dragFormantFilter.Q.value = 1.7;
+    const dragPaperGain = ctx.createGain();
+    dragPaperGain.gain.value = 0.8;
+    dragPaperSrc.connect(dragFormantFilter);
+    dragFormantFilter.connect(dragPaperGain);
+    dragPaperGain.connect(dragGain);
+    dragPaperSrc.start(0, 0.25);
+    sources.push(dragPaperSrc);
+
+    const dragCharcoalSrc = ctx.createBufferSource();
+    dragCharcoalSrc.buffer = charcoalBuf;
+    dragCharcoalSrc.loop = true;
+    const dragToothFilter = ctx.createBiquadFilter();
+    dragToothFilter.type = "bandpass";
+    dragToothFilter.frequency.value = 1450;
+    dragToothFilter.Q.value = 2.4;
+    const dragCharcoalGain = ctx.createGain();
+    dragCharcoalGain.gain.value = 0.55;
+    dragCharcoalSrc.connect(dragToothFilter);
+    dragToothFilter.connect(dragCharcoalGain);
+    dragCharcoalGain.connect(dragGain);
+    dragCharcoalSrc.start(0, 0.6);
+    sources.push(dragCharcoalSrc);
+
+    const dragBreezeSrc = ctx.createBufferSource();
+    dragBreezeSrc.buffer = pinkBuf;
+    dragBreezeSrc.loop = true;
+    const dragBreezeFilter = ctx.createBiquadFilter();
+    dragBreezeFilter.type = "bandpass";
+    dragBreezeFilter.frequency.value = 520;
+    dragBreezeFilter.Q.value = 0.9;
+    const dragBreezeGain = ctx.createGain();
+    dragBreezeGain.gain.value = 0.65;
+    dragBreezeSrc.connect(dragBreezeFilter);
+    dragBreezeFilter.connect(dragBreezeGain);
+    dragBreezeGain.connect(dragGain);
+    dragBreezeSrc.start(0, 2.0);
+    sources.push(dragBreezeSrc);
+
     this.ctx = ctx;
     this.masterGain = master;
     this.ambientBus = ambientBus;
-    this.musicBus = musicBus;
     this.foleyGain = foleyGain;
     this.mechanicBus = mechanicBus;
+    this.analyser = analyser;
+    this.fftBins = analyser ? new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount)) : null;
     this.stoneHallSend = stoneHallSend;
     this.seaCaveSend = seaCaveSend;
     this.tapeDelaySend = tapeDelaySend;
@@ -746,7 +835,22 @@ export class QuietHoursAudio {
       grounded: stemGrounded,
     };
     this.stormRainGain = stormRainGain;
+    this.airGain = airGain;
     this.airShimmerFilter = airShimmerFilter;
+    this.proxOscA = proxOscA;
+    this.proxOscB = proxOscB;
+    this.proxGain = proxGain;
+    this.proxAirGain = proxAirGain;
+    this.proxFilter = proxFilter;
+    this.proxPan = proxPan;
+    this.dragGain = dragGain;
+    this.dragPaperGain = dragPaperGain;
+    this.dragCharcoalGain = dragCharcoalGain;
+    this.dragBreezeGain = dragBreezeGain;
+    this.dragFormantFilter = dragFormantFilter;
+    this.dragToothFilter = dragToothFilter;
+    this.dragBreezeFilter = dragBreezeFilter;
+    this.dragPan = dragPan;
     this.radioStaticGain = radioStaticGain;
     this.radioFilter = radioFilter;
     this.radioCarrierOsc = radioCarrier;
@@ -754,84 +858,13 @@ export class QuietHoursAudio {
     this.cavePresenceFilter = cavePresenceFilter;
     this.orbitSlots = orbitSlots;
     this.clickBuf = clickBuf;
+    this.feltHammerBuf = feltHammerBuf;
+    this.pinkBuf = pinkBuf;
+    this.paperBuf = paperBuf;
+    this.woodTapBuf = woodTapBuf;
+    this.pebbleBuf = pebbleBuf;
+    this.woodCreakBuf = woodCreakBuf;
     this.persistentSources = sources;
-
-    // 9. Live Proximity Harmonic Resonance (gentle warm 5th tuning in as pointer nears an active target)
-    const proxOscA = ctx.createOscillator();
-    const proxOscB = ctx.createOscillator();
-    proxOscA.type = "sine";
-    proxOscB.type = "triangle";
-    proxOscA.frequency.value = this.palette.resolvedDyadHz[0];
-    proxOscB.frequency.value = this.palette.resolvedDyadHz[1];
-    proxOscB.detune.value = 2.4;
-
-    const proxSubB = ctx.createGain();
-    proxSubB.gain.value = 0.42;
-    const proxFilt = ctx.createBiquadFilter();
-    proxFilt.type = "lowpass";
-    proxFilt.frequency.value = 380;
-    proxFilt.Q.value = 0.85;
-    const proxGain = ctx.createGain();
-    proxGain.gain.value = 0;
-    const proxPanner = makePanner(ctx);
-
-    proxOscA.connect(proxFilt);
-    proxOscB.connect(proxSubB);
-    proxSubB.connect(proxFilt);
-    proxFilt.connect(proxGain);
-    proxGain.connect(proxPanner.node);
-    proxPanner.node.connect(musicBus);
-    proxPanner.node.connect(stoneHallSend);
-    proxOscA.start();
-    proxOscB.start();
-    sources.push(proxOscA, proxOscB);
-
-    this.proximityOscA = proxOscA;
-    this.proximityOscB = proxOscB;
-    this.proximityFilter = proxFilt;
-    this.proximityGain = proxGain;
-    this.proximityPanner = proxPanner;
-
-    // 10. Subtle ghostly wordless coastal formant breath (zero speech — pure atmospheric mist choir)
-    const ghostNoise = ctx.createBufferSource();
-    ghostNoise.buffer = pinkBuf;
-    ghostNoise.loop = true;
-    const ghostFormantA = ctx.createBiquadFilter();
-    ghostFormantA.type = "bandpass";
-    ghostFormantA.frequency.value = this.palette.ghostlyFormantsHz[0];
-    ghostFormantA.Q.value = 7.5;
-    const ghostFormantB = ctx.createBiquadFilter();
-    ghostFormantB.type = "bandpass";
-    ghostFormantB.frequency.value = this.palette.ghostlyFormantsHz[1];
-    ghostFormantB.Q.value = 9.0;
-    const ghostBScale = ctx.createGain();
-    ghostBScale.gain.value = 0.48;
-    const ghostChoirGain = ctx.createGain();
-    ghostChoirGain.gain.value = 0;
-
-    // Very slow coastal inhalation modulation so the ghostly breath sighs gently with the harbour
-    const ghostLfo = ctx.createOscillator();
-    ghostLfo.type = "sine";
-    ghostLfo.frequency.value = 0.11;
-    const ghostLfoDepth = ctx.createGain();
-    ghostLfoDepth.gain.value = 26;
-    ghostLfo.connect(ghostLfoDepth);
-    ghostLfoDepth.connect(ghostFormantA.frequency);
-
-    ghostNoise.connect(ghostFormantA);
-    ghostNoise.connect(ghostFormantB);
-    ghostFormantA.connect(ghostChoirGain);
-    ghostFormantB.connect(ghostBScale);
-    ghostBScale.connect(ghostChoirGain);
-    ghostChoirGain.connect(musicBus);
-    ghostChoirGain.connect(seaCaveSend);
-    ghostNoise.start();
-    ghostLfo.start();
-    sources.push(ghostNoise, ghostLfo);
-
-    this.ghostFormantA = ghostFormantA;
-    this.ghostFormantB = ghostFormantB;
-    this.ghostChoirGain = ghostChoirGain;
   }
 
   applySettings(settings: GameSettings): void {
@@ -865,78 +898,540 @@ export class QuietHoursAudio {
 
   /** Blooms warm wind-chime overtones outward across the coastal stone hall on honest choices. */
   triggerChoiceBloom(honest: boolean, truthsSpoken: number): void {
-    this.foleyImpulse = Math.max(this.foleyImpulse, honest ? 0.85 : 0.45);
-    if (!this.started || !this.ctx || !this.ambientBus || this.muted) return;
-    if (!honest) return;
-    const plan = computeGroundedChimeBloom(truthsSpoken);
+    if (!this.started || !this.ctx || !this.ambientBus || this.muted || this.ambientIntensity <= 0.0001) return;
     const now = this.ctx.currentTime;
-    const scale = 0.45 + 0.55 * this.ambientIntensity;
+    const scale = this.ambientIntensity;
+    if (!honest) {
+      // Gentle compassionate suspended fifth release rather than harsh silence
+      const pal = resolveHarmonicPalette(this.sceneCtx.actId, this.sceneCtx.endingId);
+      pal.susChord.slice(0, 3).forEach((freq, idx) => {
+        this.spawnFeltPianoNote(freq, 0.022 * scale, -0.3 + idx * 0.3, now + idx * 0.09, 1.8);
+      });
+      return;
+    }
+    const plan = computeGroundedChimeBloom(truthsSpoken);
     plan.notes.forEach((freq, idx) => {
       if (!this.ctx || !this.ambientBus) return;
       const start = now + idx * plan.spreadSeconds;
       const pan = clamp(-0.7 + (idx / Math.max(1, plan.notes.length - 1)) * 1.4, -0.85, 0.85);
-      this.spawnChimeNote(freq, start, 1.55, plan.gain * scale, pan);
+      this.spawnChimeNote(freq, start, 1.75, plan.gain * scale, pan);
     });
+    this.playActRelease();
+  }
+
+  /** Warm ascending felt-piano & chime flourish when a chapter's lantern lights up. */
+  playCompletionFlourish(screenX = 0.5): void {
+    if (!this.started || !this.ctx || !this.ambientBus || this.muted || this.ambientIntensity <= 0.0001) return;
+    const now = this.ctx.currentTime;
+    const scale = this.ambientIntensity;
+    const pal = resolveHarmonicPalette(this.sceneCtx.actId, this.sceneCtx.endingId);
+    const rootPan = clamp((screenX - 0.5) * 0.9, -0.5, 0.5);
+    const notes = [
+      pal.melodyScale[0]!,
+      pal.melodyScale[2]!,
+      pal.melodyScale[4]!,
+      pal.melodyScale[6] ?? pal.susChord[3]!,
+    ];
+    notes.forEach((freq, idx) => {
+      const t = now + idx * 0.085;
+      const pan = clamp(rootPan + (idx - 1.5) * 0.24, -0.75, 0.75);
+      this.spawnFeltPianoNote(freq, (0.028 - idx * 0.002) * scale, pan, t, 2.2);
+      this.spawnChimeNote(freq * 2, t + 0.03, 1.5, 0.011 * scale, -pan);
+    });
+  }
+
+  /** Soft stereo-panned melodic beckoning cue tied to active interaction's screen X. */
+  playBeckonCue(screenX: number, hintStep = 0): void {
+    if (!this.started || !this.ctx || !this.ambientBus || this.muted || this.ambientIntensity <= 0.0001) return;
+    const now = this.ctx.currentTime;
+    if (now - this.lastBeckonTime < GUIDANCE_TUNING.beckonCooldownSec * 0.35) return;
+    this.lastBeckonTime = now;
+    const pal = resolveHarmonicPalette(this.sceneCtx.actId, this.sceneCtx.endingId);
+    const pan = clamp((screenX - 0.5) * 1.7, -0.85, 0.85);
+    const note = pal.melodyScale[(hintStep + 2) % pal.melodyScale.length]!;
+    this.spawnFeltPianoNote(note, 0.026 * this.ambientIntensity, pan, now, 1.5);
+    this.spawnChimeNote(note * 2, now + 0.045, 1.15, 0.011 * this.ambientIntensity, pan);
+  }
+
+  private nextVariation() {
+    this.variationCounter++;
+    const v = computeOrganicVariation(this.prngSeed + this.variationCounter * 7919);
+    this.lastPitchCents = v.pitchCents;
+    return v;
+  }
+
+  /** Velocity-reactive charcoal-on-cotton-paper grain & coastal breeze-brush drag foley. */
+  updateDragFoley(
+    velocity: number,
+    pointerX: number,
+    pointerDown: boolean,
+    interactionKind: InteractionKind = "tap",
+  ): void {
+    const plan = computeDragFoleyPlan(
+      velocity,
+      pointerX,
+      pointerDown,
+      interactionKind,
+      this.ambientIntensity,
+      this.muted,
+    );
+    this.lastDragActive = plan.active;
+    this.lastDragGain = plan.masterGain;
+
+    if (!this.started || !this.ctx || !this.dragGain || !this.dragPan) return;
+    const now = this.ctx.currentTime;
+    if (!plan.active) {
+      this.dragGain.gain.setTargetAtTime(0, now, 0.045);
+      return;
+    }
+    this.dragGain.gain.setTargetAtTime(plan.masterGain, now, 0.032);
+    this.dragPaperGain?.gain.setTargetAtTime(plan.paperGain, now, 0.05);
+    this.dragCharcoalGain?.gain.setTargetAtTime(plan.charcoalGain, now, 0.05);
+    this.dragBreezeGain?.gain.setTargetAtTime(plan.breezeGain, now, 0.06);
+    this.dragFormantFilter?.frequency.setTargetAtTime(plan.formantHz, now, 0.045);
+    this.dragFormantFilter?.Q.setTargetAtTime(plan.formantQ, now, 0.06);
+    this.dragToothFilter?.frequency.setTargetAtTime(plan.toothHz, now, 0.045);
+    this.dragBreezeFilter?.frequency.setTargetAtTime(plan.breezeHz, now, 0.06);
+    this.dragPan.setPan(plan.pan, now, 0.035);
+  }
+
+  /** Subtle rising bowed-glass / acoustic string sigh when hovering, approaching, or dragging near the active subject. */
+  updateProximityResonance(proximity: number, screenX: number, dragging: boolean): void {
+    const plan = computeProximitySighPlan(
+      proximity,
+      screenX,
+      dragging,
+      this.sceneCtx.actId,
+      this.sceneCtx.endingId,
+      this.ambientIntensity,
+      this.muted,
+    );
+    this.lastProxGain = plan.gain;
+
+    if (
+      !this.started ||
+      !this.ctx ||
+      !this.proxGain ||
+      !this.proxOscA ||
+      !this.proxOscB ||
+      !this.proxFilter ||
+      !this.proxPan
+    ) {
+      return;
+    }
+    const now = this.ctx.currentTime;
+    if (!plan.active) {
+      this.proxGain.gain.setTargetAtTime(0, now, 0.06);
+      this.proxAirGain?.gain.setTargetAtTime(0, now, 0.06);
+      return;
+    }
+    this.proxOscA.frequency.setTargetAtTime(plan.baseHz, now, 0.08);
+    this.proxOscB.frequency.setTargetAtTime(plan.fifthHz, now, 0.08);
+    this.proxFilter.frequency.setTargetAtTime(plan.filterHz, now, 0.08);
+    this.proxGain.gain.setTargetAtTime(plan.gain, now, 0.09);
+    this.proxAirGain?.gain.setTargetAtTime(plan.airGain, now, 0.09);
+    this.proxPan.setPan(plan.pan, now, 0.06);
+  }
+
+  /** Whisper-soft bowed-glass harmonic sigh triggered when cursor first glides onto an interactive subject. */
+  playHoverSigh(screenX: number, interactionKind: InteractionKind = "tap"): void {
+    if (!this.started || !this.ctx || !this.foleyGain || this.muted || this.ambientIntensity <= 0.0001) return;
+    const now = this.ctx.currentTime;
+    if (now - this.lastHoverSighTime < 0.65) return;
+    this.lastHoverSighTime = now;
+    const v = this.nextVariation();
+    const pal = resolveHarmonicPalette(this.sceneCtx.actId, this.sceneCtx.endingId);
+    const freq = (pal.glassNotes[0] ?? pal.rootHz * 4) * v.pitchRatio;
+    const pan = clamp((screenX - 0.5) * 1.5 + v.panJitter, -0.82, 0.82);
+    const scale = this.ambientIntensity;
+
+    // Gentle acoustic string/glass harmonic shimmer
+    this.spawnBowedGlass(freq * (interactionKind === "dial" ? 1 : 0.5), 0.011 * scale, 1.35 * v.decayScale, pan);
+    // Tiny breathy cotton-air whisper
+    if (this.pinkBuf) {
+      const air = this.ctx.createBufferSource();
+      air.buffer = this.pinkBuf;
+      const filt = this.ctx.createBiquadFilter();
+      filt.type = "bandpass";
+      filt.frequency.value = clamp(920 * v.filterScale, 550, 1550);
+      filt.Q.value = 2.6;
+      const env = this.ctx.createGain();
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(0.01 * scale, now + 0.14);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + 0.62 * v.decayScale);
+      const panner = makePanner(this.ctx);
+      panner.setPan(pan, now, 0.02);
+      air.connect(filt);
+      filt.connect(env);
+      env.connect(panner.node);
+      panner.node.connect(this.foleyGain);
+      air.start(now, this.nextRand() * 2);
+      air.stop(now + 0.68 * v.decayScale);
+    }
+  }
+
+  /** Reassuring off-target nudge: cotton-paper brush + muffled wooden knock + whisper harmonic (zero error buzz!). */
+  playGentleNudge(screenX: number): void {
+    if (!this.started || !this.ctx || !this.foleyGain || this.muted || this.ambientIntensity <= 0.0001) return;
+    const v = this.nextVariation();
+    const plan = computeOffTargetNudgePlan(
+      screenX,
+      this.sceneCtx.actId,
+      this.sceneCtx.endingId,
+      v,
+      this.ambientIntensity,
+      this.muted,
+    );
+    if (!plan.active) return;
+
+    this.foleyEvents++;
+    this.lastFoleyLayer = "paper_wood";
+    const now = this.ctx.currentTime;
+    const panner = makePanner(this.ctx);
+    panner.setPan(plan.pan, now, 0.01);
+    panner.node.connect(this.foleyGain);
+    if (this.stoneHallSend) {
+      const send = this.ctx.createGain();
+      send.gain.value = 0.24;
+      panner.node.connect(send);
+      send.connect(this.stoneHallSend);
+    }
+
+    // 1. Soft cotton-paper brush
+    if (this.paperBuf) {
+      const paper = this.ctx.createBufferSource();
+      paper.buffer = this.paperBuf;
+      const filt = this.ctx.createBiquadFilter();
+      filt.type = "bandpass";
+      filt.frequency.value = clamp(780 * v.filterScale, 480, 1280);
+      filt.Q.value = 1.4;
+      const env = this.ctx.createGain();
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(plan.brushGain, now + 0.018 * v.attackScale);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + 0.16 * v.decayScale);
+      paper.connect(filt);
+      filt.connect(env);
+      env.connect(panner.node);
+      paper.start(now, this.nextRand() * 0.04);
+      paper.stop(now + 0.19 * v.decayScale);
+    }
+
+    // 2. Muffled wooden knock
+    if (this.woodTapBuf) {
+      const knock = this.ctx.createBufferSource();
+      knock.buffer = this.woodTapBuf;
+      const kFilt = this.ctx.createBiquadFilter();
+      kFilt.type = "lowpass";
+      kFilt.frequency.value = clamp(420 * v.filterScale, 260, 620);
+      const kEnv = this.ctx.createGain();
+      kEnv.gain.setValueAtTime(plan.knockGain, now + 0.004);
+      kEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.068 * v.decayScale);
+      knock.connect(kFilt);
+      kFilt.connect(kEnv);
+      kEnv.connect(panner.node);
+      knock.start(now + 0.004);
+      knock.stop(now + 0.08 * v.decayScale);
+    }
+    const body = this.ctx.createOscillator();
+    const bodyEnv = this.ctx.createGain();
+    body.type = "triangle";
+    body.frequency.setValueAtTime(plan.knockFreqHz, now);
+    body.frequency.exponentialRampToValueAtTime(plan.knockFreqHz * 0.72, now + 0.075);
+    const bodyFilt = this.ctx.createBiquadFilter();
+    bodyFilt.type = "lowpass";
+    bodyFilt.frequency.value = 540;
+    bodyEnv.gain.setValueAtTime(0.0001, now);
+    bodyEnv.gain.linearRampToValueAtTime(plan.knockGain * 0.48, now + 0.006);
+    bodyEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.095 * v.decayScale);
+    body.connect(bodyFilt);
+    bodyFilt.connect(bodyEnv);
+    bodyEnv.connect(panner.node);
+    body.start(now);
+    body.stop(now + 0.11 * v.decayScale);
+
+    // 3. Whisper-quiet Act-keyed felt harmonic ghost (warm & reassuring)
+    this.spawnFeltPianoNote(plan.ghostHarmonicHz, plan.ghostGain, plan.pan, now + 0.01, 0.72 * v.decayScale, true);
+  }
+
+  /** Warm resonant harmonic lift on meaningful interaction or completion. */
+  playHarmonicLift(screenX: number, stepIndex = 0, interactionKind: InteractionKind = "tap"): void {
+    if (!this.started || !this.ctx || !this.foleyGain || this.muted || this.ambientIntensity <= 0.0001) return;
+    const now = this.ctx.currentTime;
+    const v = this.nextVariation();
+    const pal = resolveHarmonicPalette(this.sceneCtx.actId, this.sceneCtx.endingId);
+    const pan = clamp((screenX - 0.5) * 1.5 + v.panJitter, -0.78, 0.78);
+    const root = pal.melodyScale[stepIndex % pal.melodyScale.length]! * v.pitchRatio;
+    const scale = this.ambientIntensity;
+
+    // Gentle damped felt-piano fifth bloom
+    this.spawnFeltPianoNote(root, 0.028 * scale, pan, now, 1.35 * v.decayScale, true);
+    this.spawnFeltPianoNote(
+      root * 1.5,
+      0.018 * scale,
+      clamp(pan + 0.22, -0.82, 0.82),
+      now + 0.068 * v.attackScale,
+      1.55 * v.decayScale,
+      true,
+    );
+    // Subtle soft glass-lantern overtone scaled to interaction flavour
+    const overtoneGain = (interactionKind === "dial" || interactionKind === "hold" ? 0.014 : 0.01) * scale;
+    this.spawnChimeNote(root * 2, now + 0.11, 1.2 * v.decayScale, overtoneGain, clamp(pan - 0.18, -0.82, 0.82));
+  }
+
+  /** Organic coastal breeze-breath + linen/paper flutter + distant wooden harbour creak + hopeful chord release. */
+  playTransitionGust(gustStrength = 0.85, dirX = 0.35, actChanged = false, suppressChord = false): void {
+    if (!this.started || !this.ctx || !this.foleyGain || this.muted || this.ambientIntensity <= 0.0001) return;
+    const now = this.ctx.currentTime;
+    // Prevent overlapping duplicate gusts within 120ms (unless it's an Act change)
+    if (!actChanged && now - this.lastGustTime < 0.12) return;
+    this.lastGustTime = now;
+
+    const plan = computeTransitionGustPlan(gustStrength, dirX, actChanged, this.ambientIntensity, this.muted);
+    if (!plan.active) return;
+
+    const v = this.nextVariation();
+    const dur = plan.durationSec * v.decayScale;
+    const panner = makePanner(this.ctx);
+    panner.setPan(plan.panStart, now, 0.01);
+    panner.setPan(plan.panEnd, now + dur * 0.72, dur * 0.35);
+    panner.node.connect(this.foleyGain);
+    if (this.stoneHallSend) {
+      const s = this.ctx.createGain();
+      s.gain.value = 0.42;
+      panner.node.connect(s);
+      s.connect(this.stoneHallSend);
+    }
+
+    // 1. Coastal breeze breath sweeping across the stereo image
+    if (this.pinkBuf) {
+      const breeze = this.ctx.createBufferSource();
+      breeze.buffer = this.pinkBuf;
+      breeze.loop = true;
+      const filt = this.ctx.createBiquadFilter();
+      filt.type = "bandpass";
+      filt.Q.value = 0.95;
+      filt.frequency.setValueAtTime(340 * v.filterScale, now);
+      filt.frequency.linearRampToValueAtTime(980 * v.filterScale, now + dur * 0.36);
+      filt.frequency.exponentialRampToValueAtTime(290 * v.filterScale, now + dur);
+      const env = this.ctx.createGain();
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(plan.breezeGain, now + dur * 0.28);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      breeze.connect(filt);
+      filt.connect(env);
+      env.connect(panner.node);
+      breeze.start(now, this.nextRand() * 2);
+      breeze.stop(now + dur + 0.08);
+    }
+
+    // 2. Soft linen / cotton-paper flutter
+    if (this.paperBuf) {
+      const flutter = this.ctx.createBufferSource();
+      flutter.buffer = this.paperBuf;
+      const fFilt = this.ctx.createBiquadFilter();
+      fFilt.type = "bandpass";
+      fFilt.frequency.setValueAtTime(1060 * v.filterScale, now);
+      fFilt.Q.value = 1.6;
+      const fEnv = this.ctx.createGain();
+      fEnv.gain.setValueAtTime(0.0001, now + 0.03);
+      fEnv.gain.linearRampToValueAtTime(plan.paperFlutterGain, now + 0.09);
+      fEnv.gain.exponentialRampToValueAtTime(0.0001, now + Math.min(dur, 0.38));
+      flutter.connect(fFilt);
+      fFilt.connect(fEnv);
+      fEnv.connect(panner.node);
+      flutter.start(now + 0.02);
+      flutter.stop(now + 0.44);
+    }
+
+    // 3. Distant wooden harbour creak on full Act/choice turns
+    if (plan.playCreak && this.woodCreakBuf && plan.creakGain > 0.0001) {
+      const creak = this.ctx.createBufferSource();
+      creak.buffer = this.woodCreakBuf;
+      const cFilt = this.ctx.createBiquadFilter();
+      cFilt.type = "bandpass";
+      cFilt.frequency.value = clamp(320 * v.filterScale, 210, 480);
+      cFilt.Q.value = 3.6;
+      const cEnv = this.ctx.createGain();
+      cEnv.gain.setValueAtTime(0.0001, now + 0.08);
+      cEnv.gain.linearRampToValueAtTime(plan.creakGain, now + 0.22);
+      cEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.56);
+      const cPan = makePanner(this.ctx);
+      cPan.setPan(clamp(-plan.panEnd * 0.7, -0.78, 0.78), now, 0.02);
+      creak.connect(cFilt);
+      cFilt.connect(cEnv);
+      cEnv.connect(cPan.node);
+      cPan.node.connect(this.foleyGain);
+      if (this.seaCaveSend) cPan.node.connect(this.seaCaveSend);
+      creak.start(now + 0.08);
+      creak.stop(now + 0.62);
+    }
+
+    // 4. Hopeful acoustic chord release
+    if (!suppressChord && plan.playChord && plan.chordGain > 0.0001) {
+      if (actChanged) {
+        this.playActRelease();
+      } else {
+        const pal = resolveHarmonicPalette(this.sceneCtx.actId, this.sceneCtx.endingId);
+        pal.releaseChord.slice(0, 3).forEach((freq, idx) => {
+          this.spawnFeltPianoNote(
+            freq * v.pitchRatio,
+            plan.chordGain * (1 - idx * 0.16),
+            clamp(-0.38 + idx * 0.36, -0.75, 0.75),
+            now + idx * 0.085,
+            1.75,
+            true,
+          );
+        });
+      }
+    }
+  }
+
+  /** Whisper-soft cotton sketchbook page-turn rustle for Quiet Menu, Ledger, Chapter Map, and toggles. */
+  playMenuFoley(action: MenuFoleyAction): void {
+    if (!this.started || !this.ctx || !this.foleyGain || this.muted || this.ambientIntensity <= 0.0001) return;
+    const v = this.nextVariation();
+    const plan = computeMenuFoleyPlan(action, v, this.ambientIntensity, this.muted);
+    if (!plan.active) return;
+
+    this.foleyEvents++;
+    this.lastFoleyLayer = "paper_wood";
+    const now = this.ctx.currentTime;
+    const panner = makePanner(this.ctx);
+    panner.setPan(plan.pan, now, 0.01);
+    panner.node.connect(this.foleyGain);
+
+    if (this.paperBuf) {
+      const rustle = this.ctx.createBufferSource();
+      rustle.buffer = this.paperBuf;
+      const filt = this.ctx.createBiquadFilter();
+      filt.type = "bandpass";
+      filt.frequency.value = plan.filterHz;
+      filt.Q.value = action === "toggle" ? 2.2 : 1.5;
+      const env = this.ctx.createGain();
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(plan.rustleGain, now + 0.022 * v.attackScale);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + plan.durationSec);
+      rustle.connect(filt);
+      filt.connect(env);
+      env.connect(panner.node);
+      rustle.start(now, this.nextRand() * 0.03);
+      rustle.stop(now + plan.durationSec + 0.04);
+    }
+
+    if (this.woodTapBuf && plan.woodGain > 0.0001) {
+      const tap = this.ctx.createBufferSource();
+      tap.buffer = this.woodTapBuf;
+      const tFilt = this.ctx.createBiquadFilter();
+      tFilt.type = "lowpass";
+      tFilt.frequency.value = clamp(520 * v.filterScale, 320, 820);
+      const tEnv = this.ctx.createGain();
+      tEnv.gain.setValueAtTime(plan.woodGain, now + 0.008);
+      tEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.055 * v.decayScale);
+      tap.connect(tFilt);
+      tFilt.connect(tEnv);
+      tEnv.connect(panner.node);
+      tap.start(now + 0.008);
+      tap.stop(now + 0.068 * v.decayScale);
+    }
+  }
+
+  /** Hopeful harmonic release flowing seamlessly into the next beat or Act. */
+  playActRelease(): void {
+    if (!this.started || !this.ctx || !this.ambientBus || this.muted || this.ambientIntensity <= 0.0001) return;
+    const now = this.ctx.currentTime;
+    const pal = resolveHarmonicPalette(this.sceneCtx.actId, this.sceneCtx.endingId);
+    const s = this.ambientIntensity;
+    pal.releaseChord.forEach((freq, idx) => {
+      const pan = clamp(-0.55 + (idx / Math.max(1, pal.releaseChord.length - 1)) * 1.1, -0.78, 0.78);
+      this.spawnFeltPianoNote(freq, 0.026 * s, pan, now + idx * 0.075, 2.3);
+    });
+    this.spawnCelloSwell(pal.celloRoots[0] ?? pal.rootHz * 0.5, 0.032 * s, 3.2);
+    this.spawnGhostlyBreathChoir(pal.choirFreqs[0] ?? pal.rootHz, 0.014 * s, 3.6);
+  }
+
+  /** Real-time AnalyserNode energy bands (bass, mid, high, shimmer, overall) for 60 fps audio-reactive visuals. */
+  getAudioEnergy(): AudioEnergyBands {
+    if (!this.started || !this.analyser || !this.fftBins || this.muted || this.ambientIntensity <= 0.0001 || this.ctx?.state !== "running") {
+      this.smoothedBands = {
+        bass: this.smoothedBands.bass * 0.88,
+        mid: this.smoothedBands.mid * 0.88,
+        high: this.smoothedBands.high * 0.88,
+        shimmer: this.smoothedBands.shimmer * 0.88,
+        energy: this.smoothedBands.energy * 0.88,
+      };
+      return this.smoothedBands;
+    }
+    this.analyser.getByteFrequencyData(this.fftBins);
+    const bins = this.fftBins;
+    const len = bins.length;
+    const avg = (a: number, b: number) => {
+      const hi = Math.min(len, b);
+      if (hi <= a) return 0;
+      let sum = 0;
+      for (let i = a; i < hi; i++) sum += bins[i]! / 255;
+      return sum / (hi - a);
+    };
+    const rawBass = clamp(avg(0, 6) * 2.2, 0, 1);
+    const rawMid = clamp(avg(6, 26) * 2.6, 0, 1);
+    const rawHigh = clamp(avg(26, Math.min(72, len)) * 3.4, 0, 1);
+    const rawEnergy = clamp(rawBass * 0.45 + rawMid * 0.35 + rawHigh * 0.2, 0, 1);
+    const rawShimmer = clamp(rawHigh * 0.65 + rawMid * 0.35, 0, 1);
+
+    const k = 0.24;
+    this.smoothedBands = {
+      bass: this.smoothedBands.bass + (rawBass - this.smoothedBands.bass) * k,
+      mid: this.smoothedBands.mid + (rawMid - this.smoothedBands.mid) * k,
+      high: this.smoothedBands.high + (rawHigh - this.smoothedBands.high) * k,
+      shimmer: this.smoothedBands.shimmer + (rawShimmer - this.smoothedBands.shimmer) * (k * 0.7),
+      energy: this.smoothedBands.energy + (rawEnergy - this.smoothedBands.energy) * k,
+    };
+    return this.smoothedBands;
   }
 
   private applyGraphTargets(tau: number): void {
     if (!this.ctx || !this.stemNodes) return;
     const now = this.ctx.currentTime;
     const plan = computeStemTargets(this.stemWeights, this.ambientIntensity, this.sceneCtx);
+    const silent = this.muted || this.ambientIntensity <= 0.0001;
 
-    const ambientOn = this.ambientIntensity > 0.001;
-    this.ambientBus?.gain.setTargetAtTime(ambientOn ? AUDIO_DEFAULTS.musicVolume : 0, now, tau);
-    this.musicBus?.gain.setTargetAtTime(ambientOn ? AUDIO_DEFAULTS.musicVolume * 1.12 : 0, now, tau);
-    this.mechanicBus?.gain.setTargetAtTime(ambientOn ? AUDIO_DEFAULTS.musicVolume * 0.92 : 0, now, tau);
+    // True 0.0 silence across ALL ambient AND interaction buses when muted or ambientIntensity === 0
+    this.ambientBus?.gain.setTargetAtTime(silent ? 0 : AUDIO_DEFAULTS.musicVolume, now, silent ? 0.03 : tau);
+    this.mechanicBus?.gain.setTargetAtTime(silent ? 0 : AUDIO_DEFAULTS.musicVolume * 0.92, now, silent ? 0.03 : tau);
+    this.foleyGain?.gain.setTargetAtTime(silent ? 0 : AUDIO_DEFAULTS.foleyVolume, now, silent ? 0.03 : tau);
 
-    // Live proximity harmonic resonance & ghostly wordless coastal breath — strictly 0 when ambientIntensity === 0
-    const proxLevel =
-      ambientOn && this.guidanceCue.hasTarget
-        ? (0.006 + this.guidanceCue.proximity * 0.036 + this.guidanceCue.waitingTension * 0.007) *
-          this.ambientIntensity
-        : 0;
-    const proxCutoff = 320 + this.guidanceCue.proximity * 980 + this.sceneCtx.pointer.velocity * 240;
-    this.proximityOscA?.frequency.setTargetAtTime(this.guidanceCue.proximityChordHz[0], now, 0.14);
-    this.proximityOscB?.frequency.setTargetAtTime(this.guidanceCue.proximityChordHz[1], now, 0.14);
-    this.proximityFilter?.frequency.setTargetAtTime(proxCutoff, now, 0.08);
-    this.proximityGain?.gain.setTargetAtTime(proxLevel, now, 0.1);
-    this.proximityPanner?.setPan(this.guidanceCue.pan, now, 0.08);
+    this.stemNodes.overbooked.gain.setTargetAtTime(silent ? 0 : plan.stemGains.overbooked, now, silent ? 0.03 : tau);
+    this.stemNodes.dissociated.gain.setTargetAtTime(silent ? 0 : plan.stemGains.dissociated, now, silent ? 0.03 : tau);
+    this.stemNodes.unspoken_storm.gain.setTargetAtTime(silent ? 0 : plan.stemGains.unspoken_storm, now, silent ? 0.03 : tau);
+    this.stemNodes.grounded.gain.setTargetAtTime(silent ? 0 : plan.stemGains.grounded, now, silent ? 0.03 : tau);
 
-    const ghostGain = ambientOn
-      ? (0.008 + this.palette.ghostBias * 0.022 + this.guidanceCue.waitingTension * 0.008) * this.ambientIntensity
-      : 0;
-    this.ghostFormantA?.frequency.setTargetAtTime(this.palette.ghostlyFormantsHz[0], now, 0.45);
-    this.ghostFormantB?.frequency.setTargetAtTime(this.palette.ghostlyFormantsHz[1], now, 0.45);
-    this.ghostChoirGain?.gain.setTargetAtTime(ghostGain, now, 0.35);
+    this.stoneHallSend?.gain.setTargetAtTime(silent ? 0 : plan.stoneHallSend, now, silent ? 0.03 : tau);
+    this.seaCaveSend?.gain.setTargetAtTime(silent ? 0 : plan.seaCaveSend, now, silent ? 0.03 : tau);
+    this.tapeDelaySend?.gain.setTargetAtTime(silent ? 0 : plan.tapeDelaySend, now, silent ? 0.03 : tau);
+    this.tapeWowGainL?.gain.setTargetAtTime(silent ? 0 : plan.tapeWowDepth, now, silent ? 0.03 : tau * 1.5);
+    this.tapeWowGainR?.gain.setTargetAtTime(silent ? 0 : -plan.tapeWowDepth, now, silent ? 0.03 : tau * 1.5);
+    this.tapeFlutterGain?.gain.setTargetAtTime(silent ? 0 : plan.tapeFlutterDepth, now, silent ? 0.03 : tau * 1.5);
+    this.tapeFbL?.gain.setTargetAtTime(silent ? 0 : plan.tapeFeedback, now, silent ? 0.03 : tau * 1.5);
+    this.tapeFbR?.gain.setTargetAtTime(silent ? 0 : plan.tapeFeedback, now, silent ? 0.03 : tau * 1.5);
 
-    this.stemNodes.overbooked.gain.setTargetAtTime(plan.stemGains.overbooked, now, tau);
-    this.stemNodes.dissociated.gain.setTargetAtTime(plan.stemGains.dissociated, now, tau);
-    this.stemNodes.unspoken_storm.gain.setTargetAtTime(plan.stemGains.unspoken_storm, now, tau);
-    this.stemNodes.grounded.gain.setTargetAtTime(plan.stemGains.grounded, now, tau);
-
-    this.stoneHallSend?.gain.setTargetAtTime(plan.stoneHallSend, now, tau);
-    this.seaCaveSend?.gain.setTargetAtTime(plan.seaCaveSend, now, tau);
-    this.tapeDelaySend?.gain.setTargetAtTime(plan.tapeDelaySend, now, tau);
-    this.tapeWowGainL?.gain.setTargetAtTime(plan.tapeWowDepth, now, tau * 1.5);
-    this.tapeWowGainR?.gain.setTargetAtTime(-plan.tapeWowDepth, now, tau * 1.5);
-    this.tapeFlutterGain?.gain.setTargetAtTime(plan.tapeFlutterDepth, now, tau * 1.5);
-    this.tapeFbL?.gain.setTargetAtTime(plan.tapeFeedback, now, tau * 1.5);
-    this.tapeFbR?.gain.setTargetAtTime(plan.tapeFeedback, now, tau * 1.5);
-
-    this.stormRainGain?.gain.setTargetAtTime(
-      ambientOn ? (0.018 + this.sceneCtx.rainLevel * 0.068) * this.ambientIntensity : 0,
-      now,
-      tau,
-    );
+    this.stormRainGain?.gain.setTargetAtTime(silent ? 0 : plan.rainGain, now, silent ? 0.03 : tau);
+    this.airGain?.gain.setTargetAtTime(silent ? 0 : plan.airGain, now, silent ? 0.03 : tau);
     this.airShimmerFilter?.frequency.setTargetAtTime(plan.airShimmerHz, now, 0.08);
+    if (silent) {
+      this.proxGain?.gain.setTargetAtTime(0, now, 0.03);
+      this.proxAirGain?.gain.setTargetAtTime(0, now, 0.03);
+      this.dragGain?.gain.setTargetAtTime(0, now, 0.03);
+      this.lastDragActive = false;
+      this.lastDragGain = 0;
+      this.lastProxGain = 0;
+    }
 
     // Switchboard City ghostly filtered radio-static harmonics
-    this.radioStaticGain?.gain.setTargetAtTime(plan.radioStaticGain, now, 0.06);
+    this.radioStaticGain?.gain.setTargetAtTime(silent ? 0 : plan.radioStaticGain, now, silent ? 0.03 : 0.06);
     this.radioFilter?.frequency.setTargetAtTime(plan.radioFilterHz, now, 0.06);
     this.radioCarrierOsc?.frequency.setTargetAtTime(plan.radioFilterHz * 1.004, now, 0.06);
 
     // Echo Cartographer / Salt & Silence cave presence hum
-    this.cavePresenceGain?.gain.setTargetAtTime(plan.cavePresenceGain, now, 0.08);
+    this.cavePresenceGain?.gain.setTargetAtTime(silent ? 0 : plan.cavePresenceGain, now, silent ? 0.03 : 0.08);
     this.cavePresenceFilter?.frequency.setTargetAtTime(
       220 + this.sceneCtx.voiceScarcity * 180 + this.sceneCtx.pointer.velocity * 260,
       now,
@@ -945,25 +1440,25 @@ export class QuietHoursAudio {
 
     // Local Gravity Garden orbiting harmonic partial bank
     const activePartials =
-      this.sceneCtx.sceneId === "local_gravity_garden" ? computeOrbitPartials(this.sceneCtx.orbits) : [];
-    const orbitScale = ambientOn ? 0.35 + 0.65 * this.ambientIntensity : 0;
+      !silent && this.sceneCtx.sceneId === "local_gravity_garden" ? computeOrbitPartials(this.sceneCtx.orbits) : [];
     for (let i = 0; i < this.orbitSlots.length; i++) {
       const slot = this.orbitSlots[i]!;
       const spec = activePartials[i];
       if (spec) {
         slot.osc.type = spec.waveform;
         slot.osc.frequency.setTargetAtTime(spec.freqHz * spec.dopplerRatio, now, 0.05);
-        slot.gain.gain.setTargetAtTime(spec.gain * orbitScale, now, 0.08);
+        slot.gain.gain.setTargetAtTime(spec.gain * plan.orbitScale, now, 0.08);
         slot.panner.setPan(spec.pan, now, 0.04);
       } else {
-        slot.gain.gain.setTargetAtTime(0, now, 0.12);
+        slot.gain.gain.setTargetAtTime(0, now, silent ? 0.03 : 0.12);
       }
     }
   }
 
-  /** Drives smooth stem crossfades, 4 generative emotional motif layers, and live mechanic weirdness. */
-  step(dt: number): void {
+  /** Drives smooth stem crossfades, emotive felt-piano/cello/glass/choir layers, waiting shimmer, and movement-adaptive phrasing. */
+  step(dt: number, idleSeconds = 0, targetHintX = 0.5, movementEnergy = 0): void {
     const safeDt = Math.max(0, Math.min(0.25, dt));
+    const move = clamp(movementEnergy, 0, 1);
     // Always advance stem weights so state transitions stay deterministic even before unlock
     this.stemWeights = stepStemWeights(
       this.stemWeights,
@@ -976,23 +1471,69 @@ export class QuietHoursAudio {
 
     this.applyGraphTargets(0.12);
     const intensity = this.ambientIntensity;
-    if (intensity <= 0.01) return;
+    if (intensity <= 0.0001) return;
 
-    // 1. Overbooked generative layer: off-kilter clockwork ticks + minor-9th felt-piano voicings
+    const pal = resolveHarmonicPalette(this.sceneCtx.actId, this.sceneCtx.endingId);
+    const plan = computeStemTargets(this.stemWeights, intensity, this.sceneCtx);
+
+    // 0. Universal expressive emotive layer: warm cello swells + bowed glass + ghostly wordless mist choir
+    // Gentle movement nudges cello bloom and glass shimmer; stillness relaxes into long luminous breaths.
+    const moveTempo = 1 + move * 0.32;
+    this.celloAcc += safeDt * (1 + move * 0.16);
+    const celloPeriod = this.sceneCtx.isEnding ? 5.6 : 6.4;
+    if (this.celloAcc >= celloPeriod) {
+      this.celloAcc = 0;
+      const root = pal.celloRoots[this.celloStep % pal.celloRoots.length]!;
+      this.spawnCelloSwell(root, (0.036 + move * 0.015) * intensity, 4.8 - move * 0.6);
+      this.celloStep = (this.celloStep + 1) % pal.celloRoots.length;
+    }
+
+    this.glassAcc += safeDt * moveTempo;
+    const glassPeriod = 4.2 + pal.warmth * 0.8;
+    if (this.glassAcc >= glassPeriod) {
+      this.glassAcc = 0;
+      const note = pal.glassNotes[this.glassStep % pal.glassNotes.length]!;
+      const pan = clamp(Math.sin(this.glassStep * 1.37) * 0.55 + (targetHintX - 0.5) * 0.5, -0.85, 0.85);
+      this.spawnBowedGlass(note, (0.014 + move * 0.008) * intensity, 3.6, pan);
+      this.glassStep = (this.glassStep + 1) % pal.glassNotes.length;
+    }
+
+    this.choirPadAcc += safeDt;
+    if (this.choirPadAcc >= 7.8) {
+      this.choirPadAcc = 0;
+      const choirRoot = pal.choirFreqs[this.choirPadStep % pal.choirFreqs.length]!;
+      this.spawnGhostlyBreathChoir(choirRoot, plan.choirGain, 5.4);
+      this.choirPadStep = (this.choirPadStep + 1) % pal.choirFreqs.length;
+    }
+
+    // Gentle suspended sus2/9th shimmer when the player pauses quietly, softly panned toward the active target
+    this.waitingShimmerCooldown = Math.max(0, this.waitingShimmerCooldown - safeDt);
+    if (idleSeconds > GUIDANCE_TUNING.waitingShimmerDelaySec && !this.sceneCtx.isEnding) {
+      this.idleShimmerAcc += safeDt;
+      if (this.idleShimmerAcc >= 4.2 && this.waitingShimmerCooldown <= 0) {
+        this.idleShimmerAcc = 0;
+        this.waitingShimmerCooldown = 3.8;
+        this.spawnWaitingSusShimmer(pal.susChord, targetHintX, 0.018 * intensity);
+      }
+    } else {
+      this.idleShimmerAcc = 0;
+    }
+
+    // 1. Overbooked generative layer: off-kilter clockwork ticks + Act-keyed minor-9th felt-piano voicings
     const wOver = this.stemWeights.overbooked * intensity;
     if (wOver > 0.06) {
       this.tickAcc += safeDt;
       const tickPeriod = CLOCKWORK_INTERVALS[this.tickStep % CLOCKWORK_INTERVALS.length]!;
       if (this.tickAcc >= tickPeriod) {
         this.tickAcc = 0;
-        this.spawnClockworkTick(wOver, this.tickStep % 3 === 0);
+        this.spawnClockworkTick(wOver * 0.72, this.tickStep % 3 === 0);
         this.tickStep = (this.tickStep + 1) % 24;
       }
 
       this.pianoAcc += safeDt;
-      if (this.pianoAcc >= 2.65) {
+      if (this.pianoAcc >= 2.75) {
         this.pianoAcc = 0;
-        const chord = OVERBOOKED_CHORDS[this.pianoStep % OVERBOOKED_CHORDS.length]!;
+        const chord = pal.chords[this.pianoStep % pal.chords.length]!;
         this.spawnMinorNinthVoicing(chord, wOver);
         this.pianoStep = (this.pianoStep + 1) % 8;
       }
@@ -1002,11 +1543,11 @@ export class QuietHoursAudio {
     const wDiss = this.stemWeights.dissociated * intensity;
     if (wDiss > 0.06) {
       this.cloudAcc += safeDt;
-      if (this.cloudAcc >= 2.15) {
+      if (this.cloudAcc >= 2.25) {
         this.cloudAcc = 0;
-        const freq = DISSOCIATED_CLOUD_NOTES[this.cloudStep % DISSOCIATED_CLOUD_NOTES.length]!;
+        const freq = pal.glassNotes[this.cloudStep % pal.glassNotes.length]!;
         this.spawnInvertedHarmonicCloud(freq, wDiss);
-        this.cloudStep = (this.cloudStep + 1) % DISSOCIATED_CLOUD_NOTES.length;
+        this.cloudStep = (this.cloudStep + 1) % pal.glassNotes.length;
       }
     }
 
@@ -1023,33 +1564,34 @@ export class QuietHoursAudio {
     }
     if (wStorm > 0.08) {
       this.foghornAcc += safeDt;
-      if (this.foghornAcc >= 5.2) {
+      if (this.foghornAcc >= 5.6) {
         this.foghornAcc = 0;
         const root = STORM_FOGHORN_NOTES[this.foghornStep % STORM_FOGHORN_NOTES.length]!;
-        this.spawnFoghornBrassSwell(root, wStorm);
+        this.spawnFoghornBrassSwell(root, wStorm * 0.85);
         this.foghornStep = (this.foghornStep + 1) % STORM_FOGHORN_NOTES.length;
       }
 
       this.creakAcc += safeDt;
-      if (this.creakAcc >= 3.4) {
+      if (this.creakAcc >= 3.8) {
         this.creakAcc = 0;
-        this.spawnPierTimberCreak(wStorm);
+        this.spawnPierTimberCreak(wStorm * 0.72);
       }
     }
 
-    // 4. Grounded generative layer: warm sunlit felt-piano + blooming wind-chime overtones
+    // 4. Grounded / Ending generative layer: intimate sunlit felt-piano motifs + blooming wind-chime overtones
     const wGround = this.stemWeights.grounded * intensity;
     if (wGround > 0.06) {
       this.pianoAcc += safeDt;
-      if (this.pianoAcc >= 1.38) {
+      const melodyPeriod = this.sceneCtx.isEnding ? 1.85 : 1.48;
+      if (this.pianoAcc >= melodyPeriod) {
         this.pianoAcc = 0;
-        const note = GROUNDED_PIANO_NOTES[this.pianoStep % GROUNDED_PIANO_NOTES.length]!;
-        this.spawnFeltPianoNote(note, wGround * 0.056, (this.nextRand() - 0.5) * 0.45);
-        // Subtle sunlit fifth companion every other step
+        const note = pal.melodyScale[this.pianoStep % pal.melodyScale.length]!;
+        this.spawnFeltPianoNote(note, wGround * 0.056, (this.nextRand() - 0.5) * 0.45, undefined, 1.8);
+        // Tender fifth or ninth companion
         if (this.pianoStep % 2 === 0) {
-          this.spawnFeltPianoNote(note * 1.5, wGround * 0.028, 0.35);
+          this.spawnFeltPianoNote(note * 1.5, wGround * 0.024, 0.36, this.ctx.currentTime + 0.07, 2.1);
         }
-        this.pianoStep = (this.pianoStep + 1) % GROUNDED_PIANO_NOTES.length;
+        this.pianoStep = (this.pianoStep + 1) % pal.melodyScale.length;
       }
 
       this.chimeAcc += safeDt;
@@ -1058,418 +1600,13 @@ export class QuietHoursAudio {
         this.chimeAcc = 0;
         const bloom = computeGroundedChimeBloom(this.sceneCtx.truthsSpoken);
         const freq = bloom.notes[this.chimeStep % bloom.notes.length]!;
-        this.spawnChimeNote(freq, this.ctx.currentTime, 1.35, bloom.gain * wGround, (this.nextRand() - 0.5) * 1.4);
+        this.spawnChimeNote(freq, this.ctx.currentTime, 1.55, bloom.gain * wGround, (this.nextRand() - 0.5) * 1.4);
         this.chimeStep = (this.chimeStep + 1) % bloom.notes.length;
       }
     }
 
-    // 5. Adaptive 5-Act / 4-Ending Emotive Score (Felt Piano motifs + Warm Cello swells)
-    this.stepEmotiveScore(safeDt, intensity);
-
-    // 6. Mechanic-specific live audio weirdness ticks
+    // 5. Mechanic-specific live audio weirdness ticks
     this.stepMechanicWeirdness(safeDt, intensity);
-  }
-
-  /** Syncs active Act/Ending harmonic key, proximity chord tuning, progress lifts, and stereo beckoning cues. */
-  syncMusicalGuidance(
-    page: ScorePage,
-    act: ActId,
-    endingId: EndingId | null,
-    primitives: readonly DrawPrimitive[],
-    pointerX: number,
-    pointerY: number,
-    progress: number,
-    readyToResolve: boolean,
-    dt: number,
-  ): { beckoned: boolean; targetX: number; targetY: number; cue: MusicalGuidanceCue } {
-    this.scorePage = page;
-    this.palette = resolveHarmonicPalette(page, act, endingId);
-
-    const cue = computeMusicalGuidanceCue(
-      primitives,
-      pointerX,
-      pointerY,
-      progress,
-      readyToResolve,
-      this.palette,
-    );
-    this.guidanceCue = cue;
-
-    const sceneKey = `${page}:${act}:${this.sceneCtx.sceneId}:${endingId ?? ""}`;
-    if (sceneKey !== this.lastGuidedSceneKey) {
-      this.lastGuidedSceneKey = sceneKey;
-      this.lastSceneProgress = progress;
-      this.lastReadyToResolve = readyToResolve;
-      this.beckonAcc = 1.8; // Unhurried initial beckon ~3s after entering a fresh scene
-    } else {
-      // Ascending felt-piano + glass lift on meaningful engagement progress
-      if (page === "play" && progress > this.lastSceneProgress + 0.14) {
-        this.playProgressLift(progress, cue.pan);
-        this.lastSceneProgress = progress;
-        this.beckonAcc = 0;
-      } else if (progress < this.lastSceneProgress) {
-        this.lastSceneProgress = progress;
-      }
-
-      // Warm resolved harmonic lift + cello swell when scene becomes ready to continue
-      if (page === "play" && readyToResolve && !this.lastReadyToResolve) {
-        this.triggerReadyLift(cue.pan);
-        this.beckonAcc = 0;
-      }
-      this.lastReadyToResolve = readyToResolve;
-    }
-
-    // Periodic gentle directional beckoning while a target waits unhurriedly
-    let beckoned = false;
-    if (page === "play" && cue.hasTarget && !readyToResolve && cue.proximity < 0.72) {
-      this.beckonAcc += Math.max(0, Math.min(0.25, dt));
-      const interval = 4.8 + (this.motifStep % 3) * 0.45;
-      if (this.beckonAcc >= interval) {
-        this.beckonAcc = 0;
-        this.playDirectionalBeckon(cue);
-        beckoned = true;
-      }
-    } else {
-      this.beckonAcc = Math.max(0, this.beckonAcc - dt * 0.6);
-    }
-
-    return { beckoned, targetX: cue.targetX, targetY: cue.targetY, cue };
-  }
-
-  /** Soft welcoming Dmaj9 felt-piano & cello breath when the player first moves or enters Saltmere. */
-  triggerWelcomeBreath(pointerNormX = 0.5): void {
-    if (this.welcomePlayed) return;
-    this.welcomePlayed = true;
-    this.foleyImpulse = Math.max(this.foleyImpulse, 0.55);
-    if (!this.started || !this.ctx || !this.musicBus || this.muted || this.ambientIntensity <= 0.001) return;
-    const now = this.ctx.currentTime;
-    const pan = clamp((pointerNormX - 0.5) * 0.7, -0.5, 0.5);
-    const scale = 0.4 + 0.6 * this.ambientIntensity;
-    this.playEmotiveFeltPiano(this.palette.pianoScaleHz[2] ?? 293.66, 0.55 * scale, pan - 0.14, 3.4, now);
-    this.playEmotiveFeltPiano(this.palette.pianoScaleHz[4] ?? 369.99, 0.48 * scale, pan + 0.12, 3.8, now + 0.28);
-    this.playBowedGlassChime(this.palette.glassHarmonicsHz[1] ?? 659.25, 0.026 * scale, pan + 0.2, 3.0, now + 0.42);
-    this.playCelloSwell(this.palette.celloRootHz, this.palette.celloFifthHz, 4.4, 0.042 * scale, 0);
-  }
-
-  /** Breathable, hopeful harmonic release carrying the player seamlessly into the next scene/Act/Ending. */
-  triggerSceneTransitionBloom(nextPage: ScorePage, nextAct: ActId, nextEndingId: EndingId | null): void {
-    this.scorePage = nextPage;
-    this.palette = resolveHarmonicPalette(nextPage, nextAct, nextEndingId);
-    this.foleyImpulse = Math.max(this.foleyImpulse, 0.72);
-    if (!this.started || !this.ctx || !this.musicBus || this.muted || this.ambientIntensity <= 0.001) return;
-
-    const now = this.ctx.currentTime;
-    const scale = 0.45 + 0.55 * this.ambientIntensity;
-    const [rA, rB] = this.palette.resolvedDyadHz;
-    this.playCelloSwell(this.palette.celloRootHz, this.palette.celloFifthHz, 4.6, 0.052 * scale, 0);
-    this.playEmotiveFeltPiano(rA, 0.6 * scale, -0.22, 3.6, now + 0.06);
-    this.playEmotiveFeltPiano(rB, 0.54 * scale, 0.24, 4.0, now + 0.34);
-    this.playBowedGlassChime(this.palette.glassHarmonicsHz[2] ?? 783.99, 0.03 * scale, 0.08, 3.2, now + 0.55);
-  }
-
-  /** Gentle stereo-panned musical nudge when the player clicks open cotton paper — points ears toward the active subject. */
-  playGentleNudge(targetPan: number): void {
-    this.foleyImpulse = Math.max(this.foleyImpulse, 0.42);
-    if (!this.started || !this.ctx || !this.foleyGain || this.muted) return;
-    const now = this.ctx.currentTime;
-    const pan = clamp(targetPan, -0.78, 0.78);
-    const scale = 0.45 + 0.55 * this.ambientIntensity;
-    const [nA, nB] = this.guidanceCue.beckonDyadHz;
-    // Tender ascending two-note felt-piano + bowed glass invitation toward the target
-    this.playEmotiveFeltPiano(nA, 0.42 * scale, pan * 0.55, 1.9, now, true);
-    this.playBowedGlassChime(nB, 0.028 * scale, pan, 2.2, now + 0.14, true);
-  }
-
-  /** Warm ascending in-key felt-piano + glass interval rewarding player engagement progress. */
-  playProgressLift(progress: number, pan = 0): void {
-    this.foleyImpulse = Math.max(this.foleyImpulse, 0.52);
-    if (!this.started || !this.ctx || !this.foleyGain || this.muted) return;
-    const now = this.ctx.currentTime;
-    const scale = 0.45 + 0.55 * this.ambientIntensity;
-    const note = pickInKeyPitch(this.palette, clamp(0.25 + progress * 0.65, 0, 1), false);
-    const glass = pickInKeyPitch(this.palette, clamp(progress, 0, 1), true);
-    this.playEmotiveFeltPiano(note, 0.5 * scale, pan * 0.6, 2.4, now, true);
-    this.playBowedGlassChime(glass, 0.024 * scale, pan, 2.4, now + 0.1, true);
-  }
-
-  /** Warm resolved consonant harmonic lift + cello swell when a mechanic is ready to continue. */
-  triggerReadyLift(pan = 0): void {
-    this.foleyImpulse = Math.max(this.foleyImpulse, 0.8);
-    if (!this.started || !this.ctx || !this.musicBus || this.muted || this.ambientIntensity <= 0.001) return;
-    const now = this.ctx.currentTime;
-    const scale = 0.5 + 0.5 * this.ambientIntensity;
-    const [rA, rB] = this.palette.resolvedDyadHz;
-    this.playEmotiveFeltPiano(rA, 0.64 * scale, clamp(pan - 0.18, -0.7, 0.7), 3.4, now);
-    this.playEmotiveFeltPiano(rB, 0.58 * scale, clamp(pan + 0.18, -0.7, 0.7), 3.8, now + 0.2);
-    this.playBowedGlassChime(this.palette.glassHarmonicsHz[2] ?? rB * 1.5, 0.032 * scale, pan, 3.0, now + 0.34);
-    this.playCelloSwell(this.palette.celloRootHz, this.palette.celloFifthHz, 4.2, 0.056 * scale, pan * 0.35);
-  }
-
-  /** Soft stereo-panned beckoning dyad inviting the mouse/finger toward the waiting interactive subject. */
-  private playDirectionalBeckon(cue: MusicalGuidanceCue): void {
-    this.foleyImpulse = Math.max(this.foleyImpulse, 0.34);
-    if (!this.started || !this.ctx || !this.musicBus || this.muted || this.ambientIntensity <= 0.001) return;
-    const now = this.ctx.currentTime;
-    const scale = (0.4 + 0.6 * this.ambientIntensity) * (0.65 + cue.waitingTension * 0.35);
-    const [bA, bB] = cue.beckonDyadHz;
-    this.playEmotiveFeltPiano(bA, 0.36 * scale, cue.pan * 0.85, 2.3, now);
-    this.playBowedGlassChime(bB, 0.022 * scale, cue.pan, 2.6, now + 0.18);
-  }
-
-  /** Adaptive 5-Act / 4-Ending felt-piano motif & warm bowed cello swell scheduler. */
-  private stepEmotiveScore(dt: number, intensity: number): void {
-    if (!this.ctx || !this.musicBus) return;
-    const p = this.palette;
-
-    // 1. Expressive felt-piano phrases shaped by current Act/Ending & emotional state
-    this.motifAcc += dt;
-    const spacing = p.phraseSpacingSec * (this.scorePage === "title" ? 1.15 : 1);
-    if (this.motifAcc >= spacing) {
-      this.motifAcc = 0;
-      const pick = pickMotifNote(p, this.motifStep, this.activeEmotion, this.lastSceneProgress);
-      const gainScale = intensity * p.pianoBias;
-      const now = this.ctx.currentTime;
-      this.playEmotiveFeltPiano(pick.freq, pick.velocity * gainScale * 0.72, pick.pan, 3.2, now);
-      if (pick.harmonicBloom) {
-        const glassHz = p.glassHarmonicsHz[this.motifStep % p.glassHarmonicsHz.length] ?? pick.freq * 2;
-        this.playBowedGlassChime(glassHz, 0.018 * intensity * p.glassBias, -pick.pan * 0.85, 2.9, now + 0.32);
-      }
-      // Subtle suspended 9th shimmer while waiting on an unresolved beat
-      if (this.guidanceCue.waitingTension > 0.35 && this.motifStep % 3 === 1) {
-        this.playEmotiveFeltPiano(
-          p.suspendedDyadHz[1],
-          0.28 * gainScale,
-          this.guidanceCue.pan * 0.7,
-          2.6,
-          now + 0.48,
-        );
-      }
-      this.motifStep = (this.motifStep + 1) % 32;
-    }
-
-    // 2. Warm bowed cello / low string swells breathing across each Act & Ending
-    this.celloAcc += dt;
-    const celloPeriod = this.scorePage === "ending" ? 6.2 : 7.6;
-    if (this.celloAcc >= celloPeriod) {
-      this.celloAcc = 0;
-      const swellGain = 0.044 * intensity * p.celloBias;
-      const pan = (this.nextRand() - 0.5) * 0.35;
-      this.playCelloSwell(p.celloRootHz, p.celloFifthHz, 5.2, swellGain, pan);
-    }
-  }
-
-  /** Soft wool-felt piano voice: warm low-passed hammer thump + detuned triangle/sine body + hall tail. */
-  private playEmotiveFeltPiano(
-    freq: number,
-    velocity: number,
-    pan: number,
-    durationSec: number,
-    startTime?: number,
-    routeToFoley = false,
-  ): void {
-    if (!this.ctx) return;
-    const bus = routeToFoley ? this.foleyGain : this.musicBus;
-    if (!bus) return;
-    const now = startTime ?? this.ctx.currentTime;
-    const vel = clamp(velocity, 0.05, 1);
-
-    const bodyA = this.ctx.createOscillator();
-    const bodyB = this.ctx.createOscillator();
-    const overtone = this.ctx.createOscillator();
-    bodyA.type = "triangle";
-    bodyB.type = "sine";
-    overtone.type = "sine";
-
-    bodyA.frequency.setValueAtTime(freq, now);
-    bodyB.frequency.setValueAtTime(freq, now);
-    bodyB.detune.value = 1.9; // intimate felt-piano unison warmth
-    overtone.frequency.setValueAtTime(freq * 2, now);
-
-    const bodyBGain = this.ctx.createGain();
-    bodyBGain.gain.value = 0.55;
-    const overGain = this.ctx.createGain();
-    overGain.gain.value = 0.14 * vel;
-
-    // Velocity-shaped warm felt lowpass sweep
-    const filt = this.ctx.createBiquadFilter();
-    filt.type = "lowpass";
-    filt.frequency.setValueAtTime(540 + vel * 1150, now);
-    filt.frequency.exponentialRampToValueAtTime(340, now + durationSec * 0.85);
-    filt.Q.value = 0.65;
-
-    const env = this.ctx.createGain();
-    const peak = Math.max(0.001, 0.072 * vel);
-    env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(peak, now + 0.022);
-    env.gain.exponentialRampToValueAtTime(peak * 0.36, now + durationSec * 0.34);
-    env.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
-
-    const panner = makePanner(this.ctx);
-    panner.setPan(clamp(pan, -0.82, 0.82), now, 0.01);
-
-    bodyA.connect(filt);
-    bodyB.connect(bodyBGain);
-    bodyBGain.connect(filt);
-    overtone.connect(overGain);
-    overGain.connect(filt);
-    filt.connect(env);
-    env.connect(panner.node);
-    panner.node.connect(bus);
-    if (this.stoneHallSend) panner.node.connect(this.stoneHallSend);
-
-    bodyA.start(now);
-    bodyB.start(now);
-    overtone.start(now);
-    const stopAt = now + durationSec + 0.05;
-    bodyA.stop(stopAt);
-    bodyB.stop(stopAt);
-    overtone.stop(stopAt);
-
-    // Subtle wool-felt hammer thump transient
-    if (this.clickBuf) {
-      const thump = this.ctx.createBufferSource();
-      thump.buffer = this.clickBuf;
-      const thumpFilt = this.ctx.createBiquadFilter();
-      thumpFilt.type = "lowpass";
-      thumpFilt.frequency.value = 320 + vel * 340;
-      const thumpEnv = this.ctx.createGain();
-      thumpEnv.gain.setValueAtTime(0.0001, now);
-      thumpEnv.gain.linearRampToValueAtTime(0.024 * vel, now + 0.004);
-      thumpEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.028);
-      thump.connect(thumpFilt);
-      thumpFilt.connect(thumpEnv);
-      thumpEnv.connect(panner.node);
-      thump.start(now);
-      thump.stop(now + 0.036);
-    }
-  }
-
-  /** Warm bowed cello / low string swell with wood-body formant filters and slow expressive vibrato. */
-  private playCelloSwell(
-    rootHz: number,
-    fifthHz: number,
-    durationSec: number,
-    peakGain: number,
-    pan: number,
-  ): void {
-    if (!this.ctx || !this.musicBus) return;
-    const now = this.ctx.currentTime;
-
-    const saw = this.ctx.createOscillator();
-    const tri = this.ctx.createOscillator();
-    const fifth = this.ctx.createOscillator();
-    saw.type = "sawtooth";
-    tri.type = "triangle";
-    fifth.type = "triangle";
-
-    saw.frequency.setValueAtTime(rootHz, now);
-    tri.frequency.setValueAtTime(rootHz * 2, now);
-    tri.detune.value = -2.2;
-    fifth.frequency.setValueAtTime(fifthHz, now);
-    fifth.detune.value = 2.6;
-
-    // Gentle expressive bowed vibrato
-    const vibLfo = this.ctx.createOscillator();
-    vibLfo.type = "sine";
-    vibLfo.frequency.value = 4.3;
-    const vibDepth = this.ctx.createGain();
-    vibDepth.gain.setValueAtTime(0.2, now);
-    vibDepth.gain.linearRampToValueAtTime(2.6, now + durationSec * 0.45);
-    vibLfo.connect(vibDepth);
-    vibDepth.connect(saw.detune);
-    vibDepth.connect(fifth.detune);
-
-    // Dual wood-body cello resonance formants (warm lowpass + resonant chest body)
-    const bodyLp = this.ctx.createBiquadFilter();
-    bodyLp.type = "lowpass";
-    bodyLp.frequency.setValueAtTime(360, now);
-    bodyLp.frequency.linearRampToValueAtTime(680, now + durationSec * 0.42);
-    bodyLp.frequency.exponentialRampToValueAtTime(310, now + durationSec);
-    bodyLp.Q.value = 1.3;
-
-    const triGain = this.ctx.createGain();
-    triGain.gain.value = 0.34;
-    const fifthGain = this.ctx.createGain();
-    fifthGain.gain.value = 0.38;
-
-    const env = this.ctx.createGain();
-    const peak = Math.max(0.001, peakGain);
-    env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(peak, now + durationSec * 0.32);
-    env.gain.linearRampToValueAtTime(peak * 0.78, now + durationSec * 0.65);
-    env.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
-
-    const panner = makePanner(this.ctx);
-    panner.setPan(clamp(pan, -0.5, 0.5), now, 0.02);
-
-    saw.connect(bodyLp);
-    tri.connect(triGain);
-    triGain.connect(bodyLp);
-    fifth.connect(fifthGain);
-    fifthGain.connect(bodyLp);
-    bodyLp.connect(env);
-    env.connect(panner.node);
-    panner.node.connect(this.musicBus);
-    if (this.stoneHallSend) panner.node.connect(this.stoneHallSend);
-
-    saw.start(now);
-    tri.start(now);
-    fifth.start(now);
-    vibLfo.start(now);
-    const stopAt = now + durationSec + 0.08;
-    saw.stop(stopAt);
-    tri.stop(stopAt);
-    fifth.stop(stopAt);
-    vibLfo.stop(stopAt);
-  }
-
-  /** Luminous bowed glass / harmonic chime with slow crystal bow bloom and stereo guidance panning. */
-  private playBowedGlassChime(
-    freq: number,
-    peakGain: number,
-    pan: number,
-    durationSec: number,
-    startTime?: number,
-    routeToFoley = false,
-  ): void {
-    if (!this.ctx) return;
-    const bus = routeToFoley ? this.foleyGain : this.musicBus;
-    if (!bus) return;
-    const now = startTime ?? this.ctx.currentTime;
-
-    const oscA = this.ctx.createOscillator();
-    const oscB = this.ctx.createOscillator();
-    oscA.type = "sine";
-    oscB.type = "sine";
-    oscA.frequency.setValueAtTime(freq, now);
-    oscB.frequency.setValueAtTime(freq * 2.0, now);
-    oscB.detune.value = 3.2;
-
-    const bGain = this.ctx.createGain();
-    bGain.gain.value = 0.22;
-
-    const env = this.ctx.createGain();
-    const peak = Math.max(0.0005, peakGain);
-    env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(peak, now + 0.22);
-    env.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
-
-    const panner = makePanner(this.ctx);
-    panner.setPan(clamp(pan, -0.82, 0.82), now, 0.01);
-
-    oscA.connect(env);
-    oscB.connect(bGain);
-    bGain.connect(env);
-    env.connect(panner.node);
-    panner.node.connect(bus);
-    if (this.stoneHallSend) panner.node.connect(this.stoneHallSend);
-    if (this.tapeDelaySend) panner.node.connect(this.tapeDelaySend);
-
-    oscA.start(now);
-    oscB.start(now);
-    const stopAt = now + durationSec + 0.05;
-    oscA.stop(stopAt);
-    oscB.stop(stopAt);
   }
 
   private stepMechanicWeirdness(dt: number, intensity: number): void {
@@ -1520,19 +1657,24 @@ export class QuietHoursAudio {
     }
   }
 
-  /** Tactile procedural foley cues enriched with live mechanic-specific acoustic behavior. */
-  playFoley(cue: FoleyCue): void {
-    const impulse =
-      cue === "bloom" || cue === "echo" || cue === "foghorn" || cue === "rewind"
-        ? 0.82
-        : cue === "plug" || cue === "brass" || cue === "press"
-          ? 0.62
-          : 0.42;
-    this.foleyImpulse = Math.max(this.foleyImpulse, impulse);
-    if (!this.started || !this.ctx || !this.foleyGain || this.muted) return;
+  /**
+   * Tactile organic procedural foley cues tuned to the active Act's harmonic palette
+   * with per-event micro-variation (pitch, filter cutoff, envelope, transient balance)
+   * and interaction-kind shaping across all 19 mechanics.
+   */
+  playFoley(cue: FoleyCue, foleyCtx: FoleyContext = {}): void {
+    if (!this.started || !this.ctx || !this.foleyGain || this.muted || this.ambientIntensity <= 0.0001) return;
 
-    // Mechanic-specific overrides for unforgettable interactive audio weirdness
+    const screenX = clamp(foleyCtx.screenX ?? this.sceneCtx.pointer.x, 0, 1);
+    const kind = foleyCtx.interactionKind ?? "tap";
+    const progress = clamp(foleyCtx.progress ?? this.sceneCtx.progress, 0, 1);
+    const variation = this.nextVariation();
+    const scale = this.ambientIntensity;
+    this.foleyEvents++;
+
+    // Mechanic-specific signature acoustic behaviors
     if (cue === "rewind") {
+      this.lastFoleyLayer = "brass_detent";
       this.playRewindWeirdness(Math.max(1, this.sceneCtx.rewindCount + 1));
       return;
     }
@@ -1541,69 +1683,215 @@ export class QuietHoursAudio {
       (cue === "echo" || cue === "foghorn") &&
       (this.sceneCtx.sceneId === "echo_cartographer" || this.sceneCtx.sceneId === "salt_and_silence")
     ) {
-      this.playMultiTapCaveEcho(cue === "foghorn" ? 196.0 : 523.25);
+      this.lastFoleyLayer = "cave_ping";
+      const pal = resolveHarmonicPalette(this.sceneCtx.actId, this.sceneCtx.endingId);
+      const baseHz = cue === "foghorn" ? pal.celloRoots[0]! * 2 : pal.melodyScale[3]!;
+      this.playMultiTapCaveEcho(baseHz * variation.pitchRatio);
       return;
     }
 
     if ((cue === "plug" || cue === "brass") && this.sceneCtx.sceneId === "switchboard_city") {
+      this.lastFoleyLayer = "switch_plug";
       this.playSwitchboardPatchFoley(cue === "plug");
       return;
     }
 
     if (cue === "water" && this.sceneCtx.sceneId === "symmetry_thief") {
-      this.spawnMirroredChord(this.sceneCtx.mirrorStolenCount, 0.9);
+      this.lastFoleyLayer = "water_ripple";
+      this.spawnMirroredChord(this.sceneCtx.mirrorStolenCount, 0.86 * scale);
+      // Soft sea-pebble plink accompanying the mirror water ripple
+      this.spawnOrganicLayerVoice(
+        computeInteractionFoleyProfile(
+          "water",
+          kind,
+          this.sceneCtx.sceneId,
+          this.sceneCtx.actId,
+          this.sceneCtx.endingId,
+          screenX,
+          variation,
+          progress,
+        ),
+        scale,
+      );
       return;
     }
 
     if (cue === "bloom" && this.sceneCtx.sceneId === "choir_of_machines") {
+      this.lastFoleyLayer = "print_block";
       const voices = computeChoirPolyrhythm(Math.max(1, this.sceneCtx.strayVoices));
       const latest = voices[voices.length - 1];
       if (latest) {
-        this.spawnStrayChoirVoice(latest.freqHz, latest.timbre, latest.pan, 1.0);
-        this.spawnStrayChoirVoice(latest.freqHz * 1.5, "metallic", -latest.pan * 0.7, 0.65);
+        this.spawnStrayChoirVoice(latest.freqHz * variation.pitchRatio, latest.timbre, latest.pan, scale);
+        this.spawnStrayChoirVoice(latest.freqHz * 1.5 * variation.pitchRatio, "metallic", -latest.pan * 0.7, 0.62 * scale);
         return;
       }
     }
 
     if (cue === "brush" && this.sceneCtx.sceneId === "local_gravity_garden") {
+      this.lastFoleyLayer = "sea_pebble";
       this.playSpiralWickGlissando();
       return;
     }
 
     if (cue === "foghorn") {
-      this.spawnFoghornBrassSwell(87.31, 1.05, true);
+      this.lastFoleyLayer = "felt_bloom";
+      const pal = resolveHarmonicPalette(this.sceneCtx.actId, this.sceneCtx.endingId);
+      const hornHz = (pal.celloRoots[0] ?? 87.31) * variation.pitchRatio;
+      this.spawnFoghornBrassSwell(hornHz, 0.92 * scale, true);
       return;
     }
 
-    // Standard refined tactile foley
-    const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const env = this.ctx.createGain();
-    osc.connect(env);
-    env.connect(this.foleyGain);
+    const profile = computeInteractionFoleyProfile(
+      cue,
+      kind,
+      this.sceneCtx.sceneId,
+      this.sceneCtx.actId,
+      this.sceneCtx.endingId,
+      screenX,
+      variation,
+      progress,
+    );
+    this.lastFoleyLayer = profile.layer;
+    this.spawnOrganicLayerVoice(profile, scale);
+  }
 
-    const freqMap: Record<Exclude<FoleyCue, "foghorn" | "rewind">, [number, number, number]> = {
-      brush: [340, 240, 0.095],
-      brass: [860, 520, 0.12],
-      plug: [460, 175, 0.065],
-      rain: [1220, 740, 0.12],
-      bloom: [440, 587.33, 0.34],
-      press: [148, 72, 0.095],
-      echo: [520, 780, 0.38],
-      creak: [220, 165, 0.22],
-      water: [310, 490, 0.18],
-    };
-    const [f0, f1, dur] = freqMap[cue];
-    osc.type = cue === "bloom" || cue === "echo" ? "sine" : "triangle";
-    osc.frequency.setValueAtTime(f0, now);
-    osc.frequency.exponentialRampToValueAtTime(f1, now + dur);
-    env.gain.setValueAtTime(0.072, now);
-    env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-    if ((cue === "bloom" || cue === "echo" || cue === "water") && this.stoneHallSend) {
-      env.connect(this.stoneHallSend);
+  /** Layered organic transient & acoustic chamber resonance renderer for every InteractionKind. */
+  private spawnOrganicLayerVoice(
+    profile: ReturnType<typeof computeInteractionFoleyProfile>,
+    intensity: number,
+  ): void {
+    if (!this.ctx || !this.foleyGain || intensity <= 0.0001) return;
+    const now = this.ctx.currentTime;
+    const panner = makePanner(this.ctx);
+    panner.setPan(profile.pan, now, 0.01);
+    panner.node.connect(this.foleyGain);
+
+    if (this.stoneHallSend && profile.hallSend > 0.05) {
+      const hSend = this.ctx.createGain();
+      hSend.gain.value = profile.hallSend * intensity;
+      panner.node.connect(hSend);
+      hSend.connect(this.stoneHallSend);
     }
-    osc.start(now);
-    osc.stop(now + dur + 0.02);
+    if (this.seaCaveSend && profile.caveSend > 0.05) {
+      const cSend = this.ctx.createGain();
+      cSend.gain.value = profile.caveSend * intensity;
+      panner.node.connect(cSend);
+      cSend.connect(this.seaCaveSend);
+    }
+    if (this.tapeDelaySend && profile.tapeSend > 0.05) {
+      const tSend = this.ctx.createGain();
+      tSend.gain.value = profile.tapeSend * intensity;
+      panner.node.connect(tSend);
+      tSend.connect(this.tapeDelaySend);
+    }
+
+    // 1. Cotton-paper rustle / vintage ledger page-turn / brush transient
+    if (this.paperBuf && profile.paperMix > 0.002) {
+      const pSrc = this.ctx.createBufferSource();
+      pSrc.buffer = this.paperBuf;
+      const pFilt = this.ctx.createBiquadFilter();
+      pFilt.type = "bandpass";
+      pFilt.frequency.value = profile.transientHz;
+      pFilt.Q.value = profile.transientQ;
+      const pEnv = this.ctx.createGain();
+      const dur = Math.min(0.24, Math.max(0.065, profile.durationSec * 0.65));
+      pEnv.gain.setValueAtTime(0.0001, now);
+      pEnv.gain.linearRampToValueAtTime(profile.paperMix * intensity, now + profile.attackSec);
+      pEnv.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      pSrc.connect(pFilt);
+      pFilt.connect(pEnv);
+      pEnv.connect(panner.node);
+      pSrc.start(now, this.nextRand() * 0.035);
+      pSrc.stop(now + dur + 0.03);
+    }
+
+    // 2. Warm wooden pencil-tap / timber body (or stick-slip creak buffer for wood_creak)
+    if (profile.woodMix > 0.002) {
+      const isCreak = profile.layer === "wood_creak";
+      const srcBuf = isCreak ? this.woodCreakBuf : this.woodTapBuf;
+      if (srcBuf) {
+        const wSrc = this.ctx.createBufferSource();
+        wSrc.buffer = srcBuf;
+        const wFilt = this.ctx.createBiquadFilter();
+        wFilt.type = "bandpass";
+        wFilt.frequency.value = isCreak ? profile.transientHz * 0.55 : profile.woodFreqHz;
+        wFilt.Q.value = isCreak ? 3.2 : 1.5;
+        const wEnv = this.ctx.createGain();
+        const wDur = isCreak ? Math.min(0.45, profile.durationSec) : 0.056;
+        wEnv.gain.setValueAtTime(0.0001, now);
+        wEnv.gain.linearRampToValueAtTime(profile.woodMix * intensity, now + (isCreak ? 0.055 : 0.004));
+        wEnv.gain.exponentialRampToValueAtTime(0.0001, now + wDur);
+        wSrc.connect(wFilt);
+        wFilt.connect(wEnv);
+        wEnv.connect(panner.node);
+        wSrc.start(now);
+        wSrc.stop(now + wDur + 0.03);
+      }
+
+      // Soft damped wood-body resonance (~260..520 Hz)
+      const body = this.ctx.createOscillator();
+      const bFilt = this.ctx.createBiquadFilter();
+      const bEnv = this.ctx.createGain();
+      body.type = "triangle";
+      body.frequency.setValueAtTime(profile.woodFreqHz, now);
+      body.frequency.exponentialRampToValueAtTime(profile.woodFreqHz * (isCreak ? 0.78 : 0.64), now + Math.min(0.16, profile.durationSec));
+      bFilt.type = "lowpass";
+      bFilt.frequency.value = Math.min(780, profile.woodFreqHz * 2.1);
+      bEnv.gain.setValueAtTime(0.0001, now);
+      bEnv.gain.linearRampToValueAtTime(profile.woodMix * 0.42 * intensity, now + profile.attackSec);
+      bEnv.gain.exponentialRampToValueAtTime(0.0001, now + (isCreak ? profile.durationSec * 0.7 : 0.088));
+      body.connect(bFilt);
+      bFilt.connect(bEnv);
+      bEnv.connect(panner.node);
+      body.start(now);
+      body.stop(now + (isCreak ? profile.durationSec * 0.74 : 0.11));
+    }
+
+    // 3. Rounded sea-pebble / ceramic lantern contact transient
+    if (this.pebbleBuf && profile.pebbleMix > 0.002) {
+      const peb = this.ctx.createBufferSource();
+      peb.buffer = this.pebbleBuf;
+      const pebFilt = this.ctx.createBiquadFilter();
+      pebFilt.type = "bandpass";
+      pebFilt.frequency.value = profile.transientHz;
+      pebFilt.Q.value = 1.9;
+      const pebEnv = this.ctx.createGain();
+      pebEnv.gain.setValueAtTime(0.0001, now);
+      pebEnv.gain.linearRampToValueAtTime(profile.pebbleMix * intensity, now + 0.003);
+      pebEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.052);
+      peb.connect(pebFilt);
+      pebFilt.connect(pebEnv);
+      pebEnv.connect(panner.node);
+      peb.start(now);
+      peb.stop(now + 0.065);
+    }
+
+    // 4. Damped felt-piano hammer + Act-keyed warm muted harmonic bloom
+    if (profile.tonalMix > 0.002) {
+      this.spawnFeltPianoNote(
+        profile.harmonicHz,
+        profile.tonalMix * intensity,
+        profile.pan,
+        now,
+        Math.max(0.32, profile.durationSec),
+        true,
+      );
+    }
+
+    // 5. Soft glass-lantern clink / brushed brass harmonic glint
+    if (profile.glassMix > 0.002) {
+      const gOsc = this.ctx.createOscillator();
+      const gEnv = this.ctx.createGain();
+      gOsc.type = "sine";
+      gOsc.frequency.setValueAtTime(profile.harmonicHz * profile.overtoneRatio, now);
+      gEnv.gain.setValueAtTime(0.0001, now);
+      gEnv.gain.linearRampToValueAtTime(profile.glassMix * intensity, now + Math.max(0.004, profile.attackSec * 1.4));
+      gEnv.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.18, profile.durationSec * 0.85));
+      gOsc.connect(gEnv);
+      gEnv.connect(panner.node);
+      gOsc.start(now);
+      gOsc.stop(now + Math.max(0.22, profile.durationSec * 0.9));
+    }
   }
 
   // ===========================================================================
@@ -1679,12 +1967,16 @@ export class QuietHoursAudio {
     peakGain: number,
     pan: number,
     startTime?: number,
-    duration = 1.25,
+    duration = 1.65,
+    toFoley = false,
   ): void {
-    if (!this.ctx || !this.ambientBus) return;
+    const dest = toFoley ? this.foleyGain : this.ambientBus;
+    if (!this.ctx || !dest) return;
     const now = startTime ?? this.ctx.currentTime;
     const body = this.ctx.createOscillator();
+    const unison = this.ctx.createOscillator();
     const overtone = this.ctx.createOscillator();
+    const uniGain = this.ctx.createGain();
     const ovGain = this.ctx.createGain();
     const filt = this.ctx.createBiquadFilter();
     const env = this.ctx.createGain();
@@ -1692,31 +1984,226 @@ export class QuietHoursAudio {
     panner.setPan(pan, now, 0.01);
 
     body.type = "sine";
+    unison.type = "sine";
     overtone.type = "triangle";
     body.frequency.setValueAtTime(fundamental, now);
+    unison.frequency.setValueAtTime(fundamental, now);
+    unison.detune.value = 3.2; // warm piano string unison shimmer
     overtone.frequency.setValueAtTime(fundamental * 2, now);
-    ovGain.gain.value = 0.15;
+    uniGain.gain.value = 0.42;
+    ovGain.gain.value = 0.14;
 
     filt.type = "lowpass";
-    filt.frequency.setValueAtTime(1320, now);
-    filt.frequency.exponentialRampToValueAtTime(360, now + duration * 0.72);
+    filt.frequency.setValueAtTime(Math.min(1850, fundamental * 4.2), now);
+    filt.frequency.exponentialRampToValueAtTime(Math.max(220, fundamental * 1.15), now + duration * 0.8);
 
     env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(Math.max(0.001, peakGain), now + 0.018);
+    env.gain.linearRampToValueAtTime(Math.max(0.001, peakGain), now + 0.022);
     env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
+    // Authentic low-passed wool-felt hammer thump
+    if (this.feltHammerBuf) {
+      const hammer = this.ctx.createBufferSource();
+      hammer.buffer = this.feltHammerBuf;
+      const hFilt = this.ctx.createBiquadFilter();
+      hFilt.type = "lowpass";
+      hFilt.frequency.value = 320 + fundamental * 0.45;
+      const hGain = this.ctx.createGain();
+      hGain.gain.setValueAtTime(peakGain * 0.65, now);
+      hGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.038);
+      hammer.connect(hFilt);
+      hFilt.connect(hGain);
+      hGain.connect(panner.node);
+      hammer.start(now);
+      hammer.stop(now + 0.045);
+    }
+
     body.connect(filt);
+    unison.connect(uniGain);
+    uniGain.connect(filt);
     overtone.connect(ovGain);
     ovGain.connect(filt);
     filt.connect(env);
     env.connect(panner.node);
-    panner.node.connect(this.ambientBus);
-    if (this.stoneHallSend) panner.node.connect(this.stoneHallSend);
+    panner.node.connect(dest);
+    if (this.stoneHallSend && this.ambientIntensity > 0.0001) panner.node.connect(this.stoneHallSend);
+    if (this.tapeDelaySend && this.ambientIntensity > 0.0001) panner.node.connect(this.tapeDelaySend);
 
     body.start(now);
+    unison.start(now);
     overtone.start(now);
-    body.stop(now + duration + 0.04);
-    overtone.stop(now + duration + 0.04);
+    body.stop(now + duration + 0.05);
+    unison.stop(now + duration + 0.05);
+    overtone.stop(now + duration + 0.05);
+  }
+
+  /** Warm resonant cello / low string swell with delayed musical vibrato & wooden-body formant filtering. */
+  private spawnCelloSwell(rootHz: number, peakGain: number, duration = 4.6): void {
+    if (!this.ctx || !this.ambientBus || peakGain <= 0.0001) return;
+    const now = this.ctx.currentTime;
+    const oscA = this.ctx.createOscillator();
+    const oscB = this.ctx.createOscillator();
+    const vibrato = this.ctx.createOscillator();
+    const vibDepth = this.ctx.createGain();
+    const bodyFilt = this.ctx.createBiquadFilter();
+    const formantFilt = this.ctx.createBiquadFilter();
+    const env = this.ctx.createGain();
+    const panner = makePanner(this.ctx);
+    panner.setPan(-0.28 + this.nextRand() * 0.56, now, 0.05);
+
+    oscA.type = "sawtooth";
+    oscB.type = "triangle";
+    oscA.frequency.setValueAtTime(rootHz, now);
+    oscB.frequency.setValueAtTime(rootHz * 1.003, now);
+
+    // Delayed warm vibrato (blooms gently after bow settles)
+    vibrato.type = "sine";
+    vibrato.frequency.value = 4.9;
+    vibDepth.gain.setValueAtTime(0.05, now);
+    vibDepth.gain.linearRampToValueAtTime(rootHz * 0.0055, now + duration * 0.45);
+    vibrato.connect(vibDepth);
+    vibDepth.connect(oscA.frequency);
+    vibDepth.connect(oscB.frequency);
+
+    bodyFilt.type = "lowpass";
+    bodyFilt.frequency.setValueAtTime(240, now);
+    bodyFilt.frequency.linearRampToValueAtTime(490, now + duration * 0.42);
+    bodyFilt.frequency.exponentialRampToValueAtTime(210, now + duration);
+    bodyFilt.Q.value = 1.2;
+
+    formantFilt.type = "peaking";
+    formantFilt.frequency.value = 340;
+    formantFilt.Q.value = 1.6;
+
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(Math.max(0.0008, peakGain), now + duration * 0.36);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    oscA.connect(bodyFilt);
+    oscB.connect(bodyFilt);
+    bodyFilt.connect(formantFilt);
+    formantFilt.connect(env);
+    env.connect(panner.node);
+    panner.node.connect(this.ambientBus);
+    if (this.stoneHallSend) panner.node.connect(this.stoneHallSend);
+    if (this.seaCaveSend) panner.node.connect(this.seaCaveSend);
+
+    oscA.start(now);
+    oscB.start(now);
+    vibrato.start(now);
+    oscA.stop(now + duration + 0.08);
+    oscB.stop(now + duration + 0.08);
+    vibrato.stop(now + duration + 0.08);
+  }
+
+  /** Bowed glass harmonic overtone floating gently into the foggy sea-cave. */
+  private spawnBowedGlass(freq: number, peakGain: number, duration = 3.6, pan = 0): void {
+    if (!this.ctx || !this.ambientBus || peakGain <= 0.0001) return;
+    const now = this.ctx.currentTime;
+    const oscA = this.ctx.createOscillator();
+    const oscB = this.ctx.createOscillator();
+    const bGain = this.ctx.createGain();
+    const env = this.ctx.createGain();
+    const panner = makePanner(this.ctx);
+    panner.setPan(clamp(pan, -0.86, 0.86), now, 0.04);
+
+    oscA.type = "sine";
+    oscB.type = "sine";
+    oscA.frequency.setValueAtTime(freq, now);
+    oscB.frequency.setValueAtTime(freq * 2.0, now);
+    oscB.detune.value = -4.2;
+    bGain.gain.value = 0.24;
+
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(Math.max(0.0005, peakGain), now + duration * 0.42);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    oscA.connect(env);
+    oscB.connect(bGain);
+    bGain.connect(env);
+    env.connect(panner.node);
+    panner.node.connect(this.ambientBus);
+    if (this.seaCaveSend) panner.node.connect(this.seaCaveSend);
+    if (this.tapeDelaySend) panner.node.connect(this.tapeDelaySend);
+
+    oscA.start(now);
+    oscB.start(now);
+    oscA.stop(now + duration + 0.08);
+    oscB.stop(now + duration + 0.08);
+  }
+
+  /**
+   * Subtle, ghostly, strictly wordless atmospheric formant/breath/choir mist texture.
+   * Zero intelligible speech, zero TTS — pure slowly morphing vowel-resonance air buried in sea-cave reverb.
+   */
+  private spawnGhostlyBreathChoir(rootHz: number, peakGain: number, duration = 5.4): void {
+    if (!this.ctx || !this.ambientBus || peakGain <= 0.0001) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(rootHz * 2, now);
+
+    const mix = this.ctx.createGain();
+    mix.gain.value = 0.42;
+
+    const f1 = this.ctx.createBiquadFilter();
+    f1.type = "bandpass";
+    f1.Q.value = 5.5;
+    // Morph gently oo -> ah -> mm (strictly non-verbal mist breath)
+    f1.frequency.setValueAtTime(310, now);
+    f1.frequency.linearRampToValueAtTime(520, now + duration * 0.45);
+    f1.frequency.linearRampToValueAtTime(290, now + duration);
+
+    const f2 = this.ctx.createBiquadFilter();
+    f2.type = "bandpass";
+    f2.Q.value = 6.2;
+    f2.frequency.setValueAtTime(760, now);
+    f2.frequency.linearRampToValueAtTime(1060, now + duration * 0.5);
+    f2.frequency.linearRampToValueAtTime(700, now + duration);
+
+    const env = this.ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(Math.max(0.0004, peakGain), now + duration * 0.44);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    const panner = makePanner(this.ctx);
+    panner.setPan((this.nextRand() - 0.5) * 1.1, now, 0.05);
+
+    osc.connect(mix);
+    if (this.pinkBuf) {
+      const breath = this.ctx.createBufferSource();
+      breath.buffer = this.pinkBuf;
+      breath.loop = true;
+      const bGain = this.ctx.createGain();
+      bGain.gain.value = 0.28;
+      breath.connect(bGain);
+      bGain.connect(mix);
+      breath.start(now, this.nextRand() * 2);
+      breath.stop(now + duration + 0.08);
+    }
+
+    mix.connect(f1);
+    mix.connect(f2);
+    f1.connect(env);
+    f2.connect(env);
+    env.connect(panner.node);
+    panner.node.connect(this.ambientBus);
+    if (this.seaCaveSend) panner.node.connect(this.seaCaveSend);
+
+    osc.start(now);
+    osc.stop(now + duration + 0.08);
+  }
+
+  /** Gentle suspended sus2/9th shimmer panned softly toward the active target when the player waits. */
+  private spawnWaitingSusShimmer(susChord: readonly number[], targetX: number, peakGain: number): void {
+    if (!this.ctx || !this.ambientBus || peakGain <= 0.0001) return;
+    const now = this.ctx.currentTime;
+    const basePan = clamp((targetX - 0.5) * 1.5, -0.78, 0.78);
+    susChord.forEach((freq, idx) => {
+      const pan = clamp(basePan + (idx - 1.5) * 0.14, -0.85, 0.85);
+      this.spawnBowedGlass(freq, peakGain * 0.72, 2.9, pan);
+      this.spawnFeltPianoNote(freq, peakGain * 0.55, pan, now + idx * 0.16, 2.4);
+    });
   }
 
   private spawnInvertedHarmonicCloud(freq: number, weight: number): void {
@@ -2032,19 +2519,46 @@ export class QuietHoursAudio {
 
   /** Echo Cartographer & Salt and Silence: real 6-tap spatial cave echoes shifting decay & pitch with scarcity. */
   private playMultiTapCaveEcho(baseFreq: number): void {
-    if (!this.ctx || !this.foleyGain) return;
+    if (!this.ctx || !this.foleyGain || this.ambientIntensity <= 0.0001) return;
     const now = this.ctx.currentTime;
+    const scale = this.ambientIntensity;
     const plan = computeEchoParameters(this.sceneCtx.voiceScarcity, this.sceneCtx.caveDepth);
 
-    // Initial direct shout / voice syllable
-    this.spawnEchoTap(baseFreq, now, 0.082, 0, plan.filterHz, 0.24, plan.caveSend);
+    // Subtle organic sea-pebble / ceramic cave tap initiating the reflection
+    if (this.pebbleBuf) {
+      const peb = this.ctx.createBufferSource();
+      peb.buffer = this.pebbleBuf;
+      const pFilt = this.ctx.createBiquadFilter();
+      pFilt.type = "bandpass";
+      pFilt.frequency.value = plan.filterHz * 0.72;
+      pFilt.Q.value = 1.8;
+      const pEnv = this.ctx.createGain();
+      pEnv.gain.setValueAtTime(0.055 * scale, now);
+      pEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.052);
+      peb.connect(pFilt);
+      pFilt.connect(pEnv);
+      pEnv.connect(this.foleyGain);
+      peb.start(now);
+      peb.stop(now + 0.064);
+    }
+
+    // Initial direct acoustic bell/glass tone
+    this.spawnEchoTap(baseFreq, now, 0.066 * scale, 0, plan.filterHz, 0.34, plan.caveSend);
 
     // Multi-tap spatial cave reflections bouncing L <-> R with scarcity-driven decay & pitch shift
     for (const tap of plan.taps) {
       const tapStart = now + tap.delaySeconds;
       const tapFreq = baseFreq * tap.pitchRatio;
       const tapFilt = Math.max(380, plan.filterHz * Math.pow(0.84, tap.delaySeconds * 2.2));
-      this.spawnEchoTap(tapFreq, tapStart, 0.085 * tap.gain, tap.pan, tapFilt, 0.28 + plan.baseDecay * 0.22, plan.caveSend);
+      this.spawnEchoTap(
+        tapFreq,
+        tapStart,
+        0.072 * tap.gain * scale,
+        tap.pan,
+        tapFilt,
+        0.34 + plan.baseDecay * 0.24,
+        plan.caveSend,
+      );
     }
   }
 
@@ -2059,6 +2573,8 @@ export class QuietHoursAudio {
   ): void {
     if (!this.ctx || !this.foleyGain) return;
     const osc = this.ctx.createOscillator();
+    const overtone = this.ctx.createOscillator();
+    const ovGain = this.ctx.createGain();
     const filt = this.ctx.createBiquadFilter();
     const env = this.ctx.createGain();
     const panner = makePanner(this.ctx);
@@ -2066,16 +2582,23 @@ export class QuietHoursAudio {
 
     osc.type = "sine";
     osc.frequency.setValueAtTime(freq, startTime);
-    osc.frequency.exponentialRampToValueAtTime(freq * 1.08, startTime + dur);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.006, startTime + dur);
+
+    overtone.type = "sine";
+    overtone.frequency.setValueAtTime(freq * 2.0, startTime);
+    overtone.detune.value = -3.8;
+    ovGain.gain.value = 0.2;
 
     filt.type = "lowpass";
     filt.frequency.value = filterHz;
 
     env.gain.setValueAtTime(0.0001, startTime);
-    env.gain.linearRampToValueAtTime(Math.max(0.0005, peakGain), startTime + 0.018);
+    env.gain.linearRampToValueAtTime(Math.max(0.0005, peakGain), startTime + 0.016);
     env.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
 
     osc.connect(filt);
+    overtone.connect(ovGain);
+    ovGain.connect(filt);
     filt.connect(env);
     env.connect(panner.node);
     panner.node.connect(this.foleyGain);
@@ -2086,62 +2609,90 @@ export class QuietHoursAudio {
       sendTap.connect(this.seaCaveSend);
     }
     osc.start(startTime);
+    overtone.start(startTime);
     osc.stop(startTime + dur + 0.03);
+    overtone.stop(startTime + dur + 0.03);
   }
 
-  /** Switchboard City: tactile brass plug-in click + rapid rotary dial relay pulses. */
+  /** Switchboard City: tactile brass sleeve click + cloth cord rustle + warm damped relay detents. */
   private playSwitchboardPatchFoley(isPlugIn: boolean): void {
-    if (!this.ctx || !this.foleyGain) return;
+    if (!this.ctx || !this.foleyGain || this.ambientIntensity <= 0.0001) return;
     const now = this.ctx.currentTime;
+    const v = this.nextVariation();
+    const scale = this.ambientIntensity;
 
-    // 1. Crisp mechanical brass jack click
+    // 1. Tactile brass jack contact
     if (this.clickBuf) {
       const src = this.ctx.createBufferSource();
       src.buffer = this.clickBuf;
       const filt = this.ctx.createBiquadFilter();
       filt.type = "bandpass";
-      filt.frequency.value = isPlugIn ? 2100 : 2850;
-      filt.Q.value = 3.2;
+      filt.frequency.value = (isPlugIn ? 1980 : 2540) * v.filterScale;
+      filt.Q.value = 3.0;
       const env = this.ctx.createGain();
-      env.gain.setValueAtTime(0.14, now);
-      env.gain.exponentialRampToValueAtTime(0.0001, now + 0.048);
+      env.gain.setValueAtTime(0.11 * scale, now);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + 0.048 * v.decayScale);
       src.connect(filt);
       filt.connect(env);
       env.connect(this.foleyGain);
       src.start(now);
-      src.stop(now + 0.055);
+      src.stop(now + 0.058 * v.decayScale);
     }
 
-    // 2. Resonant brass sleeve ring
+    // 2. Soft braided-cloth cord rustle against wooden board
+    if (this.paperBuf) {
+      const cord = this.ctx.createBufferSource();
+      cord.buffer = this.paperBuf;
+      const cFilt = this.ctx.createBiquadFilter();
+      cFilt.type = "bandpass";
+      cFilt.frequency.value = 880 * v.filterScale;
+      cFilt.Q.value = 1.6;
+      const cEnv = this.ctx.createGain();
+      cEnv.gain.setValueAtTime(0.0001, now);
+      cEnv.gain.linearRampToValueAtTime(0.036 * scale, now + 0.012);
+      cEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.11 * v.decayScale);
+      cord.connect(cFilt);
+      cFilt.connect(cEnv);
+      cEnv.connect(this.foleyGain);
+      cord.start(now, this.nextRand() * 0.03);
+      cord.stop(now + 0.13 * v.decayScale);
+    }
+
+    // 3. Resonant damped brass sleeve body
     const ring = this.ctx.createOscillator();
     const ringEnv = this.ctx.createGain();
     ring.type = "triangle";
-    ring.frequency.setValueAtTime(isPlugIn ? 520 : 880, now);
-    ring.frequency.exponentialRampToValueAtTime(isPlugIn ? 190 : 540, now + 0.075);
-    ringEnv.gain.setValueAtTime(0.075, now);
-    ringEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
+    ring.frequency.setValueAtTime((isPlugIn ? 480 : 790) * v.pitchRatio, now);
+    ring.frequency.exponentialRampToValueAtTime((isPlugIn ? 190 : 495) * v.pitchRatio, now + 0.08);
+    ringEnv.gain.setValueAtTime(0.058 * scale, now);
+    ringEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.092 * v.decayScale);
     ring.connect(ringEnv);
     ringEnv.connect(this.foleyGain);
     ring.start(now);
-    ring.stop(now + 0.095);
+    ring.stop(now + 0.105 * v.decayScale);
 
-    // 3. Rotary dial pulse train (4-6 rapid electromagnetic clicks at ~10.5 Hz)
+    // 4. Organic rotary dial detents (warm wooden/brass impulse train instead of harsh square wave)
     if (isPlugIn) {
       const pulses = 4 + (this.sceneCtx.crossPatchedCount % 3);
       for (let i = 0; i < pulses; i++) {
-        const t = now + 0.085 + i * 0.068;
-        const pOsc = this.ctx.createOscillator();
-        const pEnv = this.ctx.createGain();
-        pOsc.type = "square";
-        pOsc.frequency.setValueAtTime(1420 + i * 45, t);
-        pEnv.gain.setValueAtTime(0.0001, t);
-        pEnv.gain.linearRampToValueAtTime(0.028, t + 0.002);
-        pEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.018);
-        pOsc.connect(pEnv);
-        pEnv.connect(this.foleyGain);
-        if (this.tapeDelaySend) pEnv.connect(this.tapeDelaySend);
-        pOsc.start(t);
-        pOsc.stop(t + 0.024);
+        const t = now + 0.082 + i * (0.064 + this.nextRand() * 0.008);
+        if (this.woodTapBuf) {
+          const pSrc = this.ctx.createBufferSource();
+          pSrc.buffer = this.woodTapBuf;
+          const pFilt = this.ctx.createBiquadFilter();
+          pFilt.type = "bandpass";
+          pFilt.frequency.value = (1180 + i * 52) * v.filterScale;
+          pFilt.Q.value = 3.2;
+          const pEnv = this.ctx.createGain();
+          pEnv.gain.setValueAtTime(0.034 * scale, t);
+          pEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.026);
+          pSrc.connect(pFilt);
+          pFilt.connect(pEnv);
+          pEnv.connect(this.foleyGain);
+          if (this.tapeDelaySend) pEnv.connect(this.tapeDelaySend);
+          pSrc.start(t);
+          pSrc.stop(t + 0.032);
+        }
       }
     }
   }
@@ -2190,129 +2741,46 @@ export class QuietHoursAudio {
     });
   }
 
-  /** Local Gravity Garden: descending harmonic glissando when a rushed stone/seed spirals into the wick. */
+  /** Local Gravity Garden: sea-pebble tap + soft descending bowed-glass swirl into the clay lantern. */
   private playSpiralWickGlissando(): void {
-    if (!this.ctx || !this.foleyGain) return;
+    if (!this.ctx || !this.foleyGain || this.ambientIntensity <= 0.0001) return;
     const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const env = this.ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(659.25, now);
-    osc.frequency.exponentialRampToValueAtTime(220.0, now + 0.36);
-    env.gain.setValueAtTime(0.052, now);
-    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
-    osc.connect(env);
-    env.connect(this.foleyGain);
-    if (this.tapeDelaySend) env.connect(this.tapeDelaySend);
-    osc.start(now);
-    osc.stop(now + 0.41);
-  }
+    const v = this.nextVariation();
+    const scale = this.ambientIntensity;
+    const pal = resolveHarmonicPalette(this.sceneCtx.actId, this.sceneCtx.endingId);
+    const startHz = (pal.glassNotes[0] ?? 587.33) * v.pitchRatio;
+    const endHz = (pal.rootHz * 1.5) * v.pitchRatio;
 
-  /** Tactile, in-key micro-harmonic glass/felt detent when hovering a live canvas target. */
-  playHoverDetent(pitchNorm = 0.5, pan?: number): void {
-    const nowWall = this.reactivityClock;
-    if (nowWall - this.lastHoverDetentTime < 0.12) return;
-    this.lastHoverDetentTime = nowWall;
-    this.foleyImpulse = Math.max(this.foleyImpulse, 0.26);
-    if (!this.started || !this.ctx || !this.foleyGain || this.muted) return;
-
-    const now = this.ctx.currentTime;
-    const p = clamp(pitchNorm, 0, 1);
-    const freq = pickInKeyPitch(this.palette, p, true);
-    const stereoPan = pan !== undefined ? clamp(pan, -0.78, 0.78) : (p - 0.5) * 0.7;
-
-    const osc = this.ctx.createOscillator();
-    const env = this.ctx.createGain();
-    const panner = makePanner(this.ctx);
-    panner.setPan(stereoPan, now, 0.01);
-
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(freq, now);
-    env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(0.024 * (0.45 + 0.55 * this.ambientIntensity), now + 0.012);
-    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
-
-    osc.connect(env);
-    env.connect(panner.node);
-    panner.node.connect(this.foleyGain);
-    if (this.stoneHallSend) panner.node.connect(this.stoneHallSend);
-    osc.start(now);
-    osc.stop(now + 0.32);
-  }
-
-  /** Subtle dry-brush charcoal / cotton-paper rustle synced to analogue pointer drag velocity. */
-  playPaperRustle(velocity: number, pan = 0): void {
-    const vel = clamp(velocity, 0, 1);
-    if (vel < 0.12) return;
-    const nowWall = this.reactivityClock;
-    if (nowWall - this.lastRustleTime < 0.13) return;
-    this.lastRustleTime = nowWall;
-    this.foleyImpulse = Math.max(this.foleyImpulse, vel * 0.3);
-    if (!this.started || !this.ctx || !this.foleyGain || !this.clickBuf || this.muted) return;
-
-    const now = this.ctx.currentTime;
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.clickBuf;
-    const filt = this.ctx.createBiquadFilter();
-    filt.type = "bandpass";
-    filt.frequency.value = 950 + vel * 1450;
-    filt.Q.value = 1.6;
-    const env = this.ctx.createGain();
-    const panner = makePanner(this.ctx);
-    panner.setPan(clamp(pan, -0.8, 0.8), now, 0.01);
-
-    const amp = (0.012 + vel * 0.032) * (0.45 + 0.55 * this.ambientIntensity);
-    env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(amp, now + 0.008);
-    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.052);
-
-    src.connect(filt);
-    filt.connect(env);
-    env.connect(panner.node);
-    panner.node.connect(this.foleyGain);
-    src.start(now);
-    src.stop(now + 0.058);
-  }
-
-  /**
-   * Zero-allocation per-frame audio reactivity sampler.
-   * Reads the live WebAudio AnalyserNode when unmuted and running, and gracefully
-   * returns a gentle synthetic coastal breath curve when muted or before audio unlocks.
-   */
-  sampleReactivity(dt = 1 / 60): AudioReactivityFrame {
-    const safeDt = clamp(dt, 0, 0.15);
-    this.reactivityClock += safeDt;
-    this.foleyImpulse *= Math.exp(-safeDt * 6.5);
-    if (this.foleyImpulse < 0.002) this.foleyImpulse = 0;
-
-    if (
-      this.started &&
-      !this.muted &&
-      this.volume > 0.001 &&
-      this.ctx &&
-      this.ctx.state === "running" &&
-      this.analyser
-    ) {
-      this.analyser.getByteFrequencyData(this.freqBins);
-      this.analyser.getByteTimeDomainData(this.timeBins);
-      return analyzeAnalyserBins(
-        this.freqBins,
-        this.timeBins,
-        this.ctx.sampleRate,
-        this.reactivityClock,
-        safeDt,
-        this.foleyImpulse,
-        this.activeEmotion,
-        this.reactivity,
-      );
+    if (this.pebbleBuf) {
+      const peb = this.ctx.createBufferSource();
+      peb.buffer = this.pebbleBuf;
+      const pEnv = this.ctx.createGain();
+      pEnv.gain.setValueAtTime(0.055 * scale, now);
+      pEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.048);
+      peb.connect(pEnv);
+      pEnv.connect(this.foleyGain);
+      peb.start(now);
+      peb.stop(now + 0.058);
     }
 
-    return computeSyntheticReactivity(
-      this.reactivityClock,
-      this.activeEmotion,
-      this.foleyImpulse,
-      this.reactivity,
-    );
+    const osc = this.ctx.createOscillator();
+    const filt = this.ctx.createBiquadFilter();
+    const env = this.ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(startHz, now);
+    osc.frequency.exponentialRampToValueAtTime(endHz, now + 0.44 * v.decayScale);
+    filt.type = "lowpass";
+    filt.frequency.value = 1150 * v.filterScale;
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(0.036 * scale, now + 0.025);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.46 * v.decayScale);
+    osc.connect(filt);
+    filt.connect(env);
+    env.connect(this.foleyGain);
+    if (this.stoneHallSend) env.connect(this.stoneHallSend);
+    if (this.tapeDelaySend) env.connect(this.tapeDelaySend);
+    osc.start(now);
+    osc.stop(now + 0.5 * v.decayScale);
   }
 
   get running(): boolean {
@@ -2320,6 +2788,7 @@ export class QuietHoursAudio {
   }
 
   getStateSummary(): AudioDiagnostics {
+    const pal = resolveHarmonicPalette(this.sceneCtx.actId, this.sceneCtx.endingId);
     return {
       running: this.started,
       muted: this.muted,
@@ -2327,25 +2796,20 @@ export class QuietHoursAudio {
       ambientIntensity: this.ambientIntensity,
       activeEmotion: this.activeEmotion,
       activeScene: this.sceneCtx.sceneId,
+      activeKeyId: pal.id,
       stemWeights: { ...this.stemWeights },
       rewindCount: this.sceneCtx.rewindCount,
       strayVoices: this.sceneCtx.strayVoices,
       crossPatchedCount: this.sceneCtx.crossPatchedCount,
       activeOrbitVoices:
         this.sceneCtx.sceneId === "local_gravity_garden" ? Math.min(6, this.sceneCtx.orbits.length) : 0,
-      analyserAttached: this.analyser !== null,
-      activeKey: this.palette.keyName,
-      guidanceProximity: Math.round(this.guidanceCue.proximity * 1000) / 1000,
-      musicBusActive: this.musicBus !== null && this.ambientIntensity > 0.001,
-      reactivity: {
-        bass: Math.round(this.reactivity.bass * 1000) / 1000,
-        mid: Math.round(this.reactivity.mid * 1000) / 1000,
-        high: Math.round(this.reactivity.high * 1000) / 1000,
-        rms: Math.round(this.reactivity.rms * 1000) / 1000,
-        transient: Math.round(this.reactivity.transient * 1000) / 1000,
-        breath: Math.round(this.reactivity.breath * 1000) / 1000,
-        live: this.reactivity.live,
-      },
+      foleyEvents: this.foleyEvents,
+      lastFoleyLayer: this.lastFoleyLayer,
+      lastPitchCents: this.lastPitchCents,
+      dragActive: this.lastDragActive,
+      dragGain: this.lastDragGain,
+      proxGain: this.lastProxGain,
+      energy: { ...this.smoothedBands },
     };
   }
 
@@ -2368,20 +2832,12 @@ export class QuietHoursAudio {
     }
     this.ctx = null;
     this.masterGain = null;
-    this.analyser = null;
-    this.foleyImpulse = 0;
     this.ambientBus = null;
-    this.musicBus = null;
     this.foleyGain = null;
     this.mechanicBus = null;
-    this.proximityOscA = null;
-    this.proximityOscB = null;
-    this.proximityFilter = null;
-    this.proximityGain = null;
-    this.proximityPanner = null;
-    this.ghostFormantA = null;
-    this.ghostFormantB = null;
-    this.ghostChoirGain = null;
+    this.analyser = null;
+    this.fftBins = null;
+    this.smoothedBands = SILENT_ENERGY_BANDS;
     this.stoneHallSend = null;
     this.seaCaveSend = null;
     this.tapeDelaySend = null;
@@ -2391,13 +2847,37 @@ export class QuietHoursAudio {
     this.tapeFbL = null;
     this.tapeFbR = null;
     this.stormRainGain = null;
+    this.airGain = null;
     this.airShimmerFilter = null;
+    this.proxOscA = null;
+    this.proxOscB = null;
+    this.proxGain = null;
+    this.proxAirGain = null;
+    this.proxFilter = null;
+    this.proxPan = null;
+    this.dragGain = null;
+    this.dragPaperGain = null;
+    this.dragCharcoalGain = null;
+    this.dragBreezeGain = null;
+    this.dragFormantFilter = null;
+    this.dragToothFilter = null;
+    this.dragBreezeFilter = null;
+    this.dragPan = null;
     this.radioStaticGain = null;
     this.radioFilter = null;
     this.radioCarrierOsc = null;
     this.cavePresenceGain = null;
     this.cavePresenceFilter = null;
     this.clickBuf = null;
+    this.feltHammerBuf = null;
+    this.pinkBuf = null;
+    this.paperBuf = null;
+    this.woodTapBuf = null;
+    this.pebbleBuf = null;
+    this.woodCreakBuf = null;
+    this.lastDragActive = false;
+    this.lastDragGain = 0;
+    this.lastProxGain = 0;
     this.started = false;
   }
 }

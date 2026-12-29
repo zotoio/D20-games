@@ -48,6 +48,8 @@ export const RULES = {
   brushGroomStep: 0.36,
   brushFriendlinessGain: 22,
   brushScoreBonus: 14,
+  fluffComboWindowSec: 4.4,
+  fluffComboMax: 5,
   maxFriendliness: 100,
   groomDecayPerSec: 0.0025,
   hungerDecayPerSec: 0.95,

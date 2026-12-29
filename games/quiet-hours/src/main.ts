@@ -13,12 +13,9 @@ const inkCanvas = document.getElementById("scene-ink") as HTMLCanvasElement | nu
 const uiRoot = document.getElementById("ui");
 
 if (glCanvas && inkCanvas && uiRoot) {
+  const app = new QuietHoursApp(glCanvas, inkCanvas, uiRoot);
   const qaMode = import.meta.env.DEV || new URLSearchParams(window.location.search).get("qa") === "1";
-  const app = new QuietHoursApp(glCanvas, inkCanvas, uiRoot, !qaMode);
   if (qaMode) {
-    void import("./qa/hooks.ts").then(({ attachTestHooks }) => {
-      attachTestHooks(app);
-      app.start();
-    });
+    void import("./qa/hooks.ts").then(({ attachTestHooks }) => attachTestHooks(app));
   }
 }

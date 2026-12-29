@@ -1,46 +1,28 @@
 import {
-  ACTS,
+  type AudioEnergyBands,
   type BlendedAtmosphere,
   type EmotionalState,
-  MECHANICS,
-  type MechanicId,
   PALETTES,
   RENDER_TUNING,
+  SILENT_ENERGY_BANDS,
   blendAtmosphere,
 } from "../content/index.ts";
-import type { AudioReactivityFrame, GameSettings, GraphicsQuality, SceneSnapshot, TextDensity } from "../world/index.ts";
-import {
-  InkSceneRenderer,
-  type InteractiveHitResult,
-  type PointerRenderInput,
-  type PointerSpringResult,
-} from "./ink-canvas.ts";
+import type { GameSettings, GraphicsQuality, SceneSnapshot } from "../world/index.ts";
+import { InkSceneRenderer, type RenderPageMode } from "./ink-canvas.ts";
 import { type GpuStats, PaperGlRenderer } from "./paper-gl.ts";
-
-export interface RenderFrameResult {
-  readonly atm: BlendedAtmosphere;
-  readonly spring: PointerSpringResult;
-}
 
 export class QuietHoursRenderer {
   private readonly paperGl: PaperGlRenderer;
   private readonly inkCanvas: InkSceneRenderer;
   private fromEmotion: EmotionalState = "overbooked";
-  private targetEmotion: EmotionalState = "grounded";
+  private targetEmotion: EmotionalState = "overbooked";
   private blendT = 1;
   private elapsed = 0;
   private lastQuality: GraphicsQuality = "ultra";
   private lastWidth = 960;
   private lastHeight = 540;
   private lastRawDpr = 1;
-
-  // Smooth ink-wash crossfades between scenes, pages, and Acts
-  private lastSceneId: MechanicId | null = null;
-  private lastActId: string | null = null;
-  private lastPage: "title" | "play" | "ending" = "title";
-  private transitionAlpha = 0;
-  private actBannerText = "";
-  private actBannerTimer = 0;
+  private pointerViewport: [number, number] = [0.5, 0.5];
 
   constructor(glCanvas: HTMLCanvasElement, inkCanvas: HTMLCanvasElement) {
     this.paperGl = new PaperGlRenderer(glCanvas);
@@ -66,20 +48,52 @@ export class QuietHoursRenderer {
     return this.inkCanvas.clientToNormalized(clientX, clientY);
   }
 
-  spawnInteractionBurst(nx: number, ny: number, accent = true): void {
-    this.inkCanvas.spawnInteractionBurst(nx, ny, accent);
+  updatePointerFromClient(clientX: number, clientY: number, active: boolean): [number, number] {
+    const [vx, vy] = this.inkCanvas.clientToViewport(clientX, clientY);
+    this.pointerViewport = [vx, vy];
+    this.inkCanvas.setPointer(vx, vy, active);
+    return this.inkCanvas.clientToNormalized(clientX, clientY);
   }
 
-  resolveInteractiveHit(snapshot: SceneSnapshot, nx: number, ny: number): InteractiveHitResult {
-    return this.inkCanvas.resolveInteractiveHit(snapshot, nx, ny);
-  }
-
-  spawnBeckonRipple(nx: number, ny: number, warm = true): void {
-    this.inkCanvas.spawnBeckonRipple(nx, ny, warm);
+  spawnPointerRipple(nx: number, ny: number, hit: boolean): void {
+    this.inkCanvas.spawnPointerRipple(nx, ny, hit);
   }
 
   spawnGuidingFilament(fromX: number, fromY: number, toX: number, toY: number): void {
     this.inkCanvas.spawnGuidingFilament(fromX, fromY, toX, toY);
+  }
+
+  recordDragTrail(nx: number, ny: number, active: boolean): void {
+    this.inkCanvas.recordDragTrail(nx, ny, active);
+  }
+
+  spawnBurst(nx: number, ny: number, count = 12): void {
+    this.inkCanvas.spawnBurst(nx, ny, count);
+  }
+
+  triggerTransitionGust(dirX = 1, dirY = -0.18): void {
+    this.inkCanvas.triggerTransitionGust(dirX, dirY);
+  }
+
+  setMaraWalkTarget(nx: number, ny: number): void {
+    this.inkCanvas.setMaraWalkTarget(nx, ny);
+  }
+
+  triggerCelebration(cx = 0.5, cy = 0.48): void {
+    this.inkCanvas.triggerCelebration(cx, cy);
+  }
+
+  setGhostHintActive(active: boolean): void {
+    this.inkCanvas.setGhostHintActive(active);
+  }
+
+  getStageAspect(): number {
+    const r = this.inkCanvas.getStageRect();
+    return r.w / Math.max(1, r.h);
+  }
+
+  getMovementEnergy(): number {
+    return this.inkCanvas.getMovementEnergy();
   }
 
   setTargetEmotion(next: EmotionalState, snap = false): void {
@@ -98,46 +112,19 @@ export class QuietHoursRenderer {
 
   render(
     dt: number,
-    page: "title" | "play" | "ending",
     snapshot: SceneSnapshot,
     settings: GameSettings,
-    audio: AudioReactivityFrame,
-    pointer: PointerRenderInput,
-    marginHint: string | null = null,
-  ): RenderFrameResult {
+    audioEnergy: AudioEnergyBands = SILENT_ENERGY_BANDS,
+    pageMode: RenderPageMode = "play",
+    actIndex = 0,
+  ): BlendedAtmosphere {
     this.elapsed += dt;
     if (settings.graphicsQuality !== this.lastQuality) {
       this.resize(this.lastWidth, this.lastHeight, this.lastRawDpr, settings.graphicsQuality);
     }
-
-    // Trigger gentle ink-wash crossfade & clear lingering filaments when changing pages, scenes, or Acts
-    if (page !== this.lastPage) {
-      this.transitionAlpha = settings.reducedMotion ? 0.25 : 0.72;
-      this.inkCanvas.clearTransientEffects();
-      this.lastPage = page;
-    }
-    if (page === "play" && snapshot.id !== this.lastSceneId) {
-      if (this.lastSceneId !== null) {
-        this.transitionAlpha = settings.reducedMotion ? 0.22 : 0.68;
-        this.inkCanvas.clearTransientEffects();
-      }
-      const meta = MECHANICS[snapshot.id];
-      if (meta.actId !== this.lastActId) {
-        const act = ACTS[meta.actId];
-        this.actBannerText = `${act.roman} · ${act.title.toUpperCase()} — ${act.district}`;
-        this.actBannerTimer = settings.reducedMotion ? 0.8 : 2.3;
-        this.lastActId = meta.actId;
-      }
-      this.lastSceneId = snapshot.id;
-    }
-
-    const fadeRate = settings.reducedMotion ? 4.5 : 1.75;
-    this.transitionAlpha = Math.max(0, this.transitionAlpha - dt * fadeRate);
-    this.actBannerTimer = Math.max(0, this.actBannerTimer - dt);
-
-    // Keep the Title & Ending screens warmly grounded and non-confronting!
-    const desiredEmotion: EmotionalState = page === "play" ? snapshot.liveEmotion : "grounded";
-    this.setTargetEmotion(desiredEmotion);
+    const targetEmo: EmotionalState =
+      pageMode === "title" ? "dissociated" : pageMode === "ending" ? "grounded" : snapshot.liveEmotion;
+    this.setTargetEmotion(targetEmo);
     this.blendT = Math.min(1, this.blendT + dt * RENDER_TUNING.atmosphereBlendRate);
 
     const atm = blendAtmosphere(
@@ -149,57 +136,39 @@ export class QuietHoursRenderer {
     );
 
     const focus: readonly [number, number] =
-      page === "play" ? snapshot.bloomFocus : [0.5 + (pointer.x - 0.5) * 0.14, 0.45 + (pointer.y - 0.5) * 0.1];
+      pageMode === "title"
+        ? [0.72, 0.36]
+        : pageMode === "ending"
+          ? [0.5, 0.56]
+          : (snapshot.targetHint ?? snapshot.bloomFocus);
+    const pageNum = pageMode === "title" ? 1.0 : pageMode === "ending" ? 2.0 : 0.0;
 
     this.paperGl.draw(
       this.elapsed,
       atm,
       focus,
-      page === "play" ? snapshot.rainOverride : 0,
-      page === "play" ? snapshot.mirrorSplit : 0,
+      pageMode === "play" ? snapshot.rainOverride : pageMode === "title" ? 0.22 : 0.0,
+      pageMode === "play" ? snapshot.mirrorSplit : undefined,
       settings.reducedMotion,
       settings.graphicsQuality,
-      audio,
+      audioEnergy,
+      this.pointerViewport,
+      pageNum,
     );
-
-    const actBanner =
-      this.actBannerTimer > 0
-        ? {
-            text: this.actBannerText,
-            alpha: Math.min(1, this.actBannerTimer * 0.85) * 0.72,
-          }
-        : null;
-
-    const spring = this.inkCanvas.draw(
+    this.inkCanvas.draw(
       dt,
-      page,
       snapshot,
       atm,
-      audio,
-      pointer,
       this.elapsed,
+      audioEnergy,
+      pageMode,
       settings.dyslexiaFont,
       settings.highContrastInk,
       settings.reducedMotion,
       settings.graphicsQuality,
-      settings.textDensity,
-      this.transitionAlpha,
-      actBanner,
-      marginHint,
+      actIndex,
     );
-
-    return { atm, spring };
-  }
-
-  getStageCoverage(density?: TextDensity): {
-    stageHeightRatio: number;
-    stageWidthRatio: number;
-  } {
-    const rect = this.inkCanvas.getStageRect(density);
-    return {
-      stageHeightRatio: Math.round((rect.h / Math.max(1, this.lastHeight)) * 1000) / 1000,
-      stageWidthRatio: Math.round((rect.w / Math.max(1, this.lastWidth)) * 1000) / 1000,
-    };
+    return atm;
   }
 
   sampleFrame(): { mean: number; spread: number; colour: number; black: number; white: number } | null {

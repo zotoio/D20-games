@@ -1,3 +1,4 @@
+import { clamp } from "@demos/core";
 import type { Action } from "../content/keys.ts";
 
 /** What the player is asking for. The app fills this in from real devices, and tests fill it in by hand. */
@@ -6,6 +7,9 @@ export class Controls {
   alt = false;
   lookX = 0;
   lookY = 0;
+  /** Analog virtual thumbstick axes: stickX (-1 left .. +1 right), stickY (-1 back .. +1 forward). */
+  stickX = 0;
+  stickY = 0;
   private readonly down = new Set<Action>();
   private readonly fresh = new Set<Action>();
 
@@ -27,9 +31,20 @@ export class Controls {
     return this.fresh.delete(a);
   }
 
-  /** -1, 0 or 1 from a pair of keys. */
+  /** Sets analog stick input (-1..1 right+, forward+). */
+  setStick(x: number, y: number): void {
+    this.stickX = clamp(x, -1, 1);
+    this.stickY = clamp(y, -1, 1);
+  }
+
+  /** -1 to 1 from a pair of keys combined with any analog thumbstick deflection. */
   axis(less: Action, more: Action): number {
-    return (this.down.has(more) ? 1 : 0) - (this.down.has(less) ? 1 : 0);
+    const d = (this.down.has(more) ? 1 : 0) - (this.down.has(less) ? 1 : 0);
+    if (less === "left" && more === "right") return clamp(d + this.stickX, -1, 1);
+    if (less === "right" && more === "left") return clamp(d - this.stickX, -1, 1);
+    if (less === "back" && more === "forward") return clamp(d + this.stickY, -1, 1);
+    if (less === "forward" && more === "back") return clamp(d - this.stickY, -1, 1);
+    return d;
   }
 
   /** Radians asked for since the last call. */
@@ -49,5 +64,6 @@ export class Controls {
     this.fresh.clear();
     this.fire = this.alt = false;
     this.lookX = this.lookY = 0;
+    this.stickX = this.stickY = 0;
   }
 }

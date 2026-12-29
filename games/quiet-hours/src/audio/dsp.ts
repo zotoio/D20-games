@@ -116,6 +116,144 @@ export function buildClickNoiseBuffer(ctx: AudioContext): AudioBuffer {
   return buf;
 }
 
+/** Soft 32ms wool-felt hammer transient for intimate upright felt-piano notes. */
+export function buildFeltHammerBuffer(ctx: AudioContext): AudioBuffer {
+  const len = Math.max(1, Math.floor(ctx.sampleRate * 0.036));
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  const prng = { seed: 91827364 };
+  let lp = 0;
+  for (let i = 0; i < len; i++) {
+    const t = i / len;
+    const attack = Math.min(1, t / 0.14);
+    const decay = Math.pow(1 - t, 2.8);
+    lp = lp * 0.82 + nextRand(prng) * 0.18;
+    data[i] = lp * attack * decay * 1.4;
+  }
+  return buf;
+}
+
+/** Warm damped wooden pencil-tap / key-body transient (~48ms) with subtle micro-bounce. */
+export function buildWoodTapBuffer(ctx: AudioContext): AudioBuffer {
+  const len = Math.max(1, Math.floor(ctx.sampleRate * 0.048));
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  const prng = { seed: 55102938 };
+  let lp = 0;
+  for (let i = 0; i < len; i++) {
+    const t = i / len;
+    const primary = Math.exp(-t * 14.5) * Math.min(1, t / 0.05);
+    const bounce = t > 0.24 ? Math.exp(-(t - 0.24) * 20) * 0.34 : 0;
+    const body = Math.sin(2 * Math.PI * 365 * (i / ctx.sampleRate)) * primary * 0.55;
+    lp = lp * 0.68 + nextRand(prng) * 0.32;
+    data[i] = (body + lp * (primary + bounce) * 0.72) * 0.95;
+  }
+  return buf;
+}
+
+/** Vintage cotton-rag ledger page-turn / linen flutter buffer (~240ms) with organic fiber ripples. */
+export function buildPaperRustleBuffer(ctx: AudioContext): AudioBuffer {
+  const len = Math.max(1, Math.floor(ctx.sampleRate * 0.24));
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  const prng = { seed: 31415926 };
+  let lp = 0;
+  let hpPrev = 0;
+  for (let i = 0; i < len; i++) {
+    const t = i / len;
+    const arch = Math.sin(Math.PI * Math.pow(t, 0.78));
+    // Soft crinkle bursts mimicking cotton paper fibers flexing as a page turns
+    const fiber =
+      0.58 +
+      0.24 * Math.sin(t * Math.PI * 9.5) +
+      0.18 * Math.sin(t * Math.PI * 23 + 0.8);
+    const white = nextRand(prng);
+    lp = lp * 0.64 + white * 0.36;
+    const hp = lp - hpPrev * 0.58;
+    hpPrev = lp;
+    data[i] = hp * arch * fiber * 1.45;
+  }
+  return buf;
+}
+
+/** Seamless looping stereo willow-charcoal-on-cotton-paper grain texture (~2.4s). */
+export function buildCharcoalGrainBuffer(ctx: AudioContext): AudioBuffer {
+  const len = Math.max(1, Math.floor(ctx.sampleRate * 2.4));
+  const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  const prng = { seed: 60418277 };
+
+  for (let ch = 0; ch < 2; ch++) {
+    const data = buf.getChannelData(ch);
+    let b0 = 0;
+    let b1 = 0;
+    let grainHold = 0;
+    let grainSteps = 0;
+    for (let i = 0; i < len; i++) {
+      const white = nextRand(prng);
+      // Pink-warm foundation mixed with cold-pressed paper tooth micro-facets
+      b0 = 0.985 * b0 + white * 0.085;
+      b1 = 0.88 * b1 + white * 0.24;
+      if (grainSteps <= 0) {
+        grainSteps = 6 + Math.floor(((white + 1) * 0.5) * 14);
+        grainHold = 0.55 + Math.abs(white) * 0.85;
+      }
+      grainSteps--;
+      const t = i / len;
+      const tooth = 0.72 + 0.28 * Math.sin(2 * Math.PI * (t * 17 + ch * 0.31));
+      data[i] = (b0 * 0.85 + b1 * 0.52) * grainHold * tooth * 1.15;
+    }
+    const fade = Math.min(256, Math.floor(len / 8));
+    for (let i = 0; i < fade; i++) {
+      const w = i / fade;
+      data[len - fade + i] = data[len - fade + i]! * (1 - w) + data[i]! * w;
+    }
+  }
+  return buf;
+}
+
+/** Rounded sea-pebble / ceramic lantern tap transient (~42ms). */
+export function buildPebbleTapBuffer(ctx: AudioContext): AudioBuffer {
+  const len = Math.max(1, Math.floor(ctx.sampleRate * 0.042));
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  const prng = { seed: 84201955 };
+  const sr = ctx.sampleRate;
+  for (let i = 0; i < len; i++) {
+    const t = i / len;
+    const s = i / sr;
+    const env = Math.exp(-t * 11.5) * Math.min(1, t / 0.04);
+    const stone =
+      Math.sin(2 * Math.PI * 1180 * s) * 0.52 +
+      Math.sin(2 * Math.PI * 1940 * s) * 0.28 * Math.exp(-t * 18);
+    data[i] = (stone + nextRand(prng) * 0.22 * Math.exp(-t * 24)) * env * 0.9;
+  }
+  return buf;
+}
+
+/** Organic stick-slip impulse train for wooden harbour pier & stair creaks (~420ms). */
+export function buildWoodCreakBuffer(ctx: AudioContext): AudioBuffer {
+  const len = Math.max(1, Math.floor(ctx.sampleRate * 0.42));
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  const prng = { seed: 29481023 };
+  let phase = 0;
+  const sr = ctx.sampleRate;
+  let lp = 0;
+  for (let i = 0; i < len; i++) {
+    const t = i / len;
+    // Slow uneven stick-slip rate (like damp oak shifting against a rusted bolt)
+    const rate = 44 + 28 * Math.sin(Math.PI * t) + 12 * Math.sin(Math.PI * t * 5.2);
+    phase += rate / sr;
+    if (phase >= 1) phase -= 1;
+    const slip = phase < 0.14 ? Math.sin((phase / 0.14) * Math.PI) : 0;
+    const grain = nextRand(prng) * 0.35 + 0.65;
+    const env = Math.sin(Math.PI * Math.pow(t, 0.85));
+    lp = lp * 0.72 + slip * grain * 0.28;
+    data[i] = lp * env * 2.1;
+  }
+  return buf;
+}
+
 /**
  * Genuine time-reversed pocket-watch bell buffer:
  * Synthesizes a multi-partial metallic chime and stores it backwards so the sound

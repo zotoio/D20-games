@@ -90,6 +90,43 @@ function applyCoatTint(mat: THREE.MeshStandardMaterial, coatTintRgb?: readonly [
   mat.color.setRGB(coatTintRgb[0], coatTintRgb[1], coatTintRgb[2]);
 }
 
+/**
+ * Injects a warm backlit subsurface Fresnel hair-rim glow + longitudinal highlight band onto a `MeshPhysicalMaterial`
+ * so both layered Highland hair cards and photorealistic GLB coats shimmer with lifelike coastal sunlight.
+ */
+export function applyWoolFresnelRim(
+  mat: THREE.MeshPhysicalMaterial,
+  rimHex: number,
+  strength = 0.62,
+  power = 2.25,
+): void {
+  const rimCol = new THREE.Color(rimHex).lerp(new THREE.Color(0xffe9bf), 0.48);
+  const key = `hf-hair-rim-${rimCol.getHexString()}-${strength.toFixed(2)}-${power.toFixed(2)}`;
+  mat.customProgramCacheKey = () => key;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uWoolRimColor = { value: rimCol };
+    shader.uniforms.uWoolRimStrength = { value: strength };
+    shader.uniforms.uWoolRimPower = { value: power };
+    shader.fragmentShader =
+      `uniform vec3 uWoolRimColor;\nuniform float uWoolRimStrength;\nuniform float uWoolRimPower;\n` +
+      shader.fragmentShader;
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      `
+      vec3 hfN = normalize(normal);
+      vec3 hfV = normalize(vViewPosition);
+      float hfNdotV = clamp(abs(dot(hfN, hfV)), 0.0, 1.0);
+      float hfRim = pow(1.0 - hfNdotV, uWoolRimPower) * uWoolRimStrength;
+      // Anisotropic-feel golden hair-band sheen across curved locks!
+      float hfBand = pow(clamp(1.0 - abs(hfN.y - 0.32), 0.0, 1.0), 6.0) * 0.16;
+      outgoingLight += uWoolRimColor * (hfRim * (0.52 + 0.48 * max(hfN.y, 0.0)) + hfBand * (0.4 + 0.6 * hfNdotV));
+      #include <opaque_fragment>
+      `,
+    );
+  };
+  mat.needsUpdate = true;
+}
+
 function upgradeToWoolPhysical(
   src: THREE.MeshStandardMaterial,
   sheenHex: number,
@@ -103,13 +140,13 @@ function upgradeToWoolPhysical(
   if (src instanceof THREE.MeshPhysicalMaterial) {
     const target = cloneMaterial ? src.clone() : src;
     if (cloneMaterial) owned.push(target);
-    target.roughness = Math.max(0.9, target.roughness);
+    target.roughness = Math.max(0.92, target.roughness);
     target.metalness = 0.0;
-    target.sheen = 0.85;
-    target.sheenRoughness = 0.88;
-    target.sheenColor = new THREE.Color(sheenHex);
+    target.sheen = 1.0;
+    target.sheenRoughness = 0.52;
+    target.sheenColor = new THREE.Color(sheenHex).lerp(new THREE.Color(0xfff1d4), 0.38);
     applyCoatTint(target, coatTintRgb);
-    target.needsUpdate = true;
+    applyWoolFresnelRim(target, sheenHex, 0.62, 2.1);
     return target;
   }
   const phys = new THREE.MeshPhysicalMaterial({
@@ -130,11 +167,12 @@ function upgradeToWoolPhysical(
     vertexColors: src.vertexColors,
     roughness: Math.max(0.92, src.roughness),
     metalness: 0.0,
-    sheen: 0.85,
-    sheenRoughness: 0.88,
-    sheenColor: new THREE.Color(sheenHex),
+    sheen: 1.0,
+    sheenRoughness: 0.52,
+    sheenColor: new THREE.Color(sheenHex).lerp(new THREE.Color(0xfff1d4), 0.38),
   });
   applyCoatTint(phys, coatTintRgb);
+  applyWoolFresnelRim(phys, sheenHex, 0.62, 2.1);
   owned.push(phys);
   return phys;
 }
@@ -211,6 +249,31 @@ export function enhanceDioramaGlbMaterials(
         if (cloneMaterials) owned.push(mat);
         mat.metalness = mat.metalnessMap ? Math.max(0.55, mat.metalness) : 0.65;
         mat.roughness = mat.roughnessMap ? Math.max(0.52, mat.roughness) : 0.62;
+        mat.needsUpdate = true;
+        return mat;
+      }
+
+      if (/snout|muzzle|nose/i.test(key)) {
+        const muzzlePhys = new THREE.MeshPhysicalMaterial({
+          name: rawMat.name,
+          color: rawMat.color.clone(),
+          map: rawMat.map,
+          normalMap: rawMat.normalMap,
+          roughness: 0.44,
+          metalness: 0.0,
+          clearcoat: 0.58,
+          clearcoatRoughness: 0.32,
+          sheen: 0.25,
+        });
+        owned.push(muzzlePhys);
+        return muzzlePhys;
+      }
+
+      if (/horn|hoof/i.test(key)) {
+        const mat = cloneMaterials ? rawMat.clone() : rawMat;
+        if (cloneMaterials) owned.push(mat);
+        mat.roughness = 0.58;
+        mat.metalness = 0.05;
         mat.needsUpdate = true;
         return mat;
       }

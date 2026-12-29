@@ -1,73 +1,46 @@
-import { ACT_IDS, ACTS, ENDING_IDS, MECHANICS, type MechanicId } from "../content/index.ts";
+import {
+  ACT_IDS,
+  ACTS,
+  ACT_VISUALS,
+  CHAPTER_VISUALS,
+  ENDING_IDS,
+  MECHANICS,
+  type MechanicId,
+  PALETTES,
+} from "../content/index.ts";
 import type { QuietHoursEngine } from "../game/index.ts";
 import {
   ACT_COPY,
   ENDING_COPY,
-  SCENE_DENSITY_COPY,
   SCENE_NARRATIVE,
   SPEAKERS,
   buildEndingMemoryNotes,
-  resolveBeatPresentation,
 } from "../narrative/index.ts";
-import {
-  type GraphicsQuality,
-  type SceneSnapshot,
-  type TextDensity,
-  TextDensitySchema,
-} from "../world/index.ts";
-import { clear, el } from "./dom.ts";
-
-const DENSITY_LABELS: Readonly<Record<TextDensity, string>> = {
-  minimal: "Minimal",
-  balanced: "Balanced",
-  full: "Full",
-};
+import type { GraphicsQuality, SceneSnapshot, TextDensity } from "../world/index.ts";
+import { clear, createCornerGlyphSvg, el } from "./dom.ts";
 
 export class QuietHoursUi {
   private readonly root: HTMLElement;
   private readonly engine: QuietHoursEngine;
   private readonly onUserGesture: () => void;
-  private readonly onChoiceHover: (normX: number) => void;
   private lastKey = "";
-  private lastSceneId: MechanicId | null = null;
-  private expandedBeat = false;
-  private expandedEnding = false;
-  private cornerMenuOpen = false;
+  private showFullLetter = false;
 
-  constructor(
-    root: HTMLElement,
-    engine: QuietHoursEngine,
-    onUserGesture: () => void,
-    onChoiceHover: (normX: number) => void = () => {},
-  ) {
+  constructor(root: HTMLElement, engine: QuietHoursEngine, onUserGesture: () => void) {
     this.root = root;
     this.engine = engine;
     this.onUserGesture = onUserGesture;
-    this.onChoiceHover = onChoiceHover;
   }
 
   applyAccessibilityClasses(): void {
     document.body.classList.toggle("dyslexia", this.engine.settings.dyslexiaFont);
     document.body.classList.toggle("high-contrast", this.engine.settings.highContrastInk);
-    document.body.classList.toggle("reduced-motion", this.engine.settings.reducedMotion);
     document.body.setAttribute("data-density", this.engine.settings.textDensity);
   }
 
   sync(snapshot: SceneSnapshot, force = false): void {
     this.applyAccessibilityClasses();
     const state = this.engine.state;
-    if (this.lastSceneId !== state.currentSceneId) {
-      this.lastSceneId = state.currentSceneId;
-      this.expandedBeat = false;
-      this.cornerMenuOpen = false;
-    }
-    if (this.engine.page !== "ending") {
-      this.expandedEnding = false;
-    }
-    if (this.engine.modal !== "none") {
-      this.cornerMenuOpen = false;
-    }
-
     const key = [
       this.engine.page,
       this.engine.modal,
@@ -82,22 +55,24 @@ export class QuietHoursUi {
       state.journalEntries.length,
       state.unlockedEndings.length,
       state.npcMemories.nora?.rewindsWitnessed ?? 0,
-      snapshot.readyToResolve,
       snapshot.statusLine,
       snapshot.suggestedChoiceId,
+      snapshot.readyToResolve,
       snapshot.liveEmotion,
       snapshot.liveDialogue.map((d) => d.text).join("|"),
       snapshot.buttons.map((b) => `${b.id}:${b.active ? 1 : 0}`).join(","),
       snapshot.meters.map((m) => m.display).join(","),
       this.engine.settings.muted,
-      this.engine.settings.graphicsQuality,
+      this.engine.settings.masterVolume,
+      this.engine.settings.ambientIntensity,
       this.engine.settings.textDensity,
+      this.engine.settings.graphicsQuality,
       this.engine.settings.dyslexiaFont,
       this.engine.settings.highContrastInk,
       this.engine.settings.reducedMotion,
-      this.expandedBeat,
-      this.expandedEnding,
-      this.cornerMenuOpen,
+      snapshot.goalCurrent ?? -1,
+      snapshot.chapterComplete ? 1 : 0,
+      this.showFullLetter ? 1 : 0,
     ].join("#");
 
     if (!force && key === this.lastKey) return;
@@ -105,341 +80,334 @@ export class QuietHoursUi {
 
     clear(this.root);
 
+    // Always mount the single tiny translucent corner glyph (never a bulky nav bar!)
+    this.root.appendChild(this.renderCornerGlyph());
+
     if (this.engine.page === "title") {
       this.root.appendChild(this.renderTitle());
     } else if (this.engine.page === "ending" && state.activeEnding) {
-      this.root.appendChild(this.renderTopBar(snapshot));
       this.root.appendChild(this.renderEnding());
     } else {
-      this.root.appendChild(this.renderTopBar(snapshot));
-      this.root.appendChild(this.renderDesk(snapshot));
-    }
-
-    if (this.cornerMenuOpen && this.engine.modal === "none") {
-      this.root.appendChild(this.renderCornerMistMenu());
+      this.root.appendChild(this.renderTopWhisper(snapshot));
+      this.root.appendChild(this.renderBottomMist(snapshot));
     }
 
     if (this.engine.modal !== "none") {
-      this.root.appendChild(this.renderModal());
+      this.root.appendChild(this.renderMistOverlay());
     }
   }
 
-  private wireHoverResonance(btn: HTMLElement, normX: number): void {
-    btn.addEventListener("pointerenter", () => {
-      this.onChoiceHover(normX);
+  /** Single tiny translucent corner glyph that breathes gently and opens the feathered mist menu. */
+  private renderCornerGlyph(): HTMLElement {
+    const open = this.engine.modal !== "none";
+    const glyphBtn = el(
+      "button",
+      {
+        className: `corner-glyph ${open ? "is-open" : ""}`,
+        ariaLabel: open ? "Close quiet menu" : "Open quiet menu and settings",
+        ariaExpanded: open ? "true" : "false",
+        title: "Menu, Sound & Care (Esc)",
+        type: "button",
+      },
+      [createCornerGlyphSvg()],
+    );
+    glyphBtn.addEventListener("click", () => {
+      this.onUserGesture();
+      this.engine.openModal(open ? "none" : "settings");
     });
+    return glyphBtn;
   }
 
   private renderTitle(): HTMLElement {
-    const startBtn = el("button", { className: "ink-entry enter-btn", text: "Step inside", type: "button" });
-    this.wireHoverResonance(startBtn, 0.5);
-    startBtn.addEventListener("click", () => {
+    const enterBtn = el("button", {
+      className: "ink-action ink-action--primary",
+      text: "Step into Saltmere",
+      type: "button",
+    });
+    enterBtn.addEventListener("click", () => {
       this.onUserGesture();
       this.engine.startNewJourney();
     });
 
-    const primaryRow: HTMLElement[] = [startBtn];
+    const actions: HTMLElement[] = [enterBtn];
     if (this.engine.hasSave) {
-      const resumeBtn = el("button", { className: "ink-link", text: "Continue walk", type: "button" });
-      this.wireHoverResonance(resumeBtn, 0.62);
+      const resumeBtn = el("button", {
+        className: "ink-action",
+        text: "Continue your walk",
+        type: "button",
+      });
       resumeBtn.addEventListener("click", () => {
         this.onUserGesture();
         this.engine.resumeJourney();
       });
-      primaryRow.push(resumeBtn);
+      actions.push(resumeBtn);
     }
 
-    const chaptersLink = el("button", { className: "ink-whisper-link", text: "Chapters", type: "button" });
-    chaptersLink.addEventListener("click", () => {
+    const chaptersBtn = el("button", {
+      className: "ink-action ink-action--whisper",
+      text: "Chapters",
+      type: "button",
+    });
+    chaptersBtn.addEventListener("click", () => {
       this.onUserGesture();
       this.engine.openModal("chapters");
     });
+    actions.push(chaptersBtn);
 
-    const settingsLink = el("button", { className: "ink-whisper-link", text: "Sound & Settings", type: "button" });
-    settingsLink.addEventListener("click", () => {
-      this.onUserGesture();
-      this.engine.openModal("settings");
-    });
+    return el("section", { className: "floating-title", dataPage: "title" }, [
+      el("div", { className: "title-stack" }, [
+        el("p", { className: "whisper-kicker", text: "SALTMERE" }),
+        el("h1", { className: "title-display", text: "Quiet Hours" }),
+        el("p", {
+          className: "title-poetic",
+          text: "A foggy coastal town, a soft lantern, and a slow walk home.",
+        }),
+        el("div", { className: "floating-actions" }, actions),
+      ]),
+      this.renderCareNote(true),
+    ]);
+  }
 
-    const subtitle = el("p", {
-      className: "title-sub",
-      text: "A quiet walk home through Saltmere — unhurried, tactile, and entirely at your own pace.",
-    });
-
-    const gentleWhisper = el("p", {
-      className: "title-meta",
-      text: "Glide across the paper to awaken the harbour · 5 Acts · 4 Endings",
-    });
-
+  private renderCareNote(compact = false): HTMLElement {
+    const link = el("a", { className: "care-link", text: "findahelpline.com" });
+    link.href = "https://findahelpline.com/";
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
     return el(
-      "section",
-      { className: "title-overlay", ariaLabel: "Quiet Hours title screen", dataPage: "title" },
+      "aside",
+      { className: `care-note ${compact ? "care-note--whisper" : ""}`, ariaLabel: "A quiet note" },
       [
-        el("div", { className: "title-feather" }, [
-          el("div", { className: "eyebrow", text: "SALTMERE · AN INTERACTIVE CHARCOAL SKETCHBOOK" }),
-          el("h1", { text: "Quiet Hours" }),
-          subtitle,
-          el("div", { className: "title-entry-row" }, primaryRow),
-          gentleWhisper,
-          el("div", { className: "title-quiet-links" }, [
-            chaptersLink,
-            el("span", { className: "ink-dot", text: "·" }),
-            settingsLink,
-          ]),
-          this.renderCareNote(true),
+        el("span", { className: "care-heading", text: "A quiet note" }),
+        el("p", { className: "care-copy" }, [
+          document.createTextNode(
+            compact
+              ? "If tonight feels heavy, quiet free support is always open at "
+              : "If nights feel heavy right now, you do not have to carry them alone. Quiet, free, confidential support is always open at ",
+          ),
+          link,
+          document.createTextNode(" · Lifeline 13\u00a011\u00a014 · 988."),
         ]),
       ],
     );
   }
 
-  private renderTopBar(snapshot: SceneSnapshot): HTMLElement {
-    const meta = MECHANICS[snapshot.id];
+  /** Borderless floating top-left act & scene whisper + diegetic 19-lantern coastal journey rope. */
+  private renderTopWhisper(snapshot: SceneSnapshot): HTMLElement {
+    const meta = MECHANICS[this.engine.state.currentSceneId];
     const act = ACTS[meta.actId];
-
-    const soundDot = el("span", {
-      className: `corner-sound-dot${this.engine.settings.muted ? " muted" : ""}`,
-    });
-    soundDot.setAttribute("aria-hidden", "true");
-
-    // Single unobtrusive translucent corner glyph/icon revealing feathered mist controls
-    const cornerBtn = el(
-      "button",
-      {
-        className: `corner-menu-btn${this.cornerMenuOpen ? " open" : ""}`,
-        type: "button",
-        ariaLabel: "Open menu, text density, sound, and quiet support note",
-        title: "Menu · Text Density · Sound · Support",
-      },
-      [el("span", { className: "corner-glyph-lines", text: this.cornerMenuOpen ? "✕" : "≡" }), soundDot],
-    );
-    cornerBtn.setAttribute("aria-expanded", String(this.cornerMenuOpen));
-    this.wireHoverResonance(cornerBtn, 0.92);
-    cornerBtn.addEventListener("click", () => {
-      this.onUserGesture();
-      this.cornerMenuOpen = !this.cornerMenuOpen;
-      this.sync(snapshot, true);
-    });
-
-    return el("header", { className: "topbar" }, [
-      el("div", { className: "topbar-left" }, [
-        el("span", { className: "act-whisper", text: `${act.roman} · ${meta.number}/19` }),
-        el("span", { className: "scene-title-whisper", text: meta.title }),
-        el("span", { className: "scene-loc-whisper", text: meta.location }),
-      ]),
-      el("div", { className: "topbar-right" }, [cornerBtn]),
-    ]);
-  }
-
-  /** Soft feathered cotton-mist menu tucked behind the single corner glyph — zero modal boxes! */
-  private renderCornerMistMenu(): HTMLElement {
-    const backdrop = el("div", {
-      className: "mist-backdrop",
-      role: "dialog",
-      ariaLabel: "Quiet Hours menu",
-    });
-    backdrop.addEventListener("click", (e) => {
-      if (e.target === backdrop) {
-        this.cornerMenuOpen = false;
-        this.sync(this.engine.snapshot(), true);
-      }
-    });
-
-    const densityItems = TextDensitySchema.options.map((d, idx) => {
-      const active = this.engine.settings.textDensity === d;
-      const b = el("button", {
-        className: `ink-opt${active ? " active" : ""}`,
-        text: DENSITY_LABELS[d],
-        type: "button",
-      });
-      b.setAttribute("aria-pressed", String(active));
-      b.setAttribute("data-density-opt", d);
-      this.wireHoverResonance(b, 0.65 + idx * 0.12);
-      b.addEventListener("click", () => {
-        this.onUserGesture();
-        this.engine.updateSettings({ textDensity: d });
-      });
-      return b;
-    });
-
-    const soundBtn = el("button", {
-      className: "ink-link",
-      text: this.engine.settings.muted ? "Sound: Off (tap to awaken)" : "Sound: Breathing",
-      type: "button",
-    });
-    soundBtn.addEventListener("click", () => {
-      this.onUserGesture();
-      this.engine.updateSettings({ muted: !this.engine.settings.muted });
-    });
-
-    const journalBtn = el("button", { className: "ink-link", text: "Memory Journal", type: "button" });
-    journalBtn.addEventListener("click", () => {
-      this.onUserGesture();
-      this.cornerMenuOpen = false;
-      this.engine.openModal("journal");
-    });
-
-    const chaptersBtn = el("button", { className: "ink-link", text: "Chapter Map", type: "button" });
-    chaptersBtn.addEventListener("click", () => {
-      this.onUserGesture();
-      this.cornerMenuOpen = false;
-      this.engine.openModal("chapters");
-    });
-
-    const settingsBtn = el("button", { className: "ink-link", text: "Audio & Accessibility", type: "button" });
-    settingsBtn.addEventListener("click", () => {
-      this.onUserGesture();
-      this.cornerMenuOpen = false;
-      this.engine.openModal("settings");
-    });
-
-    const closeBtn = el("button", { className: "ink-whisper-link", text: "Return to paper", type: "button" });
-    closeBtn.addEventListener("click", () => {
-      this.cornerMenuOpen = false;
-      this.sync(this.engine.snapshot(), true);
-    });
-
-    const panel = el("div", { className: "mist-menu" }, [
-      el("div", { className: "mist-section" }, [
-        el("div", { className: "eyebrow", text: "TEXT DENSITY (T)" }),
-        el("div", { className: "mist-row" }, densityItems),
-      ]),
-      el("div", { className: "mist-section" }, [
-        el("div", { className: "eyebrow", text: "SOUND & NAVIGATION" }),
-        el("div", { className: "mist-stack" }, [soundBtn, journalBtn, chaptersBtn, settingsBtn]),
-      ]),
-      this.renderCareNote(true),
-      el("div", { className: "mist-footer" }, [closeBtn]),
-    ]);
-
-    backdrop.appendChild(panel);
-    return backdrop;
-  }
-
-  private renderDesk(snapshot: SceneSnapshot): HTMLElement {
-    const meta = MECHANICS[snapshot.id];
-    const nar = SCENE_NARRATIVE[snapshot.id];
-    const densityCopy = SCENE_DENSITY_COPY[snapshot.id];
+    const actVis = ACT_VISUALS[meta.actId];
+    const pal = PALETTES[snapshot.liveEmotion];
     const density = this.engine.settings.textDensity;
-    const effectiveDensity: TextDensity = this.expandedBeat ? "full" : density;
-    const pres = resolveBeatPresentation(
-      snapshot.id,
-      density,
-      this.engine.state.halvesReunited,
-      snapshot.liveDialogue,
-      this.expandedBeat,
+
+    const titleKids: HTMLElement[] = [
+      el("span", { className: "act-whisper", text: `${act.roman} · ${actVis.shortTitle}` }),
+      el("h2", { className: "scene-whisper-title", text: meta.title }),
+    ];
+    if (density !== "minimal") {
+      titleKids.push(el("span", { className: "scene-whisper-loc", text: `${meta.location} · ${pal.label}` }));
+    }
+
+    return el("header", { className: "top-whisper", dataPage: this.engine.page }, [
+      el("div", { className: "top-whisper-title" }, titleKids),
+      this.renderLanternRope(),
+    ]);
+  }
+
+  /** Delicate hanging rope of 19 lanterns grouped into Acts I–V showing overall journey progress. */
+  private renderLanternRope(): HTMLElement {
+    const s = this.engine.state;
+    const groups: HTMLElement[] = [];
+    for (const actId of ACT_IDS) {
+      const act = ACTS[actId];
+      const pips = act.scenes.map((sceneId) => {
+        const outcome = s.sceneOutcomes[sceneId];
+        const current = s.currentSceneId === sceneId;
+        const tone = outcome
+          ? outcome.stance === "honest" || outcome.stance === "reconciled"
+            ? "is-warm"
+            : "is-drift"
+          : "";
+        const btn = el("button", {
+          className: `rope-lantern ${current ? "is-current" : ""} ${tone}`,
+          type: "button",
+          ariaLabel: `${MECHANICS[sceneId].number}. ${MECHANICS[sceneId].title}`,
+          title: `${MECHANICS[sceneId].number}. ${MECHANICS[sceneId].title}`,
+        });
+        btn.addEventListener("click", () => {
+          this.onUserGesture();
+          this.engine.openModal("chapters");
+        });
+        return btn;
+      });
+      groups.push(
+        el("span", { className: "rope-group" }, [
+          el("span", { className: "rope-numeral", text: act.roman.replace("Act ", "") }),
+          ...pips,
+        ]),
+      );
+    }
+    return el("nav", { className: "lantern-rope", ariaLabel: "Journey progress" }, groups);
+  }
+
+  /**
+   * Borderless floating objective & choice mist zone.
+   * Minimal (default): crisp icon + 2–4 word goal chip + concise icon choices.
+   * Balanced / Full: reveals full opening prose & live dialogue transcript.
+   */
+  private renderBottomMist(snapshot: SceneSnapshot): HTMLElement {
+    const id = this.engine.state.currentSceneId;
+    const meta = MECHANICS[id];
+    const vis = CHAPTER_VISUALS[id];
+    const narrative = SCENE_NARRATIVE[id];
+    const density = this.engine.settings.textDensity;
+    const openingText =
+      !this.engine.state.halvesReunited && narrative.splitOpening ? narrative.splitOpening : narrative.opening;
+
+    const textStack: HTMLElement[] = [];
+
+    // Diegetic concise goal chip (always crystal clear at a glance!)
+    const done = Boolean(snapshot.chapterComplete);
+    const goalText = done
+      ? `${vis.doneShort}`
+      : snapshot.goalTarget && snapshot.goalTarget >= 2
+        ? `${vis.goalShort} · ${snapshot.goalCurrent ?? 0}/${snapshot.goalTarget}`
+        : vis.goalShort;
+    textStack.push(
+      el("div", { className: `goal-chip ${done ? "is-done" : ""}` }, [
+        el("span", { className: "goal-chip-icon", text: done ? "✦" : vis.goalIcon }),
+        el("span", { className: "goal-chip-text", text: goalText }),
+      ]),
     );
 
-    const narrativeCol: HTMLElement[] = [];
-
-    // Floating borderless caption + subtle underlined "Read more" whisper
-    const leadP = el("p", { className: "beat-lead" });
-    leadP.appendChild(document.createTextNode(pres.leadText));
-    if (pres.canExpand || this.expandedBeat) {
-      leadP.appendChild(document.createTextNode(" "));
-      const moreBtn = el("button", {
-        className: "read-more-btn",
-        text: this.expandedBeat ? "Less" : "Read more",
-        type: "button",
-      });
-      moreBtn.setAttribute("aria-expanded", String(this.expandedBeat));
-      moreBtn.addEventListener("click", () => {
-        this.onUserGesture();
-        this.expandedBeat = !this.expandedBeat;
-        this.sync(snapshot, true);
-      });
-      leadP.appendChild(moreBtn);
-    }
-    narrativeCol.push(leadP);
-
-    if (pres.dialogue.length > 0) {
-      const dialogueList = el(
-        "div",
-        { className: "dialogue-list" },
-        pres.dialogue.map((line) => {
-          const sp = SPEAKERS[line.speaker];
-          return el("div", { className: "dialogue-line" }, [
-            el("span", { className: "speaker", text: `${sp.name}: ` }),
-            el("span", { text: `“${line.text}”` }),
-          ]);
-        }),
+    if (density === "minimal") {
+      // Content-driven featured live line (e.g. Nora's rewind reply in Borrowed Hours)
+      const featuredLine = vis.showFeaturedDialogue
+        ? snapshot.liveDialogue[snapshot.liveDialogue.length - 1]
+        : undefined;
+      if (featuredLine) {
+        textStack.push(
+          el("p", { className: "whisper-dialogue" }, [
+            el("span", { className: "speaker-whisper", text: `${SPEAKERS[featuredLine.speaker].name} · ` }),
+            document.createTextNode(`“${featuredLine.text}”`),
+          ]),
+        );
+      }
+    } else if (density === "balanced") {
+      const latestLine = snapshot.liveDialogue[snapshot.liveDialogue.length - 1];
+      textStack.push(el("p", { className: "whisper-opening", text: openingText }));
+      if (latestLine) {
+        textStack.push(
+          el("p", { className: "whisper-dialogue" }, [
+            el("span", { className: "speaker-whisper", text: `${SPEAKERS[latestLine.speaker].name} · ` }),
+            document.createTextNode(`“${latestLine.text}”`),
+          ]),
+        );
+      }
+      textStack.push(el("p", { className: "whisper-status", text: snapshot.statusLine }));
+      textStack.push(this.renderMeterThreads(snapshot));
+    } else {
+      textStack.push(el("p", { className: "whisper-opening", text: openingText }));
+      const dialogueList = snapshot.liveDialogue.map((line) =>
+        el("p", { className: "whisper-dialogue" }, [
+          el("span", { className: "speaker-whisper", text: `${SPEAKERS[line.speaker].name} · ` }),
+          document.createTextNode(`“${line.text}”`),
+        ]),
       );
-      narrativeCol.push(dialogueList);
+      textStack.push(el("div", { className: "whisper-dialogue-stack" }, dialogueList));
+      textStack.push(el("p", { className: "whisper-status", text: snapshot.statusLine }));
+      textStack.push(this.renderMeterThreads(snapshot));
     }
 
-    narrativeCol.push(el("div", { className: "status-line", text: snapshot.statusLine }));
+    // Content-driven minimal action visibility: keep every action without a direct
+    // canvas pointer equivalent reachable by touch alone in minimal mode (zero scene-ID checks).
+    const allowedMinimal = vis.minimalActions;
+    const visibleButtons =
+      density === "minimal"
+        ? allowedMinimal && allowedMinimal.length > 0
+          ? snapshot.buttons.filter((b) => allowedMinimal.includes(b.id))
+          : []
+        : snapshot.buttons;
 
-    if (snapshot.meters.length > 0) {
-      const metersRow = el(
-        "div",
-        { className: "meters-row" },
-        snapshot.meters.map((m) => {
-          const fill = el("div", { className: `meter-fill ${m.tone}` });
-          fill.style.width = `${Math.round(Math.max(0, Math.min(1, m.value)) * 100)}%`;
-          return el("div", { className: "meter" }, [
-            el("span", { className: "meter-label", text: m.label }),
-            el("span", { className: "meter-sep", text: "·" }),
-            el("span", { className: "meter-val", text: m.display }),
-            el("div", { className: "meter-track" }, [fill]),
-          ]);
-        }),
-      );
-      narrativeCol.push(metersRow);
-    }
-
-    // Organic borderless underlined ink actions & choices (zero rectangular web buttons!)
-    const actionElements: HTMLElement[] = [];
-
-    snapshot.buttons.forEach((b, idx) => {
-      const cls = `ink-action${b.emphasis === "warn" ? " warn" : b.emphasis === "primary" ? " primary" : ""}${b.active ? " active" : ""}`;
+    const actionWhispers = visibleButtons.map((b) => {
+      const cls = [
+        "ink-action",
+        "ink-action--compact",
+        b.emphasis === "primary" ? "ink-action--primary" : "",
+        b.emphasis === "warn" ? "ink-action--warn" : "",
+        b.active ? "is-active" : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
       const btn = el("button", { className: cls, text: b.label, type: "button" });
-      this.wireHoverResonance(btn, 0.55 + (idx / Math.max(1, snapshot.buttons.length)) * 0.35);
+      btn.dataset.action = b.id;
       btn.addEventListener("click", () => {
         this.onUserGesture();
         this.engine.invokeSceneAction(b.id);
       });
-      actionElements.push(btn);
+      return btn;
     });
 
-    meta.effects.forEach((eff, idx) => {
-      const ch = nar.choices[eff.id];
-      if (!ch) return;
+    const choiceLinks = meta.effects.map((eff) => {
+      const copy = narrative.choices[eff.id];
+      const cVis = vis.choices[eff.id];
       const suggested = snapshot.suggestedChoiceId === eff.id;
-      const ready = snapshot.readyToResolve;
-      const isNextStep = ready && suggested;
-      const labelText = pres.showChoiceDetail ? ch.label : (densityCopy.shortChoices[eff.id] ?? ch.label);
-      const displayLabel = isNextStep ? `Continue → ${labelText}` : labelText;
-
-      const btn = el("button", {
-        className: `ink-choice${isNextStep ? " ready-glow" : suggested ? " suggested" : ""}`,
-        type: "button",
-        title: ch.detail,
-      });
-      this.wireHoverResonance(btn, 0.6 + idx * 0.14);
-      btn.appendChild(el("span", { className: "choice-title", text: displayLabel }));
-      if (pres.showChoiceDetail) {
-        btn.appendChild(el("span", { className: "choice-detail", text: ch.detail }));
+      const kids: HTMLElement[] =
+        density === "minimal" && cVis
+          ? [
+              el("span", { className: "choice-icon", text: cVis.icon }),
+              el("span", { className: "choice-whisper-label", text: cVis.shortLabel }),
+              ...(suggested && done ? [el("span", { className: "choice-arrow", text: "→" })] : []),
+            ]
+          : [el("span", { className: "choice-whisper-label", text: copy?.label ?? eff.id })];
+      if (density === "full" && copy?.detail) {
+        kids.push(el("span", { className: "choice-whisper-detail", text: copy.detail }));
       }
+      const btn = el(
+        "button",
+        {
+          className: `choice-whisper choice-pebble ${suggested ? "is-suggested" : ""} ${suggested && done ? "is-ready" : ""}`,
+          type: "button",
+        },
+        kids,
+      );
       btn.addEventListener("click", () => {
         this.onUserGesture();
         this.engine.commitChoice(eff.id);
       });
-      actionElements.push(btn);
+      return btn;
     });
 
-    const desk = el("section", { className: "desk" }, [
-      el("div", { className: "desk-narrative" }, narrativeCol),
-      el("div", { className: "desk-actions" }, actionElements),
-    ]);
-    desk.setAttribute("data-density", effectiveDensity);
-    return desk;
+    return el(
+      "section",
+      { className: `bottom-mist bottom-mist--${density}`, dataDensity: density },
+      [
+        el("div", { className: "mist-prose" }, textStack),
+        el("div", { className: "mist-controls" }, [
+          ...(actionWhispers.length > 0 ? [el("div", { className: "action-whispers" }, actionWhispers)] : []),
+          el("div", { className: "choice-whispers" }, choiceLinks),
+        ]),
+      ],
+    );
+  }
+
+  private renderMeterThreads(snapshot: SceneSnapshot): HTMLElement {
+    const items = snapshot.meters.map((m) => {
+      const fill = el("span", { className: `thread-fill ${m.tone === "warn" ? "is-warn" : ""}` });
+      fill.style.width = `${Math.round(Math.max(0, Math.min(1, m.value)) * 100)}%`;
+      return el("span", { className: "meter-thread" }, [
+        el("span", { className: "thread-label", text: `${m.label} · ${m.display}` }),
+        el("span", { className: "thread-track" }, [fill]),
+      ]);
+    });
+    return el("div", { className: "meter-threads" }, items);
   }
 
   private renderEnding(): HTMLElement {
     const state = this.engine.state;
-    const endingId = state.activeEnding ?? "shared_harbour";
+    const endingId = state.activeEnding ?? "honest_morning";
     const copy = ENDING_COPY[endingId];
     const density = this.engine.settings.textDensity;
-    const showFullEpilogue = density === "full" || this.expandedEnding;
+    const expanded = this.showFullLetter || density !== "minimal";
     const notes = buildEndingMemoryNotes({
       truthsSpoken: state.truthsSpoken,
       debtsSettled: state.debtsSettled,
@@ -448,298 +416,337 @@ export class QuietHoursUi {
       roomsRemembered: state.roomsRemembered,
       noraRewinds: state.npcMemories.nora?.rewindsWitnessed ?? 0,
     });
-    const visibleNotes = showFullEpilogue ? notes : notes.slice(0, 1);
-    const visibleParagraphs = showFullEpilogue ? copy.paragraphs : copy.paragraphs.slice(0, 1);
 
-    const branchBtn = el("button", { className: "ink-entry", text: "Explore another branch", type: "button" });
-    this.wireHoverResonance(branchBtn, 0.4);
-    branchBtn.addEventListener("click", () => {
+    const medallions = el("div", { className: "ending-medallions" }, [
+      el("span", { className: "ending-medallion" }, [
+        el("span", { className: "medallion-icon", text: "✦" }),
+        el("span", { className: "medallion-val", text: String(state.truthsSpoken) }),
+        el("span", { className: "medallion-label", text: "Truths" }),
+      ]),
+      el("span", { className: "ending-medallion" }, [
+        el("span", { className: "medallion-icon", text: "═" }),
+        el("span", { className: "medallion-val", text: String(state.debtsSettled) }),
+        el("span", { className: "medallion-label", text: "Mended" }),
+      ]),
+      el("span", { className: "ending-medallion" }, [
+        el("span", { className: "medallion-icon", text: "⌂" }),
+        el("span", { className: "medallion-val", text: String(state.roomsRemembered.length) }),
+        el("span", { className: "medallion-label", text: "Rooms" }),
+      ]),
+      el("span", { className: "ending-medallion" }, [
+        el("span", { className: "medallion-icon", text: "◷" }),
+        el("span", { className: "medallion-val", text: String(state.hoursBorrowed) }),
+        el("span", { className: "medallion-label", text: "Borrowed" }),
+      ]),
+    ]);
+
+    const mapBtn = el("button", {
+      className: "ink-action ink-action--primary",
+      text: "Branches",
+      type: "button",
+    });
+    mapBtn.addEventListener("click", () => {
       this.onUserGesture();
       this.engine.openModal("chapters");
     });
 
-    const restartBtn = el("button", { className: "ink-link", text: "Walk Saltmere again", type: "button" });
-    this.wireHoverResonance(restartBtn, 0.6);
+    const restartBtn = el("button", {
+      className: "ink-action",
+      text: "Play again",
+      type: "button",
+    });
     restartBtn.addEventListener("click", () => {
       this.onUserGesture();
+      this.showFullLetter = false;
       this.engine.startNewJourney();
     });
 
-    const actions: HTMLElement[] = [branchBtn, restartBtn];
-    if (density !== "full") {
-      const epilogueToggle = el("button", {
-        className: "ink-whisper-link",
-        text: this.expandedEnding ? "Show less" : "Read full epilogue",
-        type: "button",
-      });
-      epilogueToggle.addEventListener("click", () => {
+    const letterBtn =
+      density === "minimal"
+        ? el("button", {
+            className: "ink-action ink-action--whisper",
+            text: this.showFullLetter ? "Hide letter" : "Read letter",
+            type: "button",
+          })
+        : null;
+    if (letterBtn) {
+      letterBtn.addEventListener("click", () => {
         this.onUserGesture();
-        this.expandedEnding = !this.expandedEnding;
+        this.showFullLetter = !this.showFullLetter;
         this.sync(this.engine.snapshot(), true);
       });
-      actions.push(epilogueToggle);
     }
 
-    return el("section", { className: "ending-overlay", ariaLabel: copy.title, dataPage: "ending" }, [
-      el("div", { className: "ending-feather" }, [
-        el("div", { className: "eyebrow", text: copy.subtitle.toUpperCase() }),
-        el("h2", { text: copy.title }),
-        el("p", { className: "ending-summary", text: copy.summary }),
-        ...visibleParagraphs.map((p) => el("p", { className: "ending-body", text: p })),
-        el("blockquote", { className: "ending-quote", text: copy.closingLine }),
-        el(
-          "ul",
-          { className: "memory-notes" },
-          visibleNotes.map((n) => el("li", { text: n })),
-        ),
-        el("div", { className: "ending-actions" }, actions),
+    return el("section", { className: "floating-ending", dataPage: "ending" }, [
+      el("div", { className: "ending-scroll" }, [
+        el("p", { className: "whisper-kicker", text: `ENDING · ${state.unlockedEndings.length}/${ENDING_IDS.length}` }),
+        el("h1", { className: "title-display", text: copy.title }),
+        el("blockquote", { className: "ending-whisper-quote", text: copy.closingLine }),
+        medallions,
+        ...(expanded
+          ? [
+              ...copy.paragraphs.map((p) => el("p", { className: "ending-paragraph", text: p })),
+              el(
+                "ul",
+                { className: "memory-whispers" },
+                notes.map((n) => el("li", { text: n })),
+              ),
+            ]
+          : []),
+        el("div", { className: "floating-actions" }, [mapBtn, restartBtn, ...(letterBtn ? [letterBtn] : [])]),
         this.renderCareNote(true),
       ]),
     ]);
   }
 
-  /** Preserved gentle, unintrusive care & support whisper — borderless ink rule, zero box! */
-  private renderCareNote(compact = false): HTMLElement {
-    const link = el("a", { className: "care-link", text: "findahelpline.com" });
-    link.href = "https://findahelpline.com/";
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-
-    const body = el("p", { className: "care-body" });
-    body.appendChild(
-      document.createTextNode(
-        "If nights feel heavy right now, you do not have to carry them alone. Quiet, free, confidential support is always open at ",
-      ),
-    );
-    body.appendChild(link);
-    body.appendChild(
-      document.createTextNode(" (international), Lifeline 13 11 14 (Australia), or 988 (US & Canada)."),
-    );
-
-    return el(
-      "aside",
-      { className: compact ? "care-note compact" : "care-note", ariaLabel: "Quiet support note" },
-      [el("div", { className: "care-title", text: "A quiet note" }), body],
-    );
-  }
-
-  private renderModal(): HTMLElement {
-    const backdrop = el("div", {
-      className: "mist-overlay",
-      role: "dialog",
-      dataModal: this.engine.modal,
+  /** Soft full-viewport feathered paper-mist overlay (ZERO rectangular modal card or border!). */
+  private renderMistOverlay(): HTMLElement {
+    const closeBtn = el("button", {
+      className: "ink-action ink-action--whisper",
+      text: "Return to Saltmere",
+      type: "button",
     });
-    backdrop.setAttribute("aria-modal", "true");
-    backdrop.addEventListener("click", (e) => {
-      if (e.target === backdrop) this.engine.openModal("none");
-    });
-
-    const closeBtn = el("button", { className: "ink-whisper-link", text: "Return to paper (Esc)", type: "button" });
     closeBtn.addEventListener("click", () => this.engine.openModal("none"));
 
-    let heading = "";
-    let content: HTMLElement;
+    const tabBtn = (label: string, target: "settings" | "journal" | "chapters") => {
+      const b = el("button", {
+        className: `mist-tab ${this.engine.modal === target ? "is-active" : ""}`,
+        text: label,
+        type: "button",
+      });
+      b.addEventListener("click", () => {
+        this.onUserGesture();
+        if (this.engine.modal !== target) this.engine.openModal(target);
+      });
+      return b;
+    };
+
+    const bodyNodes: HTMLElement[] = [];
     if (this.engine.modal === "journal") {
-      heading = "Memory Journal";
-      content = this.renderJournalBody();
+      bodyNodes.push(...this.renderJournalBody());
     } else if (this.engine.modal === "chapters") {
-      heading = "Saltmere Chapter Map";
-      content = this.renderChaptersBody();
-    } else {
-      heading = "Settings & Audio";
-      content = this.renderSettingsBody();
+      bodyNodes.push(...this.renderChaptersBody());
+    } else if (this.engine.modal === "settings") {
+      bodyNodes.push(...this.renderSettingsBody());
     }
 
-    const sheet = el("div", { className: "mist-sheet" }, [
-      el("div", { className: "mist-header" }, [el("h3", { text: heading }), closeBtn]),
-      content,
+    // Keep `.modal-card` semantic hook inside the borderless feathered mist sheet
+    const sheet = el("div", { className: "mist-sheet modal-card", dataModal: this.engine.modal }, [
+      el("div", { className: "mist-head" }, [
+        el("nav", { className: "mist-tabs", ariaLabel: "Quiet menu sections" }, [
+          tabBtn("Quiet Menu", "settings"),
+          tabBtn("Memory Ledger", "journal"),
+          tabBtn("Chapter Map", "chapters"),
+        ]),
+        closeBtn,
+      ]),
+      el("div", { className: "mist-body" }, bodyNodes),
     ]);
 
-    backdrop.appendChild(sheet);
-    return backdrop;
+    const overlay = el("div", { className: "mist-overlay" }, [sheet]);
+    overlay.addEventListener("click", (ev) => {
+      if (ev.target === overlay) this.engine.openModal("none");
+    });
+    return overlay;
   }
 
-  private renderJournalBody(): HTMLElement {
-    const state = this.engine.state;
-    const summary = el("div", { className: "journal-summary" }, [
-      el("span", { text: `Truths: ${state.truthsSpoken}` }),
-      el("span", { text: `Accounts settled: ${state.debtsSettled}` }),
-      el("span", { text: `Hours borrowed: ${state.hoursBorrowed}` }),
-      el("span", { text: `Rooms remembered: ${state.roomsRemembered.length}` }),
-      el("span", { text: `Halves: ${state.halvesReunited ? "Reunited" : "Split"}` }),
+  private renderJournalBody(): HTMLElement[] {
+    const s = this.engine.state;
+    const noraRewinds = s.npcMemories.nora?.rewindsWitnessed ?? 0;
+    const flags = el("div", { className: "flag-whispers" }, [
+      this.flagWhisper("Truths spoken", String(s.truthsSpoken)),
+      this.flagWhisper("Accounts settled", String(s.debtsSettled)),
+      this.flagWhisper("Split shift", s.halvesReunited ? "Reunited" : "Split"),
+      this.flagWhisper("Hours borrowed", String(s.hoursBorrowed)),
+      this.flagWhisper("Rooms entered", String(s.roomsRemembered.length)),
+      this.flagWhisper("Nora remembers", `${noraRewinds} rewind${noraRewinds === 1 ? "" : "s"}`),
+      this.flagWhisper("Endings found", `${s.unlockedEndings.length}/${ENDING_IDS.length}`),
     ]);
 
     const entries =
-      state.journalEntries.length === 0
-        ? [el("p", { className: "empty-note", text: "No entries inked yet. Make a choice in any scene to record it here." })]
-        : [...state.journalEntries].reverse().map((entry) =>
-            el("article", { className: "journal-entry" }, [
-              el("div", { className: "journal-entry-head" }, [
-                el("strong", { text: entry.title }),
-                el("span", { className: "stance-whisper", text: entry.stance }),
-              ]),
-              el("p", { text: entry.line }),
-            ]),
-          );
+      s.journalEntries.length > 0
+        ? el(
+            "ul",
+            { className: "memory-whispers" },
+            s.journalEntries.map((e) => el("li", { text: `${e.title} — ${e.line}` })),
+          )
+        : el("p", { className: "whisper-status", text: "The ledger pages are still waiting." });
 
-    const endingsRow = el("div", { className: "endings-unlocked" }, [
-      el("div", { className: "eyebrow", text: `ENDINGS DISCOVERED (${state.unlockedEndings.length}/4)` }),
-      el(
-        "div",
-        { className: "endings-row" },
-        ENDING_IDS.map((eid) => {
-          const unlocked = state.unlockedEndings.includes(eid);
-          return el("span", {
-            className: `ending-mark${unlocked ? " unlocked" : ""}`,
-            text: unlocked ? ENDING_COPY[eid].title : "Undiscovered",
-          });
+    const npcNotes: HTMLElement[] = [];
+    for (const [npcId, mem] of Object.entries(s.npcMemories)) {
+      if (mem.notes.length === 0 && mem.rewindsWitnessed === 0) continue;
+      const speaker = SPEAKERS[npcId as keyof typeof SPEAKERS];
+      npcNotes.push(
+        el("p", {
+          className: "whisper-dialogue",
+          text: `${speaker ? speaker.name : npcId} — ${mem.notes[mem.notes.length - 1] ?? ""}${mem.rewindsWitnessed > 0 ? ` (${mem.rewindsWitnessed} rewind${mem.rewindsWitnessed === 1 ? "" : "s"} remembered)` : ""}`,
         }),
-      ),
-    ]);
+      );
+    }
 
-    return el("div", { className: "mist-body" }, [summary, endingsRow, ...entries]);
+    return [
+      flags,
+      el("h3", { className: "mist-subheading", text: "Pages written" }),
+      entries,
+      ...(npcNotes.length > 0
+        ? [el("h3", { className: "mist-subheading", text: "What Saltmere remembers" }), ...npcNotes]
+        : []),
+    ];
   }
 
-  private renderChaptersBody(): HTMLElement {
-    const state = this.engine.state;
-    const visitedSet = new Set(state.journalEntries.map((e) => e.sceneId));
-    const sections = ACT_IDS.map((actId) => {
+  private flagWhisper(label: string, val: string): HTMLElement {
+    return el("div", { className: "flag-whisper" }, [
+      el("span", { className: "flag-label", text: label }),
+      el("span", { className: "flag-val", text: val }),
+    ]);
+  }
+
+  private renderChaptersBody(): HTMLElement[] {
+    const s = this.engine.state;
+    return ACT_IDS.map((actId) => {
       const act = ACTS[actId];
       const copy = ACT_COPY[actId];
-      const rows = act.scenes.map((sceneId) => {
+      const buttons = act.scenes.map((sceneId: MechanicId) => {
         const meta = MECHANICS[sceneId];
-        const visited = visitedSet.has(sceneId);
-        const current = state.currentSceneId === sceneId && this.engine.page === "play";
-        const btn = el(
-          "button",
-          {
-            className: `chapter-row${current ? " current" : ""}${visited ? " visited" : ""}`,
-            type: "button",
-          },
-          [
-            el("span", { className: "chapter-num", text: `${meta.number}.` }),
-            el("span", { className: "chapter-title", text: meta.title }),
-            el("span", { className: "chapter-loc", text: meta.location }),
-          ],
-        );
+        const done = s.sceneOutcomes[sceneId];
+        const current = s.currentSceneId === sceneId && this.engine.page === "play";
+        const btn = el("button", {
+          className: `chapter-whisper ${current ? "is-current" : done ? "is-visited" : ""}`,
+          text: `${meta.number}. ${meta.title}`,
+          type: "button",
+        });
         btn.addEventListener("click", () => {
           this.onUserGesture();
           this.engine.jumpToScene(sceneId);
         });
         return btn;
       });
-      return el("section", { className: "chapter-act" }, [
-        el("div", { className: "eyebrow", text: `${act.roman.toUpperCase()} · ${act.title.toUpperCase()}` }),
-        el("p", { className: "chapter-epigraph", text: copy.introLine }),
-        el("div", { className: "chapter-grid" }, rows),
+      return el("div", { className: "chapter-group" }, [
+        el("h3", { className: "mist-subheading", text: `${act.roman} — ${act.title} · ${copy.theme}` }),
+        el("div", { className: "chapter-list" }, buttons),
       ]);
     });
-
-    return el("div", { className: "mist-body" }, sections);
   }
 
-  private renderSettingsBody(): HTMLElement {
-    const s = this.engine.settings;
+  private renderSettingsBody(): HTMLElement[] {
+    const st = this.engine.settings;
+    const rows: HTMLElement[] = [];
 
-    const densityBtns = TextDensitySchema.options.map((d) => {
+    // Text Density (Default: Minimal)
+    const densityBtns = (["minimal", "balanced", "full"] as readonly TextDensity[]).map((d) => {
       const b = el("button", {
-        className: `ink-opt${s.textDensity === d ? " active" : ""}`,
-        text: DENSITY_LABELS[d],
+        className: `mist-choice ${st.textDensity === d ? "is-active" : ""}`,
+        text: d[0]!.toUpperCase() + d.slice(1),
         type: "button",
       });
-      b.setAttribute("data-density-opt", d);
-      b.addEventListener("click", () => {
-        this.onUserGesture();
-        this.engine.updateSettings({ textDensity: d });
-      });
+      b.addEventListener("click", () => this.engine.updateSettings({ textDensity: d }));
       return b;
     });
+    rows.push(
+      el("div", { className: "setting-whisper" }, [
+        el("span", { text: "Text Density" }),
+        el("div", { className: "setting-choices" }, densityBtns),
+      ]),
+    );
 
-    const qualities: GraphicsQuality[] = ["ultra", "high", "standard"];
-    const qualityBtns = qualities.map((q) => {
+    // Sound: Mute + Master Volume + Ambient Intensity
+    const vol = el("input", { type: "range", ariaLabel: "Master volume", className: "hairline-slider" });
+    vol.min = "0";
+    vol.max = "1";
+    vol.step = "0.05";
+    vol.value = String(st.masterVolume);
+    const volPct = el("span", { className: "setting-val", text: `${Math.round(st.masterVolume * 100)}%` });
+    vol.addEventListener("input", () => {
+      this.onUserGesture();
+      const val = Number(vol.value);
+      volPct.textContent = `${Math.round(val * 100)}%`;
+      this.engine.updateSettings({ masterVolume: val, muted: false });
+    });
+    const muteToggle = el("button", {
+      className: `mist-choice ${st.muted ? "is-warn" : "is-active"}`,
+      text: st.muted ? "Muted" : "On",
+      type: "button",
+    });
+    muteToggle.addEventListener("click", () => {
+      this.onUserGesture();
+      this.engine.updateSettings({ muted: !st.muted });
+    });
+    rows.push(
+      el("div", { className: "setting-whisper" }, [
+        el("span", { text: "Sound" }),
+        el("div", { className: "setting-choices" }, [vol, volPct, muteToggle]),
+      ]),
+    );
+
+    const amb = el("input", { type: "range", ariaLabel: "Ambient intensity", className: "hairline-slider" });
+    amb.min = "0";
+    amb.max = "1";
+    amb.step = "0.05";
+    amb.value = String(st.ambientIntensity);
+    const ambPct = el("span", { className: "setting-val", text: `${Math.round(st.ambientIntensity * 100)}%` });
+    amb.addEventListener("input", () => {
+      this.onUserGesture();
+      const val = Number(amb.value);
+      ambPct.textContent = `${Math.round(val * 100)}%`;
+      this.engine.updateSettings({ ambientIntensity: val });
+    });
+    rows.push(
+      el("div", { className: "setting-whisper" }, [
+        el("span", { text: "Music & Rain" }),
+        el("div", { className: "setting-choices" }, [amb, ambPct]),
+      ]),
+    );
+
+    // Visual quality
+    const qualityBtns = (["ultra", "high", "standard"] as readonly GraphicsQuality[]).map((q) => {
       const b = el("button", {
-        className: `ink-opt${s.graphicsQuality === q ? " active" : ""}`,
-        text: q === "ultra" ? "Ultra" : q === "high" ? "High" : "Standard",
+        className: `mist-choice ${st.graphicsQuality === q ? "is-active" : ""}`,
+        text: q[0]!.toUpperCase() + q.slice(1),
         type: "button",
       });
       b.addEventListener("click", () => this.engine.updateSettings({ graphicsQuality: q }));
       return b;
     });
+    rows.push(
+      el("div", { className: "setting-whisper" }, [
+        el("span", { text: "Sketch Detail" }),
+        el("div", { className: "setting-choices" }, qualityBtns),
+      ]),
+    );
 
-    const makeToggle = (label: string, checked: boolean, onChange: (val: boolean) => void): HTMLElement => {
-      const input = el("input", { type: "checkbox" });
-      input.checked = checked;
-      input.addEventListener("change", () => onChange(input.checked));
-      return el("label", { className: "toggle-row" }, [input, el("span", { text: label })]);
+    const toggleRow = (label: string, on: boolean, onClick: () => void) => {
+      const b = el("button", {
+        className: `mist-choice ${on ? "is-active" : ""}`,
+        text: on ? "On" : "Off",
+        type: "button",
+      });
+      b.addEventListener("click", onClick);
+      return el("div", { className: "setting-whisper" }, [el("span", { text: label }), b]);
     };
 
-    const volSlider = el("input", { type: "range" });
-    volSlider.min = "0";
-    volSlider.max = "100";
-    volSlider.value = String(Math.round(s.masterVolume * 100));
-    volSlider.addEventListener("input", () => {
-      this.onUserGesture();
-      this.engine.updateSettings({ masterVolume: Number(volSlider.value) / 100 });
-    });
+    rows.push(
+      toggleRow("Dyslexia-Friendly Type", st.dyslexiaFont, () =>
+        this.engine.updateSettings({ dyslexiaFont: !st.dyslexiaFont }),
+      ),
+      toggleRow("High-Contrast Ink", st.highContrastInk, () =>
+        this.engine.updateSettings({ highContrastInk: !st.highContrastInk }),
+      ),
+      toggleRow("Reduced Motion", st.reducedMotion, () =>
+        this.engine.updateSettings({ reducedMotion: !st.reducedMotion }),
+      ),
+    );
 
-    const ambSlider = el("input", { type: "range", ariaLabel: "Ambient intensity" });
-    ambSlider.min = "0";
-    ambSlider.max = "100";
-    ambSlider.value = String(Math.round(s.ambientIntensity * 100));
-    ambSlider.addEventListener("input", () => {
-      this.onUserGesture();
-      this.engine.updateSettings({ ambientIntensity: Number(ambSlider.value) / 100 });
+    const resetBtn = el("button", {
+      className: "mist-choice is-warn",
+      text: "Clear saved walk",
+      type: "button",
     });
-
-    const resetBtn = el("button", { className: "ink-whisper-link", text: "Reset saved journey", type: "button" });
     resetBtn.addEventListener("click", () => this.engine.wipeSave());
+    rows.push(
+      el("div", { className: "setting-whisper" }, [el("span", { text: "Saved Progress" }), resetBtn]),
+    );
+    rows.push(this.renderCareNote(false));
 
-    return el("div", { className: "mist-body settings-body" }, [
-      el("div", { className: "setting-group" }, [
-        el("div", { className: "eyebrow", text: "TEXT DENSITY (PRESS T ANYTIME)" }),
-        el("div", { className: "mist-row" }, densityBtns),
-        el("p", {
-          className: "setting-note",
-          text: "Minimal keeps the living charcoal sketchbook wide open with brief borderless captions; Balanced adds an excerpt; Full shows the complete literary script.",
-        }),
-      ]),
-      el("div", { className: "setting-group" }, [
-        el("div", { className: "eyebrow", text: "GRAPHICS QUALITY" }),
-        el("div", { className: "mist-row" }, qualityBtns),
-      ]),
-      el("div", { className: "setting-group" }, [
-        el("div", { className: "eyebrow", text: "ADAPTIVE PROCEDURAL MUSIC & SOUND" }),
-        makeToggle("Mute all audio", s.muted, (v) => this.engine.updateSettings({ muted: v })),
-        el("label", { className: "slider-row" }, [
-          el("span", { text: `Master volume (${Math.round(s.masterVolume * 100)}%)` }),
-          volSlider,
-        ]),
-        el("label", { className: "slider-row" }, [
-          el("span", { text: `Music & harbour ambience (${Math.round(s.ambientIntensity * 100)}%)` }),
-          ambSlider,
-        ]),
-      ]),
-      el("div", { className: "setting-group" }, [
-        el("div", { className: "eyebrow", text: "ACCESSIBILITY" }),
-        makeToggle("Open readable font (dyslexia-friendly)", s.dyslexiaFont, (v) =>
-          this.engine.updateSettings({ dyslexiaFont: v }),
-        ),
-        makeToggle("High-contrast ink & paper", s.highContrastInk, (v) =>
-          this.engine.updateSettings({ highContrastInk: v }),
-        ),
-        makeToggle("Reduced motion (attenuates shader & audio sway)", s.reducedMotion, (v) =>
-          this.engine.updateSettings({ reducedMotion: v }),
-        ),
-      ]),
-      el("div", { className: "setting-group" }, [
-        el("div", { className: "eyebrow", text: "CONTROLS" }),
-        el("p", {
-          className: "setting-note",
-          text: "Touch or click the charcoal drawings freely — hovering gently warms the harmonic chord, and pressing Space/Enter or tapping any underlined phrase flows cleanly onward.",
-        }),
-        resetBtn,
-      ]),
-      this.renderCareNote(false),
-    ]);
+    return rows;
   }
 }

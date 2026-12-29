@@ -25,13 +25,28 @@ export function createMisheardStreet(_rng: SeededRng, _state: NarrativeState): S
     emitFoley(isReal[i] ? "brass" : "brush");
   };
 
+  // Shared horizontal layout for the 3 Salt Terrace rowhouses & hanging street signs
+  const houseXs = [0.18, 0.42, 0.66] as const;
+  const houseW = 0.17;
+  const signY = 0.36;
+
   return {
     id: "misheard_street",
     step(dt: number, input: SceneInput, emitFoley: (cue: FoleyCue) => void) {
       rippleAge = Math.min(1, rippleAge + dt * 1.4);
       if (input.clicked) {
-        const idx = Math.floor((input.clickY - 0.16) / 0.16);
-        if (idx >= 0 && idx < 3) flip(idx, emitFoley);
+        // Match the exact horizontal sign + rowhouse columns drawn by scenes.ts
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        for (let i = 0; i < 3; i++) {
+          const cx = houseXs[i]! + houseW * 0.5;
+          const d = Math.abs(input.clickX - cx);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = i;
+          }
+        }
+        flip(bestIdx, emitFoley);
       }
       if (input.digitPressed >= 1 && input.digitPressed <= 3) flip(input.digitPressed - 1, emitFoley);
       if (input.primaryPressed) flip(selected, emitFoley);
@@ -60,14 +75,15 @@ export function createMisheardStreet(_rng: SeededRng, _state: NarrativeState): S
     snapshot(): SceneSnapshot {
       const realCount = isReal.filter(Boolean).length;
       const primitives: DrawPrimitive[] = [];
+      // Emit each verse's house & hanging sign at the shared horizontal columns so renderer and hit test never drift
       for (let i = 0; i < 3; i++) {
-        const y = 0.16 + i * 0.15;
+        const hx = houseXs[i]!;
         primitives.push({
           kind: "rect",
-          x: 0.12,
-          y,
-          w: 0.76,
-          h: 0.12,
+          x: hx,
+          y: signY - 0.05,
+          w: houseW,
+          h: 0.1,
           fill: isReal[i] ? "paper" : "wash",
           alpha: 0.85,
           stroke: true,
@@ -78,13 +94,13 @@ export function createMisheardStreet(_rng: SeededRng, _state: NarrativeState): S
       }
       // Terrace silhouettes morph below based on each verse.
       for (let i = 0; i < 3; i++) {
-        const x = 0.18 + i * 0.25;
+        const x = houseXs[i]!;
         primitives.push({
           kind: "rect",
           x,
-          y: 0.65,
-          w: 0.18,
-          h: 0.22,
+          y: 0.44,
+          w: houseW,
+          h: 0.36,
           fill: isReal[i] ? "ink" : "wash2",
           alpha: isReal[i] ? 0.28 : 0.48,
           stroke: true,
@@ -92,12 +108,18 @@ export function createMisheardStreet(_rng: SeededRng, _state: NarrativeState): S
         });
       }
       if (rippleAge < 1) {
-        primitives.push({ kind: "ripple", x: 0.5, y: 0.22 + selected * 0.15, r: 0.06 + rippleAge * 0.25, alpha: 1 - rippleAge, tone: "accent" });
+        const rx = houseXs[selected]! + houseW * 0.5;
+        primitives.push({ kind: "ripple", x: rx, y: signY, r: 0.06 + rippleAge * 0.2, alpha: 1 - rippleAge, tone: "accent" });
       }
+      const nextVerse = isReal.findIndex((v) => !v);
+      const hintIdx = nextVerse >= 0 ? nextVerse : selected;
       return {
         id: "misheard_street",
         progress: Math.min(1, flips / 3),
         readyToResolve: flips >= 1,
+        chapterComplete: realCount === 3,
+        goalCurrent: realCount,
+        goalTarget: 3,
         suggestedChoiceId: realCount >= 2 ? "sing_real_street" : "keep_misheard_charm",
         liveEmotion: realCount >= 2 ? "unspoken_storm" : "dissociated",
         statusLine: `${realCount}/3 verses set to the real coastal ballad. Both streets tug at the mortar.`,
@@ -110,7 +132,9 @@ export function createMisheardStreet(_rng: SeededRng, _state: NarrativeState): S
         ],
         liveDialogue: SCENE_NARRATIVE.misheard_street.dialogue,
         primitives,
-        bloomFocus: [0.5, 0.72],
+        bloomFocus: [houseXs[hintIdx]! + houseW * 0.5, 0.56],
+        targetHint: [houseXs[hintIdx]! + houseW * 0.5, signY],
+        interactionKind: "tap",
       };
     },
   };
@@ -135,12 +159,28 @@ export function createWrongLyricWeather(_rng: SeededRng, _state: NarrativeState)
     emitFoley(chorus[idx] === 2 ? "rain" : "water");
   };
 
+  // Shared horizontal layout for the 3 tappable chorus clouds so renderer & hit test never drift
+  const cloudCenters: readonly (readonly [number, number])[] = [
+    [0.28, 0.22],
+    [0.5, 0.3],
+    [0.72, 0.22],
+  ];
+
   return {
     id: "wrong_lyric_weather",
     step(dt: number, input: SceneInput, emitFoley: (cue: FoleyCue) => void) {
       if (input.clicked) {
-        const idx = Math.floor((input.clickY - 0.16) / 0.15);
-        if (idx >= 0 && idx < 3) cycle(idx, emitFoley);
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        for (let i = 0; i < 3; i++) {
+          const [cx, cy] = cloudCenters[i]!;
+          const d = Math.hypot(input.clickX - cx, input.clickY - cy);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = i;
+          }
+        }
+        cycle(bestIdx, emitFoley);
       }
       if (input.primaryPressed) cycle(changes % 3, emitFoley);
       const stormScore = chorus.reduce((sum, v) => sum + v, 0) / 6;
@@ -179,12 +219,13 @@ export function createWrongLyricWeather(_rng: SeededRng, _state: NarrativeState)
       const primitives: DrawPrimitive[] = [];
       for (let i = 0; i < 3; i++) {
         const mode = chorus[i]!;
+        const [cx, cy] = cloudCenters[i]!;
         primitives.push({
           kind: "rect",
-          x: 0.14,
-          y: 0.16 + i * 0.14,
-          w: 0.72,
-          h: 0.11,
+          x: cx - 0.09,
+          y: cy - 0.07,
+          w: 0.18,
+          h: 0.14,
           fill: mode === 0 ? "accent" : mode === 2 ? "danger" : "wash",
           alpha: 0.55,
           stroke: true,
@@ -212,10 +253,14 @@ export function createWrongLyricWeather(_rng: SeededRng, _state: NarrativeState)
         stroke: true,
         label: "KEY",
       });
+      const clearedClouds = chorus.filter((m) => m === 0).length;
       return {
         id: "wrong_lyric_weather",
         progress: Math.min(1, changes / 2),
         readyToResolve: changes >= 1,
+        chapterComplete: clear || keyFloated,
+        goalCurrent: keyFloated ? 3 : clearedClouds,
+        goalTarget: 3,
         suggestedChoiceId: keyFloated ? "flood_for_cellar" : "clear_the_squall",
         liveEmotion: clear ? "grounded" : "unspoken_storm",
         statusLine: keyFloated
@@ -235,6 +280,8 @@ export function createWrongLyricWeather(_rng: SeededRng, _state: NarrativeState)
         liveDialogue: SCENE_NARRATIVE.wrong_lyric_weather.dialogue,
         primitives,
         bloomFocus: [0.72, waterY],
+        targetHint: cloudCenters[Math.max(0, chorus.findIndex((m) => m !== 0))]!,
+        interactionKind: "tap",
         rainOverride: floodLevel,
       };
     },
@@ -271,12 +318,25 @@ export function createPeeledNumber(_rng: SeededRng, _state: NarrativeState): Sce
     }
   };
 
+  // Shared horizontal door positions matching scenes.ts (x = 0.14 + i*0.25, w = 0.21)
+  const doorX = (i: number) => 0.14 + i * 0.25;
+  const doorW = 0.21;
+
   return {
     id: "peeled_number",
     step(_dt: number, input: SceneInput, emitFoley: (cue: FoleyCue) => void) {
       if (input.clicked) {
-        const idx = Math.floor((input.clickX - 0.1) / 0.27);
-        if (idx >= 0 && idx < 3) clickDoor(idx, emitFoley);
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        for (let i = 0; i < 3; i++) {
+          const cx = doorX(i) + doorW * 0.5;
+          const d = Math.abs(input.clickX - cx);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = i;
+          }
+        }
+        clickDoor(bestIdx, emitFoley);
       }
       if (input.digitPressed >= 1 && input.digitPressed <= 3) clickDoor(input.digitPressed - 1, emitFoley);
       if (input.primaryPressed) clickDoor(heldIndex === null ? 0 : (heldIndex + 1) % 3, emitFoley);
@@ -315,14 +375,14 @@ export function createPeeledNumber(_rng: SeededRng, _state: NarrativeState): Sce
       const solisHome = plates[0] === "14";
       const primitives: DrawPrimitive[] = [];
       for (let i = 0; i < 3; i++) {
-        const x = 0.1 + i * 0.27;
+        const x = doorX(i);
         const plate = plates[i]!;
         primitives.push({
           kind: "rect",
           x,
-          y: 0.22,
-          w: 0.24,
-          h: 0.62,
+          y: 0.26,
+          w: doorW,
+          h: 0.56,
           fill: i === 0 && !solisHome ? "wash2" : "paper",
           alpha: 0.88,
           stroke: true,
@@ -332,7 +392,7 @@ export function createPeeledNumber(_rng: SeededRng, _state: NarrativeState): Sce
         });
         primitives.push({
           kind: "text",
-          x: x + 0.12,
+          x: x + doorW * 0.5,
           y: 0.72,
           text: interiors[plate]!,
           size: "sm",
@@ -344,6 +404,9 @@ export function createPeeledNumber(_rng: SeededRng, _state: NarrativeState): Sce
         id: "peeled_number",
         progress: swaps > 0 ? 1 : 0.35,
         readyToResolve: swaps >= 1,
+        chapterComplete: swaps >= 1,
+        goalCurrent: solisHome ? 1 : 0,
+        goalTarget: 1,
         suggestedChoiceId: solisHome ? "restore_fourteen" : "swap_homes",
         liveEmotion: solisHome ? "grounded" : "dissociated",
         statusLine:
@@ -359,7 +422,9 @@ export function createPeeledNumber(_rng: SeededRng, _state: NarrativeState): Sce
         ],
         liveDialogue: SCENE_NARRATIVE.peeled_number.dialogue,
         primitives,
-        bloomFocus: [0.22 + (heldIndex ?? 0) * 0.27, 0.5],
+        bloomFocus: [doorX(heldIndex ?? 0) + doorW * 0.5, 0.5],
+        targetHint: [doorX(heldIndex === null ? 0 : (heldIndex + 1) % 3) + doorW * 0.5, 0.52],
+        interactionKind: "tap",
       };
     },
   };
@@ -383,8 +448,17 @@ export function createOneDigit(_rng: SeededRng, _state: NarrativeState): SceneSi
     id: "one_digit",
     step(_dt: number, input: SceneInput, emitFoley: (cue: FoleyCue) => void) {
       if (input.clicked) {
-        const idx = Math.floor((input.clickX - 0.18) / 0.16);
-        if (idx >= 0 && idx < 4) bump(idx, input.clickY < 0.36 ? 1 : -1, emitFoley);
+        // Match exact drawn brass tumbler centers (x = 0.25 + i*0.16, center y = 0.28)
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        for (let i = 0; i < 4; i++) {
+          const d = Math.abs(input.clickX - (0.25 + i * 0.16));
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = i;
+          }
+        }
+        bump(bestIdx, input.clickY < 0.28 ? 1 : -1, emitFoley);
       }
       if (input.primaryPressed) bump(selected, 1, emitFoley);
       if (input.secondaryPressed) selected = (selected + 1) % 4;
@@ -427,10 +501,10 @@ export function createOneDigit(_rng: SeededRng, _state: NarrativeState): SceneSi
       for (let i = 0; i < 4; i++) {
         primitives.push({
           kind: "rect",
-          x: 0.18 + i * 0.16,
+          x: 0.25 + i * 0.16 - 0.065,
           y: 0.18,
           w: 0.13,
-          h: 0.24,
+          h: 0.2,
           fill: i === selected ? "accent" : "paper",
           alpha: i === selected ? 0.45 : 0.9,
           stroke: true,
@@ -457,6 +531,9 @@ export function createOneDigit(_rng: SeededRng, _state: NarrativeState): SceneSi
         id: "one_digit",
         progress: edited ? 1 : 0.25,
         readyToResolve: edited,
+        chapterComplete: edited,
+        goalCurrent: edited ? 1 : 0,
+        goalTarget: 1,
         suggestedChoiceId: seaRisk ? "edge_of_sea" : "steady_postcode",
         liveEmotion: seaRisk ? "unspoken_storm" : "grounded",
         statusLine: seaRisk
@@ -471,6 +548,8 @@ export function createOneDigit(_rng: SeededRng, _state: NarrativeState): SceneSi
         liveDialogue: SCENE_NARRATIVE.one_digit.dialogue,
         primitives,
         bloomFocus: [houseX, 0.58],
+        targetHint: [0.25 + selected * 0.16, 0.28],
+        interactionKind: "dial",
       };
     },
   };
@@ -487,7 +566,7 @@ export function createMissingStair(_rng: SeededRng, _state: NarrativeState): Sce
   const tryCreak = (emitFoley: (cue: FoleyCue) => void) => {
     creakPulse = 1;
     emitFoley("creak");
-    if (Math.abs(walkerT - 0.52) < 0.16) {
+    if (Math.abs(walkerT - 0.52) < 0.26) {
       caughtWho = walkerKind;
       emitFoley("bloom");
     }
@@ -580,6 +659,9 @@ export function createMissingStair(_rng: SeededRng, _state: NarrativeState): Sce
         id: "missing_stair",
         progress: caughtWho ? 1 : 0.3,
         readyToResolve: caughtWho !== null,
+        chapterComplete: caughtWho !== null,
+        goalCurrent: caughtWho ? 1 : 0,
+        goalTarget: 1,
         suggestedChoiceId: caughtWho === "nora" ? "let_nora_notice" : "only_strangers_fall",
         liveEmotion: caughtWho === "nora" ? "grounded" : "unspoken_storm",
         statusLine:
@@ -597,6 +679,8 @@ export function createMissingStair(_rng: SeededRng, _state: NarrativeState): Sce
         liveDialogue: SCENE_NARRATIVE.missing_stair.dialogue,
         primitives,
         bloomFocus: [0.49, 0.54],
+        targetHint: [0.49, 0.5],
+        interactionKind: "tap",
       };
     },
   };

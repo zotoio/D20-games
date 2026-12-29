@@ -6,7 +6,7 @@ An **organic, high-quality weird** first-person 3D coastal pasture action game b
 
 ## Intro Film (`public/media/intro.mp4`)
 
-> **Placeholder for `zoto`-rendered Intro MP4:** Drop the stop-motion intro film at `public/media/intro.mp4` and add `"introVideo": "../media/intro.mp4"` to `public/assets/manifest.json` — the Title Screen automatically unlocks a **"Watch Intro Film"** modal button with zero code changes. Strictly **NO Stable Audio 3 sounds** (`@demos/audio` + Tone.js owns all music & foley).
+> The cranked 20-second 1080p60 live-gameplay intro film lives at `public/media/intro.mp4`; `"introVideo": "../media/intro.mp4"` in `public/assets/manifest.json` unlocks the Title Screen **"Watch Intro Film"** modal button. The showcase landing hero uses the same film from `media/highland-fury-intro.mp4` (declared in `d20-game.json` `videos`). Strictly **NO Stable Audio 3 sounds** and no spoken voice.
 
 ## Prompts & Creative Direction
 
@@ -136,7 +136,8 @@ pnpm --filter highland-fury build && pnpm --filter highland-fury start # product
 
 <video src="public/media/intro.mp4" poster="public/media/intro-poster.png" controls muted playsinline width="960"></video>
 
-- **Video:** [public/media/intro.mp4](public/media/intro.mp4) (`1920×1080`, locked `60 fps`, H.264 + AAC `48 kHz` stereo, 20.0s, captured live from `http://127.0.0.1:5211/play/` on `zoto`'s RTX 4090 with burned-in story subtitles, expressive Highland cow moos, tactile foley, and D Mixolydian coastal-folk music — zero spoken voiceover, zero Stable Audio 3).
+- **Video:** [public/media/intro.mp4](public/media/intro.mp4) (`1920×1080`, locked `60 fps`, H.264 High + AAC `48 kHz` stereo, 20.0 s, `faststart`, ~23.0 MB). Captured live from the latest `main` build (100% consistent HQ wool-felt GLB cows, dark-peat Barnacle, tartan/brass Judge-o-Matic) on `zoto`'s RTX 4090 in headless Chromium. Five shots: Croft Dawn wool-felt close-up and brushing → Coastal Pasture weird mutations, the dark-peat wool-felt Barnacle and the Synchronized Herd Moo Shockwave → Tidal Beach surf with Cloud-Fluff levitating cows → Stage 4 boss Lord Archibald's Judge-o-Matic Carriage → closing title card **HIGHLAND FURY** (*Fluffy. Weird. Unstoppable.*). Soundtrack: expressive formant-synthesized cow moos, an upbeat procedural Scottish coastal-folk melody and rhythm, and crisp foley, normalized to about −16 LUFS — zero spoken voice, zero Stable Audio 3.
+- **Showcase copy:** [media/highland-fury-intro.mp4](media/highland-fury-intro.mp4) with poster [media/highland-fury-poster.png](media/highland-fury-poster.png), wired as the `videos` hero entry in `d20-game.json`.
 - **Poster:** [public/media/intro-poster.png](public/media/intro-poster.png)
 
 ## Local RTX 4090 Asset Pipeline & Model Versions

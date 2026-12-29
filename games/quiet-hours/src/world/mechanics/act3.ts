@@ -27,15 +27,26 @@ export function createSwitchboardCity(_rng: SeededRng, _state: NarrativeState): 
     step(_dt: number, input: SceneInput, emitFoley: (cue: FoleyCue) => void) {
       if (input.clicked) {
         if (input.clickX < 0.54) {
-          const col = Math.floor((input.clickX - 0.1) / 0.1);
-          if (col >= 0 && col < 4) {
-            if (input.clickY < 0.45) {
-              selectedTop = col;
-              emitFoley("brass");
-            } else if (selectedTop !== null) {
-              plug(selectedTop, col, emitFoley);
+          // Exact nearest brass jack center (0.14 + i*0.10), top/bottom split at midpoint 0.49
+          let bestCol = 0;
+          let bestDist = Infinity;
+          for (let i = 0; i < 4; i++) {
+            const d = Math.abs(input.clickX - (0.14 + i * 0.1));
+            if (d < bestDist) {
+              bestDist = d;
+              bestCol = i;
             }
           }
+          if (input.clickY < 0.49) {
+            selectedTop = bestCol;
+            emitFoley("brass");
+          } else {
+            plug(selectedTop ?? bestCol, bestCol, emitFoley);
+          }
+        } else {
+          // Clicking the window pane gently straightens the next mismatched cord
+          const nextMismatch = pairs.findIndex((p, i) => p !== i);
+          if (nextMismatch >= 0) plug(nextMismatch, nextMismatch, emitFoley);
         }
       }
       if (input.primaryPressed) {
@@ -101,10 +112,14 @@ export function createSwitchboardCity(_rng: SeededRng, _state: NarrativeState): 
       const streetLabel2 = pairs[0] === 0 ? "NO. 14 HOME" : "STRANGER'S QUAY";
       primitives.push({ kind: "rect", x: 0.6, y: 0.32, w: 0.28, h: 0.18, fill: pairs[1] === 1 ? "accent" : "wash2", alpha: 0.55, stroke: true, label: streetLabel1 });
       primitives.push({ kind: "rect", x: 0.6, y: 0.56, w: 0.28, h: 0.18, fill: pairs[0] === 0 ? "accent" : "danger", alpha: 0.55, stroke: true, label: streetLabel2 });
+      const nextMis = pairs.findIndex((p, i) => p !== i);
       return {
         id: "switchboard_city",
-        progress: Math.min(1, patches / 2),
+        progress: aligned / 4,
         readyToResolve: patches >= 1,
+        chapterComplete: aligned === 4,
+        goalCurrent: aligned,
+        goalTarget: 4,
         suggestedChoiceId: aligned >= 3 ? "honest_patch" : "detour_patch",
         liveEmotion: aligned === 4 ? "grounded" : "dissociated",
         statusLine:
@@ -119,6 +134,8 @@ export function createSwitchboardCity(_rng: SeededRng, _state: NarrativeState): 
         liveDialogue: SCENE_NARRATIVE.switchboard_city.dialogue,
         primitives,
         bloomFocus: [0.74, 0.48],
+        targetHint: [0.14 + (selectedTop ?? Math.max(0, nextMis)) * 0.1, selectedTop === null ? 0.3 : 0.68],
+        interactionKind: "tap",
         audioHints: {
           crossPatchedCount: 4 - aligned,
         },
@@ -146,15 +163,15 @@ export function createYouAreTheSmell(_rng: SeededRng, _state: NarrativeState): S
       dogX = 0.62 + Math.cos(clock * 1.1) * 0.14;
 
       if (input.pointerDown) {
-        sx += clamp(input.pointerX - sx, -0.02, 0.02);
-        sy += clamp(input.pointerY - sy, -0.02, 0.02);
+        sx += clamp(input.pointerX - sx, -0.028, 0.028);
+        sy += clamp(input.pointerY - sy, -0.028, 0.028);
       } else {
         sx = clamp(sx + input.moveX * dt * 0.34, 0.08, 0.9);
         sy = clamp(sy + input.moveY * dt * 0.34, 0.18, 0.82);
       }
 
-      const clingingCoat = Math.hypot(sx - coatX, sy - 0.58) < 0.11;
-      const clingingDog = Math.hypot(sx - dogX, sy - 0.64) < 0.11;
+      const clingingCoat = Math.hypot(sx - coatX, sy - 0.58) < 0.15;
+      const clingingDog = Math.hypot(sx - dogX, sy - 0.64) < 0.15;
       const inRain = Math.abs(sx - 0.5) < 0.07 && sy < 0.56 && !clingingCoat && !clingingDog;
 
       if (clingingCoat || clingingDog) {
@@ -218,6 +235,10 @@ export function createYouAreTheSmell(_rng: SeededRng, _state: NarrativeState): S
         id: "you_are_the_smell",
         progress: reachedKitchen || faded ? 1 : clamp((sx - 0.14) / 0.66, 0, 0.9),
         readyToResolve: reachedKitchen || faded,
+        chapterComplete: reachedKitchen || faded,
+        goalCurrent: reachedKitchen ? 1 : 0,
+        goalTarget: 1,
+        playerPos: [sx, sy],
         suggestedChoiceId: reachedKitchen ? "enter_kitchen_seen" : "fade_in_rain",
         liveEmotion: reachedKitchen ? "grounded" : "dissociated",
         statusLine: reachedKitchen
@@ -233,6 +254,8 @@ export function createYouAreTheSmell(_rng: SeededRng, _state: NarrativeState): S
         liveDialogue: SCENE_NARRATIVE.you_are_the_smell.dialogue,
         primitives,
         bloomFocus: [sx, sy],
+        targetHint: reachedKitchen ? [0.85, 0.55] : [dogX, 0.64],
+        interactionKind: "drag",
         rainOverride: 0.38,
       };
     },
@@ -288,14 +311,12 @@ export function createInkGround(_rng: SeededRng, _state: NarrativeState): SceneS
         eraseMode = !eraseMode;
         emitFoley("brush");
       }
-      if (input.pointerDown) {
-        const gx = Math.floor((input.pointerX - 0.1) / 0.08);
-        const gy = Math.floor((input.pointerY - 0.2) / 0.1);
-        if (gx >= 0 && gx < cols && gy >= 0 && gy < rows) {
-          px = gx + 0.5;
-          py = gy + 0.5;
-          paintCell(gx, gy, emitFoley);
-        }
+      if (input.pointerDown || input.clicked) {
+        const gx = clamp(Math.floor(((input.clicked ? input.clickX : input.pointerX) - 0.1) / 0.08), 0, cols - 1);
+        const gy = clamp(Math.floor(((input.clicked ? input.clickY : input.pointerY) - 0.2) / 0.1), 0, rows - 1);
+        px = gx + 0.5;
+        py = gy + 0.5;
+        paintCell(gx, gy, emitFoley);
       } else if (input.moveX !== 0 || input.moveY !== 0) {
         const nx = clamp(px + input.moveX * dt * 4.2, 0.4, cols - 0.4);
         const ny = clamp(py + input.moveY * dt * 4.2, 0.4, rows - 0.4);
@@ -365,6 +386,10 @@ export function createInkGround(_rng: SeededRng, _state: NarrativeState): SceneS
         id: "ink_ground",
         progress: reachedStudy || erasedDoor ? 1 : Math.min(0.85, drawnCount / 10),
         readyToResolve: reachedStudy || erasedDoor || drawnCount >= 6,
+        chapterComplete: reachedStudy || erasedDoor,
+        goalCurrent: reachedStudy ? 1 : 0,
+        goalTarget: 1,
+        playerPos: [0.1 + px * 0.08, 0.2 + py * 0.1],
         suggestedChoiceId: reachedStudy ? "draw_to_study" : "erase_around_it",
         liveEmotion: reachedStudy ? "grounded" : "dissociated",
         statusLine: reachedStudy
@@ -372,13 +397,15 @@ export function createInkGround(_rng: SeededRng, _state: NarrativeState): SceneS
           : `Tool: ${eraseMode ? "ERASE (opens brick walls)" : "CHARCOAL (draws solid floor)"} · ${drawnCount} cells sketched.`,
         meters: [{ label: "Charcoal Ground", value: Math.min(1, drawnCount / 12), display: `${drawnCount} tiles`, tone: "accent" }],
         buttons: [
-          { id: "toggle_erase", label: eraseMode ? "Mode: Erase Wall (Space)" : "Mode: Draw Floor (Space)", active: eraseMode },
+          { id: "toggle_erase", label: eraseMode ? "Mode: Erase Wall" : "Mode: Draw Floor", active: eraseMode },
           { id: "sketch_bridge", label: "Sketch Bridge to Study", emphasis: "primary", active: reachedStudy },
           { id: "erase_study_door", label: "Erase Study Doorway", active: erasedDoor },
         ],
         liveDialogue: SCENE_NARRATIVE.ink_ground.dialogue,
         primitives,
         bloomFocus: [0.1 + px * 0.08, 0.2 + py * 0.1],
+        targetHint: reachedStudy ? [0.78, 0.45] : [Math.min(0.86, 0.1 + (px + 1.5) * 0.08), 0.2 + py * 0.1],
+        interactionKind: "trace",
       };
     },
   };
@@ -467,8 +494,11 @@ export function createSymmetryThief(_rng: SeededRng, _state: NarrativeState): Sc
       }
       return {
         id: "symmetry_thief",
-        progress: moves > 0 ? 1 : 0.25,
+        progress: Math.min(1, stolenCount / 2),
         readyToResolve: moves >= 1,
+        chapterComplete: items[1]!.stolen,
+        goalCurrent: Math.min(2, stolenCount),
+        goalTarget: 2,
         suggestedChoiceId: items[1]!.stolen ? "accept_flawed_reflection" : "protect_the_mirror",
         liveEmotion: items[1]!.stolen ? "grounded" : "unspoken_storm",
         statusLine: items[1]!.stolen
@@ -482,6 +512,11 @@ export function createSymmetryThief(_rng: SeededRng, _state: NarrativeState): Sc
         liveDialogue: SCENE_NARRATIVE.symmetry_thief.dialogue,
         primitives,
         bloomFocus: [0.5, 0.5],
+        targetHint: (() => {
+          const nextUnlifted = items.find((i) => !i.stolen);
+          return nextUnlifted ? [nextUnlifted.x, 0.5] : [0.5, 0.5];
+        })(),
+        interactionKind: "tap",
         mirrorSplit: 0.5,
         audioHints: {
           mirrorStolenCount: stolenCount,

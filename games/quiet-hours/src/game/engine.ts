@@ -124,22 +124,18 @@ export class QuietHoursEngine {
     this.bus.emit("change", undefined);
   }
 
-  setPointer(nx: number, ny: number, down: boolean, clicked = false): void {
+  setPointer(nx: number, ny: number, down: boolean, clicked = false, stageAspect?: number): void {
     this.queuedInput.pointerX = nx;
     this.queuedInput.pointerY = ny;
     this.queuedInput.pointerDown = down;
+    if (stageAspect && Number.isFinite(stageAspect) && stageAspect > 0) {
+      this.queuedInput.stageAspect = stageAspect;
+    }
     if (clicked) {
       this.queuedInput.clicked = true;
       this.queuedInput.clickX = nx;
       this.queuedInput.clickY = ny;
     }
-  }
-
-  cycleTextDensity(): void {
-    const order = ["minimal", "balanced", "full"] as const;
-    const idx = order.indexOf(this.settings.textDensity);
-    const next = order[(idx + 1) % order.length]!;
-    this.updateSettings({ textDensity: next });
   }
 
   onKeyDown(code: string): boolean {
@@ -157,10 +153,6 @@ export class QuietHoursEngine {
       this.updateSettings({ highContrastInk: !this.settings.highContrastInk });
       return true;
     }
-    if (code === "KeyT") {
-      this.cycleTextDensity();
-      return true;
-    }
     if (code === "KeyJ" && this.page !== "title") {
       this.openModal("journal");
       return true;
@@ -169,28 +161,9 @@ export class QuietHoursEngine {
       this.openModal("chapters");
       return true;
     }
-    if (this.modal !== "none") return false;
+    if (this.page !== "play" || this.modal !== "none") return false;
 
-    // Effortless, non-confronting keyboard entry from the Title screen
-    if (this.page === "title" && (code === "Enter" || code === "Space")) {
-      if (this.hasSave) this.resumeJourney();
-      else this.startNewJourney();
-      return true;
-    }
-    if (this.page !== "play") return false;
-
-    const snap = this.session.snapshot();
-    const meta = MECHANICS[snap.id];
-
-    if (code === "Enter") {
-      if (snap.readyToResolve) {
-        this.commitChoice(snap.suggestedChoiceId);
-      } else {
-        this.queuedInput.primaryPressed = true;
-      }
-      return true;
-    }
-    if (code === "Space") {
+    if (code === "Space" || code === "Enter") {
       this.queuedInput.primaryPressed = true;
       return true;
     }
@@ -202,24 +175,10 @@ export class QuietHoursEngine {
     if (code === "KeyS") this.queuedInput.lanePressed = 1;
     if (code === "KeyD") this.queuedInput.lanePressed = 2;
     if (code === "KeyF") this.queuedInput.lanePressed = 3;
-
-    const digitMatch = code === "Digit1" ? 1 : code === "Digit2" ? 2 : code === "Digit3" ? 3 : code === "Digit4" ? 4 : 0;
-    if (digitMatch > 0) {
-      // Allow 1-3 to pick story choices directly once resolved on non-digit mechanics (or when progress is complete)
-      if (
-        snap.readyToResolve &&
-        (!meta.usesDigitKeys || snap.progress >= 1) &&
-        digitMatch <= meta.effects.length
-      ) {
-        const eff = meta.effects[digitMatch - 1];
-        if (eff) {
-          this.commitChoice(eff.id);
-          return true;
-        }
-      }
-      this.queuedInput.digitPressed = digitMatch;
-      return true;
-    }
+    if (code === "Digit1") this.queuedInput.digitPressed = 1;
+    if (code === "Digit2") this.queuedInput.digitPressed = 2;
+    if (code === "Digit3") this.queuedInput.digitPressed = 3;
+    if (code === "Digit4") this.queuedInput.digitPressed = 4;
     return false;
   }
 

@@ -85,6 +85,8 @@ export interface PlayerState {
   rageCooldown: number;
   brushCooldown: number;
   brushSwingTimer: number;
+  fluffCombo: number;
+  fluffComboTimer: number;
   tauntCooldown: number;
   mooShockwaveCooldown: number;
   invulnTimer: number;
@@ -399,6 +401,8 @@ export class HighlandFurySim {
       rageCooldown: 0,
       brushCooldown: 0,
       brushSwingTimer: 0,
+      fluffCombo: 0,
+      fluffComboTimer: 0,
       tauntCooldown: 0,
       mooShockwaveCooldown: 0,
       invulnTimer: 0,
@@ -865,6 +869,12 @@ export class HighlandFurySim {
     p.rageCooldown = Math.max(0, p.rageCooldown - dt);
     p.brushCooldown = Math.max(0, p.brushCooldown - dt);
     p.brushSwingTimer = Math.max(0, p.brushSwingTimer - dt);
+    if (p.fluffComboTimer > 0) {
+      p.fluffComboTimer = Math.max(0, p.fluffComboTimer - dt);
+      if (p.fluffComboTimer <= 0) {
+        p.fluffCombo = 0;
+      }
+    }
     p.tauntCooldown = Math.max(0, p.tauntCooldown - dt);
     p.mooShockwaveCooldown = Math.max(0, p.mooShockwaveCooldown - dt);
     p.invulnTimer = Math.max(0, p.invulnTimer - dt);
@@ -1068,8 +1078,9 @@ export class HighlandFurySim {
     const brush = BRUSHES[brushKind];
     const def = COWS[cow.kind];
     const scale = primary ? 1.0 : 0.72;
+    const comboMult = 1 + Math.max(0, this.player.fluffCombo - 1) * 0.06;
 
-    cow.groomed = clamp01(cow.groomed + RULES.brushGroomStep * brush.groomMult * scale);
+    cow.groomed = clamp01(cow.groomed + RULES.brushGroomStep * brush.groomMult * scale * comboMult);
     cow.friendliness = Math.min(
       RULES.maxFriendliness,
       cow.friendliness + RULES.brushFriendlinessGain * brush.friendlinessMult * scale,
@@ -1099,10 +1110,19 @@ export class HighlandFurySim {
       brushKind,
       groomed: cow.groomed,
       value: cow.fairValue,
+      combo: Math.max(1, this.player.fluffCombo),
       x: cow.x,
       z: cow.z,
       coatHex: def.coatHex,
     });
+  }
+
+  /** Direct tactile brushing targeting a specific cow (used by mobile touch drag-on-cow). */
+  brushCowById(cowId: number): boolean {
+    if (this.over !== null || this.player.brushCooldown > 0) return false;
+    const cow = this.cows.find((c) => c.id === cowId && c.state !== "lost" && c.state !== "departed");
+    if (!cow) return false;
+    return this.executeBrushOnCow(cow);
   }
 
   private tryBrushCow(): boolean {
@@ -1110,10 +1130,19 @@ export class HighlandFurySim {
     p.brushCooldown = RULES.brushCooldown;
     p.brushSwingTimer = 0.42;
 
-    const brush = BRUSHES[p.activeBrush];
     const cow = this.findNearestTargetCow(RULES.brushRange);
     if (!cow) return false;
+    return this.executeBrushOnCow(cow);
+  }
 
+  private executeBrushOnCow(cow: CowState): boolean {
+    const p = this.player;
+    p.brushCooldown = RULES.brushCooldown;
+    p.brushSwingTimer = 0.42;
+    p.fluffCombo = Math.min(RULES.fluffComboMax, p.fluffCombo + 1);
+    p.fluffComboTimer = RULES.fluffComboWindowSec;
+
+    const brush = BRUSHES[p.activeBrush];
     const def = COWS[cow.kind];
     this.applyBrushToCow(cow, p.activeBrush, true);
 
@@ -1148,7 +1177,7 @@ export class HighlandFurySim {
 
     this.totalBrushes++;
     if (this.chapter === "farm_groom") this.introBrushed++;
-    this.actionScore += RULES.brushScoreBonus;
+    this.actionScore += RULES.brushScoreBonus * Math.max(1, p.fluffCombo);
     this.groomingGrooveTimer = 4.6;
     this.emit({
       type: "snort",

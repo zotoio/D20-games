@@ -14,7 +14,6 @@ interface MooFormantProfile {
   readonly vibratoHz: number;
   readonly vibratoDepthHz: number;
   readonly breathGain: number;
-  readonly drive: number;
   readonly gain: number;
   readonly f1: readonly [number, number, number, number]; // [start, peak, end, Q]
   readonly f2: readonly [number, number, number, number];
@@ -22,78 +21,83 @@ interface MooFormantProfile {
 }
 
 const MOO_PROFILES: Record<MooKind, MooFormantProfile> = {
-  // Warm contented rising-then-relaxing Highland "Mmmm-oooooh~" when brushed/befriended
+  // Warm contented "Mmm-oooo" when brushed or befriended
   happy: {
-    durationSec: 0.82,
-    pitchStartHz: 112,
-    pitchPeakHz: 148,
+    durationSec: 0.9,
+    pitchStartHz: 185,
+    pitchPeakHz: 220,
     pitchPeakAt: 0.28,
-    pitchEndHz: 102,
-    vibratoHz: 5.4,
-    vibratoDepthHz: 3.2,
-    breathGain: 0.08,
-    drive: 1.4,
-    gain: 0.34,
-    f1: [265, 435, 290, 4.4],
-    f2: [640, 990, 690, 5.2],
-    f3: [1720, 2120, 1780, 6.0],
+    pitchEndHz: 208,
+    vibratoHz: 4.8,
+    vibratoDepthHz: 1.3,
+    breathGain: 0.012,
+    gain: 0.3,
+    f1: [290, 480, 370, 1.1],
+    f2: [700, 980, 790, 1.3],
+    f3: [1150, 1300, 1150, 1.0],
   },
-  // Short nasal grumpy huff-moo "Mrr-uhh!" when tangled, snorting, or nudged
+  // Short, playful questioning "Mrr-oo?" when tangled or nudged
   grumpy: {
-    durationSec: 0.42,
-    pitchStartHz: 110,
-    pitchPeakHz: 102,
-    pitchPeakAt: 0.22,
-    pitchEndHz: 82,
-    vibratoHz: 7.2,
-    vibratoDepthHz: 2.5,
-    breathGain: 0.22,
-    drive: 2.2,
-    gain: 0.32,
-    f1: [235, 345, 220, 5.0],
-    f2: [570, 770, 520, 5.8],
-    f3: [1520, 1820, 1460, 6.2],
-  },
-  // Deep furious Highland Rage Charge bellow "MRRROOOOOAAAR!!" on mower/rival slams
-  charge: {
-    durationSec: 0.92,
-    pitchStartHz: 94,
-    pitchPeakHz: 144,
-    pitchPeakAt: 0.3,
-    pitchEndHz: 72,
-    vibratoHz: 6.4,
-    vibratoDepthHz: 4.8,
-    breathGain: 0.26,
-    drive: 3.6,
-    gain: 0.4,
-    f1: [305, 545, 295, 3.8],
-    f2: [780, 1240, 710, 4.6],
-    f3: [1940, 2460, 1820, 5.6],
-  },
-  // Adorable high-pitched sweet calf "Mee-uuuh!" for Gen 2/3 lineage calves
-  calf: {
-    durationSec: 0.56,
-    pitchStartHz: 248,
-    pitchPeakHz: 326,
+    durationSec: 0.65,
+    pitchStartHz: 196,
+    pitchPeakHz: 233,
     pitchPeakAt: 0.32,
-    pitchEndHz: 230,
-    vibratoHz: 6.8,
-    vibratoDepthHz: 5.5,
-    breathGain: 0.06,
-    drive: 1.2,
-    gain: 0.31,
-    f1: [420, 650, 445, 4.5],
-    f2: [1060, 1580, 1120, 5.4],
-    f3: [2520, 3120, 2600, 6.0],
+    pitchEndHz: 226,
+    vibratoHz: 5.2,
+    vibratoDepthHz: 1.3,
+    breathGain: 0.015,
+    gain: 0.28,
+    f1: [300, 470, 380, 1.1],
+    f2: [720, 960, 820, 1.3],
+    f3: [1150, 1280, 1150, 1.0],
+  },
+  // Cheerful bouncy Highland "Moo-ooo!" on mower or rival bumps
+  charge: {
+    durationSec: 0.95,
+    pitchStartHz: 175,
+    pitchPeakHz: 208,
+    pitchPeakAt: 0.3,
+    pitchEndHz: 196,
+    vibratoHz: 5.0,
+    vibratoDepthHz: 1.2,
+    breathGain: 0.015,
+    gain: 0.3,
+    f1: [290, 490, 370, 1.1],
+    f2: [700, 980, 780, 1.3],
+    f3: [1120, 1280, 1120, 1.0],
+  },
+  // Cute calf "Mrr-ooo!" for Gen 2/3 lineage calves
+  calf: {
+    durationSec: 0.78,
+    pitchStartHz: 250,
+    pitchPeakHz: 294,
+    pitchPeakAt: 0.3,
+    pitchEndHz: 285,
+    vibratoHz: 5.4,
+    vibratoDepthHz: 1.7,
+    breathGain: 0.01,
+    gain: 0.28,
+    f1: [340, 560, 430, 1.1],
+    f2: [850, 1150, 950, 1.3],
+    f3: [1250, 1400, 1250, 1.0],
   },
 };
 
-function makeSoftClipCurve(drive: number): Float32Array<ArrayBuffer> {
-  const n = 256;
-  const curve = new Float32Array(new ArrayBuffer(n * 4));
-  for (let i = 0; i < n; i++) {
-    const x = (i * 2) / (n - 1) - 1;
-    curve[i] = Math.tanh(x * drive);
+function mooPitchCurve(prof: MooFormantProfile, pitchJitter: number): Float32Array<ArrayBuffer> {
+  const curve = new Float32Array(new ArrayBuffer(65 * 4));
+  const smooth = (x: number): number => {
+    const c = Math.max(0, Math.min(1, x));
+    return 0.5 - 0.5 * Math.cos(Math.PI * c);
+  };
+  for (let i = 0; i < curve.length; i++) {
+    const u = i / (curve.length - 1);
+    const rise = smooth(u / prof.pitchPeakAt);
+    const fall = smooth((u - 0.68) / 0.32);
+    const pitch =
+      prof.pitchStartHz +
+      (prof.pitchPeakHz - prof.pitchStartHz) * rise +
+      (prof.pitchEndHz - prof.pitchPeakHz) * fall;
+    curve[i] = pitch * pitchJitter;
   }
   return curve;
 }
@@ -248,9 +252,9 @@ export class HighlandAudio {
       return;
     }
 
-    // Subtle organic per-moo pitch variation (±6.5%) so every cow feels individually alive
+    // Subtle organic per-moo pitch variation (±2.5%) so every cow feels individually alive
     this.mooSeed = (this.mooSeed * 1664525 + 1013904223) >>> 0;
-    const pitchJitter = 0.935 + ((this.mooSeed % 1000) / 1000) * 0.13;
+    const pitchJitter = 0.975 + ((this.mooSeed % 1000) / 1000) * 0.05;
 
     const buffer = this.mooBuffers.get(kind);
     if (buffer) {
@@ -265,7 +269,7 @@ export class HighlandAudio {
       const rawCtx = Tone.getContext().rawContext as AudioContext;
       const src = rawCtx.createBufferSource();
       const gain = rawCtx.createGain();
-      gain.gain.value = kind === "charge" ? 0.85 : 0.72;
+      gain.gain.value = kind === "charge" ? 0.62 : 0.58;
       src.buffer = buffer;
       src.playbackRate.value = pitchJitter;
       src.connect(gain);
@@ -297,41 +301,34 @@ export class HighlandAudio {
       const tPeak = t0 + dur * prof.pitchPeakAt;
       const tEnd = t0 + dur;
 
-      // 1. Dual slightly detuned glottal vocal-cord oscillators + chest sub-harmonic + natural vibrato
+      // 1. Rounded harmonic voices with a gentle, cheerful pitch contour
       const oscA = rawCtx.createOscillator();
       const oscB = rawCtx.createOscillator();
-      const subOsc = rawCtx.createOscillator();
+      const warmOsc = rawCtx.createOscillator();
       const lfo = rawCtx.createOscillator();
       const lfoGain = rawCtx.createGain();
 
-      oscA.type = "sawtooth";
-      oscB.type = "sawtooth";
-      subOsc.type = "triangle";
-      oscB.detune.value = kind === "charge" ? 11 : 6.5;
+      const harmonics = new Float32Array([0, 1, 0.62, 0.4, 0.24, 0.14, 0.08, 0.04, 0.02]);
+      const softWave = rawCtx.createPeriodicWave(new Float32Array(harmonics.length), harmonics);
+      oscA.setPeriodicWave(softWave);
+      oscB.setPeriodicWave(softWave);
+      warmOsc.type = "sine";
+      oscB.detune.value = 2;
 
-      const fStart = prof.pitchStartHz * pitchJitter;
-      const fPeak = prof.pitchPeakHz * pitchJitter;
-      const fEnd = prof.pitchEndHz * pitchJitter;
-
-      for (const osc of [oscA, oscB]) {
-        osc.frequency.setValueAtTime(fStart, t0);
-        osc.frequency.exponentialRampToValueAtTime(Math.max(30, fPeak), tPeak);
-        osc.frequency.exponentialRampToValueAtTime(Math.max(30, fEnd), tEnd);
+      for (const osc of [oscA, oscB, warmOsc]) {
+        osc.frequency.setValueCurveAtTime(mooPitchCurve(prof, pitchJitter), t0, dur);
       }
-      subOsc.frequency.setValueAtTime(fStart * 0.5, t0);
-      subOsc.frequency.exponentialRampToValueAtTime(Math.max(20, fPeak * 0.5), tPeak);
-      subOsc.frequency.exponentialRampToValueAtTime(Math.max(20, fEnd * 0.5), tEnd);
 
       lfo.type = "sine";
       lfo.frequency.value = prof.vibratoHz;
-      lfoGain.gain.setValueAtTime(0.4, t0);
+      lfoGain.gain.setValueAtTime(0, t0);
       lfoGain.gain.linearRampToValueAtTime(prof.vibratoDepthHz, tPeak);
-      lfoGain.gain.linearRampToValueAtTime(1.0, tEnd);
+      lfoGain.gain.linearRampToValueAtTime(prof.vibratoDepthHz * 0.5, tEnd);
       lfo.connect(lfoGain);
       lfoGain.connect(oscA.frequency);
       lfoGain.connect(oscB.frequency);
 
-      // 2. Breathy nasal aspiration burst (makes grumpy snort-moos & charge bellows sound genuinely organic)
+      // 2. Very soft breath beneath the warm vowel
       if (!this.mooNoiseBuffer) {
         const len = Math.max(1, Math.floor(rawCtx.sampleRate * 1.1));
         const buf = rawCtx.createBuffer(1, len, rawCtx.sampleRate);
@@ -351,31 +348,30 @@ export class HighlandAudio {
       const breathFilter = rawCtx.createBiquadFilter();
       breathFilter.type = "bandpass";
       breathFilter.frequency.value = kind === "calf" ? 1350 : 840;
-      breathFilter.Q.value = 1.3;
+      breathFilter.Q.value = 0.8;
       const breathGain = rawCtx.createGain();
       breathGain.gain.setValueAtTime(0.001, t0);
-      breathGain.gain.linearRampToValueAtTime(prof.breathGain, t0 + 0.06);
+      breathGain.gain.linearRampToValueAtTime(prof.breathGain, t0 + 0.08);
       breathGain.gain.exponentialRampToValueAtTime(0.001, tEnd);
       breathSrc.connect(breathFilter);
       breathFilter.connect(breathGain);
 
-      // 3. Soft vocal-cord waveshaper -> 3-band resonant vocal-tract formant filter bank ("Mmm-ooooh")
+      // 3. Clean, broad vocal-tract formants ("Mmm-ooooh")
       const glottalMix = rawCtx.createGain();
       const oscAGain = rawCtx.createGain();
       const oscBGain = rawCtx.createGain();
-      const subGain = rawCtx.createGain();
+      const warmGain = rawCtx.createGain();
       oscAGain.gain.value = 0.55;
       oscBGain.gain.value = 0.42;
-      subGain.gain.value = kind === "calf" ? 0.18 : 0.34;
+      warmGain.gain.value = 0.22;
       oscA.connect(oscAGain);
       oscB.connect(oscBGain);
-      subOsc.connect(subGain);
+      warmOsc.connect(warmGain);
       oscAGain.connect(glottalMix);
       oscBGain.connect(glottalMix);
-      subGain.connect(glottalMix);
+      warmGain.connect(glottalMix);
 
-      const shaper = rawCtx.createWaveShaper();
-      shaper.curve = makeSoftClipCurve(prof.drive);
+      const shaper = rawCtx.createGain();
       glottalMix.connect(shaper);
 
       const formantSum = rawCtx.createGain();
@@ -383,8 +379,8 @@ export class HighlandAudio {
 
       const formantSpecs: readonly [readonly [number, number, number, number], number][] = [
         [prof.f1, 1.0],
-        [prof.f2, 0.56],
-        [prof.f3, 0.18],
+        [prof.f2, 0.45],
+        [prof.f3, 0.06],
       ];
       const formantNodes: AudioNode[] = [];
       for (const [[s, pk, e, q], level] of formantSpecs) {
@@ -405,18 +401,29 @@ export class HighlandAudio {
       // Warm nasal lowpass rolloff + organic amplitude envelope
       const warmth = rawCtx.createBiquadFilter();
       warmth.type = "lowpass";
-      warmth.frequency.value = kind === "calf" ? 3200 : kind === "charge" ? 2600 : 1900;
+      warmth.frequency.value = kind === "calf" ? 1750 : 1600;
+      warmth.Q.value = 0;
       const env = rawCtx.createGain();
-      env.gain.setValueAtTime(0.0001, t0);
-      env.gain.linearRampToValueAtTime(prof.gain, t0 + (kind === "grumpy" ? 0.04 : 0.09));
-      env.gain.setValueAtTime(prof.gain * 0.92, tPeak + dur * 0.25);
-      env.gain.exponentialRampToValueAtTime(0.0001, tEnd);
+      const attack = kind === "grumpy" ? 0.07 : kind === "calf" ? 0.075 : 0.085;
+      const releaseStart = dur - 0.28;
+      const envelope = new Float32Array(new ArrayBuffer(129 * 4));
+      for (let i = 0; i < envelope.length; i++) {
+        const t = (i / (envelope.length - 1)) * dur;
+        const rise = 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, t / attack));
+        const release =
+          t <= releaseStart
+            ? 1
+            : 0.5 + 0.5 * Math.cos(Math.PI * Math.min(1, (t - releaseStart) / 0.28));
+        envelope[i] = prof.gain * rise * release;
+      }
+      env.gain.setValueAtTime(0, t0);
+      env.gain.setValueCurveAtTime(envelope, t0, dur);
 
       formantSum.connect(warmth);
       warmth.connect(env);
       env.connect(rawCtx.destination);
 
-      const sources: AudioScheduledSourceNode[] = [oscA, oscB, subOsc, lfo, breathSrc];
+      const sources: AudioScheduledSourceNode[] = [oscA, oscB, warmOsc, lfo, breathSrc];
       for (const s of sources) {
         this.activeMooSources.add(s);
         s.start(t0);
@@ -431,7 +438,7 @@ export class HighlandAudio {
           breathGain,
           oscAGain,
           oscBGain,
-          subGain,
+          warmGain,
           glottalMix,
           shaper,
           formantSum,
@@ -531,7 +538,12 @@ export class HighlandAudio {
       if (id === "brush" && this.brushSwish) {
         const t = Math.max(now, this.lastBrushTime + 0.04);
         this.lastBrushTime = t;
-        this.brushSwish.triggerAttackRelease("16n", t, 0.55 * plan.strength);
+        this.brushSwish.triggerAttackRelease("16n", t, 0.62 * plan.strength);
+        if (lift >= 1 && this.sfx) {
+          const pent = [0, 2, 4, 7, 9, 12];
+          const step = pent[Math.min(pent.length - 1, Math.round(lift))]!;
+          this.sfx.triggerAttackRelease(hz(this.score.tune.root + 12 + step), "16n", t + 0.03, 0.24);
+        }
       }
 
       if (id === "snort" && this.sfxPunch && this.brushSwish) {
@@ -578,7 +590,7 @@ export class HighlandAudio {
 
   /**
    * Fires a resonant 3-part harmonic Highland cow MOO SHOCKWAVE chorus!
-   * Plays layered deep baritone (`charge`), warm alto (`happy`), and high soprano (`calf`) cow moos
+   * Plays layered warm tenor (`charge`), warm alto (`happy`), and high soprano (`calf`) cow moos
    * (using zoto's recorded `moo_*.ogg` samples when loaded, or our 3-formant vocal-tract synthesizer).
    * Strictly ZERO human spoken voice.
    */
@@ -620,6 +632,19 @@ export class HighlandAudio {
         this.sfx.triggerAttackRelease(hz(r), "32n", now, 0.36);
         this.sfx.triggerAttackRelease(hz(r + 7), "32n", now + 0.03, 0.32);
       }
+    } catch {
+      // Ignore Web Audio jitter.
+    }
+  }
+
+  /** Quirky eccentric Judge-o-Matic brass flank-trumpet toot (procedural only, zero voice!). */
+  playTrumpetToot(): void {
+    if (!this.started || this.muted || !this.fanfareVoice) return;
+    try {
+      const now = Tone.immediate() + 0.01;
+      const root = this.score.tune.root + 5;
+      this.fanfareVoice.triggerAttackRelease([hz(root), hz(root + 4)], "16n", now, 0.34);
+      this.fanfareVoice.triggerAttackRelease([hz(root + 7), hz(root + 11)], "8n", now + 0.14, 0.4);
     } catch {
       // Ignore Web Audio jitter.
     }

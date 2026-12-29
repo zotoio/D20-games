@@ -2,9 +2,11 @@ import { SeededRng } from "@demos/core";
 import * as THREE from "three";
 import { RULES } from "../content/rules.ts";
 import { terrainHeight, terrainZoneWeights } from "../world/terrain.ts";
+import { applyWoolFresnelRim } from "./optional-assets.ts";
 import {
   createCoastalSkyTexture,
   createContactAoTexture,
+  createTeacupPatternTexture,
   createTerrainBumpTexture,
   createTerrainDetailTexture,
   createTerrainNormalTexture,
@@ -90,13 +92,13 @@ export function buildDioramaTerrain(
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const colors = new Float32Array(pos.count * 3);
 
-  // Tactile photographic Munsell-harmonised diorama terrain palette (`org1.jpg`!)
-  const colTurf = new THREE.Color(0x4c6632); // rich mossy coastal pasture green
-  const colTurfDeep = new THREE.Color(0x314621); // deeply shadowed moss nook
-  const colHeather = new THREE.Color(0x967e43); // warm dry coastal straw & heather
-  const colSand = new THREE.Color(0xd5ba8c); // warm sunlit golden-oat coastal sand
+  // Tactile photographic Munsell-harmonised needle-felted diorama terrain palette!
+  const colTurf = new THREE.Color(0x527536); // rich lush felted Scottish pasture green
+  const colTurfDeep = new THREE.Color(0x314e22); // deeply shadowed moss nook
+  const colHeather = new THREE.Color(0x9b7958); // warm Scottish heather & straw
+  const colSand = new THREE.Color(0xdcc498); // warm sunlit golden-oat coastal sand
   const colWetSand = new THREE.Color(0x6d5b44); // rich damp dark tide-line sand
-  const colSoil = new THREE.Color(0x5b4632); // rich damp croft earth & worn coastal lane
+  const colSoil = new THREE.Color(0x5d4935); // rich damp croft earth & worn coastal lane
   const c = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
@@ -137,15 +139,18 @@ export function buildDioramaTerrain(
   const detailTex = createTerrainDetailTexture(seed + 101, 24);
   const bumpTex = createTerrainBumpTexture(seed + 107, 24);
   const normalTex = createTerrainNormalTexture(seed + 113, 24);
-  const mat = new THREE.MeshStandardMaterial({
+  const mat = new THREE.MeshPhysicalMaterial({
     vertexColors: true,
     map: detailTex,
     normalMap: normalTex,
-    normalScale: new THREE.Vector2(0.85, 0.85),
+    normalScale: new THREE.Vector2(0.95, 0.95),
     bumpMap: bumpTex,
-    bumpScale: 0.045,
-    roughness: 0.93,
+    bumpScale: 0.055,
+    roughness: 0.96,
     metalness: 0.0,
+    sheen: 0.78,
+    sheenRoughness: 0.86,
+    sheenColor: new THREE.Color(0xb8c98e),
   });
 
   owned.push(geo, detailTex, bumpTex, normalTex, mat);
@@ -521,42 +526,42 @@ export function buildInstancedCoastalFoliage(
   };
   owned.push(tuftGeo, tuftMat);
 
-  const grassCount = 2100;
+  const grassCount = 2800;
   const grassMesh = new THREE.InstancedMesh(tuftGeo, tuftMat, grassCount);
   grassMesh.castShadow = false;
   grassMesh.receiveShadow = true;
 
-  const grassGreens = [0x4c642b, 0x5d7232, 0x3e5424, 0x737439];
-  const dryStraws = [0xb69857, 0xa0864a, 0xc4a969, 0x8a7740];
+  const grassGreens = [0x4c702d, 0x628538, 0x3f5e26, 0x768a3e];
+  const dryStraws = [0xb69c5d, 0xa28b4d, 0xc8af70, 0x8e7c44];
   let gIdx = 0;
 
   for (let i = 0; i < grassCount * 2 && gIdx < grassCount; i++) {
     const zoneRoll = rng.next();
     let x: number;
     let z: number;
-    if (zoneRoll < 0.27) {
-      // Croft perimeter & rich foreground grass clumps (`org1.jpg` panel 2!)
-      x = rng.range(-17.5, 17.5);
-      z = rng.range(-39.0, -26.2);
+    if (zoneRoll < 0.34) {
+      // Croft perimeter & rich lush hillside behind croft
+      x = rng.range(-22.0, 22.0);
+      z = rng.range(-44.0, -25.8);
       if (Math.abs(x) < 2.6 && z > -34.2 && z < -31.5 && rng.next() < 0.45) continue;
-    } else if (zoneRoll < 0.39) {
+    } else if (zoneRoll < 0.46) {
       // Coastal lane mossy banks
       const side = rng.next() < 0.5 ? -1 : 1;
-      x = side * rng.range(3.2, 16.0);
+      x = side * rng.range(3.2, 18.0);
       z = rng.range(-27.0, -14.0);
-    } else if (zoneRoll < 0.78) {
+    } else if (zoneRoll < 0.8) {
       // Rolling coastal pasture meadow
-      x = rng.range(-22.5, 22.5);
+      x = rng.range(-23.5, 23.5);
       z = rng.range(-14.2, 4.2);
       if (Math.hypot(x - RULES.centralX, z - RULES.centralZ) < RULES.centralRadius + 0.42) continue;
     } else {
-      // Sandy dune marram-grass fringe (`org1.jpg` panels 1 & 4!)
+      // Sandy dune marram-grass fringe
       x = rng.range(-21.5, 21.5);
       z = rng.range(2.8, 7.8);
     }
 
     const y = terrainHeight(x, z);
-    const isDry = z > 1.8 || Math.abs(x) > 13.5 || rng.next() < 0.44;
+    const isDry = z > 2.2 || (Math.abs(x) > 17.5 && rng.next() < 0.5) || rng.next() < 0.28;
     const scale = isDry ? rng.range(0.88, 1.82) : rng.range(0.68, 1.52);
 
     dummy.position.set(x, y - 0.03, z);
@@ -597,15 +602,16 @@ export function buildInstancedCoastalFoliage(
   const mossMat = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
     normalMap: mossNormalTex,
-    normalScale: new THREE.Vector2(0.85, 0.85),
+    normalScale: new THREE.Vector2(0.95, 0.95),
     bumpMap: mossBumpTex,
-    bumpScale: 0.04,
-    roughness: 0.96,
+    bumpScale: 0.055,
+    roughness: 0.97,
     metalness: 0.0,
-    sheen: 0.9,
-    sheenRoughness: 0.82,
-    sheenColor: new THREE.Color(0x8fa34c),
+    sheen: 1.0,
+    sheenRoughness: 0.76,
+    sheenColor: new THREE.Color(0xb2cc70),
   });
+  applyWoolFresnelRim(mossMat, 0xa8c868, 0.42, 2.5);
   owned.push(mossGeo, mossBumpTex, mossNormalTex, mossMat);
 
   const mossCount = 240;
@@ -989,4 +995,215 @@ export class MiniatureTiltShiftPass {
     this.quadGeo.dispose();
     this.quadMat.dispose();
   }
+}
+
+export interface DriftingCloudEntry {
+  readonly group: THREE.Group;
+  readonly baseX: number;
+  readonly baseY: number;
+  readonly baseZ: number;
+  readonly speed: number;
+  readonly phase: number;
+}
+
+/**
+ * Builds 10 surreal multi-lobe needle-felted wool clouds drifting gently over the Highland coast!
+ * Warm backlit wool Fresnel sheen makes them look like hanging macro craft puppets in the sky.
+ */
+export function buildDriftingWoolClouds(
+  scene: THREE.Scene,
+  seed: number,
+  owned: { dispose(): void }[],
+): DriftingCloudEntry[] {
+  const rng = new SeededRng(seed + 1777);
+  const bumpTex = createWoolBumpTexture(seed + 1781);
+  const normalTex = createWoolNormalTexture(seed + 1783, 2);
+  const cloudMat = new THREE.MeshPhysicalMaterial({
+    color: 0xfbf4e8,
+    normalMap: normalTex,
+    normalScale: new THREE.Vector2(0.8, 0.8),
+    bumpMap: bumpTex,
+    bumpScale: 0.045,
+    roughness: 0.97,
+    metalness: 0.0,
+    sheen: 1.0,
+    sheenRoughness: 0.78,
+    sheenColor: new THREE.Color(0xfff1d4),
+  });
+  applyWoolFresnelRim(cloudMat, 0xffebd0, 0.62, 2.0);
+  const lobeGeo = new THREE.IcosahedronGeometry(1.15, 1);
+  owned.push(bumpTex, normalTex, cloudMat, lobeGeo);
+
+  const entries: DriftingCloudEntry[] = [];
+  for (let i = 0; i < 10; i++) {
+    const grp = new THREE.Group();
+    const lobes = 4 + (i % 3);
+    for (let l = 0; l < lobes; l++) {
+      const m = new THREE.Mesh(lobeGeo, cloudMat);
+      const ang = (l / lobes) * Math.PI * 2;
+      const rx = l === 0 ? 0 : Math.cos(ang) * rng.range(1.1, 2.2);
+      const rz = l === 0 ? 0 : Math.sin(ang) * rng.range(0.5, 1.0);
+      const ry = l === 0 ? 0.35 : rng.range(-0.2, 0.45);
+      m.position.set(rx, ry, rz);
+      m.scale.set(rng.range(0.95, 1.55), rng.range(0.62, 1.05), rng.range(0.85, 1.25));
+      grp.add(m);
+    }
+    const baseX = -38 + i * 8.4 + rng.range(-2.5, 2.5);
+    const baseY = rng.range(11.5, 17.5);
+    const baseZ = rng.range(-36, 26);
+    const s = rng.range(0.85, 1.45);
+    grp.scale.setScalar(s);
+    grp.position.set(baseX, baseY, baseZ);
+    scene.add(grp);
+    entries.push({
+      group: grp,
+      baseX,
+      baseY,
+      baseZ,
+      speed: rng.range(0.35, 0.85),
+      phase: rng.range(0, Math.PI * 2),
+    });
+  }
+  return entries;
+}
+
+export interface TeacupLighthouseHandle {
+  readonly root: THREE.Group;
+  readonly beamPivot: THREE.Group;
+  readonly steamPuffs: readonly THREE.Mesh[];
+}
+
+/**
+ * Show-stopping surrealist Scottish coastal landmark bobbing in the misty sea:
+ * A giant pastel-blue needle-felted teacup & saucer cradling a striped miniature lighthouse
+ * with a rotating golden beacon beam and rising wool-steam puffs!
+ */
+export function buildFloatingTeacupLighthouse(
+  scene: THREE.Scene,
+  seed: number,
+  owned: { dispose(): void }[],
+): TeacupLighthouseHandle {
+  const keep = <T extends { dispose(): void }>(item: T): T => {
+    owned.push(item);
+    return item;
+  };
+  const root = new THREE.Group();
+  // Floating giant pastel-blue teacup lighthouse framed cleanly on the right sea horizon!
+  root.position.set(15.5, 0.1, 24.0);
+
+  const cupTex = keep(createTeacupPatternTexture());
+  const woolNormal = keep(createWoolNormalTexture(seed + 1889, 2));
+  const cupMat = keep(
+    new THREE.MeshPhysicalMaterial({
+      map: cupTex,
+      normalMap: woolNormal,
+      normalScale: new THREE.Vector2(0.5, 0.5),
+      roughness: 0.92,
+      metalness: 0.0,
+      sheen: 0.95,
+      sheenRoughness: 0.78,
+      sheenColor: new THREE.Color(0xeef7fc),
+    }),
+  );
+  applyWoolFresnelRim(cupMat, 0xd8eef7, 0.58, 2.2);
+
+  // Saucer floating right on the sea surface
+  const saucer = new THREE.Mesh(keep(new THREE.CylinderGeometry(2.9, 1.9, 0.42, 24)), cupMat);
+  saucer.position.y = 0.08;
+  saucer.castShadow = true;
+  saucer.receiveShadow = true;
+  root.add(saucer);
+
+  // Giant wool teacup body
+  const cup = new THREE.Mesh(keep(new THREE.CylinderGeometry(1.95, 1.38, 2.1, 24)), cupMat);
+  cup.position.y = 1.15;
+  cup.castShadow = true;
+  cup.receiveShadow = true;
+  root.add(cup);
+
+  // Curved felt handle
+  const handle = new THREE.Mesh(keep(new THREE.TorusGeometry(0.72, 0.19, 10, 18, Math.PI * 1.25)), cupMat);
+  handle.position.set(1.9, 1.18, 0);
+  handle.rotation.z = -Math.PI * 0.62;
+  handle.castShadow = true;
+  root.add(handle);
+
+  // Warm tea-foam ring inside the cup rim
+  const teaMat = keep(new THREE.MeshPhysicalMaterial({ color: 0x6b4228, roughness: 0.25, clearcoat: 0.8 }));
+  const teaSurface = new THREE.Mesh(keep(new THREE.CylinderGeometry(1.78, 1.78, 0.08, 22)), teaMat);
+  teaSurface.position.y = 2.08;
+  root.add(teaSurface);
+
+  // Miniature striped lighthouse tower rising from inside the teacup!
+  const creamMat = keep(new THREE.MeshPhysicalMaterial({ color: 0xf4eee0, roughness: 0.94, sheen: 0.9, sheenColor: new THREE.Color(0xffffff) }));
+  const redMat = keep(new THREE.MeshPhysicalMaterial({ color: 0xb84234, roughness: 0.92, sheen: 0.9, sheenColor: new THREE.Color(0xffc9bf) }));
+  const brassMat = keep(new THREE.MeshStandardMaterial({ color: 0xd9b355, roughness: 0.36, metalness: 0.8 }));
+
+  for (let s = 0; s < 3; s++) {
+    const seg = new THREE.Mesh(
+      keep(new THREE.CylinderGeometry(0.58 - s * 0.08, 0.66 - s * 0.08, 0.82, 16)),
+      s % 2 === 0 ? creamMat : redMat,
+    );
+    seg.position.y = 2.42 + s * 0.8;
+    seg.castShadow = true;
+    root.add(seg);
+  }
+  const gallery = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.52, 0.48, 0.14, 16)), brassMat);
+  gallery.position.y = 4.46;
+  root.add(gallery);
+
+  const lanternGlowMat = keep(
+    new THREE.MeshBasicMaterial({ color: 0xffe896 }),
+  );
+  const lantern = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.32, 0.32, 0.56, 12)), lanternGlowMat);
+  lantern.position.y = 4.82;
+  root.add(lantern);
+
+  const roof = new THREE.Mesh(keep(new THREE.ConeGeometry(0.46, 0.58, 14)), redMat);
+  roof.position.y = 5.36;
+  root.add(roof);
+
+  // Rotating golden light beam cones
+  const beamPivot = new THREE.Group();
+  beamPivot.position.y = 4.82;
+  const beamGeo = keep(new THREE.ConeGeometry(1.15, 7.2, 14, 1, true));
+  beamGeo.rotateZ(Math.PI * 0.5);
+  beamGeo.translate(3.8, 0, 0);
+  const beamMat = keep(
+    new THREE.MeshBasicMaterial({
+      color: 0xffeba8,
+      transparent: true,
+      opacity: 0.16,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  const beamA = new THREE.Mesh(beamGeo, beamMat);
+  const beamB = new THREE.Mesh(beamGeo, beamMat);
+  beamB.rotation.y = Math.PI;
+  beamPivot.add(beamA, beamB);
+  root.add(beamPivot);
+
+  // Floating felt wool-steam puffs rising from the warm teacup!
+  const steamGeo = keep(new THREE.IcosahedronGeometry(0.32, 1));
+  const steamMat = keep(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xfbf5ea,
+      roughness: 0.96,
+      sheen: 1.0,
+      transparent: true,
+      opacity: 0.72,
+    }),
+  );
+  const steamPuffs: THREE.Mesh[] = [];
+  for (let i = 0; i < 4; i++) {
+    const sp = new THREE.Mesh(steamGeo, steamMat);
+    sp.position.set(Math.cos(i * 1.6) * 0.85, 2.3 + i * 0.55, Math.sin(i * 1.6) * 0.85);
+    root.add(sp);
+    steamPuffs.push(sp);
+  }
+
+  scene.add(root);
+  return { root, beamPivot, steamPuffs };
 }

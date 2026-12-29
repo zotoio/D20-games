@@ -18,9 +18,33 @@ import { chromium } from "playwright";
 import { BASE_URL, CHROME_ARGS, HOST, ROOT, findChrome, startPreviewServer } from "./lib.mjs";
 
 const QA_DIR = path.join(ROOT, "artifacts", "qa");
+const CHAPTERS_DIR = path.join(QA_DIR, "chapters");
 const MEDIA_DIR = path.join(ROOT, "artifacts", "media");
 fs.mkdirSync(QA_DIR, { recursive: true });
+fs.mkdirSync(CHAPTERS_DIR, { recursive: true });
 fs.mkdirSync(MEDIA_DIR, { recursive: true });
+
+const ALL_MECHANIC_IDS = [
+  "booked_floor",
+  "split_shift",
+  "drifting_stop",
+  "choir_of_machines",
+  "misheard_street",
+  "wrong_lyric_weather",
+  "peeled_number",
+  "one_digit",
+  "missing_stair",
+  "switchboard_city",
+  "you_are_the_smell",
+  "ink_ground",
+  "symmetry_thief",
+  "salt_and_silence",
+  "echo_cartographer",
+  "tide_ledger",
+  "unreliable_lighthouse",
+  "borrowed_hours",
+  "local_gravity_garden",
+];
 
 async function readCompositeStats(page) {
   return page.evaluate(() => {
@@ -65,7 +89,7 @@ async function run() {
   const externalRequests = [];
 
   try {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
+    const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
     const page = await context.newPage();
 
     page.on("console", (msg) => {
@@ -90,21 +114,13 @@ async function run() {
 
     const initial = await page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics());
     assert.equal(initial.graphicsQuality, "ultra", "Default graphics quality must be ultra");
-    assert.equal(initial.textDensity, "minimal", "Default textDensity must be minimal");
-    assert.ok(
-      initial.stageCoverage.stageHeightRatio >= 0.65,
-      `Minimal layout must give >=65% viewport height to canvas, got ${initial.stageCoverage.stageHeightRatio}`,
-    );
     assert.equal(initial.gpu.webglActive, true, "WebGL cotton-paper shader must be active");
     assert.equal(initial.gpu.programs, 1, "Expected 1 WebGL program");
-    assert.ok(initial.audio.reactivity.breath > 0, "Pre-unlock synthetic coastal breath must stay alive");
 
-    // 1. Title screen screenshot + welcoming entry, care note & canvas touch-action verification
-    await page.mouse.move(480, 320);
-    await page.evaluate(() => window.__GAME_TEST_HOOKS__.step(0.2, true));
+    // 1. Title screen screenshot + care note & canvas touch-action verification
     await page.screenshot({ path: path.join(QA_DIR, "01-title.png") });
     const titleStats = await readCompositeStats(page);
-    assert.ok(titleStats && titleStats.coverage > 0.9 && titleStats.stdDev > 0.015, `Title canvas looked blank: ${JSON.stringify(titleStats)}`);
+    assert.ok(titleStats && titleStats.coverage > 0.9 && titleStats.stdDev > 0.02, `Title canvas looked blank: ${JSON.stringify(titleStats)}`);
     const titleUx = await page.evaluate(() => ({
       touchAction: getComputedStyle(document.querySelector("#scene-ink")).touchAction,
       hasCareNote: Boolean(document.querySelector(".care-note")),
@@ -112,52 +128,14 @@ async function run() {
     assert.equal(titleUx.touchAction, "none", "Interactive ink canvas must set touch-action: none for mobile");
     assert.equal(titleUx.hasCareNote, true, "Title screen must show the gentle care & support note");
 
-    // Click "Step inside" to unlock live WebAudio AnalyserNode & enter Act I smoothly
-    await page.click(".enter-btn");
+    // Start new night — Act I · Overbooked (The Booked Floor) with 1 honest booth released
     await page.evaluate(() => {
+      window.__GAME_TEST_HOOKS__.app.engine.startNewJourney();
       window.__GAME_TEST_HOOKS__.invokeAction("toggle_selected");
       window.__GAME_TEST_HOOKS__.step(0.8, true);
     });
 
-    // Verify live WebAudio AnalyserNode reactivity & emotive music bus
-    const afterStart = await page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics());
-    assert.equal(afterStart.audioRunning, true, "WebAudio must unlock on Step inside click");
-    assert.equal(afterStart.audio.analyserAttached, true, "Live WebAudio AnalyserNode must be attached to master bus");
-    assert.equal(afterStart.audio.musicBusActive, true, "Emotive music bus must be active after unlock");
-    assert.ok(afterStart.audio.activeKey.length > 0, "Adaptive harmonic key must be active");
-    assert.ok(
-      afterStart.audio.reactivity.bass >= 0 && afterStart.audio.reactivity.bass <= 1 && afterStart.audio.reactivity.breath > 0,
-      `AudioReactivityFrame out of bounds: ${JSON.stringify(afterStart.audio.reactivity)}`,
-    );
-
-    // Verify unobtrusive corner glyph opens soft feathered mist menu with Text Density & quiet note
-    await page.click(".corner-menu-btn");
-    await page.click('[data-density-opt="balanced"]');
-    assert.equal(await page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics().textDensity), "balanced");
-    await page.click('[data-density-opt="full"]');
-    assert.equal(await page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics().textDensity), "full");
-    await page.click('[data-density-opt="minimal"]');
-    assert.equal(await page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics().textDensity), "minimal");
-    const menuHasCare = await page.evaluate(() => Boolean(document.querySelector(".mist-menu .care-note")));
-    assert.equal(menuHasCare, true, "Corner mist menu must preserve A quiet note");
-    await page.click(".corner-menu-btn");
-
-    // Test "Read more" inline expand toggle in minimal mode, then collapse back
-    const hasReadMore = await page.evaluate(() => Boolean(document.querySelector(".read-more-btn")));
-    assert.equal(hasReadMore, true, "Minimal mode must expose subtle Read more toggle");
-    await page.click(".read-more-btn");
-    const expandedDensity = await page.evaluate(() => document.querySelector(".desk")?.getAttribute("data-density"));
-    assert.equal(expandedDensity, "full", "Clicking Read more must expand beat to full prose");
-    await page.click(".read-more-btn");
-    await page.evaluate(() => window.__GAME_TEST_HOOKS__.step(0.2, true));
-
-    // Gentle analogue mouse glide + off-target open-paper click (spawns guiding charcoal filament + musical nudge)
-    await page.mouse.move(420, 320);
-    await page.mouse.click(96, 130);
-    await page.mouse.move(620, 360, { steps: 5 });
-    await page.evaluate(() => window.__GAME_TEST_HOOKS__.step(0.18, true));
-
-    // 2. Act I · Overbooked (The Booked Floor — expanded charcoal sketchbook + sleek minimal strip)
+    // 2. Act I · Overbooked (The Booked Floor)
     const act1Stats = await readCompositeStats(page);
     assert.ok(act1Stats && act1Stats.mean > 0.08 && act1Stats.stdDev > 0.03, `Act 1 frame stats weak: ${JSON.stringify(act1Stats)}`);
     await page.screenshot({ path: path.join(QA_DIR, "02-act1-booked-floor.png") });
@@ -203,6 +181,29 @@ async function run() {
     assert.equal(borrowedCheck.diag.noraRewinds, 1, "Nora rewind counter must increment");
     await page.screenshot({ path: path.join(QA_DIR, "06-act5-borrowed-hours.png") });
     fs.copyFileSync(path.join(QA_DIR, "06-act5-borrowed-hours.png"), path.join(MEDIA_DIR, "act5-borrowed-hours.png"));
+
+    // 6b. Completion moment screenshot — Booked Floor with 3 tables cleared & golden celebration ring
+    await page.evaluate(() => {
+      window.__GAME_TEST_HOOKS__.jumpToScene("booked_floor", "grounded");
+      window.__GAME_TEST_HOOKS__.invokeAction("release_three");
+      window.__GAME_TEST_HOOKS__.step(0.32, true);
+    });
+    const completedFlag = await page.evaluate(() =>
+      Boolean(window.__GAME_TEST_HOOKS__.app.engine.snapshot().chapterComplete),
+    );
+    assert.equal(completedFlag, true, "Booked Floor should mark chapterComplete after release_three");
+    await page.screenshot({ path: path.join(QA_DIR, "06b-completion-moment.png") });
+
+    // 6c. Fresh first-time-player visual sweep across ALL 19 chapters
+    for (let i = 0; i < ALL_MECHANIC_IDS.length; i++) {
+      const id = ALL_MECHANIC_IDS[i];
+      await page.evaluate((sceneId) => {
+        window.__GAME_TEST_HOOKS__.jumpToScene(sceneId);
+        window.__GAME_TEST_HOOKS__.step(0.55, true);
+      }, id);
+      const fname = `${String(i + 1).padStart(2, "0")}-${id}.png`;
+      await page.screenshot({ path: path.join(CHAPTERS_DIR, fname) });
+    }
 
     // 7. Full playthroughs for ALL 4 endings
     const endingResults = {};
@@ -251,7 +252,7 @@ async function run() {
     });
     const settingsCheck = await page.evaluate(() => ({
       hasAmbientSlider: Boolean(document.querySelector('input[aria-label="Ambient intensity"]')),
-      hasCareNote: Boolean(document.querySelector(".mist-sheet .care-note")),
+      hasCareNote: Boolean(document.querySelector(".modal-card .care-note")),
     }));
     assert.equal(settingsCheck.hasAmbientSlider, true, "Settings modal must expose Ambient intensity slider");
     assert.equal(settingsCheck.hasCareNote, true, "Settings modal must include the gentle care note");
@@ -291,26 +292,23 @@ async function run() {
       window.__GAME_TEST_HOOKS__.jumpToScene("tide_ledger");
       window.__GAME_TEST_HOOKS__.commitChoice("settle_the_ledger");
     });
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__), null, { timeout: 25_000 });
-    await page.evaluate(() => window.__GAME_TEST_HOOKS__.manual(true));
+    await page.reload({ waitUntil: "networkidle" });
+    await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__), null, { timeout: 15_000 });
     const resumed = await page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics());
     assert.equal(resumed.sceneId, "unreliable_lighthouse", "Reload should resume on next scene after saved Tide Ledger");
 
     // Corrupt localStorage and verify clean fallback with zero errors
     await page.evaluate(() => {
       localStorage.setItem("quiet-hours/save-v1", "{corrupted-json!!!");
-      localStorage.setItem("quiet-hours/settings-v1", '{"graphicsQuality":"hacked","textDensity":"verbose"}');
+      localStorage.setItem("quiet-hours/settings-v1", '{"graphicsQuality":"hacked"}');
     });
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__), null, { timeout: 25_000 });
-    await page.evaluate(() => window.__GAME_TEST_HOOKS__.manual(true));
+    await page.reload({ waitUntil: "networkidle" });
+    await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__), null, { timeout: 15_000 });
     const recovered = await page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics());
     assert.equal(recovered.sceneId, "booked_floor", "Corrupted save should fall back cleanly to booked_floor");
     assert.equal(recovered.graphicsQuality, "ultra", "Corrupted settings should fall back to ultra");
-    assert.equal(recovered.textDensity, "minimal", "Corrupted textDensity should fall back to minimal");
 
-    // 13. Mobile viewport fit check (390x780)
+    // 13. Mobile viewport fit check (390x780 portrait + 780x390 landscape)
     await page.setViewportSize({ width: 390, height: 780 });
     await page.evaluate(() => {
       window.__GAME_TEST_HOOKS__.manual(true);
@@ -322,6 +320,135 @@ async function run() {
     assert.ok(mobileStats && mobileStats.mean > 0.1 && mobileStats.coverage > 0.85, `Mobile canvas rendered blank: ${JSON.stringify(mobileStats)}`);
     await page.screenshot({ path: path.join(QA_DIR, "11-mobile-viewport.png") });
 
+    await page.setViewportSize({ width: 780, height: 390 });
+    await page.evaluate(() => {
+      window.__GAME_TEST_HOOKS__.app.resize();
+      window.__GAME_TEST_HOOKS__.step(0.35, true);
+    });
+    await page.screenshot({ path: path.join(QA_DIR, "12-mobile-landscape.png") });
+
+    // 14. In-browser touch-emulated QA context (DPR 2, hasTouch, isMobile) at portrait 390x780 & landscape 780x390
+    const touchCtx = await browser.newContext({
+      viewport: { width: 390, height: 780 },
+      deviceScaleFactor: 2,
+      hasTouch: true,
+      isMobile: true,
+    });
+    const tpage = await touchCtx.newPage();
+    tpage.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(`[touch] ${msg.text()}`);
+    });
+    tpage.on("pageerror", (err) => pageErrors.push(`[touch] ${String(err)}`));
+    await tpage.goto(BASE_URL, { waitUntil: "networkidle" });
+    await tpage.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__), null, { timeout: 15_000 });
+    await tpage.evaluate(() => {
+      window.__GAME_TEST_HOOKS__.manual(true);
+      window.__GAME_TEST_HOOKS__.app.engine.startNewJourney();
+      window.__GAME_TEST_HOOKS__.step(0.4, true);
+    });
+
+    const tapStageNorm = async (pg, nx, ny) => {
+      const pt = await pg.evaluate(
+        ([x, y]) => {
+          const r = window.__GAME_TEST_HOOKS__.app.renderer.inkCanvas.getStageRect();
+          return { x: r.x + x * r.w, y: r.y + y * r.h };
+        },
+        [nx, ny],
+      );
+      await pg.touchscreen.tap(pt.x, pt.y);
+      await pg.evaluate(() => window.__GAME_TEST_HOOKS__.step(0.08, true));
+    };
+
+    // 14a. Misheard Street: tap each of the 3 horizontal signs via real touch and verify ONLY sign i flips
+    await tpage.evaluate(() => {
+      window.__GAME_TEST_HOOKS__.jumpToScene("misheard_street");
+      window.__GAME_TEST_HOOKS__.step(0.25, true);
+    });
+    const readMisheard = async () =>
+      tpage.evaluate(() =>
+        window.__GAME_TEST_HOOKS__.app.engine
+          .snapshot()
+          .primitives.filter((p) => p.kind === "rect" && p.y < 0.4 && p.h < 0.16)
+          .map((p) => p.fill === "paper"),
+      );
+    const ms0 = await readMisheard();
+    assert.deepEqual(ms0, [false, false, false], `Misheard initial signs wrong: ${JSON.stringify(ms0)}`);
+    await tapStageNorm(tpage, 0.265, 0.36);
+    const ms1 = await readMisheard();
+    assert.deepEqual(ms1, [true, false, false], `Tapping sign 0 should flip ONLY sign 0, got ${JSON.stringify(ms1)}`);
+    await tapStageNorm(tpage, 0.505, 0.36);
+    const ms2 = await readMisheard();
+    assert.deepEqual(ms2, [true, true, false], `Tapping sign 1 should flip ONLY sign 1, got ${JSON.stringify(ms2)}`);
+    await tapStageNorm(tpage, 0.745, 0.36);
+    const ms3 = await readMisheard();
+    assert.deepEqual(ms3, [true, true, true], `Tapping sign 2 should flip ONLY sign 2, got ${JSON.stringify(ms3)}`);
+    const msDone = await tpage.evaluate(() => Boolean(window.__GAME_TEST_HOOKS__.app.engine.snapshot().chapterComplete));
+    assert.equal(msDone, true, "Misheard Street must complete after touching all 3 signs");
+    await tpage.screenshot({ path: path.join(QA_DIR, "13-touch-misheard-street.png") });
+
+    // 14b. Wrong Lyric Weather: tap each of the 3 horizontal clouds via real touch and verify ONLY cloud i cycles
+    await tpage.evaluate(() => {
+      window.__GAME_TEST_HOOKS__.jumpToScene("wrong_lyric_weather");
+      window.__GAME_TEST_HOOKS__.step(0.25, true);
+    });
+    const readClouds = async () =>
+      tpage.evaluate(() =>
+        window.__GAME_TEST_HOOKS__.app.engine
+          .snapshot()
+          .primitives.filter((p) => p.kind === "rect" && p.y < 0.4 && p.h < 0.16)
+          .map((p) => p.label),
+      );
+    const cl0 = await readClouds();
+    await tapStageNorm(tpage, 0.28, 0.22);
+    const cl1 = await readClouds();
+    assert.notEqual(cl1[0], cl0[0], "Cloud 0 must cycle on touch");
+    assert.equal(cl1[1], cl0[1], "Cloud 1 must NOT change when cloud 0 is tapped");
+    assert.equal(cl1[2], cl0[2], "Cloud 2 must NOT change when cloud 0 is tapped");
+    await tapStageNorm(tpage, 0.5, 0.3);
+    const cl2 = await readClouds();
+    assert.equal(cl2[0], cl1[0], "Cloud 0 must NOT change when cloud 1 is tapped");
+    assert.notEqual(cl2[1], cl1[1], "Cloud 1 must cycle on touch");
+    assert.equal(cl2[2], cl1[2], "Cloud 2 must NOT change when cloud 1 is tapped");
+    await tapStageNorm(tpage, 0.72, 0.22);
+    const cl3 = await readClouds();
+    assert.equal(cl3[0], cl2[0], "Cloud 0 must NOT change when cloud 2 is tapped");
+    assert.equal(cl3[1], cl2[1], "Cloud 1 must NOT change when cloud 2 is tapped");
+    assert.notEqual(cl3[2], cl2[2], "Cloud 2 must cycle on touch");
+    await tpage.screenshot({ path: path.join(QA_DIR, "14-touch-wrong-lyric-weather.png") });
+
+    // 14c. Unreliable Lighthouse in default Minimal text mode: toggle_beam button visible & touch-operable
+    await tpage.evaluate(() => {
+      window.__GAME_TEST_HOOKS__.jumpToScene("unreliable_lighthouse");
+      window.__GAME_TEST_HOOKS__.step(0.3, true);
+    });
+    const density = await tpage.evaluate(() => window.__GAME_TEST_HOOKS__.app.engine.settings.textDensity);
+    assert.equal(density, "minimal", "Default textDensity must be minimal");
+    const beamBefore = await tpage.evaluate(() => {
+      const b = window.__GAME_TEST_HOOKS__.app.engine.snapshot().primitives.find((p) => p.kind === "beam");
+      return b?.spread ?? 0;
+    });
+    const beamBtn = tpage.locator('button[data-action="toggle_beam"]');
+    assert.equal(await beamBtn.isVisible(), true, "toggle_beam must be visible by default in Minimal mode");
+    await beamBtn.tap();
+    await tpage.evaluate(() => window.__GAME_TEST_HOOKS__.step(0.25, true));
+    const beamWide = await tpage.evaluate(() => {
+      const b = window.__GAME_TEST_HOOKS__.app.engine.snapshot().primitives.find((p) => p.kind === "beam");
+      return b?.spread ?? 0;
+    });
+    assert.ok(beamWide > 0.5 && beamWide > beamBefore, `Expected widened beam > 0.5, got ${beamWide} (was ${beamBefore})`);
+    await tpage.screenshot({ path: path.join(QA_DIR, "15-touch-lighthouse-minimal.png") });
+
+    // 14d. Touch-emulated landscape 780x390 check (ensure toggle_beam remains visible & unclipped)
+    await tpage.setViewportSize({ width: 780, height: 390 });
+    await tpage.evaluate(() => {
+      window.__GAME_TEST_HOOKS__.app.resize();
+      window.__GAME_TEST_HOOKS__.step(0.25, true);
+    });
+    assert.equal(await beamBtn.isVisible(), true, "toggle_beam must remain visible at 780x390 landscape");
+    await tpage.screenshot({ path: path.join(QA_DIR, "16-touch-landscape-lighthouse.png") });
+
+    await touchCtx.close();
+
     assert.deepEqual(consoleErrors, [], `Console errors detected: ${consoleErrors.join("; ")}`);
     assert.deepEqual(pageErrors, [], `Page errors detected: ${pageErrors.join("; ")}`);
     assert.deepEqual(externalRequests, [], `External network requests detected: ${externalRequests.join("; ")}`);
@@ -329,7 +456,8 @@ async function run() {
     console.log("[qa] Quiet Hours WebGL QA PASSED:");
     console.log("  - Ultra default WebGL renderer:", JSON.stringify(gpuAfter));
     console.log("  - 4 endings verified in-browser:", JSON.stringify(endingResults));
-    console.log("  - Screenshots saved to artifacts/qa/ (11) and artifacts/media/ (6)");
+    console.log("  - Touch-emulated QA (DPR 2, 390x780 & 780x390): Misheard Street, Wrong Lyric Weather, Lighthouse Minimal mode PASSED");
+    console.log("  - Screenshots saved to artifacts/qa/ (17) and artifacts/media/ (6)");
   } finally {
     await browser.close();
     await server.stop();

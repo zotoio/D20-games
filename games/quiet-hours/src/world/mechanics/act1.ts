@@ -28,12 +28,22 @@ export function createBookedFloor(_rng: SeededRng, _state: NarrativeState): Scen
     step(dt: number, input: SceneInput, emitFoley: (cue: FoleyCue) => void) {
       clock += dt;
       if (input.clicked) {
-        const gx = Math.floor((input.clickX - 0.14) / 0.18);
-        const gy = Math.floor((input.clickY - 0.22) / 0.2);
-        if (gx >= 0 && gx < cols && gy >= 0 && gy < rows) {
-          cursor = gy * cols + gx;
-          toggle(cursor, emitFoley);
+        // Nearest booth rect center matching emitted primitives (x=0.14+c*0.18, w=0.16; y=0.22+r*0.2, h=0.17)
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const cx = 0.14 + c * 0.18 + 0.08;
+            const cy = 0.22 + r * 0.2 + 0.085;
+            const d = Math.hypot(input.clickX - cx, input.clickY - cy);
+            if (d < bestDist) {
+              bestDist = d;
+              bestIdx = r * cols + c;
+            }
+          }
         }
+        cursor = bestIdx;
+        toggle(cursor, emitFoley);
       }
       if (input.moveX !== 0 && Math.floor(clock * 8) !== Math.floor((clock - dt) * 8)) {
         cursor = (cursor + (input.moveX > 0 ? 1 : cols * rows - 1)) % (cols * rows);
@@ -105,10 +115,17 @@ export function createBookedFloor(_rng: SeededRng, _state: NarrativeState): Scen
           });
         }
       }
+      const nextBoothIdx = reserved.findIndex((r, idx) => r && (idx === 1 || idx === 5 || idx === 9));
+      const hintIdx = openCount >= 3 ? cursor : nextBoothIdx >= 0 ? nextBoothIdx : Math.max(0, reserved.findIndex(Boolean));
+      const hx = 0.14 + (hintIdx % cols) * 0.18 + 0.08;
+      const hy = 0.22 + Math.floor(hintIdx / cols) * 0.2 + 0.085;
       return {
         id: "booked_floor",
-        progress: Math.min(1, moves / 3),
+        progress: Math.min(1, openCount / 3),
         readyToResolve: moves >= 1,
+        chapterComplete: openCount >= 3,
+        goalCurrent: Math.min(3, openCount),
+        goalTarget: 3,
         suggestedChoiceId: openCount >= 3 ? "honest_gaps" : "cram_every_seat",
         liveEmotion: emotion,
         statusLine:
@@ -126,7 +143,9 @@ export function createBookedFloor(_rng: SeededRng, _state: NarrativeState): Scen
         ],
         liveDialogue: SCENE_NARRATIVE.booked_floor.dialogue,
         primitives,
-        bloomFocus: [0.14 + (cursor % cols) * 0.18 + 0.08, 0.22 + Math.floor(cursor / cols) * 0.2 + 0.08],
+        bloomFocus: [hx, hy],
+        targetHint: [hx, hy],
+        interactionKind: "tap",
       };
     },
   };
@@ -144,11 +163,11 @@ export function createSplitShift(_rng: SeededRng, _state: NarrativeState): Scene
   let reunited = false;
 
   const checkTasks = (emitFoley: (cue: FoleyCue) => void) => {
-    if (!voiceDone && Math.hypot(voiceX - 0.26, voiceY - 0.34) < 0.11) {
+    if (!voiceDone && Math.hypot(voiceX - 0.26, voiceY - 0.34) < 0.15) {
       voiceDone = true;
       emitFoley("brass");
     }
-    if (!handsDone && Math.hypot(handsX - 0.74, handsY - 0.34) < 0.11) {
+    if (!handsDone && Math.hypot(handsX - 0.74, handsY - 0.34) < 0.15) {
       handsDone = true;
       emitFoley("press");
     }
@@ -278,6 +297,9 @@ export function createSplitShift(_rng: SeededRng, _state: NarrativeState): Scene
         id: "split_shift",
         progress: reunited ? 1 : (Number(voiceDone) + Number(handsDone)) / 2,
         readyToResolve: reunited || (voiceDone && handsDone),
+        chapterComplete: reunited || (voiceDone && handsDone),
+        goalCurrent: reunited ? 2 : Number(voiceDone) + Number(handsDone),
+        goalTarget: 2,
         suggestedChoiceId: reunited ? "reunite_shift" : "keep_split",
         liveEmotion: emotion,
         statusLine: reunited
@@ -289,12 +311,15 @@ export function createSplitShift(_rng: SeededRng, _state: NarrativeState): Scene
         ],
         buttons: [
           { id: "switch_half", label: `Switch Half (Tab: ${activeHalf === "voice" ? "Voice" : "Hands"})` },
-          { id: "work_active", label: "Complete Active Room (Space)", emphasis: "primary" },
+          { id: "work_active", label: "Complete Active Room", emphasis: "primary" },
           { id: "cancel_clash", label: "Cancel 21:00 Clash & Reunite", active: reunited },
         ],
         liveDialogue: SCENE_NARRATIVE.split_shift.dialogue,
         primitives,
         bloomFocus: reunited ? [0.5, 0.5] : activeHalf === "voice" ? [voiceX, voiceY] : [handsX, handsY],
+        targetHint: reunited ? [0.5, 0.5] : !voiceDone ? [0.26, 0.34] : !handsDone ? [0.74, 0.34] : [0.5, 0.5],
+        playerPos: reunited ? [0.5, 0.56] : activeHalf === "voice" ? [voiceX, voiceY] : [handsX, handsY],
+        interactionKind: "tap",
       };
     },
   };
@@ -326,8 +351,22 @@ export function createDriftingStop(_rng: SeededRng, _state: NarrativeState): Sce
     step(dt: number, input: SceneInput, emitFoley: (cue: FoleyCue) => void) {
       clock += dt;
       if (input.clicked) {
-        if (input.clickX < 0.45) shiftBoard(5, emitFoley);
-        else if (input.clickX > 0.55) shiftBoard(-5, emitFoley);
+        if (input.clickX >= 0.2 && input.clickX <= 0.38 && input.clickY >= 0.4 && input.clickY <= 0.7) {
+          // Clicking the kerb anchor snaps Stop 7 straight to true 22:10
+          boardMin = REAL_MIN;
+          touched = true;
+          emitFoley("bloom");
+        } else if (input.clickX >= 0.68 && input.clickX <= 0.9 && input.clickY >= 0.48 && input.clickY <= 0.72) {
+          // Clicking Mrs. Hale's hydrangeas pulls the board back early (-10m)
+          shiftBoard(-10, emitFoley);
+        } else if (Math.hypot(input.clickX - 0.5, input.clickY - 0.25) < 0.14) {
+          // Clicking the pocket watch dial steps forward cleanly (+10m toward 22:10)
+          shiftBoard(boardMin < REAL_MIN ? 10 : -10, emitFoley);
+        } else if (input.clickX < 0.5) {
+          shiftBoard(5, emitFoley);
+        } else {
+          shiftBoard(-5, emitFoley);
+        }
       }
       if (input.moveX !== 0 && Math.floor(clock * 5) !== Math.floor((clock - dt) * 5)) {
         shiftBoard(input.moveX > 0 ? 5 : -5, emitFoley);
@@ -366,8 +405,11 @@ export function createDriftingStop(_rng: SeededRng, _state: NarrativeState): Sce
       ];
       return {
         id: "drifting_stop",
-        progress: touched ? 1 : 0.3,
+        progress: honest ? 1 : touched ? 0.65 : 0.15,
         readyToResolve: touched,
+        chapterComplete: honest,
+        goalCurrent: honest ? 1 : 0,
+        goalTarget: 1,
         suggestedChoiceId: honest ? "honest_timetable" : "comforting_lie",
         liveEmotion: emotion,
         statusLine: honest
@@ -386,6 +428,8 @@ export function createDriftingStop(_rng: SeededRng, _state: NarrativeState): Sce
         liveDialogue: SCENE_NARRATIVE.drifting_stop.dialogue,
         primitives,
         bloomFocus: [stopX, 0.5],
+        targetHint: honest ? [0.29, 0.52] : [0.5, 0.22],
+        interactionKind: "dial",
       };
     },
   };
@@ -413,7 +457,7 @@ export function createChoirOfMachines(rng: SeededRng, _state: NarrativeState): S
   const triggerLane = (lane: number, emitFoley: (cue: FoleyCue) => void) => {
     lastFlashLane = lane;
     flashTimer = 0.2;
-    const candidate = notes.find((n) => !n.hit && !n.missed && n.lane === lane && Math.abs(n.y - 0.74) < 0.12);
+    const candidate = notes.find((n) => !n.hit && !n.missed && n.lane === lane && Math.abs(n.y - 0.74) < 0.18);
     if (candidate) {
       candidate.hit = true;
       hits += 1;
@@ -444,8 +488,17 @@ export function createChoirOfMachines(rng: SeededRng, _state: NarrativeState): S
         const nearest = notes.find((n) => !n.hit && !n.missed && n.y > 0.55);
         triggerLane(nearest ? nearest.lane : 0, emitFoley);
       } else if (input.clicked) {
-        const lane = Math.floor((input.clickX - 0.14) / 0.18);
-        if (lane >= 0 && lane < 4) triggerLane(lane, emitFoley);
+        // Exact nearest lane center matching emitted note centers (0.215 + i * 0.18)
+        let bestLane = 0;
+        let bestDist = Infinity;
+        for (let i = 0; i < 4; i++) {
+          const d = Math.abs(input.clickX - (0.215 + i * 0.18));
+          if (d < bestDist) {
+            bestDist = d;
+            bestLane = i;
+          }
+        }
+        triggerLane(bestLane, emitFoley);
       }
     },
     invokeAction(actionId: string, emitFoley: (cue: FoleyCue) => void) {
@@ -530,6 +583,9 @@ export function createChoirOfMachines(rng: SeededRng, _state: NarrativeState): S
         id: "choir_of_machines",
         progress: done / notes.length,
         readyToResolve: done >= 4,
+        chapterComplete: done >= 6,
+        goalCurrent: Math.min(6, done),
+        goalTarget: 6,
         suggestedChoiceId: strayInstruments >= 3 ? "embrace_choir" : "drill_perfection",
         liveEmotion: emotion,
         statusLine:
@@ -550,6 +606,12 @@ export function createChoirOfMachines(rng: SeededRng, _state: NarrativeState): S
         liveDialogue: SCENE_NARRATIVE.choir_of_machines.dialogue,
         primitives,
         bloomFocus: [0.5, 0.56],
+        targetHint: [
+          0.215 +
+            (notes.find((n) => !n.hit && !n.missed && n.y > 0.25)?.lane ?? 1) * 0.18,
+          0.74,
+        ],
+        interactionKind: "tap",
         audioHints: {
           strayVoices: strayInstruments,
         },

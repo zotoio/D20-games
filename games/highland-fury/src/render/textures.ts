@@ -935,3 +935,181 @@ export function createTagTexture(
   tex.needsUpdate = true;
   return tex;
 }
+
+/** Stop-motion cardboard judging scorecard texture for Lord Archibald's eccentric antiques. */
+export function createScorecardTexture(
+  headline: string,
+  subtext: string,
+  accentHex = "#c94232",
+): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(256, 176);
+  // Warm cream card stock with subtle fiber grain
+  ctx.fillStyle = "#f5eedc";
+  ctx.beginPath();
+  ctx.roundRect(8, 8, 240, 160, 14);
+  ctx.fill();
+
+  ctx.strokeStyle = accentHex;
+  ctx.lineWidth = 8;
+  ctx.stroke();
+
+  ctx.strokeStyle = "rgba(92, 69, 50, 0.35)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(19, 19, 218, 138);
+
+  ctx.fillStyle = accentHex;
+  ctx.textAlign = "center";
+  ctx.font = "800 50px sans-serif";
+  ctx.fillText(headline, 128, 92);
+
+  ctx.fillStyle = "#3a2e25";
+  ctx.font = "700 22px sans-serif";
+  ctx.fillText(subtext, 128, 132);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Hand-painted pastel Scottish stripe & wool-knit pattern for the floating teacup lighthouse buoy. */
+export function createTeacupPatternTexture(): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(256, 128);
+  ctx.fillStyle = "#b8d9e6";
+  ctx.fillRect(0, 0, 256, 128);
+  ctx.fillStyle = "#f4efe4";
+  ctx.fillRect(0, 0, 256, 18);
+  ctx.fillRect(0, 110, 256, 18);
+  // Soft hand-stitched coastal wave scallop band
+  ctx.strokeStyle = "#4d7f96";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  for (let x = 0; x <= 256; x += 32) {
+    ctx.arc(x + 16, 64, 16, Math.PI, 0, false);
+  }
+  ctx.stroke();
+  ctx.fillStyle = "#e2be58";
+  for (let x = 16; x < 256; x += 32) {
+    ctx.beginPath();
+    ctx.arc(x, 36, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  return toTexture(canvas, 2, 1, true);
+}
+
+/**
+ * High-resolution alpha-cutout layered Highland cow hair-card texture:
+ * Paints ~220 individual tapered, gently waved hair strands with darker root AO,
+ * rich natural auburn/ginger/chestnut/dark-peat strand variation, and sunlit copper/honey tips.
+ */
+export function createHairCardTexture(
+  baseHex: number,
+  tipHex: number,
+  seed: number,
+): THREE.CanvasTexture {
+  const rng = new SeededRng(seed + 4111);
+  const w = 256;
+  const h = 512;
+  const [canvas, ctx] = makeCanvas(w, h);
+  ctx.clearRect(0, 0, w, h);
+
+  const base = new THREE.Color(baseHex);
+  const root = base.clone().multiplyScalar(0.36);
+  const mid = base.clone();
+  const tip = new THREE.Color(tipHex).lerp(new THREE.Color(0xf4d29c), 0.28);
+  const col = new THREE.Color();
+
+  // Soft opaque undercoat near the root so hair cards never show bald gaps against the body
+  const underGrad = ctx.createLinearGradient(0, 0, 0, h * 0.62);
+  underGrad.addColorStop(0, `rgba(${Math.round(root.r * 255)},${Math.round(root.g * 255)},${Math.round(root.b * 255)},0.96)`);
+  underGrad.addColorStop(0.58, `rgba(${Math.round(mid.r * 255)},${Math.round(mid.g * 255)},${Math.round(mid.b * 255)},0.82)`);
+  underGrad.addColorStop(1, `rgba(${Math.round(mid.r * 255)},${Math.round(mid.g * 255)},${Math.round(mid.b * 255)},0)`);
+  ctx.beginPath();
+  ctx.moveTo(w * 0.14, 0);
+  ctx.lineTo(w * 0.86, 0);
+  ctx.quadraticCurveTo(w * 0.92, h * 0.45, w * 0.5, h * 0.64);
+  ctx.quadraticCurveTo(w * 0.08, h * 0.45, w * 0.14, 0);
+  ctx.closePath();
+  ctx.fillStyle = underGrad;
+  ctx.fill();
+
+  // 240 individual curved tapering Highland hair strands with feathered tips!
+  for (let i = 0; i < 240; i++) {
+    const startX = rng.range(w * 0.1, w * 0.9);
+    const centerBias = Math.abs(startX / w - 0.5) * 2; // 0 center, 1 edge
+    const strandLen = h * rng.range(0.58, 0.99) * (1 - centerBias * 0.26);
+    const wave1 = rng.range(-26, 26);
+    const wave2 = rng.range(-34, 34);
+    const endX = startX + wave2 * 0.55;
+    const width = rng.range(2.2, 6.2);
+
+    const shade = rng.range(-0.14, 0.16);
+    const isHighlight = i % 9 === 0;
+    const strandMid = col.copy(mid).offsetHSL(rng.range(-0.02, 0.02), rng.range(-0.06, 0.08), shade).clone();
+    const strandTip = isHighlight
+      ? tip.clone().lerp(new THREE.Color(0xfff0cc), 0.35)
+      : tip.clone().offsetHSL(rng.range(-0.02, 0.02), rng.range(-0.05, 0.06), shade * 0.8);
+
+    const g = ctx.createLinearGradient(startX, 0, endX, strandLen);
+    g.addColorStop(0, `rgba(${Math.round(root.r * 255)},${Math.round(root.g * 255)},${Math.round(root.b * 255)},0.98)`);
+    g.addColorStop(0.32, `rgba(${Math.round(strandMid.r * 255)},${Math.round(strandMid.g * 255)},${Math.round(strandMid.b * 255)},0.96)`);
+    g.addColorStop(0.84, `rgba(${Math.round(strandTip.r * 255)},${Math.round(strandTip.g * 255)},${Math.round(strandTip.b * 255)},0.92)`);
+    g.addColorStop(1, `rgba(${Math.round(strandTip.r * 255)},${Math.round(strandTip.g * 255)},${Math.round(strandTip.b * 255)},0.0)`);
+
+    ctx.strokeStyle = g;
+    ctx.lineWidth = width;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(startX, 0);
+    ctx.bezierCurveTo(
+      startX + wave1 * 0.5,
+      strandLen * 0.34,
+      startX - wave1 * 0.45 + wave2 * 0.3,
+      strandLen * 0.68,
+      endX,
+      strandLen,
+    );
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Longitudinal tangent-space normal map giving Highland hair cards crisp anisotropic-feel strand specular sheen. */
+export function createHairCardNormalTexture(seed: number): THREE.CanvasTexture {
+  const rng = new SeededRng(seed + 4229);
+  const w = 128;
+  const h = 128;
+  const [canvas, ctx] = makeCanvas(w, h);
+  const img = ctx.createImageData(w, h);
+  const d = img.data;
+  const colShift = new Float32Array(w);
+  for (let x = 0; x < w; x++) colShift[x] = rng.range(0, Math.PI * 2);
+
+  for (let y = 0; y < h; y++) {
+    const v = y / h;
+    for (let x = 0; x < w; x++) {
+      const idx = (y * w + x) * 4;
+      const nx =
+        Math.sin(x * 0.68 + Math.sin(v * 7.2 + colShift[x % 16]!) * 1.4) * 0.45 +
+        Math.sin(x * 1.55 + v * 4.5) * 0.25;
+      const ny = Math.cos(v * 6.0 + x * 0.12) * 0.12;
+      const nz = Math.sqrt(Math.max(0.1, 1 - nx * nx - ny * ny));
+      d[idx] = Math.round((nx * 0.5 + 0.5) * 255);
+      d[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+      d[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+      d[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}

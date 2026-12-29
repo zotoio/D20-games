@@ -32,7 +32,7 @@ export function createSaltAndSilence(_rng: SeededRng, _state: NarrativeState): S
         maraX = clamp(maraX + input.moveX * dt * 0.28, 0.12, Math.min(0.88, furthestReed + 0.08));
       }
       if (input.clicked) {
-        if (input.clickX > maraX) speak(false, emitFoley);
+        speak(false, emitFoley);
       }
       if (input.primaryPressed) speak(false, emitFoley);
       if (drinkerAwake) {
@@ -107,6 +107,10 @@ export function createSaltAndSilence(_rng: SeededRng, _state: NarrativeState): S
         id: "salt_and_silence",
         progress: clamp((maraX - 0.14) / 0.7, 0, 1),
         readyToResolve: arrived || voice <= 15,
+        chapterComplete: arrived,
+        goalCurrent: Math.round(clamp((maraX - 0.14) / 0.7, 0, 1) * 3),
+        goalTarget: 3,
+        playerPos: [maraX, 0.56],
         suggestedChoiceId: !drinkerAwake && voice >= 35 ? "measured_voice" : "empty_the_well",
         liveEmotion: drinkerAwake ? "unspoken_storm" : arrived ? "grounded" : "dissociated",
         statusLine: drinkerAwake
@@ -126,6 +130,8 @@ export function createSaltAndSilence(_rng: SeededRng, _state: NarrativeState): S
         liveDialogue: SCENE_NARRATIVE.salt_and_silence.dialogue,
         primitives,
         bloomFocus: [maraX, 0.56],
+        targetHint: [Math.min(0.88, maraX + 0.14), 0.56],
+        interactionKind: "tap",
         audioHints: {
           voiceScarcity: clamp(1 - voice / 100, 0, 1),
           caveDepth: 0.45,
@@ -156,7 +162,7 @@ export function createEchoCartographer(_rng: SeededRng, _state: NarrativeState):
     shouts += 1;
     rings.push({ x: px, y: py, r: 0.03, alpha: 1 });
     for (const c of cairns) {
-      if (Math.hypot(c.x - px, c.y - py) < 0.38) c.found = true;
+      if (Math.hypot(c.x - px, c.y - py) < 0.44) c.found = true;
     }
     // Echo-hunters glide directly toward where Mara shouted!
     for (const h of hunters) {
@@ -268,6 +274,10 @@ export function createEchoCartographer(_rng: SeededRng, _state: NarrativeState):
         id: "echo_cartographer",
         progress: foundCount / 3,
         readyToResolve: foundCount >= 2 || shouts >= 1 || edgedQuiet,
+        chapterComplete: foundCount === 3,
+        goalCurrent: foundCount,
+        goalTarget: 3,
+        playerPos: [px, py],
         suggestedChoiceId: foundCount >= 2 ? "map_every_cairn" : "hug_the_dark",
         liveEmotion: foundCount === 3 ? "grounded" : "unspoken_storm",
         statusLine: `${foundCount}/3 drowned cairns charted. Shout (Space) paints chalk walls — then step clear of hunters.`,
@@ -280,6 +290,11 @@ export function createEchoCartographer(_rng: SeededRng, _state: NarrativeState):
         liveDialogue: SCENE_NARRATIVE.echo_cartographer.dialogue,
         primitives,
         bloomFocus: [px, py],
+        targetHint: (() => {
+          const next = cairns.find((c) => !c.found);
+          return next ? [next.x, next.y] : [px, py];
+        })(),
+        interactionKind: "tap",
         audioHints: {
           voiceScarcity: clamp(shouts / 4, 0, 1),
           caveDepth: 1.0,
@@ -312,11 +327,19 @@ export function createTideLedger(_rng: SeededRng, _state: NarrativeState): Scene
     id: "tide_ledger",
     step(dt: number, input: SceneInput, emitFoley: (cue: FoleyCue) => void) {
       if (input.clicked) {
-        const rowIdx = Math.floor((input.clickY - 0.22) / 0.17);
-        if (rowIdx >= 0 && rowIdx < 3) {
-          selected = rowIdx;
-          adjust(rowIdx, input.clickX < 0.5 ? -1 : 1, emitFoley);
+        // Exact nearest ledger row center matching emitted rows (y = 0.22 + i*0.17, h = 0.13 => centers 0.285, 0.455, 0.625)
+        let bestRow = 0;
+        let bestDist = Infinity;
+        for (let i = 0; i < 3; i++) {
+          const cy = 0.22 + i * 0.17 + 0.065;
+          const d = Math.abs(input.clickY - cy);
+          if (d < bestDist) {
+            bestDist = d;
+            bestRow = i;
+          }
         }
+        selected = bestRow;
+        adjust(bestRow, input.clickX < 0.54 ? -1 : 1, emitFoley);
       }
       if (input.primaryPressed) adjust(selected, -1, emitFoley);
       if (input.secondaryPressed) selected = (selected + 1) % 3;
@@ -380,8 +403,11 @@ export function createTideLedger(_rng: SeededRng, _state: NarrativeState): Scene
       });
       return {
         id: "tide_ledger",
-        progress: edits > 0 ? 1 : 0.3,
+        progress: balanced ? 1 : clamp((net + 5) / 5, 0.1, 0.9),
         readyToResolve: edits >= 1,
+        chapterComplete: balanced,
+        goalCurrent: rows.filter((r) => r.owed - r.drawn >= 0).length,
+        goalTarget: 3,
         suggestedChoiceId: balanced ? "settle_the_ledger" : "defer_the_debt",
         liveEmotion: balanced ? "grounded" : "unspoken_storm",
         statusLine: balanced
@@ -398,6 +424,12 @@ export function createTideLedger(_rng: SeededRng, _state: NarrativeState): Scene
         liveDialogue: SCENE_NARRATIVE.tide_ledger.dialogue,
         primitives,
         bloomFocus: [0.5, tideY],
+        targetHint: (() => {
+          const debtIdx = rows.findIndex((r) => r.owed - r.drawn < 0);
+          const idx = debtIdx >= 0 ? debtIdx : selected;
+          return [0.36, 0.22 + idx * 0.17 + 0.065];
+        })(),
+        interactionKind: "dial",
         rainOverride: balanced ? 0.05 : surgeLevel,
       };
     },
@@ -422,7 +454,7 @@ export function createUnreliableLighthouse(_rng: SeededRng, _state: NarrativeSta
         wideMode = !wideMode;
         emitFoley("brass");
       }
-      if (input.pointerDown || input.clicked) {
+      if (input.pointerDown || input.clicked || Math.hypot(input.pointerX - 0.5, input.pointerY - 0.5) > 0.04) {
         beamAngle = clamp(Math.atan2(input.pointerY - 0.82, input.pointerX - 0.5), -Math.PI * 0.88, -Math.PI * 0.12);
       } else if (input.moveX !== 0) {
         beamAngle = clamp(beamAngle + input.moveX * dt * 1.15, -Math.PI * 0.88, -Math.PI * 0.12);
@@ -507,6 +539,9 @@ export function createUnreliableLighthouse(_rng: SeededRng, _state: NarrativeSta
         id: "unreliable_lighthouse",
         progress: ferryHome || allLit ? 1 : ships[0]!.progress,
         readyToResolve: ferryHome || allLit || lampStrain > 0.5,
+        chapterComplete: ferryHome || allLit,
+        goalCurrent: ferryHome ? 1 : allLit ? 1 : 0,
+        goalTarget: 1,
         suggestedChoiceId: wideMode && lampStrain > 0.5 ? "hold_whole_harbour" : "bring_one_home",
         liveEmotion: ferryHome ? "grounded" : wideMode ? "overbooked" : "dissociated",
         statusLine: wideMode
@@ -519,13 +554,18 @@ export function createUnreliableLighthouse(_rng: SeededRng, _state: NarrativeSta
           { label: "Lens Strain", value: lampStrain, display: `${Math.round(lampStrain * 100)}%`, tone: lampStrain > 0.6 ? "warn" : "ink" },
         ],
         buttons: [
-          { id: "toggle_beam", label: wideMode ? "Mode: Wide Fragile Sweep (Space)" : "Mode: Narrow Steady Beam (Space)", active: wideMode },
+          { id: "toggle_beam", label: wideMode ? "Wide Fragile Sweep" : "Narrow Steady Beam", active: wideMode },
           { id: "guide_ferry", label: "Guide Mail Ferry Home", emphasis: "primary", active: ferryHome && !wideMode },
           { id: "light_all", label: "Hold Whole Harbour Real", emphasis: "warn", active: wideMode && allLit },
         ],
         liveDialogue: SCENE_NARRATIVE.unreliable_lighthouse.dialogue,
         primitives,
         bloomFocus: [0.5 + Math.cos(beamAngle) * 0.32, 0.82 + Math.sin(beamAngle) * 0.32],
+        targetHint: [
+          0.5 + Math.cos(ships[0]!.angle) * ships[0]!.dist,
+          0.82 + Math.sin(ships[0]!.angle) * ships[0]!.dist,
+        ],
+        interactionKind: "drag",
       };
     },
   };

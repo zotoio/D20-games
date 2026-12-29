@@ -78,11 +78,11 @@ export function createBorrowedHours(_rng: SeededRng, initialState: NarrativeStat
       if (input.digitPressed === 1) answerBeat(0, emitFoley);
       if (input.digitPressed === 2) answerBeat(1, emitFoley);
       if (input.clicked) {
-        if (Math.hypot(input.clickX - 0.5, input.clickY - 0.48) < 0.14) {
+        if (Math.hypot(input.clickX - 0.5, input.clickY - 0.48) < 0.17) {
           triggerRewind(emitFoley);
-        } else if (input.clickX < 0.45) {
+        } else if (input.clickX < 0.5) {
           answerBeat(0, emitFoley);
-        } else if (input.clickX > 0.55) {
+        } else {
           answerBeat(1, emitFoley);
         }
       }
@@ -146,6 +146,9 @@ export function createBorrowedHours(_rng: SeededRng, initialState: NarrativeStat
         id: "borrowed_hours",
         progress: finishedBeats ? 1 : (beatIndex + 0.5) / 3,
         readyToResolve: finishedBeats || localRewinds >= 2,
+        chapterComplete: finishedBeats,
+        goalCurrent: finishedBeats ? 3 : beatIndex,
+        goalTarget: 3,
         suggestedChoiceId: localRewinds >= 2 || candidCount < 2 ? "rewind_until_safe" : "stay_in_present_talk",
         liveEmotion: emotion,
         statusLine:
@@ -166,6 +169,8 @@ export function createBorrowedHours(_rng: SeededRng, initialState: NarrativeStat
         liveDialogue,
         primitives,
         bloomFocus: [0.5, 0.48],
+        targetHint: [0.5, 0.48],
+        interactionKind: "hold",
         audioHints: {
           rewindCount: localRewinds,
         },
@@ -223,9 +228,18 @@ export function createLocalGravityGarden(_rng: SeededRng, state: NarrativeState)
       if (input.digitPressed === 3) selectedKind = "seed";
 
       if (input.clicked) {
-        const dx = input.clickX - 0.5;
-        const dy = input.clickY - 0.5;
-        launchBody(Math.hypot(dx, dy), Math.atan2(dy, dx), emitFoley);
+        // Match rendered circular orbits (drawn with radius * min(stageW, stageH)) on any aspect ratio
+        const aspect = input.stageAspect && input.stageAspect > 0 ? input.stageAspect : 1;
+        const dx = (input.clickX - 0.5) * (aspect >= 1 ? aspect : 1);
+        const dy = (input.clickY - 0.5) * (aspect < 1 ? 1 / aspect : 1);
+        const rawR = Math.hypot(dx, dy);
+        // Gentle snap-to-orbit rings (0.17, 0.245, 0.32) so building constellations feels calm and poetic
+        const rings = [0.17, 0.245, 0.32];
+        let bestR = rawR;
+        if (rawR >= 0.13) {
+          bestR = rings.reduce((best, ring) => (Math.abs(ring - rawR) < Math.abs(best - rawR) ? ring : best), rings[0]!);
+        }
+        launchBody(bestR, Math.atan2(dy, dx), emitFoley);
       }
       if (input.primaryPressed) {
         const stableCount = bodies.filter((b) => !b.spiraling).length;
@@ -288,6 +302,9 @@ export function createLocalGravityGarden(_rng: SeededRng, state: NarrativeState)
         id: "local_gravity_garden",
         progress: Math.min(1, stable.length / 3),
         readyToResolve: ready,
+        chapterComplete: ready,
+        goalCurrent: Math.min(3, stable.length),
+        goalTarget: 3,
         suggestedChoiceId: "harvest_constellation",
         liveEmotion: ready || honestRoute ? "grounded" : state.emotionalState,
         statusLine: ready
@@ -300,11 +317,13 @@ export function createLocalGravityGarden(_rng: SeededRng, state: NarrativeState)
           { id: "pick_stone", label: "1: Beach Stone", active: selectedKind === "stone" },
           { id: "pick_rain", label: "2: Rainwater", active: selectedKind === "rain" },
           { id: "pick_seed", label: "3: Winter Thyme", active: selectedKind === "seed" },
-          { id: "launch_stable", label: "Place Into Orbit (Space)", emphasis: "primary" },
+          { id: "launch_stable", label: "Place Into Orbit", emphasis: "primary" },
         ],
         liveDialogue: SCENE_NARRATIVE.local_gravity_garden.dialogue,
         primitives,
         bloomFocus: [0.5, 0.5],
+        targetHint: [0.5 + 0.17 + (stable.length % 3) * 0.075, 0.5],
+        interactionKind: "tap",
         audioHints: {
           orbits: bodies.map((b) => ({
             kind: b.kind,

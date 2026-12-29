@@ -94,7 +94,7 @@ async function measurePerf(page, quality) {
   return res;
 }
 
-const report = { stage, resolution: `${DESK_W}x${DESK_H}`, mobile: "390x844", timestamp: new Date().toISOString(), gpu: "", coverage: { desktop: {}, mobile: {} }, assertions: [], perf: {}, errors: [] };
+const report = { stage, resolution: `${DESK_W}x${DESK_H}`, mobile: "390x844", timestamp: new Date().toISOString(), gpu: "", coverage: { desktop: {}, mobile: {} }, coverageRows: [], assertions: [], perf: {}, errors: [] };
 
 async function captureWeaponSet(page, cdp, prefix, bucket) {
   const weapons = ["rifle", "scatter", "rail", "arc"];
@@ -257,13 +257,55 @@ try {
     report.perf[q] = await measurePerf(page, q);
   }
   report.errors = errors;
+  report.coverageRows = [];
   for (const wId of ["rifle", "scatter", "rail", "arc"]) {
+    const desktopPoses = report.coverage.desktop[wId] ?? {};
+    const mobilePoses = report.coverage.mobile[wId] ?? {};
+    const deskGloves = [];
+    const mobGloves = [];
+    const mobSleeves = [];
     for (const pose of ["hip", "ads", "reload"]) {
-      const dc = report.coverage.desktop[wId]?.[pose];
-      const mc = report.coverage.mobile[wId]?.[pose];
-      if (dc && dc.glovePct < MIN_GLOVE_PCT) report.assertions.push(`FAIL desktop ${wId} ${pose}: glovePct ${dc.glovePct}% < ${MIN_GLOVE_PCT}%`);
-      if (mc && mc.glovePct < MIN_GLOVE_PCT) report.assertions.push(`FAIL mobile ${wId} ${pose}: glovePct ${mc.glovePct}% < ${MIN_GLOVE_PCT}%`);
-      if (mc && mc.sleevePct > MAX_MOBILE_SLEEVE_PCT) report.assertions.push(`FAIL mobile ${wId} ${pose}: sleevePct ${mc.sleevePct}% > ${MAX_MOBILE_SLEEVE_PCT}%`);
+      const dc = desktopPoses[pose];
+      const mc = mobilePoses[pose];
+      if (dc) {
+        report.coverageRows.push({
+          viewport: "desktop",
+          resolution: `${DESK_W}x${DESK_H}`,
+          weapon: wId,
+          pose,
+          glovePct: dc.glovePct,
+          sleevePct: dc.sleevePct,
+        });
+        deskGloves.push(dc.glovePct);
+        if (dc.glovePct < MIN_GLOVE_PCT) report.assertions.push(`FAIL desktop ${wId} ${pose}: glovePct ${dc.glovePct}% < ${MIN_GLOVE_PCT}%`);
+      } else {
+        report.assertions.push(`FAIL desktop ${wId} ${pose}: missing coverage`);
+      }
+      if (mc) {
+        report.coverageRows.push({
+          viewport: "mobile",
+          resolution: "390x844",
+          weapon: wId,
+          pose,
+          glovePct: mc.glovePct,
+          sleevePct: mc.sleevePct,
+        });
+        mobGloves.push(mc.glovePct);
+        mobSleeves.push(mc.sleevePct);
+        if (mc.glovePct < MIN_GLOVE_PCT) report.assertions.push(`FAIL mobile ${wId} ${pose}: glovePct ${mc.glovePct}% < ${MIN_GLOVE_PCT}%`);
+        if (mc.sleevePct > MAX_MOBILE_SLEEVE_PCT) report.assertions.push(`FAIL mobile ${wId} ${pose}: sleevePct ${mc.sleevePct}% > ${MAX_MOBILE_SLEEVE_PCT}%`);
+      } else {
+        report.assertions.push(`FAIL mobile ${wId} ${pose}: missing coverage`);
+      }
+    }
+    // Shallow aliases so parsers that read coverage.desktop[weapon].glovePct still see a number.
+    if (deskGloves.length) {
+      desktopPoses.glovePct = Math.min(...deskGloves);
+      desktopPoses.sleevePct = desktopPoses.hip?.sleevePct ?? desktopPoses.ads?.sleevePct ?? desktopPoses.reload?.sleevePct;
+    }
+    if (mobGloves.length) {
+      mobilePoses.glovePct = Math.min(...mobGloves);
+      mobilePoses.sleevePct = Math.max(...mobSleeves);
     }
   }
   await writeFile(path.join(outDir, "metrics.json"), JSON.stringify(report, null, 2));

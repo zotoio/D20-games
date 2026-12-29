@@ -64,6 +64,7 @@ async function synthesizeManifest(slug: string, gameDir: string): Promise<GameMa
     summary: description,
     genre: "Browser Game",
     status: "playable",
+    listed: true,
     released: "2026-12-26",
     order: 100,
     accent: "2.5BG 7.0/7",
@@ -127,6 +128,11 @@ export async function discoverGames(repoRoot: string): Promise<DiscoveredGame[]>
   return discovered;
 }
 
+/** Games with `listed: false` stay buildable locally and are omitted from the public catalog and production host. */
+export function listedGames(games: readonly DiscoveredGame[]): DiscoveredGame[] {
+  return games.filter((game) => game.manifest.listed);
+}
+
 /**
  * Builds the public landing catalog and curated media allowlist map.
  * Every declared media file is verified to exist strictly inside its game folder.
@@ -150,7 +156,7 @@ export async function buildPublicCatalog(
     return urlPath;
   };
 
-  for (const game of games) {
+  for (const game of listedGames(games)) {
     const m = game.manifest;
     const videos = [];
     for (const v of m.videos) {

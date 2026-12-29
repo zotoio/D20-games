@@ -7,6 +7,7 @@ import type { Stage } from "../render/stage.ts";
 import type { Combat, P3, Target } from "./combat.ts";
 import type { Player } from "./player.ts";
 import type { Inventory } from "./save.ts";
+import { motionGain } from "./settings.ts";
 
 export interface WeaponEvents {
   sound(name: string, p: P3 | null, gain?: number): void;
@@ -208,8 +209,11 @@ export class WeaponView {
     this.bob = damp(this.bob, p.grounded ? clamp(p.speed / 6, 0, 1.4) : 0, 8, dt);
     this.sprint = damp(this.sprint, p.sprinting && p.speed > 5 && this.reloading <= 0 ? 1 : 0, 9, dt);
     const a = this.aim;
-    const free = (1 - a * 0.88) * this.combat.rules.weaponSway;
+    const free = (1 - a * 0.88) * motionGain(this.combat.rules.weaponSway);
     const phase = p.stride * Math.PI;
+    // Weapon dip lags the camera plant so the rifle follows the head instead of locking to it.
+    const lag = phase - 1.15;
+    const plant = 0.5 + 0.5 * Math.cos(lag * 2);
     const { hip } = feel;
     const spr = this.motion.step({
       dt,
@@ -233,8 +237,9 @@ export class WeaponView {
     const breathY = Math.sin(breathT * 1.7) * 0.0042 * free;
     const adsY = lerp(hip[1], hip[1] + 0.018, adsBlend);
     const adsZ = lerp(hip[2], hip[2] + 0.028, adsBlend);
-    const x = xBase * lerp(1, 0.12, narrow) + spr.posX + breathX + Math.cos(phase) * 0.013 * this.bob * free;
-    const y = adsY + narrow * 0.012 + spr.posY + breathY - Math.abs(Math.sin(phase)) * 0.015 * this.bob * free - p.land * 0.04;
+    const strideBob = p.sprinting ? 1.7 : 1;
+    const x = xBase * lerp(1, 0.12, narrow) + spr.posX + breathX + Math.sin(lag) * 0.016 * this.bob * free * strideBob;
+    const y = adsY + narrow * 0.012 + spr.posY + breathY - plant * 0.048 * this.bob * free * strideBob - p.land * 0.04;
     const z = adsZ - narrow * 0.008 + spr.posZ;
     // Reload: roll the weapon toward camera so both wrapped gloves stay framed; mag drops only a little.
     const total = this.def.reload;
@@ -246,7 +251,7 @@ export class WeaponView {
     this.holder.rotation.set(
       spr.rotX - this.swap * 0.9 + tilt * 0.14 - this.sprint * 0.28 + rack * 0.04 + narrow * 0.02 * (1 - a),
       lerp(0.36, 0.24, adsBlend) - narrow * 0.08 + spr.rotY + this.sprint * 0.62 + tilt * 0.14,
-      tilt * 0.16 + lerp(-0.05, -0.03, adsBlend) + spr.rotZ + Math.cos(phase) * 0.013 * this.bob * free + this.sprint * 0.12,
+      tilt * 0.16 + lerp(-0.05, -0.03, adsBlend) + spr.rotZ + Math.sin(lag) * 0.055 * this.bob * free * strideBob + this.sprint * 0.12,
     );
     const { mag, left, slide, display } = rig.joints;
     mag!.position.set(-drop * 0.02, -drop * 0.08, drop * 0.03);

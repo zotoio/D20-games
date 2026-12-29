@@ -10,6 +10,7 @@ import {
   buildPublicCatalog,
   createMultiHostServer,
   discoverGames,
+  listedGames,
   gameLandingUrl,
   gamePlayUrl,
   parseByteRange,
@@ -123,11 +124,31 @@ describe("game discovery and catalog generation", () => {
       "highland-fury",
       "quiet-hours",
       "beach-cows",
+      "facetfall",
       "fury-fluff",
     ]);
 
+    expect(listedGames(games).map((g) => g.slug)).toEqual([
+      "aegis-island",
+      "helios-drift",
+      "prism-overdrive",
+      "highland-fury",
+      "quiet-hours",
+      "facetfall",
+    ]);
+    expect(games.find((g) => g.slug === "beach-cows")?.manifest.listed).toBe(false);
+    expect(games.find((g) => g.slug === "fury-fluff")?.manifest.listed).toBe(false);
+
     const { catalog, mediaFiles } = await buildPublicCatalog(games, "d20.zoto.io");
-    expect(catalog.games).toHaveLength(7);
+    expect(catalog.games).toHaveLength(6);
+    expect(catalog.games.map((g) => g.slug)).toEqual([
+      "aegis-island",
+      "helios-drift",
+      "prism-overdrive",
+      "highland-fury",
+      "quiet-hours",
+      "facetfall",
+    ]);
     expect(catalog.games[0]?.landingUrl).toBe("https://aegis-island.d20.zoto.io/");
     expect(catalog.games[0]?.playUrl).toBe("https://aegis-island.d20.zoto.io/play/");
     expect(catalog.games[0]?.multiplayer).toBe(true);
@@ -138,9 +159,8 @@ describe("game discovery and catalog generation", () => {
     expect(catalog.games[3]?.starterPrompts[0]?.prompt).not.toMatch(/\bThree\.js\b/);
     expect(catalog.games[4]?.landingUrl).toBe("https://quiet-hours.d20.zoto.io/");
     expect(catalog.games[4]?.playUrl).toBe("https://quiet-hours.d20.zoto.io/play/");
-    expect(catalog.games[5]?.landingUrl).toBe("https://beach-cows.d20.zoto.io/");
-    expect(catalog.games[5]?.playUrl).toBe("https://beach-cows.d20.zoto.io/play/");
-    expect(catalog.games[5]?.starterPrompts[0]?.prompt).not.toMatch(/\bThree\.js\b/);
+    expect(catalog.games[5]?.landingUrl).toBe("https://facetfall.d20.zoto.io/");
+    expect(catalog.games[5]?.playUrl).toBe("https://facetfall.d20.zoto.io/play/");
     expect(catalog.games[0]?.starterPrompts[0]?.prompt).toContain("/D20-inception");
     expect(catalog.games[0]?.starterPrompts[0]?.prompt).not.toMatch(/\bThree\.js\b/);
     expect(catalog.games[2]?.starterPrompts[0]?.title).toMatch(/hover racing/i);

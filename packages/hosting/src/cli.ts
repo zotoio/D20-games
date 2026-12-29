@@ -1,6 +1,6 @@
 import { access, readFile } from "node:fs/promises";
 import path from "node:path";
-import { buildPublicCatalog, discoverGames } from "./discover.ts";
+import { buildPublicCatalog, discoverGames, listedGames } from "./discover.ts";
 import { RuntimeManifestSchema, SiteCatalogSchema } from "./manifest.ts";
 import { normalizeBaseDomain } from "./routing.ts";
 import { type MultiHostServerOptions, createMultiHostServer } from "./server.ts";
@@ -48,7 +48,7 @@ export async function runHostCli(config: CliRuntimeConfig = {}): Promise<void> {
     };
   } else {
     const root = config.repoRoot ?? path.resolve(import.meta.dirname, "../../..");
-    const discovered = await discoverGames(root);
+    const discovered = listedGames(await discoverGames(root));
     const { catalog, mediaFiles } = await buildPublicCatalog(discovered, baseDomain);
     const landingDistDir = path.join(root, "apps/landing/dist");
     if (!(await exists(path.join(landingDistDir, "index.html")))) {

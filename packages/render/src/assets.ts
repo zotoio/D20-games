@@ -72,6 +72,11 @@ export interface SkinnedInstance {
   meshes: THREE.Mesh[];
   /** Smoothly crossfades to a named clip (case-insensitive). */
   play(name: string, fadeSec?: number, timeScale?: number): void;
+  /**
+   * Weighted idle/walk/run blend driven by a shared 0..1 gait phase so the
+   * feet stay in step while the clips crossfade.
+   */
+  locomote(weights: { idle: number; walk: number; run: number; sprint?: number }, phase: number): void;
   /** Steps the AnimationMixer cleanly. */
   update(dt: number): void;
   /** Disposes per-instance mixer and any cloned materials without freeing shared cached geometry/textures. */
@@ -92,6 +97,12 @@ export function cloneSkinnedGlb(gltf: GLTF, tints?: MaterialTintMap): SkinnedIns
     if (obj instanceof THREE.Bone) {
       bones.set(obj.name, obj);
       bones.set(obj.name.toLowerCase(), obj);
+      // GLTFLoader strips dots, so Foot.L arrives as FootL. Keep the authored name too.
+      const dotted = obj.name.replace(/([A-Za-z0-9])([LR])$/, "$1.$2");
+      if (dotted !== obj.name) {
+        bones.set(dotted, obj);
+        bones.set(dotted.toLowerCase(), obj);
+      }
     }
     if (obj instanceof THREE.Mesh) {
       obj.castShadow = true;
@@ -131,6 +142,7 @@ export function cloneSkinnedGlb(gltf: GLTF, tints?: MaterialTintMap): SkinnedIns
 
   let current: THREE.AnimationAction | null = null;
   let currentName = "";
+  const locomotion = new Set(["idle", "walk", "run", "sprint"]);
 
   const play = (name: string, fadeSec = 0.2, timeScale = 1): void => {
     const reqKey = name.toLowerCase();
@@ -140,11 +152,50 @@ export function cloneSkinnedGlb(gltf: GLTF, tints?: MaterialTintMap): SkinnedIns
     next.timeScale = timeScale;
     if (resolvedKey === currentName && current) return;
     next.reset().setEffectiveWeight(1).play();
-    if (current && current !== next) {
+    if (currentName === "locomote") {
+      // Walk and run can both be live. Fade every locomotion action, not only the dominant one.
+      for (const key of locomotion) {
+        const action = actions.get(key);
+        if (action && action !== next && action.isRunning()) action.fadeOut(fadeSec);
+      }
+    } else if (current && current !== next) {
       current.crossFadeTo(next, fadeSec, false);
     }
     current = next;
     currentName = resolvedKey;
+  };
+
+  const locomote = (weights: { idle: number; walk: number; run: number; sprint?: number }, phase: number): void => {
+    const idle = actions.get("idle");
+    const walk = actions.get("walk");
+    const run = actions.get("run");
+    const sprint = actions.get("sprint") ?? run;
+    const sprintW = weights.sprint ?? 0;
+    const wrapped = ((phase % 1) + 1) % 1;
+    const entering = currentName !== "locomote";
+    const drive = (action: THREE.AnimationAction | undefined, weight: number, cycle: boolean): void => {
+      if (!action) return;
+      if (!action.isRunning()) action.reset().play();
+      action.enabled = true;
+      action.setEffectiveWeight(Math.max(0, weight));
+      action.timeScale = cycle ? 0 : 1;
+      if (cycle) action.time = wrapped * action.getClip().duration;
+    };
+    drive(idle, weights.idle, false);
+    drive(walk, weights.walk, true);
+    drive(run, weights.run, true);
+    if (sprint && sprint !== run) drive(sprint, sprintW, true);
+    else if (sprintW > 0) drive(run, weights.run + sprintW, true);
+    // fadeOut restarted every frame never finishes, so Aim stays mixed into the run.
+    if (entering) {
+      for (const [name, action] of actions) {
+        if (locomotion.has(name)) continue;
+        if (action.isRunning() && action.getEffectiveWeight() > 0.001) action.fadeOut(0.12);
+      }
+    }
+    const gait = sprintW >= weights.run && sprintW >= weights.walk ? sprint : weights.run >= weights.walk ? run : walk;
+    current = gait ?? idle ?? current;
+    currentName = "locomote";
   };
 
   return {
@@ -154,6 +205,7 @@ export function cloneSkinnedGlb(gltf: GLTF, tints?: MaterialTintMap): SkinnedIns
     bones,
     meshes,
     play,
+    locomote,
     update(dt: number) {
       if (dt > 0) mixer.update(Math.min(dt, 0.1));
     },

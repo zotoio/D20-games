@@ -5,6 +5,7 @@ import type { CollisionWorld } from "../world/collision.ts";
 import { stepCapsuleHorizontalAndGround } from "../world/physics.ts";
 import { CELL, GRID, HALF, LAVA_LEVEL, SEA_LEVEL, type World } from "../world/types.ts";
 import type { P3, Target } from "./combat.ts";
+import { CROUCH_STEP_M, SPRINT_STEP_M, WALK_STEP_M } from "./gait.ts";
 
 export interface MoveInput {
   x: number;
@@ -227,7 +228,7 @@ export class Player implements Target {
 
     if (this.grounded && this.speed > 0.6) {
       const before = Math.floor(this.stride);
-      this.stride += (this.speed * dt) / (this.sprinting ? 2.5 : this.crouching ? 1.5 : 1.95);
+      this.stride += (this.speed * dt) / (this.sprinting ? SPRINT_STEP_M : this.crouching ? CROUCH_STEP_M : WALK_STEP_M);
       if (Math.floor(this.stride) !== before) this.onEvent("step", this.crouching ? 0.35 : this.sprinting ? 1 : 0.7);
     }
     this.burn(dt);

@@ -11,6 +11,7 @@ import {
 } from "../content/index.ts";
 import {
   clearRows,
+  cloneGrid,
   emptyGrid,
   fits,
   fullRows,
@@ -119,6 +120,13 @@ function spawnShard(face: FaceState, chapter: number, rng: SeededRng): boolean {
   face.active = shard;
   face.lockAcc = 0;
   return true;
+}
+
+function spawnOrTopOut(sim: FacetfallSim, face: FaceState, rng: SeededRng): boolean {
+  if (spawnShard(face, sim.chapter, rng)) return true;
+  emit(sim, { type: "topout", face: face.id });
+  sim.over = true;
+  return false;
 }
 
 function makeFace(id: FaceId, unlocked: boolean, chapter: number, rng: SeededRng): FaceState {
@@ -300,10 +308,7 @@ function lockActive(sim: FacetfallSim, face: FaceState): void {
   }
   face.pressure = pressureOf(face.grid);
   if (face.pressure >= RULES.warnPressure) emit(sim, { type: "warn", face: face.id });
-  if (!spawnShard(face, sim.chapter, sim.rng.fork(`${face.id}-${sim.time}`))) {
-    emit(sim, { type: "topout", face: face.id });
-    if (face.id === sim.focus) sim.over = true;
-  }
+  spawnOrTopOut(sim, face, sim.rng.fork(`${face.id}-${sim.time}`));
   maybeAdvanceChapter(sim);
 }
 
@@ -320,7 +325,7 @@ function maybeAdvanceChapter(sim: FacetfallSim): void {
     const should = unlocked < next.faces;
     if (should && !face.unlocked) {
       face.unlocked = true;
-      spawnShard(face, sim.chapter, sim.rng.fork(`${id}-unlock`));
+      spawnOrTopOut(sim, face, sim.rng.fork(`${id}-unlock`));
       emit(sim, { type: "unlock", face: id });
     }
     if (face.unlocked) unlocked++;
@@ -334,7 +339,7 @@ function stepFace(sim: FacetfallSim, face: FaceState, dt: number): void {
   const local = dt * scale;
   face.pressure = pressureOf(face.grid);
   if (!face.active) {
-    spawnShard(face, sim.chapter, sim.rng.fork(`${face.id}-respawn-${sim.time}`));
+    spawnOrTopOut(sim, face, sim.rng.fork(`${face.id}-respawn-${sim.time}`));
     return;
   }
   face.fallAcc += local;
@@ -353,7 +358,6 @@ function stepFace(sim: FacetfallSim, face: FaceState, dt: number): void {
 }
 
 export function stepSim(sim: FacetfallSim, dt: number): void {
-  sim.events = [];
   if (sim.paused || sim.over || sim.won) return;
   sim.time += dt;
   for (const id of FACE_IDS) stepFace(sim, sim.faces[id], dt);
@@ -446,22 +450,20 @@ export function edgeCross(sim: FacetfallSim, edge: EdgeId): boolean {
     y: Math.min(...mapped.map((c) => c.y)) - Math.min(...local.map((c) => c[1])),
   };
   const parked = dest.active;
+  const preview = cloneGrid(dest.grid);
+  if (parked) {
+    if (!fits(preview, parked)) return false;
+    lockShard(preview, parked, SHARD_BY_ID[parked.id]!.affinity);
+  }
+  if (!fits(preview, incoming)) return false;
   if (parked) {
     dest.active = null;
-    if (fits(dest.grid, parked)) lockShard(dest.grid, parked, SHARD_BY_ID[parked.id]!.affinity);
-    else {
-      dest.active = parked;
-      return false;
-    }
-  }
-  if (!fits(dest.grid, incoming)) {
-    dest.active = parked;
-    return false;
+    lockShard(dest.grid, parked, SHARD_BY_ID[parked.id]!.affinity);
   }
   face.active = null;
   dest.active = incoming;
   dest.lockAcc = 0;
-  spawnShard(face, sim.chapter, sim.rng.fork(`${face.id}-after-cross`));
+  spawnOrTopOut(sim, face, sim.rng.fork(`${face.id}-after-cross`));
   sim.stats.edgeCrosses++;
   sim.focus = dest.id;
   emit(sim, { type: "edge", face: dest.id });

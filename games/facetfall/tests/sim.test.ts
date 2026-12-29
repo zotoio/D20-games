@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RULES } from "../src/content/index.ts";
-import { emptyGrid, fits, fullRows, clearRows } from "../src/world/board.ts";
+import { emptyGrid, fits, fullRows, clearRows, lowerOneRow, maxHeight, pressureOf } from "../src/world/board.ts";
 import { mapAcross, neighborsOf } from "../src/world/cube.ts";
 import {
   createSim,
@@ -119,5 +119,57 @@ describe("facetfall simulation", () => {
     const sim = createSim(5, 2);
     setFocus(sim, "tide");
     expect(sim.focus).toBe("tide");
+  });
+
+  it("lowers a rescued stack by dropping the bottom row", () => {
+    const grid = emptyGrid();
+    for (let y = 4; y < RULES.rows; y++) grid[y]![0] = { shardId: "gem", affinity: "dawn" };
+    const before = maxHeight(grid);
+    expect(lowerOneRow(grid)).toBe(true);
+    expect(maxHeight(grid)).toBe(before - 1);
+    expect(pressureOf(grid)).toBeLessThan(before / RULES.rows);
+    expect(grid[RULES.rows - 1]![0]?.shardId).toBe("gem");
+    expect(grid[4]![0]).toBeNull();
+  });
+
+  it("ends the run when an unfocused face tops out", () => {
+    const sim = createSim(17, 2);
+    for (let y = 0; y < RULES.rows; y++) {
+      for (let x = 0; x < RULES.cols; x++) sim.faces.tide.grid[y]![x] = { shardId: "gem", affinity: "tide" };
+    }
+    sim.faces.tide.active = null;
+    sim.faces.tide.topped = false;
+    expect(sim.focus).toBe("dawn");
+    stepSim(sim, 1 / 60);
+    expect(sim.faces.tide.topped).toBe(true);
+    expect(sim.over).toBe(true);
+  });
+
+  it("leaves the destination unchanged when an edge cross fails", () => {
+    const sim = createSim(19, 3);
+    sim.faces.dawn.active = { id: "gem", rot: 0, x: -1, y: 4 };
+    sim.faces.ember.active = { id: "needle", rot: 1, x: 1, y: 1 };
+    expect(fits(sim.faces.ember.grid, sim.faces.ember.active)).toBe(true);
+    for (let y = 0; y < RULES.rows; y++) {
+      sim.faces.ember.grid[y]![RULES.cols - 1] = { shardId: "gem", affinity: "ember" };
+      sim.faces.ember.grid[y]![RULES.cols - 2] = { shardId: "gem", affinity: "ember" };
+    }
+    const before = sim.faces.ember.grid.map((row) => row.map((cell) => cell?.shardId ?? null));
+    expect(edgeCross(sim, "left")).toBe(false);
+    expect(sim.faces.ember.active?.id).toBe("needle");
+    expect(sim.faces.ember.grid.map((row) => row.map((cell) => cell?.shardId ?? null))).toEqual(before);
+    expect(sim.faces.dawn.active?.id).toBe("gem");
+  });
+
+  it("keeps hard-drop clear events until the app drains them", () => {
+    const sim = createSim(23, 1);
+    for (let x = 0; x < RULES.cols; x++) sim.faces.dawn.grid[RULES.rows - 1]![x] = { shardId: "gem", affinity: "dawn" };
+    sim.faces.dawn.grid[RULES.rows - 1]![3] = null;
+    sim.faces.dawn.grid[RULES.rows - 1]![4] = null;
+    sim.faces.dawn.active = { id: "gem", rot: 0, x: 2, y: RULES.rows - 2 };
+    hardDrop(sim);
+    expect(sim.events.some((event) => event.type === "clear")).toBe(true);
+    stepSim(sim, 1 / 60);
+    expect(sim.events.some((event) => event.type === "clear")).toBe(true);
   });
 });

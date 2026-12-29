@@ -77,8 +77,8 @@ export function pressureOf(grid: Grid): number {
 export function lowerOneRow(grid: Grid): boolean {
   const height = maxHeight(grid);
   if (height <= 0) return false;
-  for (let y = 0; y < RULES.rows - 1; y++) grid[y] = grid[y + 1]!.map((cell) => (cell ? { ...cell } : null));
-  grid[RULES.rows - 1] = Array.from({ length: RULES.cols }, () => null);
+  for (let y = RULES.rows - 1; y > 0; y--) grid[y] = grid[y - 1]!.map((cell) => (cell ? { ...cell } : null));
+  grid[0] = Array.from({ length: RULES.cols }, () => null);
   return true;
 }
 

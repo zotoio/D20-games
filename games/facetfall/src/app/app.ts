@@ -178,6 +178,7 @@ export class FacetfallApp {
 
   private tick(dt: number): void {
     if (this.screen !== "play") return;
+    this.sim.events = [];
     const intent = this.input.consume();
     if (intent.pause) this.setPaused(true);
     if (intent.help) this.codex.toggle();
@@ -219,7 +220,7 @@ export class FacetfallApp {
     if (intent.pushR && edgeCross(this.sim, "right")) this.crossed = true;
     stepSim(this.sim, dt);
     this.handleEvents();
-      this.guidance.update(this.ctx(), dt, this.codex.isOpen);
+    this.guidance.update(this.ctx(), dt, this.codex.isOpen);
     if (this.sim.won || this.sim.over) {
       this.screen = "finale";
       this.hud.setFinale(true, this.sim);

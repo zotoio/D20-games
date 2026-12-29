@@ -1,7 +1,7 @@
 import { TRUE_PEAK_CEILING, computeVehicleMix, createGearboxState, renderWaveguideLoop, stepVehicleGearbox } from "@demos/audio";
 import { describe, expect, it } from "vitest";
 import { encodeWavStereo16, renderOfflineVehicleQa } from "../src/audio/offline-qa.ts";
-import { ROVER_RPM_POINTS, SKIFF_OFF_SOURCE_IDS, SKIFF_ON_SOURCE_IDS, SKIFF_RATE_MAX, SKIFF_RATE_MIN, SKIFF_RPM_POINTS, buildAcousticProfile, computeRpmBandWeights, computeSkiffBandWeights, makeTruePeakCurve, skiffBandRate, suppressSkiffSharedSources } from "../src/audio/vehicle-audio.ts";
+import { ROVER_RPM_POINTS, SKIFF_OFF_SOURCE_IDS, SKIFF_ON_SOURCE_IDS, SKIFF_RATE_MAX, SKIFF_RATE_MIN, SKIFF_RPM_POINTS, buildAcousticProfile, computeRpmBandWeights, computeSkiffBandWeights, followSkiffEnvelope, makeTruePeakCurve, skiffBandRate, suppressSkiffSharedSources } from "../src/audio/vehicle-audio.ts";
 
 describe("aegis vehicle audio", () => {
   it("builds valid acoustic profiles for every vehicle kind", () => {
@@ -101,6 +101,26 @@ describe("aegis vehicle audio", () => {
     const { weights } = computeSkiffBandWeights(mid);
     expect(weights[2]!).toBeGreaterThan(0.2);
     expect(weights[3]!).toBeGreaterThan(0.2);
+  });
+
+  it("ramps skiff boost and water envelopes instead of stepping them", () => {
+    let boost = 0;
+    let water = 0;
+    const dt = 1 / 60;
+    boost = followSkiffEnvelope(boost, 1, dt, 0.7);
+    water = followSkiffEnvelope(water, 1, dt, 0.85);
+    expect(boost).toBeLessThan(0.03);
+    expect(water).toBeLessThan(0.03);
+    let swell = 0;
+    for (let i = 0; i < 42; i++) {
+      boost = followSkiffEnvelope(boost, 1, dt, 0.7);
+      swell = followSkiffEnvelope(swell, 1, dt, 0.48);
+    }
+    expect(boost).toBeGreaterThan(0.55);
+    expect(boost).toBeLessThan(0.72);
+    expect(swell).toBeGreaterThan(boost);
+    for (let i = 0; i < 20; i++) boost = followSkiffEnvelope(boost, 0, dt, 0.65);
+    expect(boost).toBeGreaterThan(0.25);
   });
 
   it("never keeps two skiff layers from the same recording", () => {

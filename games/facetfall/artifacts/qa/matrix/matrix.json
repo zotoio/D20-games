@@ -5,7 +5,12 @@
       "width": 1280,
       "height": 720
     },
-    "elapsedMs": 8,
+    "timing": {
+      "frames": 119,
+      "avgMs": 16.67,
+      "p90Ms": 16.7,
+      "fps": 60
+    },
     "diag": {
       "screen": "play",
       "chapter": 6,
@@ -25,7 +30,7 @@
       "preset": "ultra",
       "override": "auto",
       "stepIndex": 0,
-      "p90Ms": 83.30000000000001,
+      "p90Ms": 16.700000000000273,
       "pixelRatio": 1,
       "settled": true,
       "reasons": [
@@ -49,7 +54,12 @@
       "width": 1920,
       "height": 1080
     },
-    "elapsedMs": 8,
+    "timing": {
+      "frames": 119,
+      "avgMs": 16.67,
+      "p90Ms": 16.7,
+      "fps": 60
+    },
     "diag": {
       "screen": "play",
       "chapter": 6,
@@ -69,7 +79,7 @@
       "preset": "low",
       "override": "auto",
       "stepIndex": 0,
-      "p90Ms": 49.9,
+      "p90Ms": 16.700000000000728,
       "pixelRatio": 1,
       "settled": true,
       "reasons": [
@@ -93,7 +103,12 @@
       "width": 3840,
       "height": 2160
     },
-    "elapsedMs": 8,
+    "timing": {
+      "frames": 119,
+      "avgMs": 16.67,
+      "p90Ms": 16.7,
+      "fps": 60
+    },
     "diag": {
       "screen": "play",
       "chapter": 6,
@@ -113,7 +128,7 @@
       "preset": "low",
       "override": "auto",
       "stepIndex": 0,
-      "p90Ms": 33.26800000000001,
+      "p90Ms": 16.700000000000728,
       "pixelRatio": 1,
       "settled": true,
       "reasons": [
@@ -137,7 +152,12 @@
       "width": 390,
       "height": 844
     },
-    "elapsedMs": 8,
+    "timing": {
+      "frames": 119,
+      "avgMs": 16.67,
+      "p90Ms": 16.7,
+      "fps": 60
+    },
     "diag": {
       "screen": "play",
       "chapter": 6,
@@ -157,7 +177,7 @@
       "preset": "mobile",
       "override": "auto",
       "stepIndex": 0,
-      "p90Ms": 33.3,
+      "p90Ms": 16.700000000000273,
       "pixelRatio": 1.5,
       "settled": true,
       "reasons": [
@@ -181,7 +201,12 @@
       "width": 844,
       "height": 390
     },
-    "elapsedMs": 11,
+    "timing": {
+      "frames": 119,
+      "avgMs": 16.67,
+      "p90Ms": 16.7,
+      "fps": 60
+    },
     "diag": {
       "screen": "play",
       "chapter": 6,
@@ -201,7 +226,7 @@
       "preset": "mobile",
       "override": "auto",
       "stepIndex": 0,
-      "p90Ms": 50.00000000000001,
+      "p90Ms": 16.700000000000728,
       "pixelRatio": 1.5,
       "settled": true,
       "reasons": [

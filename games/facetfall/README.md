@@ -58,9 +58,9 @@ Adaptive quality uses `@demos/quality` (capability tiers, governor, manual overr
 
 | Surface | Viewport | Quality | Result |
 | --- | --- | --- | --- |
-| Desktop Ultra | 1280×720 | Ultra (`gpu-ultra`, RTX 4090) | Playable, cube readable, help works |
-| iGPU laptop | 1920×1080 and 3840×2160 | Low (`qaGpu=Intel UHD Graphics 630`) | Falls back, still draws all six faces |
-| Phone portrait | 390×844 | Mobile | Touch pad, net, swipe-ready layout |
-| Phone landscape | 844×390 | Mobile | Touch pad stays reachable |
+| Desktop Ultra | 1280×720 | Ultra (`gpu-ultra`, RTX 4090) | 60 fps, cube readable, help works |
+| iGPU laptop | 1920×1080 and 3840×2160 | Low (`qaGpu=Intel UHD Graphics 630`) | 60 fps fallback, all six faces drawn |
+| Phone portrait | 390×844 | Mobile | 60 fps, touch pad, net, swipe-ready layout |
+| Phone landscape | 844×390 | Mobile | 60 fps, coach beside the well, touch pad reachable |
 
 Evidence: `artifacts/qa/` and `artifacts/qa/matrix/`.

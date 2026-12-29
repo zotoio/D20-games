@@ -21,18 +21,42 @@ async function sample(label, viewport, query, mobile) {
   await page.goto(`${baseUrl}/play/?qa=1&seed=1977${query}`);
   await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__));
   await page.evaluate(() => {
-    window.__GAME_TEST_HOOKS__.manual(true);
+    window.__GAME_TEST_HOOKS__.manual(false);
     window.__GAME_TEST_HOOKS__.start();
     window.__GAME_TEST_HOOKS__.forceChapter(6);
     window.__GAME_TEST_HOOKS__.paintWell();
   });
-  const t0 = Date.now();
-  await page.evaluate(() => window.__GAME_TEST_HOOKS__.step(1.0, true));
-  const elapsed = Date.now() - t0;
+  await page.waitForTimeout(2800);
+  const timing = await page.evaluate(async () => {
+    const times = [];
+    let last = performance.now();
+    await new Promise((resolve) => {
+      const tick = (now) => {
+        times.push(now - last);
+        last = now;
+        if (times.length >= 120) resolve();
+        else requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    times.shift();
+    const sorted = [...times].sort((a, b) => a - b);
+    const avg = times.reduce((sum, value) => sum + value, 0) / times.length;
+    return {
+      frames: times.length,
+      avgMs: Number(avg.toFixed(2)),
+      p90Ms: Number(sorted[Math.floor(sorted.length * 0.9)].toFixed(2)),
+      fps: Number((1000 / avg).toFixed(1)),
+    };
+  });
+  await page.evaluate(() => {
+    window.__GAME_TEST_HOOKS__.manual(true);
+    window.__GAME_TEST_HOOKS__.step(0.05, true);
+  });
   const diag = await page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics());
   const quality = await page.evaluate(() => window.__ADAPTIVE_QUALITY__ ?? null);
   await page.screenshot({ path: path.join(outDir, `${label}.png`) });
-  rows.push({ label, viewport, elapsedMs: elapsed, diag, quality });
+  rows.push({ label, viewport, timing, diag, quality });
   await page.close();
 }
 

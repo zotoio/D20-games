@@ -8,6 +8,12 @@ export interface HeroAssets {
   drone: GLTF | null;
   relay: GLTF | null;
   commander: GLTF | null;
+  vk9Rifle: GLTF | null;
+  muleRover: GLTF | null;
+  campShelter: GLTF | null;
+  aegisTower: GLTF | null;
+  sandbagWall: GLTF | null;
+  crateHero: GLTF | null;
 }
 
 const cache: HeroAssets = {
@@ -16,11 +22,17 @@ const cache: HeroAssets = {
   drone: null,
   relay: null,
   commander: null,
+  vk9Rifle: null,
+  muleRover: null,
+  campShelter: null,
+  aegisTower: null,
+  sandbagWall: null,
+  crateHero: null,
 };
 
 let pending: Promise<void> | null = null;
 
-/** Preloads ComfyUI + TRELLIS.2 + Blender Draco-compressed hero GLBs once on startup. */
+/** Preloads ComfyUI + TRELLIS.2 + Blender hard-surface hero GLBs once on startup. */
 export function preloadHeroAssets(): Promise<void> {
   if (pending) return pending;
   const load = async (key: keyof HeroAssets, rel: string) => {
@@ -36,6 +48,12 @@ export function preloadHeroAssets(): Promise<void> {
     load("drone", "assets/models/aegis-drone.glb"),
     load("relay", "assets/models/aegis-relay.glb"),
     load("commander", "assets/models/resistance-commander-rigged.glb"),
+    load("vk9Rifle", "assets/models/vk9-rifle-hero.glb"),
+    load("muleRover", "assets/models/mule-rover-hero.glb"),
+    load("campShelter", "assets/models/camp-shelter-hero.glb"),
+    load("aegisTower", "assets/models/aegis-tower-hero.glb"),
+    load("sandbagWall", "assets/models/sandbag-wall-hero.glb"),
+    load("crateHero", "assets/models/aegis-crate-hero.glb"),
   ]).then(() => undefined);
   return pending;
 }

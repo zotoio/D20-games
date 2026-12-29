@@ -30,10 +30,10 @@ const FOG = /* glsl */ `
 {
   vec3 fogRay = vWPos - cameraPosition;
   float fogD = length(fogRay);
-  float fogH = exp(-max(0.0, max(vWPos.y, cameraPosition.y * 0.5)) * 0.011);
-  float fogF = 1.0 - exp(-pow(fogD * fogDensity, 1.38) * mix(0.4, 1.0, fogH));
-  float fogSunAmt = pow(max(dot(fogRay / max(fogD, 0.001), uSunDir), 0.0), 6.5) * (1.0 - uUnder);
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(fogColor, uFogSun, fogSunAmt * 0.85), clamp(fogF, 0.0, 1.0));
+  float fogH = exp(-max(0.0, max(vWPos.y, cameraPosition.y * 0.5)) * 0.0085);
+  float fogF = 1.0 - exp(-pow(fogD * fogDensity * 1.18, 1.28) * mix(0.38, 1.0, fogH));
+  float fogSunAmt = pow(max(dot(fogRay / max(fogD, 0.001), uSunDir), 0.0), 5.2) * (1.0 - uUnder);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(fogColor, uFogSun, fogSunAmt * 0.92), clamp(fogF, 0.0, 1.0));
 }
 #endif`;
 

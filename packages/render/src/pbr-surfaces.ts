@@ -11,16 +11,19 @@ export interface PackedPbrSurface {
 
 /**
  * Picks the texture resolution subdirectory for a quality tier.
- * High & Ultra share crisp 1K WebP PBR maps (paired with micro-detail + multi-scale anti-tiling);
- * Low & Medium use lightweight 512px WebP maps for fast mobile load and lower VRAM.
+ * Ultra uses crisp 2K WebP PBR maps (4x pixel density vs 1K);
+ * High uses 1K WebP maps; Low & Medium use lightweight 512px WebP maps.
  */
-export function pbrTierDir(tier: PbrTier): "1k" | "512" {
-  return tier === "high" || tier === "ultra" ? "1k" : "512";
+export function pbrTierDir(tier: PbrTier): "2k" | "1k" | "512" {
+  if (tier === "ultra") return "2k";
+  if (tier === "high") return "1k";
+  return "512";
 }
 
 /** Target DataArrayTexture / surface dimension for each tier. */
-export function pbrTierSize(tier: PbrTier): 1024 | 512 | 256 {
-  if (tier === "ultra" || tier === "high") return 1024;
+export function pbrTierSize(tier: PbrTier): 2048 | 1024 | 512 | 256 {
+  if (tier === "ultra") return 2048;
+  if (tier === "high") return 1024;
   if (tier === "medium") return 512;
   return 256;
 }

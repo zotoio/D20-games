@@ -1,5 +1,7 @@
 import * as THREE from "three";
+import { cloneStaticGlb } from "@demos/render";
 import { PAL } from "../../palette.ts";
+import { heroAssets } from "../heroes.ts";
 import type { Rig, Workshop } from "../workshop.ts";
 import { attachDashboardPanel, type DashTelemetry, type DashUpdateFn } from "./dashboard.ts";
 
@@ -224,7 +226,42 @@ export function rover(w: Workshop): Rig {
     false,
   );
 
-  body.add(paintHull, frame, carbonTrim, leatherTrim, chromeTrim, rubberTrim, spareRim, mirrors, switchLeds, screen, headGlass);
+  const roverHero = heroAssets().muleRover;
+  if (roverHero) {
+    const heroMesh = cloneStaticGlb(roverHero, { castShadow: true, receiveShadow: true, envMapIntensity: 0.95 });
+    heroMesh.traverse((o) => {
+      if (o instanceof THREE.Mesh) {
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats) {
+          if (m instanceof THREE.MeshStandardMaterial) {
+            m.side = THREE.DoubleSide;
+            if (m.name.includes("Headlight")) {
+              m.emissive.setHex(0xfff4dd);
+              m.emissiveIntensity = 1.6;
+            } else if (m.name.includes("Amber")) {
+              m.emissive.setHex(0xff8418);
+              m.emissiveIntensity = 1.8;
+            } else if (m.name.includes("OliveArmor")) {
+              m.color.setHex(0x526040);
+              m.roughness = 0.56;
+              m.metalness = 0.22;
+              m.normalScale.set(0.24, 0.24);
+            } else if (m.name.includes("Steel")) {
+              m.color.setHex(0x282f36);
+              m.roughness = 0.48;
+              m.normalScale.set(0.2, 0.2);
+            }
+          }
+        }
+      }
+    });
+    body.add(heroMesh, carbonTrim, leatherTrim, chromeTrim, rubberTrim, spareRim, mirrors, switchLeds, screen, headGlass);
+    // Dispose unused fallback hulls when hero GLB replaces them.
+    paintHull.visible = false;
+    frame.visible = false;
+  } else {
+    body.add(paintHull, frame, carbonTrim, leatherTrim, chromeTrim, rubberTrim, spareRim, mirrors, switchLeds, screen, headGlass);
+  }
 
   // Live animated dual-pod instrument cluster (speedometer + tachometer) & center tactical radar MFD.
   const cluster = attachDashboardPanel(w, body, "rover-cluster", [-0.34, 1.298, -0.54], [-0.34, 0, 0], 0.36, 0.148);

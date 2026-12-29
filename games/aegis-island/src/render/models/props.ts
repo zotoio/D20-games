@@ -12,8 +12,13 @@ const A = PAL.aegisDeep;
 
 export function relay(w: Workshop): Rig {
   const root = new THREE.Group();
+  const towerHero = heroAssets().aegisTower;
   const relayHero = heroAssets().relay;
-  if (relayHero) {
+  if (towerHero) {
+    const g = cloneStaticGlb(towerHero, { castShadow: true, receiveShadow: true, envMapIntensity: 1.65 });
+    g.scale.setScalar(0.62);
+    root.add(g);
+  } else if (relayHero) {
     const g = cloneStaticGlb(relayHero, { castShadow: true, receiveShadow: true, envMapIntensity: 1.55 });
     root.add(g);
   } else {
@@ -118,15 +123,16 @@ export function terminal(w: Workshop): Rig {
 
 export function crate(w: Workshop, tier: number): Rig {
   const root = new THREE.Group();
-  const crateHero = heroAssets().crate;
+  const crateHero = heroAssets().crateHero ?? heroAssets().crate;
   if (crateHero) {
-    const g = cloneStaticGlb(crateHero, { castShadow: true, receiveShadow: true, envMapIntensity: 1.25 });
+    const g = cloneStaticGlb(crateHero, { castShadow: true, receiveShadow: true, envMapIntensity: 0.92 });
     g.traverse((o) => {
       if (o instanceof THREE.Mesh) {
         const mats = Array.isArray(o.material) ? o.material : [o.material];
         for (const m of mats) {
           if (m instanceof THREE.MeshStandardMaterial) {
             m.side = THREE.DoubleSide;
+            m.normalScale.set(0.25, 0.25);
           }
         }
       }

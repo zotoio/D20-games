@@ -49,7 +49,7 @@ const PRESETS: Record<Quality, Preset> = {
   low: { texture: 256, foliage: { near: 16, mid: 52, far: 680, grass: 0 }, detail: 0.65, shadowSize: 1024, shadowFar: 95, maxRatio: 1, samples: 0, post: false, particles: 1600, view: 2400, atmosphere: false, dressing: 0.35 },
   medium: { texture: 512, foliage: { near: 32, mid: 100, far: 1150, grass: 24000 }, detail: 1.05, shadowSize: 2048, shadowFar: 140, maxRatio: 1.35, samples: 2, post: true, particles: 3500, view: 3000, atmosphere: true, dressing: 0.7 },
   high: { texture: 1024, foliage: { near: 44, mid: 142, far: 1900, grass: 52000 }, detail: 1.55, shadowSize: 2048, shadowFar: 185, maxRatio: 1.75, samples: 4, post: true, particles: 6000, view: 3600, atmosphere: true, dressing: 1.0 },
-  ultra: { texture: 1024, foliage: { near: 64, mid: 195, far: 2400, grass: 86000 }, detail: 2.0, shadowSize: 4096, shadowFar: 240, maxRatio: 2.0, samples: 4, post: true, particles: 8500, view: 4200, atmosphere: true, dressing: 1.35 },
+  ultra: { texture: 2048, foliage: { near: 72, mid: 220, far: 2600, grass: 118000 }, detail: 2.0, shadowSize: 4096, shadowFar: 240, maxRatio: 2.0, samples: 4, post: true, particles: 8500, view: 4200, atmosphere: true, dressing: 1.35 },
 };
 
 const TINTS = Object.fromEntries(BIOME_IDS.map((b) => [b, { ...BIOMES[b].air, fog: new THREE.Color(BIOMES[b].air.fog) }])) as Record<BiomeId, Tint>;

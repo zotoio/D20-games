@@ -387,7 +387,7 @@ export class Foliage {
       f.textures.push(t);
       return t;
     };
-    const [bark, barkN, ash, oak, palmGlb, palmCut, fernCut] = await Promise.all([
+    const [bark, barkN, ash, oak, palmGlb, palmCut, fernCut, grassCut, monsteraCut] = await Promise.all([
       load(barkColor, true),
       load(barkNormal, false),
       load(leafAsh, true),
@@ -395,6 +395,8 @@ export class Foliage {
       loadGlb(publicAssetUrl("assets/models/palm-hero.glb")).catch(() => null),
       loadPbrCutoutTexture(publicAssetUrl("assets/textures/palm_frond.webp"), maxAniso).catch(() => null),
       loadPbrCutoutTexture(publicAssetUrl("assets/textures/fern_frond.webp"), maxAniso).catch(() => null),
+      loadPbrCutoutTexture(publicAssetUrl("assets/textures/grass_tuft.webp"), maxAniso).catch(() => null),
+      loadPbrCutoutTexture(publicAssetUrl("assets/textures/monstera_leaf.webp"), maxAniso).catch(() => null),
     ]);
     const palmTex = palmCut ?? frondTexture("palm");
     const fernTex = fernCut ?? frondTexture("fern");
@@ -508,12 +510,48 @@ export class Foliage {
     });
 
     if (quality.grass > 0) {
-      const grass = groundCover(grassGeometry(), quality.grass, 44, tex, new THREE.MeshStandardMaterial({ color: 0x5c7c32, roughness: 0.74, side: THREE.DoubleSide }), "grass", 1.06, "sa.r * (1.0 - sa.b) * 0.96 + sa.g * 0.18");
-      const fern = groundCover(fernGeometry(), Math.round(quality.grass * 0.24), 56, tex, new THREE.MeshStandardMaterial({ map: fernTex, alphaTest: 0.45, color: 0xa4c878, roughness: 0.72, side: THREE.DoubleSide }), "fern", 1.14, "smoothstep(0.6, 1.0, sa.r) * (1.0 - sa.b) * 0.8");
-      const flowers = groundCover(flowerGeometry(), Math.round(quality.grass * 0.055), 34, tex, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, side: THREE.DoubleSide }), "flowers", 0.96, "smoothstep(0.56, 0.88, pWave) * smoothstep(0.32, 0.9, sa.r) * (1.0 - sa.b) * 0.85");
+      // Crossed double-card botanical billboard clump helper for ComfyUI alpha-cutout flora.
+      const crossedClump = (w: number, h: number, cards = 2): THREE.BufferGeometry => {
+        const list: THREE.BufferGeometry[] = [];
+        for (let i = 0; i < cards; i++) {
+          const p = new THREE.PlaneGeometry(w, h).translate(0, h * 0.48, 0);
+          p.rotateY((i / cards) * Math.PI);
+          list.push(p);
+        }
+        return mergeGeometries(list);
+      };
+      const grass = groundCover(
+        grassCut ? crossedClump(0.68, 0.52, 2) : grassGeometry(),
+        quality.grass,
+        52,
+        tex,
+        grassCut
+          ? new THREE.MeshStandardMaterial({ map: grassCut, alphaTest: 0.38, color: 0xe6f2c8, roughness: 0.74, side: THREE.DoubleSide })
+          : new THREE.MeshStandardMaterial({ color: 0x5c7c32, roughness: 0.74, side: THREE.DoubleSide }),
+        "grass",
+        grassCut ? 1.02 : 1.06,
+        "sa.r * (1.0 - sa.b) * 0.9 + sa.g * 0.14",
+      );
+      const fern = groundCover(fernGeometry(), Math.round(quality.grass * 0.24), 58, tex, new THREE.MeshStandardMaterial({ map: fernTex, alphaTest: 0.44, color: 0xaad07a, roughness: 0.7, side: THREE.DoubleSide }), "fern", 1.16, "smoothstep(0.58, 0.98, sa.r) * (1.0 - sa.b) * 0.8");
+      const flowers = groundCover(flowerGeometry(), Math.round(quality.grass * 0.06), 36, tex, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, side: THREE.DoubleSide }), "flowers", 0.98, "smoothstep(0.56, 0.88, pWave) * smoothstep(0.32, 0.9, sa.r) * (1.0 - sa.b) * 0.85");
       f.covers.push(grass, fern, flowers);
       f.counts.covers = (grass.userData.total as number) + (fern.userData.total as number) + (flowers.userData.total as number);
       f.group.add(grass, fern, flowers);
+      if (monsteraCut) {
+        const monstera = groundCover(
+          crossedClump(1.06, 0.98, 2),
+          Math.round(quality.grass * 0.032),
+          62,
+          tex,
+          new THREE.MeshStandardMaterial({ map: monsteraCut, alphaTest: 0.38, color: 0xcbe8ba, roughness: 0.52, side: THREE.DoubleSide }),
+          "monstera",
+          0.95,
+          "smoothstep(0.68, 0.98, sa.r) * (1.0 - sa.b) * smoothstep(0.55, 0.85, pWave) * 0.78",
+        );
+        f.covers.push(monstera);
+        f.counts.covers += monstera.userData.total as number;
+        f.group.add(monstera);
+      }
     }
     return f;
   }

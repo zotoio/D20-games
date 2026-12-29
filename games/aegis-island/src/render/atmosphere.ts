@@ -44,8 +44,8 @@ void main() {
   float dust = 0.55 + 0.65 * (n1 * 0.65 + n2 * 0.35);
   float distFade = smoothstep(4.5, 16.0, dist) * (1.0 - smoothstep(140.0, 380.0, dist));
   // Mode 0 = sun shafts (fade at night/overcast), Mode 1 = volcanic thermal glow (vivid at night too).
-  float sunVis = (1.0 - uNight * 0.88) * (1.0 - uCloud * 0.72);
-  float strength = mix(0.055 * sunVis, 0.044 * (0.65 + 0.55 * uNight), vMode);
+  float sunVis = (1.0 - uNight * 0.86) * (1.0 - uCloud * 0.62);
+  float strength = mix(0.135 * sunVis, 0.088 * (0.72 + 0.65 * uNight), vMode);
   vec3 tint = mix(vColor * (uSunColor * 0.75 + 0.35), vColor, vMode);
   float alpha = edge * vert * dust * distFade * strength;
   if (alpha < 0.002) discard;

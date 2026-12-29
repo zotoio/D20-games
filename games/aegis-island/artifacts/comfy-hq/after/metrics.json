@@ -1,6 +1,6 @@
 {
   "stage": "after",
-  "timestamp": "2026-12-29T02:45:08.781Z",
+  "timestamp": "2026-12-29T03:08:00.926Z",
   "gpu": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
   "viewport": {
     "width": 1920,
@@ -8,18 +8,18 @@
   },
   "shots": {
     "01-coast-vista": {
-      "calls": 615,
-      "triangles": 13174736,
-      "geometries": 387,
-      "textures": 79,
+      "calls": 746,
+      "triangles": 9603649,
+      "geometries": 412,
+      "textures": 134,
       "biome": "coast",
       "objects": {
         "placed": 25752,
-        "withGroundCover": 136674,
+        "withGroundCover": 182402,
         "boxes": 2212,
         "rocks": 2610,
         "trees": 14733,
-        "covers": 110922,
+        "covers": 156650,
         "dressing": {
           "city": 1190,
           "forest": 3622,
@@ -36,18 +36,18 @@
       }
     },
     "02-camp-npc-closeup": {
-      "calls": 522,
-      "triangles": 13055426,
-      "geometries": 390,
-      "textures": 79,
+      "calls": 636,
+      "triangles": 9483935,
+      "geometries": 415,
+      "textures": 134,
       "biome": "coast",
       "objects": {
         "placed": 25752,
-        "withGroundCover": 136674,
+        "withGroundCover": 182402,
         "boxes": 2212,
         "rocks": 2610,
         "trees": 14733,
-        "covers": 110922,
+        "covers": 156650,
         "dressing": {
           "city": 1190,
           "forest": 3622,
@@ -64,18 +64,18 @@
       }
     },
     "03-city-street": {
-      "calls": 1082,
-      "triangles": 14329360,
-      "geometries": 507,
-      "textures": 79,
+      "calls": 1208,
+      "triangles": 10337509,
+      "geometries": 532,
+      "textures": 134,
       "biome": "coast",
       "objects": {
         "placed": 25752,
-        "withGroundCover": 136674,
+        "withGroundCover": 182402,
         "boxes": 2212,
         "rocks": 2610,
         "trees": 14733,
-        "covers": 110922,
+        "covers": 156650,
         "dressing": {
           "city": 1190,
           "forest": 3622,
@@ -92,18 +92,18 @@
       }
     },
     "04-rainforest-wildlife": {
-      "calls": 704,
-      "triangles": 20591430,
-      "geometries": 562,
-      "textures": 80,
+      "calls": 753,
+      "triangles": 18551501,
+      "geometries": 587,
+      "textures": 135,
       "biome": "coast",
       "objects": {
         "placed": 25752,
-        "withGroundCover": 136674,
+        "withGroundCover": 182402,
         "boxes": 2212,
         "rocks": 2610,
         "trees": 14733,
-        "covers": 110922,
+        "covers": 156650,
         "dressing": {
           "city": 1190,
           "forest": 3622,
@@ -120,18 +120,18 @@
       }
     },
     "05-rover-exterior": {
-      "calls": 885,
-      "triangles": 13691800,
-      "geometries": 570,
-      "textures": 80,
+      "calls": 1055,
+      "triangles": 9839421,
+      "geometries": 597,
+      "textures": 135,
       "biome": "coast",
       "objects": {
         "placed": 25752,
-        "withGroundCover": 136674,
+        "withGroundCover": 182402,
         "boxes": 2212,
         "rocks": 2610,
         "trees": 14733,
-        "covers": 110922,
+        "covers": 156650,
         "dressing": {
           "city": 1190,
           "forest": 3622,
@@ -148,18 +148,18 @@
       }
     },
     "06-rover-cockpit": {
-      "calls": 880,
-      "triangles": 13687328,
-      "geometries": 591,
-      "textures": 80,
+      "calls": 1031,
+      "triangles": 9972787,
+      "geometries": 618,
+      "textures": 135,
       "biome": "coast",
       "objects": {
         "placed": 25752,
-        "withGroundCover": 136674,
+        "withGroundCover": 182402,
         "boxes": 2212,
         "rocks": 2610,
         "trees": 14733,
-        "covers": 110922,
+        "covers": 156650,
         "dressing": {
           "city": 1190,
           "forest": 3622,
@@ -176,18 +176,18 @@
       }
     },
     "07-volcano-dusk": {
-      "calls": 941,
-      "triangles": 13121494,
-      "geometries": 654,
-      "textures": 80,
+      "calls": 1000,
+      "triangles": 9317355,
+      "geometries": 681,
+      "textures": 135,
       "biome": "coast",
       "objects": {
         "placed": 25752,
-        "withGroundCover": 136674,
+        "withGroundCover": 182402,
         "boxes": 2212,
         "rocks": 2610,
         "trees": 14733,
-        "covers": 110922,
+        "covers": 156650,
         "dressing": {
           "city": 1190,
           "forest": 3622,
@@ -204,18 +204,18 @@
       }
     },
     "08-caves-biolum": {
-      "calls": 1063,
-      "triangles": 13750386,
-      "geometries": 726,
-      "textures": 84,
+      "calls": 1197,
+      "triangles": 9819944,
+      "geometries": 751,
+      "textures": 139,
       "biome": "coast",
       "objects": {
         "placed": 25752,
-        "withGroundCover": 136674,
+        "withGroundCover": 182402,
         "boxes": 2212,
         "rocks": 2610,
         "trees": 14733,
-        "covers": 110922,
+        "covers": 156650,
         "dressing": {
           "city": 1190,
           "forest": 3622,
@@ -232,18 +232,18 @@
       }
     },
     "09-city-rain-dusk": {
-      "calls": 1160,
-      "triangles": 14161350,
-      "geometries": 735,
-      "textures": 85,
+      "calls": 1310,
+      "triangles": 10183623,
+      "geometries": 757,
+      "textures": 140,
       "biome": "city",
       "objects": {
         "placed": 25752,
-        "withGroundCover": 136674,
+        "withGroundCover": 182402,
         "boxes": 2212,
         "rocks": 2610,
         "trees": 14733,
-        "covers": 110922,
+        "covers": 156650,
         "dressing": {
           "city": 1190,
           "forest": 3622,
@@ -260,18 +260,18 @@
       }
     },
     "10-weapon-closeup": {
-      "calls": 506,
-      "triangles": 13171598,
-      "geometries": 735,
-      "textures": 85,
+      "calls": 619,
+      "triangles": 9591375,
+      "geometries": 757,
+      "textures": 140,
       "biome": "city",
       "objects": {
         "placed": 25752,
-        "withGroundCover": 136674,
+        "withGroundCover": 182402,
         "boxes": 2212,
         "rocks": 2610,
         "trees": 14733,
-        "covers": 110922,
+        "covers": 156650,
         "dressing": {
           "city": 1190,
           "forest": 3622,
@@ -288,18 +288,18 @@
       }
     },
     "11-aerial-vista": {
-      "calls": 489,
-      "triangles": 12763042,
-      "geometries": 735,
-      "textures": 85,
+      "calls": 598,
+      "triangles": 9199671,
+      "geometries": 757,
+      "textures": 140,
       "biome": "coast",
       "objects": {
         "placed": 25752,
-        "withGroundCover": 136674,
+        "withGroundCover": 182402,
         "boxes": 2212,
         "rocks": 2610,
         "trees": 14733,
-        "covers": 110922,
+        "covers": 156650,
         "dressing": {
           "city": 1190,
           "forest": 3622,
@@ -319,31 +319,31 @@
   "perf": {
     "ultra": {
       "frames": 45,
-      "msPerFrame": 8.08,
-      "fps": 123.8,
-      "calls": 618,
-      "triangles": 13154140
+      "msPerFrame": 9.46,
+      "fps": 105.7,
+      "calls": 747,
+      "triangles": 9587243
     },
     "high": {
       "frames": 45,
-      "msPerFrame": 4.24,
-      "fps": 235.6,
-      "calls": 619,
-      "triangles": 13163418
+      "msPerFrame": 4.72,
+      "fps": 211.9,
+      "calls": 750,
+      "triangles": 9588095
     },
     "medium": {
       "frames": 45,
-      "msPerFrame": 4.3,
-      "fps": 232.8,
-      "calls": 619,
-      "triangles": 13163418
+      "msPerFrame": 4.6,
+      "fps": 217.2,
+      "calls": 750,
+      "triangles": 9588095
     },
     "low": {
       "frames": 45,
-      "msPerFrame": 4.22,
-      "fps": 237.1,
-      "calls": 619,
-      "triangles": 13163418
+      "msPerFrame": 4.53,
+      "fps": 220.9,
+      "calls": 750,
+      "triangles": 9588095
     }
   },
   "mobile": null,

@@ -159,13 +159,13 @@ const TERRAIN_MAP = /* glsl */ `
   diffuseColor.rgb *= mix(1.0, 0.48, wet);
   det.b = mix(det.b, 0.18, wet * 0.78);
 
-  // Road paint and the AEGIS guide strips set into the shoulders.
+  // Road paint, damp city street reflection sheen & the AEGIS guide strips set into the shoulders.
   float edge = smoothstep(0.09, 0.03, abs(sd + 0.55)) * paved;
   float seg = step(0.32, fract((p.x + p.y) * 0.11));
   terGlow = edge * seg;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.03), edge);
-  diffuseColor.rgb *= 1.0 - 0.3 * paved * smoothstep(0.55, 0.75, mid.g);
-  det.b = mix(det.b, 0.3, paved * smoothstep(0.62, 0.72, big.g + mid.r * 0.2) * 0.82);
+  diffuseColor.rgb *= 1.0 - 0.34 * paved * smoothstep(0.5, 0.72, mid.g);
+  det.b = mix(det.b, 0.16, paved * smoothstep(0.45, 0.68, big.g + mid.r * 0.25) * 0.88);
 
   // Rain darkens the ground, then pools in the flat hollows.
   float flat1 = smoothstep(0.972, 0.996, gn.y);
@@ -187,11 +187,13 @@ const TERRAIN_MAP = /* glsl */ `
     det.xy += off / max(rd, 0.02) * ring * 0.24 * min(1.0, uRain) * pool * (1.0 - dist / 32.0);
   }
 
-  // Flowing volcanic lava veins with dark cooled basalt crust margins.
+  // Flowing volcanic lava veins & glowing caldera chutes visible from the coast!
   terLava = sb.r * (1.0 - road);
+  float coneChute = smoothstep(46.0, 92.0, vWPos.y) * smoothstep(0.62, 0.86, sin(atan(vWPos.z, vWPos.x) * 7.0 + texture2D(tNoise, p * 0.012).r * 3.2)) * smoothstep(0.32, 0.65, w[2] + sb.g);
+  terLava = max(terLava, coneChute * 0.88);
   float crust = texture2D(tNoise, p * 0.056 + vec2(uTime * 0.005, uTime * 0.003)).g * 0.58 + texture2D(tNoise, p * 0.21 - uTime * 0.004).b * 0.42;
-  terLava *= smoothstep(0.46, 0.14, crust + (0.5 - terLava) * 0.18);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.014, 0.012, 0.012), min(1.0, sb.r * 2.1) * (1.0 - road));
+  terLava *= smoothstep(0.52, 0.12, crust + (0.5 - terLava) * 0.18);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.010, 0.010), min(1.0, max(sb.r, coneChute * 0.7) * 2.2) * (1.0 - road));
 
   float nf = 1.0 / (1.0 + dist * 0.011);
   vec2 nPerturb = (det.xy - 0.5) * 2.0 * nf + (mic.xy - 0.5) * 0.72 * mFade * (1.0 - pool);
@@ -227,10 +229,18 @@ export class Terrain {
         .replace("#include <normal_fragment_maps>", "normal = normalize(mat3(viewMatrix) * terN);")
         .replace(
           "#include <emissivemap_fragment>",
-          `float lavaPulse = 0.9 + 0.1 * sin(uTime * 1.4 + vWPos.x * 0.25 + vWPos.z * 0.19);
-           vec3 lavaCol = mix(vec3(0.62, 0.02, 0.001), vec3(0.98, 0.26, 0.018), smoothstep(0.24, 0.96, terLava));
-           totalEmissiveRadiance += lavaCol * pow(max(0.0, terLava), 1.8) * 0.88 * lavaPulse;
-           totalEmissiveRadiance += vec3(1.0, 0.3, 0.16) * terGlow * mix(0.55, 2.4, uNight) * mains();`,
+          `float lavaPulse = 0.88 + 0.18 * sin(uTime * 1.4 + vWPos.x * 0.25 + vWPos.z * 0.19);
+           vec3 lavaCol = mix(vec3(0.88, 0.08, 0.004), vec3(1.0, 0.48, 0.06), smoothstep(0.18, 0.86, terLava));
+           totalEmissiveRadiance += lavaCol * pow(max(0.0, terLava), 1.45) * 2.1 * lavaPulse;
+           totalEmissiveRadiance += vec3(1.0, 0.3, 0.16) * terGlow * mix(0.55, 2.4, uNight) * mains();
+           // Grazing sky-reflection sheen (SSR approximation) on wet asphalt city streets.
+           float ssrWet = clamp((1.0 - terDet.b) * 1.15 - 0.55, 0.0, 1.0) * (1.0 - uUnder);
+           if (ssrWet > 0.01) {
+             vec3 sv = normalize(cameraPosition - vWPos);
+             vec3 sr = reflect(-sv, terN);
+             float sfr = pow(1.0 - clamp(dot(sv, terN), 0.0, 1.0), 3.2);
+             totalEmissiveRadiance += mix(uSkyHorizon, uSkyZenith, pow(clamp(sr.y, 0.0, 1.0), 0.6)) * ssrWet * sfr * 0.72;
+           }`,
         );
     });
 

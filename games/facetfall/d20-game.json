@@ -27,6 +27,7 @@
     { "keys": "Space", "action": "Hard drop" },
     { "keys": "J L / I K", "action": "Rotate the cube to change focus" },
     { "keys": "U / O", "action": "Push a flush shard across an edge" },
+    { "keys": "Touch", "action": "Drag the well to move, tap to rotate, flick off an edge to push, swipe outside to turn the cube" },
     { "keys": "H / ?", "action": "Open help" },
     { "keys": "Esc / P", "action": "Pause" }
   ],
@@ -48,6 +49,22 @@
     }
   ],
   "videos": [
+    {
+      "id": "gameplay",
+      "title": "Gameplay",
+      "duration": "0:18",
+      "caption": "Live 1920x1080 60 fps play on RTX 4090 with the adaptive soundtrack: chapters wake the cube, an edge push, affinity light, a ring clear, and the cube clear.",
+      "src": "media/facetfall-gameplay.mp4",
+      "poster": "media/facetfall-gameplay-poster.png"
+    },
+    {
+      "id": "gameplay-portrait",
+      "title": "Portrait Gameplay",
+      "duration": "0:18",
+      "caption": "1080x1920 phone-emulation cut of the same live run, with touch controls and the adaptive soundtrack.",
+      "src": "media/facetfall-gameplay-portrait.mp4",
+      "poster": "media/facetfall-gameplay-portrait-poster.png"
+    },
     {
       "id": "intro",
       "title": "Intro Film",

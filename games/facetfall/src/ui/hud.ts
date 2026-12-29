@@ -10,6 +10,7 @@ export interface HudHandlers {
   onMute: () => void;
   onExport: () => void;
   onIntent: (name: string) => void;
+  onRelease?: (name: string) => void;
   onFocus: (face: FaceId) => void;
   onWatchIntro: () => void;
   onTimelapse: () => void;
@@ -94,7 +95,18 @@ export class Hud {
       ["pause", "Pause"],
     ] as const) {
       const b = el("button", undefined, label);
-      b.addEventListener("click", () => handlers.onIntent(name));
+      b.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        if (name === "soft") handlers.onIntent(name);
+      });
+      b.addEventListener("pointerup", (event) => {
+        event.preventDefault();
+        if (name === "soft") handlers.onRelease?.(name);
+        else handlers.onIntent(name);
+      });
+      b.addEventListener("pointercancel", () => {
+        if (name === "soft") handlers.onRelease?.(name);
+      });
       touch.appendChild(b);
     }
     const help = el("button", "help-btn", "?");

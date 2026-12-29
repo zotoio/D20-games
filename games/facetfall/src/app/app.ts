@@ -12,7 +12,7 @@ import {
 import "@demos/guidance/styles.css";
 import * as THREE from "three";
 import { FacetfallScore } from "../audio/index.ts";
-import { FACE_IDS, type FaceId } from "../content/index.ts";
+import { FACE_IDS, RULES, type FaceId } from "../content/index.ts";
 import { IntentReader } from "../game/index.ts";
 import { FacetfallStage } from "../render/index.ts";
 import { FACETFALL_MECHANICS, type FacetfallGuideCtx, Hud, ShowHowOverlay } from "../ui/index.ts";
@@ -22,6 +22,7 @@ import {
   edgeCross,
   hardDrop,
   moveFocus,
+  occupies,
   rotateCube,
   rotateFocusShard,
   setFocus,
@@ -62,6 +63,8 @@ export class FacetfallApp {
   private dragging = false;
   private lastPtr = { x: 0, y: 0 };
   private swipe = { x: 0, y: 0, t: 0, onWell: false, fingers: 1 };
+  private readonly pointers = new Map<number, { x: number; y: number }>();
+  private wellDrag = { x: 0, y: 0 };
   private gpuRenderer = "";
   private stuckFor = 0;
   private lastChapter = 1;
@@ -97,6 +100,7 @@ export class FacetfallApp {
       onMute: () => this.toggleMute(),
       onExport: () => this.exportImage(),
       onIntent: (name) => this.touchIntent(name),
+      onRelease: (name) => this.touchRelease(name),
       onFocus: (face) => this.focusFace(face),
       onWatchIntro: () => this.watchIntro(),
       onTimelapse: () => this.playTimelapse(),
@@ -170,6 +174,14 @@ export class FacetfallApp {
     const steps = Math.max(1, Math.round(seconds * 60));
     for (let i = 0; i < steps; i++) this.tick(1 / 60);
     if (draw) this.draw(Math.max(seconds, 1 / 60));
+  }
+
+  captureAudio(): MediaStream {
+    return this.score.captureStream();
+  }
+
+  wellRect(): { x: number; y: number; w: number; h: number } {
+    return this.stage.wellScreenRect(this.canvas);
   }
 
   diagnostics() {
@@ -399,6 +411,10 @@ export class FacetfallApp {
     if (name === "pause") this.input.press("Escape");
   }
 
+  private touchRelease(name: string): void {
+    if (name === "soft") this.input.release("ArrowDown");
+  }
+
   private toggleMute(): void {
     void this.unlockAudio();
     this.muted = !this.muted;
@@ -470,19 +486,22 @@ export class FacetfallApp {
     });
     this.canvas.addEventListener("pointerdown", (e) => {
       void this.unlockAudio();
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       this.dragging = true;
       this.lastPtr = { x: e.clientX, y: e.clientY };
+      this.wellDrag = { x: 0, y: 0 };
       this.swipe = {
         x: e.clientX,
         y: e.clientY,
         t: performance.now(),
         onWell: this.onWell(e.clientX, e.clientY),
-        fingers: e.isPrimary ? 1 : 2,
+        fingers: this.pointers.size,
       };
       this.canvas.setPointerCapture(e.pointerId);
     });
     this.canvas.addEventListener("pointermove", (e) => {
       if (!this.dragging) return;
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       const dx = e.clientX - this.lastPtr.x;
       const dy = e.clientY - this.lastPtr.y;
       this.lastPtr = { x: e.clientX, y: e.clientY };
@@ -491,34 +510,76 @@ export class FacetfallApp {
         this.orbitPitch += dy * 0.005;
         return;
       }
-      if (this.screen === "play" && this.swipe.onWell && this.swipe.fingers === 1) {
-        if (Math.abs(dx) > 18) {
-          moveFocus(this.sim, dx > 0 ? "right" : "left");
-          this.moved = true;
-          this.lastPtr = { x: e.clientX, y: e.clientY };
-        } else if (dy > 22) {
-          moveFocus(this.sim, "soft");
-        }
+      if (this.screen !== "play") return;
+      if (this.pointers.size >= 2) {
+        this.swipe.fingers = 2;
+        return;
+      }
+      if (!this.swipe.onWell) return;
+      const rect = this.stage.wellScreenRect(this.canvas);
+      const cell = Math.max(18, rect.w / RULES.cols);
+      this.wellDrag.x += dx;
+      this.wellDrag.y += dy;
+      while (this.wellDrag.x > cell) {
+        moveFocus(this.sim, "right");
+        this.moved = true;
+        this.wellDrag.x -= cell;
+      }
+      while (this.wellDrag.x < -cell) {
+        moveFocus(this.sim, "left");
+        this.moved = true;
+        this.wellDrag.x += cell;
+      }
+      while (this.wellDrag.y > cell) {
+        moveFocus(this.sim, "down");
+        this.wellDrag.y -= cell;
       }
     });
-    this.canvas.addEventListener("pointerup", (e) => {
+    const endPointer = (e: PointerEvent) => {
+      this.pointers.delete(e.pointerId);
+      if (this.pointers.size > 0) return;
       this.dragging = false;
       const dx = e.clientX - this.swipe.x;
       const dy = e.clientY - this.swipe.y;
       const dt = performance.now() - this.swipe.t;
       if (this.screen !== "play") return;
+      const flicked = this.flickEdge(e.clientX, dx, dy);
+      if (flicked) return;
       const rotateCubeSwipe = !this.swipe.onWell || this.swipe.fingers > 1;
-      if (rotateCubeSwipe && Math.hypot(dx, dy) > 48 && dt < 500) {
+      if (rotateCubeSwipe && Math.hypot(dx, dy) > 42 && dt < 700) {
         if (Math.abs(dx) > Math.abs(dy)) {
           rotateCube(this.sim, dx > 0 ? -1 : 1, 0);
         } else {
           rotateCube(this.sim, 0, dy > 0 ? -1 : 1);
         }
         this.rotatedCube = true;
-      } else if (this.swipe.onWell && Math.abs(dx) < 18 && Math.abs(dy) < 18) {
+      } else if (this.swipe.onWell && Math.abs(dx) < 16 && Math.abs(dy) < 16) {
         rotateFocusShard(this.sim, 1);
         this.rotatedShard = true;
+      } else if (this.swipe.onWell && dy > 56 && Math.abs(dy) > Math.abs(dx) * 1.4) {
+        hardDrop(this.sim);
       }
-    });
+    };
+    this.canvas.addEventListener("pointerup", endPointer);
+    this.canvas.addEventListener("pointercancel", endPointer);
+  }
+
+  private flickEdge(x: number, dx: number, dy: number): boolean {
+    if (!this.swipe.onWell || this.sim.chapter < 3) return false;
+    const face = this.sim.faces[this.sim.focus];
+    if (!face.active) return false;
+    const cells = occupies(face.active);
+    const rect = this.stage.wellScreenRect(this.canvas);
+    const outwardLeft = cells.some(([cx]) => cx <= 0) && (x < rect.x + 8 || dx < -36);
+    const outwardRight = cells.some(([cx]) => cx >= RULES.cols - 1) && (x > rect.x + rect.w - 8 || dx > 36);
+    if (outwardLeft && Math.abs(dx) >= Math.abs(dy) && edgeCross(this.sim, "left")) {
+      this.crossed = true;
+      return true;
+    }
+    if (outwardRight && Math.abs(dx) >= Math.abs(dy) && edgeCross(this.sim, "right")) {
+      this.crossed = true;
+      return true;
+    }
+    return false;
   }
 }

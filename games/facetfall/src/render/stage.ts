@@ -354,7 +354,7 @@ export class FacetfallStage {
     const landscapeShort = height < 460 && this.camera.aspect > 1.4;
     const z = portrait ? 4.85 : landscapeShort ? 2.22 : 2.92;
     this.camera.position.set(portrait ? 0.42 : 0.68, portrait ? 0.36 : landscapeShort ? 0.22 : 0.34, z);
-    this.camera.lookAt(0, landscapeShort ? 0.0 : 0.02, 0);
+    this.camera.lookAt(0, portrait ? -0.42 : landscapeShort ? 0.0 : 0.02, 0);
     this.camera.updateProjectionMatrix();
     this.post.resize(width, height, this.pixelRatio);
   }

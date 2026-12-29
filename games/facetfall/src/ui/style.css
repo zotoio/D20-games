@@ -248,55 +248,88 @@ body.title-screen .gd-coach-layer { display: none !important; }
   .timers { grid-row: 3; grid-column: 2; }
   .next { grid-row: 4; grid-column: 1; justify-self: start; }
   .net {
-    grid-column: 2;
-    grid-row: 4 / 6;
-    align-self: start;
-    justify-self: end;
-    transform: scale(0.58);
-    transform-origin: right top;
+    grid-column: 1 / -1;
+    grid-row: 6;
+    justify-self: center;
+    align-self: end;
+    transform: none;
+    grid-template-columns: repeat(4, 48px);
+    grid-template-rows: repeat(3, 48px);
+    gap: 4px;
+    padding: 6px;
+    margin-bottom: 6px;
   }
+  .net .face { width: 48px; height: 48px; }
   .touch { display: grid; grid-row: 7; grid-template-columns: repeat(6, minmax(48px, 1fr)); }
+  .touch button { min-width: 48px; min-height: 48px; }
   .help-btn { display: inline-flex; align-items: center; justify-content: center; top: calc(10px + var(--safe-t)); right: calc(10px + var(--safe-r)); }
   .mute-btn { top: calc(10px + var(--safe-t)); right: calc(66px + var(--safe-r)); }
   .stats { margin-right: 128px; max-width: 42vw; overflow: hidden; }
   :root {
-    --gd-coach-bottom: max(168px, calc(env(safe-area-inset-bottom) + 156px));
+    --gd-coach-bottom: max(286px, calc(env(safe-area-inset-bottom) + 274px)) !important;
     --gd-launcher-top: max(210px, calc(env(safe-area-inset-top) + 198px));
   }
   body .gd-help-launcher { display: none !important; }
   body .gd-coach-card {
     left: max(8px, env(safe-area-inset-left)) !important;
     right: auto !important;
+    bottom: var(--gd-coach-bottom) !important;
     transform: none !important;
     width: min(280px, calc(100vw - 16px));
     max-height: 118px;
   }
 }
 
+@media (max-width: 380px) {
+  .hud { gap: 4px; padding-left: 6px; padding-right: 6px; grid-template-rows: auto auto auto auto auto auto 1fr auto; }
+  .brand { font-size: 14px; }
+  .stats { font-size: 10px; margin-right: 112px; max-width: 38vw; }
+  .banner { font-size: 12px; }
+  .goal, .timers { font-size: 11px; grid-column: 1 / -1; justify-self: stretch; }
+  .goal { grid-row: 3; }
+  .timers { grid-row: 4; }
+  .next { grid-row: 5; }
+  .net { grid-row: 7; }
+  .touch { gap: 4px; grid-row: 8; }
+  :root { --gd-coach-bottom: auto !important; }
+  body .gd-coach-card {
+    width: min(240px, calc(100vw - 16px));
+    max-height: 96px;
+    top: 168px !important;
+    bottom: auto !important;
+  }
+}
+
 @media (max-height: 460px) and (orientation: landscape) {
-  .hud { grid-template-columns: auto 1fr auto; grid-template-rows: auto 1fr auto; padding-top: 6px; padding-bottom: 6px; }
+  .hud { grid-template-columns: auto 1fr auto; grid-template-rows: auto 1fr auto; padding: 4px 4px 4px 4px; gap: 4px; }
   .brand { grid-column: 1; font-size: 14px; }
   .stats { grid-column: 3; grid-row: 1; margin-right: 118px; }
   .banner { display: none; }
   .goal, .timers, .next { display: none; }
-  .net { grid-column: 3; grid-row: 2; transform: scale(0.72); transform-origin: right center; }
+  .net {
+    grid-column: 3;
+    grid-row: 2;
+    transform: none;
+    grid-template-columns: repeat(4, 48px);
+    grid-template-rows: repeat(3, 48px);
+  }
   .touch {
     grid-column: 1 / -1;
     grid-row: 3;
     display: grid;
     grid-template-columns: repeat(12, minmax(48px, 1fr));
+    gap: 2px;
   }
-  .net { transform: scale(0.62); transform-origin: right center; }
-  .touch button { min-width: 48px; min-height: 48px; font-size: 12px; padding: 0 4px; }
+  .touch button { min-width: 48px; min-height: 48px; font-size: 11px; padding: 0 2px; }
   :root {
-    --gd-coach-bottom: max(62px, calc(env(safe-area-inset-bottom) + 56px));
+    --gd-coach-bottom: max(62px, calc(env(safe-area-inset-bottom) + 56px)) !important;
     --gd-launcher-top: max(52px, calc(env(safe-area-inset-top) + 44px));
   }
   body .gd-coach-card {
     left: max(12px, env(safe-area-inset-left));
     right: auto;
     top: auto;
-    bottom: var(--gd-coach-bottom);
+    bottom: var(--gd-coach-bottom) !important;
     transform: none;
     height: auto;
     max-height: min(46vh, 176px);

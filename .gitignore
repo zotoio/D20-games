@@ -9,5 +9,8 @@ dist-runtime/
 **/artifacts/film/
 **/artifacts/intro-frames/
 **/artifacts/play-frames/
+**/artifacts/gameplay-frames/
 **/artifacts/intro.wav
 **/artifacts/play.wav
+**/artifacts/desktop.webm
+**/artifacts/portrait.webm

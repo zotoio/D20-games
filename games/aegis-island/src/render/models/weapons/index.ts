@@ -53,17 +53,24 @@ export function weaponRig(w: Workshop, id: WeaponId): Rig {
               m.emissive.setHex(0xff9c24);
               m.emissiveIntensity = 1.5;
             } else if (m.name.includes("Titanium")) {
-              m.color.setHex(0x8a95a0);
-              m.metalness = 0.88;
-              m.roughness = 0.30;
-              m.normalScale.set(0.12, 0.12);
-              m.envMapIntensity = 0.92;
-            } else if (m.name.includes("Gunmetal")) {
-              m.color.setHex(0x262d36);
+              m.color.setHex(0x626e78);
               m.metalness = 0.72;
-              m.roughness = 0.52;
+              m.roughness = 0.38;
+              m.normalScale.set(0.06, 0.06);
+              m.envMapIntensity = 0.65;
+            } else if (m.name.includes("Gunmetal")) {
+              // Preserve custom 1024x1024 vk9_receiver_decal.png stencil albedo & chipped edge wear!
+              m.color.setHex(0xffffff);
+              m.metalness = 0.56;
+              m.roughness = 0.44;
+              m.normalScale.set(0.16, 0.16);
+              m.envMapIntensity = 0.78;
+            } else if (m.name.includes("GunDark")) {
+              m.color.setHex(0x28303a);
+              m.metalness = 0.68;
+              m.roughness = 0.48;
               m.normalScale.set(0.18, 0.18);
-              m.envMapIntensity = 0.75;
+              m.envMapIntensity = 0.74;
             } else if (m.name.includes("Ceramic")) {
               m.color.setHex(0x807968);
               m.metalness = 0.10;
@@ -102,9 +109,9 @@ export function weaponRig(w: Workshop, id: WeaponId): Rig {
       },
     });
   }
-  const left = w.joint(root, ...def.support);
+  const left = w.joint(root, id === "rifle" ? -0.012 : def.support[0], id === "rifle" ? -0.024 : def.support[1], id === "rifle" ? -0.175 : def.support[2]);
   left.add(leftHand(w));
-  w.joint(root, 0, -0.088, def.grip).add(rightHand(w));
+  w.joint(root, 0, id === "rifle" ? -0.072 : -0.088, id === "rifle" ? 0.052 : def.grip).add(rightHand(w));
   const joints: Rig["joints"] = { muzzle, mag, slide, ads, left };
   if (display) joints.display = display;
   return { root, joints, skin: [], eyes: [] };

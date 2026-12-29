@@ -187,13 +187,17 @@ const TERRAIN_MAP = /* glsl */ `
     det.xy += off / max(rd, 0.02) * ring * 0.24 * min(1.0, uRain) * pool * (1.0 - dist / 32.0);
   }
 
-  // Flowing volcanic lava veins & glowing caldera chutes visible from the coast!
+  // Smooth flowing volcanic caldera lava channels down outer gullies (no speckled red dots or inner-cliff flood).
   terLava = sb.r * (1.0 - road);
-  float coneChute = smoothstep(46.0, 92.0, vWPos.y) * smoothstep(0.62, 0.86, sin(atan(vWPos.z, vWPos.x) * 7.0 + texture2D(tNoise, p * 0.012).r * 3.2)) * smoothstep(0.32, 0.65, w[2] + sb.g);
-  terLava = max(terLava, coneChute * 0.88);
-  float crust = texture2D(tNoise, p * 0.056 + vec2(uTime * 0.005, uTime * 0.003)).g * 0.58 + texture2D(tNoise, p * 0.21 - uTime * 0.004).b * 0.42;
-  terLava *= smoothstep(0.52, 0.12, crust + (0.5 - terLava) * 0.18);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.010, 0.010), min(1.0, max(sb.r, coneChute * 0.7) * 2.2) * (1.0 - road));
+  float vAng = atan(vWPos.z, vWPos.x);
+  float vWarp = texture2D(tNoise, p * 0.0085).r * 1.9 + texture2D(tNoise, p * 0.021).g * 0.55;
+  float gully = smoothstep(0.79, 0.96, sin(vAng * 5.0 + vWarp));
+  float outerFlank = smoothstep(0.14, 0.42, 1.0 - gn.y) * smoothstep(105.0, 145.0, length(vWPos.xz));
+  float coneChute = smoothstep(42.0, 96.0, vWPos.y) * gully * outerFlank * smoothstep(0.28, 0.62, w[2] + sb.g);
+  terLava = max(terLava, coneChute * 0.90);
+  float crust = texture2D(tNoise, p * 0.044 + vec2(uTime * 0.004, uTime * 0.002)).g * 0.65 + texture2D(tNoise, p * 0.105 - uTime * 0.003).b * 0.35;
+  terLava *= smoothstep(0.56, 0.20, crust + (0.55 - terLava) * 0.22);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.010, 0.010), min(1.0, max(sb.r, coneChute * 0.85) * 2.2) * (1.0 - road));
 
   float nf = 1.0 / (1.0 + dist * 0.011);
   vec2 nPerturb = (det.xy - 0.5) * 2.0 * nf + (mic.xy - 0.5) * 0.72 * mFade * (1.0 - pool);

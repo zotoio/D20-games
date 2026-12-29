@@ -121,8 +121,53 @@ export class Structures {
     }
     for (const [name, boxes] of groups) {
       let activeBoxes = boxes;
-      // Swap plain flat-shaded camp tent boxes & perimeter sandbag cubes for beveled ComfyUI-textured hero GLBs!
-      if (name === "canvas") {
+      // Swap plain flat-shaded camp shipping containers, tent boxes & perimeter sandbag cubes for sculpted ComfyUI-textured hero GLBs!
+      if (name === "metal") {
+        const contHero = heroAssets().campContainer;
+        if (contHero) {
+          const keep: typeof boxes = [];
+          for (const b of boxes) {
+            // Camp 20ft ISO shipping container (6.1 x 2.6 x 2.44) -> ribbed corrugated steel container with doors, awning & HVAC!
+            if (b.w >= 5.7 && b.w <= 6.5 && b.h >= 2.2 && b.h <= 3.0 && b.d >= 2.1 && b.d <= 2.8) {
+              const g = cloneStaticGlb(contHero, { castShadow: true, receiveShadow: true, envMapIntensity: 0.92 });
+              const cTint = new THREE.Color(b.tint);
+              g.traverse((o) => {
+                if (o instanceof THREE.Mesh) {
+                  const ms = Array.isArray(o.material) ? o.material : [o.material];
+                  for (const mm of ms) {
+                    if (mm instanceof THREE.MeshStandardMaterial) {
+                      mm.normalScale.set(0.32, 0.32);
+                      if (mm.name.includes("Cont_Steel")) {
+                        // Rich weathered military teal / desert tan / slate / rust oxide paint (never crushed black!).
+                        mm.color.copy(cTint).lerp(new THREE.Color(0xffffff), 0.62);
+                        mm.metalness = 0.28;
+                        mm.roughness = 0.56;
+                        mm.envMapIntensity = 0.78;
+                      } else if (mm.name.includes("Cont_Dark")) {
+                        mm.color.setHex(0x4a545e);
+                        mm.metalness = 0.56;
+                        mm.roughness = 0.48;
+                      }
+                    }
+                  }
+                }
+              });
+              g.position.set(b.x, b.y - 0.02, b.z);
+              g.rotation.y = b.yaw;
+              g.scale.set(1.0, 1.0, 1.0);
+              this.group.add(g);
+              continue;
+            }
+            keep.push(b);
+          }
+          activeBoxes = keep;
+        }
+      } else if (name === "dark") {
+        const contHero = heroAssets().campContainer;
+        if (contHero) {
+          activeBoxes = boxes.filter((b) => !(b.w >= 6.0 && b.w <= 6.4 && b.d >= 2.3 && b.d <= 2.7 && b.h <= 0.18));
+        }
+      } else if (name === "canvas") {
         const shelterHero = heroAssets().campShelter;
         const sandbagHero = heroAssets().sandbagWall;
         if (shelterHero || sandbagHero) {
@@ -492,13 +537,14 @@ export class CaveMesh {
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.11, 0.145, 0.18) * (0.7 + 0.55 * strata), 0.36);
         diffuseColor.rgb *= mix(vec3(0.96, 1.12, 1.32), vec3(1.48, 1.28, 1.1), smoothstep(0.36, 0.68, strata));
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.36 + vec3(0.012, 0.045, 0.055), floorPool);
-        vec2 vuv = vWPos.xz * 0.026 + vWPos.y * 0.022;
-        float veinA = texture2D(tNoise, vuv).r;
-        vec2 vg = vec2(texture2D(tNoise, vuv + vec2(0.006, 0.0)).r, texture2D(tNoise, vuv + vec2(0.0, 0.006)).r) - veinA;
-        float veinD = abs(veinA - 0.5) / max(length(vg) / 0.29, 0.02);
-        float vein = smoothstep(0.16, 0.02, veinD + (triAlb.a - 0.5) * 0.08) * smoothstep(0.46, 0.62, texture2D(tNoise, vWPos.zx * 0.016 + vWPos.y * 0.014).g);`,
+        // Subtle organic bioluminescent moss & damp mineral seepage nestled strictly in rock crevices (no floating rings!).
+        float crevice = smoothstep(0.56, 0.24, triAlb.a);
+        float dampWall = (1.0 - smoothstep(0.55, 0.92, abs(cn.y))) * smoothstep(0.35, 0.72, strata);
+        float mossPatch = smoothstep(0.46, 0.78, texture2D(tNoise, vWPos.xz * 0.036 + vec2(vWPos.y * 0.024, -vWPos.y * 0.018)).g);
+        float bioMoss = crevice * (0.45 * dampWall + 0.35 * (1.0 - floorPool)) * mossPatch * smoothstep(0.15, 0.85, 1.0 - vSky);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.06, 0.24, 0.22), bioMoss * 0.65);`,
       rough: "roughnessFactor = mix(mix(roughnessFactor * 0.72, 0.14, clamp(smoothstep(0.52, 0.72, strata) * 0.55 + dampBand * 0.38, 0.0, 1.0)), 0.032, floorPool);",
-      emissive: "totalEmissiveRadiance += vec3(0.06, 0.92, 0.86) * vein * (0.86 + 0.24 * sin(uTime * 1.4 + vWPos.x * 0.2)) * 1.15;",
+      emissive: "totalEmissiveRadiance += vec3(0.05, 0.68, 0.62) * bioMoss * (0.85 + 0.18 * sin(uTime * 1.1 + vWPos.x * 0.15 + vWPos.z * 0.12)) * 0.32;",
       extra: (s) => {
         s.uniforms.tNoise = { value: lib.noise };
         s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aSky; varying float vSky;").replace("#include <fog_vertex>", "#include <fog_vertex>");

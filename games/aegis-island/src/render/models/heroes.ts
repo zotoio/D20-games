@@ -11,6 +11,7 @@ export interface HeroAssets {
   vk9Rifle: GLTF | null;
   muleRover: GLTF | null;
   campShelter: GLTF | null;
+  campContainer: GLTF | null;
   aegisTower: GLTF | null;
   sandbagWall: GLTF | null;
   crateHero: GLTF | null;
@@ -25,6 +26,7 @@ const cache: HeroAssets = {
   vk9Rifle: null,
   muleRover: null,
   campShelter: null,
+  campContainer: null,
   aegisTower: null,
   sandbagWall: null,
   crateHero: null,
@@ -51,6 +53,7 @@ export function preloadHeroAssets(): Promise<void> {
     load("vk9Rifle", "assets/models/vk9-rifle-hero.glb"),
     load("muleRover", "assets/models/mule-rover-hero.glb"),
     load("campShelter", "assets/models/camp-shelter-hero.glb"),
+    load("campContainer", "assets/models/camp-container-hero.glb"),
     load("aegisTower", "assets/models/aegis-tower-hero.glb"),
     load("sandbagWall", "assets/models/sandbag-wall-hero.glb"),
     load("crateHero", "assets/models/aegis-crate-hero.glb"),

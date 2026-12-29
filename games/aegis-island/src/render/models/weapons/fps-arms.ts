@@ -378,7 +378,7 @@ function tuneGloveMaterials(root: THREE.Object3D): void {
       } else if (m.name.includes("SleeveCordura")) {
         m.color.setHex(0xb4bca6);
         m.roughness = 0.90;
-        m.normalScale.set(1.85, 1.85);
+        m.normalScale.set(1.12, 1.12);
       }
       return m;
     });

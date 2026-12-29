@@ -1,0 +1,1025 @@
+{
+  "capturedAt": "2026-12-29T07:50:10.789Z",
+  "gitHead": "0c01726",
+  "captureMethod": "Chromium OfflineAudioContext (48 kHz stereo) driving live VehicleAudioBank + SampleVehicleVoice + master limiter/ceiling",
+  "oscillatorTripwire": "strict (fails immediately if createOscillator or new OscillatorNode is invoked)",
+  "totalOscillatorAttempts": 0,
+  "clips": [
+    {
+      "id": "vehicle-rover-drive-qa",
+      "label": "Rover 25s drive (road, gravel, grass, sand, skid, impacts, cave reverb)",
+      "path": "games/aegis-island/docs/qa/vehicle-rover-drive-qa.ogg",
+      "spectrogramPath": "games/aegis-island/docs/qa/vehicle-rover-drive-qa-spec.png",
+      "durationSec": 25,
+      "loadedAssets": 33,
+      "oscillatorViolations": 0,
+      "rawPeak": 0.8214,
+      "metrics": {
+        "sizeBytes": 194846,
+        "lufs": -17.4,
+        "lra": 2.4,
+        "truePeakDb": -4.5,
+        "below6kRmsDb": -19.41999,
+        "above8kRmsDb": -43.398363,
+        "above8kPeakDb": -15.869145
+      },
+      "snapshots": [
+        {
+          "t": 1,
+          "surface": "road",
+          "speed": 0.2,
+          "boost": false,
+          "reverbMode": "outdoor",
+          "activeBuffers": {
+            "rover_wg_1_on.ogg": {
+              "gain": 0.0753,
+              "rate": 1.0482
+            },
+            "rover_wg_2_on.ogg": {
+              "gain": 0.0198,
+              "rate": 0.85
+            },
+            "rover_wg_1_off.ogg": {
+              "gain": 0.1561,
+              "rate": 1.0482
+            },
+            "rover_wg_2_off.ogg": {
+              "gain": 0.041,
+              "rate": 0.85
+            },
+            "rover_idle_real.ogg": {
+              "gain": 0.4191,
+              "rate": 0.9421
+            },
+            "rover_4wd_low.ogg": {
+              "gain": 0.3806,
+              "rate": 0.8858
+            }
+          }
+        },
+        {
+          "t": 4,
+          "surface": "road",
+          "speed": 14,
+          "boost": false,
+          "reverbMode": "outdoor",
+          "activeBuffers": {
+            "rover_wg_5_on.ogg": {
+              "gain": 0.4064,
+              "rate": 1.0286
+            },
+            "rover_wg_6_on.ogg": {
+              "gain": 0.0672,
+              "rate": 0.85
+            },
+            "rover_wg_5_off.ogg": {
+              "gain": 0.1281,
+              "rate": 1.0286
+            },
+            "rover_wg_6_off.ogg": {
+              "gain": 0.0212,
+              "rate": 0.85
+            },
+            "rover_4wd_mid.ogg": {
+              "gain": 0.4216,
+              "rate": 1.0692
+            },
+            "rover_accel_high.ogg": {
+              "gain": 0.3849,
+              "rate": 1.0742
+            },
+            "wind_rush.ogg": {
+              "gain": 0.134,
+              "rate": 0.9263
+            }
+          }
+        },
+        {
+          "t": 6.5,
+          "surface": "rock",
+          "speed": 19.6,
+          "boost": false,
+          "reverbMode": "outdoor",
+          "activeBuffers": {
+            "rover_wg_5_on.ogg": {
+              "gain": 0.3285,
+              "rate": 1.0581
+            },
+            "rover_wg_6_on.ogg": {
+              "gain": 0.112,
+              "rate": 0.85
+            },
+            "rover_wg_5_off.ogg": {
+              "gain": 0.1557,
+              "rate": 1.0581
+            },
+            "rover_wg_6_off.ogg": {
+              "gain": 0.0531,
+              "rate": 0.85
+            },
+            "rover_4wd_mid.ogg": {
+              "gain": 0.3503,
+              "rate": 1.077
+            },
+            "rover_accel_high.ogg": {
+              "gain": 0.3632,
+              "rate": 1.0815
+            },
+            "roll_gravel.ogg": {
+              "gain": 0.4723,
+              "rate": 1.0274
+            },
+            "wind_rush.ogg": {
+              "gain": 0.289,
+              "rate": 1.0054
+            }
+          }
+        },
+        {
+          "t": 11,
+          "surface": "grass",
+          "speed": 20.8,
+          "boost": false,
+          "reverbMode": "outdoor",
+          "activeBuffers": {
+            "rover_wg_5_on.ogg": {
+              "gain": 0.3021,
+              "rate": 1.1199
+            },
+            "rover_wg_6_on.ogg": {
+              "gain": 0.2339,
+              "rate": 0.8549
+            },
+            "rover_wg_5_off.ogg": {
+              "gain": 0.1236,
+              "rate": 1.1199
+            },
+            "rover_wg_6_off.ogg": {
+              "gain": 0.0957,
+              "rate": 0.8549
+            },
+            "rover_4wd_mid.ogg": {
+              "gain": 0.266,
+              "rate": 1.0934
+            },
+            "rover_accel_high.ogg": {
+              "gain": 0.4543,
+              "rate": 1.0967
+            },
+            "roll_grass.ogg": {
+              "gain": 0.4633,
+              "rate": 1.0315
+            },
+            "wind_rush.ogg": {
+              "gain": 0.309,
+              "rate": 1.023
+            }
+          }
+        },
+        {
+          "t": 15,
+          "surface": "sand",
+          "speed": 17.5,
+          "boost": false,
+          "reverbMode": "outdoor",
+          "activeBuffers": {
+            "rover_wg_5_on.ogg": {
+              "gain": 0.3912,
+              "rate": 1.0366
+            },
+            "rover_wg_6_on.ogg": {
+              "gain": 0.0829,
+              "rate": 0.85
+            },
+            "rover_wg_5_off.ogg": {
+              "gain": 0.1337,
+              "rate": 1.0366
+            },
+            "rover_wg_6_off.ogg": {
+              "gain": 0.0283,
+              "rate": 0.85
+            },
+            "rover_4wd_mid.ogg": {
+              "gain": 0.4052,
+              "rate": 1.0713
+            },
+            "rover_accel_high.ogg": {
+              "gain": 0.3831,
+              "rate": 1.0762
+            },
+            "roll_sand.ogg": {
+              "gain": 0.4833,
+              "rate": 1.0151
+            },
+            "wind_rush.ogg": {
+              "gain": 0.1945,
+              "rate": 0.9765
+            }
+          }
+        },
+        {
+          "t": 18.5,
+          "surface": "road",
+          "speed": 15.5,
+          "boost": false,
+          "reverbMode": "outdoor",
+          "activeBuffers": {
+            "rover_wg_4_on.ogg": {
+              "gain": 0.0065,
+              "rate": 1.16
+            },
+            "rover_wg_5_on.ogg": {
+              "gain": 0.1048,
+              "rate": 0.989
+            },
+            "rover_wg_4_off.ogg": {
+              "gain": 0.0155,
+              "rate": 1.16
+            },
+            "rover_wg_5_off.ogg": {
+              "gain": 0.2512,
+              "rate": 0.989
+            },
+            "rover_4wd_mid.ogg": {
+              "gain": 0.2581,
+              "rate": 1.0587
+            },
+            "rover_accel_high.ogg": {
+              "gain": 0.18,
+              "rate": 1.0645
+            },
+            "skid_road.ogg": {
+              "gain": 0.4667,
+              "rate": 1.0756
+            },
+            "roll_gravel.ogg": {
+              "gain": 0.6268,
+              "rate": 0.9843
+            },
+            "wind_rush.ogg": {
+              "gain": 0.1985,
+              "rate": 0.9478
+            }
+          }
+        },
+        {
+          "t": 20.6,
+          "surface": "road",
+          "speed": 7.4,
+          "boost": false,
+          "reverbMode": "outdoor",
+          "activeBuffers": {
+            "rover_wg_3_on.ogg": {
+              "gain": 0.0553,
+              "rate": 1.1395
+            },
+            "rover_wg_4_on.ogg": {
+              "gain": 0.0491,
+              "rate": 0.8589
+            },
+            "rover_wg_3_off.ogg": {
+              "gain": 0.1552,
+              "rate": 1.1395
+            },
+            "rover_wg_4_off.ogg": {
+              "gain": 0.1377,
+              "rate": 0.8589
+            },
+            "rover_4wd_low.ogg": {
+              "gain": 0.3696,
+              "rate": 0.9684
+            },
+            "rover_4wd_mid.ogg": {
+              "gain": 0.1605,
+              "rate": 0.9684
+            },
+            "wind_rush.ogg": {
+              "gain": 0.0127,
+              "rate": 0.8333
+            }
+          }
+        },
+        {
+          "t": 23.8,
+          "surface": "road",
+          "speed": 1,
+          "boost": false,
+          "reverbMode": "cave",
+          "activeBuffers": {
+            "rover_wg_0_on.ogg": {
+              "gain": 0.0138,
+              "rate": 1.16
+            },
+            "rover_wg_1_on.ogg": {
+              "gain": 0.0708,
+              "rate": 0.9646
+            },
+            "rover_wg_0_off.ogg": {
+              "gain": 0.0304,
+              "rate": 1.16
+            },
+            "rover_wg_1_off.ogg": {
+              "gain": 0.1554,
+              "rate": 0.9646
+            },
+            "rover_idle_real.ogg": {
+              "gain": 0.4384,
+              "rate": 0.936
+            },
+            "rover_4wd_low.ogg": {
+              "gain": 0.3462,
+              "rate": 0.8786
+            }
+          }
+        }
+      ],
+      "oneShots": [
+        {
+          "file": "blowoff.ogg",
+          "gain": 0.0947,
+          "delay": 0,
+          "at": 4.333
+        },
+        {
+          "file": "blowoff.ogg",
+          "gain": 0.2652,
+          "delay": 0,
+          "at": 17.1
+        },
+        {
+          "file": "crash_thump.ogg",
+          "gain": 0.7673,
+          "delay": 0,
+          "at": 20.1
+        },
+        {
+          "file": "crash_heavy.ogg",
+          "gain": 0.7507,
+          "delay": 0.01,
+          "at": 20.1
+        },
+        {
+          "file": "crash_metal.ogg",
+          "gain": 0.4799,
+          "delay": 0.09,
+          "at": 20.1
+        },
+        {
+          "file": "crash_thump.ogg",
+          "gain": 0.5649,
+          "delay": 0,
+          "at": 23.2
+        },
+        {
+          "file": "crash_med.ogg",
+          "gain": 0.5078,
+          "delay": 0.01,
+          "at": 23.2
+        },
+        {
+          "file": "crash_metal.ogg",
+          "gain": 0.2539,
+          "delay": 0.06,
+          "at": 23.2
+        }
+      ]
+    },
+    {
+      "id": "vehicle-rover-pull-qa",
+      "label": "Rover 10s WOT gear pull (gears 1-4, clutch, blow-off, lift-off overrun)",
+      "path": "games/aegis-island/docs/qa/vehicle-rover-pull-qa.ogg",
+      "spectrogramPath": "games/aegis-island/docs/qa/vehicle-rover-pull-qa-spec.png",
+      "durationSec": 10,
+      "loadedAssets": 33,
+      "oscillatorViolations": 0,
+      "rawPeak": 0.7422,
+      "metrics": {
+        "sizeBytes": 75326,
+        "lufs": -17.5,
+        "lra": 1.3,
+        "truePeakDb": -6,
+        "below6kRmsDb": -19.251923,
+        "above8kRmsDb": -55.210463,
+        "above8kPeakDb": -32.719252
+      },
+      "snapshots": [
+        {
+          "t": 0.5,
+          "surface": "road",
+          "speed": 0.1,
+          "boost": false,
+          "reverbMode": "outdoor",
+          "activeBuffers": {
+            "rover_wg_0_on.ogg": {
+              "gain": 0.0376,
+              "rate": 1.16
+            },
+            "rover_wg_1_on.ogg": {
+              "gain": 0.0527,
+              "rate": 0.8907
+            },
+            "rover_wg_0_off.ogg": {
+              "gain": 0.0904,
+              "rate": 1.16
+            },
+            "rover_wg_1_off.ogg": {
+              "gain": 0.1268,
+              "rate": 0.8907
+            },
+            "rover_idle_real.ogg": {
+              "gain": 0.4505,
+              "rate": 0.9306
+            },
+            "rover_4wd_low.ogg": {
+              "gain": 0.3118,
+              "rate": 0.8724
+            }
+          }
+        },
+        {
+          "t": 2.2,
+          "surface": "road",
+          "speed": 8.1,
+          "boost": false,
+          "reverbMode": "outdoor",
+          "activeBuffers": {
+            "rover_wg_3_on.ogg": {
+              "gain": 0.0195,
+              "rate": 1.16
+            },
+            "rover_wg_4_on.ogg": {
+              "gain": 0.4161,
+              "rate": 0.9916
+            },
+            "rover_wg_4_off.ogg": {
+              "gain": 0.0915,
+              "rate": 0.9916
+            },
+            "rover_4wd_low.ogg": {
+              "gain": 0.25,
+              "rate": 0.995
+            },
+            "rover_4wd_mid.ogg": {
+              "gain": 0.4304,
+              "rate": 0.995
+            },
+            "wind_rush.ogg": {
+              "gain": 0.0256,
+              "rate": 0.8428
+            }
+          }
+        },
+        {
+          "t": 4.2,
+          "surface": "road",
+          "speed": 17.2,
+          "boost": false,
+          "reverbMode": "outdoor",
+          "activeBuffers": {
+            "rover_wg_4_on.ogg": {
+              "gain": 0.0701,
+              "rate": 1.16
+            },
+            "rover_wg_5_on.ogg": {
+              "gain": 0.431,
+              "rate": 0.9715
+            },
+            "rover_wg_4_off.ogg": {
+              "gain": 0.0177,
+              "rate": 1.16
+            },
+            "rover_wg_5_off.ogg": {
+              "gain": 0.1089,
+              "rate": 0.9715
+            },
+            "rover_4wd_mid.ogg": {
+              "gain": 0.4947,
+              "rate": 1.0541
+            },
+            "rover_accel_high.ogg": {
+              "gain": 0.3487,
+              "rate": 1.0602
+            },
+            "wind_rush.ogg": {
+              "gain": 0.2263,
+              "rate": 0.9721
+            }
+          }
+        },
+        {
+          "t": 6.2,
+          "surface": "road",
+          "speed": 25.5,
+          "boost": true,
+          "reverbMode": "outdoor",
+          "activeBuffers": {
+            "rover_wg_4_on.ogg": {
+              "gain": 0.0819,
+              "rate": 1.16
+            },
+            "rover_wg_5_on.ogg": {
+              "gain": 0.526,
+              "rate": 0.9727
+            },
+            "rover_wg_4_off.ogg": {
+              "gain": 0.0184,
+              "rate": 1.16
+            },
+            "rover_wg_5_off.ogg": {
+              "gain": 0.118,
+              "rate": 0.9727
+            },
+            "rover_4wd_mid.ogg": {
+              "gain": 0.5034,
+              "rate": 1.0544
+            },
+            "rover_accel_high.ogg": {
+              "gain": 0.3575,
+              "rate": 1.0605
+            },
+            "wind_rush.ogg": {
+              "gain": 0.5252,
+              "rate": 1.0897
+            }
+          }
+        },
+        {
+          "t": 7.8,
+          "surface": "road",
+          "speed": 31.8,
+          "boost": true,
+          "reverbMode": "outdoor",
+          "activeBuffers": {
+            "rover_wg_5_on.ogg": {
+              "gain": 0.4432,
+              "rate": 1.1206
+            },
+            "rover_wg_6_on.ogg": {
+              "gain": 0.3456,
+              "rate": 0.8555
+            },
+            "rover_wg_5_off.ogg": {
+              "gain": 0.0975,
+              "rate": 1.1206
+            },
+            "rover_wg_6_off.ogg": {
+              "gain": 0.076,
+              "rate": 0.8555
+            },
+            "rover_4wd_mid.ogg": {
+              "gain": 0.2975,
+              "rate": 1.0936
+            },
+            "rover_accel_high.ogg": {
+              "gain": 0.5177,
+              "rate": 1.0969
+            },
+            "wind_rush.ogg": {
+              "gain": 0.5821,
+              "rate": 1.16
+            }
+          }
+        },
+        {
+          "t": 9.1,
+          "surface": "road",
+          "speed": 23.4,
+          "boost": false,
+          "reverbMode": "outdoor",
+          "activeBuffers": {
+            "rover_wg_3_on.ogg": {
+              "gain": 0.0262,
+              "rate": 1.16
+            },
+            "rover_wg_4_on.ogg": {
+              "gain": 0.0725,
+              "rate": 0.9395
+            },
+            "rover_wg_3_off.ogg": {
+              "gain": 0.0735,
+              "rate": 1.16
+            },
+            "rover_wg_4_off.ogg": {
+              "gain": 0.2032,
+              "rate": 0.9395
+            },
+            "rover_4wd_low.ogg": {
+              "gain": 0.3041,
+              "rate": 0.9845
+            },
+            "rover_4wd_mid.ogg": {
+              "gain": 0.1982,
+              "rate": 0.9845
+            },
+            "wind_rush.ogg": {
+              "gain": 0.4155,
+              "rate": 1.0601
+            }
+          }
+        }
+      ],
+      "oneShots": [
+        {
+          "file": "blowoff.ogg",
+          "gain": 0.1102,
+          "delay": 0,
+          "at": 3.717
+        },
+        {
+          "file": "blowoff.ogg",
+          "gain": 0.1194,
+          "delay": 0,
+          "at": 5.45
+        },
+        {
+          "file": "blowoff.ogg",
+          "gain": 0.1557,
+          "delay": 0,
+          "at": 8.017
+        }
+      ]
+    },
+    {
+      "id": "vehicle-skiff-drive-qa",
+      "label": "Skiff 25s drive (grass idle, water wake, boost, impact, cave reverb)",
+      "path": "games/aegis-island/docs/qa/vehicle-skiff-drive-qa.ogg",
+      "spectrogramPath": "games/aegis-island/docs/qa/vehicle-skiff-drive-qa-spec.png",
+      "durationSec": 25,
+      "loadedAssets": 33,
+      "oscillatorViolations": 0,
+      "rawPeak": 0.7881,
+      "metrics": {
+        "sizeBytes": 219687,
+        "lufs": -16.9,
+        "lra": 9.3,
+        "truePeakDb": -5,
+        "below6kRmsDb": -21.908261,
+        "above8kRmsDb": -38.063359,
+        "above8kPeakDb": -17.440491
+      },
+      "snapshots": [
+        {
+          "t": 1.2,
+          "surface": "grass",
+          "speed": 1.5,
+          "boost": false,
+          "reverbMode": "outdoor",
+          "activeBuffers": {
+            "skiff_idle.ogg": {
+              "gain": 0.4323,
+              "rate": 0.9346
+            },
+            "skiff_hover.ogg": {
+              "gain": 0.2307,
+              "rate": 0.8883
+            },
+            "skiff_turbine.ogg": {
+              "gain": 0.1206,
+              "rate": 0.8689
+            }
+          }
+        },
+        {
+          "t": 5,
+          "surface": "water",
+          "speed": 15.2,
+          "boost": false,
+          "reverbMode": "outdoor",
+          "activeBuffers": {
+            "skiff_idle.ogg": {
+              "gain": 0.362,
+              "rate": 1.0206
+            },
+            "skiff_hover.ogg": {
+              "gain": 0.3649,
+              "rate": 0.9638
+            },
+            "skiff_turbine.ogg": {
+              "gain": 0.3076,
+              "rate": 0.9503
+            },
+            "water_spray.ogg": {
+              "gain": 0.4205,
+              "rate": 0.9503
+            },
+            "wind_rush.ogg": {
+              "gain": 0.1903,
+              "rate": 0.9426
+            }
+          }
+        },
+        {
+          "t": 9,
+          "surface": "water",
+          "speed": 27,
+          "boost": false,
+          "reverbMode": "outdoor",
+          "activeBuffers": {
+            "skiff_idle.ogg": {
+              "gain": 0.301,
+              "rate": 1.0595
+            },
+            "skiff_hover.ogg": {
+              "gain": 0.4257,
+              "rate": 1.0294
+            },
+            "skiff_turbine.ogg": {
+              "gain": 0.4106,
+              "rate": 1.0209
+            },
+            "water_spray.ogg": {
+              "gain": 0.5617,
+              "rate": 1.0209
+            },
+            "wind_rush.ogg": {
+              "gain": 0.5056,
+              "rate": 1.1104
+            }
+          }
+        },
+        {
+          "t": 12,
+          "surface": "water",
+          "speed": 41,
+          "boost": true,
+          "reverbMode": "outdoor",
+          "activeBuffers": {
+            "skiff_idle.ogg": {
+              "gain": 0.2289,
+              "rate": 1.12
+            },
+            "skiff_hover.ogg": {
+              "gain": 0.52,
+              "rate": 1.1068
+            },
+            "skiff_turbine.ogg": {
+              "gain": 0.7587,
+              "rate": 1.1843
+            },
+            "skiff_boost.ogg": {
+              "gain": 0.52,
+              "rate": 1.1119
+            },
+            "water_spray.ogg": {
+              "gain": 0.7285,
+              "rate": 1.1043
+            },
+            "wind_rush.ogg": {
+              "gain": 0.6184,
+              "rate": 1.16
+            }
+          }
+        },
+        {
+          "t": 14.5,
+          "surface": "rock",
+          "speed": 17.6,
+          "boost": false,
+          "reverbMode": "outdoor",
+          "activeBuffers": {
+            "skiff_idle.ogg": {
+              "gain": 0.3494,
+              "rate": 0.9966
+            },
+            "skiff_hover.ogg": {
+              "gain": 0.3274,
+              "rate": 0.9774
+            },
+            "skiff_turbine.ogg": {
+              "gain": 0.2303,
+              "rate": 0.9649
+            },
+            "wind_rush.ogg": {
+              "gain": 0.2403,
+              "rate": 0.9772
+            }
+          }
+        },
+        {
+          "t": 18.2,
+          "surface": "water",
+          "speed": 15,
+          "boost": false,
+          "reverbMode": "cave",
+          "activeBuffers": {
+            "skiff_idle.ogg": {
+              "gain": 0.3628,
+              "rate": 1.005
+            },
+            "skiff_hover.ogg": {
+              "gain": 0.3406,
+              "rate": 0.963
+            },
+            "skiff_turbine.ogg": {
+              "gain": 0.2657,
+              "rate": 0.9494
+            },
+            "water_spray.ogg": {
+              "gain": 0.4187,
+              "rate": 0.9494
+            },
+            "wind_rush.ogg": {
+              "gain": 0.1623,
+              "rate": 0.9404
+            }
+          }
+        },
+        {
+          "t": 22.8,
+          "surface": "water",
+          "speed": 7.2,
+          "boost": false,
+          "reverbMode": "outdoor",
+          "activeBuffers": {
+            "skiff_idle.ogg": {
+              "gain": 0.403,
+              "rate": 0.9533
+            },
+            "skiff_hover.ogg": {
+              "gain": 0.2599,
+              "rate": 0.9197
+            },
+            "skiff_turbine.ogg": {
+              "gain": 0.1507,
+              "rate": 0.9028
+            },
+            "water_spray.ogg": {
+              "gain": 0.3255,
+              "rate": 0.9028
+            },
+            "wind_rush.ogg": {
+              "gain": 0.0082,
+              "rate": 0.8296
+            }
+          }
+        }
+      ],
+      "oneShots": [
+        {
+          "file": "crash_thump.ogg",
+          "gain": 0.6155,
+          "delay": 0,
+          "at": 14.1
+        },
+        {
+          "file": "crash_heavy.ogg",
+          "gain": 0.6265,
+          "delay": 0.01,
+          "at": 14.1
+        },
+        {
+          "file": "crash_metal.ogg",
+          "gain": 0.3916,
+          "delay": 0.09,
+          "at": 14.1
+        }
+      ]
+    },
+    {
+      "id": "vehicle-skiff-boost-qa",
+      "label": "Skiff 10s water boost surge (sustained boost, filtered air surge, wind)",
+      "path": "games/aegis-island/docs/qa/vehicle-skiff-boost-qa.ogg",
+      "spectrogramPath": "games/aegis-island/docs/qa/vehicle-skiff-boost-qa-spec.png",
+      "durationSec": 10,
+      "loadedAssets": 33,
+      "oscillatorViolations": 0,
+      "rawPeak": 0.7453,
+      "metrics": {
+        "sizeBytes": 90423,
+        "lufs": -17.2,
+        "lra": 4.1,
+        "truePeakDb": -7.8,
+        "below6kRmsDb": -22.544402,
+        "above8kRmsDb": -37.696903,
+        "above8kPeakDb": -21.239835
+      },
+      "snapshots": [
+        {
+          "t": 1,
+          "surface": "water",
+          "speed": 18,
+          "boost": false,
+          "reverbMode": "outdoor",
+          "activeBuffers": {
+            "skiff_idle.ogg": {
+              "gain": 0.3473,
+              "rate": 1.0148
+            },
+            "skiff_hover.ogg": {
+              "gain": 0.3558,
+              "rate": 0.9796
+            },
+            "skiff_turbine.ogg": {
+              "gain": 0.2901,
+              "rate": 0.9672
+            },
+            "water_spray.ogg": {
+              "gain": 0.4545,
+              "rate": 0.9672
+            },
+            "wind_rush.ogg": {
+              "gain": 0.2125,
+              "rate": 0.9829
+            }
+          }
+        },
+        {
+          "t": 3.5,
+          "surface": "water",
+          "speed": 46,
+          "boost": true,
+          "reverbMode": "outdoor",
+          "activeBuffers": {
+            "skiff_idle.ogg": {
+              "gain": 0.2031,
+              "rate": 1.1194
+            },
+            "skiff_hover.ogg": {
+              "gain": 0.5191,
+              "rate": 1.1345
+            },
+            "skiff_turbine.ogg": {
+              "gain": 0.8098,
+              "rate": 1.214
+            },
+            "skiff_boost.ogg": {
+              "gain": 0.52,
+              "rate": 1.1353
+            },
+            "water_spray.ogg": {
+              "gain": 0.7881,
+              "rate": 1.134
+            },
+            "wind_rush.ogg": {
+              "gain": 0.6582,
+              "rate": 1.16
+            }
+          }
+        },
+        {
+          "t": 5.8,
+          "surface": "water",
+          "speed": 46,
+          "boost": true,
+          "reverbMode": "outdoor",
+          "activeBuffers": {
+            "skiff_idle.ogg": {
+              "gain": 0.2031,
+              "rate": 1.12
+            },
+            "skiff_hover.ogg": {
+              "gain": 0.52,
+              "rate": 1.1345
+            },
+            "skiff_turbine.ogg": {
+              "gain": 0.8098,
+              "rate": 1.214
+            },
+            "skiff_boost.ogg": {
+              "gain": 0.52,
+              "rate": 1.1353
+            },
+            "water_spray.ogg": {
+              "gain": 0.7881,
+              "rate": 1.134
+            },
+            "wind_rush.ogg": {
+              "gain": 0.6516,
+              "rate": 1.16
+            }
+          }
+        },
+        {
+          "t": 8.6,
+          "surface": "water",
+          "speed": 35.5,
+          "boost": false,
+          "reverbMode": "outdoor",
+          "activeBuffers": {
+            "skiff_idle.ogg": {
+              "gain": 0.2572,
+              "rate": 1.0524
+            },
+            "skiff_hover.ogg": {
+              "gain": 0.4146,
+              "rate": 1.0764
+            },
+            "skiff_turbine.ogg": {
+              "gain": 0.3277,
+              "rate": 1.0715
+            },
+            "water_spray.ogg": {
+              "gain": 0.663,
+              "rate": 1.0715
+            },
+            "wind_rush.ogg": {
+              "gain": 0.5765,
+              "rate": 1.16
+            }
+          }
+        }
+      ],
+      "oneShots": []
+    }
+  ]
+}

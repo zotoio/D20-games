@@ -48,7 +48,7 @@ export const wheels: Drive = {
     if (v.wheelSusp.bottomOutImpact > 4 || v.wheelSusp.landImpact > 4.2) {
       const hard = Math.max(v.wheelSusp.bottomOutImpact, v.wheelSusp.landImpact);
       v.squat = Math.min(1, hard / 14);
-      v.ev.sound("suspension", v, clamp01(hard / 14));
+      v.ev.sound(hard > 11 ? "suspension-bottom" : "suspension", v, clamp01(hard / 14));
     }
   },
 

@@ -14,6 +14,7 @@
     "film": "node scripts/film.mjs && node scripts/cut.mjs"
   },
   "dependencies": {
+    "@demos/audio": "workspace:*",
     "@demos/core": "workspace:*",
     "@demos/guidance": "workspace:*",
     "@demos/render": "workspace:*",

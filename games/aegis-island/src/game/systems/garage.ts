@@ -1,4 +1,4 @@
-import { damp, dampAngle, wrapAngle } from "@demos/core";
+import { clamp, damp, dampAngle, wrapAngle } from "@demos/core";
 import * as THREE from "three";
 import { Bot } from "../bots.ts";
 import type { Target } from "../combat.ts";
@@ -32,7 +32,8 @@ export class Garage extends System {
             if (this.riding?.id === site.id) game.bus.emit("shot", { weapon: "turret", from, to });
           },
           crash: (v, k) => {
-            game.sound("crash", v, k);
+            const sound = k > 0.65 ? "crash-heavy" : k < 0.25 ? "crash-light" : "crash";
+            game.sound(sound, v, clamp(0.45 + k * 0.75, 0.35, 1.2));
             if (v === this.riding) game.sys.camera.shake(k * 0.7);
           },
           wrecked: (v) => v === this.riding && this.thrownOut(),

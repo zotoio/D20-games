@@ -114,12 +114,14 @@ export class Camera extends System {
       return { fov: settings.fov, roll: 0.7 * k * k };
     }
     const phase = p.stride * Math.PI;
-    const bob = p.grounded ? clamp01(p.speed / 8) * (1 - weapons.aim * 0.8) * motionGain(settings.headBob) : 0;
-    // Lowest at foot plant (integer stride), matching a real gait instead of peaking there.
+    const gain = p.grounded ? (1 - weapons.aim * 0.8) * motionGain(settings.headBob) : 0;
+    // Walk stays near 1.3 cm. Sprint opens to about 2.6 cm. Lowest at foot plant.
+    const vertical = lerp(0.013, 0.026, p.sprinting ? 1 : clamp01((p.speed - 5.1) / 3.3));
+    const lateral = lerp(0.005, 0.007, p.sprinting ? 1 : 0);
     const plant = 0.5 + 0.5 * Math.cos(phase * 2);
-    at.y += p.eye + p.stepOffset - p.land * 0.16 - plant * 0.022 * bob;
-    at.x += Math.cos(yaw) * Math.sin(phase) * 0.012 * bob;
-    at.z -= Math.sin(yaw) * Math.sin(phase) * 0.012 * bob;
-    return { fov: (settings.fov + (p.sprinting ? 5 * settings.fovKick : 0)) / weapons.zoom, roll: Math.sin(phase) * 0.0024 * bob };
+    at.y += p.eye + p.stepOffset - p.land * 0.16 - plant * vertical * gain;
+    at.x += Math.cos(yaw) * Math.sin(phase) * lateral * gain;
+    at.z -= Math.sin(yaw) * Math.sin(phase) * lateral * gain;
+    return { fov: (settings.fov + (p.sprinting ? 5 * settings.fovKick : 0)) / weapons.zoom, roll: Math.sin(phase) * 0.014 * gain };
   }
 }

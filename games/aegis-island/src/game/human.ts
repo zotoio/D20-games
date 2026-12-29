@@ -3,7 +3,7 @@ import { clamp, clamp01, damp, lerp } from "@demos/core";
 import { BipedGait, type SkinnedInstance } from "@demos/render";
 import { poseLeg, type Rig } from "../render/models/index.ts";
 import type { Stage } from "../render/stage.ts";
-import { RUN_CYCLE_M, WALK_CYCLE_M, smoothstep } from "./gait.ts";
+import { RUN_CYCLE_M, SPRINT_CYCLE_M, WALK_CYCLE_M, smoothstep } from "./gait.ts";
 
 export interface HumanPose {
   x: number;
@@ -35,6 +35,7 @@ export class HumanView {
   private flash = 0;
   private flinch = 0;
   private gaitPhase = 0;
+  private aimHold = 0;
   private readonly readyArms = new Map<string, THREE.Quaternion>();
   private readonly armed: boolean;
   private readonly stage: Stage;
@@ -45,14 +46,21 @@ export class HumanView {
     this.rig = rig;
     this.armed = armed;
     stage.scene.add(rig.root);
-    if (armed && rig.skinned) this.captureReadyArms(rig.skinned);
   }
 
   private captureReadyArms(active: SkinnedInstance): void {
-    for (const name of ["UpperArm.L", "UpperArm.R", "ForeArm.L", "ForeArm.R", "Hand.L", "Hand.R"]) {
+    for (const name of ["Shoulder.L", "Shoulder.R", "UpperArm.L", "UpperArm.R", "ForeArm.L", "ForeArm.R", "Hand.L", "Hand.R"]) {
       const bone = active.bones.get(name);
       if (bone) this.readyArms.set(name, bone.quaternion.clone());
     }
+  }
+
+  /** Bots can start a run before they ever stand in Aim, so sample the rifle pose once. */
+  private ensureReadyArms(active: SkinnedInstance): void {
+    if (!this.armed || this.readyArms.size > 0) return;
+    active.play("Aim", 0, 1);
+    active.update(0);
+    this.captureReadyArms(active);
   }
 
   hit(): void {
@@ -108,23 +116,32 @@ export class HumanView {
     if (this.rig.skinned) {
       const speed = Math.hypot(p.vx, p.vz);
       const moving = !(p.seated || p.air || speed <= 0.35);
-      const runW = moving ? smoothstep(2.9, 4.3, speed) : 0;
-      const walkW = moving ? (1 - runW) * clamp01((speed - 0.25) / 0.45) : 0;
-      const idleW = Math.max(0, 1 - walkW - runW);
+      const sprintW = moving ? smoothstep(6.5, 7.7, speed) : 0;
+      const runW = moving ? smoothstep(2.1, 3.3, speed) * (1 - sprintW) : 0;
+      const walkW = moving ? (1 - runW - sprintW) * clamp01((speed - 0.25) / 0.45) : 0;
+      const idleW = Math.max(0, 1 - walkW - runW - sprintW);
       if (moving) {
-        const cycleM = lerp(WALK_CYCLE_M, RUN_CYCLE_M, runW);
+        const runShare = runW + sprintW > 1e-4 ? runW / (runW + sprintW) : 0;
+        const cycleM = lerp(lerp(WALK_CYCLE_M, RUN_CYCLE_M, runShare), SPRINT_CYCLE_M, sprintW);
         this.gaitPhase = (this.gaitPhase + (speed * dt) / Math.max(0.45, cycleM)) % 1;
       }
       const poseOne = (active: SkinnedInstance): void => {
+        this.ensureReadyArms(active);
         if (!moving) {
           const clip = p.seated ? "Seat" : p.talking ? "Talk" : this.armed && !p.idle ? "Aim" : "Idle";
           active.play(clip, 0.18, 1);
           active.update(dt);
+          // Capture the rifle carry after Aim has posed the arms, not from the bind pose.
+          if (this.armed && clip === "Aim") {
+            this.aimHold += dt;
+            if (this.aimHold > 0.2) this.captureReadyArms(active);
+          } else this.aimHold = 0;
         } else {
-          active.locomote({ idle: idleW, walk: walkW, run: runW }, this.gaitPhase);
+          this.aimHold = 0;
+          active.locomote({ idle: idleW, walk: walkW, run: runW, sprint: sprintW }, this.gaitPhase);
           active.update(dt);
           if (this.armed) this.holdWeaponArms(active, speed);
-          this.leanIntoMotion(active, g, fwd);
+          this.leanIntoMotion(active, g, speed);
         }
         const headBone = active.bones.get("Head");
         if (headBone) {
@@ -142,6 +159,8 @@ export class HumanView {
       };
       poseOne(this.rig.skinned);
       if (this.rig.skinnedLod1) poseOne(this.rig.skinnedLod1);
+      const shown = this.rig.skinnedLod1 && !this.rig.skinned.root.visible ? this.rig.skinnedLod1 : this.rig.skinned;
+      this.socketGun(shown);
       return;
     }
 
@@ -207,32 +226,58 @@ export class HumanView {
     this.rig.root.removeFromParent();
   }
 
-  /** Armed runners keep a ready carry; the gun is parented to the root, so swinging arms miss it. */
+  /** Keep the carried rifle on the chest so lean and bob do not leave the hands behind. */
+  private socketGun(active: SkinnedInstance): void {
+    const gun = this.rig.joints.gun;
+    const chest = active.bones.get("Chest");
+    if (!gun || !chest || gun.parent === chest) return;
+    chest.attach(gun);
+    gun.userData.carry = gun.position.clone();
+    gun.userData.carryRoll = gun.rotation.z;
+  }
+
+  /** Hands stay on the rifle. The chest keeps the stride counter-rotation. */
   private holdWeaponArms(active: SkinnedInstance, speed: number): void {
-    if (this.readyArms.size === 0) this.captureReadyArms(active);
-    const bob = Math.sin(this.gaitPhase * Math.PI * 2) * 0.04 * clamp01(speed / 6);
+    if (this.readyArms.size === 0) return;
+    const pace = clamp01(speed / 6);
+    // Shoulders stay in the rifle pose so a turning chest does not pull the hands off the grips.
+    const hold: Record<string, number> = {
+      "Shoulder.L": 1,
+      "Shoulder.R": 1,
+      "UpperArm.L": 1,
+      "UpperArm.R": 1,
+      "ForeArm.L": 1,
+      "ForeArm.R": 1,
+      "Hand.L": 1,
+      "Hand.R": 1,
+    };
     for (const [name, quat] of this.readyArms) {
       const bone = active.bones.get(name);
       if (!bone) continue;
-      bone.quaternion.slerp(quat, 0.82);
+      bone.quaternion.slerp(quat, hold[name] ?? 0.7);
     }
-    const chest = active.bones.get("Chest");
-    if (chest) {
-      _chestFlinchQuat.setFromAxisAngle(_xAxis, bob);
-      chest.quaternion.multiply(_chestFlinchQuat);
+    const gun = this.rig.joints.gun;
+    if (gun) {
+      const base = (gun.userData.carry ??= gun.position.clone()) as THREE.Vector3;
+      const plant = 0.5 + 0.5 * Math.cos(this.gaitPhase * Math.PI * 4);
+      gun.position.set(base.x, base.y - plant * 0.035 * pace, base.z);
+      const roll = (gun.userData.carryRoll ??= gun.rotation.z) as number;
+      gun.rotation.z = roll + Math.sin(this.gaitPhase * Math.PI * 2) * 0.045 * pace;
     }
   }
 
-  private leanIntoMotion(active: SkinnedInstance, g: { torsoPitch: number; torsoRoll: number }, fwd: number): void {
+  private leanIntoMotion(active: SkinnedInstance, g: { torsoPitch: number; torsoRoll: number }, speed: number): void {
     const hips = active.bones.get("Hips");
     const chest = active.bones.get("Chest");
-    const lean = clamp(fwd * 0.012, -0.04, 0.08);
+    // Local -Z is forward. Negative X pitch tips the chest that way.
+    // Run clip sits near 12°. Sprint clip dives past 25°, so ease the chest back up.
+    const extra = -smoothstep(6.3, 7.8, speed) * 0.2;
     if (hips) {
-      _chestFlinchQuat.setFromAxisAngle(_xAxis, lean * 0.45);
+      _chestFlinchQuat.setFromAxisAngle(_xAxis, -extra * 0.25);
       hips.quaternion.multiply(_chestFlinchQuat);
     }
     if (chest) {
-      _headLookEuler.set(g.torsoPitch * 0.35 + lean, 0, g.torsoRoll * 0.55, "YXZ");
+      _headLookEuler.set(g.torsoPitch * 0.2 - extra, Math.sin(this.gaitPhase * Math.PI * 2) * 0.16, g.torsoRoll * 0.4, "YXZ");
       _headLookQuat.setFromEuler(_headLookEuler);
       chest.quaternion.multiply(_headLookQuat);
     }

@@ -174,6 +174,8 @@ export function human(w: Workshop, id: string, suit: number, armor: number, acce
     const phase = Math.random() * 1.5;
     skinned.play(initClip, 0, 1);
     skinned.update(phase);
+    const chestBone = skinned.bones.get("Chest");
+    if (look.armed && chestBone && joints.gun) chestBone.attach(joints.gun);
     if (skinnedLod1) {
       skinnedLod1.play(initClip, 0, 1);
       skinnedLod1.update(phase);

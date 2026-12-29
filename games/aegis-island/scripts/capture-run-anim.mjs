@@ -57,6 +57,7 @@ async function boot(width, height, mobile = false) {
     height,
     ...(mobile ? { hasTouch: true, isMobile: true, userAgent: "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36" } : {}),
   });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   const cdp = await page.context().newCDPSession(page);
   const bootError = await page.evaluate(() => document.body?.textContent ?? "").catch(() => "");
   if (/could not start|did not provide WebGL/i.test(bootError)) {
@@ -86,6 +87,7 @@ async function boot(width, height, mobile = false) {
       infiniteAmmo: true,
       grain: 0,
       fringe: 0,
+      bloom: 0,
       showClock: false,
     });
     h.setSeed(1977, "skirmish", true);
@@ -115,13 +117,13 @@ async function encode(frameDir, mp4, fps = 60) {
   if (r.status !== 0) throw new Error(`ffmpeg failed for ${mp4}: ${r.stderr}`);
 }
 
-async function record(page, cdp, name, seconds, setup, tick) {
+async function record(page, cdp, name, seconds, setup, tick, arg) {
   const dir = path.join(framesRoot, name);
   await mkdir(dir, { recursive: true });
-  if (setup) await hooks(page, setup);
+  if (setup) await hooks(page, setup, arg);
   const n = Math.round(seconds * 60);
   for (let i = 0; i < n; i++) {
-    if (tick) await hooks(page, tick, i);
+    if (tick) await hooks(page, tick, arg ?? null);
     else await hooks(page, (h) => h.step(1 / 60, true));
     await grab(cdp, path.join(dir, `f${String(i).padStart(4, "0")}.jpg`));
   }
@@ -141,6 +143,11 @@ try {
     return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
   });
   console.log(`[${stage}] GPU: ${notes.gpu}`);
+  notes.diagnostics.motion = await desk.page.evaluate(() => ({
+    reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+    headBob: window.__GAME_TEST_HOOKS__?.app?.game?.settings?.headBob ?? null,
+  }));
+  console.log(`[${stage}] motion`, notes.diagnostics.motion);
 
   await record(
     desk.page,
@@ -174,55 +181,151 @@ try {
     h.hold("sprint", false);
   });
 
-  await record(
-    desk.page,
-    desk.cdp,
-    "tp-side-run",
-    3.4,
-    (h) => {
-      const g = h.app.game;
-      h.app.hud.root.style.opacity = "0";
-      g.stage.showView = false;
-      const bots = g.sys.skirmish.bots.filter((b) => b.alive);
-      const bot = bots[0];
-      if (!bot) return;
-      const sp = g.stage.world.spawn;
-      bot.x = sp.x + 4;
-      bot.z = sp.z + 2;
-      bot.y = g.stage.collision.groundAt(bot.x, bot.z, 1e4, 0);
-      bot.yaw = 0.15;
-      bot.vx = -Math.sin(bot.yaw) * 6.2;
-      bot.vz = -Math.cos(bot.yaw) * 6.2;
-    },
-    (h) => {
-      const g = h.app.game;
-      const bots = g.sys.skirmish.bots.filter((b) => b.alive);
-      const bot = bots.sort((a, b) => Math.hypot(a.vx, a.vz) - Math.hypot(b.vx, b.vz)).at(-1) ?? bots[0];
-      if (bot) {
+  const filmRun = async (name, speed, view) => {
+    await record(
+      desk.page,
+      desk.cdp,
+      name,
+      3.2,
+      (h, shot) => {
+        const g = h.app.game;
+        h.app.hud.root.style.opacity = "0";
+        g.stage.showView = false;
+        const bots = g.sys.skirmish.bots.filter((b) => b.alive);
+        const bot = bots[0];
+        if (!bot) return;
+        for (const other of bots) {
+          other.seen = false;
+          other.cool = 30;
+          if (other !== bot && other.view?.rig?.root) other.view.rig.root.visible = false;
+        }
+        const sp = g.stage.world.spawn;
+        bot.x = sp.x + 4;
+        bot.z = sp.z + 2;
+        bot.y = g.stage.collision.groundAt(bot.x, bot.z, 1e4, 0);
         bot.yaw = 0.15;
-        bot.vx = -Math.sin(bot.yaw) * 6.2;
-        bot.vz = -Math.cos(bot.yaw) * 6.2;
-      }
-      h.step(1 / 60, false);
-      if (bot) {
-        const sideX = Math.cos(bot.yaw);
-        const sideZ = -Math.sin(bot.yaw);
-        g.stage.camera.position.set(bot.x + sideX * 2.8, bot.y + 1.05, bot.z + sideZ * 2.8);
-        g.stage.camera.lookAt(bot.x, bot.y + 0.92, bot.z);
-        g.stage.camera.updateMatrixWorld(true);
-      }
-      g.stage.showView = false;
-      g.stage.render();
-    },
-  );
+        bot.vx = 0;
+        bot.vz = 0;
+        shot.gridX = bot.x;
+        shot.gridZ = bot.z;
+        if (bot.tag) bot.tag.visible = false;
+        if (bot.view?.rig?.root) bot.view.rig.root.visible = true;
+        for (let i = 0; i < 18; i++) h.step(1 / 60, false);
+        bot.vx = -Math.sin(bot.yaw) * shot.speed;
+        bot.vz = -Math.cos(bot.yaw) * shot.speed;
+      },
+      (h, shot) => {
+        const g = h.app.game;
+        const bots = g.sys.skirmish.bots.filter((b) => b.alive);
+        const bot = bots[0];
+        const pace = shot.speed;
+        const quarter = shot.quarter;
+        if (bot) {
+          bot.yaw = 0.15;
+          bot.vx = -Math.sin(bot.yaw) * pace;
+          bot.vz = -Math.cos(bot.yaw) * pace;
+          bot.seen = false;
+          bot.cool = 30;
+          if (bot.tag) bot.tag.visible = false;
+        }
+        for (const other of bots) {
+          other.seen = false;
+          other.cool = 30;
+        }
+        h.step(1 / 60, false);
+        if (bot) {
+          const sideX = Math.cos(bot.yaw);
+          const sideZ = -Math.sin(bot.yaw);
+          const backX = Math.sin(bot.yaw);
+          const backZ = Math.cos(bot.yaw);
+          const dist = quarter ? 1.96 : 2.02;
+          const side = quarter ? 0.78 : 1;
+          const back = quarter ? 0.62 : 0;
+          g.stage.camera.position.set(
+            bot.x + sideX * dist * side + backX * dist * back,
+            bot.y + 1.12,
+            bot.z + sideZ * dist * side + backZ * dist * back,
+          );
+          g.stage.camera.lookAt(bot.x, bot.y + 0.98, bot.z);
+          g.stage.camera.fov = 48;
+          g.stage.camera.updateProjectionMatrix();
+          g.stage.camera.updateMatrixWorld(true);
+          const project = (x, y, z) => {
+            const v = g.stage.camera.position.clone();
+            v.set(x, y, z);
+            v.project(g.stage.camera);
+            return { x: (v.x * 0.5 + 0.5) * 1280, y: (-v.y * 0.5 + 0.5) * 720, ok: v.z < 1 };
+          };
+          const feet = [];
+          const bones = bot.view?.rig?.skinned?.bones;
+          for (const name of ["FootL", "FootR"]) {
+            const bone = bones?.get(name);
+            if (!bone) continue;
+            const world = bone.getWorldPosition(g.stage.camera.position.clone());
+            const scr = project(world.x, world.y, world.z);
+            feet.push({ ...scr, locked: world.y < bot.y + 0.16 });
+          }
+          let overlay = document.getElementById("qa-foot-lock");
+          if (!overlay) {
+            overlay = document.createElement("canvas");
+            overlay.id = "qa-foot-lock";
+            overlay.width = 1280;
+            overlay.height = 720;
+            overlay.style.cssText = "position:fixed;left:0;top:0;width:1280px;height:720px;pointer-events:none;z-index:2147483647";
+            document.body.appendChild(overlay);
+          }
+          const ctx = overlay.getContext("2d");
+          ctx.clearRect(0, 0, 1280, 720);
+          ctx.strokeStyle = "rgba(18, 28, 22, 0.78)";
+          ctx.lineWidth = 2;
+          const gy = bot.y + 0.02;
+          const x0 = shot.gridX ?? bot.x;
+          const z0 = shot.gridZ ?? bot.z;
+          for (let gx = -8; gx <= 8; gx++) {
+            const x = x0 + gx * 0.5;
+            const a = project(x, gy, z0 - 5);
+            const b = project(x, gy, z0 + 5);
+            if (!a.ok || !b.ok) continue;
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.stroke();
+          }
+          for (let gz = -8; gz <= 8; gz++) {
+            const z = z0 + gz * 0.5;
+            const a = project(x0 - 5, gy, z);
+            const b = project(x0 + 5, gy, z);
+            if (!a.ok || !b.ok) continue;
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.stroke();
+          }
+          for (const foot of feet) {
+            ctx.beginPath();
+            ctx.strokeStyle = foot.locked ? "#3dff8a" : "#ffd24a";
+            ctx.lineWidth = 3;
+            ctx.arc(foot.x, foot.y, foot.locked ? 11 : 7, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+        g.stage.showView = false;
+        g.stage.render();
+      },
+      { speed, quarter: view === "quarter" },
+    );
+    const slow = spawnSync(
+      ffmpeg,
+      ["-y", "-loglevel", "error", "-i", path.join(outDir, `${name}.mp4`), "-filter:v", "setpts=2*PTS", "-r", "60", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-movflags", "+faststart", path.join(outDir, `${name}-slow.mp4`)],
+      { encoding: "utf8" },
+    );
+    if (slow.status !== 0) throw new Error(`slow-mo encode failed: ${slow.stderr}`);
+    console.log(`[${stage}] ${name}-slow.mp4`);
+  };
 
-  const slow = spawnSync(
-    ffmpeg,
-    ["-y", "-loglevel", "error", "-i", path.join(outDir, "tp-side-run.mp4"), "-filter:v", "setpts=2*PTS", "-r", "60", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-movflags", "+faststart", path.join(outDir, "tp-side-run-slow.mp4")],
-    { encoding: "utf8" },
-  );
-  if (slow.status !== 0) throw new Error(`slow-mo encode failed: ${slow.stderr}`);
-  console.log(`[${stage}] tp-side-run-slow.mp4`);
+  await filmRun("tp-side-run", 5.6, "side");
+  await filmRun("tp-quarter-run", 5.6, "quarter");
+  await filmRun("tp-side-sprint", 8.4, "side");
 
   await desk.ctx.close();
 

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { RUN_CYCLE_MPS, RUN_CYCLE_SEC, WALK_CYCLE_MPS, WALK_CYCLE_SEC } from "../src/game/gait.ts";
+import { RUN_CYCLE_MPS, RUN_CYCLE_SEC, SPRINT_CYCLE_MPS, SPRINT_CYCLE_SEC, WALK_CYCLE_MPS, WALK_CYCLE_SEC } from "../src/game/gait.ts";
 
 const MODELS_DIR = path.resolve(import.meta.dirname, "../public/assets/models");
 
@@ -167,23 +167,57 @@ function footSlipPerStep(file: string, clipName: string, speed: number): number 
 }
 
 describe("locomotion stride matches ground speed", () => {
-  it("authors walk and run at the playback cycle lengths", () => {
+  it("authors walk, run, and sprint at the playback cycle lengths", () => {
     const doc = parseGlb(path.join(MODELS_DIR, "resistance-trooper.glb"));
     const walk = doc.json.animations.find((a: any) => a.name === "Walk");
     const run = doc.json.animations.find((a: any) => a.name === "Run");
+    const sprint = doc.json.animations.find((a: any) => a.name === "Sprint");
     expect(clipDuration(doc, walk)).toBeGreaterThan(WALK_CYCLE_SEC - 0.08);
     expect(clipDuration(doc, walk)).toBeLessThan(WALK_CYCLE_SEC + 0.08);
     expect(clipDuration(doc, run)).toBeGreaterThan(RUN_CYCLE_SEC - 0.08);
     expect(clipDuration(doc, run)).toBeLessThan(RUN_CYCLE_SEC + 0.08);
+    expect(clipDuration(doc, sprint)).toBeGreaterThan(SPRINT_CYCLE_SEC - 0.08);
+    expect(clipDuration(doc, sprint)).toBeLessThan(SPRINT_CYCLE_SEC + 0.08);
   });
 
-  it("keeps planted-foot slip under 5 cm per step on Walk and Run", () => {
+  it("keeps planted-foot slip under 5 cm per step on Walk, Run, and Sprint", () => {
     const files = ["resistance-trooper.glb", "resistance-human.glb"];
     for (const file of files) {
       const walkSlip = footSlipPerStep(file, "Walk", WALK_CYCLE_MPS);
       const runSlip = footSlipPerStep(file, "Run", RUN_CYCLE_MPS);
+      const sprintSlip = footSlipPerStep(file, "Sprint", SPRINT_CYCLE_MPS);
       expect(walkSlip, `${file} walk slip ${walkSlip.toFixed(3)} m`).toBeLessThan(0.05);
       expect(runSlip, `${file} run slip ${runSlip.toFixed(3)} m`).toBeLessThan(0.05);
+      expect(sprintSlip, `${file} sprint slip ${sprintSlip.toFixed(3)} m`).toBeLessThan(0.05);
     }
+  });
+
+  it("leans the run and sprint forward from the hips", () => {
+    const doc = parseGlb(path.join(MODELS_DIR, "resistance-trooper.glb"));
+    for (const clip of ["Run", "Sprint"]) {
+      const anim = doc.json.animations.find((a: any) => a.name === clip);
+      const hips = doc.json.nodes.findIndex((n: any) => n.name === "Hips");
+      const head = doc.json.nodes.findIndex((n: any) => n.name === "Head");
+      const duration = clipDuration(doc, anim);
+      let sum = 0;
+      const samples = 12;
+      for (let i = 0; i < samples; i++) {
+        const world = nodeWorld(doc, anim, (i / samples) * duration);
+        // Game forward is local -Z after the Y-up export.
+        sum += world.get(hips)!.t[2]! - world.get(head)!.t[2]!;
+      }
+      const lean = sum / samples;
+      expect(lean, `${clip} forward lean ${lean.toFixed(3)} m`).toBeGreaterThan(0.04);
+    }
+  });
+
+  it("records the Quaternius library as CC0 with no extra restriction", () => {
+    const licence = readFileSync(path.resolve(import.meta.dirname, "../docs/UAL-CC0-LICENSE.txt"), "utf8");
+    const note = readFileSync(path.resolve(import.meta.dirname, "../docs/UAL-CC0.md"), "utf8");
+    expect(licence).toContain("CC0 1.0 Universal");
+    expect(licence).toContain("Waiver");
+    expect(licence.toLowerCase()).not.toContain("all rights reserved");
+    expect(note).toContain("CC0 1.0 Universal");
+    expect(note).toContain("quaternius.com/packs/universalanimationlibrary.html");
   });
 });

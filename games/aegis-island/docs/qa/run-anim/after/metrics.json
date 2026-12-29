@@ -3,13 +3,17 @@
   "gpu": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
   "clips": [],
   "diagnostics": {
+    "motion": {
+      "reducedMotion": false,
+      "headBob": 1
+    },
     "fpSprint": {
       "screen": null,
       "seed": 1977,
-      "geometries": 650,
-      "textures": 325,
-      "calls": 2287,
-      "triangles": 17643214,
+      "geometries": 647,
+      "textures": 309,
+      "calls": 2310,
+      "triangles": 17664621,
       "objects": {
         "placed": 25549,
         "withGroundCover": 25549,
@@ -117,7 +121,7 @@
         "riding": null,
         "speed": 8.399999999999997,
         "enemies": [],
-        "bots": 7,
+        "bots": 8,
         "alert": 0,
         "relays": [],
         "prompt": null,
@@ -134,10 +138,10 @@
     "mobile": {
       "screen": null,
       "seed": 1977,
-      "geometries": 436,
-      "textures": 261,
-      "calls": 416,
-      "triangles": 2608617,
+      "geometries": 440,
+      "textures": 256,
+      "calls": 398,
+      "triangles": 2616276,
       "objects": {
         "placed": 22828,
         "withGroundCover": 22828,
@@ -250,7 +254,7 @@
         "relays": [],
         "prompt": null,
         "objective": "Live skirmish",
-        "creatures": 23,
+        "creatures": 24,
         "watching": null,
         "guide": [],
         "carry": 1,

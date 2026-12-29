@@ -1,6 +1,6 @@
 import type { Vehicle } from "../vehicle.ts";
 
-/** Vehicle gravity: ~9.81 m/s² scaled ~1.45× for snappy game feel (with speed downforce while airborne). */
+/** Vehicle gravity: ~9.81 m/s² scaled ~1.45× for snappy game feel (airborne downforce and a short gravity ramp while falling). */
 export const GRAVITY = 9.81 * 1.45;
 
 /** What is different between a craft on wheels and one on air. Holds no state: one object serves every vehicle. */

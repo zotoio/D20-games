@@ -48,8 +48,8 @@ export const wheels: Drive = {
     v.rollTarget = out.rollTarget;
     if (v.wheelSusp.landImpact > 2.2 || v.wheelSusp.bottomOutImpact > 4) {
       const hard = Math.max(v.wheelSusp.bottomOutImpact, v.wheelSusp.landImpact);
-      v.squat = Math.min(1, Math.max(v.squat, hard / 12));
-      v.landDip = Math.min(1, Math.max(v.landDip, hard / 14));
+      v.squat = Math.min(1, Math.max(v.squat, hard / 8));
+      v.landDip = Math.min(1, Math.max(v.landDip, hard / 9));
       if (hard > 4) v.ev.sound(hard > 11 ? "suspension-bottom" : "suspension", v, clamp01(hard / 14));
     }
   },
@@ -69,7 +69,8 @@ export const wheels: Drive = {
     // All spring/wheel/timer math runs inside the fixed 120 Hz step; pose only applies state.
     j.body!.rotation.z = v.bodyRoll;
     j.body!.rotation.x = v.bodyPitch;
-    j.body!.position.y = v.bodyHeave - v.squat * 0.14;
+    // Full squat drops the body ~12 cm so a hard landing reads at chase distance.
+    j.body!.position.y = v.bodyHeave - v.squat * 0.12;
     const fwd = v.forwardSpeed;
     const bumpAmp = clamp01(Math.abs(fwd) / 14) * (v.grounded ? 0.025 : 0);
     for (let w = 0; w < 4; w++) {
@@ -77,9 +78,9 @@ export const wheels: Drive = {
       const front = w < 2 ? 1 : -1;
       const physComp = (v.wheelSusp.compression[w] ?? 0) * 0.45;
       const compress = clamp(
-        physComp + v.squat * 0.1 - side * j.body!.rotation.z * 0.5 - front * j.body!.rotation.x * 0.5 + Math.sin(v.spin * 0.65 + w * 1.7) * bumpAmp,
+        physComp + v.squat * 0.12 - side * j.body!.rotation.z * 0.5 - front * j.body!.rotation.x * 0.5 + Math.sin(v.spin * 0.65 + w * 1.7) * bumpAmp,
         -0.1,
-        0.18,
+        0.22,
       );
       j[`spin${w}`]!.rotation.x = v.spin;
       const hub = j[`wheel${w}`]!;

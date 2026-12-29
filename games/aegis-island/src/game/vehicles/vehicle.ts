@@ -431,12 +431,12 @@ export class Vehicle implements Target {
       this.def.drive === "wheels"
         ? clamp(this.throttle * 0.036 + (this.boosting ? 0.03 : 0) - (this.braking ? 0.045 : 0), -0.075, 0.075) +
           susp.pitch * 0.38 -
-          this.squat * 0.08
+          this.squat * 0.16
         : clamp(-this.throttle * 0.075 - (this.boosting ? 0.045 : 0), -0.14, 0.12) + susp.pitch * 0.22;
-    this.bodyHeave = damp(this.bodyHeave, susp.heave * 0.42 - this.squat * 0.12, 14, dt);
-    this.bodyPitch = damp(this.bodyPitch, wantPitch, 11, dt);
+    this.bodyHeave = damp(this.bodyHeave, susp.heave * 0.42 - this.squat * 0.12, 12, dt);
+    this.bodyPitch = damp(this.bodyPitch, wantPitch, 9, dt);
     this.bodyRoll = damp(this.bodyRoll, wantRoll, 11, dt);
-    this.landDip = damp(this.landDip, 0, 5.5, dt);
+    this.landDip = damp(this.landDip, 0, 3.6, dt);
 
     this.drive.wade(this, dt);
     if (!this.alive) return;
@@ -455,7 +455,7 @@ export class Vehicle implements Target {
 
   private effects(dt: number): void {
     this.dustClock -= dt;
-    this.squat = damp(this.squat, 0, 6.5, dt);
+    this.squat = damp(this.squat, 0, 3.2, dt);
     const v = this.speed;
     if (this.dustClock <= 0 && this.grounded && (v > 7 || (this.drive.floats && this.driver))) {
       this.dustClock = lerp(0.12, 0.028, clamp01(v / 30));

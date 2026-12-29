@@ -200,6 +200,8 @@ export interface WheelSuspensionState {
   bottomOutImpact: number;
   /** Landing impact speed (m/s) when transitioning from airborne to grounded. */
   landImpact: number;
+  /** Seconds spent with no wheel contact; used to ramp airborne gravity. */
+  airTime: number;
 }
 
 export function createWheelSuspensionState(): WheelSuspensionState {
@@ -213,6 +215,7 @@ export function createWheelSuspensionState(): WheelSuspensionState {
     roll: 0,
     bottomOutImpact: 0,
     landImpact: 0,
+    airTime: 0,
   };
 }
 
@@ -290,13 +293,19 @@ export function stepWheelSuspension(
   const avgSupport = (rawForces[0] + rawForces[1] + rawForces[2] + rawForces[3]) * 0.25;
   accelY += avgSupport;
 
-  // Airborne speed downforce shortens moon-float arcs without changing grounded feel.
+  // Airborne: speed downforce plus a short gravity ramp. Small hops stay light;
+  // a long cliff drop keeps accelerating so ~30 m of air does not read as a float.
   if (contactCount === 0) {
-    const downforce = params.gravity * (0.22 + 0.58 * clamp01(speed / 22));
-    accelY -= downforce;
+    st.airTime += dt;
+    const ramp = clamp01((st.airTime - 0.14) / 0.62);
+    const extraG = params.gravity * (0.30 + 0.42 * ramp);
+    const downforce = params.gravity * (0.28 + 0.62 * clamp01(speed / 20));
+    accelY -= extraG + downforce;
+  } else {
+    st.airTime = 0;
   }
 
-  let nextVy = clamp(vy + accelY * dt, -42, 14);
+  let nextVy = clamp(vy + accelY * dt, -56, 14);
   let nextY = y + nextVy * dt;
 
   // Soft suspension travel below the wheel plane; hard floor still blocks belly penetration.
@@ -311,10 +320,10 @@ export function stepWheelSuspension(
       st.landImpact = -vy;
     }
     nextY = hardFloor;
-    // Absorb downward impact with a small springy rebound — never invent upward climb KE.
+    // Short springy rebound after a hard plant — never invent upward climb KE.
     if (nextVy < 0) {
-      const restitution = clamp(0.14 - 0.0035 * -nextVy, 0.03, 0.14);
-      nextVy = Math.min(-nextVy * restitution, 4.2);
+      const restitution = clamp(0.14 - 0.0022 * -nextVy, 0.05, 0.14);
+      nextVy = Math.min(-nextVy * restitution, 1.8);
     } else {
       nextVy = 0;
     }

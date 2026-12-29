@@ -379,6 +379,25 @@ describe("physics determinism and stability", () => {
     // Rest compression is ~0.22 m; a hard landing must squash past that.
     expect(maxComp).toBeGreaterThan(0.24);
   });
+
+  it("falls a 20 m drop faster than unboosted 1.45× gravity", () => {
+    const st = createWheelSuspensionState();
+    let y = 20;
+    let vy = 0;
+    let t = 0;
+    let sawLandImpact = 0;
+    const high = [0, 0, 0, 0] as const;
+    while (y > 0.05 && t < 3) {
+      const out = stepWheelSuspension(ROVER_SUSP, st, y, vy, high, 1.32, 0.98, PHYSICS_DT, 0, 0, 0, 18);
+      y = out.nextY;
+      vy = out.nextVy;
+      sawLandImpact = Math.max(sawLandImpact, st.landImpact);
+      t += PHYSICS_DT;
+    }
+    // 1.45× g alone needs ~1.70 s for 20 m from rest. Ramp + downforce must beat that clearly.
+    expect(t).toBeLessThan(1.35);
+    expect(sawLandImpact).toBeGreaterThan(8);
+  });
 });
 
 describe("rover and skiff regression tests (seed 1977)", () => {

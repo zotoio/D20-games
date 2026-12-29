@@ -91,7 +91,7 @@ export class Camera extends System {
     const base = v.rig.root.position;
     const rush = this.rush(v);
     // Slight chase-cam dip on hard landings mirrors suspension squash.
-    const pivot = new THREE.Vector3(base.x, base.y + v.def.chase.up - v.landDip * 0.55 - v.squat * 0.18, base.z);
+    const pivot = new THREE.Vector3(base.x, base.y + v.def.chase.up - v.landDip * 0.95 - v.squat * 0.38, base.z);
     const pitch = clamp(pAngles.pitch, PITCH_DOWN, PITCH_UP);
     const back = new THREE.Vector3(Math.sin(pAngles.yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(pAngles.yaw) * Math.cos(pitch));
     const want = v.def.chase.back * settings.chaseDistance + rush * 1.6 + (v.boosting ? 0.85 : 0);

@@ -116,4 +116,23 @@ describe("skiff recorded engine assets", () => {
     }
     expect(report.some((r) => r.flatness > 0.2)).toBe(false);
   });
+
+  it("records source provenance with correlation of at least 0.8", () => {
+    const provPath = path.resolve(import.meta.dirname, "../docs/qa/skiff-provenance.json");
+    const prov = JSON.parse(fs.readFileSync(provPath, "utf8")) as {
+      minCorrelation: number;
+      assets: Array<{ asset: string; sourceUrl: string; sourceSha256: string; sourceOffsetSec: number; correlation: number; durationSec: number }>;
+    };
+    expect(prov.minCorrelation).toBe(0.8);
+    const required = files.filter((f) => /skiff_(rpm_\d_(on|off)|boost|cavitation|hull|burble|idle|hover|turbine)\.ogg$/.test(f));
+    for (const file of required) {
+      const row = prov.assets.find((a) => a.asset === file);
+      expect(row, `${file} provenance`).toBeTruthy();
+      expect(row!.sourceUrl).toMatch(/^https:\/\/cdn\.freesound\.org\/previews\/.+-hq\.mp3$/);
+      expect(row!.sourceSha256).toMatch(/^[0-9a-f]{64}$/);
+      expect(row!.sourceOffsetSec).toBeGreaterThanOrEqual(0);
+      expect(row!.correlation, `${file} correlation`).toBeGreaterThanOrEqual(0.8);
+      expect(row!.durationSec, `${file} duration`).toBeGreaterThanOrEqual(8);
+    }
+  });
 });

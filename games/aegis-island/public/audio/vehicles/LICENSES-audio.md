@@ -15,9 +15,9 @@ Total asset size: **~2.3 MB** across 47 gapless OGG/Opus files (48 kHz, 56–88 
 | `skiff_rpm_*_on.ogg` | 10 s on-load RPM bank; adjacent bands from different recordings | [YachtIdleStart by blaukreuz](https://freesound.org/people/blaukreuz/sounds/195743/), [fishing boat idle/rev by kyles](https://freesound.org/people/kyles/sounds/451400/), [Motor 2 by abricenop](https://freesound.org/people/abricenop/sounds/334173/), [Thailand outboard by kyles](https://freesound.org/people/kyles/sounds/177702/), [outboard by titi2](https://freesound.org/people/titi2/sounds/564422/), [LCAC hovercraft by qubodup](https://freesound.org/people/qubodup/sounds/162251/) | `blaukreuz`, `kyles`, `abricenop`, `titi2`, `qubodup` | CC0 1.0 |
 | `skiff_rpm_*_off.ogg` | 10 s off-load / coasting bank; different recording from the matching on-load band | Same source pool as on-load, different slices | same | CC0 1.0 |
 | `skiff_hull.ogg` | Low mechanical hull / hovercraft body rumble | [Inside Khivus-6 hovercraft by Walking.With.Microphones](https://freesound.org/people/Walking.With.Microphones/sounds/556053/) | `Walking.With.Microphones` | CC0 1.0 |
-| `skiff_cavitation.ogg` | On-throttle cavitation / wake plus outboard grit | [Sailing boat bow wave by Pfannkuchn](https://freesound.org/people/Pfannkuchn/sounds/360631/), [outboard by titi2](https://freesound.org/people/titi2/sounds/564422/) | `Pfannkuchn`, `titi2` | CC0 1.0 |
-| `skiff_burble.ogg` | Soft off-load / coasting burble, highs pulled down | [fishing boat idle/rev by kyles](https://freesound.org/people/kyles/sounds/451400/) | `kyles` | CC0 1.0 |
-| `skiff_boost.ogg` | Jet-ski wash + wake spray + LCAC low-mid body | [Jetski.wav by wjauch](https://freesound.org/people/wjauch/sounds/212441/), [Sailing boat bow wave by Pfannkuchn](https://freesound.org/people/Pfannkuchn/sounds/360631/), [LCAC hovercraft by qubodup](https://freesound.org/people/qubodup/sounds/162251/) | `wjauch`, `Pfannkuchn`, `qubodup` | CC0 1.0 |
+| `skiff_cavitation.ogg` | On-throttle cavitation / wake, cut from the bow-wave recording | [Sailing boat bow wave by Pfannkuchn](https://freesound.org/people/Pfannkuchn/sounds/360631/) | `Pfannkuchn` | CC0 1.0 |
+| `skiff_burble.ogg` | Soft off-load / coasting burble, cut from the idle recording | [fishing boat idle/rev by kyles](https://freesound.org/people/kyles/sounds/451400/) | `kyles` | CC0 1.0 |
+| `skiff_boost.ogg` | High-speed outboard loop, cut from the Thailand recording | [Thailand outboard by kyles](https://freesound.org/people/kyles/sounds/177702/) | `kyles` | CC0 1.0 |
 | `water_spray.ogg` | Close stereo bow wave water spray loop (8.0-12.6 s) | [Freesound - Sailing boat, bow wave (close perspective) by Pfannkuchn](https://freesound.org/people/Pfannkuchn/sounds/360631/) | `Pfannkuchn` | CC0 1.0 |
 | `skid_road.ogg` | XY-stereo rubber tyres squealing on asphalt (0.25-1.65 s) | [Freesound - Tires Squeaking.aif by RutgerMuller](https://freesound.org/people/RutgerMuller/sounds/104026/) | `RutgerMuller` | CC0 1.0 |
 | `roll_gravel.ogg` | Honda CR-V SUV driving on gravel driveway (0.6-5.2 s) | [Freesound - gravel road by seth-m](https://freesound.org/people/seth-m/sounds/341069/) | `seth-m` | CC0 1.0 |
@@ -39,8 +39,7 @@ Total asset size: **~2.3 MB** across 47 gapless OGG/Opus files (48 kHz, 56–88 
 ## Processing Notes
 
 - Every looping file uses equal-power tail-to-head crossfading to eliminate loop seams.
-- Skiff RPM loops are 10 s steady-RPM slices decoded from Freesound HQ MP3 previews, with zero-crossing / equal-power splices. Adjacent bands and on/off pairs use different recordings so pitch-offset copies of one source never play together.
-- Boost is a recorded jet-ski wash plus wake spray and LCAC low-mid body.
-- HQ preview provenance is recorded in `skiff-source-provenance.json`.
+- Skiff engine, boost, and cavitation loops are direct cuts from downloaded Freesound HQ MP3 previews. Processing is limited to trim, gain, and an equal-power loop crossfade at zero crossings. Adjacent bands and on/off pairs use different recordings so pitch-offset copies of one source never play together.
+- Per-asset source URL, source SHA-256, offset, and cross-correlation are recorded in `docs/qa/skiff-provenance.json`.
 - One-shot impacts are loudnormed to `-16 LUFS` / `-2.0 dBTP` before Opus encoding.
 - No Stable Audio 3 or non-CC0/non-MIT assets are used.

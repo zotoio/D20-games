@@ -1,14 +1,10 @@
 {
-  "pass": "replace white-noise skiff bank with verified CC0 recordings",
-  "cause": "The previous rebuild decoded ffmpeg WAVE_FORMAT_EXTENSIBLE float WAVs as int16, which turned real recordings into broadband noise. HQ preview downloads themselves were valid MPEG audio.",
-  "listenCheck": "Decoded games/aegis-island/docs/qa/skiff-sources.mp3 end to end. Each 4 s engine segment is tonal (flatness 0.003-0.037, centroid 650-2820 Hz). The water segment is brighter wake noise, not TV static. This VM has no audio output device, so the check is a full decode plus spectrogram and per-segment spectral analysis.",
+  "pass": "recut skiff engine, boost, and cavitation loops directly from downloaded CC0 recordings",
+  "cause": "The previous loops passed the flatness gate after heavy low-pass filtering, which removed the metallic clatter and water texture of the source recordings and left synthetic-sounding loops.",
+  "listenCheck": "This VM has no ALSA card, so ffplay could not open an output device. The montage games/aegis-island/docs/qa/skiff-sources.mp3 was decoded in full (128 s). Each band is 4 s of the raw source followed by 4 s of the asset. Waveform correlation of those pairs is 0.86-0.99, and the rpm_3_on, rpm_3_off, boost, and cavitation spectrograms keep the source transients and texture. Independent listening is still required.",
   "clipMetrics": {
-    "vehicle-skiff-drive-qa": { "flatness": 0.0113, "centroidHz": 1947.3, "idleCentroidHz": 521.2 },
-    "vehicle-skiff-boost-qa": { "flatness": 0.0160, "centroidHz": 2286.8 }
+    "vehicle-skiff-drive-qa": { "flatness": 0.0153, "centroidHz": 2378.5 },
+    "vehicle-skiff-boost-qa": { "flatness": 0.0203, "centroidHz": 2707.9 }
   },
-  "scores": {
-    "vehicle-skiff-drive-qa": 6.5,
-    "vehicle-skiff-boost-qa": 6.5
-  },
-  "note": "Self-score is conservative pending independent listening. Asset gate: engine bank flatness <= 0.08 and centroid <= 3 kHz."
+  "note": "No listening score is claimed here. Provenance correlations are in docs/qa/skiff-provenance.json and are all at least 0.98."
 }

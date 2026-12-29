@@ -336,8 +336,8 @@ export class FacetfallStage {
     this.pitchOffset = pitch;
   }
 
-  wellScreenRect(canvas: HTMLCanvasElement): { x: number; y: number; w: number; h: number } {
-    const pose = FACE_POSE[this.lastFocus];
+  wellScreenRect(canvas: HTMLCanvasElement, focus: FaceId = this.lastFocus): { x: number; y: number; w: number; h: number } {
+    const pose = FACE_POSE[focus];
     const corners = [
       new THREE.Vector3(-WELL_W / 2, -WELL_H / 2, 0.02),
       new THREE.Vector3(WELL_W / 2, -WELL_H / 2, 0.02),

@@ -543,11 +543,20 @@ export class FacetfallStage {
   }
 
   private settleCube(dt: number): void {
-    if (this.reducedMotion || dt > 0.2) {
+    if (this.reducedMotion || dt > 0.25) {
       this.cube.quaternion.copy(this.targetQuat);
       this.spin.set(0, 0, 0);
       return;
     }
+    let left = dt;
+    while (left > 1e-4) {
+      const h = Math.min(left, 1 / 60);
+      this.integrateCube(h);
+      left -= h;
+    }
+  }
+
+  private integrateCube(dt: number): void {
     const delta = this.targetQuat.clone().multiply(this.cube.quaternion.clone().invert());
     if (delta.w < 0) {
       delta.x *= -1;

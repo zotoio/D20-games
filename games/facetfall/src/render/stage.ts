@@ -352,9 +352,11 @@ export class FacetfallStage {
     this.camera.aspect = width / Math.max(1, height);
     const portrait = this.camera.aspect < 0.8;
     const landscapeShort = height < 460 && this.camera.aspect > 1.4;
-    const z = portrait ? 4.85 : landscapeShort ? 2.22 : 2.92;
+    const shortPortrait = portrait && height < 720;
+    const z = portrait ? (shortPortrait ? 7.4 : 6.85) : landscapeShort ? 2.22 : 2.92;
     this.camera.position.set(portrait ? 0.42 : 0.68, portrait ? 0.36 : landscapeShort ? 0.22 : 0.34, z);
-    this.camera.lookAt(0, landscapeShort ? 0.0 : 0.02, 0);
+    this.camera.position.x = portrait && shortPortrait ? 0.72 : this.camera.position.x;
+    this.camera.lookAt(portrait && shortPortrait ? 0.28 : 0, portrait ? (shortPortrait ? -0.36 : -0.68) : landscapeShort ? 0.0 : 0.02, 0);
     this.camera.updateProjectionMatrix();
     this.post.resize(width, height, this.pixelRatio);
   }
@@ -373,10 +375,10 @@ export class FacetfallStage {
       new THREE.Vector3(WELL_W / 2, WELL_H / 2, 0.02),
     ];
     const face = new THREE.Matrix4().compose(pose.pos, new THREE.Quaternion().setFromEuler(pose.rot), new THREE.Vector3(1, 1, 1));
-    let minX = 1;
-    let minY = 1;
-    let maxX = 0;
-    let maxY = 0;
+    let minX = Number.POSITIVE_INFINITY;
+    let minY = Number.POSITIVE_INFINITY;
+    let maxX = Number.NEGATIVE_INFINITY;
+    let maxY = Number.NEGATIVE_INFINITY;
     for (const corner of corners) {
       corner.applyMatrix4(face);
       this.cube.localToWorld(corner);

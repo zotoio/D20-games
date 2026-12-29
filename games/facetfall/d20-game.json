@@ -27,6 +27,7 @@
     { "keys": "Space", "action": "Hard drop" },
     { "keys": "J L / I K", "action": "Rotate the cube to change focus" },
     { "keys": "U / O", "action": "Push a flush shard across an edge" },
+    { "keys": "Touch", "action": "Drag the well to move, tap to rotate, flick off an edge to push, swipe outside to turn the cube" },
     { "keys": "H / ?", "action": "Open help" },
     { "keys": "Esc / P", "action": "Pause" }
   ],

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { loadGlb, publicAssetUrl } from "@demos/render";
+import { loadGlb, loadPbrCutoutTexture, publicAssetUrl } from "@demos/render";
 import { Tree } from "ez-tree-core";
 import barkColor from "ez-tree-assets/bark/oak_color_1k.jpg";
 import barkNormal from "ez-tree-assets/bark/oak_normal_1k.jpg";
@@ -76,8 +76,8 @@ function windMaterial(mat: THREE.MeshStandardMaterial, key: string, sway: number
         .replace(
           "#include <emissivemap_fragment>",
           `vec3 lv = normalize(cameraPosition - vWPos);
-           float back = pow(max(dot(-lv, uSunDir), 0.0), 2.8);
-           totalEmissiveRadiance += diffuseColor.rgb * uSunColor * vec3(0.95, 1.15, 0.36) * (0.11 + back * 0.92) * (1.0 - uUnder);`,
+           float back = pow(max(dot(-lv, uSunDir), 0.0), 3.0);
+           totalEmissiveRadiance += diffuseColor.rgb * uSunColor * vec3(0.88, 1.08, 0.34) * (0.04 + back * 0.28) * (1.0 - uUnder);`,
         );
     }
   });
@@ -387,16 +387,19 @@ export class Foliage {
       f.textures.push(t);
       return t;
     };
-    const [bark, barkN, ash, oak, palmGlb] = await Promise.all([
+    const [bark, barkN, ash, oak, palmGlb, palmCut, fernCut] = await Promise.all([
       load(barkColor, true),
       load(barkNormal, false),
       load(leafAsh, true),
       load(leafOak, true),
       loadGlb(publicAssetUrl("assets/models/palm-hero.glb")).catch(() => null),
+      loadPbrCutoutTexture(publicAssetUrl("assets/textures/palm_frond.webp"), maxAniso).catch(() => null),
+      loadPbrCutoutTexture(publicAssetUrl("assets/textures/fern_frond.webp"), maxAniso).catch(() => null),
     ]);
-    const palmTex = frondTexture("palm");
-    const fernTex = frondTexture("fern");
-    f.textures.push(palmTex, fernTex);
+    const palmTex = palmCut ?? frondTexture("palm");
+    const fernTex = fernCut ?? frondTexture("fern");
+    if (!palmCut) f.textures.push(palmTex);
+    if (!fernCut) f.textures.push(fernTex);
 
     const barkMat = (key: string, tint: number) =>
       windMaterial(new THREE.MeshStandardMaterial({ map: bark, normalMap: barkN, normalScale: new THREE.Vector2(1.45, 1.45), color: tint, roughness: 0.86 }), `bark-${key}`, 0.00014, 0, false);
@@ -506,7 +509,7 @@ export class Foliage {
 
     if (quality.grass > 0) {
       const grass = groundCover(grassGeometry(), quality.grass, 44, tex, new THREE.MeshStandardMaterial({ color: 0x5c7c32, roughness: 0.74, side: THREE.DoubleSide }), "grass", 1.06, "sa.r * (1.0 - sa.b) * 0.96 + sa.g * 0.18");
-      const fern = groundCover(fernGeometry(), Math.round(quality.grass * 0.24), 56, tex, new THREE.MeshStandardMaterial({ map: fernTex, alphaTest: 0.38, color: 0xd8e8be, roughness: 0.66, side: THREE.DoubleSide }), "fern", 1.14, "smoothstep(0.6, 1.0, sa.r) * (1.0 - sa.b) * 0.8");
+      const fern = groundCover(fernGeometry(), Math.round(quality.grass * 0.24), 56, tex, new THREE.MeshStandardMaterial({ map: fernTex, alphaTest: 0.45, color: 0xa4c878, roughness: 0.72, side: THREE.DoubleSide }), "fern", 1.14, "smoothstep(0.6, 1.0, sa.r) * (1.0 - sa.b) * 0.8");
       const flowers = groundCover(flowerGeometry(), Math.round(quality.grass * 0.055), 34, tex, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, side: THREE.DoubleSide }), "flowers", 0.96, "smoothstep(0.56, 0.88, pWave) * smoothstep(0.32, 0.9, sa.r) * (1.0 - sa.b) * 0.85");
       f.covers.push(grass, fern, flowers);
       f.counts.covers = (grass.userData.total as number) + (fern.userData.total as number) + (flowers.userData.total as number);

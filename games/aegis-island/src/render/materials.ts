@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { loadPackedPbrSurface, pbrTierDir, publicAssetUrl, type PbrTier } from "@demos/render";
 import { makeSurface, microDetailTexture, noiseTexture, surfaceArray, surfaceTextures, type Surface, type SurfaceName, type SurfacePair } from "./textures.ts";
 
 type Shader = Parameters<THREE.Material["onBeforeCompile"]>[0];
@@ -109,8 +110,9 @@ const triVert = (space: "object" | "world") => /* glsl */ `
 
 const TRI_FRAG_PARS = /* glsl */ `
 varying vec3 vTPos; varying vec3 vTNor; varying mat3 vT2V; varying vec3 vEdge; varying float vRnd;
-uniform sampler2D tAlb; uniform sampler2D tDet; uniform sampler2D tMicro; uniform float uTile; uniform float uBump;
+uniform sampler2D tAlb; uniform sampler2D tDet; uniform sampler2D tMicro; uniform float uTile; uniform float uBump; uniform float uAntiTile;
 vec4 triAlb; vec4 triDet; vec3 triN; float triMicroAO; float triMicroR;
+vec2 triRot(vec2 uv) { return vec2(uv.x * 0.809 - uv.y * 0.588, uv.x * 0.588 + uv.y * 0.809) * 0.371 + vec2(0.317, 0.713); }
 void triSample() {
   vec3 n = normalize(vTNor);
   vec3 w = pow(abs(n), vec3(5.0));
@@ -118,6 +120,16 @@ void triSample() {
   vec3 p = vTPos * uTile;
   vec4 ax = texture2D(tAlb, p.zy), ay = texture2D(tAlb, p.xz), az = texture2D(tAlb, p.xy);
   vec4 dx = texture2D(tDet, p.zy), dy = texture2D(tDet, p.xz), dz = texture2D(tDet, p.xy);
+  if (uAntiTile > 0.5) {
+    float macro = 0.5 + 0.5 * sin(vWPos.x * 0.11 + vWPos.z * 0.09 + vWPos.y * 0.13);
+    float m = 0.32 + 0.32 * macro;
+    ax = mix(ax, texture2D(tAlb, triRot(p.zy)), m);
+    ay = mix(ay, texture2D(tAlb, triRot(p.xz)), m);
+    az = mix(az, texture2D(tAlb, triRot(p.xy)), m);
+    dx = mix(dx, texture2D(tDet, triRot(p.zy)), m * 0.75);
+    dy = mix(dy, texture2D(tDet, triRot(p.xz)), m * 0.75);
+    dz = mix(dz, texture2D(tDet, triRot(p.xy)), m * 0.75);
+  }
   triAlb = ax * w.x + ay * w.y + az * w.z;
   triDet = dx * w.x + dy * w.y + dz * w.z;
   vec3 g = vec3(0.0, dx.y - 0.5, dx.x - 0.5) * w.x + vec3(dy.x - 0.5, 0.0, dy.y - 0.5) * w.y + vec3(dz.x - 0.5, dz.y - 0.5, 0.0) * w.z;
@@ -137,6 +149,8 @@ interface TriOptions {
   tile: number;
   bump?: number;
   space?: "object" | "world";
+  /** Blend a rotated irrational-scale second tap to break up tiling on cliffs, caves, and walls. */
+  antiTile?: boolean;
   /** Darkens creases and brightens worn edges on unit-box instances. */
   boxWear?: number;
   color?: string;
@@ -154,6 +168,7 @@ export function triplanar<T extends THREE.MeshStandardMaterial>(mat: T, key: str
     s.uniforms.tMicro = { value: o.pair.micro };
     s.uniforms.uTile = { value: o.tile };
     s.uniforms.uBump = { value: o.bump ?? 1 };
+    s.uniforms.uAntiTile = { value: o.antiTile ? 1.0 : 0.0 };
     s.vertexShader = s.vertexShader
       .replace("#include <common>", `#include <common>\n${TRI_VERT_PARS}`)
       .replace("#include <begin_vertex>", triVert(o.space ?? "object"));
@@ -200,6 +215,39 @@ export class MaterialLibrary {
     this.micro = microDetailTexture(256, aniso);
   }
 
+  /**
+   * Loads ComfyUI-authored seamless PBR WebP maps (`1k/` on High/Ultra, `512/` on Medium/Low)
+   * into the library before building world materials. Falls back cleanly to procedural maps
+   * on any individual fetch failure (e.g. offline unit tests).
+   */
+  async preload(tier: PbrTier, names: readonly SurfaceName[], onProgress?: (fraction: number) => Promise<void>): Promise<number> {
+    const dir = pbrTierDir(tier);
+    const target = this.size;
+    let done = 0;
+    let loaded = 0;
+    await Promise.all(
+      names.map(async (name) => {
+        try {
+          const base = `assets/textures/${dir}/${name}`;
+          const surface = await loadPackedPbrSurface(
+            publicAssetUrl(`${base}_albedo.webp`),
+            publicAssetUrl(`${base}_detail.webp`),
+            publicAssetUrl(`${base}_mh.webp`),
+            target,
+          );
+          this.raw.set(name, surface);
+          loaded++;
+        } catch {
+          // Keep procedural fallback when offline or in unit tests.
+        } finally {
+          done++;
+          if (onProgress) await onProgress(done / names.length);
+        }
+      }),
+    );
+    return loaded;
+  }
+
   surface(name: SurfaceName): Surface {
     let s = this.raw.get(name);
     if (!s) {
@@ -243,7 +291,7 @@ export class MaterialLibrary {
       {
         pair: this.pair("gunmetal"),
         tile,
-        bump: 0.85,
+        bump: 0.34,
         color: "diffuseColor.rgb *= 1.38;",
         metal: "metalnessFactor = clamp(metalnessFactor * 0.94, 0.58, 0.98);",
         rough: "roughnessFactor = clamp(roughnessFactor * 0.86 + 0.04, 0.08, 0.72);",
@@ -307,8 +355,8 @@ export class MaterialLibrary {
       {
         pair: this.pair("carbon"),
         tile,
-        bump: 0.95,
-        color: "diffuseColor.rgb *= 1.75;",
+        bump: 0.28,
+        color: "diffuseColor.rgb *= 1.55;",
         metal: "metalnessFactor = clamp(triDet.a * 0.9, 0.1, 0.35);",
         rough: "roughnessFactor = clamp(triDet.b * 0.85 + 0.08, 0.14, 0.58);",
       },

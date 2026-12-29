@@ -332,6 +332,31 @@ const SURFACES = {
     o.rough = clamp01(0.4 + (1 - crease) * 0.26 + w * 0.1);
     o.metal = 0.02;
   },
+  cave_rock(u: number, v: number, o: Texel) {
+    const w = fbm(u, v, 5, 5, 161);
+    const strata = fbm(u * 0.6, v * 3.2, 6, 4, 163);
+    const fine = fbm(u, v, 32, 3, 167);
+    o.h = strata * 0.52 + w * 0.28 + fine * 0.2;
+    mix3(o, [0.06, 0.075, 0.095], [0.22, 0.25, 0.29], clamp01(o.h));
+    o.rough = clamp01(0.68 - strata * 0.32);
+    o.metal = 0.02;
+  },
+  palm_bark(u: number, v: number, o: Texel) {
+    const ring = 0.5 + 0.5 * Math.sin((v * 14 + fbm(u, v, 4, 2, 171) * 0.4) * Math.PI * 2);
+    const fiber = fbm(u * 6, v * 0.8, 12, 4, 173);
+    o.h = ring * 0.45 + fiber * 0.55;
+    mix3(o, [0.24, 0.21, 0.17], [0.46, 0.41, 0.34], o.h);
+    o.rough = 0.9;
+    o.metal = 0;
+  },
+  lava_crust(u: number, v: number, o: Texel) {
+    const w = fbm(u, v, 5, 5, 181);
+    const fine = fbm(u, v, 28, 3, 183);
+    o.h = w * 0.65 + fine * 0.35;
+    mix3(o, [0.05, 0.05, 0.055], [0.18, 0.175, 0.17], o.h);
+    o.rough = clamp01(0.64 - w * 0.28);
+    o.metal = 0.04;
+  },
 } satisfies Record<string, SurfaceFn>;
 
 export type SurfaceName = keyof typeof SURFACES;
@@ -351,6 +376,9 @@ const NORMAL_STRENGTH: Record<SurfaceName, number> = {
   fabric: 3.8,
   rubber: 4.2,
   leather: 3.2,
+  cave_rock: 7.4,
+  palm_bark: 5.2,
+  lava_crust: 7.0,
 };
 
 const CAVITY_STRENGTH: Record<SurfaceName, number> = {
@@ -368,6 +396,9 @@ const CAVITY_STRENGTH: Record<SurfaceName, number> = {
   fabric: 1.35,
   rubber: 1.3,
   leather: 1.15,
+  cave_rock: 1.45,
+  palm_bark: 1.2,
+  lava_crust: 1.4,
 };
 
 export function makeSurface(name: SurfaceName, size: number): Surface {

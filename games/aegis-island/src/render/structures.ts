@@ -4,6 +4,7 @@ import { caveSample } from "../world/sample.ts";
 import type { BoxMaterial, World } from "../world/types.ts";
 import { Kit } from "./kit.ts";
 import { patch, triplanar, type MaterialLibrary } from "./materials.ts";
+import { firstMesh, heroAssets } from "./models/heroes.ts";
 import { PAL } from "./palette.ts";
 
 /**
@@ -86,11 +87,12 @@ export class Structures {
     const concrete = lib.pair("concrete");
     const metal = lib.pair("metal");
     const mats: Record<BoxMaterial, THREE.Material> = {
-      concrete: triplanar(std(), "concrete", { pair: concrete, tile: 0.16, boxWear: 0.55, metal: "metalnessFactor = 0.0;" }),
+      concrete: triplanar(std(), "concrete", { pair: concrete, tile: 0.16, antiTile: true, boxWear: 0.55, metal: "metalnessFactor = 0.0;" }),
       dark: triplanar(std(1.25), "dark", { pair: metal, tile: 0.3, boxWear: 1.15, bump: 0.78, rough: "roughnessFactor = clamp(roughnessFactor * 1.25 + 0.1, 0.0, 1.0);", metal: "metalnessFactor *= 0.62;" }),
       facade: triplanar(std(1.75), "facade", {
         pair: concrete,
         tile: 0.16,
+        antiTile: true,
         boxWear: 0.34,
         color: FACADE,
         rough: "roughnessFactor = mix(roughnessFactor, 0.038 + 0.06 * triAlb.a, facadeGlass);",
@@ -98,7 +100,7 @@ export class Structures {
         emissive: "totalEmissiveRadiance += facadeCol * facadeLit * mix(0.32, 1.85, uNight) * mains() + facadeRefl * 0.24;",
       }),
       metal: triplanar(std(1.38), "metal", { pair: metal, tile: 0.34, boxWear: 0.85, rough: "roughnessFactor = clamp(roughnessFactor + 0.06, 0.0, 1.0);", metal: "metalnessFactor *= 0.72;" }),
-      stone: triplanar(std(), "stone", { pair: lib.pair("stone"), tile: 0.22, boxWear: 0.38, bump: 1.35, metal: "metalnessFactor = 0.0;" }),
+      stone: triplanar(std(), "stone", { pair: lib.pair("stone"), tile: 0.22, antiTile: true, boxWear: 0.38, bump: 1.35, metal: "metalnessFactor = 0.0;" }),
       hazard: triplanar(std(), "hazard", { pair: metal, tile: 0.4, boxWear: 0.72, color: HAZARD, metal: "metalnessFactor = 0.12;" }),
       canvas: triplanar(std(), "canvas", { pair: lib.pair("sand"), tile: 0.9, bump: 0.35, boxWear: 0.2, color: "diffuseColor.rgb *= 1.5;", metal: "metalnessFactor = 0.0;" }),
       glow: glowMaterial(PAL.aegis, 3.6, "aegis", 0.35),
@@ -260,12 +262,13 @@ export class Structures {
       return g;
     });
     const mats = [
-      triplanar(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), "rock-basalt", { pair: lib.pair("basalt"), tile: 0.3, space: "world", bump: 1.25 }),
+      triplanar(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), "rock-basalt", { pair: lib.pair("basalt"), tile: 0.3, space: "world", antiTile: true, bump: 1.3 }),
       triplanar(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), "rock-moss", {
         pair: lib.pair("basalt"),
         tile: 0.3,
         space: "world",
-        bump: 1.25,
+        antiTile: true,
+        bump: 1.3,
         color: "float mo = smoothstep(0.32, 0.84, normalize(vTNor).y + (triAlb.a - 0.5) * 0.82); diffuseColor.rgb = mix(diffuseColor.rgb * 1.7, vec3(0.095, 0.155, 0.045) * (0.6 + triAlb.a), mo * 0.84);",
       }),
     ];
@@ -424,10 +427,11 @@ export class CaveMesh {
     g.computeVertexNormals();
     g.computeBoundingSphere();
     const mat = triplanar(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide }), "cave", {
-      pair: lib.pair("basalt"),
-      tile: 0.14,
+      pair: lib.pair("cave_rock"),
+      tile: 0.13,
       space: "world",
-      bump: 1.45,
+      antiTile: true,
+      bump: 1.5,
       pars: "varying float vSky; uniform sampler2D tNoise;",
       color: /* glsl */ `
         vec3 cn = normalize(vTNor);
@@ -470,40 +474,68 @@ export class CaveMesh {
   }
 
   private crystals(world: World): THREE.InstancedMesh {
-    // Multi-tier 11-prism quartz crystal cluster with faceted tips.
-    const kit = new Kit();
-    for (let i = 0; i < 11; i++) {
-      const a = i * 2.39996;
-      const h = i === 0 ? 2.6 : i < 5 ? 1.15 + ((i * 53) % 10) * 0.13 : 0.48 + ((i * 37) % 7) * 0.09;
-      const r = i === 0 ? 0.32 : i < 5 ? 0.15 + (i % 3) * 0.045 : 0.09 + (i % 2) * 0.035;
-      const tilt = i === 0 ? 0.05 : i < 5 ? 0.36 + (i % 3) * 0.14 : 0.62 + (i % 3) * 0.16;
-      const g = new THREE.CylinderGeometry(r * 0.8, r, h, 6).translate(0, h / 2, 0);
-      const tip = new THREE.ConeGeometry(r * 0.8, r * 2.1, 6).translate(0, h + r * 1.05, 0);
-      const rot: [number, number, number] = [Math.sin(a) * tilt, a, -Math.cos(a) * tilt];
-      const rad = i === 0 ? 0 : i < 5 ? 0.28 : 0.44;
-      const p: [number, number, number] = [Math.cos(a) * rad, -0.18, Math.sin(a) * rad];
-      kit.add(g, 0xffffff, p, rot).add(tip, 0xffffff, p, rot);
-    }
-    const geo = kit.build();
-    const mat = patch(new THREE.MeshPhysicalMaterial({ roughness: 0.06, metalness: 0.12, clearcoat: 1.0, clearcoatRoughness: 0.04, envMapIntensity: 2.2 }), "crystal", (s) => {
-      s.fragmentShader = s.fragmentShader.replace(
-        "#include <emissivemap_fragment>",
-        `float ndv = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);
-         float fr = pow(1.0 - ndv, 2.2);
-         float core = pow(ndv, 3.0) * 0.65;
-         totalEmissiveRadiance += diffuseColor.rgb * (0.28 + core + fr * 3.1) * (0.85 + 0.15 * sin(uTime * 1.1 + vWPos.x * 0.3)) * 1.9;`,
+    const hero = firstMesh(heroAssets().crystal);
+    let geo: THREE.BufferGeometry;
+    let mat: THREE.MeshPhysicalMaterial;
+    if (hero) {
+      geo = hero.geometry;
+      mat = patch(
+        new THREE.MeshPhysicalMaterial({
+          map: hero.material.map ?? null,
+          roughness: 0.14,
+          metalness: 0.15,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.05,
+          envMapIntensity: 2.3,
+        }),
+        "crystal-hero",
+        (s) => {
+          s.fragmentShader = s.fragmentShader.replace(
+            "#include <emissivemap_fragment>",
+            `float ndv = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);
+             float fr = pow(1.0 - ndv, 2.2);
+             float crystalMask = smoothstep(0.18, 0.42, vWPos.y - floor(vWPos.y) + 0.25) * 0.45 + 0.55;
+             totalEmissiveRadiance += diffuseColor.rgb * (0.24 + fr * 2.6) * crystalMask * (0.86 + 0.14 * sin(uTime * 1.15 + vWPos.x * 0.3)) * 1.75;`,
+          );
+        },
       );
-    });
+    } else {
+      // Multi-tier 11-prism quartz crystal cluster with faceted tips (fallback).
+      const kit = new Kit();
+      for (let i = 0; i < 11; i++) {
+        const a = i * 2.39996;
+        const h = i === 0 ? 2.6 : i < 5 ? 1.15 + ((i * 53) % 10) * 0.13 : 0.48 + ((i * 37) % 7) * 0.09;
+        const r = i === 0 ? 0.32 : i < 5 ? 0.15 + (i % 3) * 0.045 : 0.09 + (i % 2) * 0.035;
+        const tilt = i === 0 ? 0.05 : i < 5 ? 0.36 + (i % 3) * 0.14 : 0.62 + (i % 3) * 0.16;
+        const g = new THREE.CylinderGeometry(r * 0.8, r, h, 6).translate(0, h / 2, 0);
+        const tip = new THREE.ConeGeometry(r * 0.8, r * 2.1, 6).translate(0, h + r * 1.05, 0);
+        const rot: [number, number, number] = [Math.sin(a) * tilt, a, -Math.cos(a) * tilt];
+        const rad = i === 0 ? 0 : i < 5 ? 0.28 : 0.44;
+        const p: [number, number, number] = [Math.cos(a) * rad, -0.18, Math.sin(a) * rad];
+        kit.add(g, 0xffffff, p, rot).add(tip, 0xffffff, p, rot);
+      }
+      geo = kit.build();
+      mat = patch(new THREE.MeshPhysicalMaterial({ roughness: 0.06, metalness: 0.12, clearcoat: 1.0, clearcoatRoughness: 0.04, envMapIntensity: 2.2 }), "crystal", (s) => {
+        s.fragmentShader = s.fragmentShader.replace(
+          "#include <emissivemap_fragment>",
+          `float ndv = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);
+           float fr = pow(1.0 - ndv, 2.2);
+           float core = pow(ndv, 3.0) * 0.65;
+           totalEmissiveRadiance += diffuseColor.rgb * (0.28 + core + fr * 3.1) * (0.85 + 0.15 * sin(uTime * 1.1 + vWPos.x * 0.3)) * 1.9;`,
+        );
+      });
+    }
     const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, world.crystals.length));
     const m = new THREE.Matrix4();
     const up = new THREE.Vector3(0, 1, 0);
     world.crystals.forEach((c, i) => {
       m.compose(new THREE.Vector3(c.x, c.y, c.z), new THREE.Quaternion().setFromAxisAngle(up, c.rot), new THREE.Vector3(c.s, c.s, c.s));
       mesh.setMatrixAt(i, m);
-      mesh.setColorAt(i, new THREE.Color(c.kind ? PAL.violet : 0x35d6e0));
+      mesh.setColorAt(i, new THREE.Color(hero ? (c.kind ? 0xdcb8ff : 0x9ef6ff) : c.kind ? PAL.violet : 0x35d6e0));
     });
     mesh.computeBoundingSphere();
-    this.disposables.push(geo, mat, mesh);
+    if (!hero) this.disposables.push(geo);
+    this.disposables.push(mat, mesh);
     return mesh;
   }
 
@@ -546,7 +578,7 @@ export class CaveMesh {
         }
       }
     });
-    const mat = triplanar(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), "stalactite", { pair: lib.pair("basalt"), tile: 0.3, space: "world", color: "diffuseColor.rgb *= vec3(1.5, 1.4, 1.35);", extra: (s) => maskSun(s, "0.0") });
+    const mat = triplanar(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), "stalactite", { pair: lib.pair("cave_rock"), tile: 0.3, space: "world", antiTile: true, color: "diffuseColor.rgb *= vec3(1.5, 1.4, 1.35);", extra: (s) => maskSun(s, "0.0") });
     const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, spots.length));
     spots.forEach((m, i) => mesh.setMatrixAt(i, m));
     mesh.computeBoundingSphere();
@@ -586,7 +618,7 @@ export class CaveMesh {
         spots.push(new THREE.Matrix4().compose(new THREE.Vector3(x, cs.floor - 0.15, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a), new THREE.Vector3(s, s * (0.75 + hash2(i, ni, 34) * 0.85), s)));
       }
     });
-    const mat = triplanar(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), "stalagmite", { pair: lib.pair("basalt"), tile: 0.3, space: "world", color: "diffuseColor.rgb *= vec3(1.4, 1.38, 1.44);", extra: (s) => maskSun(s, "0.0") });
+    const mat = triplanar(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), "stalagmite", { pair: lib.pair("cave_rock"), tile: 0.3, space: "world", antiTile: true, color: "diffuseColor.rgb *= vec3(1.4, 1.38, 1.44);", extra: (s) => maskSun(s, "0.0") });
     const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, spots.length));
     spots.forEach((m, i) => mesh.setMatrixAt(i, m));
     mesh.computeBoundingSphere();

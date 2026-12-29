@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { cloneSkinnedGlb, loadGlb, publicAssetUrl, type MaterialTintMap } from "@demos/render";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { PAL } from "../palette.ts";
+import { heroAssets } from "./heroes.ts";
 import type { Rig, Workshop } from "./workshop.ts";
 
 let humanGlbCache: GLTF | null = null;
@@ -65,28 +66,35 @@ function buildCarriedRifle(w: Workshop, accent: THREE.Material): THREE.Group {
  * when preloaded, with automatic procedural fallback if offline/unloaded.
  */
 export function human(w: Workshop, id: string, suit: number, armor: number, accent: THREE.Material, look: Look = {}): Rig {
-  if (humanGlbCache) {
+  const commanderHero = heroAssets().commander;
+  const activeGlb = look.bare !== undefined && commanderHero ? commanderHero : humanGlbCache;
+  if (activeGlb) {
+    const isCommander = activeGlb === commanderHero;
     const root = new THREE.Group();
     w.contactShadow(root, 0.5, 0.46);
     const accentHex = (accent as THREE.MeshBasicMaterial).color?.getHex() ?? PAL.human;
     const isBare = look.bare !== undefined;
-    const tints: MaterialTintMap = {
-      suit_cloth: { color: suit },
-      armor_plate: { color: armor },
-      accent_glow: { color: accentHex, emissive: accentHex, emissiveIntensity: 2.2 },
-    };
-    if (isBare) {
-      tints.skin_face = { color: look.bare };
-      tints.skin_lips = { color: new THREE.Color(look.bare).multiplyScalar(0.68).getHex() };
-      tints.visor_goggles = { color: 0xd49c44, roughness: 0.08, metalness: 0.78 };
-    } else {
-      // Armored combat helmet look for Chaos Bots and tactical troopers.
-      tints.skin_face = { color: 0x1b2026, roughness: 0.25, metalness: 0.55 };
-      tints.skin_lips = { color: 0x14181d, roughness: 0.3, metalness: 0.6 };
-      tints.hair_dark = { color: armor, roughness: 0.34, metalness: 0.25 };
-      tints.visor_goggles = { color: 0xdba958, roughness: 0.06, metalness: 0.92 };
+    const tints: MaterialTintMap = isCommander
+      ? {}
+      : {
+          suit_cloth: { color: suit },
+          armor_plate: { color: armor },
+          accent_glow: { color: accentHex, emissive: accentHex, emissiveIntensity: 2.2 },
+        };
+    if (!isCommander) {
+      if (isBare) {
+        tints.skin_face = { color: look.bare };
+        tints.skin_lips = { color: new THREE.Color(look.bare).multiplyScalar(0.68).getHex() };
+        tints.visor_goggles = { color: 0xd49c44, roughness: 0.08, metalness: 0.78 };
+      } else {
+        // Armored combat helmet look for Chaos Bots and tactical troopers.
+        tints.skin_face = { color: 0x1b2026, roughness: 0.25, metalness: 0.55 };
+        tints.skin_lips = { color: 0x14181d, roughness: 0.3, metalness: 0.6 };
+        tints.hair_dark = { color: armor, roughness: 0.34, metalness: 0.25 };
+        tints.visor_goggles = { color: 0xdba958, roughness: 0.06, metalness: 0.92 };
+      }
     }
-    const skinned = w.track(cloneSkinnedGlb(humanGlbCache, tints));
+    const skinned = w.track(cloneSkinnedGlb(activeGlb, isCommander ? undefined : tints));
     // Apply shadows & collect skin meshes for hit-flash feedback.
     const skin: THREE.Mesh[] = [];
     skinned.root.traverse((o) => {
@@ -121,9 +129,9 @@ export function human(w: Workshop, id: string, suit: number, armor: number, acce
     if (look.armed) {
       const gun = buildCarriedRifle(w, accent);
       if (handR) {
-        // Hand.R bone local -Z points forward along character aim line (bone +Y points down).
-        gun.position.set(-0.01, 0.08, -0.04);
-        gun.rotation.set(0.16, 0, 0);
+        // Mount pulse rifle along the character's right forearm aimed slightly forward-down.
+        gun.position.set(-0.02, 0.14, 0.02);
+        gun.rotation.set(0.32, isCommander ? -0.18 : 0, 0);
         handR.add(gun);
       } else {
         gun.position.set(0.14, 1.24, -0.32);

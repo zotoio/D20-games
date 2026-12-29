@@ -57,7 +57,7 @@ export class App implements Actions, ScreensHost {
   /** Whether this island has been played on, and so needs building again for a new run. */
   private used = false;
   private rebuild = false;
-  private built: Settings["quality"] = "high";
+  private built: Settings["quality"] = "ultra";
   private notice = "";
   private last = 0;
   private readonly pacer = new Pacer();

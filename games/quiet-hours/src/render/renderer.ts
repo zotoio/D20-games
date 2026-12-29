@@ -153,7 +153,6 @@ export class QuietHoursRenderer {
     this.particles = createParticleGuidanceSystem(this.shared);
 
     this.scene.add(this.particles.root);
-    this.camera.add(this.fpRig.root);
     this.scene.add(this.camera);
     // Keep edge-line raycast precision tight so neighboring tiles/props don't steal taps
     // (Three.js defaults to a 1.0 world-unit Line threshold).
@@ -176,6 +175,8 @@ export class QuietHoursRenderer {
     this.camera.aspect = this.width / Math.max(1, this.height);
     this.camera.fov = this.camera.aspect < 0.8 ? 78 : this.camera.aspect < 1.2 ? 68 : 62;
     this.camera.updateProjectionMatrix();
+    this.fpRig.resize(this.width, this.height);
+    this.fpRig.setQuality(quality);
 
     this.overlayCanvas.width = Math.max(1, Math.round(this.width * dpr));
     this.overlayCanvas.height = Math.max(1, Math.round(this.height * dpr));
@@ -542,6 +543,7 @@ export class QuietHoursRenderer {
       settings.reducedMotion,
       this.camera.aspect,
       this.camera.fov,
+      this.camera,
     );
 
     env.update(this.elapsed, atm.bloomWarmth, atm.vignette, settings.reducedMotion);
@@ -605,7 +607,11 @@ export class QuietHoursRenderer {
     });
 
     // 2-pass NPR charcoal render (wobbly Sobel edges + 4-layer cross-hatch + paper tooth!)
-    this.post.render(this.gl, this.scene, this.camera, this.shared, this.chapterDrawProgress);
+    // Isolated viewmodel scene renders inside both color & normal passes with cleared depth.
+    this.post.render(this.gl, this.scene, this.camera, this.shared, this.chapterDrawProgress, {
+      scene: this.fpRig.vmScene,
+      camera: this.fpRig.vmCamera,
+    });
     this.drawOverlay(atm, page);
 
     if (t0 > 0) {

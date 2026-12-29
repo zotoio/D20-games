@@ -1416,13 +1416,12 @@ def main() -> None:
         print(f"[weapons-hq] {len(missing)} textures missing — generating via /usr/bin/python3...")
         subprocess.run(["/usr/bin/python3", str(Path(__file__).resolve()), "--textures-only"], check=True)
 
-    print("[weapons-hq] Building 4 hero weapons + EMP canister + 4 sculpted hand grip sets...")
+    print("[weapons-hq] Building 4 hero weapons + EMP canister. FPS arms come from scripts/build_fps_arms.py.")
     build_vk9_rifle(tex)
     build_breaker_scatter(tex)
     build_longshore_rail(tex)
     build_kiln_arc(tex)
     build_emp_grenade(tex)
-    build_hands_for_weapons(tex)
     print("[weapons-hq] DONE!")
 
 

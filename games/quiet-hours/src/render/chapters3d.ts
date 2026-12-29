@@ -1,10 +1,13 @@
 import * as THREE from "three";
 import { CHAPTER_VISUALS, MECHANICS, type MechanicId } from "../content/index.ts";
 import type { DrawPrimitive, SceneSnapshot } from "../world/index.ts";
-import type { CharcoalSharedUniforms } from "./shaders.ts";
+import { type CharcoalSharedUniforms, createBeamMaterial } from "./shaders.ts";
 import {
   type SketchObjectMeta,
+  animateTownsfolk,
   disposeObjectTree,
+  makeCafeChair3D,
+  makeCafeTable3D,
   makeChoicePlinth3D,
   makeCloud3D,
   makeCoastalHouse3D,
@@ -145,7 +148,7 @@ function wrapWithChoices(
   };
 }
 
-/** 1. Booked Floor — 12 crowded café tables with steaming tea; clearing tables opens space to breathe. */
+/** 1. Booked Floor — 12 crowded bistro café tables & bentwood chairs inside the Harbour Diner. */
 const buildBookedFloor: BuilderFn = (shared) => {
   const root = new THREE.Group();
   const interactables: THREE.Object3D[] = [];
@@ -158,28 +161,28 @@ const buildBookedFloor: BuilderFn = (shared) => {
   cat.position.set(4.1, 0, -4.6);
   cat.rotation.y = -0.5;
   root.add(cat);
-  const tomas = makeTownsfolk3D(shared, "#495663", "#c89658", 1.15);
-  tomas.position.set(-4.3, 0, -6.2);
-  tomas.rotation.y = 0.45;
+  const tomas = makeTownsfolk3D(shared, "#495663", "#c89658", 1.18);
+  tomas.position.set(-4.35, 0, -6.2);
+  tomas.rotation.y = 0.55;
   root.add(tomas);
 
   for (let r = 0; r < 3; r++) {
     for (let c = 0; c < 4; c++) {
       const idx = r * 4 + c;
       const g = new THREE.Group();
-      const top = makeSketchPart(shared, new THREE.BoxGeometry(1.18, 0.1, 0.86), { color: "#e8dfd0", wash: 0.82 });
-      top.position.y = 0.78;
-      const leg = makeSketchPart(shared, new THREE.CylinderGeometry(0.08, 0.12, 0.76, 6), { color: "#5e5147", wash: 0.88 });
-      leg.position.y = 0.38;
+      const bistro = makeCafeTable3D(shared, 0.56);
+      const chair = makeCafeChair3D(shared);
+      chair.position.set(0, 0, -0.58);
+      chair.rotation.y = Math.PI + (idx % 2 === 0 ? 0.14 : -0.14);
       const cup = makeTeaCup3D(shared, 0.92);
-      cup.position.set(-0.28, 0.84, 0.08);
-      const card = makePaperSignMesh(times[idx]!, { width: 0.78, height: 0.36, accent: "#b85c42" });
-      card.position.set(0.18, 1.08, 0);
-      g.add(top, leg, cup, card);
+      cup.position.set(-0.2, 0.82, 0.08);
+      const card = makePaperSignMesh(times[idx]!, { width: 0.68, height: 0.3, accent: "#b85c42" });
+      card.position.set(0.14, 1.06, 0.02);
+      g.add(bistro, chair, cup, card);
       const simX = 0.22 + c * 0.18;
       const simY = 0.305 + r * 0.2;
       tagInteractable(g, { kind: "target", index: idx, simClick: [simX, simY], label: times[idx] });
-      g.position.set((c - 1.5) * 1.45, 0, -4.6 - r * 1.65);
+      g.position.set((c - 1.5) * 1.48, 0, -4.4 - r * 1.72);
       root.add(g);
       tables.push(g);
       cups.push(cup);
@@ -191,6 +194,7 @@ const buildBookedFloor: BuilderFn = (shared) => {
   const focus = new THREE.Vector3(0, 1.1, -6.2);
   const hint = new THREE.Vector3(0, 1.1, -5.0);
   return wrapWithChoices("booked_floor", shared, root, interactables, (ctx) => {
+    animateTownsfolk(tomas, ctx.time, 0.4, ctx.reducedMotion);
     const rects = findRects(ctx.snapshot.primitives);
     const done = Boolean(ctx.snapshot.chapterComplete);
     let firstBusy = -1;
@@ -201,28 +205,27 @@ const buildBookedFloor: BuilderFn = (shared) => {
       const free = rect?.fill === "void";
       if (!free && firstBusy < 0) firstBusy = i;
       const tbl = tables[i]!;
-      // Emotional meaning: crowded inward before clearing -> gently part outward with breathing room!
-      const spreadX = done ? 1.95 : free ? 1.82 : 1.38;
+      const spreadX = done ? 1.98 : free ? 1.84 : 1.42;
       const targetX = (c - 1.5) * spreadX;
-      const targetZ = -4.8 - r * (done ? 2.1 : 1.55);
+      const targetZ = -4.4 - r * (done ? 2.15 : 1.65);
       tbl.position.x += (targetX - tbl.position.x) * Math.min(1, ctx.dt * 4);
       tbl.position.z += (targetZ - tbl.position.z) * Math.min(1, ctx.dt * 4);
       const hovered = isSameMeta(ctx.hoveredMeta, tbl.userData.sketchInteract as SketchObjectMeta);
       tbl.position.y = (free ? -0.14 : 0) + (hovered ? 0.1 : 0);
-      setPartColorRecursive(tbl.children[0]!, free ? "#98b09a" : "#e8dfd0");
+      setPartColorRecursive(tbl.children[0]!, free ? "#98b09a" : "#e6dac4");
       setHoverRecursive(tbl, hovered ? 1 : 0);
       setBloomRecursive(tbl, free ? 0.45 + ctx.completionBloom * 0.5 : 0);
       cards[i]!.visible = !free;
       cups[i]!.rotation.y = ctx.time * (free ? 0.4 : 0.05) + i;
       if (!free) {
-        updatePaperSignMesh(cards[i]!, times[i]!, { bg: "rgba(248, 240, 226, 0.94)", accent: "#b85c42" });
+        updatePaperSignMesh(cards[i]!, times[i]!, { bg: "rgba(248, 240, 226, 0.9)", accent: "#b85c42" });
       }
     }
     const tail = cat.getObjectByName("tail");
     if (tail && !ctx.reducedMotion) tail.rotation.z = 0.55 + Math.sin(ctx.time * 3.1) * 0.25;
     const targetIdx = firstBusy >= 0 ? Math.min(1, firstBusy) : 0;
     const tg = tables[targetIdx]!;
-    hint.set(tg.position.x, tg.position.y + 1.25, tg.position.z);
+    hint.set(tg.position.x, tg.position.y + 1.2, tg.position.z);
     return { focusWorldPos: focus.clone(), targetHintWorldPos: hint.clone() };
   });
 };
@@ -431,9 +434,9 @@ const buildMisheardStreet: BuilderFn = (shared) => {
     houses.push(h);
 
     const sg = new THREE.Group();
-    const plate = makePaperSignMesh(`Sign ${i + 1}`, { width: 1.68, height: 0.68, accent: "#b85c42" });
+    const plate = makePaperSignMesh(`Sign ${i + 1}`, { width: 1.95, height: 0.68, accent: "#b85c42" });
     sg.add(plate);
-    sg.position.set(xs[i]!, 3.65, -5.95);
+    sg.position.set(xs[i]!, 4.55, -5.85);
     tagInteractable(sg, { kind: "target", index: i, simClick: [simXs[i]!, 0.36], label: `Sign ${i + 1}` });
     root.add(sg);
     signs.push(sg);
@@ -442,6 +445,7 @@ const buildMisheardStreet: BuilderFn = (shared) => {
   }
 
   return wrapWithChoices("misheard_street", shared, root, interactables, (ctx) => {
+    animateTownsfolk(nora, ctx.time, 0.8, ctx.reducedMotion);
     const signRects = findRects(ctx.snapshot.primitives).filter((r) => r.y < 0.4 && r.h < 0.16);
     let nextWrong = -1;
     for (let i = 0; i < 3; i++) {
@@ -449,24 +453,30 @@ const buildMisheardStreet: BuilderFn = (shared) => {
       const real = sr?.fill === "paper";
       if (!real && nextWrong < 0) nextWrong = i;
       const lbl = sr?.label ?? `Sign ${i + 1}`;
-      const shortLbl = lbl.replace(/^(REAL VERSE|MISHEARD):\s*/, "").slice(0, 20);
-      updatePaperSignMesh(signMeshes[i]!, shortLbl, {
-        subtext: real ? "✓ PLAIN" : "? TAP",
-        bg: real ? "rgba(246, 240, 224, 0.96)" : "rgba(218, 224, 232, 0.9)",
+      const shortLbl = lbl
+        .replace(/^(REAL VERSE|MISHEARD):\s*/, "")
+        .replace(/["'“”]/g, "")
+        .trim()
+        .split(/\s+/)
+        .slice(0, 3)
+        .join(" ");
+      updatePaperSignMesh(signMeshes[i]!, shortLbl || `Sign ${i + 1}`, {
+        subtext: real ? "✓" : undefined,
+        bg: real ? "rgba(246, 240, 224, 0.94)" : "rgba(218, 224, 232, 0.88)",
         accent: real ? "#4f7a54" : "#8f5442",
       });
       const hov = isSameMeta(ctx.hoveredMeta, signs[i]!.userData.sketchInteract as SketchObjectMeta);
-      const tilt = real ? 0 : Math.sin(ctx.time * 2.2 + i) * (ctx.reducedMotion ? 0 : 0.14);
-      houses[i]!.rotation.z += (tilt * 0.45 - houses[i]!.rotation.z) * Math.min(1, ctx.dt * 5);
+      const tilt = real ? 0 : Math.sin(ctx.time * 2.2 + i) * (ctx.reducedMotion ? 0 : 0.1);
+      houses[i]!.rotation.z += (tilt * 0.4 - houses[i]!.rotation.z) * Math.min(1, ctx.dt * 5);
       signs[i]!.rotation.z = tilt;
-      signs[i]!.position.y = 3.65 + (hov ? 0.14 : 0);
+      signs[i]!.position.y = 4.55 + (hov ? 0.14 : 0);
       setHoverRecursive(signs[i]!, hov ? 1 : 0);
       setBloomRecursive(houses[i]!, real ? 0.42 + ctx.completionBloom * 0.4 : 0);
     }
     const ti = nextWrong >= 0 ? nextWrong : 1;
     return {
       focusWorldPos: new THREE.Vector3(0, 2.4, -6.5),
-      targetHintWorldPos: new THREE.Vector3(xs[ti]!, 3.65, -5.5),
+      targetHintWorldPos: new THREE.Vector3(xs[ti]!, 4.55, -5.5),
     };
   });
 };
@@ -645,6 +655,7 @@ const buildMissingStair: BuilderFn = (shared) => {
   root.add(atticLamp);
 
   return wrapWithChoices("missing_stair", shared, root, interactables, (ctx) => {
+    animateTownsfolk(nora, ctx.time, 0.6, ctx.reducedMotion);
     const done = Boolean(ctx.snapshot.chapterComplete);
     for (let i = 0; i < 6; i++) {
       const hov = isSameMeta(ctx.hoveredMeta, steps[i]!.userData.sketchInteract as SketchObjectMeta);
@@ -731,6 +742,7 @@ const buildYouAreTheSmell: BuilderFn = (shared) => {
   root.add(wisp);
 
   return wrapWithChoices("you_are_the_smell", shared, root, interactables, (ctx) => {
+    animateTownsfolk(coat, ctx.time, 1.2, ctx.reducedMotion);
     const circles = findCircles(ctx.snapshot.primitives);
     const sc = circles.find((c) => c.label === "SCENT");
     const dg = circles.find((c) => c.label === "WET DOG");
@@ -972,64 +984,87 @@ const buildTideLedger: BuilderFn = (shared) => {
   });
 };
 
-/** 17. The Unreliable Lighthouse — 3D tower with volumetric Fresnel cone, 3 bobbing boats & brass lens lever! */
+/** 17. The Unreliable Lighthouse — Open-sea headland masonry tower, catwalk gallery, volumetric Fresnel beam, curved wooden ferries ON WATER & clean brass wheel lever! */
 const buildUnreliableLighthouse: BuilderFn = (shared) => {
   const root = new THREE.Group();
   const interactables: THREE.Object3D[] = [];
 
-  // Towering striped stone lighthouse right ahead on headland
+  // Towering flared masonry lighthouse perched ON the rocky sea headland island (z = -13.5)
   const tower = new THREE.Group();
-  const body = makeSketchPart(shared, new THREE.CylinderGeometry(0.65, 1.25, 4.4, 10), { color: "#2d323a", wash: 0.9 });
-  body.position.y = 2.2;
-  const stripe = makeSketchPart(shared, new THREE.CylinderGeometry(0.84, 0.98, 0.9, 10), { color: "#f2ece1", wash: 0.92 });
-  stripe.position.y = 2.4;
-  const lampRoom = makeLantern3D(shared, "#ffe28a", 1.85);
-  lampRoom.position.y = 4.65;
-  tower.add(body, stripe, lampRoom);
-  tower.position.set(0, -0.1, -9.2);
+  const basePlinth = makeSketchPart(shared, new THREE.CylinderGeometry(1.55, 1.85, 1.0, 14), {
+    color: "#52565e",
+    wash: 0.92,
+  });
+  basePlinth.position.y = 0.5;
+  const shaft = makeSketchPart(shared, new THREE.CylinderGeometry(0.72, 1.48, 5.4, 16), {
+    color: "#2c3139",
+    wash: 0.92,
+  });
+  shaft.position.y = 3.7;
+  const stripe = makeSketchPart(shared, new THREE.CylinderGeometry(0.95, 1.18, 1.35, 16), {
+    color: "#f2ece0",
+    wash: 0.92,
+  });
+  stripe.position.y = 3.85;
+  // Cantilevered balcony catwalk gallery & iron railing ring
+  const gallery = makeSketchPart(shared, new THREE.CylinderGeometry(1.08, 0.84, 0.24, 16), {
+    color: "#383c44",
+    wash: 0.94,
+  });
+  gallery.position.y = 6.42;
+  const railRing = makeSketchPart(shared, new THREE.TorusGeometry(1.04, 0.04, 6, 20), {
+    color: "#22262e",
+    wash: 0.95,
+  });
+  railRing.rotation.x = Math.PI * 0.5;
+  railRing.position.y = 6.82;
+  // Glazed lantern room + copper dome cap & finial
+  const lanternGlass = makeLantern3D(shared, "#ffe596", 2.05);
+  lanternGlass.position.y = 6.95;
+  const dome = makeSketchPart(shared, new THREE.SphereGeometry(0.78, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), {
+    color: "#4c6860",
+    wash: 0.92,
+  });
+  dome.position.y = 7.45;
+  tower.add(basePlinth, shaft, stripe, gallery, railRing, lanternGlass, dome);
+  tower.position.set(0, 0.5, -13.5);
   root.add(tower);
 
-  // Sweeping volumetric golden cone beam anchored at the lantern room, shining forward over the harbour boats (+Z)
-  const beamMat = new THREE.MeshBasicMaterial({
-    color: "#ffe494",
-    transparent: true,
-    opacity: 0.24,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
-  });
-  const beamGeo = new THREE.ConeGeometry(2.1, 7.8, 18, 1, true);
-  beamGeo.translate(0, -3.9, 0);
-  // Rotate base from -Y to +Z so the cone projects forward from the lamp room over the ferries.
+  // Sweeping soft volumetric Fresnel beam shining forward from the glazed lantern room over the boats (+Z)
+  const beamMat = createBeamMaterial();
+  const beamGeo = new THREE.ConeGeometry(2.4, 11.4, 22, 1, true);
+  beamGeo.translate(0, -5.7, 0);
   beamGeo.rotateX(-Math.PI * 0.5);
   const beamMesh = new THREE.Mesh(beamGeo, beamMat);
-  beamMesh.position.set(0, 4.5, -8.55);
+  beamMesh.position.set(0, 7.35, -12.35);
   beamMesh.rotation.order = "YXZ";
-  beamMesh.rotation.x = 0.58;
+  beamMesh.rotation.x = 0.62;
+  beamMesh.userData.skipEdgePass = true;
   root.add(beamMesh);
 
-  // 3 bobbing wooden ferry boats
+  // 3 curved wooden coastal ferries/fishing boats floating DIRECTLY ON THE OCEAN WAVES
   const boats: THREE.Group[] = [];
   for (let i = 0; i < 3; i++) {
-    const b = makeWoodenBoat3D(shared, 1.15);
-    b.position.set((i - 1) * 3.0, -0.04, -5.8);
+    const b = makeWoodenBoat3D(shared, 1.28);
+    b.position.set((i - 1) * 3.4, -0.16, -6.2 - Math.abs(i - 1) * 1.1);
+    b.rotation.y = (i - 1) * -0.18;
     tagInteractable(b, { kind: "target", index: i, simClick: [0.22 + i * 0.28, 0.38], label: `Ferry ${i + 1}` });
     root.add(b);
     boats.push(b);
     interactables.push(b);
   }
 
-  // Diegetic brass Fresnel lens lever on the open right rail so Mara's lantern never blocks it on portrait or desktop
+  // Diegetic brass Fresnel lens wheel clear on the right end of Mara's rail — all 3 boats unobstructed!
   const lever = new THREE.Group();
-  const lPost = makeSketchPart(shared, new THREE.CylinderGeometry(0.14, 0.2, 1.15, 6), { color: "#c8964e", wash: 0.9 });
-  lPost.position.y = 0.58;
-  const lLamp = makeLantern3D(shared, "#ffe082", 0.9);
-  lLamp.position.y = 1.32;
-  const lSign = makePaperSignMesh("Widen / Focus", { width: 1.45, height: 0.44, accent: "#d9a24e" });
-  lSign.position.set(0, 1.78, 0);
-  lever.add(lPost, lLamp, lSign);
-  lever.position.set(1.75, 0, -3.5);
-  tagInteractable(lever, { kind: "action", actionId: "toggle_beam", index: 10, label: "Widen / Focus" });
+  const lPost = makeSketchPart(shared, new THREE.CylinderGeometry(0.11, 0.16, 1.25, 10), { color: "#b88946", wash: 0.92 });
+  lPost.position.y = 0.62;
+  const wheel = makeSketchPart(shared, new THREE.TorusGeometry(0.32, 0.045, 7, 16), { color: "#c8964e", wash: 0.94 });
+  wheel.position.y = 1.26;
+  const lSign = makePaperSignMesh("Narrow", { width: 1.05, height: 0.36, accent: "#4f7a54" });
+  lSign.position.set(0, 1.82, 0);
+  lever.add(lPost, wheel, lSign);
+  lever.position.set(1.55, 0, -2.55);
+  tagInteractable(lever, { kind: "action", actionId: "toggle_beam", index: 10, label: "Lens" });
   root.add(lever);
   interactables.push(lever);
 
@@ -1037,59 +1072,60 @@ const buildUnreliableLighthouse: BuilderFn = (shared) => {
     const b = findBeams(ctx.snapshot.primitives)[0];
     const spread = b?.spread ?? 0.24;
     const angle = b?.angle ?? -Math.PI * 0.5;
-    beamMesh.rotation.y = (angle + Math.PI * 0.5) * 0.9;
-    beamMesh.scale.set(spread * 3.6, spread * 1.4, 1);
-    beamMat.opacity = b?.hot ? 0.34 : 0.22;
+    beamMesh.rotation.y = (angle + Math.PI * 0.5) * 0.95;
+    beamMesh.scale.set(spread * 3.1, spread * 1.35, 1);
+    beamMat.uniforms.uOpacity!.value = b?.hot ? 0.36 : 0.24;
+    beamMat.uniforms.uHot!.value = b?.hot ? 0.7 : 0.0;
     const rects = findRects(ctx.snapshot.primitives);
     for (let i = 0; i < boats.length; i++) {
       const r = rects[i];
       if (r) {
-        boats[i]!.position.x = (r.x + r.w * 0.5 - 0.5) * 8.4;
+        boats[i]!.position.x = (r.x + r.w * 0.5 - 0.5) * 9.2;
       }
-      boats[i]!.position.y = 0.04 + (ctx.reducedMotion ? 0 : Math.sin(ctx.time * 2.2 + i * 1.3) * 0.08);
+      boats[i]!.position.y = -0.14 + (ctx.reducedMotion ? 0 : Math.sin(ctx.time * 2.1 + i * 1.3) * 0.12);
+      boats[i]!.rotation.z = ctx.reducedMotion ? 0 : Math.sin(ctx.time * 1.6 + i) * 0.055;
       setHoverRecursive(boats[i]!, isSameMeta(ctx.hoveredMeta, boats[i]!.userData.sketchInteract as SketchObjectMeta) ? 1 : 0);
     }
     const isWide = spread > 0.4;
-    updatePaperSignMesh(lSign, isWide ? "Wide Sweep" : "Steady Beam", { accent: isWide ? "#d97a4e" : "#4f7a54" });
+    wheel.rotation.z += ((isWide ? 1.1 : 0) - wheel.rotation.z) * Math.min(1, ctx.dt * 6);
+    updatePaperSignMesh(lSign, isWide ? "Wide" : "Narrow", { accent: isWide ? "#d97a4e" : "#4f7a54" });
     setHoverRecursive(lever, isSameMeta(ctx.hoveredMeta, lever.userData.sketchInteract as SketchObjectMeta) ? 1 : 0);
-    return { focusWorldPos: new THREE.Vector3(0, 2.2, -7.2), targetHintWorldPos: new THREE.Vector3(boats[1]!.position.x, 0.6, boats[1]!.position.z) };
+    return { focusWorldPos: new THREE.Vector3(0, 2.8, -10.0), targetHintWorldPos: new THREE.Vector3(boats[1]!.position.x, 0.85, boats[1]!.position.z) };
   });
 };
 
-/** 18. Borrowed Hours — Kitchen table, steaming tea, Nora, giant pocket watch & 3 diegetic tokens. */
+/** 18. Borrowed Hours — Seated eye-level across from breathing Nora with steaming tea, wall pocket watch & 3 minimal tokens. */
 const buildBorrowedHours: BuilderFn = (shared) => {
   const root = new THREE.Group();
   const interactables: THREE.Object3D[] = [];
 
-  const table = makeSketchPart(shared, new THREE.CylinderGeometry(1.65, 1.55, 0.14, 16), { color: "#e8dfd0", wash: 0.85 });
-  table.position.set(0, 0.88, -4.8);
-  const leg = makeSketchPart(shared, new THREE.CylinderGeometry(0.18, 0.34, 0.86, 8), { color: "#685648", wash: 0.88 });
-  leg.position.set(0, 0.43, -4.8);
+  const table = makeCafeTable3D(shared, 1.45);
+  table.position.set(0, 0.08, -4.8);
   const cup1 = makeTeaCup3D(shared, 1.15);
-  cup1.position.set(-0.62, 0.96, -4.5);
+  cup1.position.set(-0.56, 0.9, -4.45);
   const cup2 = makeTeaCup3D(shared, 1.15);
-  cup2.position.set(0.62, 0.96, -5.0);
-  const nora = makeTownsfolk3D(shared, "#6a4c44", "#d9a24e", 1.2);
-  nora.position.set(0, 0, -6.2);
-  const watch = makePocketWatch3D(shared, 1.2);
-  watch.position.set(0, 3.25, -5.6);
-  root.add(table, leg, cup1, cup2, nora, watch);
+  cup2.position.set(0.56, 0.9, -5.05);
+  const nora = makeTownsfolk3D(shared, "#6a4c44", "#d9a24e", 1.18);
+  nora.position.set(0, 0, -6.25);
+  const watch = makePocketWatch3D(shared, 1.18);
+  watch.position.set(0, 3.15, -5.85);
+  root.add(table, cup1, cup2, nora, watch);
 
-  // 3 diegetic table tokens for Minimal touch play (answer_candid, answer_guarded, rewind_15m)
+  // 3 diegetic table tokens positioned gently on the front rim so Nora's face stays unobstructed!
   const tokSpecs: Array<[string, string, number, string]> = [
-    ["answer_candid", "Speak Plainly", -1.25, "#4f7a54"],
-    ["answer_guarded", "Keep Guarded", 0, "#707c8a"],
-    ["rewind_15m", "Rewind 15m", 1.25, "#b86b42"],
+    ["answer_candid", "Plainly", -1.18, "#4f7a54"],
+    ["answer_guarded", "Guarded", 0, "#707c8a"],
+    ["rewind_15m", "Rewind", 1.18, "#b86b42"],
   ];
   const tokens: THREE.Group[] = [];
   for (let i = 0; i < tokSpecs.length; i++) {
     const [aid, lbl, tx, col] = tokSpecs[i]!;
     const tg = new THREE.Group();
-    tg.add(makeSketchPart(shared, new THREE.CylinderGeometry(0.32, 0.36, 0.16, 10), { color: col, wash: 0.9 }));
-    const sm = makePaperSignMesh(lbl, { width: 1.12, height: 0.4, accent: col });
-    sm.position.set(0, 0.48, 0);
+    tg.add(makeSketchPart(shared, new THREE.CylinderGeometry(0.24, 0.28, 0.11, 12), { color: col, wash: 0.9 }));
+    const sm = makePaperSignMesh(lbl, { width: 0.88, height: 0.3, accent: col });
+    sm.position.set(0, 0.28, 0.26);
     tg.add(sm);
-    tg.position.set(tx, 1.0, -4.2);
+    tg.position.set(tx, 0.9, -4.05);
     tagInteractable(tg, { kind: "action", actionId: aid, index: i, label: lbl });
     root.add(tg);
     tokens.push(tg);
@@ -1097,6 +1133,7 @@ const buildBorrowedHours: BuilderFn = (shared) => {
   }
 
   return wrapWithChoices("borrowed_hours", shared, root, interactables, (ctx) => {
+    animateTownsfolk(nora, ctx.time, 0.2, ctx.reducedMotion);
     const minH = watch.getObjectByName("minuteHand");
     const rw = ctx.snapshot.audioHints?.rewindCount ?? 0;
     if (minH) minH.rotation.z = -(ctx.time * (rw > 0 ? -0.9 : 0.45));
@@ -1104,7 +1141,7 @@ const buildBorrowedHours: BuilderFn = (shared) => {
       setHoverRecursive(tg, isSameMeta(ctx.hoveredMeta, tg.userData.sketchInteract as SketchObjectMeta) ? 1 : 0);
       setBloomRecursive(tg, ctx.snapshot.chapterComplete ? 0.5 : 0);
     }
-    return { focusWorldPos: new THREE.Vector3(0, 1.8, -5.2), targetHintWorldPos: new THREE.Vector3(-1.25, 1.45, -4.2) };
+    return { focusWorldPos: new THREE.Vector3(0, 1.8, -5.2), targetHintWorldPos: new THREE.Vector3(-1.05, 1.4, -4.2) };
   });
 };
 

@@ -24,29 +24,30 @@ The score is synthesized felt piano, coastal surf and rain, a foghorn drone, a r
 
 <video src="media/quiet-hours-intro.mp4" poster="media/quiet-hours-poster.png" controls playsinline width="100%"></video>
 
-## 5-Act Camera & Emotional Arc (Why Perspective Shifts)
+## True First-Person Camera Arc & Distinct Environments
 
-First-person view is used **intentionally, not universally**: the camera perspective itself evolves across Saltmere's emotional arc (`src/content/camera-arc.ts`), tucking Mara's lantern and charcoal hands cleanly below the frame whenever stepping back serves the chapter better:
+Mara is **always in true 3D first-person** carrying her caged brass lantern and cedar charcoal holder (`src/content/camera-arc.ts`). Instead of dropping out of first-person or reusing one plaza, each chapter mounts its own **distinct authored 3D coastal environment** (`src/render/environments.ts`) and shifts eye-height, lean-in, and pitch organically:
 
-| Stage / Act | Camera Profile | Hands (`fpPresence`) | Emotional Purpose |
+| Stage / Act | FP Camera Profile | Hands (`fpPresence`) | Authored Environment(s) |
 | --- | --- | --- | --- |
-| **Title & Ending** | `harbour_vista` (unobstructed wide panorama) | `0.0` (hidden) | Let Saltmere's Escheresque skyline and dawn harbour breathe freely. |
-| **Act I · Carry Less** | `fp_close` (intimate close first-person) | `0.92` | Burnout presses right in around you; clearing space feels physical inside your own view. |
-| **Act II · Say It Plain** | `terrace_stage` (stepped-back street stage) | `0.0` | Stepping back a pace lets you read all 3 signs, clouds, or doorplates side-by-side without guessing. |
-| **Act III · Find Your Shape** | `diorama_high` (elevated oblique diorama) | `0.0` | Dissociation hovers slightly outside the scene while you reconnect patch lines and sketch solid ground. |
-| **Act IV · Keep What Matters** | `harbour_vista` (wide open coastal vista) | `0.0` | Open coast puts grief, scarce voice, debt, and the Lighthouse beam in honest harbour scale. |
-| **Act V · Ch. 18 (Borrowed Hours)** | `seated_table` (calm eye-level kitchen table) | `0.72` | Returns close across from Nora so staying present feels intimate instead of rewinding. |
-| **Act V · Ch. 19 (Local Gravity Garden)** | `dawn_orbit` (rising constellation view) | `0.0` | Gently pulls upward as stone, rain, and thyme hold steady orbits in warm dawn. |
+| **Title & Ending** | `fp_standing` (jetty dawn outlook) | `0.78` | Weathered timber harbour jetty overlooking misty bay & distant headland lighthouse. |
+| **Act I · Carry Less** | `fp_intimate` / `fp_standing` | `0.96–1.0` | **Harbour Diner interior** (arched rainy windows, bistro tables & bentwood chairs), foggy **Cliffside Bus Lay-by**, vaulted **Printworks Hall**. |
+| **Act II · Say It Plain** | `fp_lookup` / `fp_standing` / `fp_intimate` | `0.92–1.0` | Cobblestone **Coastal Terrace Lane** (shuttered cottages, kerbs, iron streetlamps), narrow timber **Stairwell Hall**. |
+| **Act III · Find Your Shape** | `fp_intimate` / `fp_overlook` | `0.92–1.0` | Panelled oak **Switchboard Exchange Office**, damp **Wet Alley**, infinite drafting-paper **Ink Archive**, flooded **Mirror Quay**. |
+| **Act IV · Keep What Matters** | `fp_standing` / `fp_overlook` | `0.92–0.96` | Cracked **Salt Flat**, vaulted basalt **Sea Cave**, timber **Warehouse Jetty**, open-sea **Headland Lighthouse** (rock island & boats floating on water). |
+| **Act V · Ch. 18 (Borrowed Hours)** | `fp_seated` (eye-level across table) | `0.90` | Evening **Cottage Kitchen Interior** (hearth, copper pots, dusk window, oak table across from Nora). |
+| **Act V · Ch. 19 (Local Gravity Garden)** | `fp_overlook` (dawn terrace rail) | `0.92` | Coastal **Rooftop Garden** (stone parapet, terracotta herb planters, timber pergola over dawn sea). |
 
-## 3D Charcoal & Particle Guidance
+## 3D Charcoal Pipeline & Particle Guidance
 
-Every scene runs live inside a single **Three.js / WebGL** Escheresque Saltmere plaza rendered with custom GLSL NPR shaders (`src/render/shaders.ts`):
+Every scene renders through a **2-pass WebGL NPR charcoal-on-cotton-paper pipeline** (`src/render/charcoal-post.ts` + `src/render/shaders.ts`):
 
-- **Self-Drawing Charcoal Geometry:** Every cottage, viaduct, table, cloud, boat, and watch sketches itself into existence in three stages — ordered ink edge draw-on → tri-tone cross-hatching → cotton-paper gouache wash — with subtle hand-ink boil (dampened automatically when Reduced Motion is enabled).
-- **Mara's First-Person Presence:** Visible left forearm and swinging brass lantern (warm light pool + pendulum sway + flame flicker) and right hand holding a charcoal pencil that reaches out and sketches on interaction, framed around a delicate center lantern reticle.
-- **Particle Guidance Stream:** Charcoal dust, ember motes, and curving breeze ribbons flow continuously from Mara's handheld lantern straight to the next 3D objective, intensifying when you look away and settling calmly around the target so objectives read within seconds without heavy text.
-- **Diegetic 3D Choice Plinths & Signs:** Feathered cotton-paper brush-stroke plaques hover directly over interactive objects and post-completion Choice Plinths — zero boxed UI cards occluding the world.
-- **Emotional Clarity Without Heavy Text:** Default `Text Density: Minimal` displays only the tiny top Act/chapter title, the 19-lantern rope, a compact goal chip, and **one short charcoal-drawn insight line** after chapter completion. Switching `Text Density` to `Balanced` or `Full` (or opening the **Memory Ledger / Journal**) reveals each chapter's full mental-health context (`experience`, `whyMechanic`, `hopefulMessage`).
+- **Wobbly Sobel Charcoal Edges + Double-Stroke Contour:** Depth and view-space normal buffers feed jittered edge detection with animated 5–6 fps hand-ink boil (dampened under Reduced Motion), producing bold primary outlines plus faint ghost contours.
+- **Lighting-Driven 4-Layer Cross-Hatching:** Luminance drives directional willow-charcoal hatching broken by cold-press Arches cotton paper tooth and subtle graphite smudge, while preserving warm amber lantern light, lit windows, and completion bloom.
+- **3-Stage Animated Draw-On Reveal:** Entering each chapter (and walking forward toward distant geometry) sketches bare paper with dark construction edges first → sweeps diagonal graphite hatching across faces → settles soft Munsell gouache wash.
+- **Mara's Sculpted First-Person Rig (`src/render/fp-rig.ts`):** Contoured wool coat sleeves with turned cuffs, rust knit scarf fold, sculpted palms/thumbs/curled fingers gripping a 6-strut vintage brass lantern (with flickering teardrop flame) and a cedar charcoal holder with brass ferrule.
+- **Unmistakable Particle Guidance Stream (`src/render/particles.ts`):** Dense sweeping amber embers, charcoal dust motes, and curved guidance ribbons arch straight from Mara's foreground lantern into a swirling double-helix vortex at the active 3D goal.
+- **Emotional Clarity Without Heavy Text:** Default `Text Density: Minimal` displays only the tiny top Act/chapter title, the 19-lantern rope, a compact goal chip, uncluttered single-word/short hand-inked plaques (zero `? TAP` clutter), and **one short charcoal-drawn insight line** after chapter completion. Switching `Text Density` to `Balanced` or `Full` (or opening the **Memory Ledger / Journal**) reveals each chapter's full mental-health context (`experience`, `whyMechanic`, `hopefulMessage`).
 - **Full Touch & Desktop Parity:** WASD/Arrow movement + drag-to-look + click/Space-to-interact on desktop; transparent feathered-charcoal virtual thumbstick + drag-to-look + exact 3D raycast tap-to-interact on mobile (`390×780` portrait & `780×390` landscape).
 
 ### Live 3D First-Person Capture

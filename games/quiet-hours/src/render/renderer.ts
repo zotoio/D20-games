@@ -8,25 +8,28 @@ import {
   MECHANICS,
   type MechanicId,
   PALETTES,
-  SCENE_ORDER,
   blendAtmosphere,
 } from "../content/index.ts";
 import type { GameSettings, GraphicsQuality, SceneSnapshot } from "../world/index.ts";
 import * as THREE from "three";
 import { type CameraRig, createCameraRig } from "./camera-rig.ts";
 import { CHAPTER_3D_BUILDERS, type Chapter3DRig } from "./chapters3d.ts";
+import { type CharcoalPostProcessor, createCharcoalPostProcessor } from "./charcoal-post.ts";
+import { CHAPTER_ENVIRONMENT, type EnvironmentId, type EnvironmentRig, buildEnvironment } from "./environments.ts";
 import { type FirstPersonRig, createFirstPersonRig } from "./fp-rig.ts";
 import { type ParticleGuidanceSystem, createParticleGuidanceSystem } from "./particles.ts";
 import { type CharcoalSharedUniforms, createSharedUniforms } from "./shaders.ts";
-import type { SketchObjectMeta } from "./sketch-kit.ts";
-import { type SaltmereTown, createSaltmereTown } from "./town.ts";
+import { type SketchObjectMeta, setDrawProgressRecursive } from "./sketch-kit.ts";
 
 /**
  * Realtime 3D First-Person Charcoal-on-Cotton-Paper renderer for Quiet Hours.
- * - Three.js WebGL scene rendered into #paper-gl
- * - Transparent 2D charcoal reticle, directional breeze hint & vignette on #scene-ink
- * - Animated self-drawing geometry + particle guidance stream + Mara's swinging lantern
- * - Exact 3D raycast interaction against chapter props & diegetic Choice Plinths
+ * - Mara is ALWAYS in true 3D first-person with sculpted hands, caged brass lantern & charcoal holder
+ * - Each chapter mounts its own distinct authored 3D coastal environment (cafe, terraced street,
+ *   bus kerb, printworks, stairwell, switchboard office, sea cave, salt flat, open-sea headland
+ *   lighthouse, kitchen, rooftop garden)
+ * - True 2-pass WebGL NPR charcoal post-processor (wobbly Sobel ink edges + double-stroke contour
+ *   + lighting-driven 4-layer cross-hatching + paper tooth + smudge + warm lantern glow)
+ * - Bold glowing amber-and-charcoal particle stream curving from Mara's lantern straight to the goal
  */
 export class QuietHoursRenderer {
   private readonly glCanvas: HTMLCanvasElement;
@@ -37,7 +40,7 @@ export class QuietHoursRenderer {
   private readonly camera: THREE.PerspectiveCamera;
   private readonly cameraRig: CameraRig;
   private readonly shared: CharcoalSharedUniforms;
-  private readonly town: SaltmereTown;
+  private readonly post: CharcoalPostProcessor;
   private readonly fpRig: FirstPersonRig;
   private readonly particles: ParticleGuidanceSystem;
   private readonly raycaster = new THREE.Raycaster();
@@ -46,6 +49,8 @@ export class QuietHoursRenderer {
   private readonly toTargetTmp = new THREE.Vector3();
   private readonly rightTmp = new THREE.Vector3();
 
+  private activeEnv: EnvironmentRig | null = null;
+  private activeEnvId: EnvironmentId | null = null;
   private activeChapter: Chapter3DRig | null = null;
   private activeChapterId: MechanicId | null = null;
   private chapterDrawProgress = 0;
@@ -69,10 +74,10 @@ export class QuietHoursRenderer {
   private thumbX = 0;
   private thumbY = 0;
   private lastMoveEnergy = 0;
-  private isTitleMode = true;
   private lastPageWasPlay = false;
-  private activeCameraProfile: CameraArcProfile = "harbour_vista";
+  private activeCameraProfile: CameraArcProfile = "fp_standing";
   private lastCameraChapterId: MechanicId | null = null;
+  private lockedDrawProgress: number | null = null;
   private perfSamples: number[] = [];
   private disposed = false;
 
@@ -92,14 +97,13 @@ export class QuietHoursRenderer {
     this.gl.toneMapping = THREE.NoToneMapping;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(62, 16 / 9, 0.15, 160);
+    this.camera = new THREE.PerspectiveCamera(62, 16 / 9, 0.15, 180);
     this.cameraRig = createCameraRig();
     this.shared = createSharedUniforms();
-    this.town = createSaltmereTown(this.shared);
+    this.post = createCharcoalPostProcessor(this.shared);
     this.fpRig = createFirstPersonRig(this.shared);
     this.particles = createParticleGuidanceSystem(this.shared);
 
-    this.scene.add(this.town.root);
     this.scene.add(this.particles.root);
     this.camera.add(this.fpRig.root);
     this.scene.add(this.camera);
@@ -117,9 +121,9 @@ export class QuietHoursRenderer {
 
     this.gl.setPixelRatio(dpr);
     this.gl.setSize(this.width, this.height, false);
+    this.post.resize(this.width, this.height, dpr);
     this.camera.aspect = this.width / Math.max(1, this.height);
-    // Wider comfort FOV on tall mobile portrait so all 3 horizontal cottages/signs fit cleanly!
-    this.camera.fov = this.camera.aspect < 0.8 ? 78 : this.camera.aspect < 1.2 ? 68 : 60;
+    this.camera.fov = this.camera.aspect < 0.8 ? 78 : this.camera.aspect < 1.2 ? 68 : 62;
     this.camera.updateProjectionMatrix();
 
     this.overlayCanvas.width = Math.max(1, Math.round(this.width * dpr));
@@ -137,7 +141,24 @@ export class QuietHoursRenderer {
     return this.hoveredMeta;
   }
 
-  getCameraInfo(): { x: number; y: number; z: number; yaw: number; pitch: number; profile: CameraArcProfile } {
+  /** QA helper: lock self-drawing charcoal reveal to an exact stage [0..1] (null resumes normal animation). */
+  setDrawProgressLock(value: number | null): void {
+    this.lockedDrawProgress = value === null ? null : Math.max(0, Math.min(1, value));
+    if (this.lockedDrawProgress !== null) {
+      this.chapterDrawProgress = this.lockedDrawProgress;
+    }
+  }
+
+  getCameraInfo(): {
+    x: number;
+    y: number;
+    z: number;
+    yaw: number;
+    pitch: number;
+    profile: CameraArcProfile;
+    environment: EnvironmentId | null;
+    drawProgress: number;
+  } {
     return {
       x: this.cameraRig.position.x,
       y: this.cameraRig.position.y,
@@ -145,6 +166,8 @@ export class QuietHoursRenderer {
       yaw: this.cameraRig.yaw,
       pitch: this.cameraRig.pitch,
       profile: this.activeCameraProfile,
+      environment: this.activeEnvId,
+      drawProgress: this.chapterDrawProgress,
     };
   }
 
@@ -208,7 +231,6 @@ export class QuietHoursRenderer {
     return null;
   }
 
-  /** Projects a chapter's 3D interactable object center to CSS client pixels (for automated raycast/touch QA). */
   getInteractableClientPoint(kind: SketchObjectMeta["kind"], index?: number, actionId?: string): { x: number; y: number } | null {
     if (!this.activeChapter) return null;
     for (const obj of this.activeChapter.interactables) {
@@ -231,12 +253,12 @@ export class QuietHoursRenderer {
 
   triggerReachAndBurst(warm = true): void {
     this.fpRig.triggerReach();
-    this.particles.spawnBurst(this.lastTargetWorld, 28, warm);
+    this.particles.spawnBurst(this.lastTargetWorld, 30, warm);
   }
 
   spawnPointerRipple(_nx: number, _ny: number, hit: boolean): void {
     if (hit) this.fpRig.triggerReach();
-    this.particles.spawnBurst(this.lastTargetWorld, hit ? 30 : 12, hit);
+    this.particles.spawnBurst(this.lastTargetWorld, hit ? 32 : 12, hit);
   }
 
   spawnBurst(_nx: number, _ny: number, count = 18): void {
@@ -249,7 +271,7 @@ export class QuietHoursRenderer {
 
   triggerCelebration(_nx: number, _ny: number): void {
     this.completionBloom = 1.0;
-    this.particles.spawnBurst(this.lastFocusWorld, 64, true);
+    this.particles.spawnBurst(this.lastFocusWorld, 68, true);
   }
 
   triggerTransitionGust(_dx: number, _dy: number): void {
@@ -261,15 +283,31 @@ export class QuietHoursRenderer {
   }
 
   setGhostHintActive(_on: boolean): void {
-    // Flowing 3D particle guidance stream replaces the legacy 2D ghost hand.
+    // Bold glowing 3D particle stream replaces legacy 2D ghost hand.
   }
 
   recordDragTrail(_nx: number, _ny: number, _down: boolean): void {
-    // Handled natively in 3D via Mara's swinging lantern & charcoal dust stream.
+    // Handled natively in 3D via Mara's lantern & particle stream.
   }
 
   getMovementEnergy(): number {
     return this.lastMoveEnergy;
+  }
+
+  private ensureEnvironment(envId: EnvironmentId): EnvironmentRig {
+    if (this.activeEnv && this.activeEnvId === envId) {
+      return this.activeEnv;
+    }
+    if (this.activeEnv) {
+      this.scene.remove(this.activeEnv.root);
+      this.activeEnv.dispose();
+      this.activeEnv = null;
+    }
+    const env = buildEnvironment(envId, this.shared);
+    this.activeEnv = env;
+    this.activeEnvId = envId;
+    this.scene.add(env.root);
+    return env;
   }
 
   private ensureChapter(id: MechanicId): Chapter3DRig {
@@ -285,7 +323,6 @@ export class QuietHoursRenderer {
     this.activeChapter = rig;
     this.activeChapterId = id;
     this.scene.add(rig.root);
-    // Start self-drawing charcoal reveal from scratch on arrival!
     this.chapterDrawProgress = 0.08;
     this.completionBloom = 0;
     this.lastChapterComplete = false;
@@ -309,7 +346,6 @@ export class QuietHoursRenderer {
     const clampedDt = Math.min(2.0, Math.max(0.001, dt));
     const animDt = Math.min(0.05, clampedDt);
     this.elapsed += clampedDt;
-    this.isTitleMode = page === "title";
 
     this.setTargetEmotion(page === "ending" ? "grounded" : snapshot.liveEmotion, false);
     this.emoBlend = Math.min(1, this.emoBlend + clampedDt * 1.15);
@@ -321,31 +357,27 @@ export class QuietHoursRenderer {
       settings.reducedMotion,
     );
 
-    // Sync shared NPR shader uniforms
-    this.shared.uTime.value = this.elapsed;
-    this.shared.uPaperColor.value.set(atm.paperHex);
-    this.shared.uInkColor.value.set(atm.inkHex);
-    this.shared.uWashColor.value.set(atm.washPrimaryHex);
-    this.shared.uAccentColor.value.set(atm.accentHex);
-    this.shared.uFogColor.value.set(atm.paperHex);
-    this.shared.uFogDensity.value = 0.015 + atm.fogDensity * 0.022;
-    this.shared.uReducedMotion.value = settings.reducedMotion ? 1 : 0;
-    this.shared.uHighContrast.value = settings.highContrastInk ? 1 : 0;
-
-    // Update chapter 3D diorama & animated self-drawing charcoal reveal (hide props behind pure harbour vista on Title/Ending!)
-    const chapter = this.ensureChapter(snapshot.id);
     const isNowPlay = page === "play";
+    const envId: EnvironmentId = isNowPlay ? CHAPTER_ENVIRONMENT[snapshot.id] : "title_jetty";
+    const env = this.ensureEnvironment(envId);
+    const chapter = this.ensureChapter(snapshot.id);
+
     if (isNowPlay && !this.lastPageWasPlay) {
-      this.chapterDrawProgress = 0.08;
+      this.chapterDrawProgress = this.lockedDrawProgress ?? 0.08;
       this.completionBloom = 0;
       this.lastChapterComplete = false;
       this.cameraRig.resetForChapter();
     }
     this.lastPageWasPlay = isNowPlay;
     chapter.root.visible = isNowPlay;
-    this.chapterDrawProgress = isNowPlay
-      ? Math.min(1, this.chapterDrawProgress + clampedDt * (settings.reducedMotion ? 1.8 : 0.92))
-      : 0.08;
+
+    if (this.lockedDrawProgress !== null) {
+      this.chapterDrawProgress = this.lockedDrawProgress;
+    } else if (isNowPlay) {
+      this.chapterDrawProgress = Math.min(1, this.chapterDrawProgress + clampedDt * (settings.reducedMotion ? 1.8 : 0.72));
+    } else {
+      this.chapterDrawProgress = 1.0;
+    }
 
     if (snapshot.chapterComplete && !this.lastChapterComplete) {
       this.triggerCelebration(0.5, 0.5);
@@ -355,37 +387,54 @@ export class QuietHoursRenderer {
       this.completionBloom = Math.max(0, this.completionBloom - clampedDt * 0.55);
     }
 
+    // Sync shared NPR shader uniforms
+    this.shared.uTime.value = this.elapsed;
+    this.shared.uPaperColor.value.set(atm.paperHex);
+    this.shared.uInkColor.value.set(atm.inkHex);
+    this.shared.uWashColor.value.set(atm.washPrimaryHex);
+    this.shared.uAccentColor.value.set(atm.accentHex);
+    this.shared.uFogColor.value.set(atm.paperHex);
+    this.shared.uFogDensity.value = 0.014 + atm.fogDensity * 0.018;
+    this.shared.uWalkRevealFar.value = envId === "sea_headland_lighthouse" || envId === "title_jetty" || envId === "salt_flat" ? 46.0 : 28.0;
+    this.shared.uReducedMotion.value = settings.reducedMotion ? 1 : 0;
+    this.shared.uHighContrast.value = settings.highContrastInk ? 1 : 0;
+
+    // True FIRST-PERSON camera framing on every single chapter!
     const arc = CHAPTER_CAMERA_ARC[snapshot.id];
-    const profileKey: CameraArcProfile = isNowPlay ? arc.profile : "harbour_vista";
+    const profileKey: CameraArcProfile = isNowPlay ? arc.profile : "fp_standing";
     const profile = CAMERA_PROFILES[profileKey];
     const isPortrait = this.camera.aspect < 0.8;
     const isSquare = this.camera.aspect < 1.2;
     const fov = isPortrait ? profile.fovPortrait : isSquare ? (profile.fovDesktop + profile.fovPortrait) * 0.5 : profile.fovDesktop;
     const off = isNowPlay ? arc.posOffset : undefined;
-    const targetPos: readonly [number, number, number] = off
-      ? [profile.basePos[0] + off[0], profile.basePos[1] + off[1], profile.basePos[2] + off[2]]
-      : profile.basePos;
+    const targetPos: readonly [number, number, number] = isNowPlay
+      ? off
+        ? [profile.basePos[0] + off[0], profile.basePos[1] + off[1], profile.basePos[2] + off[2]]
+        : profile.basePos
+      : [0, 1.65, 2.2];
     const targetPitch = isNowPlay
       ? profile.basePitch + (arc.pitchOffset ?? 0)
       : page === "ending"
-        ? 0.04
-        : -0.04;
+        ? 0.03
+        : -0.02;
     const targetYaw = isNowPlay
       ? profile.baseYaw
-      : Math.sin(this.elapsed * 0.18) * (settings.reducedMotion ? 0.02 : 0.12);
+      : Math.sin(this.elapsed * 0.16) * (settings.reducedMotion ? 0.02 : 0.08);
+
     const profileChanged = profileKey !== this.activeCameraProfile || snapshot.id !== this.lastCameraChapterId;
     const snapCamera = profileChanged && clampedDt >= 0.18;
     this.activeCameraProfile = profileKey;
     this.lastCameraChapterId = snapshot.id;
     this.cameraRig.setTarget({ pos: targetPos, yaw: targetYaw, pitch: targetPitch, fov }, snapCamera);
-    this.fpRig.setPresence(isNowPlay ? profile.fpPresence : 0.0, snapCamera);
+    // Mara's sculpted lantern & charcoal holder remain present in EVERY chapter!
+    this.fpRig.setPresence(isNowPlay ? profile.fpPresence : 0.78, snapCamera);
 
-    // Update camera smoothly along the 5-Act emotional perspective arc
     if (page === "title" || page === "ending") {
       this.cameraRig.update(animDt, 0, 0, 0, 0, this.camera, settings.reducedMotion);
     } else {
       this.cameraRig.update(animDt, this.moveX, this.moveZ, this.thumbX, this.thumbY, this.camera, settings.reducedMotion);
     }
+    this.shared.uCameraPos.value.copy(this.cameraRig.position);
 
     this.fpRig.update(
       animDt,
@@ -396,8 +445,8 @@ export class QuietHoursRenderer {
       settings.reducedMotion,
     );
 
-    const chapterIdx = Math.max(0, SCENE_ORDER.indexOf(snapshot.id));
-    this.town.update(this.elapsed, chapterIdx, Boolean(snapshot.chapterComplete), atm.bloomWarmth, atm.vignette, settings.reducedMotion);
+    env.update(this.elapsed, atm.bloomWarmth, atm.vignette, settings.reducedMotion);
+    setDrawProgressRecursive(env.root, isNowPlay ? Math.max(0.22, this.chapterDrawProgress) : 1.0);
 
     const syncRes = chapter.sync({
       dt: Math.min(0.5, clampedDt),
@@ -411,20 +460,19 @@ export class QuietHoursRenderer {
     this.lastFocusWorld.copy(syncRes.focusWorldPos);
     this.lastTargetWorld.copy(syncRes.targetHintWorldPos);
 
-      // On Title/Ending, keep particles flowing softly along the harbour horizon arch!
-      const isPlay = page === "play";
-      this.particles.update(
-        clampedDt,
-        this.elapsed,
-        this.fpRig.lanternWorldPos,
-        isPlay ? this.lastTargetWorld : new THREE.Vector3(0, 2.5, -14.2),
-        this.cameraRig.forward,
-        this.cameraRig.position,
-        snapshot.rainOverride ?? atm.rainAmount,
-        settings.reducedMotion,
-      );
+    this.particles.update(
+      clampedDt,
+      this.elapsed,
+      this.fpRig.lanternWorldPos,
+      isNowPlay ? this.lastTargetWorld : new THREE.Vector3(5.5, 6.2, -28.0),
+      this.cameraRig.forward,
+      this.cameraRig.position,
+      snapshot.rainOverride ?? atm.rainAmount,
+      settings.reducedMotion,
+    );
 
-    this.gl.render(this.scene, this.camera);
+    // 2-pass NPR charcoal render (wobbly Sobel edges + 4-layer cross-hatch + paper tooth!)
+    this.post.render(this.gl, this.scene, this.camera, this.shared, this.chapterDrawProgress);
     this.drawOverlay(atm, page);
 
     if (t0 > 0) {
@@ -440,39 +488,23 @@ export class QuietHoursRenderer {
     if (!ctx) return;
     ctx.clearRect(0, 0, this.width, this.height);
 
-    // Subtle cotton-paper deckle vignette around viewport edges
-    const vg = ctx.createRadialGradient(
-      this.width * 0.5,
-      this.height * 0.48,
-      Math.min(this.width, this.height) * 0.34,
-      this.width * 0.5,
-      this.height * 0.5,
-      Math.hypot(this.width, this.height) * 0.56,
-    );
-    vg.addColorStop(0, "rgba(0,0,0,0)");
-    vg.addColorStop(1, atm.inkRgba(0.08 + atm.vignette * 0.2));
-    ctx.fillStyle = vg;
-    ctx.fillRect(0, 0, this.width, this.height);
-
     if (page !== "play") return;
 
-    // Delicate diegetic lantern reticle (blooms warmly when aiming over any 3D interactable)
     const rx = this.pointerX * this.width;
     const ry = this.pointerY * this.height;
     const hovered = Boolean(this.hoveredMeta);
     ctx.save();
-    ctx.strokeStyle = hovered ? atm.accentHex : atm.inkRgba(0.42);
+    ctx.strokeStyle = hovered ? atm.accentHex : atm.inkRgba(0.45);
     ctx.lineWidth = hovered ? 2.2 : 1.4;
     ctx.beginPath();
     ctx.arc(rx, ry, hovered ? 14 : 7, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = hovered ? "#ffd274" : atm.inkRgba(0.55);
+    ctx.fillStyle = hovered ? "#ffd274" : atm.inkRgba(0.6);
     ctx.beginPath();
     ctx.arc(rx, ry, hovered ? 3.5 : 2, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
-    // Subtle directional turn-arc on screen edge when player looks away from the 3D objective
     this.toTargetTmp.subVectors(this.lastTargetWorld, this.cameraRig.position).normalize();
     const dot = this.cameraRig.forward.dot(this.toTargetTmp);
     if (dot < 0.72) {
@@ -557,11 +589,15 @@ export class QuietHoursRenderer {
       this.activeChapter.dispose();
       this.activeChapter = null;
     }
-    this.town.dispose();
+    if (this.activeEnv) {
+      this.scene.remove(this.activeEnv.root);
+      this.activeEnv.dispose();
+      this.activeEnv = null;
+    }
     this.fpRig.dispose();
     this.particles.dispose();
+    this.post.dispose();
     this.gl.dispose();
-    void this.isTitleMode;
     void MECHANICS;
   }
 }

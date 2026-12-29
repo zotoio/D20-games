@@ -97,19 +97,36 @@ async function run() {
     const titleStats = await readFrameStats(page);
     assert.ok(titleStats && titleStats.coverage > 0.9 && titleStats.stdDev > 0.02, `Title blank: ${JSON.stringify(titleStats)}`);
 
-    // 2. Act I · Booked Floor — verify self-drawing progression (early sketch vs settled frame)
+    // 2. Act I · Booked Floor — deterministic 4-frame MID-DRAW charcoal reveal sequence (lines -> hatch -> wash -> settled)
     await page.evaluate(() => {
       window.__GAME_TEST_HOOKS__.app.engine.startNewJourney();
-      window.__GAME_TEST_HOOKS__.step(0.28, true);
+      window.__GAME_TEST_HOOKS__.setDrawProgress(0.22);
+      window.__GAME_TEST_HOOKS__.step(0.18, true);
     });
     const earlyStats = await readFrameStats(page);
-    await page.waitForTimeout(420);
+    await page.waitForTimeout(360);
+    await page.screenshot({ path: path.join(QA_DIR, "mid-draw-01-lines.png") });
     await page.screenshot({ path: path.join(QA_DIR, "02a-booked-floor-drawing.png") });
+
     await page.evaluate(() => {
+      window.__GAME_TEST_HOOKS__.setDrawProgress(0.48);
+      window.__GAME_TEST_HOOKS__.step(0.18, true);
+    });
+    await page.screenshot({ path: path.join(QA_DIR, "mid-draw-02-hatching.png") });
+
+    await page.evaluate(() => {
+      window.__GAME_TEST_HOOKS__.setDrawProgress(0.76);
+      window.__GAME_TEST_HOOKS__.step(0.18, true);
+    });
+    await page.screenshot({ path: path.join(QA_DIR, "mid-draw-03-wash.png") });
+
+    await page.evaluate(() => {
+      window.__GAME_TEST_HOOKS__.setDrawProgress(null);
       window.__GAME_TEST_HOOKS__.step(1.2, true);
     });
     const settledStats = await readFrameStats(page);
     assert.ok(earlyStats && settledStats && (Math.abs(settledStats.mean - earlyStats.mean) > 0.0005 || Math.abs(settledStats.stdDev - earlyStats.stdDev) > 0.0005), "Expected visible self-drawing animation change");
+    await page.screenshot({ path: path.join(QA_DIR, "mid-draw-04-settled.png") });
     await page.screenshot({ path: path.join(QA_DIR, "02-act1-booked-floor.png") });
     fs.copyFileSync(path.join(QA_DIR, "02-act1-booked-floor.png"), path.join(MEDIA_DIR, "act1-booked-floor.png"));
 
@@ -167,13 +184,13 @@ async function run() {
       window.__GAME_TEST_HOOKS__.jumpToScene("local_gravity_garden", "grounded");
       window.__GAME_TEST_HOOKS__.invokeAction("launch_stable");
       window.__GAME_TEST_HOOKS__.invokeAction("launch_stable");
-      window.__GAME_TEST_HOOKS__.step(1.3, true);
+      window.__GAME_TEST_HOOKS__.step(1.6, true);
     });
     const orbitCam = await page.evaluate(() => window.__GAME_TEST_HOOKS__.app.renderer.getCameraInfo().profile);
-    assert.equal(orbitCam, "dawn_orbit", `Expected dawn_orbit on Local Gravity Garden, got ${orbitCam}`);
+    assert.equal(orbitCam, "fp_overlook", `Expected fp_overlook on Local Gravity Garden, got ${orbitCam}`);
     await page.screenshot({ path: path.join(QA_DIR, "06c-local-gravity-garden.png") });
 
-    // 7b. Verify camera arc shifts across Acts (FP -> Terrace Stage -> Diorama -> Harbour Vista -> Seated Table -> Dawn Orbit)
+    // 7b. Verify distinct environments & TRUE first-person framing across all 5 Acts
     const arcCheck = {};
     for (const [key, id, shot] of [
       ["act1", "booked_floor", null],
@@ -185,21 +202,22 @@ async function run() {
     ]) {
       arcCheck[key] = await page.evaluate((sceneId) => {
         window.__GAME_TEST_HOOKS__.jumpToScene(sceneId);
-        window.__GAME_TEST_HOOKS__.step(1.2, true);
-        return window.__GAME_TEST_HOOKS__.app.renderer.getCameraInfo().profile;
+        window.__GAME_TEST_HOOKS__.step(1.6, true);
+        const info = window.__GAME_TEST_HOOKS__.app.renderer.getCameraInfo();
+        return { profile: info.profile, environment: info.environment };
       }, id);
       if (shot) {
-        await page.waitForTimeout(420);
+        await page.waitForTimeout(360);
         await page.screenshot({ path: path.join(QA_DIR, shot) });
       }
     }
     assert.deepEqual(arcCheck, {
-      act1: "fp_close",
-      act2: "terrace_stage",
-      act3: "diorama_high",
-      act4: "harbour_vista",
-      act5a: "seated_table",
-      act5b: "dawn_orbit",
+      act1: { profile: "fp_intimate", environment: "harbour_cafe" },
+      act2: { profile: "fp_lookup", environment: "rainy_terrace" },
+      act3: { profile: "fp_overlook", environment: "ink_archive" },
+      act4: { profile: "fp_overlook", environment: "sea_headland_lighthouse" },
+      act5a: { profile: "fp_seated", environment: "kitchen_interior" },
+      act5b: { profile: "fp_overlook", environment: "rooftop_garden" },
     });
 
     // Frame timing snapshot (desktop Ultra)
@@ -380,12 +398,12 @@ async function run() {
     await tpage.screenshot({ path: path.join(QA_DIR, "12-mobile-landscape.png") });
     await touchCtx.close();
 
-    // 13. Record short ~12s gameplay capture via system ffmpeg (no dependency on Playwright's bundled ffmpeg)
+    // 13. Record 1080p ~12s gameplay capture via system ffmpeg (no dependency on Playwright's bundled ffmpeg)
     const framesDir = path.join(VIDEO_TMP_DIR, "frames");
     fs.rmSync(framesDir, { recursive: true, force: true });
     fs.mkdirSync(framesDir, { recursive: true });
     const vidCtx = await browser.newContext({
-      viewport: { width: 1280, height: 720 },
+      viewport: { width: 1920, height: 1080 },
       deviceScaleFactor: 1,
     });
     const vpage = await vidCtx.newPage();
@@ -393,7 +411,7 @@ async function run() {
     await vpage.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__), null, { timeout: 20_000 });
     await vpage.evaluate(() => window.__GAME_TEST_HOOKS__.manual(true));
 
-    // 72 frames @ 6 fps = 12.0s real narrative showcase (self-drawing -> completion bloom -> Misheard Street -> Lighthouse -> Gravity Garden)
+    // 60 frames @ 5 fps = 12.0s crisp 1920x1080 showcase (draw-on sequence -> Booked Floor -> Misheard Street -> Sea Lighthouse -> Gravity Garden)
     let frameIdx = 0;
     const snapFrames = async (count, stepDt) => {
       for (let i = 0; i < count; i++) {
@@ -402,26 +420,26 @@ async function run() {
       }
     };
     await vpage.evaluate(() => window.__GAME_TEST_HOOKS__.app.engine.startNewJourney());
-    await snapFrames(14, 0.14); // 1. self-drawing charcoal reveal on Booked Floor
+    await snapFrames(14, 0.12); // 1. self-drawing charcoal reveal on Booked Floor (cafe interior)
     await vpage.evaluate(() => window.__GAME_TEST_HOOKS__.invokeAction("release_three"));
-    await snapFrames(14, 0.12); // 2. completion bloom + insight line + choice plinths
+    await snapFrames(10, 0.14); // 2. completion bloom + insight line
     await vpage.evaluate(() => window.__GAME_TEST_HOOKS__.jumpToScene("misheard_street"));
-    await snapFrames(14, 0.14); // 3. Misheard Street self-drawing cottages
+    await snapFrames(12, 0.14); // 3. Misheard Street (cobblestone lane)
     await vpage.evaluate(() => window.__GAME_TEST_HOOKS__.jumpToScene("unreliable_lighthouse", "unspoken_storm"));
-    await snapFrames(15, 0.12); // 4. Unreliable Lighthouse sweeping cone over ferries
+    await snapFrames(12, 0.14); // 4. Unreliable Lighthouse at sea (headland tower + ferries on water)
     await vpage.evaluate(() => {
       window.__GAME_TEST_HOOKS__.jumpToScene("local_gravity_garden", "grounded");
       window.__GAME_TEST_HOOKS__.invokeAction("launch_stable");
       window.__GAME_TEST_HOOKS__.invokeAction("launch_stable");
     });
-    await snapFrames(15, 0.14); // 5. Local Gravity Garden dawn constellation
+    await snapFrames(12, 0.14); // 5. Rooftop Gravity Garden dawn constellation
     await vidCtx.close();
 
     const mp4Dest = path.join(MEDIA_DIR, "quiet-hours-3d-fp.mp4");
     const webmDest = path.join(MEDIA_DIR, "quiet-hours-3d-fp.webm");
     execFileSync(
       "ffmpeg",
-      ["-y", "-framerate", "6", "-i", path.join(framesDir, "f_%04d.png"), "-vf", "fps=30,format=yuv420p", "-c:v", "libx264", "-preset", "fast", "-crf", "24", "-movflags", "+faststart", mp4Dest],
+      ["-y", "-framerate", "5", "-i", path.join(framesDir, "f_%04d.png"), "-vf", "fps=30,format=yuv420p", "-c:v", "libx264", "-preset", "fast", "-crf", "22", "-movflags", "+faststart", mp4Dest],
       { stdio: "ignore" },
     );
     try {

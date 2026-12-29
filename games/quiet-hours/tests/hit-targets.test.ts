@@ -310,19 +310,16 @@ describe("Touch-only Minimal mode accessibility (all 19 chapters + zero scene-ID
     }
   });
 
-  it("assigns an intentional camera arc profile across all 19 chapters with non-FP views for stepped-back acts", () => {
+  it("keeps Mara in true first-person across all 19 chapters with varied FP framing profiles", () => {
     const usedProfiles = new Set<string>();
     for (const id of MECHANIC_IDS) {
       const arc = CHAPTER_CAMERA_ARC[id];
       expect(arc).toBeDefined();
       const def = CAMERA_PROFILES[arc.profile];
       expect(def.whyFraming.length).toBeGreaterThan(12);
+      expect(def.fpPresence, `${id} must stay in true first-person`).toBeGreaterThanOrEqual(0.88);
       usedProfiles.add(arc.profile);
     }
     expect(usedProfiles.size).toBeGreaterThanOrEqual(5);
-    expect(CAMERA_PROFILES[CHAPTER_CAMERA_ARC.booked_floor.profile].fpPresence).toBeGreaterThan(0.5);
-    expect(CAMERA_PROFILES[CHAPTER_CAMERA_ARC.misheard_street.profile].fpPresence).toBe(0);
-    expect(CAMERA_PROFILES[CHAPTER_CAMERA_ARC.unreliable_lighthouse.profile].fpPresence).toBe(0);
-    expect(CAMERA_PROFILES[CHAPTER_CAMERA_ARC.local_gravity_garden.profile].fpPresence).toBe(0);
   });
 });

@@ -7,6 +7,7 @@ import path from "node:path";
 import {
   buildPublicCatalog,
   discoverGames,
+  listedGames,
   scanPublicDirectory,
   stagePublicMedia,
 } from "../packages/hosting/src/index.ts";
@@ -15,7 +16,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const outDir = path.resolve(root, process.argv[2] ?? "dist-runtime");
 const baseDomain = process.env.BASE_DOMAIN ?? "d20.zoto.io";
 
-const games = await discoverGames(root);
+const games = listedGames(await discoverGames(root));
 const { catalog, mediaFiles } = await buildPublicCatalog(games, baseDomain);
 
 await rm(outDir, { recursive: true, force: true });

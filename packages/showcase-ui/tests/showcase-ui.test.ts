@@ -218,6 +218,7 @@ const SAMPLE_MANIFEST: GameManifest = {
   summary: "An open-world sci-fi FPS on a procedural volcanic island.",
   genre: "Open-World Sci-Fi FPS",
   status: "flagship",
+  listed: true,
   released: "2026-12-24",
   order: 1,
   accent: "5BG 6.8/8",

@@ -374,7 +374,7 @@ export class FacetfallApp {
       if (event.type === "clear") {
         this.cleared = true;
         this.score.play("clear", face);
-        this.stage.pulse("clear", this.sim, face);
+        this.stage.pulse("clear", this.sim, face, event.cells);
       }
       if (event.type === "warn") this.score.play("warn", face);
       if (event.type === "affinity") {

@@ -1,0 +1,25 @@
+
+> facetfall@0.1.0 test /home/andrewv/git/D20-games-facetfall-4064/games/facetfall
+> vitest run && node scripts/mobile-touch.mjs
+
+
+ RUN  v5.1.2 /home/andrewv/git/D20-games-facetfall-4064/games/facetfall
+
+
+ Test Files  4 passed (4)
+      Tests  37 passed (37)
+   Start at  02:51:39
+   Duration  96ms (import 39%, tests 26%, transform 24%, worker 12%)
+
+ok   desktop audio console
+ok   iphone touch suite
+ok   pixel touch suite
+ok   390x844 portrait layout
+ok   412x915 portrait layout
+ok   540x960 portrait layout
+ok   360x640 portrait layout
+ok   640x360 landscape layout
+2:51:50 AM [vite] (client) info: Staged 10 showcase media file(s) for facetfall
+  Plugin: d20-game-showcase
+2:51:50 AM [vite] (ssr) info: Staged 10 showcase media file(s) for facetfall
+  Plugin: d20-game-showcase

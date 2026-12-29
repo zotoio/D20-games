@@ -334,11 +334,15 @@ function lockActive(sim: FacetfallSim, face: FaceState): void {
   emit(sim, { type: "lock", face: face.id, cells });
   const rows = fullRows(face.grid);
   if (rows.length > 0) {
+    const cleared: [number, number][] = [];
+    for (const y of rows) {
+      for (let x = 0; x < face.grid[y]!.length; x++) cleared.push([x, y]);
+    }
     const n = clearRows(face.grid, rows);
     face.clears += n;
     sim.stats.lines += n;
     sim.stats.score += n * 100 * n * (resonant ? 2 : 1);
-    emit(sim, { type: "clear", face: face.id, amount: n });
+    emit(sim, { type: "clear", face: face.id, amount: n, cells: cleared });
     if (resonant) emit(sim, { type: "resonate", face: face.id });
     applyAffinity(sim, face.id, n);
     noteClear(sim, face.id);

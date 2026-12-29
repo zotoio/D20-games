@@ -1,10 +1,10 @@
 {
-  "pass": "recut skiff engine, boost, and cavitation loops directly from downloaded CC0 recordings",
-  "cause": "The previous loops passed the flatness gate after heavy low-pass filtering, which removed the metallic clatter and water texture of the source recordings and left synthetic-sounding loops.",
-  "listenCheck": "This VM has no ALSA card, so ffplay could not open an output device. The montage games/aegis-island/docs/qa/skiff-sources.mp3 was decoded in full (128 s). Each band is 4 s of the raw source followed by 4 s of the asset. Waveform correlation of those pairs is 0.86-0.99, and the rpm_3_on, rpm_3_off, boost, and cavitation spectrograms keep the source transients and texture. Independent listening is still required.",
-  "clipMetrics": {
-    "vehicle-skiff-drive-qa": { "flatness": 0.0153, "centroidHz": 2378.5 },
-    "vehicle-skiff-boost-qa": { "flatness": 0.0203, "centroidHz": 2707.9 }
+  "pass": "simplify the skiff runtime mix so the recorded loops survive playback",
+  "listenCheck": "This VM has no ALSA card, so ffplay could not open an output device. games/aegis-island/docs/qa/skiff-isolate.mp3 is (a) raw skiff_rpm_3_on, (b) the runtime engine bus with only band 3 held at 3100 RPM, (c) the full drive mix at the same RPM. Peak normalized correlation of (a) versus (b) is 0.9922. Independent listening is still required.",
+  "metrics": {
+    "vehicle-skiff-drive-qa": { "lufs": -18.3, "truePeakDb": -2.8 },
+    "vehicle-skiff-boost-qa": { "lufs": -17.6, "truePeakDb": -4.2 },
+    "skiff-isolate": { "rawVsIsolateCorrelation": 0.9922 }
   },
-  "note": "No listening score is claimed here. Provenance correlations are in docs/qa/skiff-provenance.json and are all at least 0.98."
+  "note": "No listening score is claimed here. The isolate correlation is the graph check: if (b) did not match (a), the runtime path would be altering the recording."
 }

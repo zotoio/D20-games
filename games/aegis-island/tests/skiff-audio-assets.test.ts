@@ -117,6 +117,34 @@ describe("skiff recorded engine assets", () => {
     expect(report.some((r) => r.flatness > 0.2)).toBe(false);
   });
 
+  it("keeps simultaneously playable skiff layers on different source recordings", () => {
+    const provPath = path.resolve(import.meta.dirname, "../docs/qa/skiff-provenance.json");
+    const prov = JSON.parse(fs.readFileSync(provPath, "utf8")) as {
+      assets: Array<{ asset: string; sourceId: number }>;
+    };
+    const idOf = (asset: string) => {
+      const row = prov.assets.find((a) => a.asset === asset);
+      expect(row, asset).toBeTruthy();
+      return row!.sourceId;
+    };
+    for (let i = 0; i < 6; i++) {
+      const ids = [
+        idOf(`skiff_rpm_${i}_on.ogg`),
+        idOf(`skiff_rpm_${i}_off.ogg`),
+        idOf(`skiff_rpm_${i + 1}_on.ogg`),
+        idOf(`skiff_rpm_${i + 1}_off.ogg`),
+      ];
+      expect(new Set(ids).size, `bands ${i} and ${i + 1} source ids ${ids.join(",")}`).toBe(4);
+    }
+    const boost = idOf("skiff_boost.ogg");
+    const water = idOf("skiff_cavitation.ogg");
+    expect(boost).not.toBe(water);
+    for (const asset of ["skiff_rpm_5_on.ogg", "skiff_rpm_5_off.ogg", "skiff_rpm_6_on.ogg", "skiff_rpm_6_off.ogg"]) {
+      expect(idOf(asset), `${asset} vs boost`).not.toBe(boost);
+      expect(idOf(asset), `${asset} vs water`).not.toBe(water);
+    }
+  });
+
   it("records source provenance with correlation of at least 0.8", () => {
     const provPath = path.resolve(import.meta.dirname, "../docs/qa/skiff-provenance.json");
     const prov = JSON.parse(fs.readFileSync(provPath, "utf8")) as {

@@ -1,15 +1,15 @@
 {
   "bands": [
     { "i": 0, "on": { "file": "yacht_idle.mp3", "start": 48.0 }, "off": { "file": "boat_idle_rev.mp3", "start": 0.0 } },
-    { "i": 1, "on": { "file": "motor2.mp3", "start": 26.0 }, "off": { "file": "yacht_idle.mp3", "start": 10.0 } },
+    { "i": 1, "on": { "file": "motor2.mp3", "start": 26.0 }, "off": { "file": "lcac.mp3", "start": 80.0 } },
     { "i": 2, "on": { "file": "outboard_titi.mp3", "start": 4.0 }, "off": { "file": "outboard_thai.mp3", "start": 1200.0 } },
     { "i": 3, "on": { "file": "boat_idle_rev.mp3", "start": 10.0 }, "off": { "file": "lcac.mp3", "start": 62.0 } },
-    { "i": 4, "on": { "file": "outboard_thai.mp3", "start": 848.0 }, "off": { "file": "boat_idle_rev.mp3", "start": 34.0 } },
-    { "i": 5, "on": { "file": "lcac.mp3", "start": 12.0 }, "off": { "file": "outboard_thai.mp3", "start": 8.0 } },
-    { "i": 6, "on": { "file": "boat_idle_rev.mp3", "start": 52.0 }, "off": { "file": "outboard_thai.mp3", "start": 736.0 } }
+    { "i": 4, "on": { "file": "outboard_thai.mp3", "start": 848.0 }, "off": { "file": "yacht_idle.mp3", "start": 22.0 } },
+    { "i": 5, "on": { "file": "lcac.mp3", "start": 12.0 }, "off": { "file": "motor2.mp3", "start": 19.0 } },
+    { "i": 6, "on": { "file": "boat_idle_rev.mp3", "start": 52.0 }, "off": { "file": "yacht_idle.mp3", "start": 10.0 } }
   ],
   "hull": { "file": "khivus_hover.mp3", "start": 4.0 },
   "burble": { "file": "boat_idle_rev.mp3", "start": 2.0 },
   "cavitation": { "file": "water_bow.mp3", "start": 14.0 },
-  "boost": { "file": "outboard_thai.mp3", "start": 832.0 }
+  "boost": { "file": "khivus_hover.mp3", "start": 6.0 }
 }

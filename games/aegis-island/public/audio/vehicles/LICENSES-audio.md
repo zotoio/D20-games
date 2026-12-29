@@ -17,7 +17,7 @@ Total asset size: **~2.3 MB** across 47 gapless OGG/Opus files (48 kHz, 56–88 
 | `skiff_hull.ogg` | Low mechanical hull / hovercraft body rumble | [Inside Khivus-6 hovercraft by Walking.With.Microphones](https://freesound.org/people/Walking.With.Microphones/sounds/556053/) | `Walking.With.Microphones` | CC0 1.0 |
 | `skiff_cavitation.ogg` | On-throttle cavitation / wake, cut from the bow-wave recording | [Sailing boat bow wave by Pfannkuchn](https://freesound.org/people/Pfannkuchn/sounds/360631/) | `Pfannkuchn` | CC0 1.0 |
 | `skiff_burble.ogg` | Soft off-load / coasting burble, cut from the idle recording | [fishing boat idle/rev by kyles](https://freesound.org/people/kyles/sounds/451400/) | `kyles` | CC0 1.0 |
-| `skiff_boost.ogg` | High-speed outboard loop, cut from the Thailand recording | [Thailand outboard by kyles](https://freesound.org/people/kyles/sounds/177702/) | `kyles` | CC0 1.0 |
+| `skiff_boost.ogg` | Heavy low hovercraft body loop for boost, cut from the Khivus recording | [Inside Khivus-6 hovercraft by Walking.With.Microphones](https://freesound.org/people/Walking.With.Microphones/sounds/556053/) | `Walking.With.Microphones` | CC0 1.0 |
 | `water_spray.ogg` | Close stereo bow wave water spray loop (8.0-12.6 s) | [Freesound - Sailing boat, bow wave (close perspective) by Pfannkuchn](https://freesound.org/people/Pfannkuchn/sounds/360631/) | `Pfannkuchn` | CC0 1.0 |
 | `skid_road.ogg` | XY-stereo rubber tyres squealing on asphalt (0.25-1.65 s) | [Freesound - Tires Squeaking.aif by RutgerMuller](https://freesound.org/people/RutgerMuller/sounds/104026/) | `RutgerMuller` | CC0 1.0 |
 | `roll_gravel.ogg` | Honda CR-V SUV driving on gravel driveway (0.6-5.2 s) | [Freesound - gravel road by seth-m](https://freesound.org/people/seth-m/sounds/341069/) | `seth-m` | CC0 1.0 |
@@ -39,7 +39,7 @@ Total asset size: **~2.3 MB** across 47 gapless OGG/Opus files (48 kHz, 56–88 
 ## Processing Notes
 
 - Every looping file uses equal-power tail-to-head crossfading to eliminate loop seams.
-- Skiff engine, boost, and cavitation loops are direct cuts from downloaded Freesound HQ MP3 previews. Processing is limited to trim, gain, and an equal-power loop crossfade at zero crossings. Adjacent bands and on/off pairs use different recordings so pitch-offset copies of one source never play together.
+- Skiff engine, boost, and cavitation loops are direct cuts from downloaded Freesound HQ MP3 previews. Processing is limited to trim, gain, and an equal-power loop crossfade at zero crossings. No two skiff layers that can be audible together share a source recording. Runtime plays two adjacent RPM bands with one load state crossfaded, plus a single water layer.
 - Per-asset source URL, source SHA-256, offset, and cross-correlation are recorded in `docs/qa/skiff-provenance.json`.
 - One-shot impacts are loudnormed to `-16 LUFS` / `-2.0 dBTP` before Opus encoding.
 - No Stable Audio 3 or non-CC0/non-MIT assets are used.

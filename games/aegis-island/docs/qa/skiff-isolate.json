@@ -1,0 +1,33 @@
+{
+  "capturedAt": "2026-12-29T10:13:26.367Z",
+  "rpm": 3100,
+  "rpmOverride": 0.24359,
+  "parts": {
+    "a": "raw skiff_rpm_3_on.ogg, 0.4-4.4 s",
+    "b": "runtime engine bus, only band 3 held at 3100 RPM, dry, before master limiter",
+    "c": "full runtime drive mix at 3100 RPM on water, through the master chain"
+  },
+  "isolateActiveBuffers": {
+    "skiff_rpm_3_on.ogg": {
+      "gain": 1,
+      "rate": 1
+    }
+  },
+  "fullActiveBuffers": {
+    "skiff_rpm_3_on.ogg": {
+      "gain": 0.5042,
+      "rate": 0.9989
+    },
+    "skiff_rpm_3_off.ogg": {
+      "gain": 0.0505,
+      "rate": 0.9989
+    },
+    "skiff_cavitation.ogg": {
+      "gain": 0.3226,
+      "rate": 0.963
+    }
+  },
+  "rawVsIsolateCorrelation": 0.9922,
+  "rawVsIsolateLagSamples": 1,
+  "montage": "games/aegis-island/docs/qa/skiff-isolate.mp3"
+}

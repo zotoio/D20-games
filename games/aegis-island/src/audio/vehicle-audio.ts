@@ -165,6 +165,8 @@ export interface VehicleVoiceInput {
   readonly relativeSpeed: number;
   readonly pan: number;
   readonly rpmOverride?: number;
+  /** QA isolate: hold one skiff on-load band and mute every other layer. */
+  readonly skiffIsolateBand?: number;
 }
 
 export interface VehicleAudioHooks {
@@ -259,10 +261,11 @@ class SampleVehicleVoice {
   private readonly engineLp: BiquadFilterNode;
   private readonly engineBody: BiquadFilterNode;
   private readonly skiffLp: BiquadFilterNode;
-  private readonly skiffGrit: BiquadFilterNode;
+  private readonly skiffBody: BiquadFilterNode;
   private readonly skiffCavLp: BiquadFilterNode;
   private readonly skiffBurbleLp: BiquadFilterNode;
   private readonly boostLp: BiquadFilterNode;
+  private readonly boostBody: BiquadFilterNode;
   private readonly airLp: BiquadFilterNode;
   private readonly windLp: BiquadFilterNode;
   private readonly panner: StereoPannerNode;
@@ -287,16 +290,17 @@ class SampleVehicleVoice {
     this.engineBody = new BiquadFilterNode(ctx, { type: "peaking", frequency: 135, Q: 1.0, gain: 3.5 });
     this.engineLp.connect(this.engineBody).connect(this.airLp);
 
-    // Skiff RPM bank; load opens mid grit. Cavitation stays bright, burble stays dark.
-    this.skiffLp = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 5200, Q: 0.7 });
-    this.skiffGrit = new BiquadFilterNode(ctx, { type: "peaking", frequency: 1650, Q: 0.9, gain: 0 });
-    this.skiffCavLp = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 6200, Q: 0.6 });
+    // Skiff RPM bank stays close to the recording. Body is a low-mid shelf, not a 1.6 kHz grit peak.
+    this.skiffLp = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 14000, Q: 0.5 });
+    this.skiffBody = new BiquadFilterNode(ctx, { type: "lowshelf", frequency: 240, gain: 2.2 });
+    this.skiffCavLp = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 4800, Q: 0.55 });
     this.skiffBurbleLp = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 1800, Q: 0.7 });
-    this.boostLp = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 5400, Q: 0.55 });
-    this.skiffLp.connect(this.skiffGrit).connect(this.airLp);
+    this.boostLp = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 2800, Q: 0.55 });
+    this.boostBody = new BiquadFilterNode(ctx, { type: "lowshelf", frequency: 180, gain: 4.5 });
+    this.skiffLp.connect(this.skiffBody).connect(this.airLp);
     this.skiffCavLp.connect(this.airLp);
     this.skiffBurbleLp.connect(this.airLp);
-    this.boostLp.connect(this.airLp);
+    this.boostLp.connect(this.boostBody).connect(this.airLp);
 
     this.windLp = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 1400, Q: 0.55 });
     this.windLp.connect(this.airLp);
@@ -323,11 +327,10 @@ class SampleVehicleVoice {
     this.roverMidPair = makeLoop("rover_4wd_mid.ogg", lib.roverMidReal, this.engineLp, 0.5);
     this.roverHighPair = makeLoop("rover_accel_high.ogg", lib.roverHighReal, this.engineLp, 0.2);
 
-    // Real CC0 Skiff / jet-ski / outboard multi-RPM bank + hull / cavitation / burble / wash boost.
-    // Distinct start offsets keep simultaneously playing bands from lining up.
+    // Real CC0 skiff RPM bank. Each loop is one source; the seam crossfade is baked into the file.
     for (let i = 0; i < SKIFF_RPM_POINTS.length; i++) {
-      this.skiffOnPairs.push(makeLoop(`skiff_rpm_${i}_on.ogg`, lib.skiffOn[i]!, this.skiffLp, 0.37 + i * 1.41));
-      this.skiffOffPairs.push(makeLoop(`skiff_rpm_${i}_off.ogg`, lib.skiffOff[i]!, this.skiffLp, 2.15 + i * 1.73));
+      this.skiffOnPairs.push(makeLoop(`skiff_rpm_${i}_on.ogg`, lib.skiffOn[i]!, this.skiffLp, 0));
+      this.skiffOffPairs.push(makeLoop(`skiff_rpm_${i}_off.ogg`, lib.skiffOff[i]!, this.skiffLp, 0));
     }
     this.skiffHullPair = makeLoop("skiff_hull.ogg", lib.skiffHull, this.skiffLp, 1.1);
     this.skiffCavitationPair = makeLoop("skiff_cavitation.ogg", lib.skiffCavitation, this.skiffCavLp, 0.85);
@@ -342,7 +345,7 @@ class SampleVehicleVoice {
     this.rollGrassPair = makeLoop("roll_grass.ogg", lib.rollGrass, this.airLp, 0.2);
     this.windPair = makeLoop("wind_rush.ogg", lib.windRush, this.windLp, 0.35);
 
-    this.nodes.push(this.engineLp, this.engineBody, this.skiffLp, this.skiffGrit, this.skiffCavLp, this.skiffBurbleLp, this.boostLp, this.airLp, this.windLp, this.panner, this.reverbSend, this.out);
+    this.nodes.push(this.engineLp, this.engineBody, this.skiffLp, this.skiffBody, this.skiffCavLp, this.skiffBurbleLp, this.boostLp, this.boostBody, this.airLp, this.windLp, this.panner, this.reverbSend, this.out);
   }
 
   private allPairs(): LoopPair[] {
@@ -461,37 +464,51 @@ class SampleVehicleVoice {
       this.setPair(this.roverMidPair, 0, this.roverMidPair.lastRate, t, tcFast);
       this.setPair(this.roverHighPair, 0, this.roverHighPair.lastRate, t, tcFast);
 
-      // Two adjacent decorrelated RPM bands, equal-power crossfade, ±15% rate.
       const speedNorm = clamp01(v.speed / Math.max(1, this.profile.maxSpeed));
-      const actualRpm = this.profile.idleRpm + m.rpm * (this.profile.redlineRpm - this.profile.idleRpm);
-      const { weights, rates } = computeRpmBandWeights(actualRpm, SKIFF_RPM_POINTS);
-      const load = clamp01(m.load);
-      // Hard load split so on-load and off-load are not both loud at once.
-      const onMix = Math.pow(load, 0.72);
-      const offMix = Math.pow(1 - load, 0.85);
-      const engVol = 0.42 + 0.3 * m.rpm + 0.2 * load;
-      const boostDuck = v.boost ? 0.78 : 1;
+      const isolateBand = v.skiffIsolateBand;
+      if (isolateBand !== undefined && Number.isFinite(isolateBand)) {
+        // Hold one on-load band at unity so the engine bus can be compared with the raw file.
+        const band = clamp(Math.round(isolateBand), 0, SKIFF_RPM_POINTS.length - 1);
+        for (let i = 0; i < SKIFF_RPM_POINTS.length; i++) {
+          this.setPair(this.skiffOnPairs[i]!, i === band ? 1 : 0, 1, t, tcFast);
+          this.setPair(this.skiffOffPairs[i]!, 0, 1, t, tcFast);
+        }
+        this.setPair(this.skiffHullPair, 0, 1, t, tcFast);
+        this.setPair(this.skiffCavitationPair, 0, 1, t, tcFast);
+        this.setPair(this.skiffBurblePair, 0, 1, t, tcFast);
+        this.setPair(this.skiffBoostPair, 0, 1, t, tcFast);
+        this.skiffBody.gain.setTargetAtTime(2.2, t, tcMed);
+        this.skiffLp.frequency.setTargetAtTime(14000, t, tcMed);
+        this.reverbSend.gain.setTargetAtTime(0, t, tcMed);
+      } else {
+        // Two adjacent RPM bands, one load state crossfaded, plus a single water layer.
+        const actualRpm = this.profile.idleRpm + m.rpm * (this.profile.redlineRpm - this.profile.idleRpm);
+        const { weights, rates } = computeRpmBandWeights(actualRpm, SKIFF_RPM_POINTS);
+        const load = clamp01(m.load);
+        const onMix = load;
+        const offMix = 1 - load;
+        const engVol = 0.58 + 0.2 * m.rpm + 0.1 * load;
 
-      for (let i = 0; i < SKIFF_RPM_POINTS.length; i++) {
-        const w = weights[i]!;
-        const r = clamp(rates[i]! * doppler, 0.85, 1.15);
-        this.setPair(this.skiffOnPairs[i]!, w * onMix * engVol * 0.62 * boostDuck, r, t, tcFast);
-        this.setPair(this.skiffOffPairs[i]!, w * offMix * engVol * 0.5 * boostDuck, r, t, tcFast);
+        for (let i = 0; i < SKIFF_RPM_POINTS.length; i++) {
+          const w = weights[i]!;
+          const r = clamp(rates[i]! * doppler, 0.85, 1.15);
+          this.setPair(this.skiffOnPairs[i]!, w * onMix * engVol * 0.78, r, t, tcFast);
+          this.setPair(this.skiffOffPairs[i]!, w * offMix * engVol * 0.7, r, t, tcFast);
+        }
+
+        this.setPair(this.skiffHullPair, 0, 1, t, tcFast);
+        this.setPair(this.skiffBurblePair, 0, 1, t, tcFast);
+        const waterGain = v.surface === "water" ? (0.2 + speedNorm * 0.32) * (v.boost ? 1.55 : 1) : 0;
+        this.setPair(this.skiffCavitationPair, waterGain, clamp((0.94 + speedNorm * 0.06) * doppler, 0.88, 1.06), t, tcMed);
+
+        this.skiffBody.gain.setTargetAtTime(1.6 + load * 1.8 + (v.boost ? 1.8 : 0), t, tcMed);
+        this.skiffLp.frequency.setTargetAtTime(v.boost ? 10000 : 14000, t, tcMed);
+        this.boostLp.frequency.setTargetAtTime(2800, t, 0.08);
+        this.boostBody.gain.setTargetAtTime(v.boost ? 5.2 : 3.2, t, 0.08);
+        // Heavy hovercraft body, held at or below recorded pitch. Wake comes from the water layer.
+        this.setPair(this.skiffBoostPair, v.boost ? 0.58 : 0, clamp(0.94 * doppler, 0.88, 1.0), t, 0.1, tcFast);
+        this.reverbSend.gain.setTargetAtTime(0.16, t, tcMed);
       }
-
-      this.setPair(this.skiffHullPair, (0.16 + speedNorm * 0.18) * (v.boost ? 0.85 : 1), clamp((0.92 + speedNorm * 0.12) * doppler, 0.85, 1.15), t, tcMed);
-
-      // On-load: +5 dB-class cavitation/exhaust hiss and mid grit. Off-load: dark burble.
-      const cavGain = load * (0.42 + speedNorm * 0.38) * (v.boost ? 1.12 : 1);
-      const burbleGain = (1 - load) * (0.38 + (1 - speedNorm) * 0.16);
-      this.setPair(this.skiffCavitationPair, cavGain, clamp((0.94 + speedNorm * 0.14) * doppler, 0.85, 1.15), t, tcMed);
-      this.setPair(this.skiffBurblePair, burbleGain, clamp((0.92 + m.rpm * 0.08) * doppler, 0.85, 1.12), t, tcMed);
-
-      this.skiffGrit.gain.setTargetAtTime(load * 5.2, t, tcMed);
-      this.skiffLp.frequency.setTargetAtTime(v.boost ? 5000 : clamp(2800 + load * 2400 + m.rpm * 600, 2600, 5600), t, tcMed);
-      this.skiffBurbleLp.frequency.setTargetAtTime(1500 + (1 - load) * 400, t, tcMed);
-      this.boostLp.frequency.setTargetAtTime(v.boost ? 5400 : 4200, t, 0.08);
-      this.setPair(this.skiffBoostPair, v.boost ? 0.46 : 0, clamp((0.94 + speedNorm * 0.12) * doppler, 0.85, 1.15), t, 0.1, tcFast);
     }
 
     // Surface-dependent real CC0 tyre roll, squeal, and water spray.
@@ -505,18 +522,20 @@ class SampleVehicleVoice {
     this.setPair(this.rollGravelPair, gravelOn ? groundContact * (0.22 + speedNorm * 0.38 + slip * 0.24) : 0, clamp((0.82 + speedNorm * 0.36) * doppler, 0.8, 1.22), t, tcMed);
     this.setPair(this.rollSandPair, !isHover && v.surface === "sand" ? groundContact * (0.22 + speedNorm * 0.38 + slip * 0.22) : 0, clamp((0.85 + speedNorm * 0.32) * doppler, 0.8, 1.22), t, tcMed);
     this.setPair(this.rollGrassPair, !isHover && v.surface === "grass" ? groundContact * (0.22 + speedNorm * 0.34 + slip * 0.18) : 0, clamp((0.86 + speedNorm * 0.28) * doppler, 0.82, 1.2), t, tcMed);
-    this.setPair(this.waterPair, v.surface === "water" ? (0.24 + speedNorm * 0.56) * (isHover ? 1 : 0.7) * (isHover && v.boost ? 1.28 : 1) : 0, clamp((0.86 + speedNorm * 0.28) * doppler, 0.82, 1.2), t, tcMed);
+    const skiffIsolate = isHover && v.skiffIsolateBand !== undefined;
+    // Skiff water is the cavitation layer only. water_spray is the same bow-wave recording and would phase with it.
+    this.setPair(this.waterPair, !isHover && v.surface === "water" ? (0.24 + speedNorm * 0.56) * 0.7 : 0, clamp((0.86 + speedNorm * 0.28) * doppler, 0.82, 1.2), t, tcMed);
 
     // Clearly audible aerodynamic wind rush rising convincingly from ~40 km/h (11 m/s) up!
     const windOnset = clamp01((v.speed - 6.5) / 24);
     const buffet = 0.88 + 0.12 * Math.sin(t * 2.7 + speedNorm * 3.1);
-    const windGain = windOnset ** 1.15 * (v.boost ? 1.22 : 1) * 0.62 * buffet;
+    const windGain = isHover || skiffIsolate ? 0 : windOnset ** 1.15 * (v.boost ? 1.22 : 1) * 0.62 * buffet;
     this.windLp.frequency.setTargetAtTime(clamp(650 + windOnset * 3600, 500, 4600), t, tcSlow);
     this.setPair(this.windPair, windGain, clamp((0.82 + windOnset * 0.34) * doppler, 0.8, 1.22), t, tcSlow);
 
-    this.airLp.frequency.setTargetAtTime(Math.min(m.airCutoffHz, 12000), t, tcSlow);
+    this.airLp.frequency.setTargetAtTime(skiffIsolate ? 18000 : Math.min(m.airCutoffHz, 12000), t, tcSlow);
     this.panner.pan.setTargetAtTime(m.pan, t, tcMed);
-    this.out.gain.setTargetAtTime(m.masterGain * 0.68, t, tcFast);
+    this.out.gain.setTargetAtTime(skiffIsolate ? 1 : m.masterGain * 0.68, t, tcFast);
     return m;
   }
 
@@ -720,10 +739,9 @@ export class VehicleAudioBank {
     if (!this.lib) return false;
     const k = clamp01(impulse);
     const t = this.ctx.currentTime;
-    // Keep collision one-shots under the skiff engine/water bus. Rover gains stay unchanged.
     const skiffActive = [...this.voices.values()].some((voice) => voice.kind === "skiff");
-    const bus = skiffActive ? 0.28 : 1;
-    const fire = (file: string, buf: AudioBuffer, level: number, rate: number, delay = 0) => {
+    const bus = skiffActive ? 0.92 : 1;
+    const fire = (file: string, buf: AudioBuffer, level: number, rate: number, delay = 0, stopAfter = 0) => {
       const src = new AudioBufferSourceNode(this.ctx, { buffer: buf, playbackRate: rate });
       const g = new GainNode(this.ctx, { gain: level * gain * bus });
       const p = new StereoPannerNode(this.ctx, { pan: clamp(pan, -1, 1) });
@@ -732,6 +750,7 @@ export class VehicleAudioBank {
       p.connect(this.dest);
       p.connect(send).connect(this.wetBus);
       src.start(t + delay);
+      if (stopAfter > 0) src.stop(t + delay + stopAfter);
       this.recordOneShot(file, level * gain * bus, delay);
       src.onended = () => {
         src.disconnect();
@@ -742,6 +761,10 @@ export class VehicleAudioBank {
     };
 
     fire("crash_thump.ogg", this.lib.crashThump, 0.35 + k * 0.55, 0.88 + (1 - k) * 0.18, 0);
+    if (skiffActive) {
+      fire("crash_thump.ogg", this.lib.crashThump, 0.72 + k * 0.28, 0.68, 0.012);
+      fire("water_spray.ogg", this.lib.waterSpray, 0.5 + k * 0.28, 0.92, 0.02, 0.9);
+    }
     if (k > 0.55) {
       fire("crash_heavy.ogg", this.lib.crashHeavy, 0.42 + k * 0.45, 0.94 + Math.random() * 0.12, 0.01);
       fire("crash_metal.ogg", this.lib.crashMetal, 0.24 + k * 0.32, 0.92 + Math.random() * 0.16, 0.09);

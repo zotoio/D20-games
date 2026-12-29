@@ -60,17 +60,22 @@ export const FACETFALL_MECHANICS: readonly MechanicDef<FacetfallGuideCtx>[] = [
   }),
   defineMechanic<FacetfallGuideCtx>({
     id: "rotate_cube",
-    title: "Turn the cube",
+    title: "2nd face: turn & edge-push",
     verb: "Focus",
     category: "move",
-    summary: "Switch focus to another lit face. Unfocused faces keep falling slowly in stasis.",
+    summary: "Tap the live map, swipe outside the well, or press J/L to turn. Push flush pieces across glowing seams (⇤/⇥ or U/O).",
     unlockedWhen: (ctx) => ctx.sim.chapter >= 2,
     triggerWhen: (ctx) => ctx.sim.chapter >= 2,
     steps: [
       {
-        glyph: { keyboard: "J / L", touch: "Map or swipe edge", gamepad: "LB / RB" },
-        line: "Rotate the cube to another face.",
+        glyph: { keyboard: "J / L", touch: "Tap map / swipe edge", gamepad: "LB / RB" },
+        line: "Rotate to the second live face.",
         completeWhen: (ctx) => ctx.rotatedCube || ctx.sim.stats.rotates > 0,
+      },
+      {
+        glyph: { keyboard: "U / O", touch: "⇤ / ⇥", gamepad: "X" },
+        line: "Push a flush piece across a glowing seam (Ch 3+).",
+        completeWhen: (ctx) => ctx.crossed || ctx.sim.stats.edgeCrosses > 0 || ctx.sim.chapter < 3,
       },
     ],
   }),

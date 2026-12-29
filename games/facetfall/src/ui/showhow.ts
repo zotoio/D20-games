@@ -50,11 +50,27 @@ function ghostRowHint(): HTMLElement {
   return row;
 }
 
+function ghostSeamHint(): HTMLElement {
+  const wrap = document.createElement("div");
+  wrap.className = "ghost-seam";
+  const seam = document.createElement("span");
+  seam.className = "ghost-seam-line";
+  const arrowL = document.createElement("span");
+  arrowL.className = "ghost-seam-arrow";
+  arrowL.textContent = "↻";
+  const arrowR = document.createElement("span");
+  arrowR.className = "ghost-seam-arrow";
+  arrowR.textContent = "⇥";
+  wrap.append(arrowL, seam, arrowR);
+  return wrap;
+}
+
 export class ShowHowOverlay {
   readonly root: HTMLElement;
   private readonly hand: SVGSVGElement;
   private readonly shard: HTMLElement;
   private readonly rowHint: HTMLElement;
+  private readonly seamHint: HTMLElement;
   private mechanic = "";
   private t = 0;
 
@@ -65,7 +81,9 @@ export class ShowHowOverlay {
     this.hand = ghostHand();
     this.shard = ghostPiece();
     this.rowHint = ghostRowHint();
-    this.root.append(this.rowHint, this.shard, this.hand);
+    this.seamHint = ghostSeamHint();
+    this.seamHint.hidden = true;
+    this.root.append(this.rowHint, this.seamHint, this.shard, this.hand);
     host.append(this.root);
   }
 
@@ -73,6 +91,7 @@ export class ShowHowOverlay {
     this.mechanic = id ?? "";
     this.root.hidden = !id;
     this.rowHint.hidden = id !== "clear";
+    this.seamHint.hidden = id !== "rotate_cube" && id !== "edge_cross";
   }
 
   place(rect: { x: number; y: number; w: number; h: number }): void {
@@ -97,11 +116,22 @@ export class ShowHowOverlay {
       this.hand.style.transform = `translate(22px, ${44 + drop * 42}px)`;
       this.rowHint.classList.toggle("flashing", drop > 0.85);
     } else if (this.mechanic === "rotate_cube") {
-      this.shard.style.transform = `translate(${(wave - 0.5) * 72}px, 0)`;
-      this.hand.style.transform = `translate(${(wave - 0.5) * 90}px, 48px)`;
+      // Phase 1: sweep/rotate to second face; Phase 2: slide piece across glowing seam.
+      const cycle = (this.t * 0.55) % 2;
+      if (cycle < 1) {
+        const u = Math.sin(cycle * Math.PI);
+        this.shard.style.transform = `translate(${(cycle - 0.5) * 64}px, -4px) rotate(${(cycle - 0.5) * 18}deg)`;
+        this.hand.style.transform = `translate(${(cycle - 0.5) * 86}px, ${48 - u * 6}px)`;
+      } else {
+        const u = cycle - 1;
+        this.shard.style.transform = `translate(${u * 88 - 20}px, 4px)`;
+        this.hand.style.transform = `translate(${u * 88 - 20}px, 48px)`;
+      }
+      this.seamHint.classList.toggle("pushing", cycle >= 1);
     } else if (this.mechanic === "edge_cross") {
       this.shard.style.transform = `translate(${wave * 84}px, 4px)`;
       this.hand.style.transform = `translate(${wave * 84}px, 48px)`;
+      this.seamHint.classList.add("pushing");
     } else if (this.mechanic === "affinity") {
       this.shard.style.transform = `scale(${0.86 + wave * 0.3})`;
       this.hand.style.transform = `translate(${wave * 56}px, ${-wave * 18}px)`;

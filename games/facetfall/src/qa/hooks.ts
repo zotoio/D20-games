@@ -41,6 +41,27 @@ export function attachTestHooks(app: FacetfallApp): void {
     captureAudio() {
       return app.captureAudio();
     },
+    audioState() {
+      return app.audioState();
+    },
+    setFacePressure(faceId: "dawn" | "tide" | "grove" | "ember" | "dusk" | "void", fillRows: number) {
+      const face = app.sim.faces[faceId];
+      face.unlocked = true;
+      for (let y = 0; y < RULES.rows; y++) {
+        for (let x = 0; x < RULES.cols; x++) {
+          const fill = y >= RULES.rows - fillRows && (x + y) % 5 !== 0;
+          face.grid[y]![x] = fill ? { shardId: TETROMINO_IDS[(x + y) % TETROMINO_IDS.length]!, affinity: faceId } : null;
+        }
+      }
+      face.pressure = Math.min(1, fillRows / RULES.rows);
+      return { faceId, pressure: face.pressure, fillRows };
+    },
+    triggerGameOver(won = false) {
+      app.sim.won = won;
+      app.sim.over = !won;
+      app.presentFinale();
+      return app.audioState();
+    },
     edgeCross(edge: "left" | "right" = "right") {
       const crossed = crossEdge(app.sim, edge);
       app.flushSimEvents();

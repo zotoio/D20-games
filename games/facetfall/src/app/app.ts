@@ -72,6 +72,8 @@ export class FacetfallApp {
   private gpuRenderer = "";
   private stuckFor = 0;
   private lastChapter = 1;
+  private lastUnlockedCount = 1;
+  private readonly warnCooldown = new Map<FaceId, number>();
   private lastCalls = 0;
   private lastTriangles = 0;
   private timelapse = false;
@@ -152,6 +154,9 @@ export class FacetfallApp {
   restart(): void {
     this.sim = createSim(this.sim.seed, 1);
     this.moved = this.rotatedShard = this.rotatedCube = this.crossed = this.cleared = false;
+    this.lastChapter = 1;
+    this.lastUnlockedCount = 1;
+    this.warnCooldown.clear();
     this.screen = "play";
     this.hud.setTitleVisible(false);
     this.hud.setFinale(false, this.sim);
@@ -159,7 +164,8 @@ export class FacetfallApp {
     document.body.classList.remove("finale-screen");
     this.stage.sculpture = false;
     this.timelapse = false;
-      this.coach.setVisible(true);
+    this.coach.setVisible(true);
+    this.score.restart();
   }
 
   presentFinale(): void {
@@ -171,6 +177,7 @@ export class FacetfallApp {
     this.showhow.setMechanic(null);
     this.coach.setVisible(false);
     document.body.classList.add("finale-screen");
+    this.score.playGameOver(this.sim.won);
   }
 
   setPaused(on: boolean): void {
@@ -200,6 +207,10 @@ export class FacetfallApp {
 
   captureAudio(): MediaStream {
     return this.score.captureStream();
+  }
+
+  audioState() {
+    return this.score.state;
   }
 
   diagnostics() {
@@ -328,17 +339,33 @@ export class FacetfallApp {
     this.handleEvents();
     this.guidance.update(this.ctx(), dt, this.codex.isOpen);
     this.unstickGuidance(dt);
-    if (this.sim.chapter !== this.lastChapter) {
+    const unlockedNow = FACE_IDS.filter((id) => this.sim.faces[id].unlocked).length;
+    if (this.sim.chapter !== this.lastChapter || (unlockedNow >= 2 && this.lastUnlockedCount < 2)) {
       this.lastChapter = this.sim.chapter;
-      if (this.sim.chapter === 2) this.guidance.replay("rotate_cube");
+      if (this.sim.chapter === 2 || (unlockedNow >= 2 && this.lastUnlockedCount < 2)) {
+        this.guidance.replay("rotate_cube");
+      }
     }
+    this.lastUnlockedCount = unlockedNow;
+    this.tickUnfocusedWarnings(dt);
     if (this.sim.won || this.sim.over) {
-      this.screen = "finale";
-      this.stage.sculpture = true;
-      this.hud.setFinale(true, this.sim);
-      this.showhow.setMechanic(null);
-      this.coach.setVisible(false);
-      document.body.classList.add("finale-screen");
+      this.presentFinale();
+    }
+  }
+
+  private tickUnfocusedWarnings(dt: number): void {
+    for (const id of FACE_IDS) {
+      const prev = this.warnCooldown.get(id) ?? 0;
+      const next = Math.max(0, prev - dt);
+      if (next > 0) this.warnCooldown.set(id, next);
+      else this.warnCooldown.delete(id);
+      if (id === this.sim.focus) continue;
+      const face = this.sim.faces[id];
+      if (!face.unlocked || face.pressure < RULES.warnPressure) continue;
+      if (next <= 0) {
+        this.score.play("warn", id);
+        this.warnCooldown.set(id, face.pressure >= RULES.dangerPressure ? 2.4 : 4.2);
+      }
     }
   }
 
@@ -396,11 +423,16 @@ export class FacetfallApp {
       }
       this.guidance.notify({ type: event.type }, this.ctx());
     }
+    const activeFaces = FACE_IDS.filter((id) => this.sim.faces[id].unlocked).length;
+    const speed = 1 + (this.sim.chapter - 1) * 0.25 + Math.min(1.5, this.sim.stats.lines / 18);
     this.score.setTelemetry({
-      activeFaces: FACE_IDS.filter((id) => this.sim.faces[id].unlocked).length,
+      activeFaces,
       pressure: activePressure(this.sim),
       focus: this.sim.focus,
       intensity: Math.min(1, this.sim.stats.lines / 24),
+      chapter: this.sim.chapter,
+      lines: this.sim.stats.lines,
+      speed,
     });
   }
 

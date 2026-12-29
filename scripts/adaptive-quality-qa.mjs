@@ -16,6 +16,7 @@ const GAMES = [
   "prism-overdrive",
   "beach-cows",
   "fury-fluff",
+  "facetfall",
 ];
 
 const PROFILES = [
@@ -150,6 +151,12 @@ async function enterGame(game, page) {
   } else if (game === "beach-cows" || game === "fury-fluff") {
     const play = page.getByRole("button", { name: /play|start|begin/i }).first();
     if (await play.isVisible().catch(() => false)) await play.click().catch(() => {});
+  } else if (game === "facetfall") {
+    await page.evaluate(() => {
+      const hooks = window.__GAME_TEST_HOOKS__;
+      hooks?.manual?.(false);
+      hooks?.start?.();
+    }).catch(() => {});
   }
   await page.waitForTimeout(1500);
 }

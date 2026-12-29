@@ -277,10 +277,15 @@ export class Stage {
   resize(): void {
     const w = Math.max(1, window.innerWidth);
     const h = Math.max(1, window.innerHeight);
+    const aspect = w / h;
     const ratio = Math.min(window.devicePixelRatio || 1, this.preset.maxRatio) * this.options.renderScale;
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
-    this.camera.aspect = this.viewCamera.aspect = w / h;
+    this.camera.aspect = this.viewCamera.aspect = aspect;
+    // Aspect-aware viewmodel FOV: widen on narrow portrait phones while preserving supported 40-80 settings on landscape.
+    const baseFov = this.options.weaponFov;
+    const portraitBoost = aspect < 1 ? Math.min(28, (1 / Math.max(aspect, 0.42) - 1) * 20) : 0;
+    this.viewCamera.fov = Math.min(92, baseFov + portraitBoost);
     this.camera.updateProjectionMatrix();
     this.viewCamera.updateProjectionMatrix();
     this.post?.setSize(w, h, ratio);

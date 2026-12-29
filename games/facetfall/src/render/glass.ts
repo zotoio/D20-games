@@ -40,22 +40,25 @@ export function fakeGlassMaterial(tint = "#cfefff", opacity = 0.14): THREE.Shade
 
 export function cubeGlassMaterial(budget: QualityBudget): THREE.Material {
   if (!richGlass(budget)) return fakeGlassMaterial("#b9e4f6", 0.12);
+  const ultra = budget.id === "ultra" || budget.id === "high";
   return new THREE.MeshPhysicalMaterial({
-    color: "#d7f1ff",
+    color: "#f4fbff",
     metalness: 0,
-    roughness: budget.id === "ultra" ? 0.06 : 0.12,
-    transmission: budget.id === "ultra" ? 0.92 : 0.8,
-    thickness: 0.38,
-    ior: 1.48,
-    attenuationColor: new THREE.Color("#7eb6d4"),
-    attenuationDistance: 3.6,
-    transparent: true,
+    roughness: ultra ? 0.015 : 0.04,
+    transmission: 1,
+    thickness: ultra ? 0.72 : 0.48,
+    ior: 1.52,
+    dispersion: ultra ? 0.42 : 0.18,
+    attenuationColor: new THREE.Color("#9fd4ee"),
+    attenuationDistance: 3.8,
+    transparent: false,
     opacity: 1,
-    clearcoat: 0.7,
-    clearcoatRoughness: 0.12,
-    envMapIntensity: 1.05,
-    emissive: "#0b2233",
-    emissiveIntensity: 0.03,
+    clearcoat: 1,
+    clearcoatRoughness: 0.04,
+    envMapIntensity: 1.45,
+    specularIntensity: 1,
+    emissive: "#071820",
+    emissiveIntensity: 0.012,
     depthWrite: false,
   });
 }
@@ -73,18 +76,22 @@ export function shardGlassMaterial(budget: QualityBudget, active: boolean): THRE
     });
   }
   return new THREE.MeshPhysicalMaterial({
-    color: "#e7f6ff",
-    roughness: active ? 0.18 : 0.26,
-    metalness: 0.02,
-    transmission: active ? 0.48 : 0.4,
-    thickness: 0.18,
-    ior: 1.44,
-    clearcoat: 0.9,
-    clearcoatRoughness: 0.12,
-    emissive: "#9ec8e8",
-    emissiveIntensity: active ? 0.2 : 0.1,
-    envMapIntensity: 1.1,
-    transparent: true,
+    color: active ? "#f7fcff" : "#e7f4fb",
+    roughness: active ? 0.03 : 0.06,
+    metalness: 0,
+    transmission: active ? 0.92 : 0.8,
+    thickness: active ? 0.62 : 0.46,
+    ior: 1.5,
+    dispersion: active ? 0.36 : 0.18,
+    attenuationColor: new THREE.Color("#c5ebf8"),
+    attenuationDistance: 2.4,
+    clearcoat: 1,
+    clearcoatRoughness: 0.05,
+    emissive: "#8ec4e4",
+    emissiveIntensity: active ? 0.16 : 0.07,
+    envMapIntensity: 1.35,
+    transparent: false,
+    depthWrite: false,
   });
 }
 
@@ -104,12 +111,13 @@ export function paintCaustics(texture: THREE.CanvasTexture, time: number): void 
   if (!ctx) return;
   ctx.clearRect(0, 0, 256, 256);
   ctx.globalCompositeOperation = "lighter";
-  for (let i = 0; i < 18; i++) {
-    const x = 128 + Math.sin(time * 0.35 + i * 0.7) * 70;
-    const y = 128 + Math.cos(time * 0.28 + i * 0.9) * 64;
-    const r = 18 + (i % 5) * 6;
-    const g = ctx.createRadialGradient(x, y, 2, x, y, r);
-    g.addColorStop(0, "rgba(190, 230, 255, 0.18)");
+  for (let i = 0; i < 22; i++) {
+    const x = 128 + Math.sin(time * 0.42 + i * 0.7) * 78;
+    const y = 128 + Math.cos(time * 0.33 + i * 0.9) * 70;
+    const r = 22 + (i % 5) * 8;
+    const g = ctx.createRadialGradient(x, y, 1, x, y, r);
+    g.addColorStop(0, "rgba(220, 244, 255, 0.42)");
+    g.addColorStop(0.45, "rgba(160, 214, 255, 0.16)");
     g.addColorStop(1, "rgba(190, 230, 255, 0)");
     ctx.fillStyle = g;
     ctx.beginPath();

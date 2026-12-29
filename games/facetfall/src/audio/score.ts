@@ -35,6 +35,10 @@ export class FacetfallScore {
   private readonly pad: Tone.PolySynth;
   private readonly lead: Tone.Synth;
   private readonly noise: Tone.NoiseSynth;
+  private readonly thud: Tone.MembraneSynth;
+  private readonly glass: Tone.MetalSynth;
+  private readonly whoosh: Tone.NoiseSynth;
+  private readonly shatter: Tone.NoiseSynth;
   private loop: Tone.Loop | null = null;
   private step = 0;
   private lastVoiceAt = 0;
@@ -65,6 +69,30 @@ export class FacetfallScore {
       envelope: { attack: 0.001, decay: 0.08, sustain: 0, release: 0.04 },
     }).connect(this.sfx);
     this.noise.volume.value = -18;
+    this.thud = new Tone.MembraneSynth({
+      pitchDecay: 0.04,
+      octaves: 3.2,
+      envelope: { attack: 0.001, decay: 0.22, sustain: 0, release: 0.12 },
+    }).connect(this.sfx);
+    this.thud.volume.value = -10;
+    this.glass = new Tone.MetalSynth({
+      envelope: { attack: 0.001, decay: 0.16, release: 0.08 },
+      harmonicity: 5.1,
+      modulationIndex: 16,
+      resonance: 2800,
+      octaves: 0.8,
+    }).connect(this.sfx);
+    this.glass.volume.value = -18;
+    this.whoosh = new Tone.NoiseSynth({
+      noise: { type: "brown" },
+      envelope: { attack: 0.01, decay: 0.18, sustain: 0, release: 0.08 },
+    }).connect(this.sfx);
+    this.whoosh.volume.value = -16;
+    this.shatter = new Tone.NoiseSynth({
+      noise: { type: "white" },
+      envelope: { attack: 0.001, decay: 0.28, sustain: 0, release: 0.16 },
+    }).connect(this.sfx);
+    this.shatter.volume.value = -14;
     const types: OscillatorType[] = ["triangle", "sine", "sawtooth", "sine", "square", "triangle"];
     FACE_ORDER.forEach((id, i) => {
       const pan = new Tone.Panner([-0.7, 0.55, -0.4, 0.4, -0.2, 0.25][i]!).connect(this.music);
@@ -157,11 +185,15 @@ export class FacetfallScore {
       this.noise.triggerAttackRelease("32n", when, 0.08);
     } else if (kind === "rotate") {
       voice.synth.triggerAttackRelease([hz * 2, hz * 2.5], "16n", when, 0.2);
+      this.glass.triggerAttackRelease("32n", when, 0.22);
     } else if (kind === "lock") {
       this.lead.triggerAttackRelease(hz, "16n", when, 0.28);
-      this.noise.triggerAttackRelease("16n", when, 0.12);
+      this.thud.triggerAttackRelease(hz * 0.5, "16n", when, 0.7);
+      this.noise.triggerAttackRelease("16n", when, 0.16);
     } else if (kind === "clear") {
       voice.synth.triggerAttackRelease([hz, hz * 1.5, hz * 2, hz * 2.5], "8n", when, 0.32);
+      this.shatter.triggerAttackRelease("8n", when, 0.45);
+      this.glass.triggerAttackRelease("16n", when + 0.03, 0.18);
     } else if (kind === "warn") {
       voice.synth.triggerAttackRelease(hz * 0.75, "8n", when, 0.22);
     } else if (kind === "affinity") {
@@ -172,6 +204,8 @@ export class FacetfallScore {
       this.pad.triggerAttackRelease(["A3", "E4", "A4", "C#5", "E5"], "1n", when, 0.45);
     } else {
       voice.synth.triggerAttackRelease(hz * 1.33, "16n", when, 0.22);
+      this.whoosh.triggerAttackRelease("8n", when, 0.4);
+      this.glass.triggerAttackRelease("32n", when + 0.04, 0.16);
     }
   }
 
@@ -183,6 +217,10 @@ export class FacetfallScore {
     this.pad.dispose();
     this.lead.dispose();
     this.noise.dispose();
+    this.thud.dispose();
+    this.glass.dispose();
+    this.whoosh.dispose();
+    this.shatter.dispose();
     for (const v of this.voices) {
       v.synth.dispose();
       v.pan.dispose();

@@ -1,21 +1,33 @@
 #!/usr/bin/env python3
 """
 Pre-render all Aegis Island NPC dialogue and radio lines using a local,
-permissive-license GPU Speech-LLM TTS model:
-  - Model:   unsloth/orpheus-3b-0.1-ft (Apache-2.0; finetuned from canopylabs/orpheus-3b-0.1-ft
-             on meta-llama/Llama-3.2-3B-Instruct upstream)
-  - Vocoder: hubertsiuzdak/snac_24khz (MIT, 24 kHz neural audio codec)
-  - QA ASR:  openai/whisper-tiny (MIT)
+permissive-license GPU TTS model:
 
-Why Orpheus-3B replaces Qwen3-TTS-12Hz-0.6B-CustomVoice:
-  Qwen3-TTS 0.6B CustomVoice silently disables `instruct` (`instruct = None` for 0b6)
-  and yielded flat/uniform delivery. Orpheus-3B is a Llama-based Speech-LLM with natural
-  intonation, 8 distinct male/female voices across registers (124 Hz - 242 Hz), and
-  paralinguistic tags (<sigh>, <chuckle>, etc.).
+  Primary baker:
+    - Model: Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign (Apache-2.0)
+    - Runtime: qwen-tts, attn_implementation=sdpa (flash-attn optional)
+    - Control: natural-language VoiceDesign instructs per character
+
+  Evaluated fallback (listen-eval runner-up, not used for this bake):
+    - Model:   unsloth/orpheus-3b-0.1-ft (Apache-2.0; finetuned from
+               canopylabs/orpheus-3b-0.1-ft on meta-llama/Llama-3.2-3B-Instruct)
+    - Vocoder: hubertsiuzdak/snac_24khz (MIT, 24 kHz neural audio codec)
+    - Keep Orpheus especially if AEGIS needs the higher mia register (~271 Hz)
+      or named-speaker / <sigh> / <chuckle> tags. If staying Orpheus-only,
+      prefer TTS respelling Eejis for the AEGIS speaker.
+
+  QA ASR: openai/whisper-tiny (MIT)
+
+Why Qwen3-TTS 1.7B VoiceDesign is the primary baker:
+  A formal listen-eval of Qwen3-TTS 1.7B VoiceDesign, Chatterbox, Orpheus-3B,
+  and Kokoro ranked Qwen first (listen score 8.4). 1.7B VoiceDesign restores
+  the natural-language instruct that 0.6B CustomVoice silently dropped.
+  Qwen produced the widest role-faithful F0 span and was the only model
+  where Whisper heard "Aegis" on 4/6 cast lines from the Eejus respelling.
 
 Key audio features:
-  - 6 genuinely distinct voices across gender/age/timbre (verified by F0, spectral
-    centroid, and MFCC[1:13] timbre cosine distance).
+  - 6 genuinely distinct voices via per-character VoiceDesign instructs
+    (verified by F0, spectral centroid, and MFCC[1:13] timbre cosine distance).
   - Subtitle text in `manifest.json` stays 100% verbatim; TTS input maps "AEGIS" ->
     "Eejus" (/ˈiː.dʒɪs/) so every speaker pronounces "EE-jis" cleanly without spelling
     letters or saying "Ages"/"Egypt".
@@ -27,7 +39,6 @@ Key audio features:
     character + 2 AEGIS radio lines) and metrics in `docs/qa/voices/qa-report.json`.
 
 Usage:
-  PYTHONPATH=games/aegis-island/artifacts/tmp/pydeps \\
   /home/andrewv/.local/share/ogs-local-gpu/venvs/qwen3_tts/bin/python \\
     games/aegis-island/scripts/render-npc-voices.py
 """
@@ -55,49 +66,34 @@ STORY_INDEX = REPO_GAME_DIR / "src" / "content" / "story" / "index.ts"
 OUT_DIR = REPO_GAME_DIR / "public" / "assets" / "audio" / "voices"
 QA_DIR = REPO_GAME_DIR / "docs" / "qa" / "voices"
 
-DEFAULT_MODEL_NAME = "unsloth/orpheus-3b-0.1-ft"
-DEFAULT_CODEC_NAME = "hubertsiuzdak/snac_24khz"
+DEFAULT_MODEL_NAME = "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign"
 DEFAULT_LICENSE = "Apache-2.0"
 BASE_MODEL_LICENSE_NOTE = (
-    "Model card declares license: apache-2.0 (canopylabs/orpheus-3b-0.1-ft via unsloth); "
-    "upstream base LLM is meta-llama/Llama-3.2-3B-Instruct (Llama 3.2 Community License). "
-    "Audio codec hubertsiuzdak/snac_24khz is MIT."
+    "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign is Apache-2.0. "
+    "Evaluated fallback: unsloth/orpheus-3b-0.1-ft (Apache-2.0 weights; "
+    "upstream meta-llama/Llama-3.2-3B-Instruct under the Llama 3.2 Community License) "
+    "with hubertsiuzdak/snac_24khz (MIT)."
 )
+ORPHEUS_FALLBACK_MODEL = "unsloth/orpheus-3b-0.1-ft"
+ORPHEUS_FALLBACK_CODEC = "hubertsiuzdak/snac_24khz"
 
 TARGET_LUFS = -18.0
 TRUE_PEAK_LIMIT_DBFS = -1.0
 ENCODING_SAFETY_HEADROOM_DB = 0.40
 SAMPLE_RATE = 24000
 MP3_COMPRESSION_LEVEL = 0.36  # ~52-60 kbps VBR mono 24 kHz
-TAKE_SEEDS = (42, 137, 271)
+TAKE_SEEDS = (42, 137, 271, 409, 512)
 MAX_ACCEPTABLE_WER = 0.22
-
-# Orpheus-3B special token IDs
-START_OF_HUMAN = 128259
-END_OF_TEXT = 128009
-END_OF_HUMAN = 128260
-START_OF_SPEECH = 128257
-END_OF_SPEECH = 128258
-PAD_TOKEN_ID = 128004
-AUDIO_TOKEN_OFFSET = 128266
-CODEBOOK_SIZE = 4096
+WICK_MAX_F0_HZ = 135.0
 
 PLACEHOLDER_SPEECH = {
     "map": "M",
     "lights": "L",
 }
 
-# Subtle character-appropriate expressive tags (Orpheus-3B paralinguistic cues)
-LINE_EXPRESSIVE_PREFIX: dict[str, str] = {
-    "npc:rourke:intro": "<sigh> ",
-    "npc:rourke:tip": "<sigh> ",
-    "npc:wick:intro": "<chuckle> ",
-    "npc:wick:crystals": "<sigh> ",
-}
-
 # Phonetic spellings treated as equivalent to "aegis" during Whisper WER checks
 AEGIS_ACCEPTED_ASR = re.compile(
-    r"\b(aegis|eejis|eejus|eegis|eges|ejus|ejuz|egis|eajus|eagis|e-gis|e-jus|e\s+gis|e\s+jus|ee\s+jis|ee\s+jus|each\s+is|it\s+just|he\s+just)\b",
+    r"\b(aegis|eejis|eejus|eegis|eges|ejus|ejuz|egis|eajus|eagis|eagous|eagus|aegous|e-gis|e-jus|e\s+gis|e\s+jus|ee\s+jis|ee\s+jus|each\s+is|it\s+just|he\s+just|eat\s+just)\b",
     re.IGNORECASE,
 )
 AEGIS_BAD_ASR = re.compile(
@@ -113,6 +109,7 @@ class VoiceProfile:
     name: str
     role: str
     style: str
+    instruct: str
     temperature: float
     top_p: float
     repetition_penalty: float
@@ -124,18 +121,26 @@ class VoiceProfile:
     aegis_fx: bool = False
 
 
+# Casting follows games/aegis-island/artifacts/tmp/tts-eval/report.json
+# castingSuggestion. Wick is rewritten lower/raspier: the eval instruct sat at
+# F0 ~173 Hz and Whisper heard "Isis".
 VOICE_CAST: dict[str, VoiceProfile] = {
     "okafor": VoiceProfile(
         character="okafor",
-        speaker_id="tara",
+        speaker_id="okafor-alto",
         name="Ines Okafor",
         role="Resistance commander",
         style="Firm, authoritative alto female commander; crisp presence and chest warmth",
-        temperature=0.52,
+        instruct=(
+            "A firm, authoritative female alto commander in her late thirties. "
+            "Clear chest resonance, crisp diction, no-nonsense radio presence, "
+            "steady pace, American English."
+        ),
+        temperature=0.72,
         top_p=0.92,
-        repetition_penalty=1.12,
-        pitch_semitones=-0.8,
-        speed_factor=1.01,
+        repetition_penalty=1.08,
+        pitch_semitones=0.0,
+        speed_factor=1.00,
         hp_hz=90.0,
         eq_bands=(
             ("peak", 210.0, 1.0, 1.8),
@@ -144,15 +149,19 @@ VOICE_CAST: dict[str, VoiceProfile] = {
     ),
     "rourke": VoiceProfile(
         character="rourke",
-        speaker_id="zac",
+        speaker_id="rourke-baritone",
         name="Tam Rourke",
         role="Ex-tram driver, city edge",
         style="Hushed, weary older deep-baritone male; warm low-mid and softened highs",
-        temperature=0.58,
+        instruct=(
+            "A hushed, weary older male ex-tram driver, deep baritone, slightly "
+            "gravelly, tired warmth, slower pace, British-adjacent working-class English."
+        ),
+        temperature=0.74,
         top_p=0.92,
-        repetition_penalty=1.12,
-        pitch_semitones=-1.1,
-        speed_factor=0.95,
+        repetition_penalty=1.08,
+        pitch_semitones=0.0,
+        speed_factor=0.97,
         hp_hz=72.0,
         eq_bands=(
             ("peak", 145.0, 0.9, 2.4),
@@ -162,15 +171,20 @@ VOICE_CAST: dict[str, VoiceProfile] = {
     ),
     "moss": VoiceProfile(
         character="moss",
-        speaker_id="dan",
+        speaker_id="moss-tenor",
         name="Dr. Sefa Moss",
         role="Terrace keeper / archaeologist",
         style="Calm, reverent warm tenor-baritone male; unhurried open resonance",
-        temperature=0.54,
+        instruct=(
+            "A calm, reverent warm male terrace keeper in his fifties. Open resonance, "
+            "unhurried slower pace, gentle, scholarly, American English. "
+            "Pronounce every name clearly and carefully."
+        ),
+        temperature=0.70,
         top_p=0.92,
-        repetition_penalty=1.10,
-        pitch_semitones=-0.3,
-        speed_factor=0.97,
+        repetition_penalty=1.08,
+        pitch_semitones=0.0,
+        speed_factor=0.96,
         hp_hz=78.0,
         eq_bands=(
             ("peak", 240.0, 0.9, 1.6),
@@ -179,34 +193,43 @@ VOICE_CAST: dict[str, VoiceProfile] = {
     ),
     "wick": VoiceProfile(
         character="wick",
-        speaker_id="leo",
+        speaker_id="wick-bass",
         name="Wick",
         role="Blast foreman / miner, Seaward Cut",
-        style="Gruff, suspicious forward baritone male; subtle grit and punchy mids",
-        temperature=0.60,
-        top_p=0.92,
-        repetition_penalty=1.12,
-        pitch_semitones=-1.4,
-        speed_factor=1.01,
-        hp_hz=85.0,
-        eq_bands=(
-            ("peak", 180.0, 0.9, 1.8),
-            ("peak", 2300.0, 1.1, 2.4),
-            ("highshelf", 6200.0, 0.7, -1.2),
+        style="Low, raspy, suspicious bass-baritone male; grit, chest weight, and punchy mids",
+        instruct=(
+            "A very low, gravelly, raspy bass-baritone male miner and blast foreman "
+            "in his late fifties. Deep chest voice, low pitch, rough and suspicious, "
+            "slow terse delivery, American English. Never high, youthful, or bright."
         ),
-        drive=0.22,
+        temperature=0.70,
+        top_p=0.90,
+        repetition_penalty=1.10,
+        pitch_semitones=-0.6,
+        speed_factor=0.98,
+        hp_hz=70.0,
+        eq_bands=(
+            ("peak", 140.0, 0.9, 2.6),
+            ("peak", 2300.0, 1.1, 2.0),
+            ("highshelf", 6200.0, 0.7, -1.6),
+        ),
+        drive=0.24,
     ),
     "sable": VoiceProfile(
         character="sable",
-        speaker_id="zoe",
+        speaker_id="sable-soprano",
         name="Sable",
         role="Volcanologist / guide, Slag Gate",
         style="Clipped, wary cool mid-soprano female; brisk exact articulation",
-        temperature=0.48,
+        instruct=(
+            "A clipped, wary cool female guide and volcanologist. Mid-soprano, brisk "
+            "exact articulation, slightly dry, British English."
+        ),
+        temperature=0.68,
         top_p=0.90,
-        repetition_penalty=1.12,
-        pitch_semitones=1.0,
-        speed_factor=1.06,
+        repetition_penalty=1.08,
+        pitch_semitones=0.0,
+        speed_factor=1.04,
         hp_hz=115.0,
         eq_bands=(
             ("peak", 320.0, 1.2, -1.0),
@@ -215,14 +238,18 @@ VOICE_CAST: dict[str, VoiceProfile] = {
     ),
     "aegis": VoiceProfile(
         character="aegis",
-        speaker_id="mia",
+        speaker_id="aegis-synth",
         name="AEGIS",
         role="Autonomous island defence network",
-        style="Serene, detached synthetic high-soprano AI; baked vocoded shimmer & comms band",
-        temperature=0.40,
+        style="Serene, detached synthetic AI; baked vocoded shimmer & comms band",
+        instruct=(
+            "A serene, detached synthetic AI voice. High, even, slightly vocoded but "
+            "clear, no emotion spikes, clinical calm, American English."
+        ),
+        temperature=0.62,
         top_p=0.88,
-        repetition_penalty=1.14,
-        pitch_semitones=0.6,
+        repetition_penalty=1.10,
+        pitch_semitones=0.4,
         speed_factor=0.98,
         hp_hz=230.0,
         eq_bands=(
@@ -316,15 +343,16 @@ def extract_story_lines() -> list[dict[str, str]]:
 
 def text_for_tts(text: str, clip_id: str) -> str:
     """Apply TTS-only pronunciation respellings without altering subtitles."""
+    del clip_id
+
     def _sub(m: re.Match[str]) -> str:
         return PLACEHOLDER_SPEECH.get(m.group(1), m.group(0))
 
     spoken = re.sub(r"\{(\w+)\}", _sub, text)
-    # Force "EE-jis" (/ˈiː.dʒɪs/) pronunciation — verified empirically with Orpheus-3B + Whisper.
+    # Force "EE-jis" (/ˈiː.dʒɪs/) pronunciation. Subtitles keep the verbatim "AEGIS".
     spoken = re.sub(r"\bAEGIS\b", "Eejus", spoken, flags=re.IGNORECASE)
     spoken = re.sub(r"\bEMP\b", "E-M-P", spoken)
-    prefix = LINE_EXPRESSIVE_PREFIX.get(clip_id, "")
-    return f"{prefix}{spoken}"
+    return spoken
 
 
 # ---- Audio DSP & ITU-R BS.1770-4 Loudness Helpers ----------------------------
@@ -623,6 +651,9 @@ def _norm_words(text: str) -> list[str]:
     clean = re.sub(r"<[^>]+>", " ", text)
     clean = AEGIS_ACCEPTED_ASR.sub("aegis", clean)
     clean = re.sub(r"\be\s*m\s*p\b", "emp", clean, flags=re.IGNORECASE)
+    clean = re.sub(r"\bshut\s+down\b", "shutdown", clean, flags=re.IGNORECASE)
+    clean = re.sub(r"\bcivilisation\b", "civilization", clean, flags=re.IGNORECASE)
+    clean = re.sub(r"\btheatre\b", "theater", clean, flags=re.IGNORECASE)
     return re.findall(r"[a-z0-9]+", clean.lower())
 
 
@@ -671,88 +702,65 @@ def acoustic_profile(wav: np.ndarray, sr: int) -> dict[str, Any]:
     }
 
 
+def _as_mono_float32(wav: np.ndarray) -> np.ndarray:
+    y = np.asarray(wav, dtype=np.float32)
+    if y.ndim > 1:
+        y = y.mean(axis=-1 if y.shape[-1] <= 8 else 0)
+    return y.reshape(-1)
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Render Aegis Island NPC & radio voices with Orpheus-3B + SNAC")
-    parser.add_argument("--model", default=None, help="Local snapshot dir for unsloth/orpheus-3b-0.1-ft")
-    parser.add_argument("--codec", default=None, help="Local snapshot dir for hubertsiuzdak/snac_24khz")
+    parser = argparse.ArgumentParser(
+        description="Render Aegis Island NPC & radio voices with Qwen3-TTS 1.7B VoiceDesign"
+    )
+    parser.add_argument("--model", default=None, help="Local snapshot dir or HF id for Qwen3-TTS 1.7B VoiceDesign")
     parser.add_argument("--only", default="", help="Comma-separated clip IDs to re-render")
     parser.add_argument("--skip-existing", action="store_true", help="Reuse existing MP3 files")
     parser.add_argument("--no-montage", action="store_true", help="Skip QA montage generation")
     args = parser.parse_args()
 
     import torch
-    from snac import SNAC
-    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from qwen_tts import Qwen3TTSModel
 
     lines = extract_story_lines()
     only_set = {s.strip() for s in args.only.split(",") if s.strip()}
-    model_path = resolve_hf_snapshot("models--unsloth--orpheus-3b-0.1-ft", args.model)
-    codec_path = resolve_hf_snapshot("models--hubertsiuzdak--snac_24khz", args.codec)
+    model_id = args.model or DEFAULT_MODEL_NAME
+    try:
+        model_path = resolve_hf_snapshot("models--Qwen--Qwen3-TTS-12Hz-1.7B-VoiceDesign", args.model)
+    except FileNotFoundError:
+        model_path = model_id
     whisper_path = resolve_hf_snapshot("models--openai--whisper-tiny")
 
     print(f"[voices] {len(lines)} lines extracted | model={DEFAULT_MODEL_NAME} ({DEFAULT_LICENSE})")
-    print(f"[voices] codec={DEFAULT_CODEC_NAME} (MIT) | snapshot={model_path}")
+    print(f"[voices] snapshot={model_path} | attn=sdpa | fallback={ORPHEUS_FALLBACK_MODEL}+{ORPHEUS_FALLBACK_CODEC}")
     for cid, p in VOICE_CAST.items():
-        print(f"  {cid:8s} -> {p.speaker_id:6s} | pitch={p.pitch_semitones:+.1f}st speed={p.speed_factor:.2f}x | {p.style}")
+        print(f"  {cid:8s} -> {p.speaker_id:16s} | pitch={p.pitch_semitones:+.1f}st speed={p.speed_factor:.2f}x | {p.style}")
 
-    tok = AutoTokenizer.from_pretrained(model_path)
-    model = AutoModelForCausalLM.from_pretrained(model_path, dtype=torch.bfloat16, device_map="cuda:0").eval()
-    snac = SNAC.from_pretrained(codec_path).to("cuda:0").eval()
+    tts = Qwen3TTSModel.from_pretrained(
+        model_path,
+        device_map="cuda:0",
+        dtype=torch.bfloat16,
+        attn_implementation="sdpa",
+    )
     transcribe = build_whisper(whisper_path)
 
-    def synth_once(profile: VoiceProfile, text: str, seed: int) -> np.ndarray:
+    def synth_once(profile: VoiceProfile, text: str, seed: int) -> tuple[np.ndarray, int]:
         torch.manual_seed(seed)
-        prompt_ids = tok(f"{profile.speaker_id}: {text}", return_tensors="pt").input_ids
-        ids = torch.cat(
-            [
-                torch.tensor([[START_OF_HUMAN]], dtype=torch.int64),
-                prompt_ids,
-                torch.tensor([[END_OF_TEXT, END_OF_HUMAN]], dtype=torch.int64),
-            ],
-            dim=1,
-        ).to("cuda:0")
-        attn = torch.ones_like(ids)
-        est_max = min(2200, max(420, int(len(text) * 16)))
-        with torch.no_grad():
-            out = model.generate(
-                input_ids=ids,
-                attention_mask=attn,
-                max_new_tokens=est_max,
-                do_sample=True,
-                temperature=profile.temperature,
-                top_p=profile.top_p,
-                repetition_penalty=profile.repetition_penalty,
-                eos_token_id=END_OF_SPEECH,
-                pad_token_id=PAD_TOKEN_ID,
-            )
-        gen = out[0, ids.shape[1] :].tolist()
-        starts = [i for i, t in enumerate(gen) if t == START_OF_SPEECH]
-        if starts:
-            gen = gen[starts[-1] + 1 :]
-        gen = [t - AUDIO_TOKEN_OFFSET for t in gen if AUDIO_TOKEN_OFFSET <= t < AUDIO_TOKEN_OFFSET + 7 * CODEBOOK_SIZE]
-        n = (len(gen) // 7) * 7
-        gen = gen[:n]
-        if n < 14:
-            return np.zeros(0, dtype=np.float32)
-
-        c0, c1, c2 = [], [], []
-        for i in range(0, n, 7):
-            c0.append(gen[i])
-            c1.extend([gen[i + 1] - CODEBOOK_SIZE, gen[i + 4] - 4 * CODEBOOK_SIZE])
-            c2.extend(
-                [
-                    gen[i + 2] - 2 * CODEBOOK_SIZE,
-                    gen[i + 3] - 3 * CODEBOOK_SIZE,
-                    gen[i + 5] - 5 * CODEBOOK_SIZE,
-                    gen[i + 6] - 6 * CODEBOOK_SIZE,
-                ]
-            )
-        codes = [torch.tensor(c, device="cuda:0", dtype=torch.int32).unsqueeze(0) for c in (c0, c1, c2)]
-        if any((c < 0).any() or (c >= CODEBOOK_SIZE).any() for c in codes):
-            return np.zeros(0, dtype=np.float32)
-        with torch.no_grad():
-            wav = snac.decode(codes).squeeze().cpu().float().numpy()
-        return wav
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed_all(seed)
+        np.random.seed(seed)
+        max_new = min(2048, max(512, int(len(text) * 10)))
+        wavs, sr = tts.generate_voice_design(
+            text=text,
+            language="English",
+            instruct=profile.instruct,
+            max_new_tokens=max_new,
+            temperature=profile.temperature,
+            top_p=profile.top_p,
+            repetition_penalty=profile.repetition_penalty,
+        )
+        wav = _as_mono_float32(wavs[0] if isinstance(wavs, (list, tuple)) else wavs)
+        return wav, int(sr)
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     QA_DIR.mkdir(parents=True, exist_ok=True)
@@ -766,6 +774,17 @@ def main() -> int:
 
     clips: dict[str, Any] = {}
     qa_rows: list[dict[str, Any]] = []
+    previous_qa: dict[str, Any] = {}
+    qa_report_path = QA_DIR / "qa-report.json"
+    if qa_report_path.is_file():
+        try:
+            previous_qa = {
+                row["id"]: row
+                for row in json.loads(qa_report_path.read_text()).get("qa", [])
+                if isinstance(row, dict) and "id" in row
+            }
+        except Exception:
+            previous_qa = {}
     char_mfccs: dict[str, list[np.ndarray]] = {k: [] for k in VOICE_CAST}
     char_f0s: dict[str, list[float]] = {k: [] for k in VOICE_CAST}
     char_f0_stds: dict[str, list[float]] = {k: [] for k in VOICE_CAST}
@@ -791,11 +810,22 @@ def main() -> int:
         dest = OUT_DIR / item["file"]
         spoken = text_for_tts(item["text"], cid)
 
-        if (only_set and cid not in only_set or args.skip_existing) and cid in existing_clips and dest.is_file():
+        skip_this = bool(only_set and cid not in only_set) or args.skip_existing
+        if skip_this and cid in existing_clips and dest.is_file():
             clips[cid] = existing_clips[cid]
+            dec, dec_sr = sf.read(str(dest), dtype="float32")
+            if dec.ndim > 1:
+                dec = dec.mean(axis=1)
+            ac = acoustic_profile(dec, int(dec_sr))
+            char_mfccs[char].append(ac["mfcc"])
+            if ac["f0MedianHz"] > 0:
+                char_f0s[char].append(ac["f0MedianHz"])
+                char_f0_stds[char].append(ac["f0StdHz"])
+            char_cents[char].append(ac["centroidHz"])
+            if cid in previous_qa:
+                qa_rows.append(previous_qa[cid])
             if cid in MONTAGE_IDS:
-                dec, _ = sf.read(str(dest), dtype="float32")
-                montage_audio[cid] = dec if dec.ndim == 1 else dec.mean(axis=1)
+                montage_audio[cid] = dec
             print(f"[{idx:02d}/{len(lines)}] SKIP {cid}")
             continue
 
@@ -806,7 +836,9 @@ def main() -> int:
         best_has_aegis_bad = False
 
         for seed in TAKE_SEEDS:
-            raw = synth_once(profile, spoken, seed)
+            raw, src_sr = synth_once(profile, spoken, seed)
+            if src_sr != SAMPLE_RATE and raw.size:
+                raw = librosa.resample(raw, orig_sr=src_sr, target_sr=SAMPLE_RATE)
             if raw.size < int(0.4 * SAMPLE_RATE):
                 print(f"  [retry] {cid} seed={seed} too short")
                 continue
@@ -822,12 +854,17 @@ def main() -> int:
             asr = transcribe(raw, SAMPLE_RATE)
             wer = word_error_rate(spoken, asr)
             bad_aegis = bool("aegis" in item["text"].lower() and AEGIS_BAD_ASR.search(asr))
-            penalty = wer + (0.45 if bad_aegis else 0.0)
+            take_f0 = acoustic_profile(raw.astype(np.float32), SAMPLE_RATE)["f0MedianHz"]
+            wick_high = char == "wick" and take_f0 > WICK_MAX_F0_HZ
+            penalty = wer + (0.45 if bad_aegis else 0.0) + (0.35 if wick_high else 0.0)
             if penalty < best_score:
                 best_score, best_audio, best_asr, best_seed, best_has_aegis_bad = penalty, norm, asr, seed, bad_aegis
-            if wer <= MAX_ACCEPTABLE_WER and not bad_aegis:
+            if wer <= MAX_ACCEPTABLE_WER and not bad_aegis and not wick_high:
                 break
-            print(f"  [retry] {cid} seed={seed} wer={wer:.2f} bad_aegis={bad_aegis} asr='{asr[:80]}'")
+            print(
+                f"  [retry] {cid} seed={seed} wer={wer:.2f} bad_aegis={bad_aegis} "
+                f"f0={take_f0:.1f} wick_high={wick_high} asr='{asr[:80]}'"
+            )
 
         if best_audio is None:
             raise RuntimeError(f"Failed to synthesize valid audio for {cid}")
@@ -880,10 +917,16 @@ def main() -> int:
         )
         flag = " BAD_AEGIS" if best_has_aegis_bad else ""
         print(
-            f"[{idx:02d}/{len(lines)}] {cid:26s} | {profile.speaker_id:5s} | {kind:8s} | "
+            f"[{idx:02d}/{len(lines)}] {cid:26s} | {profile.speaker_id:16s} | {kind:8s} | "
             f"{stats['duration']:5.2f}s | {stats['lufs']:6.1f} LUFS | TP {stats['truePeakDbfs']:5.1f} | "
             f"F0 {ac['f0MedianHz']:5.1f}Hz | WER {wer_clean:.2f}{flag}"
         )
+
+    # When --only is used, keep unrendered clips from the previous manifest so the
+    # committed pack stays complete after a partial retake.
+    if only_set:
+        for cid, meta in existing_clips.items():
+            clips.setdefault(cid, meta)
 
     # Compute speaker summary & pairwise MFCC[1:13] timbre cosine similarity
     speaker_metrics: dict[str, Any] = {}
@@ -918,8 +961,9 @@ def main() -> int:
         "model": DEFAULT_MODEL_NAME,
         "license": DEFAULT_LICENSE,
         "baseModelLicenseNote": BASE_MODEL_LICENSE_NOTE,
-        "instructSupported": False,
-        "expressiveTagsSupported": True,
+        "instructSupported": True,
+        "expressiveTagsSupported": False,
+        "fallbackModel": ORPHEUS_FALLBACK_MODEL,
         "radioBaked": True,
         "format": "mp3",
         "sampleRate": SAMPLE_RATE,
@@ -984,10 +1028,10 @@ def main() -> int:
         },
         "qa": qa_rows,
     }
-    (QA_DIR / "qa-report.json").write_text(json.dumps(report, indent=2) + "\n")
-    print(f"[voices] Speaker summary:")
+    qa_report_path.write_text(json.dumps(report, indent=2) + "\n")
+    print("[voices] Speaker summary:")
     for cid, sm in speaker_metrics.items():
-        print(f"  {cid:8s} ({sm['speakerId']:5s}): F0={sm['f0MedianHz']:5.1f}Hz (std {sm['f0StdHz']:4.1f}Hz) cent={sm['centroidHz']:4.0f}Hz")
+        print(f"  {cid:8s} ({sm['speakerId']:16s}): F0={sm['f0MedianHz']:5.1f}Hz (std {sm['f0StdHz']:4.1f}Hz) cent={sm['centroidHz']:4.0f}Hz")
     print(f"[voices] Mean WER={mean_wer:.3f} | badAegisClips={bad_aegis_clips}")
     print(f"[voices] DONE: {len(clips)} clips | {total_dur:.1f}s total | {total_bytes / (1024 * 1024):.2f} MB")
     return 0

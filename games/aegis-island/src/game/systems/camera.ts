@@ -68,8 +68,9 @@ export class Camera extends System {
     const s = this.trauma * this.trauma * settings.cameraShake;
     const n = (k: number) => Math.sin(time * 31 * k) * 0.6 + Math.sin(time * 31 * k * 2.3 + 1) * 0.4;
     const pitch = v && !cockpit ? clamp(pAngles.pitch, PITCH_DOWN, PITCH_UP) : pAngles.pitch;
-    const gaitPitch = !v ? this.bobPitch : 0;
-    cam.rotation.set(pitch + gaitPitch + s * 0.035 * n(1.1) + (v && cockpit ? vAngles!.pitch * 0.55 : 0), pAngles.yaw + s * 0.03 * n(0.9), roll + s * 0.05 * n(1.4), "YXZ");
+    const gaitPitch = !v ? clamp(this.bobPitch, -CAMERA_BOB_PITCH_MAX, CAMERA_BOB_PITCH_MAX) : 0;
+    const gaitRoll = !v ? clamp(roll, -CAMERA_BOB_ROLL_MAX, CAMERA_BOB_ROLL_MAX) : roll;
+    cam.rotation.set(pitch + gaitPitch + s * 0.035 * n(1.1) + (v && cockpit ? vAngles!.pitch * 0.55 : 0), pAngles.yaw + s * 0.03 * n(0.9), gaitRoll + s * 0.05 * n(1.4), "YXZ");
     cam.position.y += s * 0.05 * n(1.7);
     const next = damp(cam.fov, clamp(fov, 12, 128), 14, dt || 1);
     if (Math.abs(next - cam.fov) > 0.01) {

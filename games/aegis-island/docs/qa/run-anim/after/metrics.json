@@ -10,10 +10,10 @@
     "fpSprint": {
       "screen": null,
       "seed": 1977,
-      "geometries": 648,
-      "textures": 309,
-      "calls": 2308,
-      "triangles": 17681785,
+      "geometries": 652,
+      "textures": 308,
+      "calls": 2290,
+      "triangles": 17560049,
       "objects": {
         "placed": 25549,
         "withGroundCover": 25549,
@@ -145,10 +145,10 @@
     "mobile": {
       "screen": null,
       "seed": 1977,
-      "geometries": 435,
-      "textures": 256,
-      "calls": 386,
-      "triangles": 2606294,
+      "geometries": 438,
+      "textures": 241,
+      "calls": 383,
+      "triangles": 2623478,
       "objects": {
         "placed": 22828,
         "withGroundCover": 22828,
@@ -261,13 +261,297 @@
         "relays": [],
         "prompt": null,
         "objective": "Live skirmish",
-        "creatures": 22,
+        "creatures": 24,
         "watching": null,
         "guide": [],
         "carry": 1,
         "sight": 1,
         "grip": 1,
         "net": null
+      }
+    },
+    "gait": {
+      "fp-walk": {
+        "frames": 192,
+        "camYCm": {
+          "min": -1.68,
+          "max": -0.183,
+          "peakToPeak": 1.497
+        },
+        "camPitchDeg": {
+          "min": 0.118,
+          "max": 0.298,
+          "peakToPeak": 0.18
+        },
+        "camRollDeg": {
+          "min": -0.097,
+          "max": 0.146,
+          "peakToPeak": 0.243
+        },
+        "weaponYCm": {
+          "min": -18.071,
+          "max": -13.033,
+          "peakToPeak": 5.038
+        },
+        "spineVsPelvisDeg": null,
+        "chestProcDeg": null,
+        "clavProcDeg": null,
+        "chestVsPelvisDeg": null,
+        "elbowLDeg": null,
+        "elbowRDeg": null,
+        "rifleLagCm": null,
+        "rifleRollDeg": null
+      },
+      "fp-sprint": {
+        "frames": 192,
+        "camYCm": {
+          "min": -3.295,
+          "max": -0.637,
+          "peakToPeak": 2.658
+        },
+        "camPitchDeg": {
+          "min": 0.122,
+          "max": 0.195,
+          "peakToPeak": 0.073
+        },
+        "camRollDeg": {
+          "min": -0.146,
+          "max": 0.077,
+          "peakToPeak": 0.223
+        },
+        "weaponYCm": {
+          "min": -28.788,
+          "max": -14.579,
+          "peakToPeak": 14.209
+        },
+        "spineVsPelvisDeg": null,
+        "chestProcDeg": null,
+        "clavProcDeg": null,
+        "chestVsPelvisDeg": null,
+        "elbowLDeg": null,
+        "elbowRDeg": null,
+        "rifleLagCm": null,
+        "rifleRollDeg": null
+      },
+      "tp-side-run": {
+        "frames": 192,
+        "camYCm": {
+          "min": -173.824,
+          "max": -155.58,
+          "peakToPeak": 18.244
+        },
+        "camPitchDeg": {
+          "min": -5.111,
+          "max": -5.111,
+          "peakToPeak": 0
+        },
+        "camRollDeg": {
+          "min": 0,
+          "max": 0,
+          "peakToPeak": 0
+        },
+        "weaponYCm": {
+          "min": -14.95,
+          "max": -12.831,
+          "peakToPeak": 2.119
+        },
+        "spineVsPelvisDeg": {
+          "min": -9.07,
+          "max": 9.02,
+          "peakToPeak": 18.09
+        },
+        "chestProcDeg": {
+          "min": -2.48,
+          "max": 2.47,
+          "peakToPeak": 4.95
+        },
+        "clavProcDeg": {
+          "min": -9.56,
+          "max": 9.6,
+          "peakToPeak": 19.16
+        },
+        "chestVsPelvisDeg": {
+          "min": -20.14,
+          "max": 20.73,
+          "peakToPeak": 40.87
+        },
+        "elbowLDeg": {
+          "min": 88.06,
+          "max": 133.8,
+          "peakToPeak": 45.74
+        },
+        "elbowRDeg": {
+          "min": 90.52,
+          "max": 133.77,
+          "peakToPeak": 43.25
+        },
+        "rifleLagCm": {
+          "min": -2.82,
+          "max": 0,
+          "peakToPeak": 2.82
+        },
+        "rifleRollDeg": {
+          "min": -4.21,
+          "max": 4.22,
+          "peakToPeak": 8.43
+        }
+      },
+      "tp-quarter-run": {
+        "frames": 192,
+        "camYCm": {
+          "min": -173.824,
+          "max": -154.097,
+          "peakToPeak": 19.727
+        },
+        "camPitchDeg": {
+          "min": -5.246,
+          "max": -5.246,
+          "peakToPeak": 0
+        },
+        "camRollDeg": {
+          "min": 0,
+          "max": 0,
+          "peakToPeak": 0
+        },
+        "weaponYCm": {
+          "min": -14.199,
+          "max": -12.823,
+          "peakToPeak": 1.376
+        },
+        "spineVsPelvisDeg": {
+          "min": -9.28,
+          "max": 9.23,
+          "peakToPeak": 18.51
+        },
+        "chestProcDeg": {
+          "min": -2.54,
+          "max": 2.53,
+          "peakToPeak": 5.07
+        },
+        "clavProcDeg": {
+          "min": -9.78,
+          "max": 9.81,
+          "peakToPeak": 19.59
+        },
+        "chestVsPelvisDeg": {
+          "min": -20.4,
+          "max": 21.02,
+          "peakToPeak": 41.42
+        },
+        "elbowLDeg": {
+          "min": 90.99,
+          "max": 133.79,
+          "peakToPeak": 42.8
+        },
+        "elbowRDeg": {
+          "min": 92.22,
+          "max": 132.79,
+          "peakToPeak": 40.57
+        },
+        "rifleLagCm": {
+          "min": -3.16,
+          "max": 0,
+          "peakToPeak": 3.16
+        },
+        "rifleRollDeg": {
+          "min": -4.57,
+          "max": 4.71,
+          "peakToPeak": 9.28
+        }
+      },
+      "tp-side-sprint": {
+        "frames": 192,
+        "camYCm": {
+          "min": -173.824,
+          "max": -136.577,
+          "peakToPeak": 37.247
+        },
+        "camPitchDeg": {
+          "min": -5.111,
+          "max": -5.111,
+          "peakToPeak": 0
+        },
+        "camRollDeg": {
+          "min": 0,
+          "max": 0,
+          "peakToPeak": 0
+        },
+        "weaponYCm": {
+          "min": -14.19,
+          "max": -12.844,
+          "peakToPeak": 1.346
+        },
+        "spineVsPelvisDeg": {
+          "min": -10.97,
+          "max": 10.42,
+          "peakToPeak": 21.39
+        },
+        "chestProcDeg": {
+          "min": -2.84,
+          "max": 2.73,
+          "peakToPeak": 5.57
+        },
+        "clavProcDeg": {
+          "min": -10.56,
+          "max": 10.96,
+          "peakToPeak": 21.52
+        },
+        "chestVsPelvisDeg": {
+          "min": -19.75,
+          "max": 19.03,
+          "peakToPeak": 38.78
+        },
+        "elbowLDeg": {
+          "min": 99.93,
+          "max": 133.12,
+          "peakToPeak": 33.19
+        },
+        "elbowRDeg": {
+          "min": 108.02,
+          "max": 131.72,
+          "peakToPeak": 23.7
+        },
+        "rifleLagCm": {
+          "min": -4.6,
+          "max": 0,
+          "peakToPeak": 4.6
+        },
+        "rifleRollDeg": {
+          "min": -6.88,
+          "max": 6.88,
+          "peakToPeak": 13.76
+        }
+      },
+      "mobile-fp-sprint": {
+        "frames": 168,
+        "camYCm": {
+          "min": -3.112,
+          "max": -0.613,
+          "peakToPeak": 2.499
+        },
+        "camPitchDeg": {
+          "min": 0.127,
+          "max": 0.274,
+          "peakToPeak": 0.147
+        },
+        "camRollDeg": {
+          "min": -0.077,
+          "max": 0.128,
+          "peakToPeak": 0.205
+        },
+        "weaponYCm": {
+          "min": -27.476,
+          "max": -11.765,
+          "peakToPeak": 15.711
+        },
+        "spineVsPelvisDeg": null,
+        "chestProcDeg": null,
+        "clavProcDeg": null,
+        "chestVsPelvisDeg": null,
+        "elbowLDeg": null,
+        "elbowRDeg": null,
+        "rifleLagCm": null,
+        "rifleRollDeg": null
       }
     }
   },

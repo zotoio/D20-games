@@ -311,46 +311,62 @@ export class HumanView {
     const hips = active.bones.get("Hips");
     const spine = active.bones.get("Spine");
     const chest = active.bones.get("Chest");
+    // The retargeted hips barely yaw, so the stride itself is the pelvis beat.
+    // Spine carries about 8° at a run, opposite that beat. The chest adds a
+    // little more, and the clavicles twist the other way so the shoulders
+    // do not ride the torso as one block.
     const pelvisYaw = hips ? yawOf(hips.quaternion) : 0;
-    // 6–10° at a run, more in a sprint, opposite the pelvis.
-    const counter = clamp(-pelvisYaw * 0.35 - swing * lerp(0.11, 0.15, pace), -0.14 - sprint * 0.04, 0.14 + sprint * 0.04);
+    const counter = clamp(-pelvisYaw * 0.5 - swing * lerp(0.16, 0.22, Math.max(pace, sprint)), -0.24, 0.24);
     if (spine) {
       // Walk and sprint hold the spine rotation still. Three.js then skips the
       // mixer write, so a multiply would stack every frame and fold the torso.
       holdClipPose(spine);
-      _headLookEuler.set(plant * 0.035 * pace, counter * 0.45, swing * 0.03 * pace, "YXZ");
+      _headLookEuler.set(plant * 0.06 * pace, counter * 0.8, swing * 0.04 * pace, "YXZ");
       _headLookQuat.setFromEuler(_headLookEuler);
       spine.quaternion.multiply(_headLookQuat);
       rememberProceduralPose(spine);
+      spine.userData.gaitYaw = counter * 0.8;
       // The run clips leave spine translation alone, so the plant dip has to be absolute.
       const baseY = (spine.userData.gaitBaseY ??= spine.position.y) as number;
-      spine.position.y = baseY - plant * 0.012 * pace;
+      spine.position.y = baseY - plant * 0.022 * pace;
     }
     if (chest) {
-      _headLookEuler.set(plant * 0.04 * pace, counter * 0.55, -swing * 0.025 * pace, "YXZ");
+      holdClipPose(chest);
+      _headLookEuler.set(plant * 0.07 * pace, counter * 0.22, -swing * 0.035 * pace, "YXZ");
       _headLookQuat.setFromEuler(_headLookEuler);
       chest.quaternion.multiply(_headLookQuat);
+      rememberProceduralPose(chest);
+      chest.userData.gaitYaw = counter * 0.22;
     }
 
     for (const [name, side] of [["Shoulder.L", 1], ["Shoulder.R", -1]] as const) {
       const shoulder = active.bones.get(name);
       if (!shoulder) continue;
-      _headLookEuler.set(plant * 0.02 * pace, -counter * 0.35, side * plant * 0.03 * pace, "YXZ");
+      holdClipPose(shoulder);
+      // Clavicles twist against the chest so the shoulders do not ride it as one block.
+      _headLookEuler.set(plant * 0.03 * pace, -counter * 0.85, side * (0.04 + plant * 0.05) * pace, "YXZ");
       _headLookQuat.setFromEuler(_headLookEuler);
       shoulder.quaternion.multiply(_headLookQuat);
+      rememberProceduralPose(shoulder);
+      shoulder.userData.gaitYaw = -counter * 0.85;
     }
   }
 
   private restoreSpine(active: SkinnedInstance): void {
     const spine = active.bones.get("Spine");
-    if (!spine) return;
-    const baseY = spine.userData.gaitBaseY;
-    if (typeof baseY === "number") spine.position.y = baseY;
-    const clip = spine.userData.gaitClipQ as THREE.Quaternion | undefined;
-    const out = spine.userData.gaitOutQ as THREE.Quaternion | undefined;
-    // Idle usually rewrites the spine. If that track is still, put the clip pose back.
-    if (clip && out && spine.quaternion.angleTo(out) < 1e-4) spine.quaternion.copy(clip);
-    spine.userData.gaitOutQ = undefined;
+    if (spine) {
+      const baseY = spine.userData.gaitBaseY;
+      if (typeof baseY === "number") spine.position.y = baseY;
+    }
+    for (const name of ["Spine", "Chest", "Shoulder.L", "Shoulder.R"]) {
+      const bone = active.bones.get(name);
+      if (!bone) continue;
+      const clip = bone.userData.gaitClipQ as THREE.Quaternion | undefined;
+      const out = bone.userData.gaitOutQ as THREE.Quaternion | undefined;
+      // Idle usually rewrites these bones. If a track is still, put the clip pose back.
+      if (clip && out && bone.quaternion.angleTo(out) < 1e-4) bone.quaternion.copy(clip);
+      bone.userData.gaitOutQ = undefined;
+    }
   }
 
   /** Rifle lags the torso. Both skeletons then IK their hands onto the same grips. */
@@ -358,16 +374,19 @@ export class HumanView {
     const gun = this.rig.joints.gun;
     if (!gun) return;
     const pace = clamp01((speed - 1.2) / 6.2);
-    const lagPhase = (this.gaitPhase - 0.08 + 1) % 1;
+    const lagPhase = (this.gaitPhase - 0.18 + 1) % 1;
     const lag = lagPhase * Math.PI * 2;
     const lagPlant = 0.5 + 0.5 * Math.cos(lag * 2);
     const plant = 0.5 + 0.5 * Math.cos(this.gaitPhase * Math.PI * 4);
     const base = (gun.userData.carry ??= gun.position.clone()) as THREE.Vector3;
-    gun.position.set(base.x, base.y - lagPlant * 0.018 * pace, base.z + Math.sin(lag) * 0.006 * pace);
+    gun.position.set(base.x, base.y - lagPlant * 0.046 * pace, base.z + Math.sin(lag) * 0.02 * pace);
     const roll = (gun.userData.carryRoll ??= gun.rotation.z) as number;
-    gun.rotation.z = roll + Math.sin(lag) * 0.05 * pace;
+    gun.rotation.z = roll + Math.sin(lag) * 0.12 * pace;
+    gun.userData.lagY = gun.position.y - base.y;
+    gun.userData.lagRoll = gun.rotation.z - roll;
     if (!this.gripsReady) return;
     for (let i = 0; i < 3; i++) this.pullRifleIntoReach(shown, gun);
+    this.keepElbowsBent(shown, gun);
     gun.updateWorldMatrix(true, false);
     this.lockHand(shown, "L", gun, this.gripLocalL, this.handRelL, plant, pace);
     this.lockHand(shown, "R", gun, this.gripLocalR, this.handRelR, plant, pace);
@@ -375,6 +394,41 @@ export class HumanView {
     if (other) {
       this.lockHand(other, "L", gun, this.gripLocalL, this.handRelL, plant, pace);
       this.lockHand(other, "R", gun, this.gripLocalR, this.handRelR, plant, pace);
+    }
+  }
+
+  /** Keep a bend in each elbow so the plant can flex the arm instead of locking it straight. */
+  private keepElbowsBent(active: SkinnedInstance, gun: THREE.Object3D): void {
+    const chest = active.bones.get("Chest");
+    if (!chest) return;
+    chest.updateWorldMatrix(true, false);
+    chest.getWorldPosition(_ikOrigin);
+    for (let i = 0; i < 4; i++) {
+      let pulled = false;
+      for (const side of ["R", "L"] as const) {
+        const shoulder = active.bones.get(`UpperArm.${side}`);
+        const fore = active.bones.get(`ForeArm.${side}`);
+        const hand = active.bones.get(`Hand.${side}`);
+        if (!shoulder || !fore || !hand) continue;
+        gun.updateWorldMatrix(true, false);
+        shoulder.getWorldPosition(_ikA);
+        fore.getWorldPosition(_ikC);
+        hand.getWorldPosition(_ikTarget);
+        const reach = _ikA.distanceTo(_ikC) + _ikC.distanceTo(_ikTarget);
+        _ikTarget.copy(side === "R" ? this.gripLocalR : this.gripLocalL);
+        gun.localToWorld(_ikTarget);
+        const need = _ikA.distanceTo(_ikTarget);
+        if (need < reach * 0.92) continue;
+        gun.getWorldPosition(_ikB);
+        _ikDir.copy(_ikOrigin).sub(_ikB);
+        if (_ikDir.lengthSq() < 1e-8) continue;
+        _ikDir.normalize();
+        _ikB.addScaledVector(_ikDir, Math.min(0.03, need - reach * 0.9));
+        gun.parent?.worldToLocal(_ikB);
+        gun.position.copy(_ikB);
+        pulled = true;
+      }
+      if (!pulled) break;
     }
   }
 
@@ -420,7 +474,7 @@ export class HumanView {
     gun.localToWorld(_ikTarget);
     fore.getWorldPosition(_ikPole);
     // Elbow give: the pole drops a little at plant so the arm absorbs the stride.
-    _ikPole.y -= 0.04 + plant * 0.05 * pace;
+    _ikPole.y -= 0.08 + plant * 0.11 * pace;
     solveTwoBone(upper, fore, hand, _ikTarget, _ikPole);
     gun.getWorldQuaternion(_gunWorldQ);
     _handWorldQ.copy(_gunWorldQ).multiply(handRel);

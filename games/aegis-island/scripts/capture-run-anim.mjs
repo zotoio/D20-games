@@ -90,6 +90,7 @@ async function boot(width, height, mobile = false) {
       bloom: 0,
       showClock: false,
       headBob: 0.6,
+      cameraShake: 0,
     });
     h.setSeed(1977, "skirmish", true);
   }, mobile);
@@ -118,16 +119,86 @@ async function encode(frameDir, mp4, fps = 60) {
   if (r.status !== 0) throw new Error(`ffmpeg failed for ${mp4}: ${r.stderr}`);
 }
 
+const gaitLog = {};
+
+function sampleGait(h, name) {
+  const g = h.app.game;
+  const cam = g.stage.camera;
+  const p = g.player;
+  const deg = (r) => (r * 180) / Math.PI;
+  const holder = g.stage.viewCamera.children[0];
+  const row = {
+    name,
+    speed: +(p.speed ?? 0).toFixed(3),
+    camYCm: +((cam.position.y - (p.y + p.eye + p.stepOffset)) * 100).toFixed(3),
+    camPitchDeg: +(deg(cam.rotation.x - p.pitch)).toFixed(3),
+    camRollDeg: +(deg(cam.rotation.z)).toFixed(3),
+    weaponYCm: holder ? +(holder.position.y * 100).toFixed(3) : null,
+    weaponRollDeg: holder ? +(deg(holder.rotation.z)).toFixed(3) : null,
+  };
+  if (!name.startsWith("tp-")) return row;
+  const bot = g.sys.skirmish.bots.find((b) => b.alive && b.view?.rig?.root?.visible);
+  if (!bot) return row;
+  const bones = bot.view.rig.skinned.bones;
+  const yaw = (bone) => {
+    bone.updateWorldMatrix(true, false);
+    const e = bone.matrixWorld.elements;
+    return Math.atan2(e[8], e[10]);
+  };
+  const wrap = (d) => {
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    return deg(d);
+  };
+  const elbow = (side) => {
+    const u = bones.get(`UpperArm.${side}`);
+    const f = bones.get(`ForeArm.${side}`);
+    const hand = bones.get(`Hand.${side}`);
+    const a = u.getWorldPosition(u.position.clone());
+    const m = f.getWorldPosition(f.position.clone());
+    const c = hand.getWorldPosition(hand.position.clone());
+    return deg(Math.acos(Math.min(1, Math.max(-1, a.sub(m).normalize().dot(c.sub(m).normalize())))));
+  };
+  const hips = bones.get("Hips");
+  const chest = bones.get("Chest");
+  const spine = bones.get("Spine");
+  const clav = bones.get("Shoulder.L");
+  const gun = bot.view.rig.joints.gun;
+  row.botSpeed = +Math.hypot(bot.vx, bot.vz).toFixed(3);
+  row.chestVsPelvisDeg = +wrap(yaw(chest) - yaw(hips)).toFixed(2);
+  row.spineVsPelvisDeg = +wrap(yaw(spine) - yaw(hips)).toFixed(2);
+  row.chestProcDeg = +(deg(chest.userData.gaitYaw ?? 0)).toFixed(2);
+  row.clavProcDeg = +(deg(clav.userData.gaitYaw ?? 0)).toFixed(2);
+  row.elbowLDeg = +elbow("L").toFixed(2);
+  row.elbowRDeg = +elbow("R").toFixed(2);
+  row.rifleLagCm = +(((gun.userData.lagY ?? 0) * 100)).toFixed(2);
+  row.rifleRollDeg = +(deg(gun.userData.lagRoll ?? 0)).toFixed(2);
+  return row;
+}
+
+function summarize(rows, key) {
+  const vals = rows.map((r) => r[key]).filter((v) => typeof v === "number");
+  if (!vals.length) return null;
+  return {
+    min: +Math.min(...vals).toFixed(3),
+    max: +Math.max(...vals).toFixed(3),
+    peakToPeak: +(Math.max(...vals) - Math.min(...vals)).toFixed(3),
+  };
+}
+
 async function record(page, cdp, name, seconds, setup, tick, arg) {
   const dir = path.join(framesRoot, name);
   await mkdir(dir, { recursive: true });
   if (setup) await hooks(page, setup, arg);
   const n = Math.round(seconds * 60);
+  const frames = [];
   for (let i = 0; i < n; i++) {
     if (tick) await hooks(page, tick, arg ?? null);
     else await hooks(page, (h) => h.step(1 / 60, true));
+    frames.push(await hooks(page, sampleGait, name));
     await grab(cdp, path.join(dir, `f${String(i).padStart(4, "0")}.jpg`));
   }
+  gaitLog[name] = frames;
   const mp4 = path.join(outDir, `${name}.mp4`);
   await encode(dir, mp4, 60);
   console.log(`[${stage}] ${name}.mp4 (${n} frames)`);
@@ -364,6 +435,26 @@ try {
   notes.errors = [...desk.errors, ...phone.errors];
   await phone.ctx.close();
 
+  const summary = {};
+  for (const [name, rows] of Object.entries(gaitLog)) {
+    summary[name] = {
+      frames: rows.length,
+      camYCm: summarize(rows, "camYCm"),
+      camPitchDeg: summarize(rows, "camPitchDeg"),
+      camRollDeg: summarize(rows, "camRollDeg"),
+      weaponYCm: summarize(rows, "weaponYCm"),
+      spineVsPelvisDeg: summarize(rows, "spineVsPelvisDeg"),
+      chestProcDeg: summarize(rows, "chestProcDeg"),
+      clavProcDeg: summarize(rows, "clavProcDeg"),
+      chestVsPelvisDeg: summarize(rows, "chestVsPelvisDeg"),
+      elbowLDeg: summarize(rows, "elbowLDeg"),
+      elbowRDeg: summarize(rows, "elbowRDeg"),
+      rifleLagCm: summarize(rows, "rifleLagCm"),
+      rifleRollDeg: summarize(rows, "rifleRollDeg"),
+    };
+  }
+  notes.diagnostics.gait = summary;
+  await writeFile(path.join(outDir, "gait-log.json"), JSON.stringify({ summary, frames: gaitLog }, null, 2));
   await writeFile(path.join(outDir, "metrics.json"), JSON.stringify(notes, null, 2));
 } finally {
   await browser.close();

@@ -55,7 +55,7 @@ pnpm --filter facetfall test    # unit tests plus iPhone/Pixel touch suite
 pnpm --filter facetfall qa
 ```
 
-Adaptive quality uses `@demos/quality` (capability tiers, governor, manual override). Ultra targets 60 fps on capable GPUs; Auto drops resolution and effects on phones and iGPU laptops.
+Adaptive quality uses `@demos/quality` (capability tiers, governor, manual override). Ultra targets 60 fps on capable GPUs. Phones keep the starting glass tier and lock a steady 40 or 30 fps before any quality drop. Auto still drops resolution and effects on iGPU laptops when the frame budget slips.
 
 ## QA matrix
 
@@ -63,7 +63,7 @@ Adaptive quality uses `@demos/quality` (capability tiers, governor, manual overr
 | --- | --- | --- | --- |
 | Desktop Ultra | 1280×720 | Ultra (`gpu-ultra`, RTX 4090) | 60 fps, p90 16.7 ms |
 | iGPU laptop | 1920×1080 and 3840×2160 | Low (`qaGpu=Intel UHD Graphics 630`) | 60 fps, p90 16.7 ms |
-| Phone portrait | 390×844 | Mobile | 60 fps, pixelRatio 1.5 |
-| Phone landscape | 844×390 | Mobile | 60 fps, cube-forward layout |
+| Phone portrait | 390×844 | Mobile | locked 30 or 40 fps, starting tier held |
+| Phone landscape | 844×390 | Mobile | locked 30 or 40 fps, cube-forward layout |
 
 Evidence: `docs/qa/`, `docs/qa/facetfall-play.mp4`, and `artifacts/qa/matrix/`.

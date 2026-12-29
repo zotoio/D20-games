@@ -6,6 +6,7 @@ export {
   type AdaptiveGovernorOptions,
   type AdaptiveStepId,
   type AdaptiveView,
+  type FpsPolicy,
 } from "./adaptive.ts";
 export {
   collectCapabilitySignals,

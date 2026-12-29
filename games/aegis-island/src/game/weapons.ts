@@ -7,6 +7,7 @@ import type { Stage } from "../render/stage.ts";
 import type { Combat, P3, Target } from "./combat.ts";
 import type { Player } from "./player.ts";
 import type { Inventory } from "./save.ts";
+import { motionGain } from "./settings.ts";
 
 export interface WeaponEvents {
   sound(name: string, p: P3 | null, gain?: number): void;
@@ -208,8 +209,11 @@ export class WeaponView {
     this.bob = damp(this.bob, p.grounded ? clamp(p.speed / 6, 0, 1.4) : 0, 8, dt);
     this.sprint = damp(this.sprint, p.sprinting && p.speed > 5 && this.reloading <= 0 ? 1 : 0, 9, dt);
     const a = this.aim;
-    const free = (1 - a * 0.88) * this.combat.rules.weaponSway;
+    const free = (1 - a * 0.88) * motionGain(this.combat.rules.weaponSway);
     const phase = p.stride * Math.PI;
+    // Weapon dip lags the camera plant so the rifle follows the head instead of locking to it.
+    const lag = phase - 1.15;
+    const plant = 0.5 + 0.5 * Math.cos(lag * 2);
     const { hip } = feel;
     const ads = rig.joints.ads!.position;
     const spr = this.motion.step({
@@ -230,8 +234,9 @@ export class WeaponView {
     const breathT = performance.now() * 0.0014;
     const breathX = Math.sin(breathT * 0.85) * 0.0032 * free;
     const breathY = Math.sin(breathT * 1.7) * 0.0042 * free;
-    const x = xBase * lerp(1, 0.34, narrow * (1 - a)) + spr.posX + breathX + Math.cos(phase) * 0.013 * this.bob * free;
-    const y = lerp(hip[1], -ads.y, a) + narrow * 0.022 * (1 - a) + spr.posY + breathY - Math.abs(Math.sin(phase)) * 0.015 * this.bob * free - p.land * 0.04;
+    const strideBob = p.sprinting ? 1.7 : 1;
+    const x = xBase * lerp(1, 0.34, narrow * (1 - a)) + spr.posX + breathX + Math.sin(lag) * 0.016 * this.bob * free * strideBob;
+    const y = lerp(hip[1], -ads.y, a) + narrow * 0.022 * (1 - a) + spr.posY + breathY - plant * 0.048 * this.bob * free * strideBob - p.land * 0.04;
     const z = lerp(hip[2], -ads.z - 0.14, a) - narrow * 0.14 * (1 - a) + spr.posZ;
     // Multi-stage reload: tilt in, drop & seat mag with left hand, rack slide/bolt, settle.
     const total = this.def.reload;
@@ -243,7 +248,7 @@ export class WeaponView {
     this.holder.rotation.set(
       spr.rotX - this.swap * 0.9 + tilt * 0.35 - this.sprint * 0.28 + rack * 0.06,
       lerp(0.02, 0, a) + spr.rotY + this.sprint * 0.62 + tilt * 0.12,
-      tilt * 0.42 + spr.rotZ + Math.cos(phase) * 0.013 * this.bob * free + this.sprint * 0.12,
+      tilt * 0.42 + spr.rotZ + Math.sin(lag) * 0.055 * this.bob * free * strideBob + this.sprint * 0.12,
     );
     const { mag, left, slide, display } = rig.joints;
     mag!.position.set(-drop * 0.05, -drop * 0.26, drop * 0.08);

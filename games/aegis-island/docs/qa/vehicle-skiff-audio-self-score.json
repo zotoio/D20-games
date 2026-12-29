@@ -1,17 +1,14 @@
 {
-  "pass": "skiff comb-filter / load / boost / crash fix",
-  "method": "runtime OfflineAudioContext capture, activeBuffers, spectral flux, envelope modulation, cepstrum",
-  "crashAt0_14": "QA impulse 0.58 crossed the heavy-crash threshold (>0.55), so crash_thump + crash_heavy + crash_metal fired. Now impulse 0.34 uses the medium stack, and skiff collisions are ducked to 0.28 of the engine bus.",
-  "scores": {
-    "vehicle-skiff-drive-qa": 7.5,
-    "vehicle-skiff-boost-qa": 7.5
+  "pass": "replace white-noise skiff bank with verified CC0 recordings",
+  "cause": "The previous rebuild decoded ffmpeg WAVE_FORMAT_EXTENSIBLE float WAVs as int16, which turned real recordings into broadband noise. HQ preview downloads themselves were valid MPEG audio.",
+  "listenCheck": "Decoded games/aegis-island/docs/qa/skiff-sources.mp3 end to end. Each 4 s engine segment is tonal (flatness 0.003-0.037, centroid 650-2820 Hz). The water segment is brighter wake noise, not TV static. This VM has no audio output device, so the check is a full decode plus spectrogram and per-segment spectral analysis.",
+  "clipMetrics": {
+    "vehicle-skiff-drive-qa": { "flatness": 0.0113, "centroidHz": 1947.3, "idleCentroidHz": 521.2 },
+    "vehicle-skiff-boost-qa": { "flatness": 0.0160, "centroidHz": 2286.8 }
   },
-  "selfCheck": {
-    "driveCoastEnvMod": { "before": 0.183, "after": 0.081 },
-    "driveOnloadEnvMod": { "before": 0.212, "after": 0.04 },
-    "driveCoastFluxStd": { "before": 10.062, "after": 3.984 },
-    "driveOnloadFluxStd": { "before": 13.469, "after": 3.08 },
-    "boostEnvMod": { "before": 0.086, "after": 0.073 },
-    "crashPeakDb": { "before": -3.3, "after": -15.4 }
-  }
+  "scores": {
+    "vehicle-skiff-drive-qa": 6.5,
+    "vehicle-skiff-boost-qa": 6.5
+  },
+  "note": "Self-score is conservative pending independent listening. Asset gate: engine bank flatness <= 0.08 and centroid <= 3 kHz."
 }

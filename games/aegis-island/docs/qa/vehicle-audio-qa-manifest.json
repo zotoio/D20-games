@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-29T08:28:46.008Z",
-  "gitHead": "3e002f5",
+  "capturedAt": "2026-12-29T08:45:04.491Z",
+  "gitHead": "0e48405",
   "captureMethod": "Chromium OfflineAudioContext (48 kHz stereo) driving live VehicleAudioBank + SampleVehicleVoice + master limiter/ceiling",
   "oscillatorTripwire": "strict (fails immediately if createOscillator or new OscillatorNode is invoked)",
   "totalOscillatorAttempts": 0,
@@ -647,15 +647,15 @@
       "durationSec": 25,
       "loadedAssets": 47,
       "oscillatorViolations": 0,
-      "rawPeak": 0.7425,
+      "rawPeak": 0.6869,
       "metrics": {
-        "sizeBytes": 198961,
+        "sizeBytes": 220056,
         "lufs": -17.8,
-        "lra": 9.9,
-        "truePeakDb": -4.6,
-        "below6kRmsDb": -22.463039,
-        "above8kRmsDb": -35.605811,
-        "above8kPeakDb": -16.103854
+        "lra": 9.3,
+        "truePeakDb": -3.7,
+        "below6kRmsDb": -20.763881,
+        "above8kRmsDb": -42.35734,
+        "above8kPeakDb": -20.353303
       },
       "snapshots": [
         {
@@ -979,15 +979,15 @@
       "durationSec": 10,
       "loadedAssets": 47,
       "oscillatorViolations": 0,
-      "rawPeak": 0.7493,
+      "rawPeak": 0.7004,
       "metrics": {
-        "sizeBytes": 83749,
-        "lufs": -17.4,
-        "lra": 4.8,
-        "truePeakDb": -7.1,
-        "below6kRmsDb": -22.536868,
-        "above8kRmsDb": -34.789068,
-        "above8kPeakDb": -17.676993
+        "sizeBytes": 90393,
+        "lufs": -17.2,
+        "lra": 4.5,
+        "truePeakDb": -5.5,
+        "below6kRmsDb": -20.728893,
+        "above8kRmsDb": -40.392826,
+        "above8kPeakDb": -22.777882
       },
       "snapshots": [
         {
@@ -1151,5 +1151,5 @@
     }
   ],
   "skiffOnlyPass": true,
-  "priorCapturedAt": "2026-12-29T08:20:45.062Z"
+  "priorCapturedAt": "2026-12-29T08:28:46.008Z"
 }

@@ -1,0 +1,173 @@
+{
+  "method": "median STFT spectral flatness and centroid, 2048/1024, 48 kHz mono",
+  "files": [
+    {
+      "file": "skiff_boost.ogg",
+      "durationSec": 9.996,
+      "flatness": 0.0002,
+      "centroidHz": 765.0,
+      "peakiness": 2869754.5,
+      "rms": 0.1531
+    },
+    {
+      "file": "skiff_burble.ogg",
+      "durationSec": 10.0,
+      "flatness": 0.0001,
+      "centroidHz": 380.5,
+      "peakiness": 32800260.3,
+      "rms": 0.0558
+    },
+    {
+      "file": "skiff_cavitation.ogg",
+      "durationSec": 9.999,
+      "flatness": 0.0019,
+      "centroidHz": 1726.9,
+      "peakiness": 23949.6,
+      "rms": 0.1392
+    },
+    {
+      "file": "skiff_hover.ogg",
+      "durationSec": 9.996,
+      "flatness": 0.0002,
+      "centroidHz": 777.7,
+      "peakiness": 770783.0,
+      "rms": 0.1103
+    },
+    {
+      "file": "skiff_hull.ogg",
+      "durationSec": 9.999,
+      "flatness": 0.0,
+      "centroidHz": 185.2,
+      "peakiness": 227658010.9,
+      "rms": 0.1813
+    },
+    {
+      "file": "skiff_idle.ogg",
+      "durationSec": 9.996,
+      "flatness": 0.0003,
+      "centroidHz": 463.9,
+      "peakiness": 4732999.6,
+      "rms": 0.1614
+    },
+    {
+      "file": "skiff_rpm_0_off.ogg",
+      "durationSec": 10.0,
+      "flatness": 0.0001,
+      "centroidHz": 412.4,
+      "peakiness": 9533496.8,
+      "rms": 0.0439
+    },
+    {
+      "file": "skiff_rpm_0_on.ogg",
+      "durationSec": 9.996,
+      "flatness": 0.0003,
+      "centroidHz": 463.9,
+      "peakiness": 4732999.6,
+      "rms": 0.1614
+    },
+    {
+      "file": "skiff_rpm_1_off.ogg",
+      "durationSec": 10.0,
+      "flatness": 0.0002,
+      "centroidHz": 417.2,
+      "peakiness": 12577200.3,
+      "rms": 0.2384
+    },
+    {
+      "file": "skiff_rpm_1_on.ogg",
+      "durationSec": 9.999,
+      "flatness": 0.0003,
+      "centroidHz": 612.0,
+      "peakiness": 4367559.8,
+      "rms": 0.1806
+    },
+    {
+      "file": "skiff_rpm_2_off.ogg",
+      "durationSec": 10.0,
+      "flatness": 0.0001,
+      "centroidHz": 329.9,
+      "peakiness": 11665535.6,
+      "rms": 0.1385
+    },
+    {
+      "file": "skiff_rpm_2_on.ogg",
+      "durationSec": 9.999,
+      "flatness": 0.0007,
+      "centroidHz": 1135.4,
+      "peakiness": 151558.0,
+      "rms": 0.1478
+    },
+    {
+      "file": "skiff_rpm_3_off.ogg",
+      "durationSec": 9.999,
+      "flatness": 0.0001,
+      "centroidHz": 317.3,
+      "peakiness": 33922374.4,
+      "rms": 0.162
+    },
+    {
+      "file": "skiff_rpm_3_on.ogg",
+      "durationSec": 9.996,
+      "flatness": 0.0002,
+      "centroidHz": 777.7,
+      "peakiness": 770783.0,
+      "rms": 0.1103
+    },
+    {
+      "file": "skiff_rpm_4_off.ogg",
+      "durationSec": 10.0,
+      "flatness": 0.0003,
+      "centroidHz": 753.9,
+      "peakiness": 678849.1,
+      "rms": 0.1461
+    },
+    {
+      "file": "skiff_rpm_4_on.ogg",
+      "durationSec": 9.996,
+      "flatness": 0.0006,
+      "centroidHz": 786.9,
+      "peakiness": 1136218.5,
+      "rms": 0.2069
+    },
+    {
+      "file": "skiff_rpm_5_off.ogg",
+      "durationSec": 10.0,
+      "flatness": 0.0001,
+      "centroidHz": 327.2,
+      "peakiness": 19168060.7,
+      "rms": 0.1623
+    },
+    {
+      "file": "skiff_rpm_5_on.ogg",
+      "durationSec": 10.0,
+      "flatness": 0.0002,
+      "centroidHz": 1092.6,
+      "peakiness": 12980534.7,
+      "rms": 0.1453
+    },
+    {
+      "file": "skiff_rpm_6_off.ogg",
+      "durationSec": 9.998,
+      "flatness": 0.0001,
+      "centroidHz": 322.9,
+      "peakiness": 38133446.4,
+      "rms": 0.181
+    },
+    {
+      "file": "skiff_rpm_6_on.ogg",
+      "durationSec": 9.998,
+      "flatness": 0.0003,
+      "centroidHz": 701.3,
+      "peakiness": 1835975.3,
+      "rms": 0.043
+    },
+    {
+      "file": "skiff_turbine.ogg",
+      "durationSec": 10.0,
+      "flatness": 0.0002,
+      "centroidHz": 1092.6,
+      "peakiness": 12980534.7,
+      "rms": 0.1453
+    }
+  ]
+}

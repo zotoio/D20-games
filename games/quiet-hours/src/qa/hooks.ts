@@ -19,6 +19,9 @@ export interface QuietHoursTestHooks {
     emotion: EmotionalState;
     graphicsQuality: string;
     guidance: ReturnType<QuietHoursApp["renderer"]["getGuidanceDebugState"]>;
+    helpIntroActive: boolean;
+    helpIntroReason: string | null;
+    seenHelpChapters: string[];
     truthsSpoken: number;
     debtsSettled: number;
     halvesReunited: boolean;
@@ -51,7 +54,7 @@ export function attachTestHooks(app: QuietHoursApp): void {
     setDrawProgress: (value) => app.renderer.setDrawProgressLock(value),
     jumpToScene: (id, emotion) => app.setSceneAndSnapEmotion(id, emotion),
     invokeAction: (actionId) => app.engine.invokeSceneAction(actionId),
-    commitChoice: (choiceId) => app.engine.commitChoice(choiceId),
+    commitChoice: (choiceId) => app.engine.commitChoice(choiceId, { allowEarly: true }),
     recreateRenderer: () => app.recreateRenderer(),
     look: () => app.renderer.sampleFrame(),
     playFullBranch: (branch) => {
@@ -119,6 +122,9 @@ export function attachTestHooks(app: QuietHoursApp): void {
         emotion: snap.liveEmotion,
         graphicsQuality: app.engine.settings.graphicsQuality,
         guidance: app.renderer.getGuidanceDebugState(),
+        helpIntroActive: app.engine.helpIntroActive,
+        helpIntroReason: app.engine.helpIntroReason,
+        seenHelpChapters: [...app.engine.seenHelpChapters],
         truthsSpoken: s.truthsSpoken,
         debtsSettled: s.debtsSettled,
         halvesReunited: s.halvesReunited,

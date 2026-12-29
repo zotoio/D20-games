@@ -128,7 +128,9 @@ select {
   outline: none;
 }
 
-/* Hand-drawn charcoal help glyph (`H` or `?`) etched cleanly below the menu sigil */
+/* Hand-drawn charcoal help glyph (`H` or `?`) etched cleanly below the menu sigil.
+   Always rendered at full ink contrast with a soft cotton-paper halo so it remains
+   clearly visible on dark ceiling beams, stormy skies, and bright paper at all times. */
 .help-glyph {
   pointer-events: auto;
   position: fixed;
@@ -140,9 +142,14 @@ select {
   min-height: 44px;
   border: 0;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(247, 241, 230, 0.58) 0%, rgba(247, 241, 230, 0) 76%);
-  color: var(--qh-ink);
-  opacity: 0.82;
+  background: radial-gradient(
+    circle,
+    rgba(248, 242, 232, 0.92) 0%,
+    rgba(248, 242, 232, 0.68) 54%,
+    rgba(248, 242, 232, 0) 80%
+  );
+  color: #242830;
+  opacity: 0.94;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -151,12 +158,28 @@ select {
   transition: opacity 220ms ease, transform 240ms ease, color 220ms ease, background 220ms ease;
 }
 
+.help-glyph-svg {
+  filter: drop-shadow(0 0 1px rgba(248, 242, 232, 0.95));
+}
+
+.help-glyph .help-draw-stroke,
+.help-glyph .help-draw-dot {
+  animation: none !important;
+  stroke-dashoffset: 0 !important;
+  opacity: 1 !important;
+}
+
 .help-glyph:hover,
 .help-glyph:focus-visible,
 .help-glyph.is-open {
   opacity: 1;
   color: var(--qh-gold);
-  background: radial-gradient(circle, rgba(248, 236, 206, 0.72) 0%, rgba(248, 236, 206, 0) 76%);
+  background: radial-gradient(
+    circle,
+    rgba(250, 242, 224, 0.96) 0%,
+    rgba(248, 236, 206, 0.72) 56%,
+    rgba(248, 236, 206, 0) 80%
+  );
   transform: scale(1.08);
   outline: none;
 }
@@ -167,7 +190,7 @@ select {
 
 @keyframes helpGlyphGlint {
   0% {
-    opacity: 0.55;
+    opacity: 0.94;
     transform: scale(1);
     filter: drop-shadow(0 0 0 rgba(232, 184, 102, 0));
   }
@@ -178,7 +201,7 @@ select {
     filter: drop-shadow(0 0 8px rgba(242, 190, 82, 0.9));
   }
   100% {
-    opacity: 0.68;
+    opacity: 0.94;
     transform: scale(1);
     filter: drop-shadow(0 0 0 rgba(232, 184, 102, 0));
   }
@@ -186,6 +209,62 @@ select {
 
 .help-glyph.is-glint {
   animation: helpGlyphGlint 1.55s ease-out 0.65s 1;
+}
+
+/* Fade underlying narrative/objective/choice HUD while the help overlay is open
+   so prose, objective pills, and meaning text never collide or print twice. */
+body.help-open .bottom-mist,
+body.help-open .top-whisper {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.bottom-mist,
+.top-whisper {
+  transition: opacity 200ms ease;
+}
+
+/* Non-blocking first-entry mechanic intro strip (pointer-events pass straight through!) */
+.help-intro {
+  pointer-events: none;
+  position: fixed;
+  top: max(60px, calc(env(safe-area-inset-top) + 52px));
+  left: 0;
+  right: 0;
+  z-index: 32;
+  display: flex;
+  justify-content: center;
+  padding: 0 max(64px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left));
+}
+
+.help-intro-band {
+  max-width: min(580px, 100%);
+  padding: 14px 44px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 5px;
+  border-radius: 999px;
+  background: radial-gradient(
+    ellipse 62% 72% at 50% 52%,
+    rgba(248, 242, 232, 0.95) 0%,
+    rgba(248, 242, 232, 0.8) 60%,
+    rgba(248, 242, 232, 0) 100%
+  );
+}
+
+.help-intro .help-picto-step {
+  width: clamp(46px, 9.5vw, 58px);
+  height: clamp(46px, 9.5vw, 58px);
+}
+
+.help-intro .help-short-line {
+  font-size: clamp(13px, 1.8vw, 15px);
+}
+
+.help-intro .help-hopeful-line {
+  font-size: 12px;
 }
 
 /* ==========================================================================
@@ -202,9 +281,9 @@ select {
   justify-content: flex-start;
   padding: max(68px, calc(env(safe-area-inset-top) + 56px)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
   background: radial-gradient(
-    ellipse 90% 56% at 50% 24%,
-    rgba(245, 239, 228, 0.68) 0%,
-    rgba(240, 234, 222, 0.34) 62%,
+    ellipse 90% 58% at 50% 26%,
+    rgba(245, 239, 228, 0.72) 0%,
+    rgba(240, 234, 222, 0.36) 64%,
     rgba(240, 234, 222, 0.08) 100%
   );
   cursor: pointer;
@@ -232,6 +311,18 @@ body.high-contrast .help-overlay {
     ellipse 52% 52% at 50% 50%,
     rgba(248, 242, 232, 0.92) 0%,
     rgba(248, 242, 232, 0.72) 56%,
+    rgba(248, 242, 232, 0) 100%
+  );
+}
+
+.help-sketch-band--full {
+  max-width: min(720px, 100%);
+  padding: 28px 54px 26px;
+  gap: 12px;
+  background: radial-gradient(
+    ellipse 56% 58% at 50% 50%,
+    rgba(248, 242, 232, 0.96) 0%,
+    rgba(248, 242, 232, 0.82) 60%,
     rgba(248, 242, 232, 0) 100%
   );
 }
@@ -328,12 +419,13 @@ body.high-contrast .help-overlay {
 }
 
 .help-meaning-line {
-  margin: 2px 0 0;
+  margin: 4px 0 0;
   max-width: 54ch;
   font-family: var(--qh-font-body);
-  font-size: 11.5px;
-  line-height: 1.48;
-  color: var(--qh-muted);
+  font-size: 12.5px;
+  line-height: 1.56;
+  color: var(--qh-ink);
+  opacity: 0.88;
   animation: charcoalDrawIn 0.4s ease-out 0.32s both;
 }
 
@@ -1407,8 +1499,15 @@ body.high-contrast .mist-overlay {
     padding-left: max(16px, env(safe-area-inset-left));
     padding-right: max(16px, env(safe-area-inset-right));
   }
+  .help-intro {
+    top: max(108px, calc(env(safe-area-inset-top) + 96px));
+    padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+  }
   .help-sketch-band {
     padding: 18px 26px 16px;
+  }
+  .help-sketch-band--full {
+    padding: 22px 26px 20px;
   }
 }
 
@@ -1421,6 +1520,12 @@ body.high-contrast .mist-overlay {
   .help-glyph {
     top: max(12px, env(safe-area-inset-top));
     right: max(64px, calc(env(safe-area-inset-right) + 50px));
+  }
+  .help-intro {
+    top: max(48px, calc(env(safe-area-inset-top) + 42px));
+  }
+  .help-intro-band {
+    padding: 6px 22px 8px;
   }
   .help-overlay {
     padding-top: max(54px, calc(env(safe-area-inset-top) + 46px));

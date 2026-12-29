@@ -12,6 +12,7 @@ export interface SketchObjectMeta {
   actionId?: string;
   choiceId?: string;
   simClick?: readonly [number, number];
+  dragMode?: "scent" | "beam";
   label?: string;
 }
 

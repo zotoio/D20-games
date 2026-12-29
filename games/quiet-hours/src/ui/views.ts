@@ -54,6 +54,7 @@ export class QuietHoursUi {
     document.body.classList.toggle("dyslexia", this.engine.settings.dyslexiaFont);
     document.body.classList.toggle("high-contrast", this.engine.settings.highContrastInk);
     document.body.classList.toggle("reduced-motion", this.engine.settings.reducedMotion);
+    document.body.classList.toggle("help-open", this.engine.modal === "help");
     document.body.setAttribute("data-density", this.engine.settings.textDensity);
   }
 
@@ -92,6 +93,8 @@ export class QuietHoursUi {
       snapshot.goalCurrent ?? -1,
       snapshot.chapterComplete ? 1 : 0,
       this.showFullLetter ? 1 : 0,
+      this.engine.helpIntroActive ? 1 : 0,
+      this.engine.helpIntroReason ?? "",
     ].join("#");
 
     if (!force && key === this.lastKey) return;
@@ -119,6 +122,8 @@ export class QuietHoursUi {
       this.root.appendChild(this.renderHelpOverlay());
     } else if (this.engine.modal !== "none") {
       this.root.appendChild(this.renderMistOverlay());
+    } else if (this.engine.page === "play" && this.engine.helpIntroActive) {
+      this.root.appendChild(this.renderHelpIntroStrip());
     }
   }
 
@@ -156,21 +161,9 @@ export class QuietHoursUi {
     return helpBtn;
   }
 
-  /**
-   * Visual-first translucent charcoal help overlay for the CURRENT chapter.
-   * Respects textDensity strictly:
-   *   - minimal: pictograms ONLY (zero prose sentences)
-   *   - balanced: pictograms + ONE short chapter-specific line
-   *   - full: pictograms + short line + chapter's why/meaning from CHAPTER_MEANINGS
-   */
-  private renderHelpOverlay(): HTMLElement {
-    const id = this.engine.state.currentSceneId;
-    const meta = MECHANICS[id];
+  private buildHelpPictoRow(id: MechanicId): HTMLElement {
     const help = CHAPTER_HELP[id];
-    const meaning = CHAPTER_MEANINGS[id];
-    const density = this.engine.settings.textDensity;
-
-    const pictoRow = el("div", { className: "help-picto-row" }, [
+    return el("div", { className: "help-picto-row" }, [
       el(
         "div",
         {
@@ -198,8 +191,54 @@ export class QuietHoursUi {
         [createGoalPictogramSvg(help.goalGlyph)],
       ),
     ]);
+  }
 
-    const kids: HTMLElement[] = [pictoRow];
+  /**
+   * Brief, non-blocking mechanic introduction strip played on first entry (or single 10s re-offer).
+   * Pointer-events pass straight through to the 3D scene so gameplay is never paused or blocked.
+   */
+  private renderHelpIntroStrip(): HTMLElement {
+    const id = this.engine.state.currentSceneId;
+    const help = CHAPTER_HELP[id];
+    const meaning = CHAPTER_MEANINGS[id];
+    const density = this.engine.settings.textDensity;
+    const kids: HTMLElement[] = [this.buildHelpPictoRow(id)];
+    if (density === "balanced" || density === "full") {
+      kids.push(el("p", { className: "help-short-line", text: help.shortLine }));
+    }
+    if (density === "full") {
+      kids.push(el("p", { className: "help-hopeful-line", text: meaning.hopefulMessage }));
+    }
+    const strip = el(
+      "aside",
+      {
+        className: `help-intro help-intro--${density}`,
+        role: "status",
+        ariaLabel: `How to play: ${help.shortLine}`,
+        dataDensity: density,
+      },
+      [el("div", { className: `help-intro-band help-intro-band--${density}` }, kids)],
+    );
+    strip.setAttribute("aria-live", "polite");
+    strip.dataset.reason = this.engine.helpIntroReason ?? "first_entry";
+    return strip;
+  }
+
+  /**
+   * Visual-first translucent charcoal help overlay for the CURRENT chapter.
+   * Respects textDensity strictly:
+   *   - minimal: pictograms ONLY (zero prose sentences)
+   *   - balanced: pictograms + ONE short chapter-specific line
+   *   - full: pictograms + short line + chapter's why/meaning from CHAPTER_MEANINGS
+   */
+  private renderHelpOverlay(): HTMLElement {
+    const id = this.engine.state.currentSceneId;
+    const meta = MECHANICS[id];
+    const help = CHAPTER_HELP[id];
+    const meaning = CHAPTER_MEANINGS[id];
+    const density = this.engine.settings.textDensity;
+
+    const kids: HTMLElement[] = [this.buildHelpPictoRow(id)];
     if (density === "balanced" || density === "full") {
       kids.push(el("p", { className: "help-short-line", text: help.shortLine }));
     }
@@ -577,7 +616,7 @@ export class QuietHoursUi {
       );
       btn.addEventListener("click", () => {
         this.onUserGesture();
-        this.engine.commitChoice(eff.id);
+        this.engine.commitChoice(eff.id, { allowEarly: true });
       });
       return btn;
     });

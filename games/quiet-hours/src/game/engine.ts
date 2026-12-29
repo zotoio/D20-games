@@ -9,10 +9,20 @@ import {
   type SceneSnapshot,
   emptyInput,
 } from "../world/index.ts";
-import { clearSavedState, loadSavedState, loadSettings, persistSettings, persistState } from "./storage.ts";
+import {
+  clearSavedState,
+  clearSeenHelpChapters,
+  loadSavedState,
+  loadSeenHelpChapters,
+  loadSettings,
+  persistSeenHelpChapters,
+  persistSettings,
+  persistState,
+} from "./storage.ts";
 
 export type PageId = "title" | "play" | "ending";
 export type ModalId = "none" | "journal" | "chapters" | "settings" | "help";
+export type HelpIntroReason = "first_entry" | "reoffer";
 
 export interface ChoiceCommitEvent {
   readonly choiceId: string;
@@ -36,10 +46,18 @@ export class QuietHoursEngine {
   modal: ModalId = "none";
   hasSave = false;
   simTime = 0;
+  readonly seenHelpChapters: Set<MechanicId>;
+  helpIntroActive = false;
+  helpIntroReason: HelpIntroReason | null = null;
 
   private heldKeys = new Set<string>();
   private queuedInput: SceneInput = emptyInput();
   private lastEmotion: EmotionalState = "overbooked";
+  private introPendingDrawOn = false;
+  private readonly reofferedChapters = new Set<MechanicId>();
+  private timeSinceProgress = 0;
+  private failedTaps = 0;
+  private lastIntroSceneId: MechanicId | null = null;
 
   constructor(prefersReducedMotion = false) {
     this.settings = loadSettings(prefersReducedMotion);
@@ -47,6 +65,7 @@ export class QuietHoursEngine {
     this.hasSave = saved !== null;
     this.session = new QuietHoursSession(saved ?? undefined);
     this.lastEmotion = this.session.state.emotionalState;
+    this.seenHelpChapters = loadSeenHelpChapters();
   }
 
   get state(): NarrativeState {
@@ -57,11 +76,94 @@ export class QuietHoursEngine {
     return this.session.snapshot();
   }
 
+  private armChapterIntro(id: MechanicId): void {
+    this.lastIntroSceneId = id;
+    this.helpIntroActive = false;
+    this.helpIntroReason = null;
+    this.timeSinceProgress = 0;
+    this.failedTaps = 0;
+    this.introPendingDrawOn = !this.seenHelpChapters.has(id);
+  }
+
+  private markChapterHelpSeen(id: MechanicId): void {
+    if (!this.seenHelpChapters.has(id)) {
+      this.seenHelpChapters.add(id);
+      persistSeenHelpChapters(this.seenHelpChapters);
+    }
+  }
+
+  dismissHelpIntro(): boolean {
+    if (!this.helpIntroActive) return false;
+    this.helpIntroActive = false;
+    this.helpIntroReason = null;
+    this.bus.emit("change", undefined);
+    return true;
+  }
+
+  recordFailedTap(): void {
+    this.failedTaps++;
+  }
+
+  updateHelpIntro(
+    dt: number,
+    ctx: { drawProgress: number; idleSeconds: number; chapterComplete: boolean; progressed: boolean },
+  ): boolean {
+    const id = this.session.state.currentSceneId;
+    if (this.lastIntroSceneId !== id) {
+      this.armChapterIntro(id);
+    }
+
+    if (this.page !== "play" || this.modal !== "none" || ctx.chapterComplete) {
+      if (this.helpIntroActive) {
+        this.helpIntroActive = false;
+        this.helpIntroReason = null;
+        this.bus.emit("change", undefined);
+      }
+      return false;
+    }
+
+    if (ctx.progressed) {
+      this.timeSinceProgress = 0;
+      this.failedTaps = 0;
+      if (this.helpIntroActive) {
+        this.dismissHelpIntro();
+      }
+    }
+
+    if (this.introPendingDrawOn && ctx.drawProgress >= 0.92) {
+      this.introPendingDrawOn = false;
+      this.helpIntroActive = true;
+      this.helpIntroReason = "first_entry";
+      this.markChapterHelpSeen(id);
+      this.bus.emit("change", undefined);
+      return true;
+    }
+
+    if (
+      !this.helpIntroActive &&
+      !this.introPendingDrawOn &&
+      this.seenHelpChapters.has(id) &&
+      !this.reofferedChapters.has(id)
+    ) {
+      this.timeSinceProgress += Math.max(0, dt);
+      if (ctx.idleSeconds >= 10.0 || this.timeSinceProgress >= 10.0 || this.failedTaps >= 3) {
+        this.reofferedChapters.add(id);
+        this.helpIntroActive = true;
+        this.helpIntroReason = "reoffer";
+        this.bus.emit("change", undefined);
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   startNewJourney(seed = DEFAULT_SEED): void {
     this.session.reset(seed);
     this.page = "play";
     this.modal = "none";
     this.hasSave = true;
+    this.armChapterIntro(this.session.state.currentSceneId);
     persistState(this.session.state);
     this.bus.emit("change", undefined);
   }
@@ -69,11 +171,20 @@ export class QuietHoursEngine {
   resumeJourney(): void {
     this.page = this.session.state.activeEnding ? "ending" : "play";
     this.modal = "none";
+    if (this.page === "play") {
+      this.armChapterIntro(this.session.state.currentSceneId);
+    }
     this.bus.emit("change", undefined);
   }
 
   openModal(modal: ModalId): void {
     this.modal = this.modal === modal ? "none" : modal;
+    if (this.modal === "help") {
+      this.helpIntroActive = false;
+      this.helpIntroReason = null;
+      this.introPendingDrawOn = false;
+      this.markChapterHelpSeen(this.session.state.currentSceneId);
+    }
     this.bus.emit("change", undefined);
   }
 
@@ -85,6 +196,13 @@ export class QuietHoursEngine {
 
   wipeSave(): void {
     clearSavedState();
+    clearSeenHelpChapters();
+    this.seenHelpChapters.clear();
+    this.reofferedChapters.clear();
+    this.helpIntroActive = false;
+    this.helpIntroReason = null;
+    this.introPendingDrawOn = false;
+    this.lastIntroSceneId = null;
     this.session.reset(DEFAULT_SEED);
     this.hasSave = false;
     this.page = "title";
@@ -97,18 +215,27 @@ export class QuietHoursEngine {
     this.page = "play";
     this.modal = "none";
     this.hasSave = true;
+    this.armChapterIntro(id);
     persistState(this.session.state);
     this.bus.emit("emotion", this.session.state.emotionalState);
     this.bus.emit("change", undefined);
   }
 
   invokeSceneAction(actionId: string): void {
+    this.helpIntroActive = false;
+    this.helpIntroReason = null;
+    this.timeSinceProgress = 0;
+    this.failedTaps = 0;
     this.session.invokeAction(actionId, (cue) => this.bus.emit("foley", cue));
     persistState(this.session.state);
     this.bus.emit("change", undefined);
   }
 
-  commitChoice(choiceId: string): void {
+  commitChoice(choiceId: string, opts?: { allowEarly?: boolean }): boolean {
+    const snap = this.session.snapshot();
+    if (!opts?.allowEarly && !snap.readyToResolve && !snap.chapterComplete) {
+      return false;
+    }
     const activeSceneId = this.session.state.currentSceneId;
     const effect = MECHANICS[activeSceneId].effects.find((e) => e.id === choiceId) ?? MECHANICS[activeSceneId].effects[0]!;
     const honest = effect.stance === "honest" || effect.stance === "reconciled";
@@ -117,11 +244,16 @@ export class QuietHoursEngine {
     persistState(next);
     if (next.activeEnding) {
       this.page = "ending";
+      this.helpIntroActive = false;
+      this.helpIntroReason = null;
+    } else {
+      this.armChapterIntro(next.currentSceneId);
     }
     this.bus.emit("emotion", next.emotionalState);
     this.bus.emit("choice", { choiceId: effect.id, honest, truthsSpoken: next.truthsSpoken });
     this.bus.emit("foley", "bloom");
     this.bus.emit("change", undefined);
+    return true;
   }
 
   setPointer(nx: number, ny: number, down: boolean, clicked = false, stageAspect?: number): void {

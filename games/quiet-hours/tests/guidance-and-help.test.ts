@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { CHAPTER_HELP, CHAPTER_MEANINGS, MECHANIC_IDS, MECHANICS } from "../src/content/index.ts";
 import { QuietHoursEngine } from "../src/game/index.ts";
@@ -9,6 +10,7 @@ import {
   GuidanceEnvelope,
   QUALITY_PARTICLE_BUDGETS,
 } from "../src/render/guidance.ts";
+import { isDrawOnRevealed, isEffectivelyVisible } from "../src/render/renderer.ts";
 
 function stepEnvelope(
   env: GuidanceEnvelope,
@@ -366,5 +368,164 @@ describe("Help glyph hit target & touch clearance", () => {
     expect(css).toContain(".help-glyph.is-glint");
     expect(css).toContain("prefers-reduced-motion: reduce");
     expect(css).toContain("body.reduced-motion .help-draw-stroke");
+  });
+
+  it("keeps help glyph persistently visible on play screens and fades colliding HUD layers when open", () => {
+    const cssPath = path.resolve(import.meta.dirname, "../src/ui/style.css");
+    const css = fs.readFileSync(cssPath, "utf8");
+    const viewsPath = path.resolve(import.meta.dirname, "../src/ui/views.ts");
+    const views = fs.readFileSync(viewsPath, "utf8");
+
+    // Issue 1: body.help-open fades bottom-mist and top-whisper so prose/meaning never overprint
+    expect(views).toContain('document.body.classList.toggle("help-open", this.engine.modal === "help")');
+    expect(css).toContain("body.help-open .bottom-mist");
+    expect(css).toContain("body.help-open .top-whisper");
+    expect(css).toContain("opacity: 0 !important");
+
+    // Issue 2: help glyph is always mounted on play and its SVG never animates away to hidden
+    expect(views).toContain("this.root.appendChild(this.renderHelpGlyph());");
+    expect(css).toMatch(/\.help-glyph \.help-draw-stroke[\s\S]*?animation:\s*none\s*!important/);
+    expect(css).toMatch(/\.help-glyph \.help-draw-stroke[\s\S]*?stroke-dashoffset:\s*0\s*!important/);
+    expect(css).toMatch(/\.help-glyph \.help-draw-stroke[\s\S]*?opacity:\s*1\s*!important/);
+  });
+});
+
+describe("First-entry auto mechanic intro (non-blocking & persisted)", () => {
+  it("waits for draw-on, opens non-blocking, persists per chapter, dismisses on gesture, and re-offers once after 10s", () => {
+    const store = new Map<string, string>();
+    const prevStorage = globalThis.localStorage;
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => void store.set(k, v),
+        removeItem: (k: string) => void store.delete(k),
+      },
+    });
+
+    try {
+      const engine = new QuietHoursEngine(false);
+      engine.startNewJourney();
+      expect(engine.modal).toBe("none");
+
+      // Does not trigger while draw-on is incomplete
+      expect(
+        engine.updateHelpIntro(0.1, { drawProgress: 0.4, idleSeconds: 0, chapterComplete: false, progressed: false }),
+      ).toBe(false);
+      expect(engine.helpIntroActive).toBe(false);
+
+      // Activates non-blocking once draw-on completes
+      expect(
+        engine.updateHelpIntro(0.1, { drawProgress: 0.96, idleSeconds: 0, chapterComplete: false, progressed: false }),
+      ).toBe(true);
+      expect(engine.helpIntroActive).toBe(true);
+      expect(engine.helpIntroReason).toBe("first_entry");
+      expect(engine.modal).toBe("none");
+      expect(engine.seenHelpChapters.has("booked_floor")).toBe(true);
+
+      // Dismisses when player performs a tap or gesture
+      expect(engine.dismissHelpIntro()).toBe(true);
+      expect(engine.helpIntroActive).toBe(false);
+
+      // Re-offers once after >=10s idle without progress
+      expect(
+        engine.updateHelpIntro(1.0, { drawProgress: 1, idleSeconds: 5, chapterComplete: false, progressed: false }),
+      ).toBe(false);
+      expect(
+        engine.updateHelpIntro(1.0, { drawProgress: 1, idleSeconds: 10.5, chapterComplete: false, progressed: false }),
+      ).toBe(true);
+      expect(engine.helpIntroActive).toBe(true);
+      expect(engine.helpIntroReason).toBe("reoffer");
+
+      // After dismissing re-offer, does NOT nag a third time
+      engine.dismissHelpIntro();
+      expect(
+        engine.updateHelpIntro(12.0, { drawProgress: 1, idleSeconds: 25, chapterComplete: false, progressed: false }),
+      ).toBe(false);
+      expect(engine.helpIntroActive).toBe(false);
+
+      // Persisted across a fresh engine instance (revisit does NOT auto-play first-entry intro)
+      const revisited = new QuietHoursEngine(false);
+      expect(revisited.seenHelpChapters.has("booked_floor")).toBe(true);
+      revisited.jumpToScene("booked_floor");
+      expect(
+        revisited.updateHelpIntro(0.2, { drawProgress: 1, idleSeconds: 0, chapterComplete: false, progressed: false }),
+      ).toBe(false);
+      expect(revisited.helpIntroActive).toBe(false);
+
+      // Unseen chapter still auto-plays on first entry
+      revisited.jumpToScene("misheard_street");
+      expect(
+        revisited.updateHelpIntro(0.2, { drawProgress: 1, idleSeconds: 0, chapterComplete: false, progressed: false }),
+      ).toBe(true);
+      expect(revisited.helpIntroActive).toBe(true);
+      expect(revisited.helpIntroReason).toBe("first_entry");
+      // Dismissed automatically on scene progress
+      revisited.updateHelpIntro(0.1, { drawProgress: 1, idleSeconds: 0, chapterComplete: false, progressed: true });
+      expect(revisited.helpIntroActive).toBe(false);
+    } finally {
+      Object.defineProperty(globalThis, "localStorage", { configurable: true, value: prevStorage });
+    }
+  });
+});
+
+describe("Touch drag, Ink Ground study columns, and hidden choice raycast/commit guards", () => {
+  it("filters raycast hits by full ancestor visibility and draw-on opacity threshold", () => {
+    const parent = new THREE.Group();
+    const child = new THREE.Mesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9 }),
+    );
+    parent.add(child);
+    expect(isEffectivelyVisible(child)).toBe(true);
+    expect(isDrawOnRevealed(child, 0.2)).toBe(true);
+
+    // Hidden parent must exclude visible child mesh
+    parent.visible = false;
+    expect(child.visible).toBe(true);
+    expect(isEffectivelyVisible(child)).toBe(false);
+
+    // Partially drawn-on ancestor (< 0.2) must exclude child
+    parent.visible = true;
+    parent.userData.drawProgress = 0.1;
+    expect(isDrawOnRevealed(child, 0.2)).toBe(false);
+    parent.userData.drawProgress = 0.6;
+    expect(isDrawOnRevealed(child, 0.2)).toBe(true);
+
+    // Transparent shader/material below threshold is excluded; hit proxy passes through when ancestor revealed
+    (child.material as THREE.MeshBasicMaterial).opacity = 0.05;
+    expect(isDrawOnRevealed(child, 0.2)).toBe(false);
+    child.userData.isHitProxy = true;
+    expect(isDrawOnRevealed(child, 0.2)).toBe(true);
+  });
+
+  it("gates engine.commitChoice on chapter readiness unless explicitly allowed", () => {
+    const engine = new QuietHoursEngine(false);
+    engine.jumpToScene("you_are_the_smell");
+    expect(engine.snapshot().readyToResolve).toBe(false);
+    expect(engine.commitChoice("enter_kitchen_seen")).toBe(false);
+    expect(engine.state.currentSceneId).toBe("you_are_the_smell");
+
+    // Once completed/ready, commitChoice succeeds and advances chapter
+    engine.invokeSceneAction("ride_dog_inside");
+    expect(engine.snapshot().readyToResolve).toBe(true);
+    expect(engine.commitChoice("enter_kitchen_seen")).toBe(true);
+    expect(engine.state.currentSceneId).toBe("ink_ground");
+  });
+
+  it("wires dragMode for You Are the Smell & Lighthouse and builds full 10x6 Ink Ground grid including Study cols 8-9", () => {
+    const chPath = path.resolve(import.meta.dirname, "../src/render/chapters3d.ts");
+    const ch = fs.readFileSync(chPath, "utf8");
+    expect(ch).toContain('dragMode: "scent"');
+    expect(ch).toContain('dragMode: "beam"');
+    expect(ch).toMatch(/const buildInkGround[\s\S]*?const cols = 10;\s*const rows = 6;/);
+    expect(ch).toContain('choiceGroup.userData.drawProgress = choiceDraw;');
+
+    const appPath = path.resolve(import.meta.dirname, "../src/app/app.ts");
+    const appSrc = fs.readFileSync(appPath, "utf8");
+    expect(appSrc).toContain("this.inkCanvas.setPointerCapture(ev.pointerId)");
+    expect(appSrc).toContain("lostpointercapture");
+    expect(appSrc).toContain("this.dragTarget?.dragMode");
+    expect(appSrc).toContain("if (!snap.readyToResolve && !snap.chapterComplete)");
   });
 });

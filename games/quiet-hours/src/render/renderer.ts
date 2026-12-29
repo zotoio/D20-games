@@ -22,6 +22,48 @@ import { type ParticleGuidanceSystem, createParticleGuidanceSystem } from "./par
 import { type CharcoalSharedUniforms, createSharedUniforms } from "./shaders.ts";
 import { type SketchObjectMeta, setDrawProgressRecursive } from "./sketch-kit.ts";
 
+/** Returns true only when `obj` and every ancestor in its scene graph chain are visible. */
+export function isEffectivelyVisible(obj: THREE.Object3D): boolean {
+  let cur: THREE.Object3D | null = obj;
+  while (cur) {
+    if (!cur.visible) return false;
+    cur = cur.parent;
+  }
+  return true;
+}
+
+/**
+ * Returns true when an object is sufficiently revealed by draw-on progress and material opacity.
+ * Invisible raycast hit proxies tagged with `userData.isHitProxy = true` pass through if ancestors are revealed.
+ */
+export function isDrawOnRevealed(obj: THREE.Object3D, minAlpha = 0.2): boolean {
+  let cur: THREE.Object3D | null = obj;
+  while (cur) {
+    const dp = cur.userData.drawProgress;
+    if (typeof dp === "number" && dp < minAlpha) return false;
+    cur = cur.parent;
+  }
+  if (obj.userData.isHitProxy) return true;
+  if (obj instanceof THREE.Mesh) {
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    let anyVisible = false;
+    for (const m of mats) {
+      if (!m) continue;
+      if (m instanceof THREE.ShaderMaterial) {
+        const dp = m.uniforms.uDrawProgress?.value;
+        const op = m.uniforms.uOpacity?.value;
+        const effDp = typeof dp === "number" ? dp : 1;
+        const effOp = typeof op === "number" ? op : 1;
+        if (effDp >= minAlpha && effOp >= minAlpha) anyVisible = true;
+      } else if (!m.transparent || m.opacity >= minAlpha) {
+        anyVisible = true;
+      }
+    }
+    return anyVisible;
+  }
+  return true;
+}
+
 /**
  * Realtime 3D First-Person Charcoal-on-Cotton-Paper renderer for Quiet Hours.
  * - Mara is ALWAYS in true 3D first-person with sculpted hands, caged brass lantern & charcoal holder
@@ -233,7 +275,8 @@ export class QuietHoursRenderer {
     this.raycaster.setFromCamera(this.ndcTmp, this.camera);
     const hits = this.raycaster.intersectObjects(this.activeChapter.interactables, true);
     for (const h of hits) {
-      if (!h.object.visible) continue;
+      if (!isEffectivelyVisible(h.object)) continue;
+      if (!isDrawOnRevealed(h.object, 0.2)) continue;
       const meta = h.object.userData.sketchInteract as SketchObjectMeta | undefined;
       if (meta) return meta;
     }
@@ -243,6 +286,8 @@ export class QuietHoursRenderer {
   getInteractableClientPoint(kind: SketchObjectMeta["kind"], index?: number, actionId?: string): { x: number; y: number } | null {
     if (!this.activeChapter) return null;
     for (const obj of this.activeChapter.interactables) {
+      if (!isEffectivelyVisible(obj)) continue;
+      if (!isDrawOnRevealed(obj, 0.2)) continue;
       const m = obj.userData.sketchInteract as SketchObjectMeta | undefined;
       if (!m || m.kind !== kind) continue;
       if (actionId && m.actionId !== actionId) continue;
@@ -262,6 +307,10 @@ export class QuietHoursRenderer {
 
   pulseGuidance(strength = 0.72): void {
     this.guidance.pulse(strength);
+  }
+
+  getDrawProgress(): number {
+    return this.chapterDrawProgress;
   }
 
   getGuidanceDebugState(): {
@@ -374,7 +423,7 @@ export class QuietHoursRenderer {
     _audioEnergy: AudioEnergyBands,
     page: "title" | "play" | "ending",
     _actIndex: number,
-    guidanceContext?: { idleSeconds: number; helpOpen: boolean },
+    guidanceContext?: { idleSeconds: number; helpOpen: boolean; helpHighlight?: boolean },
   ): BlendedAtmosphere {
     if (settings.graphicsQuality !== this.lastQuality) {
       this.resize(this.width, this.height, settings.graphicsQuality);
@@ -545,7 +594,7 @@ export class QuietHoursRenderer {
       quality: settings.graphicsQuality,
       guidance: guidanceState,
       isPlay: isNowPlay,
-      helpHighlight: helpOpen,
+      helpHighlight: Boolean(guidanceContext?.helpHighlight ?? helpOpen),
     });
 
     // 2-pass NPR charcoal render (wobbly Sobel edges + 4-layer cross-hatch + paper tooth!)

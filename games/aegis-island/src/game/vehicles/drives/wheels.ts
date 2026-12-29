@@ -39,16 +39,18 @@ export const wheels: Drive = {
       v.pitch,
       v.roll,
       centerGroundY,
+      v.speed,
     );
     v.y = out.nextY;
     v.vy = out.nextVy;
     v.grounded = out.grounded;
     v.pitchTarget = out.pitchTarget;
     v.rollTarget = out.rollTarget;
-    if (v.wheelSusp.bottomOutImpact > 4 || v.wheelSusp.landImpact > 4.2) {
+    if (v.wheelSusp.landImpact > 2.2 || v.wheelSusp.bottomOutImpact > 4) {
       const hard = Math.max(v.wheelSusp.bottomOutImpact, v.wheelSusp.landImpact);
-      v.squat = Math.min(1, hard / 14);
-      v.ev.sound(hard > 11 ? "suspension-bottom" : "suspension", v, clamp01(hard / 14));
+      v.squat = Math.min(1, Math.max(v.squat, hard / 12));
+      v.landDip = Math.min(1, Math.max(v.landDip, hard / 14));
+      if (hard > 4) v.ev.sound(hard > 11 ? "suspension-bottom" : "suspension", v, clamp01(hard / 14));
     }
   },
 

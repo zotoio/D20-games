@@ -232,6 +232,8 @@ export function stepWheelSuspension(
   pitch = st.pitch,
   roll = st.roll,
   centerGroundY?: number,
+  /** Horizontal speed (m/s); used only for airborne aerodynamic downforce. */
+  speed = 0,
 ): { nextY: number; nextVy: number; grounded: boolean; pitchTarget: number; rollTarget: number } {
   const wasGrounded = st.grounded[0] || st.grounded[1] || st.grounded[2] || st.grounded[3];
   st.bottomOutImpact = 0;
@@ -288,22 +290,42 @@ export function stepWheelSuspension(
   const avgSupport = (rawForces[0] + rawForces[1] + rawForces[2] + rawForces[3]) * 0.25;
   accelY += avgSupport;
 
-  let nextVy = clamp(vy + accelY * dt, -36, 16);
+  // Airborne speed downforce shortens moon-float arcs without changing grounded feel.
+  if (contactCount === 0) {
+    const downforce = params.gravity * (0.22 + 0.58 * clamp01(speed / 22));
+    accelY -= downforce;
+  }
+
+  let nextVy = clamp(vy + accelY * dt, -42, 14);
   let nextY = y + nextVy * dt;
 
-  // Hard bump-stop floor follows the wheel contact plane (plus centre crest clearance to prevent belly penetration).
+  // Soft suspension travel below the wheel plane; hard floor still blocks belly penetration.
   const avgGround = (wheelGroundY[0] + wheelGroundY[1] + wheelGroundY[2] + wheelGroundY[3]) * 0.25;
-  const minHullY = centerGroundY !== undefined ? Math.max(avgGround, centerGroundY) : avgGround;
+  const softFloor = avgGround - params.maxCompression * 0.55;
+  const hardFloor =
+    centerGroundY !== undefined ? Math.max(softFloor, centerGroundY - 0.02) : softFloor;
   let hitBumpStop = false;
-  if (nextY <= minHullY) {
+  if (nextY <= hardFloor) {
     hitBumpStop = true;
     if (!wasGrounded && -vy > 2.2) {
       st.landImpact = -vy;
     }
-    nextY = minHullY;
-    // Carry upward ramp velocity only from the wheel-plane slope, never from a sharp single-point crest clamp.
-    const slopeVy = dt > 1e-6 && avgGround > y ? clamp((avgGround - y) / dt, 0, 6) : 0;
-    nextVy = nextVy < 0 ? slopeVy : Math.max(nextVy * 0.25, slopeVy);
+    nextY = hardFloor;
+    // Absorb downward impact with a small springy rebound — never invent upward climb KE.
+    if (nextVy < 0) {
+      const restitution = clamp(0.14 - 0.0035 * -nextVy, 0.03, 0.14);
+      nextVy = Math.min(-nextVy * restitution, 4.2);
+    } else {
+      nextVy = 0;
+    }
+    // Snap wheel compressions toward bump-stop so touchdown reads as planted squash.
+    if (st.landImpact > 0) {
+      const squash = clamp(st.landImpact / 18, 0.35, 1);
+      for (let w = 0; w < 4; w++) {
+        st.compression[w] = Math.max(st.compression[w]!, params.maxCompression * squash);
+        st.grounded[w] = true;
+      }
+    }
     contactCount = Math.max(contactCount, 2);
   } else if (contactCount > 0 && !wasGrounded && -vy > 2.5) {
     st.landImpact = -vy;
@@ -311,8 +333,8 @@ export function stepWheelSuspension(
 
   const grounded = hitBumpStop || contactCount > 0;
 
-  // When resting calmly on flat ground, snap tiny residual spring velocity cleanly to 0 (no jitter!).
-  if (grounded && Math.abs(nextVy) < 0.08 && Math.abs(nextY - avgGround) < 0.05) {
+  // When resting calmly near equilibrium ride height, snap tiny residual spring velocity cleanly to 0.
+  if (grounded && Math.abs(nextVy) < 0.08 && Math.abs(nextY - avgGround) < 0.06) {
     nextY = avgGround;
     nextVy = 0;
   }
@@ -327,7 +349,7 @@ export function stepWheelSuspension(
 
   st.pitch = pitchTarget;
   st.roll = rollTarget;
-  st.heave = clamp(nextY - avgGround, -0.18, 0.22);
+  st.heave = clamp(nextY - avgGround, -params.maxCompression * 0.55, 0.22);
   return { nextY, nextVy, grounded, pitchTarget, rollTarget };
 }
 

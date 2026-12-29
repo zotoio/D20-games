@@ -117,17 +117,17 @@ def main() -> None:
     pad_rough = np.clip(0.48 + (1.0 - pad_h) * 0.18, 0.42, 0.70)
     write_set("glove_knuckle", pad_alb, pad_h, pad_rough, np.full_like(pad_h, 0.04), 1.8)
 
-    fold = np.clip(np.sin(np.linspace(0, 18 * math.pi, RES, endpoint=False))[:, None] * 0.5 + 0.5, 0.0, 1.0)
-    fold_x = np.clip(np.sin(np.linspace(0, 7 * math.pi, RES, endpoint=False))[None, :] * 0.5 + 0.5, 0.0, 1.0)
-    sleeve_h = np.clip(weave * 0.36 + tileable_noise(RES, 40, 41) * 0.22 + fold * 0.34 + fold_x * 0.18, 0.0, 1.0)
+    fold = np.clip(np.sin(np.linspace(0, 10 * math.pi, RES, endpoint=False))[:, None] * 0.5 + 0.5, 0.0, 1.0)
+    fold_x = np.clip(np.sin(np.linspace(0, 4 * math.pi, RES, endpoint=False))[None, :] * 0.5 + 0.5, 0.0, 1.0)
+    sleeve_h = np.clip(weave * 0.42 + tileable_noise(RES, 40, 41) * 0.18 + fold * 0.12 + fold_x * 0.06, 0.0, 1.0)
     sleeve_stitch = stitch_mask(RES, 20, 10, 10, (320, 980, 1540))
-    sleeve_h = np.clip(sleeve_h + sleeve_stitch * 0.22, 0.0, 1.0)
+    sleeve_h = np.clip(sleeve_h + sleeve_stitch * 0.16, 0.0, 1.0)
     sleeve_alb = np.stack(
         [0.20 + sleeve_h * 0.06, 0.22 + sleeve_h * 0.06, 0.17 + sleeve_h * 0.045],
         axis=-1,
     )
     sleeve_rough = np.clip(0.84 + (1.0 - sleeve_h) * 0.12, 0.78, 0.98)
-    write_set("sleeve_cordura", sleeve_alb, sleeve_h, sleeve_rough, np.zeros_like(sleeve_h), 2.35)
+    write_set("sleeve_cordura", sleeve_alb, sleeve_h, sleeve_rough, np.zeros_like(sleeve_h), 1.15)
     print(f"wrote PBR maps to {OUT}")
 
 

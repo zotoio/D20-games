@@ -25,6 +25,7 @@ import {
 } from "../content/weird.ts";
 import type { CoastLayout } from "../world/coast.ts";
 import { terrainHeight } from "../world/terrain.ts";
+import { FirstPersonViewModel } from "./viewmodel.ts";
 import {
   buildCoastalCroftHut,
   buildCoastalHeadlands,
@@ -371,6 +372,7 @@ export class HighlandStage {
   private readonly centralFlowers: THREE.Group;
   private readonly handsGroup: THREE.Group;
   private readonly brushPivot: THREE.Group;
+  private readonly viewModel: FirstPersonViewModel;
   private readonly handFoodMeshes: THREE.Mesh[] = [];
   private readonly handFoodMats: THREE.MeshStandardMaterial[] = [];
   private readonly handSeedMeshes: THREE.Mesh[] = [];
@@ -2122,6 +2124,9 @@ export class HighlandStage {
     this.brushPivot.add(rightSleeve, rightHand, this.brushMeshGroup, this.brushStaticGroup, this.brushKelpGroup);
     this.handsGroup.add(this.brushPivot);
 
+    this.viewModel = new FirstPersonViewModel(this.scene.environment);
+    this.owned.push(this.viewModel);
+
     // 17. Pre-allocated 96-slot Stop-Motion Particle Pool:
     // Soft rounded woolly tufts for wool/dust/petals/feathers + compact shards for bolts/splinters.
     this.particleWoolGeo = this.keep(new THREE.SphereGeometry(0.044, 12, 10));
@@ -2316,9 +2321,9 @@ export class HighlandStage {
       }
     }
 
-    // 6. First-Person Wooden Brush GLB (`farmer-brush.glb`)
+    // 6. Legacy First-Person Wooden Brush GLB (`farmer-brush.glb`) skipped when hero ViewModel is mounted
     const brushGlb = loaded.models.get("farmerBrush");
-    if (brushGlb) {
+    if (brushGlb && !this.viewModel.isReady) {
       for (const child of [...this.brushMeshGroup.children]) {
         child.visible = false;
       }
@@ -2555,6 +2560,7 @@ export class HighlandStage {
     this.renderer.setSize(width, height, false);
     const buf = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     this.tiltShift?.resize(buf.x || width, buf.y || height);
+    this.viewModel.resize(width, height);
   }
 
   render(snap: StageSnapshot): void {
@@ -3238,6 +3244,24 @@ export class HighlandStage {
       rig.grassTuft.visible = Boolean(g.carriedFood);
     }
 
+    // Hide legacy procedural hands once the hero GLB viewmodel layer is ready
+    this.handsGroup.visible = !this.viewModel.isReady;
+    this.viewModel.update({
+      dt,
+      renderTime,
+      playerX: p.x,
+      playerZ: p.z,
+      playerYaw: p.yaw,
+      playerPitch: p.pitch,
+      brushSwingTimer: p.brushSwingTimer,
+      activeBrush: snap.activeBrush,
+      carryingFood: p.carryingFood,
+      carryingSeeds: p.carryingSeeds,
+      reducedMotion: snap.reducedMotion,
+      anomalyTintHex: snap.activeAnomaly ? WEIRD_ANOMALIES[snap.activeAnomaly].tintHex : null,
+      anomalyStrength: snap.activeAnomaly ? 1 : 0,
+    });
+
     // Render with dynamic miniature diorama tilt-shift DOF pass (strong on wide shots, sweeps & zooms;
     // razor-crisp on hero Highland cow close-ups; bypassed under reducedMotion)
     if (this.tiltShift) {
@@ -3254,6 +3278,7 @@ export class HighlandStage {
       this.renderer.render(this.scene, this.camera);
       this.lastSceneCalls = this.renderer.info.render.calls;
     }
+    this.viewModel.render(this.renderer);
   }
 
   getDiagnostics(): {

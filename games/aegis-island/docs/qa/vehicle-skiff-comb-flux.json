@@ -1,0 +1,86 @@
+{
+  "method": "steady-window spectral flux, envelope modulation, and real-cepstrum comb peak (1-25 ms)",
+  "note": "Lower envMod and fluxStd mean less flanger/wah. Lower cepstrumRatio means weaker delayed-copy combing.",
+  "windows": {
+    "prev drive coast 7.4-9.8": {
+      "fluxMedian": 26.976,
+      "fluxStd": 10.062,
+      "envMod": 0.183,
+      "cepstrumPeak": 0.01917,
+      "cepstrumRatio": 0.162,
+      "delayMs": 1.15,
+      "rmsDb": -20.2,
+      "peakDb": -6.0
+    },
+    "new drive coast 7.4-9.8": {
+      "fluxMedian": 19.059,
+      "fluxStd": 3.984,
+      "envMod": 0.081,
+      "cepstrumPeak": 0.02099,
+      "cepstrumRatio": 0.181,
+      "delayMs": 1.1,
+      "rmsDb": -24.3,
+      "peakDb": -11.2
+    },
+    "prev drive onload 3.5-6.5": {
+      "fluxMedian": 33.183,
+      "fluxStd": 13.469,
+      "envMod": 0.212,
+      "cepstrumPeak": 0.02506,
+      "cepstrumRatio": 0.205,
+      "delayMs": 1.1,
+      "rmsDb": -17.4,
+      "peakDb": -4.7
+    },
+    "new drive onload 3.5-6.5": {
+      "fluxMedian": 31.984,
+      "fluxStd": 3.08,
+      "envMod": 0.04,
+      "cepstrumPeak": 0.02223,
+      "cepstrumRatio": 0.129,
+      "delayMs": 1.1,
+      "rmsDb": -19.6,
+      "peakDb": -7.5
+    },
+    "prev boost 3.0-6.8": {
+      "fluxMedian": 33.629,
+      "fluxStd": 6.73,
+      "envMod": 0.086,
+      "cepstrumPeak": 0.02573,
+      "cepstrumRatio": 0.178,
+      "delayMs": 1.08,
+      "rmsDb": -19.2,
+      "peakDb": -5.3
+    },
+    "new boost 3.0-6.8": {
+      "fluxMedian": 30.068,
+      "fluxStd": 3.582,
+      "envMod": 0.073,
+      "cepstrumPeak": 0.0209,
+      "cepstrumRatio": 0.119,
+      "delayMs": 1.1,
+      "rmsDb": -20.2,
+      "peakDb": -7.9
+    },
+    "prev crash 13.9-14.6": {
+      "fluxMedian": 47.899,
+      "fluxStd": 20.908,
+      "envMod": 0.367,
+      "cepstrumPeak": 0.02331,
+      "cepstrumRatio": 0.12,
+      "delayMs": 13.27,
+      "rmsDb": -16.8,
+      "peakDb": -3.3
+    },
+    "new crash 13.9-14.6": {
+      "fluxMedian": 13.829,
+      "fluxStd": 3.298,
+      "envMod": 0.116,
+      "cepstrumPeak": 0.02345,
+      "cepstrumRatio": 0.194,
+      "delayMs": 1.31,
+      "rmsDb": -27.2,
+      "peakDb": -15.4
+    }
+  }
+}

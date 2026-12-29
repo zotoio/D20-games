@@ -2,7 +2,7 @@
 
 All external recordings in this directory were individually verified as **CC0 1.0 (Public Domain Dedication)** on Freesound before download. Waveguide engine loops (`rover_wg_*.ogg`) were pre-rendered from our TypeScript port of **Antonio-R1/engine-sound-generator** (**MIT License**).
 
-Total asset size: **0.74 MB** across 33 gapless OGG/Opus files (48 kHz, 64–88 kbps VBR), lazy-loaded on interaction/vehicle mount.
+Total asset size: **~2.3 MB** across 47 gapless OGG/Opus files (48 kHz, 56–88 kbps VBR), lazy-loaded on interaction/vehicle mount. Legacy alias files `skiff_idle.ogg` / `skiff_hover.ogg` / `skiff_turbine.ogg` are copies of on-load RPM bands for older tooling and are not loaded by the runtime.
 
 ## Freesound CC0 1.0 Recordings
 
@@ -12,10 +12,12 @@ Total asset size: **0.74 MB** across 33 gapless OGG/Opus files (48 kHz, 64–88 
 | `rover_4wd_low.ogg` | Toyota Hilux 4x4 low-mid load loop (23.0-27.3 s) | [Freesound - 4WD Engine & Rev.wav by Alex_hears_things](https://freesound.org/people/Alex_hears_things/sounds/379914/) | `Alex_hears_things` | CC0 1.0 |
 | `rover_4wd_mid.ogg` | Toyota Hilux 4x4 mid-high load loop (53.0-57.6 s) | [Freesound - 4WD Engine & Rev.wav by Alex_hears_things](https://freesound.org/people/Alex_hears_things/sounds/379914/) | `Alex_hears_things` | CC0 1.0 |
 | `rover_accel_high.ogg` | Car accelerating high-RPM load loop (24.0-28.4 s) | [Freesound - Acceleration 3.wav by biholao](https://freesound.org/people/biholao/sounds/370276/) | `biholao` | CC0 1.0 |
-| `skiff_idle.ogg` | Jet aircraft idle turbine loop (2.0-6.6 s, LP filtered) | [Freesound - Idle F-22 Jet Plane.flac by qubodup](https://freesound.org/people/qubodup/sounds/187734/) | `qubodup` | CC0 1.0 |
-| `skiff_hover.ogg` | LCAC hovercraft air-cushion engine loop (1.0-5.8 s, LP filtered) | [Freesound - Hovercraft Loop.flac by qubodup](https://freesound.org/people/qubodup/sounds/187684/) | `qubodup` | CC0 1.0 |
-| `skiff_turbine.ogg` | Jet turbine steady thrust roar loop (20.0-24.8 s, LP 5.6/6.8 kHz) | [Freesound - Jet Turbine Noise.flac by qubodup](https://freesound.org/people/qubodup/sounds/205581/) | `qubodup` | CC0 1.0 |
-| `skiff_boost.ogg` | Air pressure release surge loop for hover boost (1.0-4.7 s, LP filtered) | [Freesound - PRESSURE DROP by SamuelGremaud](https://freesound.org/people/SamuelGremaud/sounds/457441/) | `SamuelGremaud` | CC0 1.0 |
+| `skiff_rpm_*_on.ogg` | 10 s on-load RPM bank; adjacent bands from different recordings | [YachtIdleStart by blaukreuz](https://freesound.org/people/blaukreuz/sounds/195743/), [fishing boat idle/rev by kyles](https://freesound.org/people/kyles/sounds/451400/), [Motor 2 by abricenop](https://freesound.org/people/abricenop/sounds/334173/), [Thailand outboard by kyles](https://freesound.org/people/kyles/sounds/177702/), [outboard by titi2](https://freesound.org/people/titi2/sounds/564422/), [Jetski.wav by wjauch](https://freesound.org/people/wjauch/sounds/212441/) | `blaukreuz`, `kyles`, `abricenop`, `titi2`, `wjauch` | CC0 1.0 |
+| `skiff_rpm_*_off.ogg` | 10 s off-load / coasting bank; different recording from the matching on-load band | Same source pool as on-load, different slices | same | CC0 1.0 |
+| `skiff_hull.ogg` | Low mechanical hull / hovercraft body rumble | [Inside Khivus-6 hovercraft by Walking.With.Microphones](https://freesound.org/people/Walking.With.Microphones/sounds/556053/) | `Walking.With.Microphones` | CC0 1.0 |
+| `skiff_cavitation.ogg` | On-throttle cavitation / exhaust hiss (steam + bow spray + outboard grit) | [steam_hiss by wubitog](https://freesound.org/people/wubitog/sounds/234782/), [Sailing boat bow wave by Pfannkuchn](https://freesound.org/people/Pfannkuchn/sounds/360631/), [outboard by titi2](https://freesound.org/people/titi2/sounds/564422/) | `wubitog`, `Pfannkuchn`, `titi2` | CC0 1.0 |
+| `skiff_burble.ogg` | Soft off-load / coasting burble, highs pulled down | [fishing boat idle/rev by kyles](https://freesound.org/people/kyles/sounds/451400/) | `kyles` | CC0 1.0 |
+| `skiff_boost.ogg` | Jet-ski full-throttle wash + wake spray + low-mid outboard body, LP ≈ 5.4 kHz | [Jetski.wav by wjauch](https://freesound.org/people/wjauch/sounds/212441/), [Sailing boat bow wave by Pfannkuchn](https://freesound.org/people/Pfannkuchn/sounds/360631/), [outboard by titi2](https://freesound.org/people/titi2/sounds/564422/) | `wjauch`, `Pfannkuchn`, `titi2` | CC0 1.0 |
 | `water_spray.ogg` | Close stereo bow wave water spray loop (8.0-12.6 s) | [Freesound - Sailing boat, bow wave (close perspective) by Pfannkuchn](https://freesound.org/people/Pfannkuchn/sounds/360631/) | `Pfannkuchn` | CC0 1.0 |
 | `skid_road.ogg` | XY-stereo rubber tyres squealing on asphalt (0.25-1.65 s) | [Freesound - Tires Squeaking.aif by RutgerMuller](https://freesound.org/people/RutgerMuller/sounds/104026/) | `RutgerMuller` | CC0 1.0 |
 | `roll_gravel.ogg` | Honda CR-V SUV driving on gravel driveway (0.6-5.2 s) | [Freesound - gravel road by seth-m](https://freesound.org/people/seth-m/sounds/341069/) | `seth-m` | CC0 1.0 |
@@ -36,7 +38,8 @@ Total asset size: **0.74 MB** across 33 gapless OGG/Opus files (48 kHz, 64–88 
 
 ## Processing Notes
 
-- Every looping file uses equal-power tail-to-head crossfading (or exact integer-cycle wrap with 12 ms splice for waveguide loops) to eliminate loop seams.
-- Turbine, hover, boost, and wind layers are double-lowpass filtered below 7 kHz so no shrill tonal spikes exceed broadband energy above 8 kHz.
+- Every looping file uses equal-power tail-to-head crossfading to eliminate loop seams.
+- Skiff RPM loops are 10 s steady-RPM slices with zero-crossing / equal-power splices. Adjacent bands and on/off pairs use different recordings so pitch-offset copies of one source never play together.
+- Boost is a recorded jet-ski wash plus wake spray and low-mid outboard body, lowpassed near 5.4 kHz.
 - One-shot impacts are loudnormed to `-16 LUFS` / `-2.0 dBTP` before Opus encoding.
 - No Stable Audio 3 or non-CC0/non-MIT assets are used.

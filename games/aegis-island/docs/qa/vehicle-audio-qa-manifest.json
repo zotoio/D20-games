@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-29T07:50:10.789Z",
-  "gitHead": "0c01726",
+  "capturedAt": "2026-12-29T08:28:46.008Z",
+  "gitHead": "3e002f5",
   "captureMethod": "Chromium OfflineAudioContext (48 kHz stereo) driving live VehicleAudioBank + SampleVehicleVoice + master limiter/ceiling",
   "oscillatorTripwire": "strict (fails immediately if createOscillator or new OscillatorNode is invoked)",
   "totalOscillatorAttempts": 0,
@@ -645,17 +645,17 @@
       "path": "games/aegis-island/docs/qa/vehicle-skiff-drive-qa.ogg",
       "spectrogramPath": "games/aegis-island/docs/qa/vehicle-skiff-drive-qa-spec.png",
       "durationSec": 25,
-      "loadedAssets": 33,
+      "loadedAssets": 47,
       "oscillatorViolations": 0,
-      "rawPeak": 0.7881,
+      "rawPeak": 0.7425,
       "metrics": {
-        "sizeBytes": 219687,
-        "lufs": -16.9,
-        "lra": 9.3,
-        "truePeakDb": -5,
-        "below6kRmsDb": -21.908261,
-        "above8kRmsDb": -38.063359,
-        "above8kPeakDb": -17.440491
+        "sizeBytes": 198961,
+        "lufs": -17.8,
+        "lra": 9.9,
+        "truePeakDb": -4.6,
+        "below6kRmsDb": -22.463039,
+        "above8kRmsDb": -35.605811,
+        "above8kPeakDb": -16.103854
       },
       "snapshots": [
         {
@@ -665,107 +665,155 @@
           "boost": false,
           "reverbMode": "outdoor",
           "activeBuffers": {
-            "skiff_idle.ogg": {
-              "gain": 0.4323,
-              "rate": 0.9346
+            "skiff_rpm_1_on.ogg": {
+              "gain": 0.0618,
+              "rate": 1.0263
             },
-            "skiff_hover.ogg": {
-              "gain": 0.2307,
-              "rate": 0.8883
+            "skiff_rpm_2_on.ogg": {
+              "gain": 0.0082,
+              "rate": 0.85
             },
-            "skiff_turbine.ogg": {
-              "gain": 0.1206,
-              "rate": 0.8689
+            "skiff_rpm_1_off.ogg": {
+              "gain": 0.2059,
+              "rate": 1.0263
+            },
+            "skiff_rpm_2_off.ogg": {
+              "gain": 0.0272,
+              "rate": 0.85
+            },
+            "skiff_hull.ogg": {
+              "gain": 0.1657,
+              "rate": 0.9238
+            },
+            "skiff_cavitation.ogg": {
+              "gain": 0.0518,
+              "rate": 0.9445
+            },
+            "skiff_burble.ogg": {
+              "gain": 0.4707,
+              "rate": 0.9251
             }
           }
         },
         {
           "t": 5,
           "surface": "water",
-          "speed": 15.2,
+          "speed": 17,
           "boost": false,
           "reverbMode": "outdoor",
           "activeBuffers": {
-            "skiff_idle.ogg": {
-              "gain": 0.362,
-              "rate": 1.0206
+            "skiff_rpm_4_on.ogg": {
+              "gain": 0.0982,
+              "rate": 1.15
             },
-            "skiff_hover.ogg": {
-              "gain": 0.3649,
-              "rate": 0.9638
+            "skiff_rpm_5_on.ogg": {
+              "gain": 0.4299,
+              "rate": 0.9565
             },
-            "skiff_turbine.ogg": {
-              "gain": 0.3076,
-              "rate": 0.9503
+            "skiff_rpm_4_off.ogg": {
+              "gain": 0.0121,
+              "rate": 1.15
+            },
+            "skiff_rpm_5_off.ogg": {
+              "gain": 0.0528,
+              "rate": 0.9565
+            },
+            "skiff_hull.ogg": {
+              "gain": 0.2251,
+              "rate": 0.9634
+            },
+            "skiff_cavitation.ogg": {
+              "gain": 0.5017,
+              "rate": 0.9906
+            },
+            "skiff_burble.ogg": {
+              "gain": 0.0482,
+              "rate": 0.9646
             },
             "water_spray.ogg": {
-              "gain": 0.4205,
-              "rate": 0.9503
+              "gain": 0.4426,
+              "rate": 0.9613
             },
             "wind_rush.ogg": {
-              "gain": 0.1903,
-              "rate": 0.9426
+              "gain": 0.2363,
+              "rate": 0.9688
             }
           }
         },
         {
           "t": 9,
           "surface": "water",
-          "speed": 27,
+          "speed": 26,
           "boost": false,
           "reverbMode": "outdoor",
           "activeBuffers": {
-            "skiff_idle.ogg": {
-              "gain": 0.301,
-              "rate": 1.0595
+            "skiff_rpm_4_on.ogg": {
+              "gain": 0.0305,
+              "rate": 1.0981
             },
-            "skiff_hover.ogg": {
-              "gain": 0.4257,
-              "rate": 1.0294
+            "skiff_rpm_5_on.ogg": {
+              "gain": 0.0156,
+              "rate": 0.85
             },
-            "skiff_turbine.ogg": {
-              "gain": 0.4106,
-              "rate": 1.0209
+            "skiff_rpm_4_off.ogg": {
+              "gain": 0.2414,
+              "rate": 1.0981
+            },
+            "skiff_rpm_5_off.ogg": {
+              "gain": 0.1235,
+              "rate": 0.85
+            },
+            "skiff_hull.ogg": {
+              "gain": 0.2596,
+              "rate": 0.9864
+            },
+            "skiff_cavitation.ogg": {
+              "gain": 0.0252,
+              "rate": 1.0174
+            },
+            "skiff_burble.ogg": {
+              "gain": 0.4334,
+              "rate": 0.9556
             },
             "water_spray.ogg": {
-              "gain": 0.5617,
-              "rate": 1.0209
+              "gain": 0.5498,
+              "rate": 1.0149
             },
             "wind_rush.ogg": {
-              "gain": 0.5056,
-              "rate": 1.1104
+              "gain": 0.4749,
+              "rate": 1.0962
             }
           }
         },
         {
           "t": 12,
           "surface": "water",
-          "speed": 41,
+          "speed": 42,
           "boost": true,
           "reverbMode": "outdoor",
           "activeBuffers": {
-            "skiff_idle.ogg": {
-              "gain": 0.2289,
-              "rate": 1.12
+            "skiff_rpm_6_on.ogg": {
+              "gain": 0.4449,
+              "rate": 1
             },
-            "skiff_hover.ogg": {
-              "gain": 0.52,
-              "rate": 1.1068
+            "skiff_hull.ogg": {
+              "gain": 0.2727,
+              "rate": 1.0272
             },
-            "skiff_turbine.ogg": {
-              "gain": 0.7587,
-              "rate": 1.1843
+            "skiff_cavitation.ogg": {
+              "gain": 0.8507,
+              "rate": 1.0651
             },
             "skiff_boost.ogg": {
-              "gain": 0.52,
-              "rate": 1.1119
+              "gain": 0.46,
+              "rate": 1.0472
             },
             "water_spray.ogg": {
-              "gain": 0.7285,
-              "rate": 1.1043
+              "gain": 0.9477,
+              "rate": 1.1102
             },
             "wind_rush.ogg": {
-              "gain": 0.6184,
+              "gain": 0.6134,
               "rate": 1.16
             }
           }
@@ -777,17 +825,33 @@
           "boost": false,
           "reverbMode": "outdoor",
           "activeBuffers": {
-            "skiff_idle.ogg": {
-              "gain": 0.3494,
-              "rate": 0.9966
+            "skiff_rpm_3_on.ogg": {
+              "gain": 0.0131,
+              "rate": 1.15
             },
-            "skiff_hover.ogg": {
-              "gain": 0.3274,
-              "rate": 0.9774
+            "skiff_rpm_4_on.ogg": {
+              "gain": 0.102,
+              "rate": 0.9747
             },
-            "skiff_turbine.ogg": {
-              "gain": 0.2303,
+            "skiff_rpm_3_off.ogg": {
+              "gain": 0.0305,
+              "rate": 1.15
+            },
+            "skiff_rpm_4_off.ogg": {
+              "gain": 0.2384,
+              "rate": 0.9747
+            },
+            "skiff_hull.ogg": {
+              "gain": 0.2274,
               "rate": 0.9649
+            },
+            "skiff_cavitation.ogg": {
+              "gain": 0.1014,
+              "rate": 0.9924
+            },
+            "skiff_burble.ogg": {
+              "gain": 0.3935,
+              "rate": 0.9502
             },
             "wind_rush.ogg": {
               "gain": 0.2403,
@@ -802,17 +866,33 @@
           "boost": false,
           "reverbMode": "cave",
           "activeBuffers": {
-            "skiff_idle.ogg": {
-              "gain": 0.3628,
-              "rate": 1.005
+            "skiff_rpm_4_on.ogg": {
+              "gain": 0.2528,
+              "rate": 1.0622
             },
-            "skiff_hover.ogg": {
-              "gain": 0.3406,
-              "rate": 0.963
+            "skiff_rpm_5_on.ogg": {
+              "gain": 0.0796,
+              "rate": 0.85
             },
-            "skiff_turbine.ogg": {
-              "gain": 0.2657,
-              "rate": 0.9494
+            "skiff_rpm_4_off.ogg": {
+              "gain": 0.1591,
+              "rate": 1.0622
+            },
+            "skiff_rpm_5_off.ogg": {
+              "gain": 0.0501,
+              "rate": 0.85
+            },
+            "skiff_hull.ogg": {
+              "gain": 0.2174,
+              "rate": 0.9583
+            },
+            "skiff_cavitation.ogg": {
+              "gain": 0.2977,
+              "rate": 0.9847
+            },
+            "skiff_burble.ogg": {
+              "gain": 0.22,
+              "rate": 0.954
             },
             "water_spray.ogg": {
               "gain": 0.4187,
@@ -831,17 +911,33 @@
           "boost": false,
           "reverbMode": "outdoor",
           "activeBuffers": {
-            "skiff_idle.ogg": {
-              "gain": 0.403,
-              "rate": 0.9533
+            "skiff_rpm_2_on.ogg": {
+              "gain": 0.0446,
+              "rate": 1.088
             },
-            "skiff_hover.ogg": {
-              "gain": 0.2599,
-              "rate": 0.9197
+            "skiff_rpm_3_on.ogg": {
+              "gain": 0.0196,
+              "rate": 0.85
             },
-            "skiff_turbine.ogg": {
-              "gain": 0.1507,
-              "rate": 0.9028
+            "skiff_rpm_2_off.ogg": {
+              "gain": 0.2065,
+              "rate": 1.088
+            },
+            "skiff_rpm_3_off.ogg": {
+              "gain": 0.0906,
+              "rate": 0.85
+            },
+            "skiff_hull.ogg": {
+              "gain": 0.1875,
+              "rate": 0.9383
+            },
+            "skiff_cavitation.ogg": {
+              "gain": 0.0382,
+              "rate": 0.9614
+            },
+            "skiff_burble.ogg": {
+              "gain": 0.4743,
+              "rate": 0.9328
             },
             "water_spray.ogg": {
               "gain": 0.3255,
@@ -857,41 +953,41 @@
       "oneShots": [
         {
           "file": "crash_thump.ogg",
-          "gain": 0.6155,
+          "gain": 0.1383,
           "delay": 0,
           "at": 14.1
         },
         {
-          "file": "crash_heavy.ogg",
-          "gain": 0.6265,
+          "file": "crash_med.ogg",
+          "gain": 0.1278,
           "delay": 0.01,
           "at": 14.1
         },
         {
           "file": "crash_metal.ogg",
-          "gain": 0.3916,
-          "delay": 0.09,
+          "gain": 0.0639,
+          "delay": 0.06,
           "at": 14.1
         }
       ]
     },
     {
       "id": "vehicle-skiff-boost-qa",
-      "label": "Skiff 10s water boost surge (sustained boost, filtered air surge, wind)",
+      "label": "Skiff 10s water boost surge (sustained boost, broadband rush, wind)",
       "path": "games/aegis-island/docs/qa/vehicle-skiff-boost-qa.ogg",
       "spectrogramPath": "games/aegis-island/docs/qa/vehicle-skiff-boost-qa-spec.png",
       "durationSec": 10,
-      "loadedAssets": 33,
+      "loadedAssets": 47,
       "oscillatorViolations": 0,
-      "rawPeak": 0.7453,
+      "rawPeak": 0.7493,
       "metrics": {
-        "sizeBytes": 90423,
-        "lufs": -17.2,
-        "lra": 4.1,
-        "truePeakDb": -7.8,
-        "below6kRmsDb": -22.544402,
-        "above8kRmsDb": -37.696903,
-        "above8kPeakDb": -21.239835
+        "sizeBytes": 83749,
+        "lufs": -17.4,
+        "lra": 4.8,
+        "truePeakDb": -7.1,
+        "below6kRmsDb": -22.536868,
+        "above8kRmsDb": -34.789068,
+        "above8kPeakDb": -17.676993
       },
       "snapshots": [
         {
@@ -901,17 +997,33 @@
           "boost": false,
           "reverbMode": "outdoor",
           "activeBuffers": {
-            "skiff_idle.ogg": {
-              "gain": 0.3473,
-              "rate": 1.0148
+            "skiff_rpm_4_on.ogg": {
+              "gain": 0.2045,
+              "rate": 1.15
             },
-            "skiff_hover.ogg": {
-              "gain": 0.3558,
-              "rate": 0.9796
+            "skiff_rpm_5_on.ogg": {
+              "gain": 0.1776,
+              "rate": 0.85
             },
-            "skiff_turbine.ogg": {
-              "gain": 0.2901,
-              "rate": 0.9672
+            "skiff_rpm_4_off.ogg": {
+              "gain": 0.1288,
+              "rate": 1.15
+            },
+            "skiff_rpm_5_off.ogg": {
+              "gain": 0.1118,
+              "rate": 0.85
+            },
+            "skiff_hull.ogg": {
+              "gain": 0.2289,
+              "rate": 0.966
+            },
+            "skiff_cavitation.ogg": {
+              "gain": 0.3109,
+              "rate": 0.9936
+            },
+            "skiff_burble.ogg": {
+              "gain": 0.2156,
+              "rate": 0.9579
             },
             "water_spray.ogg": {
               "gain": 0.4545,
@@ -930,24 +1042,24 @@
           "boost": true,
           "reverbMode": "outdoor",
           "activeBuffers": {
-            "skiff_idle.ogg": {
-              "gain": 0.2031,
-              "rate": 1.1194
+            "skiff_rpm_6_on.ogg": {
+              "gain": 0.4445,
+              "rate": 1
             },
-            "skiff_hover.ogg": {
-              "gain": 0.5191,
-              "rate": 1.1345
+            "skiff_hull.ogg": {
+              "gain": 0.2857,
+              "rate": 1.0374
             },
-            "skiff_turbine.ogg": {
-              "gain": 0.8098,
-              "rate": 1.214
+            "skiff_cavitation.ogg": {
+              "gain": 0.8869,
+              "rate": 1.077
             },
             "skiff_boost.ogg": {
-              "gain": 0.52,
-              "rate": 1.1353
+              "gain": 0.46,
+              "rate": 1.0574
             },
             "water_spray.ogg": {
-              "gain": 0.7881,
+              "gain": 1.0087,
               "rate": 1.134
             },
             "wind_rush.ogg": {
@@ -963,24 +1075,24 @@
           "boost": true,
           "reverbMode": "outdoor",
           "activeBuffers": {
-            "skiff_idle.ogg": {
-              "gain": 0.2031,
-              "rate": 1.12
+            "skiff_rpm_6_on.ogg": {
+              "gain": 0.4449,
+              "rate": 1
             },
-            "skiff_hover.ogg": {
-              "gain": 0.52,
-              "rate": 1.1345
+            "skiff_hull.ogg": {
+              "gain": 0.2857,
+              "rate": 1.0374
             },
-            "skiff_turbine.ogg": {
-              "gain": 0.8098,
-              "rate": 1.214
+            "skiff_cavitation.ogg": {
+              "gain": 0.8869,
+              "rate": 1.077
             },
             "skiff_boost.ogg": {
-              "gain": 0.52,
-              "rate": 1.1353
+              "gain": 0.46,
+              "rate": 1.0574
             },
             "water_spray.ogg": {
-              "gain": 0.7881,
+              "gain": 1.0087,
               "rate": 1.134
             },
             "wind_rush.ogg": {
@@ -996,17 +1108,33 @@
           "boost": false,
           "reverbMode": "outdoor",
           "activeBuffers": {
-            "skiff_idle.ogg": {
-              "gain": 0.2572,
-              "rate": 1.0524
+            "skiff_rpm_5_on.ogg": {
+              "gain": 0.0771,
+              "rate": 1.0973
             },
-            "skiff_hover.ogg": {
-              "gain": 0.4146,
-              "rate": 1.0764
+            "skiff_rpm_6_on.ogg": {
+              "gain": 0.0394,
+              "rate": 0.85
             },
-            "skiff_turbine.ogg": {
-              "gain": 0.3277,
-              "rate": 1.0715
+            "skiff_rpm_5_off.ogg": {
+              "gain": 0.2567,
+              "rate": 1.0973
+            },
+            "skiff_rpm_6_off.ogg": {
+              "gain": 0.131,
+              "rate": 0.85
+            },
+            "skiff_hull.ogg": {
+              "gain": 0.296,
+              "rate": 1.0106
+            },
+            "skiff_cavitation.ogg": {
+              "gain": 0.0849,
+              "rate": 1.0457
+            },
+            "skiff_burble.ogg": {
+              "gain": 0.3688,
+              "rate": 0.973
             },
             "water_spray.ogg": {
               "gain": 0.663,
@@ -1021,5 +1149,7 @@
       ],
       "oneShots": []
     }
-  ]
+  ],
+  "skiffOnlyPass": true,
+  "priorCapturedAt": "2026-12-29T08:20:45.062Z"
 }

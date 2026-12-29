@@ -351,6 +351,11 @@ export class FacetfallApp {
     }
   }
 
+  flushSimEvents(): void {
+    this.handleEvents();
+    this.sim.events = [];
+  }
+
   private handleEvents(): void {
     for (const event of this.sim.events) {
       const face = event.face ?? this.sim.focus;

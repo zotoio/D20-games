@@ -23,12 +23,14 @@ export function attachTestHooks(app: FacetfallApp): void {
     },
     rotateCube(yaw: number) {
       rotateCube(app.sim, yaw, 0);
+      app.flushSimEvents();
     },
     setFocus(face: "dawn" | "tide" | "grove" | "ember" | "dusk" | "void") {
       setFocus(app.sim, face);
     },
     hardDrop() {
       hardDrop(app.sim);
+      app.flushSimEvents();
     },
     wellRect() {
       return app.wellRect();
@@ -40,7 +42,9 @@ export function attachTestHooks(app: FacetfallApp): void {
       return app.captureAudio();
     },
     edgeCross(edge: "left" | "right" = "right") {
-      return crossEdge(app.sim, edge);
+      const crossed = crossEdge(app.sim, edge);
+      app.flushSimEvents();
+      return crossed;
     },
     seatFlush(edge: "left" | "right" = "right") {
       const face = app.sim.faces[app.sim.focus];
@@ -98,6 +102,7 @@ export function attachTestHooks(app: FacetfallApp): void {
       face.active = { id: "spark", rot: 0, x: 2, y: Math.max(0, landY - 2) };
       const before = app.sim.stats.lines;
       hardDrop(app.sim);
+      app.flushSimEvents();
       return { cleared: app.sim.stats.lines > before, lines: app.sim.stats.lines };
     },
     forceFinale(won: boolean) {

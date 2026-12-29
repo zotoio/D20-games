@@ -962,20 +962,20 @@ body.high-contrast .mist-overlay {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  background: rgba(247, 241, 230, 0.56);
+  padding: 4px 6px;
+  background: transparent;
+  border: 0;
   position: relative;
 }
 
 .lantern-rope::before {
   content: "";
   position: absolute;
-  left: 12px;
-  right: 12px;
+  left: 6px;
+  right: 6px;
   top: 50%;
   height: 1px;
-  background: rgba(36, 43, 51, 0.16);
+  background: linear-gradient(90deg, transparent, rgba(36, 43, 51, 0.22) 12%, rgba(36, 43, 51, 0.22) 88%, transparent);
   pointer-events: none;
 }
 
@@ -1042,23 +1042,32 @@ body.high-contrast .mist-overlay {
   margin: 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px 14px;
-  border-radius: 999px;
-  background: rgba(250, 245, 236, 0.84);
-  border: 1.2px solid rgba(36, 43, 51, 0.16);
+  gap: 7px;
+  padding: 2px 10px 4px;
+  background: transparent;
+  border: 0;
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.05em;
   color: var(--qh-ink);
-  transition: background 260ms ease, border-color 260ms ease, transform 260ms ease;
+  text-shadow: 0 1px 12px rgba(248, 242, 232, 0.9);
+  position: relative;
+  transition: color 260ms ease, transform 260ms ease;
 }
 
 .goal-chip.is-done {
-  background: rgba(248, 232, 192, 0.94);
-  border-color: rgba(184, 130, 52, 0.62);
   color: #5c3f14;
   transform: scale(1.03);
+}
+
+.goal-chip.is-done::after {
+  content: "";
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 0;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, var(--qh-gold), transparent);
 }
 
 .goal-chip-icon {
@@ -1071,27 +1080,48 @@ body.high-contrast .mist-overlay {
   flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 8px 20px;
-  min-height: 36px;
+  gap: 7px;
+  padding: 6px 12px;
+  min-height: 32px;
   white-space: nowrap;
-  border-radius: 999px;
-  background: rgba(250, 245, 236, 0.86);
-  border: 1.2px solid rgba(36, 43, 51, 0.2);
-  transition: transform 180ms ease, background 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+  background: transparent;
+  border: 0;
+  position: relative;
+  text-shadow: 0 1px 12px rgba(248, 242, 232, 0.92);
+  transition: transform 180ms ease, color 200ms ease;
+}
+
+.choice-pebble::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 2px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(36, 43, 51, 0.28), transparent);
+  transition: background 200ms ease, height 200ms ease, transform 200ms ease;
 }
 
 .choice-pebble:hover,
 .choice-pebble:focus-visible {
   transform: translateY(-1px);
-  background: rgba(252, 244, 224, 0.96);
-  border-color: rgba(184, 130, 52, 0.58);
+  color: var(--qh-gold);
+}
+
+.choice-pebble:hover::after,
+.choice-pebble:focus-visible::after {
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, var(--qh-gold), transparent);
 }
 
 .choice-pebble.is-ready {
-  background: rgba(244, 218, 160, 0.94);
-  border-color: rgba(184, 130, 52, 0.82);
-  box-shadow: 0 3px 16px rgba(212, 158, 72, 0.34);
+  color: #5c3d12;
+  font-weight: 700;
+}
+
+.choice-pebble.is-ready::after {
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #c98f32, transparent);
 }
 
 .choice-icon {
@@ -1109,19 +1139,27 @@ body.high-contrast .mist-overlay {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 14px;
-  margin: 12px 0 6px;
+  gap: 18px 28px;
+  margin: 12px 0 8px;
 }
 
 .ending-medallion {
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-width: 74px;
-  padding: 10px 12px;
-  border-radius: 16px;
-  background: rgba(250, 245, 236, 0.78);
-  border: 1.2px solid rgba(36, 43, 51, 0.12);
+  min-width: 62px;
+  padding: 6px 4px;
+  background: transparent;
+  border: 0;
+  position: relative;
+}
+
+.ending-medallion::after {
+  content: "";
+  width: 22px;
+  height: 1px;
+  margin-top: 5px;
+  background: rgba(184, 130, 52, 0.42);
 }
 
 .medallion-icon {

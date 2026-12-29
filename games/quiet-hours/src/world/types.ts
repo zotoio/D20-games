@@ -29,6 +29,8 @@ export interface SceneInput {
   secondaryPressed: boolean;
   lanePressed: number; // 0..3 or -1
   digitPressed: number; // 1..4 or 0
+  /** Optional stage width/height aspect ratio so circular hit tests match rendered circles. */
+  stageAspect?: number;
 }
 
 export function emptyInput(): SceneInput {

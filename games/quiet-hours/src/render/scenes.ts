@@ -372,7 +372,7 @@ const paintSplitShift: ScenePainter = (e) => {
   ctx.fill();
   ctx.fillStyle = atm.washPrimaryRgba(0.24);
   ctx.beginPath();
-  ctx.roundRect(sx(e, 0.53), sy(e, 0.2), roomW, roomH, 18);
+  ctx.roundRect(sx(e, 0.54), sy(e, 0.2), roomW, roomH, 18);
   ctx.fill();
   ctx.restore();
 
@@ -550,7 +550,7 @@ const paintChoirOfMachines: ScenePainter = (e) => {
 
   const rects = findRects(snap.primitives);
   for (let i = 0; i < lanes; i++) {
-    const cx = sx(e, 0.22 + i * 0.18);
+    const cx = sx(e, 0.215 + i * 0.18);
     const active = rects[i]?.fill === "accent";
     const pressBounce = active && !reducedMotion ? 8 : Math.sin(time * 2 + i * 1.2) * 2;
 
@@ -619,18 +619,23 @@ const paintMisheardStreet: ScenePainter = (e) => {
 
   const rects = findRects(snap.primitives);
   for (let i = 0; i < 3; i++) {
-    const isReal = rects[i]?.fill === "paper";
-    const hx = sx(e, 0.18 + i * 0.24);
-    const hw = e.box.w * 0.17;
-    const hh = e.box.h * 0.36;
-    drawCoastalHouse(ctx, hx, sy(e, 0.8) - hh, hw, hh, time + i, atm, {
+    const signR = rects[i];
+    const houseR = rects[i + 3];
+    const isReal = signR?.fill === "paper";
+    const hxNorm = houseR?.x ?? 0.18 + i * 0.24;
+    const hwNorm = houseR?.w ?? 0.17;
+    const hyNorm = houseR?.y ?? 0.44;
+    const hhNorm = houseR?.h ?? 0.36;
+    const signCxNorm = signR ? signR.x + signR.w * 0.5 : hxNorm + hwNorm * 0.5;
+    const signCyNorm = signR ? signR.y + signR.h * 0.5 : 0.36;
+    drawCoastalHouse(ctx, sx(e, hxNorm), sy(e, hyNorm), e.box.w * hwNorm, e.box.h * hhNorm, time + i, atm, {
       lit: isReal,
       highlighted: isReal,
       doorColor: isReal ? "#5c7a62" : "#6c7682",
       reducedMotion,
     });
-    // Hanging street sign badge above each house
-    drawBadgeText(e, 0.265 + i * 0.24, 0.36, isReal ? "✓" : "?", {
+    // Hanging street sign badge drawn directly at its primitive hit-region center
+    drawBadgeText(e, signCxNorm, signCyNorm, isReal ? "✓" : "?", {
       size: 16,
       bg: true,
       color: isReal ? "#4f7252" : atm.inkMutedHex,
@@ -655,12 +660,15 @@ const paintWrongLyricWeather: ScenePainter = (e) => {
     });
   }
 
-  // Three tappable cloud ribbons matching chorus lines
+  // Three tappable cloud ribbons drawn directly at their emitted hit-region centers
   const rects = findRects(snap.primitives).slice(0, 3);
   for (let i = 0; i < 3; i++) {
-    const mode = rects[i]?.fill === "accent" ? 0 : rects[i]?.fill === "danger" ? 2 : 1;
-    const cx = sx(e, 0.28 + i * 0.22) + (reducedMotion ? 0 : Math.sin(time * 0.9 + i * 2) * 8);
-    const cy = sy(e, 0.22 + (i % 2) * 0.08);
+    const r = rects[i];
+    const mode = r?.fill === "accent" ? 0 : r?.fill === "danger" ? 2 : 1;
+    const cxNorm = r ? r.x + r.w * 0.5 : 0.28 + i * 0.22;
+    const cyNorm = r ? r.y + r.h * 0.5 : 0.22 + (i % 2) * 0.08;
+    const cx = sx(e, cxNorm) + (reducedMotion ? 0 : Math.sin(time * 0.9 + i * 2) * 6);
+    const cy = sy(e, cyNorm);
     ctx.save();
     ctx.fillStyle =
       mode === 0
@@ -702,10 +710,11 @@ const paintPeeledNumber: ScenePainter = (e) => {
   for (let i = 0; i < 3; i++) {
     const r = rects[i];
     const plate = r?.label?.replace("NO. ", "") ?? String(14 + i);
-    const hx = sx(e, 0.14 + i * 0.25);
-    const hw = e.box.w * 0.21;
-    const hh = e.box.h * 0.56;
-    drawCoastalHouse(ctx, hx, sy(e, 0.82) - hh, hw, hh, time + i, atm, {
+    const hxNorm = r?.x ?? 0.14 + i * 0.25;
+    const hwNorm = r?.w ?? 0.21;
+    const hyNorm = r?.y ?? 0.26;
+    const hhNorm = r?.h ?? 0.56;
+    drawCoastalHouse(ctx, sx(e, hxNorm), sy(e, hyNorm), e.box.w * hwNorm, e.box.h * hhNorm, time + i, atm, {
       lit: plate === "14" && i === 0,
       doorColor: doorColors[i],
       plate,
@@ -713,7 +722,7 @@ const paintPeeledNumber: ScenePainter = (e) => {
       reducedMotion,
     });
     if (i === 0) {
-      drawBadgeText(e, 0.245, 0.88, "⌂", { size: 14, bg: true, color: plate === "14" ? "#4f7252" : atm.inkMutedHex });
+      drawBadgeText(e, hxNorm + hwNorm * 0.5, 0.88, "⌂", { size: 14, bg: true, color: plate === "14" ? "#4f7252" : atm.inkMutedHex });
     }
   }
   drawHarbourCat(ctx, sx(e, 0.42), sy(e, 0.82), scale * 0.85, time, atm, reducedMotion);
@@ -729,11 +738,11 @@ const paintOneDigit: ScenePainter = (e) => {
   const seaRisk = houseRect?.fill === "danger";
   const houseX = houseRect ? houseRect.x + houseRect.w * 0.5 : 0.48;
 
-  // Four spinning brass tumbler dials
+  // Four spinning brass tumbler dials with subtle ▲ / ▼ tap cues
   for (let i = 0; i < 4; i++) {
     const dr = digitRects[i];
-    const dx = sx(e, 0.25 + i * 0.16);
-    const dy = sy(e, 0.28);
+    const dx = sx(e, dr ? dr.x + dr.w * 0.5 : 0.25 + i * 0.16);
+    const dy = sy(e, dr ? dr.y + dr.h * 0.5 : 0.28);
     ctx.save();
     ctx.fillStyle = dr?.active ? "rgba(250, 232, 184, 0.96)" : "rgba(248, 242, 232, 0.92)";
     ctx.beginPath();
@@ -743,11 +752,16 @@ const paintOneDigit: ScenePainter = (e) => {
     ctx.lineWidth = dr?.active ? 2.6 : 1.5;
     ctx.stroke();
 
-    ctx.fillStyle = atm.inkHex;
-    ctx.font = `700 ${Math.round(30 * scale)}px ${e.fontFamily}`;
+    ctx.fillStyle = atm.inkRgba(0.45);
+    ctx.font = `700 ${Math.round(9 * scale)}px ${e.fontFamily}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(dr?.label ?? "0", dx, dy + 2);
+    ctx.fillText("▲", dx, dy - 26 * scale);
+    ctx.fillText("▼", dx, dy + 27 * scale);
+
+    ctx.fillStyle = atm.inkHex;
+    ctx.font = `700 ${Math.round(30 * scale)}px ${e.fontFamily}`;
+    ctx.fillText(dr?.label ?? "0", dx, dy + 1);
     ctx.restore();
   }
 
@@ -968,12 +982,15 @@ const paintYouAreTheSmell: ScenePainter = (e) => {
   });
   drawKettle(ctx, sx(e, 0.85), sy(e, 0.56), scale * 0.78, time, atm, true, reducedMotion);
 
-  // Moving wool coat walker & trotting wet dog
+  // Moving wool coat walker & trotting wet dog (aligned to their emitted hitbox centers)
   if (coat) {
-    drawTownsfolk(ctx, sx(e, coat.x), sy(e, 0.76), scale * 0.86, "elinor", time, atm, { facing: 1, reducedMotion });
+    drawTownsfolk(ctx, sx(e, coat.x), sy(e, coat.y + 0.08), scale * 0.86, "elinor", time, atm, {
+      facing: 1,
+      reducedMotion,
+    });
   }
   if (dog) {
-    drawWetDog(ctx, sx(e, dog.x), sy(e, 0.76), scale * 0.95, time, atm, reducedMotion);
+    drawWetDog(ctx, sx(e, dog.x), sy(e, dog.y + 0.02), scale * 0.95, time, atm, reducedMotion);
   }
 
   // Player's warm drifting lantern/cedar wisp!
@@ -1272,9 +1289,13 @@ const paintUnreliableLighthouse: ScenePainter = (e) => {
   drawWaves(e, 0.46, 4, atm.paperHex, 2);
   drawWaves(e, 0.66, 4.5, atm.paperHex, 2);
 
-  // Subtle rocky stone headland beneath the lighthouse
-  const lx = sx(e, 0.5);
-  const ly = sy(e, 0.88);
+  // Subtle rocky stone headland beneath the lighthouse — lantern room pinned to beam origin (b.ox, b.oy)
+  const beams = findBeams(snap.primitives);
+  const lanternX = beams[0] ? sx(e, beams[0].ox) : sx(e, 0.5);
+  const lanternY = beams[0] ? sy(e, beams[0].oy) : sy(e, 0.82);
+  const towerH = 95 * scale;
+  const lx = lanternX;
+  const ly = lanternY + towerH;
   ctx.save();
   ctx.fillStyle = atm.inkRgba(0.28);
   ctx.beginPath();
@@ -1282,10 +1303,10 @@ const paintUnreliableLighthouse: ScenePainter = (e) => {
   ctx.fill();
   ctx.restore();
 
-  // Volumetric golden lighthouse beam(s)
-  for (const b of findBeams(snap.primitives)) {
+  // Volumetric golden lighthouse beam(s) anchored at the exact simulation origin (b.ox, b.oy)
+  for (const b of beams) {
     const ox = sx(e, b.ox);
-    const oy = sy(e, b.oy - 0.06);
+    const oy = sy(e, b.oy);
     const len = b.length * smin(e) * 1.15;
     const g = ctx.createRadialGradient(ox, oy, 6, ox, oy, len);
     g.addColorStop(0, b.hot ? "rgba(232, 148, 108, 0.72)" : "rgba(255, 240, 186, 0.72)");
@@ -1367,11 +1388,11 @@ const paintBorrowedHours: ScenePainter = (e) => {
   drawTeaCup(ctx, sx(e, 0.31), sy(e, 0.55), scale * 1.15, time, atm, true, reducedMotion);
   drawTeaCup(ctx, sx(e, 0.69), sy(e, 0.55), scale * 1.15, time + 1.2, atm, true, reducedMotion);
 
-  // Heirloom pocket watch in the middle (pulses warmly/rose when rewound!)
+  // Heirloom pocket watch in the middle matching exact hit region (0.5, 0.48)
   const watchLine = findLines(snap.primitives)[0];
   const angle = watchLine ? Math.atan2(watchLine.y2 - watchLine.y1, watchLine.x2 - watchLine.x1) : -1.2;
   const flash = findRipples(snap.primitives)[0]?.alpha ?? 0;
-  drawPocketWatch(ctx, sx(e, 0.5), sy(e, 0.45), 42 * scale, angle, time, atm, rewinds, flash);
+  drawPocketWatch(ctx, sx(e, 0.5), sy(e, 0.48), 42 * scale, angle, time, atm, rewinds, flash);
 
   // Mara on left & Nora on right (Nora visibly notices/tilts her head when Mara rewinds!)
   drawMara(ctx, sx(e, 0.16), sy(e, 0.72), scale * 1.05, time, atm, {

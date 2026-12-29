@@ -228,8 +228,10 @@ export function createLocalGravityGarden(_rng: SeededRng, state: NarrativeState)
       if (input.digitPressed === 3) selectedKind = "seed";
 
       if (input.clicked) {
-        const dx = input.clickX - 0.5;
-        const dy = input.clickY - 0.5;
+        // Match rendered circular orbits (drawn with radius * min(stageW, stageH)) on any aspect ratio
+        const aspect = input.stageAspect && input.stageAspect > 0 ? input.stageAspect : 1;
+        const dx = (input.clickX - 0.5) * (aspect >= 1 ? aspect : 1);
+        const dy = (input.clickY - 0.5) * (aspect < 1 ? 1 / aspect : 1);
         const rawR = Math.hypot(dx, dy);
         // Gentle snap-to-orbit rings (0.17, 0.245, 0.32) so building constellations feels calm and poetic
         const rings = [0.17, 0.245, 0.32];
@@ -315,7 +317,7 @@ export function createLocalGravityGarden(_rng: SeededRng, state: NarrativeState)
           { id: "pick_stone", label: "1: Beach Stone", active: selectedKind === "stone" },
           { id: "pick_rain", label: "2: Rainwater", active: selectedKind === "rain" },
           { id: "pick_seed", label: "3: Winter Thyme", active: selectedKind === "seed" },
-          { id: "launch_stable", label: "Place Into Orbit (Space)", emphasis: "primary" },
+          { id: "launch_stable", label: "Place Into Orbit", emphasis: "primary" },
         ],
         liveDialogue: SCENE_NARRATIVE.local_gravity_garden.dialogue,
         primitives,

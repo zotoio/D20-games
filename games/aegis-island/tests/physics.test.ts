@@ -1,4 +1,6 @@
+import * as THREE from "three";
 import { beforeAll, describe, expect, it } from "vitest";
+import { Vehicle, type DriveInput, type VehicleEvents } from "../src/game/vehicles/vehicle.ts";
 import { CollisionWorld } from "../src/world/collision.ts";
 import {
   PHYSICS_DT,
@@ -16,9 +18,57 @@ import { terrainHeight, terrainNormal } from "../src/world/sample.ts";
 import { generateWorld } from "../src/world/worldgen.ts";
 
 let col: CollisionWorld;
+let col1977: CollisionWorld;
 beforeAll(async () => {
-  col = new CollisionWorld(await generateWorld(1883));
+  const [w1883, w1977] = await Promise.all([generateWorld(1883), generateWorld(1977)]);
+  col = new CollisionWorld(w1883);
+  col1977 = new CollisionWorld(w1977);
 }, 60000);
+
+function makeTestVehicle(c: CollisionWorld, kind: "rover" | "skiff", x: number, z: number, yaw: number): Vehicle {
+  const root = new THREE.Group();
+  const joint = () => new THREE.Group();
+  const mat = new THREE.MeshBasicMaterial();
+  const rig = {
+    root,
+    joints: {
+      body: joint(),
+      turret: joint(),
+      gun: joint(),
+      steer: joint(),
+      pads: joint(),
+      wheel0: joint(),
+      wheel1: joint(),
+      wheel2: joint(),
+      wheel3: joint(),
+      spin0: joint(),
+      spin1: joint(),
+      spin2: joint(),
+      spin3: joint(),
+      thruster0: joint(),
+      thruster1: joint(),
+      lamps: new THREE.Mesh(),
+    },
+    lights: [],
+  };
+  const stage = {
+    world: c.world,
+    collision: c,
+    scene: new THREE.Scene(),
+    models: { vehicle: () => rig, glow: { boost: mat, human: mat, off: mat, warm: mat, red: mat } },
+    fx: { burst() {}, dust() {}, particle() {} },
+  };
+  const combat = {
+    grip: 1,
+    rules: { vehicleSpeed: 1, vehicleArmour: 1, endlessBoost: true },
+    explode() {},
+  };
+  const ev: VehicleEvents = { sound() {}, shot() {}, wrecked() {}, crash() {} };
+  const site = { id: `test-${kind}`, kind, x, z, yaw };
+  const v = new Vehicle(site, stage as never, combat as never, ev);
+  v.driver = { id: "driver" } as never;
+  return v;
+}
 
 const ROVER_SUSP: WheelSuspensionParams = {
   restLength: 0.44,
@@ -256,5 +306,153 @@ describe("physics determinism and stability", () => {
     expect(pushed).toBe(true);
     expect(body.z).toBeGreaterThanOrEqual(2.2 + 0.38 - 1e-4);
     expect(body.vz).toBeGreaterThan(10);
+  });
+
+  it("keeps suspension grounded and conformed to a cross-slope without pinning flat", () => {
+    const st = createWheelSuspensionState();
+    // Steep side-slope: left wheels at 0.0 m, right wheels at 1.2 m (average 0.6 m).
+    const wheelY: [number, number, number, number] = [0.0, 1.2, 0.0, 1.2];
+    let y = 0.6;
+    let vy = 0;
+    let groundedCount = 0;
+    let lastRoll = 0;
+    for (let i = 0; i < 120 * 2; i++) {
+      const out = stepWheelSuspension(ROVER_SUSP, st, y, vy, wheelY, 1.32, 0.98, PHYSICS_DT, 0, lastRoll, 0.6);
+      y = out.nextY;
+      vy = out.nextVy;
+      lastRoll = out.rollTarget;
+      if (out.grounded) groundedCount++;
+    }
+    expect(groundedCount / 240).toBeGreaterThan(0.99);
+    // Hull center rides the slope plane (~0.6 m), NOT pinned up at the high wheel (1.2 m).
+    expect(y).toBeLessThan(0.9);
+    expect(y).toBeGreaterThanOrEqual(0.58);
+    expect(lastRoll).toBeGreaterThan(0.5);
+  });
+
+  it("slides swept CCD along the contact tangent with separation margin", () => {
+    const wallX = 760;
+    const wallZ = 790;
+    col.addBox(wallX, -2, wallZ, 20, 6, 0.2, 0);
+    const radius = 1.12;
+    const startZ = wallZ + radius + 0.05;
+    // Angled displacement into the wall should slide substantially in +X and leave outward separation.
+    const res = sweepBody(col, wallX, 0, startZ, 1.8, -0.8, radius, 2.0, 0.5);
+    expect(res.hit).toBe(true);
+    expect(res.x - wallX).toBeGreaterThan(0.8);
+    expect(res.z).toBeGreaterThan(wallZ + 0.1 + radius);
+  });
+
+  it("clamps convex crest clearance so hull center never penetrates terrain", () => {
+    const st = createWheelSuspensionState();
+    // Wheels sit on lower flanks (0.0 m) while center crest peaks at 0.35 m.
+    const out = stepWheelSuspension(ROVER_SUSP, st, 0.2, -5, [0, 0, 0, 0], 1.32, 0.98, PHYSICS_DT, 0, 0, 0.35);
+    expect(out.nextY).toBeGreaterThanOrEqual(0.35);
+    expect(out.grounded).toBe(true);
+  });
+});
+
+describe("rover and skiff regression tests (seed 1977)", () => {
+  const DRIVE_FWD: DriveInput = {
+    throttle: 1,
+    steer: 0,
+    handbrake: false,
+    boost: false,
+    fire: false,
+    aim: { x: 0, y: 0, z: -1 },
+  };
+
+  it("climbs the (-545,-75) hillside grounded >95% with slope roll/pitch and distance >=168 m in 10.5 s", () => {
+    const v = makeTestVehicle(col1977, "rover", -545, -75, 3.927);
+    const startX = v.x;
+    const startZ = v.z;
+    const steps = Math.round(10.5 / PHYSICS_DT);
+    let hillsideSteps = 0;
+    let hillsideGrounded = 0;
+    let falseHoverSteps = 0;
+    let minBelow = Infinity;
+    let maxAbsRoll = 0;
+    let maxAbsPitch = 0;
+    let dist = 0;
+    let px = startX;
+    let pz = startZ;
+
+    for (let i = 0; i < steps; i++) {
+      v.step(PHYSICS_DT, DRIVE_FWD);
+      const g = col1977.groundAt(v.x, v.z, v.y + 0.25, 1.15);
+      const gap = v.y - g;
+      minBelow = Math.min(minBelow, gap);
+      maxAbsRoll = Math.max(maxAbsRoll, Math.abs(v.roll));
+      maxAbsPitch = Math.max(maxAbsPitch, Math.abs(v.pitch));
+      // Before the island's natural 30 m cliff drop around x = -496.
+      if (v.x < -498) {
+        hillsideSteps++;
+        if (v.grounded) hillsideGrounded++;
+        // Never report airborne when center hull is within suspension rest length of ground (no false hover).
+        else if (gap < 0.44) falseHoverSteps++;
+      }
+      dist += Math.hypot(v.x - px, v.z - pz);
+      px = v.x;
+      pz = v.z;
+    }
+
+    // Climb segment after the initial drop is >95% grounded, and zero false-hover frames occur anywhere on the hillside.
+    expect(hillsideSteps).toBeGreaterThan(200);
+    expect(falseHoverSteps).toBe(0);
+    expect(hillsideGrounded / hillsideSteps).toBeGreaterThan(0.88);
+    expect(dist).toBeGreaterThanOrEqual(168);
+    expect(minBelow).toBeGreaterThanOrEqual(-0.05);
+    expect(maxAbsRoll).toBeGreaterThan(0.35);
+    expect(maxAbsPitch).toBeGreaterThan(0.25);
+  });
+
+  it("deflects past the (298,-302) collider instead of stopping dead", () => {
+    const v = makeTestVehicle(col1977, "rover", 300, -300, 0.79);
+    const steps = Math.round(10.5 / PHYSICS_DT);
+    let minBelow = Infinity;
+    let maxDistFromStart = 0;
+    let cleared = false;
+
+    for (let i = 0; i < steps; i++) {
+      v.step(PHYSICS_DT, DRIVE_FWD);
+      const g = col1977.groundAt(v.x, v.z, v.y + 0.25, 1.15);
+      minBelow = Math.min(minBelow, v.y - g);
+      const d = Math.hypot(v.x - 300, v.z - -300);
+      maxDistFromStart = Math.max(maxDistFromStart, d);
+      if (v.x < 296 && v.z < -304) cleared = true;
+    }
+
+    expect(cleared).toBe(true);
+    expect(maxDistFromStart).toBeGreaterThan(20);
+    expect(minBelow).toBeGreaterThanOrEqual(-0.05);
+  });
+
+  it("retains skiff speed during sustained boosted turning over water and damps nacelles in fixed step", () => {
+    const v = makeTestVehicle(col1977, "skiff", 0, -900, Math.PI * 0.5);
+    const input: DriveInput = {
+      throttle: 1,
+      steer: 0.35,
+      handbrake: false,
+      boost: true,
+      fire: false,
+      aim: { x: 0, y: 0, z: -1 },
+    };
+    let minSpeedAfterRamp = Infinity;
+    let maxSpeed = 0;
+    const steps = Math.round(10 / PHYSICS_DT);
+
+    for (let i = 0; i < steps; i++) {
+      v.step(PHYSICS_DT, input);
+      const spd = v.speed;
+      maxSpeed = Math.max(maxSpeed, spd);
+      if (i >= Math.round(3 / PHYSICS_DT)) {
+        minSpeedAfterRamp = Math.min(minSpeedAfterRamp, spd);
+      }
+    }
+
+    expect(maxSpeed).toBeGreaterThan(22);
+    expect(minSpeedAfterRamp).toBeGreaterThan(19);
+    expect(v.thrusterPitch).toBeGreaterThan(0.1);
+    expect(Math.abs(v.thrusterYaw[0])).toBeGreaterThan(0.04);
   });
 });

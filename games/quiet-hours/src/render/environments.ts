@@ -566,22 +566,57 @@ export function buildEnvironment(id: EnvironmentId, shared: CharcoalSharedUnifor
     keeper.rotation.y = 0.28;
     island.add(keeper);
 
-    // Distant craggy basalt sea stacks sunk cleanly into the ocean mist (no spherical balloons!)
-    for (const [sx, sz, topR, botR, h, rotY] of [
-      [-11.8, -22, 0.95, 2.65, 3.8, 0.4],
-      [-14.1, -24.5, 0.55, 1.55, 2.3, 1.1],
-      [13.8, -24, 1.1, 2.95, 4.3, -0.5],
-      [16.2, -26.5, 0.6, 1.65, 2.5, 0.8],
-      [-20.5, -33, 1.25, 3.3, 4.9, 0.2],
+    // Distant sculpted coastal basalt sea stacks & rocky islets anchored in surf (zero flat buckets!)
+    for (const [sx, sz, baseR, h, rotY] of [
+      [-11.8, -22, 2.35, 3.6, 0.4],
+      [13.4, -24, 2.65, 4.1, -0.5],
+      [-20.5, -33, 3.0, 4.6, 0.2],
     ] as const) {
-      const stack = makeSketchPart(shared, new THREE.CylinderGeometry(topR, botR, h, 7), {
-        color: "#4a4f57",
-        wash: 0.78,
+      const crag = new THREE.Group();
+      crag.position.set(sx, -0.18, sz);
+      crag.rotation.y = rotY;
+      // Broad dark basalt base shelf submerged cleanly into the ocean
+      const baseRock = makeSketchPart(shared, new THREE.DodecahedronGeometry(baseR, 1), {
+        color: "#434850",
+        wash: 0.84,
+        alwaysDrawn: true,
       });
-      stack.scale.set(1.22, 1.0, 0.84);
-      stack.position.set(sx, h * 0.5 - 0.55, sz);
-      stack.rotation.y = rotY;
-      root.add(stack);
+      baseRock.scale.set(1.28, 0.36, 0.82);
+      baseRock.position.y = 0.22;
+      // Mid stepped rock shoulder
+      const midRock = makeSketchPart(shared, new THREE.DodecahedronGeometry(baseR * 0.68, 1), {
+        color: "#4e535c",
+        wash: 0.8,
+        alwaysDrawn: true,
+      });
+      midRock.scale.set(0.95, h * 0.26, 0.72);
+      midRock.position.set(-baseR * 0.12, h * 0.28, 0.1);
+      // Tapered ridge peak silhouette
+      const peak = makeSketchPart(shared, new THREE.DodecahedronGeometry(baseR * 0.42, 0), {
+        color: "#3b4048",
+        wash: 0.82,
+        alwaysDrawn: true,
+      });
+      peak.scale.set(0.75, h * 0.34, 0.65);
+      peak.position.set(baseR * 0.14, h * 0.56, -0.15);
+      // Secondary flanking tooth rock
+      const tooth = makeSketchPart(shared, new THREE.DodecahedronGeometry(baseR * 0.45, 1), {
+        color: "#494e56",
+        wash: 0.8,
+        alwaysDrawn: true,
+      });
+      tooth.scale.set(0.85, h * 0.18, 0.72);
+      tooth.position.set(baseR * 0.62, h * 0.16, 0.28);
+      // Lapping white surf collar around the stack base
+      const stackFoam = new THREE.Mesh(
+        new THREE.RingGeometry(baseR * 0.92, baseR * 1.28, 22),
+        new THREE.MeshBasicMaterial({ color: "#f2ece0", transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false }),
+      );
+      stackFoam.rotation.x = -Math.PI * 0.5;
+      stackFoam.position.y = 0.08;
+      stackFoam.userData.skipEdgePass = true;
+      crag.add(baseRock, midRock, peak, tooth, stackFoam);
+      root.add(crag);
     }
 
     root.add(island);
@@ -602,15 +637,19 @@ export function buildEnvironment(id: EnvironmentId, shared: CharcoalSharedUnifor
     const back = makeSketchPart(shared, new THREE.BoxGeometry(9.6, 4.4, 0.32), { color: "#e4daca", wash: 0.82 });
     back.position.set(0, 2.2, -8.8);
     root.add(back);
-    // Warm dusk window behind Nora overlooking harbour twilight
-    const win = makeSketchPart(shared, new THREE.BoxGeometry(2.6, 1.9, 0.12), {
+    // Warm dusk window off to the right so Nora & the wall clock sit cleanly on warm plaster!
+    const win = makeSketchPart(shared, new THREE.BoxGeometry(2.1, 1.85, 0.12), {
       color: "#6e8298",
       emissive: "#d9a24e",
-      emissiveStrength: 0.16,
+      emissiveStrength: 0.18,
       wash: 0.88,
     });
-    win.position.set(0, 2.6, -8.6);
-    root.add(win);
+    win.position.set(2.65, 2.4, -8.6);
+    const mullionV = makeSketchPart(shared, new THREE.BoxGeometry(0.08, 1.9, 0.18), { color: "#3d352e", wash: 0.92 });
+    mullionV.position.set(2.65, 2.4, -8.56);
+    const mullionH = makeSketchPart(shared, new THREE.BoxGeometry(2.16, 0.08, 0.18), { color: "#3d352e", wash: 0.92 });
+    mullionH.position.set(2.65, 2.4, -8.56);
+    root.add(win, mullionV, mullionH);
     // Hanging copper rack over left wall
     for (let i = 0; i < 3; i++) {
       const pan = makeSketchPart(shared, new THREE.CylinderGeometry(0.24, 0.24, 0.08, 14), { color: "#c47d4e", wash: 0.9 });

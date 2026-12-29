@@ -155,6 +155,9 @@ const buildBookedFloor: BuilderFn = (shared) => {
   const tables: THREE.Group[] = [];
   const cups: THREE.Group[] = [];
   const cards: THREE.Mesh[] = [];
+  const goalRings: THREE.Mesh[] = [];
+  const goalBeacons: THREE.Mesh[] = [];
+  const SUGGESTED_CLEAR = new Set([1, 5, 9]);
   const times = ["19:30", "20:00", "20:30", "21:00", "21:15", "21:30", "21:45", "22:00", "22:15", "22:30", "22:45", "23:00"];
 
   const cat = makeHarbourCat3D(shared, 1.15);
@@ -175,10 +178,34 @@ const buildBookedFloor: BuilderFn = (shared) => {
       chair.position.set(0, 0, -0.58);
       chair.rotation.y = Math.PI + (idx % 2 === 0 ? 0.14 : -0.14);
       const cup = makeTeaCup3D(shared, 0.92);
-      cup.position.set(-0.2, 0.82, 0.08);
-      const card = makePaperSignMesh(times[idx]!, { width: 0.68, height: 0.3, accent: "#b85c42" });
-      card.position.set(0.14, 1.06, 0.02);
-      g.add(bistro, chair, cup, card);
+      cup.position.set(-0.22, 0.82, 0.08);
+      const card = makePaperSignMesh(times[idx]!, { width: 0.68, height: 0.3, accent: SUGGESTED_CLEAR.has(idx) ? "#d99838" : "#b85c42" });
+      card.position.set(0.14, 1.16, 0.02);
+
+      // Pulsing golden halo ring & floating ember diamond clearly identifying the 3 suggested tables to clear!
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: "#f8cb66",
+        transparent: true,
+        opacity: SUGGESTED_CLEAR.has(idx) ? 0.85 : 0.0,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.78, 28), ringMat);
+      ring.rotation.x = -Math.PI * 0.5;
+      ring.position.y = 0.81;
+      ring.userData.skipEdgePass = true;
+
+      const beaconMat = new THREE.MeshBasicMaterial({
+        color: "#ffda78",
+        transparent: true,
+        opacity: SUGGESTED_CLEAR.has(idx) ? 0.92 : 0.0,
+        depthWrite: false,
+      });
+      const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), beaconMat);
+      beacon.position.set(0, 1.54, 0);
+      beacon.userData.skipEdgePass = true;
+
+      g.add(bistro, chair, cup, card, ring, beacon);
       const simX = 0.22 + c * 0.18;
       const simY = 0.305 + r * 0.2;
       tagInteractable(g, { kind: "target", index: idx, simClick: [simX, simY], label: times[idx] });
@@ -187,6 +214,8 @@ const buildBookedFloor: BuilderFn = (shared) => {
       tables.push(g);
       cups.push(cup);
       cards.push(card);
+      goalRings.push(ring);
+      goalBeacons.push(beacon);
       interactables.push(g);
     }
   }
@@ -197,12 +226,15 @@ const buildBookedFloor: BuilderFn = (shared) => {
     animateTownsfolk(tomas, ctx.time, 0.4, ctx.reducedMotion);
     const rects = findRects(ctx.snapshot.primitives);
     const done = Boolean(ctx.snapshot.chapterComplete);
+    let nextSuggested = -1;
     let firstBusy = -1;
     for (let i = 0; i < 12; i++) {
       const r = i >> 2;
       const c = i & 3;
       const rect = rects[i];
       const free = rect?.fill === "void";
+      const isGoal = !done && !free && SUGGESTED_CLEAR.has(i);
+      if (isGoal && nextSuggested < 0) nextSuggested = i;
       if (!free && firstBusy < 0) firstBusy = i;
       const tbl = tables[i]!;
       const spreadX = done ? 1.98 : free ? 1.84 : 1.42;
@@ -211,21 +243,39 @@ const buildBookedFloor: BuilderFn = (shared) => {
       tbl.position.x += (targetX - tbl.position.x) * Math.min(1, ctx.dt * 4);
       tbl.position.z += (targetZ - tbl.position.z) * Math.min(1, ctx.dt * 4);
       const hovered = isSameMeta(ctx.hoveredMeta, tbl.userData.sketchInteract as SketchObjectMeta);
-      tbl.position.y = (free ? -0.14 : 0) + (hovered ? 0.1 : 0);
-      setPartColorRecursive(tbl.children[0]!, free ? "#98b09a" : "#e6dac4");
-      setHoverRecursive(tbl, hovered ? 1 : 0);
-      setBloomRecursive(tbl, free ? 0.45 + ctx.completionBloom * 0.5 : 0);
+      const pulse = ctx.reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(ctx.time * 4.2 + i * 0.9);
+      tbl.position.y = (free ? -0.14 : isGoal ? 0.04 + pulse * 0.04 : 0) + (hovered ? 0.1 : 0);
+      setPartColorRecursive(tbl.children[0]!, free ? "#98b09a" : isGoal ? "#f6d99a" : "#e6dac4");
+      setHoverRecursive(tbl, hovered ? 1 : isGoal ? 0.25 + pulse * 0.35 : 0);
+      setBloomRecursive(tbl, free ? 0.45 + ctx.completionBloom * 0.5 : isGoal ? 0.15 + pulse * 0.2 : 0);
+
+      const ring = goalRings[i]!;
+      ring.visible = isGoal;
+      if (isGoal) {
+        ring.scale.setScalar(0.92 + pulse * 0.16);
+        (ring.material as THREE.MeshBasicMaterial).opacity = 0.58 + pulse * 0.34;
+      }
+      const beacon = goalBeacons[i]!;
+      beacon.visible = isGoal;
+      if (isGoal) {
+        beacon.position.y = 1.52 + (ctx.reducedMotion ? 0 : Math.sin(ctx.time * 3.1 + i) * 0.08);
+        beacon.rotation.y = ctx.time * 1.4 + i;
+      }
+
       cards[i]!.visible = !free;
       cups[i]!.rotation.y = ctx.time * (free ? 0.4 : 0.05) + i;
       if (!free) {
-        updatePaperSignMesh(cards[i]!, times[i]!, { bg: "rgba(248, 240, 226, 0.9)", accent: "#b85c42" });
+        updatePaperSignMesh(cards[i]!, times[i]!, {
+          bg: isGoal ? "rgba(255, 240, 198, 0.96)" : "rgba(248, 240, 226, 0.88)",
+          accent: isGoal ? "#d99228" : "#b85c42",
+        });
       }
     }
     const tail = cat.getObjectByName("tail");
     if (tail && !ctx.reducedMotion) tail.rotation.z = 0.55 + Math.sin(ctx.time * 3.1) * 0.25;
-    const targetIdx = firstBusy >= 0 ? Math.min(1, firstBusy) : 0;
+    const targetIdx = nextSuggested >= 0 ? nextSuggested : firstBusy >= 0 ? firstBusy : 0;
     const tg = tables[targetIdx]!;
-    hint.set(tg.position.x, tg.position.y + 1.2, tg.position.z);
+    hint.set(tg.position.x, tg.position.y + 1.25, tg.position.z);
     return { focusWorldPos: focus.clone(), targetHintWorldPos: hint.clone() };
   });
 };
@@ -676,23 +726,47 @@ const buildSwitchboardCity: BuilderFn = (shared) => {
 
   const board = makeSketchPart(shared, new THREE.BoxGeometry(6.8, 3.2, 0.32), { color: "#4e443d", wash: 0.88 });
   board.position.set(0, 1.85, -6.2);
-  root.add(board);
+  const boardTrim = makeSketchPart(shared, new THREE.BoxGeometry(7.05, 0.2, 0.42), { color: "#382f28", wash: 0.92 });
+  boardTrim.position.set(0, 3.45, -6.18);
+  const boardBase = makeSketchPart(shared, new THREE.BoxGeometry(7.1, 0.28, 0.72), { color: "#382f28", wash: 0.92 });
+  boardBase.position.set(0, 0.24, -6.0);
+  root.add(board, boardTrim, boardBase);
 
   for (let i = 0; i < 4; i++) {
+    // Vertical walnut divider grooves & hanging braided cord line
+    const groove = makeSketchPart(shared, new THREE.BoxGeometry(0.06, 2.85, 0.36), { color: "#332b25", wash: 0.92 });
+    groove.position.set(xs[i]!, 1.85, -6.18);
+    root.add(groove);
+
+    // Subtle warm indicator bulb above each top jack
+    const bulb = makeSketchPart(shared, new THREE.SphereGeometry(0.075, 10, 8), {
+      color: "#ffd980",
+      emissive: "#ffc95e",
+      emissiveStrength: 0.45,
+      wash: 0.92,
+      noEdge: true,
+    });
+    bulb.position.set(xs[i]!, 3.12, -5.98);
+    root.add(bulb);
+
     const simX = 0.14 + i * 0.1;
     const tj = new THREE.Group();
-    tj.add(makeSketchPart(shared, new THREE.CylinderGeometry(0.24, 0.24, 0.28, 12), { color: "#c89a4e", wash: 0.9 }));
-    tj.rotation.x = Math.PI * 0.5;
-    tj.position.set(xs[i]!, 2.65, -5.92);
+    const tjRing = makeSketchPart(shared, new THREE.TorusGeometry(0.24, 0.055, 8, 16), { color: "#d4a252", wash: 0.92 });
+    const tjHole = makeSketchPart(shared, new THREE.CylinderGeometry(0.18, 0.18, 0.18, 12), { color: "#20242a", wash: 0.95 });
+    tjHole.rotation.x = Math.PI * 0.5;
+    tj.add(tjRing, tjHole);
+    tj.position.set(xs[i]!, 2.62, -5.94);
     tagInteractable(tj, { kind: "target", index: i, simClick: [simX, 0.3], label: `Top ${i + 1}` });
     root.add(tj);
     topJacks.push(tj);
     interactables.push(tj);
 
     const bj = new THREE.Group();
-    bj.add(makeSketchPart(shared, new THREE.CylinderGeometry(0.24, 0.24, 0.28, 12), { color: "#6f8fa2", wash: 0.9 }));
-    bj.rotation.x = Math.PI * 0.5;
-    bj.position.set(xs[i]!, 1.15, -5.92);
+    const bjRing = makeSketchPart(shared, new THREE.TorusGeometry(0.24, 0.055, 8, 16), { color: "#769cb2", wash: 0.92 });
+    const bjHole = makeSketchPart(shared, new THREE.CylinderGeometry(0.18, 0.18, 0.18, 12), { color: "#20242a", wash: 0.95 });
+    bjHole.rotation.x = Math.PI * 0.5;
+    bj.add(bjRing, bjHole);
+    bj.position.set(xs[i]!, 1.15, -5.94);
     tagInteractable(bj, { kind: "target", index: 4 + i, simClick: [simX, 0.68], label: `Bot ${i + 1}` });
     root.add(bj);
     botJacks.push(bj);

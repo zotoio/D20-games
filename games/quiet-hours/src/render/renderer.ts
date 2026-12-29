@@ -443,10 +443,12 @@ export class QuietHoursRenderer {
       this.cameraRig.yawVel,
       this.cameraRig.pitchVel,
       settings.reducedMotion,
+      this.camera.aspect,
+      this.camera.fov,
     );
 
     env.update(this.elapsed, atm.bloomWarmth, atm.vignette, settings.reducedMotion);
-    setDrawProgressRecursive(env.root, isNowPlay ? Math.max(0.22, this.chapterDrawProgress) : 1.0);
+    setDrawProgressRecursive(env.root, isNowPlay ? Math.max(0.2, this.chapterDrawProgress) : 1.0);
 
     const syncRes = chapter.sync({
       dt: Math.min(0.5, clampedDt),

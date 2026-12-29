@@ -248,23 +248,15 @@ export function createCharcoalMeshMaterial(
         float distFromCam = length(vWorldPos - uCameraPos);
         float walkFactor = uAlwaysDrawn > 0.5
           ? 1.0
-          : (1.0 - smoothstep(uWalkRevealFar * 0.62, uWalkRevealFar, distFromCam + (tooth - 0.5) * 4.5));
+          : (1.0 - smoothstep(uWalkRevealFar * 0.68, uWalkRevealFar * 1.05, distFromCam + (tooth - 0.5) * 4.0));
         float effDp = clamp(dp * walkFactor, 0.0, 1.0);
 
-        // Stage 1: pure paper + dark sketching leading edge where charcoal meets blank paper
-        float revealCoord = clamp((vLocalY + 1.8) * 0.24 + tooth * 0.18 + (vUv.x - 0.5) * 0.1, 0.0, 1.0);
-        float sweep = effDp * 1.32;
-        float visibleMask = effDp >= 0.99 ? 1.0 : (1.0 - smoothstep(sweep - 0.28, sweep + 0.03, revealCoord));
-        if (effDp < 0.99 && visibleMask < 0.04) discard;
-
-        // Distinct 3-stage progression across faces:
-        //  stageHatch: charcoal cross-hatch strokes sweep in after the contour line
-        //  stageWash:  Munsell gouache color bleeds softly over paper tooth
-        float stageHatch = smoothstep(0.28, 0.68, effDp);
-        float stageWash = smoothstep(0.56, 0.98, effDp) * uWash;
-        float activeSketchBand = (effDp < 0.98)
-          ? (1.0 - smoothstep(0.0, 0.11, abs(revealCoord - (sweep - 0.1))))
-          : 0.0;
+        // Clean 3-stage charcoal draw-on (ZERO jagged black smudge band!):
+        //  0.00..0.38: bare warm cotton paper while crisp contour ink lines draw themselves in
+        //  0.34..0.72: straight diagonal willow-charcoal cross-hatching builds up across shaded planes
+        //  0.60..1.00: soft Munsell gouache wash settles gracefully into paper tooth
+        float stageHatch = smoothstep(0.32, 0.72, effDp);
+        float stageWash = smoothstep(0.58, 0.98, effDp) * uWash;
 
         vec3 n = normalize(vWorldNormal);
         vec3 keyDir = normalize(vec3(0.48, 0.72, 0.5));
@@ -293,19 +285,17 @@ export function createCharcoalMeshMaterial(
         if (lum < 0.36) hAmt += (1.0 - s2) * (0.36 - lum) * 1.15;
         hAmt = clamp(hAmt * stageHatch * (0.45 + fineTooth * 0.68) * (1.0 + uHighContrast * 0.35), 0.0, 0.72);
 
-        // Base color transitions cleanly from bare cotton paper (during Stage 1-2) to tinted gouache wash
+        // Base color transitions cleanly from bare cotton paper (Stage 1) -> hatching (Stage 2) -> gouache wash (Stage 3)
         vec3 basePaper = mix(uPaperColor, uBaseColor, stageWash);
-        vec3 shaded = mix(mix(basePaper, uInkColor, 0.34), basePaper, clamp(lum, 0.0, 1.0));
+        vec3 shaded = mix(mix(basePaper, uInkColor, 0.32 * stageHatch + 0.02), basePaper, clamp(lum, 0.0, 1.0));
         // Subtle warm golden light from Mara's lantern
-        shaded += uLanternColor * lanternLight * (0.36 * stageWash + 0.16);
-        // Apply charcoal hatch strokes
+        shaded += uLanternColor * lanternLight * (0.34 * stageWash + 0.08 * stageHatch);
+        // Apply charcoal hatch strokes cleanly
         vec3 col = mix(shaded, uInkColor, hAmt * 0.74);
 
-        // Mid-draw bare paper stage keeps sketching lines crisp over cream paper!
-        float paperKeep = 1.0 - smoothstep(0.08, 0.52, effDp);
-        col = mix(col, mix(uPaperColor, uInkColor, activeSketchBand * 0.88), paperKeep * 0.78);
-        // Active wet-charcoal front during draw-on sweep
-        col = mix(col, uInkColor, activeSketchBand * 0.92);
+        // Pure cream cotton paper during early line-work stage (so edges read razor-clean on paper!)
+        float paperKeep = 1.0 - smoothstep(0.18, 0.54, effDp);
+        col = mix(col, uPaperColor, paperKeep * 0.88);
 
         // Hover & completion bloom
         col = mix(col, uAccentColor, clamp(uHover * 0.48 + uBloom * 0.55, 0.0, 0.78));
@@ -315,8 +305,7 @@ export function createCharcoalMeshMaterial(
         float fogAmt = 1.0 - exp(-pow(vFogDist * uFogDensity, 1.48));
         col = mix(col, uFogColor, clamp(fogAmt, 0.0, 0.93));
 
-        float alpha = uOpacity * (effDp < 0.99 ? max(visibleMask, activeSketchBand * 0.95) : 1.0);
-        gl_FragColor = vec4(col, alpha);
+        gl_FragColor = vec4(col, uOpacity);
       }
     `,
   });

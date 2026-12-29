@@ -7,15 +7,23 @@ export interface FirstPersonRig {
   readonly lanternWorldPos: THREE.Vector3;
   triggerReach(): void;
   setPresence(target: number, snap?: boolean): void;
-  update(dt: number, time: number, moveSpeed: number, yawVel: number, pitchVel: number, reducedMotion: boolean): void;
+  update(
+    dt: number,
+    time: number,
+    moveSpeed: number,
+    yawVel: number,
+    pitchVel: number,
+    reducedMotion: boolean,
+    aspect?: number,
+    fovDeg?: number,
+  ): void;
   dispose(): void;
 }
 
 /** Builds a sculpted stylized hand with rounded palm, thumb, and 4 gently curled fingers. */
 function makeSculptedHand(shared: CharcoalSharedUniforms, side: -1 | 1, skinHex = "#edd9c5"): THREE.Group {
   const hand = new THREE.Group();
-  // Slightly flattened sculpted palm
-  const palm = makeSketchPart(shared, new THREE.CapsuleGeometry(0.036, 0.044, 6, 10), {
+  const palm = makeSketchPart(shared, new THREE.CapsuleGeometry(0.032, 0.04, 6, 10), {
     color: skinHex,
     wash: 0.9,
     alwaysDrawn: true,
@@ -25,13 +33,12 @@ function makeSculptedHand(shared: CharcoalSharedUniforms, side: -1 | 1, skinHex 
   palm.rotation.x = Math.PI * 0.5;
   hand.add(palm);
 
-  // 4 curled fingers wrapping cleanly forward around the lantern bail or charcoal holder
-  const fingerLen = [0.048, 0.056, 0.052, 0.04];
+  const fingerLen = [0.044, 0.052, 0.048, 0.038];
   for (let i = 0; i < 4; i++) {
     const f = new THREE.Group();
-    f.position.set(side * (0.026 - i * 0.0175), 0.008, -0.034);
+    f.position.set(side * (0.024 - i * 0.016), 0.007, -0.03);
     f.rotation.set(0.75 + i * 0.05, 0, 0);
-    const seg1 = makeSketchPart(shared, new THREE.CapsuleGeometry(0.0095, fingerLen[i]! * 0.55, 4, 8), {
+    const seg1 = makeSketchPart(shared, new THREE.CapsuleGeometry(0.0085, fingerLen[i]! * 0.55, 4, 8), {
       color: skinHex,
       wash: 0.9,
       alwaysDrawn: true,
@@ -39,105 +46,108 @@ function makeSculptedHand(shared: CharcoalSharedUniforms, side: -1 | 1, skinHex 
     });
     seg1.rotation.x = Math.PI * 0.5;
     seg1.position.z = -fingerLen[i]! * 0.3;
-    const seg2 = makeSketchPart(shared, new THREE.CapsuleGeometry(0.0082, fingerLen[i]! * 0.45, 4, 8), {
+    const seg2 = makeSketchPart(shared, new THREE.CapsuleGeometry(0.0074, fingerLen[i]! * 0.45, 4, 8), {
       color: skinHex,
       wash: 0.9,
       alwaysDrawn: true,
       noEdge: true,
     });
     seg2.rotation.x = Math.PI * 0.85;
-    seg2.position.set(0, -0.016, -fingerLen[i]! * 0.58);
+    seg2.position.set(0, -0.015, -fingerLen[i]! * 0.58);
     f.add(seg1, seg2);
     hand.add(f);
   }
 
-  // Opposing thumb
-  const thumb = makeSketchPart(shared, new THREE.CapsuleGeometry(0.011, 0.042, 4, 8), {
+  const thumb = makeSketchPart(shared, new THREE.CapsuleGeometry(0.01, 0.038, 4, 8), {
     color: skinHex,
     wash: 0.9,
     alwaysDrawn: true,
     noEdge: true,
   });
-  thumb.position.set(-side * 0.038, 0.014, -0.012);
+  thumb.position.set(-side * 0.034, 0.012, -0.011);
   thumb.rotation.set(0.95, 0, side * 0.55);
   hand.add(thumb);
   return hand;
 }
 
 /**
- * Mara's first-person rig:
- *  - Left forearm in wool coat sleeve, turned cuff, rust knit scarf edge, sculpted curled hand
- *    holding a detailed 6-strut vintage caged brass lantern with animated teardrop flame!
- *  - Right forearm holding a turned cedar charcoal holder with brass ferrule ring & willow tip!
+ * Builds a slim forearm & turned cuff pointing steeply down-and-back out of the bottom corner
+ * of the camera frustum so NO sleeve end cap is ever visible on 16:9, 2:1, or 9:16 portrait.
  */
-export function createFirstPersonRig(shared: CharcoalSharedUniforms): FirstPersonRig {
-  const root = new THREE.Group();
-
-  // --- Left arm: coat sleeve + turned cuff + knit scarf edge + sculpted hand + brass lantern ---
-  const leftPivot = new THREE.Group();
-  leftPivot.position.set(-0.49, -0.04, -0.82);
-  leftPivot.scale.setScalar(0.88);
-
-  // Tapered wool coat sleeve
-  const leftSleeve = makeSketchPart(shared, new THREE.CylinderGeometry(0.056, 0.078, 0.46, 12), {
-    color: "#3b434e",
-    wash: 0.92,
-    alwaysDrawn: true,
-  });
-  leftSleeve.rotation.set(Math.PI * 0.45, 0, -0.18);
-  leftSleeve.position.set(-0.045, -0.04, 0.24);
-
-  // Turned wool cuff + brass button
-  const leftCuff = makeSketchPart(shared, new THREE.CylinderGeometry(0.06, 0.062, 0.06, 12), {
+function makeCornerSleeve(shared: CharcoalSharedUniforms, side: -1 | 1): THREE.Group {
+  const arm = new THREE.Group();
+  // Turned wool cuff hugging the wrist
+  const cuff = makeSketchPart(shared, new THREE.CylinderGeometry(0.038, 0.045, 0.068, 12), {
     color: "#2c333c",
     wash: 0.94,
     alwaysDrawn: true,
   });
-  leftCuff.rotation.set(Math.PI * 0.45, 0, -0.18);
-  leftCuff.position.set(-0.01, -0.012, 0.06);
-  const leftBtn = makeSketchPart(shared, new THREE.CylinderGeometry(0.01, 0.01, 0.012, 8), {
+  cuff.position.y = -0.04;
+  arm.add(cuff);
+
+  // Subtle antique brass cuff button
+  const btn = makeSketchPart(shared, new THREE.CylinderGeometry(0.0075, 0.0075, 0.01, 8), {
     color: "#b88a48",
     wash: 0.95,
     alwaysDrawn: true,
     noEdge: true,
   });
-  leftBtn.position.set(-0.058, 0.01, 0.06);
-  leftBtn.rotation.z = Math.PI * 0.5;
+  btn.position.set(side * 0.041, -0.045, 0.01);
+  btn.rotation.z = Math.PI * 0.5;
+  arm.add(btn);
 
-  // Knit rust scarf fold peeking along forearm
-  const scarfFold = makeSketchPart(shared, new THREE.CapsuleGeometry(0.032, 0.14, 5, 10), {
-    color: "#b8684b",
+  // Long slim tapered coat sleeve extending well below the bottom edge of the screen
+  const sleeve = makeSketchPart(shared, new THREE.CylinderGeometry(0.044, 0.066, 1.05, 12), {
+    color: "#3b434e",
     wash: 0.92,
     alwaysDrawn: true,
   });
-  scarfFold.rotation.set(0.35, 0.2, 0.42);
-  scarfFold.position.set(-0.14, -0.09, 0.18);
+  sleeve.position.y = -0.58;
+  arm.add(sleeve);
 
+  // Steep downward-and-outward corner angle (leaves the horizon & center completely unobstructed!)
+  arm.rotation.set(0.62, 0, side * 0.38);
+  arm.position.set(side * 0.008, -0.008, 0.03);
+  return arm;
+}
+
+/**
+ * Mara's first-person rig:
+ *  - Left cuff/hand entering steeply from the bottom-left corner holding a 6-strut vintage
+ *    caged brass lantern with animated teardrop flame
+ *  - Right cuff/hand entering steeply from the bottom-right corner holding a turned cedar
+ *    charcoal holder with brass ferrule ring & willow tip
+ */
+export function createFirstPersonRig(shared: CharcoalSharedUniforms): FirstPersonRig {
+  const root = new THREE.Group();
+
+  // --- Left hand + swinging caged brass lantern ---
+  const leftPivot = new THREE.Group();
+  const leftArm = makeCornerSleeve(shared, -1);
   const leftHand = makeSculptedHand(shared, -1);
-  leftHand.position.set(0.004, 0.006, -0.01);
+  leftHand.position.set(0.0, 0.005, -0.008);
+  leftHand.rotation.set(0.18, 0.22, -0.15);
 
-  // Swinging caged brass lantern hooked onto Mara's fingers via arched wire bail
   const lanternSwing = new THREE.Group();
-  lanternSwing.position.set(0.0, -0.01, -0.03);
-  const bail = makeSketchPart(shared, new THREE.TorusGeometry(0.056, 0.008, 5, 16, Math.PI), {
+  lanternSwing.position.set(0.0, -0.008, -0.032);
+  const bail = makeSketchPart(shared, new THREE.TorusGeometry(0.052, 0.007, 5, 16, Math.PI), {
     color: "#6e5636",
     wash: 0.95,
     alwaysDrawn: true,
   });
-  bail.position.y = -0.056;
-  const lantern = makeLantern3D(shared, "#ffd37d", 0.9, true);
-  lantern.position.y = -0.23;
+  bail.position.y = -0.052;
+  const lantern = makeLantern3D(shared, "#ffd37d", 0.84, true);
+  lantern.position.y = -0.21;
   lanternSwing.add(bail, lantern);
 
-  // Warm additive halo glow sprite centered on the flame
   const haloCanvas = document.createElement("canvas");
   haloCanvas.width = 96;
   haloCanvas.height = 96;
   const hctx = haloCanvas.getContext("2d");
   if (hctx) {
     const grad = hctx.createRadialGradient(48, 48, 2, 48, 48, 48);
-    grad.addColorStop(0, "rgba(255, 236, 170, 0.9)");
-    grad.addColorStop(0.38, "rgba(244, 188, 96, 0.42)");
+    grad.addColorStop(0, "rgba(255, 236, 170, 0.92)");
+    grad.addColorStop(0.36, "rgba(244, 188, 96, 0.42)");
     grad.addColorStop(1, "rgba(242, 186, 98, 0)");
     hctx.fillStyle = grad;
     hctx.fillRect(0, 0, 96, 96);
@@ -151,64 +161,45 @@ export function createFirstPersonRig(shared: CharcoalSharedUniforms): FirstPerso
     opacity: 0.65,
   });
   const halo = new THREE.Sprite(haloMat);
-  halo.scale.set(0.76, 0.76, 1);
-  halo.position.set(0, -0.2, 0);
+  halo.scale.set(0.7, 0.7, 1);
+  halo.position.set(0, -0.18, 0);
   halo.userData.skipEdgePass = true;
   lanternSwing.add(halo);
 
-  leftPivot.add(leftSleeve, leftCuff, leftBtn, scarfFold, leftHand, lanternSwing);
+  leftPivot.add(leftArm, leftHand, lanternSwing);
   root.add(leftPivot);
 
-  // --- Right arm: wool coat sleeve + sculpted hand + cedar charcoal holder with brass ferrule ---
+  // --- Right hand + cedar charcoal holder ---
   const rightPivot = new THREE.Group();
-  rightPivot.position.set(0.45, -0.27, -0.74);
-  rightPivot.scale.setScalar(0.95);
-
-  const rightSleeve = makeSketchPart(shared, new THREE.CylinderGeometry(0.054, 0.075, 0.46, 12), {
-    color: "#3b434e",
-    wash: 0.92,
-    alwaysDrawn: true,
-  });
-  rightSleeve.rotation.set(Math.PI * 0.45, 0, 0.2);
-  rightSleeve.position.set(0.045, -0.04, 0.24);
-
-  const rightCuff = makeSketchPart(shared, new THREE.CylinderGeometry(0.058, 0.06, 0.058, 12), {
-    color: "#2c333c",
-    wash: 0.94,
-    alwaysDrawn: true,
-  });
-  rightCuff.rotation.set(Math.PI * 0.45, 0, 0.2);
-  rightCuff.position.set(0.01, -0.012, 0.06);
-
+  const rightArm = makeCornerSleeve(shared, 1);
   const rightHand = makeSculptedHand(shared, 1);
-  rightHand.position.set(0, 0.008, -0.012);
-  rightHand.rotation.set(-0.22, -0.24, 0.42);
+  rightHand.position.set(0, 0.008, -0.01);
+  rightHand.rotation.set(-0.18, -0.24, 0.36);
 
-  // Turned cedar charcoal holder + brass ferrule + velvet willow charcoal stick!
   const holder = new THREE.Group();
   holder.rotation.set(Math.PI * 0.34, 0.16, -0.34);
-  holder.position.set(-0.025, 0.03, -0.085);
+  holder.position.set(-0.022, 0.026, -0.078);
 
-  const shaft = makeSketchPart(shared, new THREE.CylinderGeometry(0.014, 0.011, 0.24, 10), {
+  const shaft = makeSketchPart(shared, new THREE.CylinderGeometry(0.013, 0.01, 0.22, 10), {
     color: "#80583c",
     wash: 0.92,
     alwaysDrawn: true,
   });
-  const ferrule = makeSketchPart(shared, new THREE.CylinderGeometry(0.0155, 0.0145, 0.042, 10), {
+  const ferrule = makeSketchPart(shared, new THREE.CylinderGeometry(0.0145, 0.0135, 0.038, 10), {
     color: "#c69850",
     wash: 0.94,
     alwaysDrawn: true,
   });
-  ferrule.position.y = 0.135;
-  const willowTip = makeSketchPart(shared, new THREE.CylinderGeometry(0.004, 0.011, 0.075, 7), {
+  ferrule.position.y = 0.125;
+  const willowTip = makeSketchPart(shared, new THREE.CylinderGeometry(0.0038, 0.01, 0.07, 7), {
     color: "#1b1d22",
     wash: 0.96,
     alwaysDrawn: true,
   });
-  willowTip.position.y = 0.19;
+  willowTip.position.y = 0.176;
   holder.add(shaft, ferrule, willowTip);
 
-  rightPivot.add(rightSleeve, rightCuff, rightHand, holder);
+  rightPivot.add(rightArm, rightHand, holder);
   root.add(rightPivot);
 
   const lanternWorldPos = new THREE.Vector3();
@@ -230,44 +221,57 @@ export function createFirstPersonRig(shared: CharcoalSharedUniforms): FirstPerso
       targetPresence = THREE.MathUtils.clamp(target, 0, 1);
       if (snap) presence = targetPresence;
     },
-    update(dt, time, moveSpeed, yawVel, pitchVel, reducedMotion) {
+    update(dt, time, moveSpeed, yawVel, pitchVel, reducedMotion, aspect = 16 / 9, fovDeg = 62) {
       const motion = reducedMotion ? 0.2 : 1.0;
       presence += (targetPresence - presence) * Math.min(1, dt * (reducedMotion ? 16 : 6));
-      const tuckY = (1 - presence) * -0.82;
+      const tuckY = (1 - presence) * -0.78;
       root.visible = presence > 0.03;
 
       bobPhase += dt * (2.1 + moveSpeed * 4.4);
-      const bobY = Math.sin(bobPhase) * (0.01 + moveSpeed * 0.025) * motion;
-      const bobX = Math.cos(bobPhase * 0.5) * (0.008 + moveSpeed * 0.016) * motion;
+      const bobY = Math.sin(bobPhase) * (0.009 + moveSpeed * 0.022) * motion;
+      const bobX = Math.cos(bobPhase * 0.5) * (0.007 + moveSpeed * 0.014) * motion;
+
+      // Aspect-aware bottom-corner anchoring so hands sit cleanly at 16:9, 2:1, AND 9:16 portrait
+      const rigZ = 0.82;
+      const halfH = rigZ * Math.tan(THREE.MathUtils.degToRad(fovDeg * 0.5));
+      const halfW = halfH * aspect;
+      const isPortrait = aspect < 0.85;
+      const scaleL = isPortrait ? 0.7 : aspect > 1.85 ? 0.82 : 0.86;
+      const scaleR = isPortrait ? 0.76 : aspect > 1.85 ? 0.88 : 0.92;
+
+      const leftX = -Math.min(halfW * 0.74, 0.58);
+      const leftY = -halfH * (isPortrait ? 0.42 : 0.24);
+      const rightX = Math.min(halfW * 0.74, 0.56);
+      const rightY = -halfH * (isPortrait ? 0.64 : 0.66);
 
       // Pendulum lantern sway reacting to turns & stride
-      const targetSwingZ = THREE.MathUtils.clamp(yawVel * 0.3 + Math.sin(time * 1.4) * 0.055, -0.35, 0.35) * motion;
-      const targetSwingX = THREE.MathUtils.clamp(-pitchVel * 0.2 + moveSpeed * 0.14, -0.25, 0.25) * motion;
+      const targetSwingZ = THREE.MathUtils.clamp(yawVel * 0.26 + Math.sin(time * 1.4) * 0.048, -0.3, 0.3) * motion;
+      const targetSwingX = THREE.MathUtils.clamp(-pitchVel * 0.18 + moveSpeed * 0.12, -0.22, 0.22) * motion;
       swingZ += (targetSwingZ - swingZ) * Math.min(1, dt * 6);
       swingX += (targetSwingX - swingX) * Math.min(1, dt * 6);
       lanternSwing.rotation.set(swingX, 0, swingZ);
 
-      leftPivot.position.set(-0.49 + bobX, -0.04 + bobY + tuckY, -0.82);
+      leftPivot.scale.setScalar(scaleL);
+      leftPivot.position.set(leftX + bobX, leftY + bobY + tuckY, -rigZ);
 
-      // Flame core dancing & halo flicker
       const flicker = 0.9 + Math.sin(time * 8.4) * 0.08 + Math.cos(time * 13.9) * 0.05;
       if (flameObj) {
         flameObj.scale.set(0.95 + Math.sin(time * 11) * 0.12, flicker, 0.95 + Math.cos(time * 9) * 0.12);
       }
-      halo.scale.setScalar(0.76 * flicker);
+      halo.scale.setScalar(0.68 * flicker);
       haloMat.opacity = 0.62 * flicker * presence;
       shared.uLanternPower.value = 0.78 + presence * 0.28 + Math.sin(time * 7.2) * 0.06;
 
-      // Right hand sketching flourish when interacting
       if (reachTimer > 0) {
         reachTimer = Math.max(0, reachTimer - dt * 2.9);
       }
       const reach = Math.sin(reachTimer * Math.PI);
-      const sketchZig = reachTimer > 0 ? Math.sin(reachTimer * 26) * 0.025 : 0;
+      const sketchZig = reachTimer > 0 ? Math.sin(reachTimer * 26) * 0.022 : 0;
+      rightPivot.scale.setScalar(scaleR);
       rightPivot.position.set(
-        0.45 - reach * 0.13 - bobX + sketchZig,
-        -0.27 + reach * 0.1 + bobY * 0.8 + tuckY,
-        -0.74 - reach * 0.12,
+        rightX - reach * 0.12 - bobX + sketchZig,
+        rightY + reach * 0.09 + bobY * 0.8 + tuckY,
+        -rigZ + 0.06 - reach * 0.12,
       );
       rightPivot.rotation.set(-reach * 0.2, reach * 0.18, reach * 0.1);
 

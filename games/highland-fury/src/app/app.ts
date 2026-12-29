@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { HighlandAudio } from "../audio/sound.ts";
 import { PALETTE } from "../content/palette.ts";
 import { RULES } from "../content/rules.ts";
-import { CHAPTER_COPY } from "../content/story.ts";
+import { CHAPTER_COPY, type Chapter } from "../content/story.ts";
 import {
   BRUSH_KINDS,
   BRUSHES,
@@ -25,10 +25,15 @@ import { HighlandStage, type StageSnapshot } from "../render/stage.ts";
 import { computeSlowMoTimeScale, STOP_MOTION } from "../render/stop-motion.ts";
 import {
   HIGHLAND_MECHANICS,
-  resolveGuidanceWorldTarget,
   type HighlandGuidanceCtx,
+  resolveGuidanceWorldTarget,
 } from "../ui/guidance-registry.ts";
-import { HighlandHud } from "../ui/hud.ts";
+import {
+  type DismissAction,
+  HighlandHud,
+  resolveEscapeAction,
+  resolveOverlayDismissAction,
+} from "../ui/hud.ts";
 import { HighlandTouchControls } from "../ui/touch.ts";
 import { LookControls } from "./look.ts";
 import { loadSave, recordRunInSave, type SaveData, writeSave } from "./storage.ts";
@@ -61,6 +66,8 @@ export class HighlandFuryApp {
   audio: HighlandAudio;
   screen: ScreenMode = "title";
   showLineage = false;
+  introVideoOpen = false;
+  chapterBannerDismissed = false;
 
   private readonly canvas: HTMLCanvasElement;
   private readonly renderer: THREE.WebGLRenderer;
@@ -76,6 +83,7 @@ export class HighlandFuryApp {
 
   private save: SaveData;
   private selectedStageId: StageId = STAGE_IDS[0]!;
+  private lastChapter: Chapter | null = null;
   private manualMode = false;
   private rafId: number | null = null;
   private lastRafMs = 0;
@@ -154,8 +162,27 @@ export class HighlandFuryApp {
       onResume: () => this.setPaused(false),
       onToggleMute: () => this.toggleMute(),
       onToggleReducedMotion: () => this.toggleReducedMotion(),
+      onSetLookSensitivity: (value) => this.setLookSensitivity(value),
       onToggleLineage: () => {
         this.showLineage = !this.showLineage;
+        this.syncHud();
+      },
+      onCloseLineage: () => {
+        this.showLineage = false;
+        this.syncHud();
+      },
+      onSetIntroVideo: (open) => {
+        this.introVideoOpen = open;
+        this.syncHud();
+      },
+      onDismissOverlay: () => this.dismissOverlay(),
+      onDismissChapterBanner: () => {
+        this.chapterBannerDismissed = true;
+        this.syncHud();
+      },
+      onDismissToast: () => {
+        this.toastText = "";
+        this.toastTimer = 0;
         this.syncHud();
       },
       onSelectBrush: (kind) => this.selectBrush(kind),
@@ -217,7 +244,9 @@ export class HighlandFuryApp {
         this.showLineage = !this.showLineage;
         this.syncHud();
       },
+      onSkipIntro: () => this.skipToBeach(),
     });
+    this.touch.setSensitivity(this.save.lookSensitivity);
     uiRoot.appendChild(this.touch.root);
 
     this.guidance = new GuidanceDirector<HighlandGuidanceCtx>({
@@ -313,6 +342,9 @@ export class HighlandFuryApp {
 
   startPlay(): void {
     this.screen = "play";
+    this.introVideoOpen = false;
+    this.showLineage = false;
+    this.lastChapter = this.sim.chapter;
     this.look.setEngaged(true);
     void this.audio.unlock().then(() => {
       this.audio.playMoo("happy", 1200);
@@ -323,6 +355,8 @@ export class HighlandFuryApp {
 
   skipToBeach(): void {
     this.sim.skipToBeach();
+    this.chapterBannerDismissed = false;
+    this.lastChapter = this.sim.chapter;
     if (this.screen === "title") this.startPlay();
     this.setToast("Arrived at the Coastal Beach Pasture!");
     this.renderFrame();
@@ -332,8 +366,76 @@ export class HighlandFuryApp {
   setPaused(paused: boolean): void {
     if (this.screen === "title" || this.screen === "over") return;
     this.screen = paused ? "paused" : "play";
+    if (paused) this.clearTransientInput();
     this.look.setEngaged(!paused);
     this.syncHud();
+  }
+
+  private applyDismissAction(action: DismissAction): void {
+    switch (action) {
+      case "closeIntroVideo":
+        this.introVideoOpen = false;
+        this.syncHud();
+        break;
+      case "play":
+        if (this.selectedStageId !== this.sim.stageId) {
+          this.startStage(this.selectedStageId);
+        } else {
+          this.startPlay();
+        }
+        break;
+      case "closeLineage":
+        this.showLineage = false;
+        this.syncHud();
+        break;
+      case "pause":
+        this.setPaused(true);
+        break;
+      case "resume":
+        this.setPaused(false);
+        break;
+      case "returnTitle":
+        this.returnToTitle();
+        break;
+      case "none":
+        break;
+    }
+  }
+
+  dismissOverlay(): void {
+    this.applyDismissAction(
+      resolveOverlayDismissAction({
+        screen: this.screen,
+        watchingIntroVideo: this.introVideoOpen,
+        showLineage: this.showLineage,
+      }),
+    );
+  }
+
+  handleEscape(): void {
+    this.applyDismissAction(
+      resolveEscapeAction({
+        screen: this.screen,
+        watchingIntroVideo: this.introVideoOpen,
+        showLineage: this.showLineage,
+      }),
+    );
+  }
+
+  private clearTransientInput(): void {
+    this.keys.clear();
+    this.touchForward = 0;
+    this.touchStrafe = 0;
+    this.touchYawDelta = 0;
+    this.touchPitchDelta = 0;
+    this.queuedBrush = false;
+    this.queuedInteract = false;
+    this.queuedDash = false;
+    this.queuedCharge = false;
+    this.queuedTaunt = false;
+    this.queuedMooShockwave = false;
+    this.queuedBrushSlot = 0;
+    this.touch.cancelActivePointers();
   }
 
   toggleMute(): void {
@@ -355,6 +457,13 @@ export class HighlandFuryApp {
     this.syncHud();
   }
 
+  setLookSensitivity(value: number): void {
+    const clamped = Math.max(0.4, Math.min(2.4, Number.isFinite(value) ? Number(value.toFixed(1)) : 1));
+    this.save = { ...this.save, lookSensitivity: clamped };
+    this.touch.setSensitivity(clamped);
+    writeSave(this.save);
+  }
+
   restart(seed?: number, stageId?: StageId): void {
     const nextSeed = seed ?? ++this.seedCounter;
     const nextStage = stageId ?? this.sim.stageId;
@@ -367,6 +476,11 @@ export class HighlandFuryApp {
     this.stage.resize(window.innerWidth, window.innerHeight);
     this.audio = new HighlandAudio(nextSeed, this.save.muted);
     this.screen = "play";
+    this.introVideoOpen = false;
+    this.showLineage = false;
+    this.chapterBannerDismissed = false;
+    this.lastChapter = this.sim.chapter;
+    this.clearTransientInput();
     this.toastText = "";
     this.toastTimer = 0;
     this.hitStopTimer = 0;
@@ -401,6 +515,10 @@ export class HighlandFuryApp {
 
   returnToTitle(): void {
     this.screen = "title";
+    this.introVideoOpen = false;
+    this.showLineage = false;
+    this.chapterBannerDismissed = false;
+    this.clearTransientInput();
     this.look.setEngaged(false);
     this.syncHud();
   }
@@ -529,6 +647,9 @@ export class HighlandFuryApp {
       elapsed: Number(this.sim.elapsed.toFixed(2)),
       playerX: Number(this.sim.player.x.toFixed(2)),
       playerZ: Number(this.sim.player.z.toFixed(2)),
+      playerYaw: Number(this.sim.player.yaw.toFixed(4)),
+      playerPitch: Number(this.sim.player.pitch.toFixed(4)),
+      lookSensitivity: this.save.lookSensitivity,
       hearts: this.sim.player.hearts,
       anger: Math.round(this.sim.player.anger),
       centralHp: Math.round(this.sim.centralHp),
@@ -589,25 +710,54 @@ export class HighlandFuryApp {
 
   private bindEvents(): void {
     const o = { signal: this.abort.signal };
-    window.addEventListener("resize", () => this.handleResize(), o);
+    const onViewportChange = () => {
+      this.clearTransientInput();
+      this.handleResize();
+      this.syncHud();
+    };
+    window.addEventListener("resize", onViewportChange, o);
+    window.addEventListener("orientationchange", onViewportChange, o);
+    window.addEventListener(
+      "blur",
+      () => {
+        this.clearTransientInput();
+        this.lastRafMs = 0;
+      },
+      o,
+    );
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+        if (document.hidden) {
+          this.clearTransientInput();
+          this.lastRafMs = 0;
+        }
+      },
+      o,
+    );
 
     window.addEventListener(
       "keydown",
       (e) => {
-        if (e.code === "KeyM") {
+        if (e.code === "KeyM" && !e.metaKey && !e.ctrlKey && !e.altKey) {
           this.toggleMute();
           return;
         }
-        if (e.code === "KeyL" && this.screen !== "title") {
+        if (e.code === "KeyL" && this.screen !== "title" && !e.metaKey && !e.ctrlKey && !e.altKey) {
           this.showLineage = !this.showLineage;
           this.syncHud();
           return;
         }
-        if (e.code === "KeyR" && this.screen !== "title") {
+        if (e.code === "KeyR" && this.screen !== "title" && !e.metaKey && !e.ctrlKey && !e.altKey) {
           this.restart();
           return;
         }
-        if (e.code === "KeyP" || e.code === "Escape") {
+        if (e.code === "Escape") {
+          if (this.codex.isOpen) return;
+          this.handleEscape();
+          return;
+        }
+        if (e.code === "KeyP" && !e.metaKey && !e.ctrlKey && !e.altKey) {
           if (this.codex.isOpen) return;
           if (this.screen === "play") this.setPaused(true);
           else if (this.screen === "paused") this.setPaused(false);
@@ -740,6 +890,10 @@ export class HighlandFuryApp {
     const prevYaw = this.sim.player.yaw;
     const prevPitch = this.sim.player.pitch;
     this.sim.step(dt, input);
+    if (this.sim.chapter !== this.lastChapter) {
+      this.chapterBannerDismissed = false;
+      this.lastChapter = this.sim.chapter;
+    }
     const stepMove = Math.hypot(this.sim.player.x - prevX, this.sim.player.z - prevZ);
     if (stepMove > 0.0005 && stepMove < 2.5) this.movedDistance += stepMove;
     this.lookedDelta +=
@@ -1019,6 +1173,9 @@ export class HighlandFuryApp {
 
   private onRoundOver(): void {
     this.screen = "over";
+    this.introVideoOpen = false;
+    this.showLineage = false;
+    this.clearTransientInput();
     this.look.setEngaged(false);
     const stageDef = STAGES[this.sim.stageId];
     this.save = recordRunInSave(
@@ -1069,6 +1226,7 @@ export class HighlandFuryApp {
   }
 
   private syncHud(): void {
+    const touchMode = this.touch.isEnabled;
     this.hud.update({
       screen: this.screen,
       sim: this.sim,
@@ -1079,18 +1237,27 @@ export class HighlandFuryApp {
       hallOfFame: this.save.hallOfFame,
       muted: this.audio.isMuted,
       reducedMotion: this.save.reducedMotion,
+      lookSensitivity: this.save.lookSensitivity,
       showLineage: this.showLineage,
+      watchingIntroVideo: this.introVideoOpen,
+      chapterBannerDismissed: this.chapterBannerDismissed,
+      touchMode,
       pointerLocked: this.look.locked,
       bestFairValue: this.save.bestFairValue,
       bestScore: this.save.bestScore,
       toastText: this.toastText,
       introVideoUrl: this.introVideoUrl,
     });
+    const rageReady = this.sim.player.anger >= RULES.rageChargeCost || this.sim.player.rageTimer > 0;
+    const playControlsActive = this.screen === "play" && !this.showLineage && !this.codex.isOpen;
     this.touch.sync(
-      this.screen === "play",
+      playControlsActive,
       this.sim.mooShockwaveReady,
+      rageReady,
       Math.max(0, BRUSH_KINDS.indexOf(this.sim.player.activeBrush)),
+      CHAPTER_COPY[this.sim.chapter].isIntro,
     );
+    this.look.setEngaged(playControlsActive);
     this.syncGuidanceVisibility();
   }
 

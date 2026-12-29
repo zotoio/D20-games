@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "bots": "node scripts/bots.mjs",
-    "qa": "node scripts/qa.mjs"
+    "qa": "node scripts/qa.mjs",
+    "qa:mobile": "node scripts/qa-mobile.mjs"
   },
   "dependencies": {
     "@demos/audio": "workspace:*",

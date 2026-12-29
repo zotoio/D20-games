@@ -265,7 +265,7 @@ try {
   const mpLauncherBox = await mp.locator(".gd-help-launcher").boundingBox();
   const mpCoachBox = await mp.locator(".gd-coach-card").boundingBox();
   const mpTouchTopBox = await mp.locator(".hf-touch-top").boundingBox();
-  const mpStickBox = await mp.locator(".hf-touch-stick-zone").boundingBox();
+  const mpStickBox = await mp.locator(".hf-touch-stick-base").boundingBox();
   const mpActionsBox = await mp.locator(".hf-touch-actions").boundingBox();
   const mpHudTopBox = await mp.locator(".hud-top").boundingBox();
   const mpBrushesBox = await mp.locator(".hf-touch-brushes").boundingBox();
@@ -334,7 +334,7 @@ try {
   const mlLauncherBox = await ml.locator(".gd-help-launcher").boundingBox();
   const mlCoachBox = await ml.locator(".gd-coach-card").boundingBox();
   const mlTouchTopBox = await ml.locator(".hf-touch-top").boundingBox();
-  const mlStickBox = await ml.locator(".hf-touch-stick-zone").boundingBox();
+  const mlStickBox = await ml.locator(".hf-touch-stick-base").boundingBox();
   const mlActionsBox = await ml.locator(".hf-touch-actions").boundingBox();
   const mlHudTopBox = await ml.locator(".hud-top").boundingBox();
   const mlBrushesBox = await ml.locator(".hf-touch-brushes").boundingBox();

@@ -67,7 +67,7 @@ export function makeSketchPart(
 export function tagInteractable(obj: THREE.Object3D, meta: SketchObjectMeta): void {
   obj.userData.sketchInteract = meta;
   obj.traverse((child) => {
-    if (child instanceof THREE.Mesh) {
+    if (child instanceof THREE.Mesh || child instanceof THREE.LineSegments) {
       child.userData.sketchInteract = meta;
     }
   });

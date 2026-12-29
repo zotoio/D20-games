@@ -1146,6 +1146,14 @@ const buildUnreliableLighthouse: BuilderFn = (shared) => {
   });
   dome.position.y = 7.45;
   tower.add(basePlinth, shaft, stripe, gallery, railRing, lanternGlass, dome);
+  const towerProxy = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.15, 1.75, 7.6, 12),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }),
+  );
+  towerProxy.position.y = 3.9;
+  towerProxy.userData.isHitProxy = true;
+  towerProxy.userData.skipEdgePass = true;
+  tower.add(towerProxy);
   tower.position.set(0, 0.5, -13.5);
   tagInteractable(tower, { kind: "target", index: 11, simClick: [0.5, 0.38], dragMode: "beam", label: "Lighthouse Beam" });
   root.add(tower);
@@ -1183,16 +1191,16 @@ const buildUnreliableLighthouse: BuilderFn = (shared) => {
     interactables.push(b);
   }
 
-  // Diegetic brass Fresnel lens wheel clear on the right end of Mara's rail — all 3 boats unobstructed!
+  // Diegetic brass Fresnel lens wheel mounted cleanly atop the foreground pier rail, clear below all 3 ferries on portrait & desktop
   const lever = new THREE.Group();
-  const lPost = makeSketchPart(shared, new THREE.CylinderGeometry(0.11, 0.16, 1.25, 10), { color: "#b88946", wash: 0.92 });
-  lPost.position.y = 0.62;
-  const wheel = makeSketchPart(shared, new THREE.TorusGeometry(0.32, 0.045, 7, 16), { color: "#c8964e", wash: 0.94 });
-  wheel.position.y = 1.26;
-  const lSign = makePaperSignMesh("Narrow", { width: 1.05, height: 0.36, accent: "#4f7a54" });
-  lSign.position.set(0, 1.82, 0);
+  const lPost = makeSketchPart(shared, new THREE.CylinderGeometry(0.08, 0.11, 0.44, 10), { color: "#b88946", wash: 0.92 });
+  lPost.position.y = 0.22;
+  const wheel = makeSketchPart(shared, new THREE.TorusGeometry(0.22, 0.036, 7, 16), { color: "#c8964e", wash: 0.94 });
+  wheel.position.y = 0.5;
+  const lSign = makePaperSignMesh("Narrow", { width: 0.82, height: 0.26, accent: "#4f7a54" });
+  lSign.position.set(0, 0.8, 0);
   lever.add(lPost, wheel, lSign);
-  lever.position.set(1.55, 0, -2.55);
+  lever.position.set(0.0, -0.42, -2.55);
   tagInteractable(lever, { kind: "action", actionId: "toggle_beam", index: 10, label: "Lens" });
   root.add(lever);
   interactables.push(lever);

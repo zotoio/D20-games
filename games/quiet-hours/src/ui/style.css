@@ -619,10 +619,14 @@ body.high-contrast .help-overlay {
 
 .scene-whisper-title {
   font-family: var(--qh-font-display);
-  font-size: clamp(14px, 2vw, 17px);
+  font-size: clamp(13px, 3.4vw, 17px);
+  line-height: 1.18;
   font-weight: 700;
   margin: 0;
   color: var(--qh-ink);
+  white-space: normal;
+  overflow-wrap: break-word;
+  max-width: 100%;
   text-shadow: 0 1px 16px rgba(248, 242, 232, 0.86);
 }
 
@@ -642,24 +646,32 @@ body.high-contrast .help-overlay {
   padding: 36px max(20px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
   background: linear-gradient(
     to top,
-    rgba(240, 234, 223, 0.9) 0%,
-    rgba(240, 234, 223, 0.68) 46%,
-    rgba(240, 234, 223, 0.2) 78%,
-    rgba(240, 234, 223, 0) 100%
+    rgba(244, 238, 228, 0.94) 0%,
+    rgba(244, 238, 228, 0.84) 56%,
+    rgba(244, 238, 228, 0.42) 82%,
+    rgba(244, 238, 228, 0) 100%
   );
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  max-height: 44dvh;
+  max-height: 48dvh;
   overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.bottom-mist > *,
+.mist-prose > *,
+.whisper-dialogue-stack > *,
+.mist-controls > * {
+  flex-shrink: 0;
 }
 
 body.high-contrast .bottom-mist {
   background: linear-gradient(
     to top,
-    rgba(250, 248, 242, 0.96) 0%,
-    rgba(250, 248, 242, 0.86) 58%,
+    rgba(250, 248, 242, 0.97) 0%,
+    rgba(250, 248, 242, 0.9) 62%,
     rgba(250, 248, 242, 0) 100%
   );
 }
@@ -670,38 +682,89 @@ body.high-contrast .bottom-mist {
   gap: 6px;
 }
 
+.bottom-mist--balanced,
+.bottom-mist--full {
+  background: linear-gradient(
+    to top,
+    rgba(244, 238, 228, 0.96) 0%,
+    rgba(244, 238, 228, 0.88) 64%,
+    rgba(244, 238, 228, 0.48) 86%,
+    rgba(244, 238, 228, 0) 100%
+  );
+}
+
+.bottom-mist--full {
+  max-height: 46dvh;
+  padding-top: 22px;
+  gap: 5px;
+}
+
+.bottom-mist--full .mist-prose {
+  gap: 3px;
+}
+
+.bottom-mist--full .whisper-opening,
+.bottom-mist--full .whisper-meaning,
+.bottom-mist--full .whisper-dialogue {
+  font-size: 12px;
+  line-height: 1.34;
+}
+
+.bottom-mist--full .whisper-dialogue.is-older {
+  font-size: 11.5px;
+}
+
+.bottom-mist--full .whisper-status {
+  font-size: 11px;
+}
+
+body:has(.bottom-mist--balanced) .fp-thumbstick,
+body:has(.bottom-mist--full) .fp-thumbstick {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .mist-prose {
-  width: min(920px, 100%);
+  width: min(760px, 100%);
   text-align: center;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 5px;
 }
 
 .whisper-opening {
   margin: 0 auto;
-  max-width: 72ch;
+  max-width: 66ch;
   font-family: var(--qh-font-prose);
-  font-size: 13.5px;
-  line-height: 1.46;
+  font-size: 13px;
+  line-height: 1.44;
   color: var(--qh-ink);
-  opacity: 0.92;
+  opacity: 0.94;
 }
 
 .whisper-dialogue-stack {
+  width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  align-items: center;
+  gap: 4px;
 }
 
 .whisper-dialogue {
   margin: 0 auto;
-  max-width: 74ch;
+  max-width: 68ch;
   font-family: var(--qh-font-prose);
   font-style: italic;
-  font-size: 13.5px;
-  line-height: 1.44;
+  font-size: 13px;
+  line-height: 1.4;
   color: var(--qh-ink);
+  transition: opacity 260ms ease;
+}
+
+.whisper-dialogue.is-older {
+  opacity: 0.56;
+  font-size: 12px;
 }
 
 .speaker-whisper {
@@ -1218,10 +1281,19 @@ body.high-contrast .mist-overlay {
   .top-whisper {
     top: max(10px, env(safe-area-inset-top));
     left: max(12px, env(safe-area-inset-left));
-    right: 54px;
+    right: 68px;
     flex-direction: column;
     align-items: flex-start;
     gap: 5px;
+  }
+  .top-whisper-title {
+    min-width: 0;
+    max-width: 100%;
+    gap: 2px 10px;
+  }
+  .scene-whisper-title {
+    font-size: clamp(14px, 4.2vw, 17px);
+    line-height: 1.16;
   }
   .lantern-rope {
     gap: 5px;
@@ -1234,11 +1306,16 @@ body.high-contrast .mist-overlay {
     height: 9px;
   }
   .bottom-mist {
-    padding: 20px 12px max(12px, env(safe-area-inset-bottom));
-    max-height: 46dvh;
+    padding: 24px max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    max-height: 50dvh;
   }
   .bottom-mist--minimal {
     max-height: 29dvh;
+  }
+  .bottom-mist--balanced,
+  .bottom-mist--full {
+    padding-left: max(14px, env(safe-area-inset-left));
+    padding-right: max(14px, env(safe-area-inset-right));
   }
   .ink-action--compact {
     font-size: 10.5px;
@@ -1354,14 +1431,20 @@ body.high-contrast .mist-overlay {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 2px 10px 4px;
-  background: transparent;
+  padding: 3px 14px 4px;
+  background: radial-gradient(
+    ellipse 64% 86% at 50% 50%,
+    rgba(248, 242, 232, 0.92) 0%,
+    rgba(248, 242, 232, 0.62) 66%,
+    rgba(248, 242, 232, 0) 100%
+  );
   border: 0;
+  border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.05em;
   color: var(--qh-ink);
-  text-shadow: 0 1px 12px rgba(248, 242, 232, 0.9);
+  text-shadow: 0 1px 12px rgba(248, 242, 232, 0.95);
   position: relative;
   transition: color 260ms ease, transform 260ms ease;
 }
@@ -1541,8 +1624,12 @@ body.high-contrast .mist-overlay {
     height: 48px;
   }
   .bottom-mist {
-    padding: 14px 16px 8px;
-    gap: 4px;
+    padding: 16px max(16px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    max-height: 54dvh;
+    gap: 5px;
+  }
+  .bottom-mist--minimal {
+    max-height: 30dvh;
   }
   .choice-pebble {
     padding: 5px 12px;
@@ -1567,12 +1654,23 @@ body.high-contrast .mist-overlay {
   }
 }
 
+@keyframes titleInkSettle {
+  0% {
+    opacity: 0.25;
+    transform: translateY(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .scene-whisper-title {
-  animation: charcoalDrawIn 0.38s cubic-bezier(0.22, 0.9, 0.3, 1) both;
+  animation: titleInkSettle 0.26s ease-out both;
 }
 
 .completion-insight {
-  margin: 2px 0 0;
+  margin: 2px auto 0;
   font-family: "Georgia", serif;
   font-style: italic;
   font-size: clamp(13px, 1.5vw, 15px);
@@ -1583,10 +1681,11 @@ body.high-contrast .mist-overlay {
 }
 
 .whisper-meaning {
-  margin: 2px 0 0;
-  max-width: 58ch;
+  margin: 2px auto 0;
+  max-width: 62ch;
+  text-align: center;
   font-size: 12px;
-  line-height: 1.45;
+  line-height: 1.44;
   color: var(--qh-muted);
 }
 

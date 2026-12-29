@@ -12,7 +12,7 @@ fs.mkdirSync(tmpDir, { recursive: true });
 
 const SAMPLE_RATE = 48000;
 const STEP_DT = 1 / 60;
-const EXPECTED_ASSETS = 49;
+const EXPECTED_ASSETS = 50;
 const skiffOnly = process.argv.includes("--skiff-only") || process.env.SKIFF_ONLY === "1";
 
 /**
@@ -51,10 +51,10 @@ const ALL_CLIPS = [
   },
   {
     id: "skiff-rev",
-    label: "Skiff 10s dry rev from idle to max and back, no water",
-    duration: 10,
+    label: "Skiff 20s sweep: idle, accel, cruise, boost, decel",
+    duration: 20,
     kind: "skiff",
-    logAt: [0.4, 2.5, 5.0, 7.5, 9.6],
+    logAt: [0.6, 3.5, 7.0, 10.5, 13.5, 16.5, 19.2],
   },
 ];
 const CLIPS = skiffOnly ? ALL_CLIPS.filter((c) => c.kind === "skiff") : ALL_CLIPS;
@@ -294,15 +294,19 @@ async function main() {
               };
             }
             if (id === "skiff-rev") {
-              // Slow dry rev: idle → max → idle, grass so the water layers stay muted.
+              // 20 s sweep: idle, accel, cruise, boost, decel.
               let throttle = 0.08;
               let speed = 1.2;
-              if (t < 1.0) { throttle = 0.08; speed = 1.2; }
-              else if (t < 5.0) { const k = (t - 1.0) / 4.0; throttle = 0.08 + k * 0.92; speed = 1.2 + k * 28; }
-              else if (t < 9.0) { const k = (t - 5.0) / 4.0; throttle = 1.0 - k * 0.92; speed = 29.2 - k * 28; }
-              else { throttle = 0.08; speed = 1.2; }
+              let boost = false;
+              let surface = "grass";
+              let rpmOverride = 0;
+              if (t < 3.0) { throttle = 0.16; speed = 1.2; surface = "grass"; rpmOverride = 0; }
+              else if (t < 8.0) { const k = (t - 3.0) / 5.0; throttle = 0.16 + k * 0.7; speed = 1.2 + k * 22; surface = "water"; rpmOverride = k * 0.62; }
+              else if (t < 12.0) { throttle = 0.7; speed = 24; surface = "water"; rpmOverride = 0.58; }
+              else if (t < 16.0) { throttle = 1.0; speed = 38; boost = true; surface = "water"; rpmOverride = 0.94; }
+              else { const k = (t - 16.0) / 4.0; throttle = 1.0 - k * 0.84; speed = 38 - k * 36.8; boost = false; surface = k < 0.7 ? "water" : "grass"; rpmOverride = 0.94 * (1 - k); }
               return {
-                input: { id: "qa-skiff", kind: "skiff", speed, forwardSpeed: speed, throttle, brake: 0, boost: false, slipRatio: 0.05, surface: "grass", airborne: false, mine: true, distance: 0, relativeSpeed: 0, pan: 0, rpmOverride: throttle },
+                input: { id: "qa-skiff", kind: "skiff", speed, forwardSpeed: speed, throttle, brake: 0, boost, slipRatio: 0.05, surface, airborne: false, mine: true, distance: 0, relativeSpeed: 0, pan: 0, rpmOverride },
                 cave: false,
                 crash: 0,
                 manualBlowoff: 0,

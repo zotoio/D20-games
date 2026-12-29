@@ -1,31 +1,67 @@
-/* Highland Fury stop-motion wool-felt & stitched card theme for @demos/guidance */
+/* Highland Fury handcrafted wool-felt, stitched parchment-tag & tweed diorama theme for @demos/guidance */
 :root {
-  --gd-surface: rgba(41, 33, 25, 0.94);
-  --gd-surface-alt: rgba(58, 46, 35, 0.92);
-  --gd-ink: #f7efe0;
-  --gd-muted: #d2c3aa;
-  --gd-accent: #c96830;
-  --gd-accent-2: #e9c45d;
-  --gd-success: #82ba60;
-  --gd-danger: #d95540;
-  --gd-border: rgba(233, 196, 93, 0.56);
-  --gd-stitch: rgba(247, 239, 224, 0.36);
-  --gd-backdrop: rgba(19, 25, 22, 0.76);
-  --gd-radius: 14px;
+  /* Warm oatmeal-heather felt & kraft paper card palette (WCAG AA/AAA ink contrast on parchment) */
+  --gd-surface: #f2e4c8;
+  --gd-surface-alt: #e6d3ae;
+  --gd-ink: #2b1f14;
+  --gd-muted: #58412b;
+  --gd-accent: #b34a1f;
+  --gd-accent-2: #8a4b14;
+  --gd-success: #3e6b2e;
+  --gd-danger: #a83726;
+  --gd-border: #9f6c39;
+  --gd-stitch: rgba(133, 81, 38, 0.58);
+  --gd-backdrop: rgba(34, 27, 20, 0.72);
+  --gd-radius: 12px;
   --gd-font-display: "Unbounded", system-ui, sans-serif;
   --gd-font-body: "Barlow Condensed", system-ui, sans-serif;
   --gd-font-mono: "IBM Plex Mono", monospace;
   /* Top-left safe spot: clear of HUD top strip, .hf-touch-top (top-right), sticks & actions (bottom) */
-  --gd-launcher-top: max(74px, calc(env(safe-area-inset-top) + 64px));
+  --gd-launcher-top: max(72px, calc(env(safe-area-inset-top) + 62px));
   --gd-launcher-left: max(14px, env(safe-area-inset-left));
   --gd-coach-bottom: max(118px, calc(env(safe-area-inset-bottom) + 108px));
+  /* Subtle woven felt/linen crosshatch grain */
+  --hf-felt-grain:
+    repeating-linear-gradient(
+      45deg,
+      rgba(122, 82, 42, 0.045) 0 2px,
+      transparent 2px 6px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 250, 236, 0.18) 0 2px,
+      transparent 2px 6px
+    ),
+    radial-gradient(ellipse at 18% 12%, rgba(255, 251, 240, 0.65), transparent 58%),
+    linear-gradient(168deg, #f6ead2 0%, #ead6b0 100%);
+  --hf-felt-card-grain:
+    repeating-linear-gradient(
+      -35deg,
+      rgba(122, 82, 42, 0.035) 0 2px,
+      transparent 2px 5px
+    ),
+    linear-gradient(165deg, #f8eed8 0%, #ebdab7 100%);
 }
 
-/* Felt signpost + stitched button flair */
+/* Integrated brass-button / stitched-felt Help launcher */
 .gd-help-launcher {
-  border-style: dashed;
-  box-shadow: 0 0 0 2px rgba(233, 196, 93, 0.48), 0 8px 20px rgba(0, 0, 0, 0.42);
+  background: var(--hf-felt-grain);
+  color: #5b3112;
+  border: 2px dashed var(--gd-stitch);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 252, 242, 0.8),
+    0 0 0 2px #9f6c39,
+    0 6px 14px rgba(34, 24, 14, 0.36);
   -webkit-tap-highlight-color: transparent;
+}
+
+.gd-help-launcher:hover,
+.gd-help-launcher:focus-visible {
+  background: linear-gradient(168deg, #fff5e1 0%, #f1dec0 100%);
+  color: var(--gd-accent);
+  border-color: var(--gd-accent);
+  outline: 2px solid #f7d98b;
+  outline-offset: 2px;
 }
 
 .gd-codex-close,
@@ -37,37 +73,281 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Paper-tag / stitched wool-felt signpost card */
 .gd-coach-card {
-  /* Desktop: tucked neatly beneath the Help launcher, zero overlap with crosshair, toolbar, boss bar or lineage */
-  top: max(128px, calc(env(safe-area-inset-top) + 118px));
-  left: max(14px, env(safe-area-inset-left));
+  top: max(126px, calc(env(safe-area-inset-top) + 116px));
+  left: max(16px, env(safe-area-inset-left));
   bottom: auto;
-  transform: none;
-  width: min(360px, calc(100vw - 28px));
-  border-style: dashed;
+  transform: rotate(-0.6deg);
+  width: min(352px, calc(100vw - 32px));
+  padding: 9px 12px;
+  gap: 10px;
+  background: var(--hf-felt-grain);
+  color: var(--gd-ink);
+  border: 2px dashed var(--gd-stitch);
+  border-radius: 13px 16px 14px 12px;
   box-shadow:
-    inset 0 0 0 1px rgba(255, 244, 214, 0.14),
-    0 0 0 2px var(--gd-border),
-    0 14px 32px rgba(0, 0, 0, 0.48);
+    inset 0 0 0 1px rgba(255, 252, 244, 0.72),
+    0 0 0 3px #b6844b,
+    0 12px 26px rgba(30, 21, 12, 0.36);
 }
 
+/* Brass corner pin tack on the diorama signpost */
+.gd-coach-card::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #f5dc8f 0%, #b88235 65%, #754e1a 100%);
+  box-shadow: 0 1px 2px rgba(40, 26, 12, 0.45);
+  pointer-events: none;
+}
+
+/* Keep the animated cream/gold SVG pictograms crisp inside a warm walnut-felt shadowbox */
+.gd-coach-media,
+.gd-entry-media {
+  background:
+    radial-gradient(circle at 30% 25%, #513e2c 0%, #34271b 100%);
+  border: 2px solid #7d532d;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.42);
+  color: #f7efe0;
+}
+
+.gd-verb-badge {
+  background: var(--gd-accent);
+  color: #fff8ec;
+  border: 1px solid #8a3614;
+  letter-spacing: 0.06em;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset;
+}
+
+.gd-coach-title {
+  color: #2b1f14;
+  font-weight: 800;
+}
+
+.gd-glyph {
+  background: #fff7e6;
+  color: #2b1f14;
+  border: 1px solid #9f6c39;
+  box-shadow: 0 2px 0 rgba(133, 81, 38, 0.35);
+}
+
+.gd-step-line {
+  color: #2b1f14;
+  font-weight: 600;
+}
+
+.gd-pip {
+  background: rgba(88, 65, 43, 0.28);
+}
+
+.gd-pip.now {
+  background: var(--gd-accent);
+}
+
+.gd-pip.done {
+  background: var(--gd-success);
+}
+
+.gd-skip-btn {
+  min-height: 30px;
+  padding: 2px 10px;
+  background: rgba(255, 248, 232, 0.72);
+  color: #4b3520;
+  border: 1px dashed var(--gd-stitch);
+  font-weight: 700;
+}
+
+.gd-skip-btn:hover,
+.gd-skip-btn:focus-visible {
+  background: #fff9ec;
+  color: var(--gd-accent);
+  border-color: var(--gd-accent);
+  outline: 2px solid var(--gd-accent);
+  outline-offset: 1px;
+}
+
+/* Gentle struggle re-offer stitched tag */
 .gd-offer-card {
-  top: max(128px, calc(env(safe-area-inset-top) + 118px));
-  left: max(14px, env(safe-area-inset-left));
+  top: max(126px, calc(env(safe-area-inset-top) + 116px));
+  left: max(16px, env(safe-area-inset-left));
   bottom: auto;
-  transform: none;
-  max-width: min(360px, calc(100vw - 28px));
+  transform: rotate(-0.4deg);
+  max-width: min(352px, calc(100vw - 32px));
   border-radius: 14px;
+  background: var(--hf-felt-grain);
+  color: var(--gd-ink);
+  border: 2px dashed var(--gd-stitch);
+  box-shadow: 0 0 0 2px var(--gd-border), 0 10px 22px rgba(30, 21, 12, 0.32);
+}
+
+.gd-offer-btn {
+  background: var(--gd-accent);
+  border-color: #8a3614;
+  color: #fff8ec;
+}
+
+.gd-offer-dismiss {
+  background: rgba(255, 248, 232, 0.7);
+  border-color: var(--gd-stitch);
+  color: #4b3520;
+}
+
+/* Help Codex — warm cottage noticeboard & pinned wool-felt specimen cards */
+.gd-codex-dialog {
+  background: var(--hf-felt-grain);
+  color: var(--gd-ink);
+  border: 2px dashed var(--gd-stitch);
+  border-radius: 16px 18px 15px 17px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 252, 244, 0.75),
+    0 0 0 4px #b6844b,
+    0 24px 60px rgba(24, 16, 10, 0.56);
+}
+
+.gd-codex-title {
+  color: #2b1f14;
+  text-shadow: 0 1px 0 rgba(255, 250, 238, 0.8);
+}
+
+.gd-codex-sub {
+  color: #58412b;
+  font-weight: 600;
+}
+
+.gd-codex-close {
+  background: #fff6e3;
+  color: #2b1f14;
+  border: 2px dashed var(--gd-stitch);
+  box-shadow: 0 0 0 2px #b6844b, 0 3px 8px rgba(40, 26, 12, 0.25);
+}
+
+.gd-codex-close:hover,
+.gd-codex-close:focus-visible {
+  background: var(--gd-accent);
+  color: #fff8ec;
+  border-color: #fff8ec;
+  outline: 2px solid var(--gd-accent);
+  outline-offset: 2px;
+}
+
+.gd-device-chip,
+.gd-codex-count {
+  background: #e3cea8;
+  color: #3e2b19;
+  border: 1px dashed var(--gd-stitch);
+  font-weight: 700;
+}
+
+.gd-scale-btn {
+  background: #fff7e6;
+  color: #3e2b19;
+  border: 1px solid #9f6c39;
+  font-weight: 700;
+}
+
+.gd-scale-btn.active {
+  background: var(--gd-accent);
+  color: #fff8ec;
+  border-color: #8a3614;
+}
+
+.gd-entry-card {
+  background: var(--hf-felt-card-grain);
+  color: var(--gd-ink);
+  border: 1px dashed var(--gd-stitch);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 252, 245, 0.7),
+    0 2px 6px rgba(56, 38, 20, 0.14);
+}
+
+.gd-entry-card:nth-child(odd):not(.is-locked) {
+  transform: rotate(-0.35deg);
+}
+
+.gd-entry-card:nth-child(even):not(.is-locked) {
+  transform: rotate(0.3deg);
+}
+
+.gd-entry-card.is-mastered {
+  border: 2px solid rgba(62, 107, 46, 0.58);
+}
+
+.gd-entry-card.is-locked {
+  background: #dfd0b4;
+  border: 1px dashed rgba(95, 78, 60, 0.52);
+  opacity: 0.84;
+  filter: saturate(0.35);
+}
+
+.gd-entry-title {
+  color: #2b1f14;
+}
+
+.gd-silhouette-text {
+  color: #544332;
+}
+
+.gd-stage-tag {
+  color: #6b4e31;
+  font-weight: 700;
+}
+
+.gd-entry-summary {
+  color: #463321;
+  font-weight: 500;
+}
+
+.gd-status-badge {
+  background: #e5d2ad;
+  color: #4d351d;
+  border: 1px solid rgba(133, 81, 38, 0.35);
+}
+
+.gd-status-badge.mastered {
+  background: #dcebd1;
+  color: #2e5620;
+  border-color: rgba(62, 107, 46, 0.45);
+}
+
+.gd-status-badge.active {
+  background: var(--gd-accent);
+  color: #fff8ec;
+}
+
+.gd-status-badge.locked {
+  background: #cdbe9f;
+  color: #4e3f2f;
+}
+
+.gd-replay-btn {
+  background: #fff7e6;
+  color: #7d3616;
+  border: 1px dashed #9f6c39;
+  font-weight: 700;
+}
+
+.gd-replay-btn:hover,
+.gd-replay-btn:focus-visible {
+  background: var(--gd-accent);
+  color: #fff8ec;
+  border-color: #8a3614;
+  outline: 2px solid var(--gd-accent);
+  outline-offset: 2px;
 }
 
 /* Cute Highland cow felt badge gently nudging beside the signpost pictogram */
 .hf-nudge-cow {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   position: absolute;
-  top: -12px;
-  left: -10px;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+  top: -11px;
+  left: -9px;
+  filter: drop-shadow(0 2px 3px rgba(34, 22, 12, 0.42));
   animation: hf-cow-nudge 1.9s ease-in-out infinite;
 }
 
@@ -77,60 +357,178 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hf-nudge-cow {
+  .hf-nudge-cow,
+  .gd-coach-card,
+  .gd-offer-card,
+  .gd-entry-card {
     animation: none !important;
+  }
+  .gd-coach-card,
+  .gd-offer-card,
+  .gd-entry-card:nth-child(odd),
+  .gd-entry-card:nth-child(even) {
+    transform: none;
   }
 }
 
-/* Mobile portrait (390x844): keep Help launcher top-left away from .hf-touch-top (top-right) & bottom controls */
+/* Mobile portrait (390x844): ultra-compact sky-strip ribbon beside Help icon — leaves full herd & controls open */
 @media (max-width: 768px) {
   :root {
-    --gd-launcher-top: max(112px, calc(env(safe-area-inset-top) + 104px));
-    --gd-launcher-left: max(12px, env(safe-area-inset-left));
+    --gd-launcher-top: max(122px, calc(env(safe-area-inset-top) + 114px));
+    --gd-launcher-left: max(10px, env(safe-area-inset-left));
   }
   .gd-coach-card {
-    top: max(164px, calc(env(safe-area-inset-top) + 156px));
-    left: 50%;
-    transform: translateX(-50%);
-    width: min(366px, calc(100vw - 24px));
+    top: max(122px, calc(env(safe-area-inset-top) + 114px));
+    left: max(62px, calc(env(safe-area-inset-left) + 56px));
+    right: max(10px, env(safe-area-inset-right));
+    bottom: auto;
+    transform: rotate(-0.35deg);
+    width: auto;
+    max-width: none;
+    padding: 5px 8px;
+    gap: 8px;
+    border-radius: 11px;
+    font-size: calc(0.84rem * var(--gd-scale));
+  }
+  .gd-coach-card .gd-coach-media {
+    width: 42px;
+    height: 36px;
+    border-radius: 8px;
+  }
+  .gd-coach-card .gd-coach-media svg:not(.hf-nudge-cow) {
+    width: 36px;
+    height: 28px;
+  }
+  .gd-coach-card .hf-nudge-cow {
+    width: 20px;
+    height: 20px;
+    top: -8px;
+    left: -7px;
+  }
+  .gd-coach-card .gd-coach-body {
+    gap: 2px;
+  }
+  .gd-coach-card .gd-coach-head {
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+  .gd-coach-card .gd-verb-badge {
+    font-size: 0.6em;
+    padding: 1px 5px;
+  }
+  .gd-coach-card .gd-coach-title {
+    font-size: 0.8em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .gd-coach-card .gd-coach-step {
+    gap: 5px;
+    line-height: 1.15;
+  }
+  .gd-coach-card .gd-glyph {
+    font-size: 0.68em;
+    padding: 1px 5px;
+  }
+  .gd-coach-card .gd-step-line {
+    font-size: 0.8em;
+  }
+  .gd-coach-card .gd-coach-foot {
+    margin-top: 1px;
+    gap: 6px;
+  }
+  .gd-coach-card .gd-skip-btn {
+    min-height: 26px;
+    padding: 1px 8px;
+    font-size: 0.68em;
   }
   .gd-offer-card {
-    top: max(164px, calc(env(safe-area-inset-top) + 156px));
-    left: 50%;
-    transform: translateX(-50%);
-    max-width: calc(100vw - 24px);
+    top: max(122px, calc(env(safe-area-inset-top) + 114px));
+    left: max(62px, calc(env(safe-area-inset-left) + 56px));
+    right: max(10px, env(safe-area-inset-right));
+    bottom: auto;
+    transform: none;
+    max-width: none;
+    padding: 6px 9px;
+    font-size: calc(0.8rem * var(--gd-scale));
   }
-  /* Prevent narrow mobile banners from squashing to a vertical 70px strip or covering touch controls */
-  .chapter-banner {
-    display: none;
-  }
-  .hud-actions {
-    display: none;
-  }
+  /* Keep narrow mobile banners from squashing into vertical strips or covering touch controls */
+  .chapter-banner,
+  .hud-actions,
   .weird-toolbar {
     display: none;
   }
 }
 
-/* Mobile landscape (844x390): compact upper-center clear of top-right pills & lower thumb controls */
+/* Mobile landscape (844x390): slim ribbon in pure sky strip between Help icon and PAUSE/HERD/CAM */
 @media (max-height: 460px) and (orientation: landscape) {
   :root {
-    --gd-launcher-top: max(62px, calc(env(safe-area-inset-top) + 52px));
-    --gd-launcher-left: max(12px, env(safe-area-inset-left));
+    --gd-launcher-top: max(74px, calc(env(safe-area-inset-top) + 66px));
+    --gd-launcher-left: max(10px, env(safe-area-inset-left));
   }
   .gd-coach-card {
-    top: max(62px, calc(env(safe-area-inset-top) + 52px));
-    left: max(64px, calc(env(safe-area-inset-left) + 52px));
+    top: max(74px, calc(env(safe-area-inset-top) + 66px));
+    left: max(62px, calc(env(safe-area-inset-left) + 56px));
+    right: auto;
     bottom: auto;
     transform: none;
-    width: min(360px, calc(100vw - 220px));
-    padding: 6px 10px;
+    width: min(420px, calc(100vw - 290px));
+    padding: 5px 9px;
+    gap: 8px;
+    border-radius: 10px;
+    font-size: calc(0.82rem * var(--gd-scale));
+  }
+  .gd-coach-card .gd-coach-media {
+    width: 38px;
+    height: 32px;
+    border-radius: 7px;
+  }
+  .gd-coach-card .gd-coach-media svg:not(.hf-nudge-cow) {
+    width: 32px;
+    height: 24px;
+  }
+  .gd-coach-card .hf-nudge-cow {
+    width: 18px;
+    height: 18px;
+    top: -7px;
+    left: -6px;
+  }
+  .gd-coach-card .gd-coach-body {
+    gap: 2px;
+  }
+  .gd-coach-card .gd-coach-head {
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+  .gd-coach-card .gd-verb-badge {
+    font-size: 0.6em;
+    padding: 1px 5px;
+  }
+  .gd-coach-card .gd-coach-title {
+    font-size: 0.78em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .gd-coach-card .gd-step-line {
+    font-size: 0.78em;
+  }
+  .gd-coach-card .gd-glyph {
+    font-size: 0.68em;
+    padding: 1px 5px;
+  }
+  .gd-coach-card .gd-skip-btn {
+    min-height: 24px;
+    padding: 1px 7px;
+    font-size: 0.66em;
   }
   .gd-offer-card {
-    top: max(62px, calc(env(safe-area-inset-top) + 52px));
-    left: max(64px, calc(env(safe-area-inset-left) + 52px));
+    top: max(74px, calc(env(safe-area-inset-top) + 66px));
+    left: max(62px, calc(env(safe-area-inset-left) + 56px));
+    right: auto;
     bottom: auto;
     transform: none;
+    max-width: min(420px, calc(100vw - 290px));
   }
   .chapter-banner,
   .hud-actions,

@@ -298,6 +298,7 @@ interface ParticleSlot {
   readonly mesh: THREE.Mesh;
   readonly mat: THREE.MeshStandardMaterial;
   active: boolean;
+  kind: BurstKind;
   vx: number;
   vy: number;
   vz: number;
@@ -308,6 +309,10 @@ interface ParticleSlot {
   life: number;
   maxLife: number;
   baseScale: number;
+  scaleX: number;
+  scaleY: number;
+  scaleZ: number;
+  maxOpacity: number;
 }
 
 /**
@@ -333,6 +338,8 @@ export class HighlandStage {
   private readonly microDetail: MicroDetailSystem;
   private readonly tiltShift: MiniatureTiltShiftPass | null;
   private readonly particles: ParticleSlot[] = [];
+  private particleWoolGeo!: THREE.BufferGeometry;
+  private particleShardGeo!: THREE.BufferGeometry;
   private particleCursor = 0;
   private lastRenderElapsed = 0;
   private lastSceneCalls = 0;
@@ -2115,25 +2122,29 @@ export class HighlandStage {
     this.brushPivot.add(rightSleeve, rightHand, this.brushMeshGroup, this.brushStaticGroup, this.brushKelpGroup);
     this.handsGroup.add(this.brushPivot);
 
-    // 17. Pre-allocated 96-slot Stop-Motion Particle Pool (wool tufts, mower bolts, hoof dust, gull feathers, petals)
-    const particleGeo = this.keep(new THREE.DodecahedronGeometry(0.085, 0));
+    // 17. Pre-allocated 96-slot Stop-Motion Particle Pool:
+    // Soft rounded woolly tufts for wool/dust/petals/feathers + compact shards for bolts/splinters.
+    this.particleWoolGeo = this.keep(new THREE.SphereGeometry(0.044, 12, 10));
+    this.particleShardGeo = this.keep(new THREE.IcosahedronGeometry(0.052, 0));
     for (let i = 0; i < 96; i++) {
       const mat = this.keep(
         new THREE.MeshStandardMaterial({
           color: 0xffffff,
-          roughness: 0.92,
-          metalness: 0.05,
+          roughness: 0.96,
+          metalness: 0.0,
           transparent: true,
-          opacity: 0.92,
+          opacity: 0.88,
+          depthWrite: false,
         }),
       );
-      const mesh = new THREE.Mesh(particleGeo, mat);
+      const mesh = new THREE.Mesh(this.particleWoolGeo, mat);
       mesh.visible = false;
       this.scene.add(mesh);
       this.particles.push({
         mesh,
         mat,
         active: false,
+        kind: "wool",
         vx: 0,
         vy: 0,
         vz: 0,
@@ -2142,8 +2153,12 @@ export class HighlandStage {
         gravity: 6,
         drag: 2.2,
         life: 0,
-        maxLife: 0.6,
+        maxLife: 0.45,
         baseScale: 1,
+        scaleX: 1,
+        scaleY: 1,
+        scaleZ: 1,
+        maxOpacity: 0.85,
       });
     }
 
@@ -2313,80 +2328,123 @@ export class HighlandStage {
     }
   }
 
-  /** Spawns a stop-motion tactile burst (wool tufts, mower bolts/sparks, hoof dust, gull feathers, splinters, petals). */
+  /** Spawns a stop-motion tactile burst (soft woolly tufts, mower bolts/sparks, hoof dust, gull feathers, splinters, petals). */
   spawnBurst(kind: BurstKind, x: number, y: number, z: number, colorHex?: number): void {
+    // Keep bursts from spawning inside or directly on top of the camera lens.
+    const camDx = x - this.camera.position.x;
+    const camDz = z - this.camera.position.z;
+    const camHorizDist = Math.hypot(camDx, camDz);
+    if (kind === "wool" && camHorizDist < 1.35) {
+      const forwardX = Math.sin(this.camera.rotation.y - Math.PI);
+      const forwardZ = Math.cos(this.camera.rotation.y - Math.PI);
+      const nx = camHorizDist > 0.05 ? camDx / camHorizDist : forwardX;
+      const nz = camHorizDist > 0.05 ? camDz / camHorizDist : forwardZ;
+      x = this.camera.position.x + nx * 1.45;
+      z = this.camera.position.z + nz * 1.45;
+    }
+
     const baseY = terrainHeight(x, z) + y;
+    const isSoft = kind === "wool" || kind === "dust" || kind === "feathers" || kind === "petals";
     const count =
-      kind === "bolts" ? 14 : kind === "wool" ? 10 : kind === "feathers" ? 10 : kind === "dust" ? 8 : 9;
+      kind === "bolts" ? 12 : kind === "wool" ? 8 : kind === "feathers" ? 8 : kind === "dust" ? 7 : 8;
+    const tmpColor = new THREE.Color();
     for (let i = 0; i < count; i++) {
       const slot = this.particles[this.particleCursor]!;
       this.particleCursor = (this.particleCursor + 1) % this.particles.length;
 
       const ang = (i / count) * Math.PI * 2 + (i % 3) * 0.41;
-      const spread = kind === "bolts" ? 4.4 : kind === "wool" ? 2.1 : kind === "feathers" ? 2.4 : 2.8;
-      const speed = spread * (0.55 + ((i * 37) % 10) * 0.06);
+      const spread = kind === "bolts" ? 3.8 : kind === "wool" ? 1.25 : kind === "feathers" ? 1.9 : 2.1;
+      const speed = spread * (0.55 + ((i * 37) % 10) * 0.05);
 
       slot.active = true;
+      slot.kind = kind;
+      slot.mesh.geometry = isSoft ? this.particleWoolGeo : this.particleShardGeo;
+      slot.mat.depthWrite = !isSoft;
+      slot.mat.roughness = isSoft ? 0.96 : 0.45;
+      slot.mat.metalness = isSoft ? 0.0 : 0.55;
       slot.mesh.visible = true;
-      slot.mesh.position.set(x + Math.cos(ang) * 0.18, baseY + (i % 3) * 0.1, z + Math.sin(ang) * 0.18);
+      slot.mesh.position.set(x + Math.cos(ang) * 0.16, baseY + (i % 3) * 0.07, z + Math.sin(ang) * 0.16);
       slot.vx = Math.cos(ang) * speed;
       slot.vz = Math.sin(ang) * speed;
 
       if (kind === "wool") {
-        slot.vy = 1.6 + (i % 4) * 0.35;
-        slot.gravity = 2.8;
-        slot.drag = 3.2;
-        slot.maxLife = 0.85;
-        slot.baseScale = 0.95 + (i % 3) * 0.25;
-        slot.mat.color.setHex(colorHex ?? PALETTE.coatGingerHex);
-        slot.mesh.scale.set(slot.baseScale, slot.baseScale * 0.8, slot.baseScale);
+        slot.vy = 1.05 + (i % 3) * 0.28;
+        slot.gravity = 2.1;
+        slot.drag = 4.2;
+        slot.maxLife = 0.44 + (i % 2) * 0.08;
+        slot.baseScale = 0.72 + (i % 3) * 0.15;
+        slot.scaleX = slot.baseScale * 1.15;
+        slot.scaleY = slot.baseScale * 0.88;
+        slot.scaleZ = slot.baseScale * 1.05;
+        slot.maxOpacity = 0.82;
+        tmpColor.setHex(colorHex ?? PALETTE.coatGingerHex).lerp(new THREE.Color(0xfaeed6), 0.32 + (i % 3) * 0.1);
+        slot.mat.color.copy(tmpColor);
       } else if (kind === "bolts") {
-        slot.vy = 3.2 + (i % 4) * 0.75;
+        slot.vy = 2.8 + (i % 4) * 0.65;
         slot.gravity = 11.5;
-        slot.drag = 1.1;
-        slot.maxLife = 0.72;
-        slot.baseScale = i % 3 === 0 ? 0.55 : 0.82;
+        slot.drag = 1.2;
+        slot.maxLife = 0.58;
+        slot.baseScale = i % 3 === 0 ? 0.58 : 0.82;
+        slot.scaleX = slot.baseScale;
+        slot.scaleY = slot.baseScale * 0.68;
+        slot.scaleZ = slot.baseScale * 1.35;
+        slot.maxOpacity = 0.94;
         slot.mat.color.setHex(
           i % 3 === 0 ? PALETTE.goldenBellHex : i % 2 === 0 ? PALETTE.mowerWheelRustHex : 0x454b4f,
         );
-        slot.mesh.scale.set(slot.baseScale, slot.baseScale * 0.65, slot.baseScale * 1.4);
       } else if (kind === "feathers") {
-        slot.vy = 1.4 + (i % 3) * 0.4;
-        slot.gravity = 1.3;
-        slot.drag = 4.2;
-        slot.maxLife = 1.15;
-        slot.baseScale = 1.05;
+        slot.vy = 1.25 + (i % 3) * 0.32;
+        slot.gravity = 1.4;
+        slot.drag = 4.4;
+        slot.maxLife = 0.78;
+        slot.baseScale = 0.85;
+        slot.scaleX = 1.35;
+        slot.scaleY = 0.32;
+        slot.scaleZ = 0.72;
+        slot.maxOpacity = 0.86;
         slot.mat.color.setHex(PALETTE.gullWhiteHex);
-        slot.mesh.scale.set(1.5, 0.28, 0.65);
       } else if (kind === "dust") {
-        slot.vy = 0.9 + (i % 3) * 0.35;
-        slot.gravity = 1.6;
-        slot.drag = 3.5;
-        slot.maxLife = 0.55;
-        slot.baseScale = 1.35 + (i % 3) * 0.25;
+        slot.vy = 0.75 + (i % 3) * 0.25;
+        slot.gravity = 1.3;
+        slot.drag = 3.8;
+        slot.maxLife = 0.44;
+        slot.baseScale = 0.92 + (i % 3) * 0.18;
+        slot.scaleX = slot.baseScale;
+        slot.scaleY = slot.baseScale * 0.8;
+        slot.scaleZ = slot.baseScale;
+        slot.maxOpacity = 0.55;
         slot.mat.color.setHex(colorHex ?? PALETTE.drySandHex);
-        slot.mesh.scale.setScalar(slot.baseScale);
       } else if (kind === "splinters") {
-        slot.vy = 2.8 + (i % 4) * 0.5;
+        slot.vy = 2.4 + (i % 4) * 0.45;
         slot.gravity = 10.2;
-        slot.drag = 1.5;
-        slot.maxLife = 0.75;
-        slot.baseScale = 1.1;
+        slot.drag = 1.6;
+        slot.maxLife = 0.6;
+        slot.baseScale = 0.95;
+        slot.scaleX = 0.42;
+        slot.scaleY = 0.34;
+        slot.scaleZ = 1.55;
+        slot.maxOpacity = 0.92;
         slot.mat.color.setHex(PALETTE.driftwoodHex);
-        slot.mesh.scale.set(0.45, 0.35, 1.9);
       } else {
-        slot.vy = 2.1 + (i % 3) * 0.5;
-        slot.gravity = 3.6;
-        slot.drag = 2.6;
-        slot.maxLife = 0.85;
-        slot.baseScale = 0.9;
-        slot.mat.color.setHex(i % 2 === 0 ? PALETTE.goldenBellHex : 0xf4efe0);
-        slot.mesh.scale.set(1.1, 0.45, 1.1);
+        slot.vy = 1.65 + (i % 3) * 0.35;
+        slot.gravity = 3.1;
+        slot.drag = 3.2;
+        slot.maxLife = 0.58;
+        slot.baseScale = 0.78;
+        slot.scaleX = 1.05;
+        slot.scaleY = 0.48;
+        slot.scaleZ = 1.05;
+        slot.maxOpacity = 0.86;
+        slot.mat.color.setHex(colorHex ?? (i % 2 === 0 ? PALETTE.goldenBellHex : 0xf4efe0));
       }
       slot.life = slot.maxLife;
-      slot.spinX = (i % 2 === 0 ? 1 : -1) * 5.2;
-      slot.spinZ = (i % 3 === 0 ? 1 : -1) * 4.4;
-      slot.mat.opacity = 0.92;
+      slot.spinX = (i % 2 === 0 ? 1 : -1) * (isSoft ? 2.4 : 5.2);
+      slot.spinZ = (i % 3 === 0 ? 1 : -1) * (isSoft ? 2.1 : 4.4);
+      const camD = this.camera.position.distanceTo(slot.mesh.position);
+      const nearFade = camD < 0.95 ? 0 : Math.min(1, (camD - 0.95) / 1.05);
+      slot.mesh.visible = camD >= 0.95;
+      slot.mesh.scale.set(slot.scaleX * 0.65, slot.scaleY * 0.65, slot.scaleZ * 0.65);
+      slot.mat.opacity = slot.maxOpacity * nearFade;
     }
   }
 
@@ -2452,7 +2510,7 @@ export class HighlandStage {
     this.microDetail.step(realDt, effectDt, elapsed, reducedMotion);
   }
 
-  /** Advances the pooled stop-motion particle bursts smoothly. */
+  /** Advances pooled particle bursts with soft shrink easing and near-camera fade/cull. */
   stepParticles(dt: number): void {
     for (const p of this.particles) {
       if (!p.active) continue;
@@ -2472,8 +2530,22 @@ export class HighlandStage {
       p.mesh.position.y = Math.max(floorY, p.mesh.position.y + p.vy * dt);
       p.mesh.rotation.x += p.spinX * dt;
       p.mesh.rotation.z += p.spinZ * dt;
+
       const frac = Math.max(0, p.life / p.maxLife);
-      p.mat.opacity = Math.min(0.92, frac * 1.4);
+      const age = 1 - frac;
+      // Pop gently in on spawn, then shrink softly down as the tuft dissipates.
+      const scaleCurve = age < 0.16 ? 0.65 + (age / 0.16) * 0.35 : Math.max(0.12, frac / 0.84);
+      p.mesh.scale.set(p.scaleX * scaleCurve, p.scaleY * scaleCurve, p.scaleZ * scaleCurve);
+
+      // Cull and fade particles approaching the camera near-plane so they never block the view.
+      const camD = this.camera.position.distanceTo(p.mesh.position);
+      if (camD < 0.95) {
+        p.mesh.visible = false;
+        continue;
+      }
+      p.mesh.visible = true;
+      const nearFade = Math.min(1, (camD - 0.95) / 1.05);
+      p.mat.opacity = Math.min(p.maxOpacity, frac * 1.45 * p.maxOpacity) * nearFade;
     }
   }
 

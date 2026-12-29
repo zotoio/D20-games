@@ -136,4 +136,56 @@ describe("Highland Fury guidance integration", () => {
     director.update(makeCtx(sim, { unlockedStageIndex: 4 }), 0.1);
     expect(director.getProgress("golden_bell").unlocked).toBe(true);
   });
+
+  it("staggers simultaneous Stage 1 and first-brush unlocks strictly one-at-a-time in queue with no stacking", () => {
+    const sim = new HighlandFurySim(1977, "croft_dawn");
+    const director = new GuidanceDirector<HighlandGuidanceCtx>({
+      gameId: "highland-fury-stagger",
+      storage: new MemStorage(),
+      mechanics: HIGHLAND_MECHANICS,
+    });
+
+    const activeStarts: string[] = [];
+    director.subscribe((ev) => {
+      if (ev.reason === "start" && ev.mechanic) activeStarts.push(ev.mechanic.id);
+    });
+
+    // Tick 0 at Stage 1 start: move_look and brush_cow both unlock, ONLY move_look shows, brush_cow queues
+    director.update(makeCtx(sim), 0.1);
+    expect(director.getActiveGuide()?.mechanic.id).toBe("move_look");
+    expect(director.getProgress("brush_cow").unlocked).toBe(true);
+    expect(director.getQueuedIds()).toEqual(["brush_cow"]);
+    expect(activeStarts).toEqual(["move_look"]);
+
+    // Repeated ticks never stack or double-start queued mechanics
+    director.update(makeCtx(sim), 0.1);
+    director.update(makeCtx(sim), 0.1);
+    expect(director.getActiveGuide()?.mechanic.id).toBe("move_look");
+    expect(director.getQueuedIds()).toEqual(["brush_cow"]);
+    expect(activeStarts).toEqual(["move_look"]);
+
+    // Skip move_look -> brush_cow becomes the sole active guide
+    expect(director.skip()).toBe(true);
+    expect(director.getActiveGuide()?.mechanic.id).toBe("brush_cow");
+    expect(director.getQueuedIds()).toEqual([]);
+
+    // First brush completes brush_cow AND unlocks carry_forage + weird_brushes simultaneously;
+    // only carry_forage goes active and weird_brushes queues cleanly behind it.
+    const cow = sim.cows[0]!;
+    sim.brushCowById(cow.id);
+    for (const ev of sim.drainEvents()) {
+      director.notify({ type: ev.type }, makeCtx(sim));
+    }
+    director.update(makeCtx(sim), 0.1);
+    expect(director.getStatus("brush_cow")).toBe("mastered");
+    expect(director.getProgress("carry_forage").unlocked).toBe(true);
+    expect(director.getProgress("weird_brushes").unlocked).toBe(true);
+    expect(director.getActiveGuide()?.mechanic.id).toBe("carry_forage");
+    expect(director.getQueuedIds()).toEqual(["weird_brushes"]);
+
+    // Skipping carry_forage promotes weird_brushes cleanly with empty queue
+    expect(director.skip()).toBe(true);
+    expect(director.getActiveGuide()?.mechanic.id).toBe("weird_brushes");
+    expect(director.getQueuedIds()).toEqual([]);
+  });
 });

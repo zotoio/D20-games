@@ -107,6 +107,7 @@ export class HighlandFuryApp {
   private movedDistance = 0;
   private lookedDelta = 0;
   private calmSeconds = 0;
+  private lastGuidanceWorldPos: { x: number; z: number } | null = null;
   private disposed = false;
 
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, initialSeed: number) {
@@ -223,12 +224,22 @@ export class HighlandFuryApp {
       gameId: "highland-fury",
       mechanics: HIGHLAND_MECHANICS,
       onChange: (change) => {
+        if (change.reason === "start" || change.reason === "step" || change.reason === "replay") {
+          const t = resolveGuidanceWorldTarget(this.guidance.getActiveGuide(), this.sim);
+          if (t) this.lastGuidanceWorldPos = { x: t.x, z: t.z };
+        }
         if (change.reason === "master" && this.screen === "play") {
           void this.audio.unlock().then(() => this.audio.playMoo("happy", 900));
-          const target = resolveGuidanceWorldTarget(this.guidance.getActiveGuide(), this.sim);
-          const bx = target?.x ?? this.sim.player.x;
-          const bz = target?.z ?? this.sim.player.z;
-          this.stage.spawnBurst("wool", bx, 1.05, bz, PALETTE.coatGingerHex);
+          // Never spawn celebration wool inside the player camera — use the last world target or nearest distant cow.
+          const candidate =
+            this.lastGuidanceWorldPos ??
+            resolveGuidanceWorldTarget(this.guidance.getActiveGuide(), this.sim) ??
+            this.findCowAwayFromCamera(1.8);
+          this.lastGuidanceWorldPos = null;
+          if (candidate && Math.hypot(candidate.x - this.sim.player.x, candidate.z - this.sim.player.z) >= 1.65) {
+            this.stage.spawnBurst("wool", candidate.x, 1.0, candidate.z, PALETTE.coatGingerHex);
+            this.stage.spawnBrushMicroFibers(candidate.x, 0.96, candidate.z, PALETTE.coatGingerHex, 14, 1);
+          }
           this.setToast(`Learned: ${change.mechanic?.title ?? "New trick"}!`);
         }
       },
@@ -367,6 +378,7 @@ export class HighlandFuryApp {
     this.movedDistance = 0;
     this.lookedDelta = 0;
     this.calmSeconds = 0;
+    this.lastGuidanceWorldPos = null;
     this.look.setEngaged(true);
     void this.audio.unlock();
     if (this.optionalAssets) {
@@ -1146,10 +1158,26 @@ export class HighlandFuryApp {
       seagulls: this.sim.seagulls,
       rivalFarmers: this.sim.rivalFarmers,
       rivalBull: this.sim.rivalBull,
-      guidanceTarget:
-        this.screen === "play" && !this.codex.isOpen
-          ? resolveGuidanceWorldTarget(this.guidance.getActiveGuide(), this.sim)
-          : null,
+      guidanceTarget: (() => {
+        if (this.screen !== "play" || this.codex.isOpen) return null;
+        const target = resolveGuidanceWorldTarget(this.guidance.getActiveGuide(), this.sim);
+        if (target) this.lastGuidanceWorldPos = { x: target.x, z: target.z };
+        return target;
+      })(),
     };
+  }
+
+  private findCowAwayFromCamera(minDist: number): { x: number; z: number } | null {
+    let best: { x: number; z: number } | null = null;
+    let bestD = Number.POSITIVE_INFINITY;
+    for (const cow of this.sim.cows) {
+      if (cow.state === "lost" || cow.state === "departed") continue;
+      const d = Math.hypot(cow.x - this.sim.player.x, cow.z - this.sim.player.z);
+      if (d >= minDist && d < bestD) {
+        bestD = d;
+        best = { x: cow.x, z: cow.z };
+      }
+    }
+    return best;
   }
 }

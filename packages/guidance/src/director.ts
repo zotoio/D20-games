@@ -162,6 +162,11 @@ export class GuidanceDirector<Ctx = unknown> {
     return { mechanic, reason: this.offer.reason };
   }
 
+  /** Read-only snapshot of mechanic ids waiting behind the currently active show-how. */
+  getQueuedIds(): readonly string[] {
+    return [...this.queue];
+  }
+
   getCodexEntries(): CodexEntry<Ctx>[] {
     const dev = this.device;
     return this.mechanics.map((mechanic) => {

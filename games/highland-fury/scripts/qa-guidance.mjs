@@ -263,18 +263,36 @@ try {
   });
 
   const mpLauncherBox = await mp.locator(".gd-help-launcher").boundingBox();
+  const mpCoachBox = await mp.locator(".gd-coach-card").boundingBox();
   const mpTouchTopBox = await mp.locator(".hf-touch-top").boundingBox();
   const mpStickBox = await mp.locator(".hf-touch-stick-zone").boundingBox();
   const mpActionsBox = await mp.locator(".hf-touch-actions").boundingBox();
+  const mpHudTopBox = await mp.locator(".hud-top").boundingBox();
+  const mpBrushesBox = await mp.locator(".hf-touch-brushes").boundingBox();
   const noOverlapPortrait =
     mpLauncherBox &&
     (!mpTouchTopBox || !rectsOverlap(mpLauncherBox, mpTouchTopBox)) &&
     (!mpStickBox || !rectsOverlap(mpLauncherBox, mpStickBox)) &&
     (!mpActionsBox || !rectsOverlap(mpLauncherBox, mpActionsBox));
+  const coachNoOverlapPortrait =
+    mpCoachBox &&
+    mpCoachBox.height <= 125 &&
+    (!mpLauncherBox || !rectsOverlap(mpCoachBox, mpLauncherBox)) &&
+    (!mpTouchTopBox || !rectsOverlap(mpCoachBox, mpTouchTopBox)) &&
+    (!mpHudTopBox || !rectsOverlap(mpCoachBox, mpHudTopBox)) &&
+    (!mpBrushesBox || !rectsOverlap(mpCoachBox, mpBrushesBox)) &&
+    (!mpStickBox || !rectsOverlap(mpCoachBox, mpStickBox)) &&
+    (!mpActionsBox || !rectsOverlap(mpCoachBox, mpActionsBox));
   check("mobile portrait launcher >=44px and clear of touch controls", Boolean(mpLauncherBox && mpLauncherBox.width >= 44 && mpLauncherBox.height >= 44 && noOverlapPortrait), {
     launcher: mpLauncherBox,
     touchTop: mpTouchTopBox,
     noOverlapPortrait,
+  });
+  check("mobile portrait coach card is compact and clear of HUD/buttons/controls", Boolean(coachNoOverlapPortrait), {
+    coach: mpCoachBox,
+    hudTop: mpHudTopBox,
+    touchTop: mpTouchTopBox,
+    brushes: mpBrushesBox,
   });
   await mp.screenshot({ path: path.join(shotDir, "show-how-mobile-portrait.png") });
 
@@ -314,18 +332,36 @@ try {
   });
 
   const mlLauncherBox = await ml.locator(".gd-help-launcher").boundingBox();
+  const mlCoachBox = await ml.locator(".gd-coach-card").boundingBox();
   const mlTouchTopBox = await ml.locator(".hf-touch-top").boundingBox();
   const mlStickBox = await ml.locator(".hf-touch-stick-zone").boundingBox();
   const mlActionsBox = await ml.locator(".hf-touch-actions").boundingBox();
+  const mlHudTopBox = await ml.locator(".hud-top").boundingBox();
+  const mlBrushesBox = await ml.locator(".hf-touch-brushes").boundingBox();
   const noOverlapLandscape =
     mlLauncherBox &&
     (!mlTouchTopBox || !rectsOverlap(mlLauncherBox, mlTouchTopBox)) &&
     (!mlStickBox || !rectsOverlap(mlLauncherBox, mlStickBox)) &&
     (!mlActionsBox || !rectsOverlap(mlLauncherBox, mlActionsBox));
+  const coachNoOverlapLandscape =
+    mlCoachBox &&
+    mlCoachBox.height <= 96 &&
+    (!mlLauncherBox || !rectsOverlap(mlCoachBox, mlLauncherBox)) &&
+    (!mlTouchTopBox || !rectsOverlap(mlCoachBox, mlTouchTopBox)) &&
+    (!mlHudTopBox || !rectsOverlap(mlCoachBox, mlHudTopBox)) &&
+    (!mlBrushesBox || !rectsOverlap(mlCoachBox, mlBrushesBox)) &&
+    (!mlStickBox || !rectsOverlap(mlCoachBox, mlStickBox)) &&
+    (!mlActionsBox || !rectsOverlap(mlCoachBox, mlActionsBox));
   check("mobile landscape launcher >=44px and clear of touch controls", Boolean(mlLauncherBox && mlLauncherBox.width >= 44 && mlLauncherBox.height >= 44 && noOverlapLandscape), {
     launcher: mlLauncherBox,
     touchTop: mlTouchTopBox,
     noOverlapLandscape,
+  });
+  check("mobile landscape coach card is compact and clear of HUD/buttons/controls", Boolean(coachNoOverlapLandscape), {
+    coach: mlCoachBox,
+    hudTop: mlHudTopBox,
+    touchTop: mlTouchTopBox,
+    brushes: mlBrushesBox,
   });
   await ml.screenshot({ path: path.join(shotDir, "show-how-mobile-landscape.png") });
   await mlCtx.close();

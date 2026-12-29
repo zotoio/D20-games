@@ -169,6 +169,7 @@ export const HIGHLAND_MECHANICS: readonly MechanicDef<HighlandGuidanceCtx>[] = [
     summary:
       "Swap between Oiled-Oak Boar (Braided shine), Amber Static Comb (wool-lightning), and Driftwood Kelp-Whisk (wide sweep + flings kelp buns).",
     unlockedWhen: (ctx) => ctx.sim.totalBrushes >= 1 || !ctx.sim.stageDef.hasFarmIntro,
+    triggerWhen: (ctx) => ctx.sim.totalBrushes >= 1 || !ctx.sim.stageDef.hasFarmIntro,
     steps: [
       {
         id: "step_swap",
@@ -332,7 +333,7 @@ export const HIGHLAND_MECHANICS: readonly MechanicDef<HighlandGuidanceCtx>[] = [
     },
     summary:
       "Kelp Buns roll mutations, Fizzing Heather Berries boost Rage, and Glowing Barnacle Truffles bloom bonus Gen 3+ calves (up to 7 cows!).",
-    unlockedWhen: (ctx) => hasGlowingTreat(ctx) || !isIntroChapter(ctx),
+    unlockedWhen: (ctx) => (hasGlowingTreat(ctx) && (!isIntroChapter(ctx) || ctx.sim.totalFeeds >= 1)) || !isIntroChapter(ctx),
     steps: [
       {
         id: "step_treat",

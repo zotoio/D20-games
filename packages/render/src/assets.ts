@@ -1,9 +1,27 @@
 import * as THREE from "three";
+import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 
 const loader = new GLTFLoader();
+let dracoConfigured = false;
 const glbCache = new Map<string, Promise<GLTF>>();
+
+/**
+ * Optionally enables Draco / Meshopt decoding on the shared GLTFLoader so games can
+ * ship compressed hero GLBs without bundling extra decoder instances.
+ */
+export function configureGlbDecoders(opts: { dracoDecoderPath?: string; meshoptDecoder?: unknown }): void {
+  if (opts.dracoDecoderPath && !dracoConfigured) {
+    const draco = new DRACOLoader();
+    draco.setDecoderPath(opts.dracoDecoderPath);
+    loader.setDRACOLoader(draco);
+    dracoConfigured = true;
+  }
+  if (opts.meshoptDecoder) {
+    loader.setMeshoptDecoder(opts.meshoptDecoder as never);
+  }
+}
 
 /**
  * Resolves a path inside `public/` cleanly whether the page is served at `/`, `/play/`,

@@ -1,5 +1,7 @@
 import * as THREE from "three";
+import { cloneStaticGlb } from "@demos/render";
 import { PAL } from "../../palette.ts";
+import { heroAssets } from "../heroes.ts";
 import type { Rig, Workshop } from "../workshop.ts";
 
 const D = PAL.graphite;
@@ -17,6 +19,36 @@ const C = 0x262b30;
 export function drone(w: Workshop): Rig {
   const root = new THREE.Group();
   const body = w.joint(root, 0, 0, 0);
+  const droneHero = heroAssets().drone;
+  if (droneHero) {
+    const hero = cloneStaticGlb(droneHero, { castShadow: true, receiveShadow: true, envMapIntensity: 1.65 });
+    const skin: THREE.Mesh[] = [];
+    hero.traverse((o) => {
+      if (o instanceof THREE.Mesh) skin.push(o);
+    });
+    body.add(hero);
+    const eyeGimbal = w.joint(body, 0, -0.02, -0.66);
+    const eye = w.mesh("drone-eye-hero", w.glow.calm, (k) => k.ball(0.088, 0xffffff, [0, 0, 0], undefined, 16), false);
+    const scanCone = w.mesh(
+      "drone-scan-hero",
+      w.scanCalm,
+      (k) => k.add(new THREE.CylinderGeometry(0.09, 1.55, 6.2, 16, 1, true), 0xffffff, [0, 0, -3.12], [Math.PI / 2, 0, 0]),
+      false,
+    );
+    eyeGimbal.add(eye, scanCone);
+    const sideGlow = w.mesh(
+      "drone-side-hero",
+      w.glow.calm,
+      (k) =>
+        k.box(0.025, 0.022, 0.28, 0xffffff, [0.34, 0.06, -0.05])
+          .box(0.025, 0.022, 0.28, 0xffffff, [-0.34, 0.06, -0.05]),
+      false,
+    );
+    body.add(sideGlow);
+    const joints: Rig["joints"] = { body, eyeGimbal, scanCone };
+    for (let i = 0; i < 4; i++) joints[`rotor${i}`] = new THREE.Group();
+    return { root, joints, skin, eyes: [eye, sideGlow] };
+  }
 
   // ---- Clearcoat aerodynamic carapace & crimson sensor fin ----
   const hullArmor = w.mesh("drone-hull-a", w.paint, (k) => {

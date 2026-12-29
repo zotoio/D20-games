@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { loadGlb, publicAssetUrl } from "@demos/render";
+import { loadGlb, loadPbrCutoutTexture, publicAssetUrl } from "@demos/render";
 import { Tree } from "ez-tree-core";
 import barkColor from "ez-tree-assets/bark/oak_color_1k.jpg";
 import barkNormal from "ez-tree-assets/bark/oak_normal_1k.jpg";
@@ -76,8 +76,8 @@ function windMaterial(mat: THREE.MeshStandardMaterial, key: string, sway: number
         .replace(
           "#include <emissivemap_fragment>",
           `vec3 lv = normalize(cameraPosition - vWPos);
-           float back = pow(max(dot(-lv, uSunDir), 0.0), 2.8);
-           totalEmissiveRadiance += diffuseColor.rgb * uSunColor * vec3(0.95, 1.15, 0.36) * (0.11 + back * 0.92) * (1.0 - uUnder);`,
+           float back = pow(max(dot(-lv, uSunDir), 0.0), 3.0);
+           totalEmissiveRadiance += diffuseColor.rgb * uSunColor * vec3(0.88, 1.08, 0.34) * (0.04 + back * 0.28) * (1.0 - uUnder);`,
         );
     }
   });
@@ -97,11 +97,11 @@ function ezTree(preset: string, seed: number, height: number, detail: "near" | "
   }
   if (!near) {
     o.leaves.billboard = "single";
-    o.leaves.count = Math.max(2, Math.round(o.leaves.count * 0.3));
-    o.leaves.size *= 1.9;
+    o.leaves.count = Math.max(2, Math.round(o.leaves.count * 0.42));
+    o.leaves.size *= 1.85;
   } else {
-    o.leaves.count = Math.max(3, Math.round(o.leaves.count * 0.56));
-    o.leaves.size *= 1.38;
+    o.leaves.count = Math.max(3, Math.round(o.leaves.count * 0.72));
+    o.leaves.size *= 1.44;
   }
   o.leaves.size *= leafScale;
   tree.generate();
@@ -320,7 +320,7 @@ function groundCover(geo: THREE.BufferGeometry, count: number, radius: number, t
         float slope = length(vec2(h10 - h00, h01 - h00)) * 0.5;
         // Organic macro meadow patches so grass has varied height, density and wildflower clearings.
         float pWave = 0.5 + 0.28 * sin(wpos.x * 0.085 + cos(wpos.y * 0.072) * 2.1) + 0.22 * cos(wpos.y * 0.115 - sin(wpos.x * 0.064) * 1.9);
-        float cover = (${density}) * smoothstep(0.1, 1.1, rd) * smoothstep(1.0, 0.7, slope);
+        float cover = (${density}) * smoothstep(0.1, 1.1, rd) * smoothstep(1.0, 0.7, slope) * (1.0 - smoothstep(0.05, 0.25, sb.r));
         float dist = length(wpos - cameraPosition.xz);
         float heightVar = mix(0.66, 1.38, clamp(pWave * 0.75 + off.y * 0.35, 0.0, 1.0));
         float size = smoothstep(off.y * 0.75, off.y * 0.75 + 0.22, cover) * (1.0 - smoothstep(${(radius * 0.72).toFixed(1)}, ${(radius * 0.98).toFixed(1)}, dist)) * heightVar;
@@ -340,9 +340,9 @@ function groundCover(geo: THREE.BufferGeometry, count: number, radius: number, t
       .replace("#include <common>", "#include <common>\nvarying float vCover; varying float vTone; varying float vPatch; varying float vDry;")
       .replace(
         "#include <color_fragment>",
-        `float rootAO = mix(0.28, 1.18, smoothstep(0.0, 0.52, vCover));
-         vec3 meadowTint = mix(vec3(0.52, 0.86, 0.42), vec3(1.14, 1.04, 0.52), clamp(vPatch * 0.65 + vTone * 0.45, 0.0, 1.0));
-         meadowTint = mix(meadowTint, vec3(1.26, 1.08, 0.62), vDry * 0.55 * smoothstep(0.18, 0.62, vCover));
+        `float rootAO = mix(0.24, 1.12, smoothstep(0.0, 0.52, vCover));
+         vec3 meadowTint = mix(vec3(0.32, 0.62, 0.24), vec3(0.96, 0.88, 0.42), clamp(vPatch * 0.65 + vTone * 0.45, 0.0, 1.0));
+         meadowTint = mix(meadowTint, vec3(1.12, 0.94, 0.48), vDry * 0.52 * smoothstep(0.18, 0.62, vCover));
          // Drifting cloud shadow dappling across sunlit meadows.
          float cs = 0.5 + 0.5 * sin(vWPos.x * 0.022 + uTime * 0.14 + sin(vWPos.z * 0.019 - uTime * 0.1) * 1.4);
          float cShade = 1.0 - smoothstep(0.62, 0.92, cs) * 0.22 * (1.0 - uNight);
@@ -387,16 +387,21 @@ export class Foliage {
       f.textures.push(t);
       return t;
     };
-    const [bark, barkN, ash, oak, palmGlb] = await Promise.all([
+    const [bark, barkN, ash, oak, palmGlb, palmCut, fernCut, grassCut, monsteraCut] = await Promise.all([
       load(barkColor, true),
       load(barkNormal, false),
       load(leafAsh, true),
       load(leafOak, true),
       loadGlb(publicAssetUrl("assets/models/palm-hero.glb")).catch(() => null),
+      loadPbrCutoutTexture(publicAssetUrl("assets/textures/palm_frond.webp"), maxAniso).catch(() => null),
+      loadPbrCutoutTexture(publicAssetUrl("assets/textures/fern_frond.webp"), maxAniso).catch(() => null),
+      loadPbrCutoutTexture(publicAssetUrl("assets/textures/grass_tuft.webp"), maxAniso).catch(() => null),
+      loadPbrCutoutTexture(publicAssetUrl("assets/textures/monstera_leaf.webp"), maxAniso).catch(() => null),
     ]);
-    const palmTex = frondTexture("palm");
-    const fernTex = frondTexture("fern");
-    f.textures.push(palmTex, fernTex);
+    const palmTex = palmCut ?? frondTexture("palm");
+    const fernTex = fernCut ?? frondTexture("fern");
+    if (!palmCut) f.textures.push(palmTex);
+    if (!fernCut) f.textures.push(fernTex);
 
     const barkMat = (key: string, tint: number) =>
       windMaterial(new THREE.MeshStandardMaterial({ map: bark, normalMap: barkN, normalScale: new THREE.Vector2(1.45, 1.45), color: tint, roughness: 0.86 }), `bark-${key}`, 0.00014, 0, false);
@@ -462,10 +467,10 @@ export class Foliage {
     }
 
     const kinds = [
-      { near: ezTree("Ash Large", 29919, 23, "near", 1.15), mid: ezTree("Ash Large", 29919, 23, "mid", 1.15), bark: barkMat("a", 0xc4b5a0), leaf: leafMat("a", ash, 0xc9b878, 0.42) },
-      { near: ezTree("Oak Medium", 4211, 13, "near", 1.12), mid: ezTree("Oak Medium", 4211, 13, "mid", 1.12), bark: barkMat("b", 0xb2a28e), leaf: leafMat("b", oak, 0xbfae6a, 0.42) },
+      { near: ezTree("Ash Large", 29919, 23, "near", 1.24), mid: ezTree("Ash Large", 29919, 23, "mid", 1.26), bark: barkMat("a", 0xc4b5a0), leaf: leafMat("a", ash, 0x86af56, 0.4) },
+      { near: ezTree("Oak Medium", 4211, 13, "near", 1.22), mid: ezTree("Oak Medium", 4211, 13, "mid", 1.24), bark: barkMat("b", 0xb2a28e), leaf: leafMat("b", oak, 0x769f4b, 0.4) },
       { near: palmNear, mid: palmMid, bark: palmBarkMat, leaf: palmLeafMat },
-      { near: ezTree("Bush 1", 77, 2.6, "near", 1.32), mid: ezTree("Bush 1", 77, 2.6, "mid", 1.42), bark: barkMat("d", 0x9b8b78), leaf: leafMat("d", ash, 0xc0b46a, 0.42) },
+      { near: ezTree("Bush 1", 77, 2.6, "near", 1.38), mid: ezTree("Bush 1", 77, 2.6, "mid", 1.48), bark: barkMat("d", 0x9b8b78), leaf: leafMat("d", ash, 0x80a850, 0.4) },
       { near: ezTree("Ash Medium", 9, 8.5, "near", 1), mid: ezTree("Ash Medium", 9, 8.5, "mid", 1), bark: barkMat("e", 0x3b3532), leaf: null },
     ];
     for (const t of world.trees) f.byKind[t.kind]!.push(t);
@@ -505,12 +510,63 @@ export class Foliage {
     });
 
     if (quality.grass > 0) {
-      const grass = groundCover(grassGeometry(), quality.grass, 44, tex, new THREE.MeshStandardMaterial({ color: 0x5c7c32, roughness: 0.74, side: THREE.DoubleSide }), "grass", 1.06, "sa.r * (1.0 - sa.b) * 0.96 + sa.g * 0.18");
-      const fern = groundCover(fernGeometry(), Math.round(quality.grass * 0.24), 56, tex, new THREE.MeshStandardMaterial({ map: fernTex, alphaTest: 0.38, color: 0xd8e8be, roughness: 0.66, side: THREE.DoubleSide }), "fern", 1.14, "smoothstep(0.6, 1.0, sa.r) * (1.0 - sa.b) * 0.8");
-      const flowers = groundCover(flowerGeometry(), Math.round(quality.grass * 0.055), 34, tex, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, side: THREE.DoubleSide }), "flowers", 0.96, "smoothstep(0.56, 0.88, pWave) * smoothstep(0.32, 0.9, sa.r) * (1.0 - sa.b) * 0.85");
+      // Crossed double-card botanical billboard clump helper for ComfyUI alpha-cutout flora.
+      const crossedClump = (w: number, h: number, cards = 2): THREE.BufferGeometry => {
+        const list: THREE.BufferGeometry[] = [];
+        for (let i = 0; i < cards; i++) {
+          const p = new THREE.PlaneGeometry(w, h).translate(0, h * 0.48, 0);
+          p.rotateY((i / cards) * Math.PI);
+          list.push(p);
+        }
+        return mergeGeometries(list);
+      };
+      // Primary lush continuous arching 3D grass meadow (fills ground cover seamlessly with wind, height & species tints).
+      const grass = groundCover(
+        grassGeometry(),
+        quality.grass,
+        54,
+        tex,
+        new THREE.MeshStandardMaterial({ color: 0x628a36, roughness: 0.72, side: THREE.DoubleSide }),
+        "grass",
+        1.22,
+        "sa.r * (1.0 - sa.b) * 1.15 + sa.g * 0.14",
+      );
+      const fern = groundCover(fernGeometry(), Math.round(quality.grass * 0.26), 58, tex, new THREE.MeshStandardMaterial({ map: fernTex, alphaTest: 0.44, color: 0x9cd06e, roughness: 0.68, side: THREE.DoubleSide }), "fern", 1.24, "smoothstep(0.52, 0.96, sa.r) * (1.0 - sa.b) * 0.85");
+      const flowers = groundCover(flowerGeometry(), Math.round(quality.grass * 0.06), 36, tex, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, side: THREE.DoubleSide }), "flowers", 1.0, "smoothstep(0.56, 0.88, pWave) * smoothstep(0.32, 0.9, sa.r) * (1.0 - sa.b) * 0.85");
       f.covers.push(grass, fern, flowers);
       f.counts.covers = (grass.userData.total as number) + (fern.userData.total as number) + (flowers.userData.total as number);
       f.group.add(grass, fern, flowers);
+      // Clustered ComfyUI grass_tuft.webp accents nested naturally INSIDE the continuous meadow (never bare-sand grid).
+      if (grassCut) {
+        const tufts = groundCover(
+          crossedClump(0.72, 0.54, 2),
+          Math.round(quality.grass * 0.09),
+          44,
+          tex,
+          new THREE.MeshStandardMaterial({ map: grassCut, alphaTest: 0.42, color: 0xbfd892, roughness: 0.78, side: THREE.DoubleSide }),
+          "grass-tuft-accent",
+          1.0,
+          "smoothstep(0.58, 0.94, sa.r) * (1.0 - sa.b) * smoothstep(0.50, 0.90, pWave) * 0.72",
+        );
+        f.covers.push(tufts);
+        f.counts.covers += tufts.userData.total as number;
+        f.group.add(tufts);
+      }
+      if (monsteraCut) {
+        const monstera = groundCover(
+          crossedClump(1.06, 0.98, 2),
+          Math.round(quality.grass * 0.032),
+          62,
+          tex,
+          new THREE.MeshStandardMaterial({ map: monsteraCut, alphaTest: 0.38, color: 0xcbe8ba, roughness: 0.52, side: THREE.DoubleSide }),
+          "monstera",
+          0.95,
+          "smoothstep(0.68, 0.98, sa.r) * (1.0 - sa.b) * smoothstep(0.55, 0.85, pWave) * 0.78",
+        );
+        f.covers.push(monstera);
+        f.counts.covers += monstera.userData.total as number;
+        f.group.add(monstera);
+      }
     }
     return f;
   }

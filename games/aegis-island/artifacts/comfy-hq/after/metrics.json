@@ -1,0 +1,351 @@
+{
+  "stage": "after",
+  "timestamp": "2026-12-29T03:20:34.893Z",
+  "gpu": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
+  "viewport": {
+    "width": 1920,
+    "height": 1080
+  },
+  "shots": {
+    "01-coast-vista": {
+      "calls": 820,
+      "triangles": 17441760,
+      "geometries": 418,
+      "textures": 144,
+      "biome": "coast",
+      "objects": {
+        "placed": 25806,
+        "withGroundCover": 223945,
+        "boxes": 2212,
+        "rocks": 2567,
+        "trees": 14781,
+        "covers": 198139,
+        "dressing": {
+          "city": 1190,
+          "forest": 3622,
+          "volcano": 429,
+          "caves": 151,
+          "total": 5392
+        },
+        "caves": {
+          "crystals": 277,
+          "stalactites": 432,
+          "stalagmites": 139
+        },
+        "pylons": 6
+      }
+    },
+    "02-camp-npc-closeup": {
+      "calls": 690,
+      "triangles": 17345064,
+      "geometries": 421,
+      "textures": 144,
+      "biome": "coast",
+      "objects": {
+        "placed": 25806,
+        "withGroundCover": 223945,
+        "boxes": 2212,
+        "rocks": 2567,
+        "trees": 14781,
+        "covers": 198139,
+        "dressing": {
+          "city": 1190,
+          "forest": 3622,
+          "volcano": 429,
+          "caves": 151,
+          "total": 5392
+        },
+        "caves": {
+          "crystals": 277,
+          "stalactites": 432,
+          "stalagmites": 139
+        },
+        "pylons": 6
+      }
+    },
+    "03-city-street": {
+      "calls": 1213,
+      "triangles": 18047518,
+      "geometries": 539,
+      "textures": 144,
+      "biome": "coast",
+      "objects": {
+        "placed": 25806,
+        "withGroundCover": 223945,
+        "boxes": 2212,
+        "rocks": 2567,
+        "trees": 14781,
+        "covers": 198139,
+        "dressing": {
+          "city": 1190,
+          "forest": 3622,
+          "volcano": 429,
+          "caves": 151,
+          "total": 5392
+        },
+        "caves": {
+          "crystals": 277,
+          "stalactites": 432,
+          "stalagmites": 139
+        },
+        "pylons": 6
+      }
+    },
+    "04-rainforest-wildlife": {
+      "calls": 752,
+      "triangles": 27910696,
+      "geometries": 593,
+      "textures": 145,
+      "biome": "coast",
+      "objects": {
+        "placed": 25806,
+        "withGroundCover": 223945,
+        "boxes": 2212,
+        "rocks": 2567,
+        "trees": 14781,
+        "covers": 198139,
+        "dressing": {
+          "city": 1190,
+          "forest": 3622,
+          "volcano": 429,
+          "caves": 151,
+          "total": 5392
+        },
+        "caves": {
+          "crystals": 277,
+          "stalactites": 432,
+          "stalagmites": 139
+        },
+        "pylons": 6
+      }
+    },
+    "05-rover-exterior": {
+      "calls": 1096,
+      "triangles": 17877846,
+      "geometries": 603,
+      "textures": 145,
+      "biome": "coast",
+      "objects": {
+        "placed": 25806,
+        "withGroundCover": 223945,
+        "boxes": 2212,
+        "rocks": 2567,
+        "trees": 14781,
+        "covers": 198139,
+        "dressing": {
+          "city": 1190,
+          "forest": 3622,
+          "volcano": 429,
+          "caves": 151,
+          "total": 5392
+        },
+        "caves": {
+          "crystals": 277,
+          "stalactites": 432,
+          "stalagmites": 139
+        },
+        "pylons": 6
+      }
+    },
+    "06-rover-cockpit": {
+      "calls": 1076,
+      "triangles": 17892458,
+      "geometries": 624,
+      "textures": 145,
+      "biome": "coast",
+      "objects": {
+        "placed": 25806,
+        "withGroundCover": 223945,
+        "boxes": 2212,
+        "rocks": 2567,
+        "trees": 14781,
+        "covers": 198139,
+        "dressing": {
+          "city": 1190,
+          "forest": 3622,
+          "volcano": 429,
+          "caves": 151,
+          "total": 5392
+        },
+        "caves": {
+          "crystals": 277,
+          "stalactites": 432,
+          "stalagmites": 139
+        },
+        "pylons": 6
+      }
+    },
+    "07-volcano-dusk": {
+      "calls": 1000,
+      "triangles": 17003212,
+      "geometries": 686,
+      "textures": 145,
+      "biome": "coast",
+      "objects": {
+        "placed": 25806,
+        "withGroundCover": 223945,
+        "boxes": 2212,
+        "rocks": 2567,
+        "trees": 14781,
+        "covers": 198139,
+        "dressing": {
+          "city": 1190,
+          "forest": 3622,
+          "volcano": 429,
+          "caves": 151,
+          "total": 5392
+        },
+        "caves": {
+          "crystals": 277,
+          "stalactites": 432,
+          "stalagmites": 139
+        },
+        "pylons": 6
+      }
+    },
+    "08-caves-biolum": {
+      "calls": 1195,
+      "triangles": 17694523,
+      "geometries": 759,
+      "textures": 149,
+      "biome": "coast",
+      "objects": {
+        "placed": 25806,
+        "withGroundCover": 223945,
+        "boxes": 2212,
+        "rocks": 2567,
+        "trees": 14781,
+        "covers": 198139,
+        "dressing": {
+          "city": 1190,
+          "forest": 3622,
+          "volcano": 429,
+          "caves": 151,
+          "total": 5392
+        },
+        "caves": {
+          "crystals": 277,
+          "stalactites": 432,
+          "stalagmites": 139
+        },
+        "pylons": 6
+      }
+    },
+    "09-city-rain-dusk": {
+      "calls": 1336,
+      "triangles": 17899552,
+      "geometries": 765,
+      "textures": 150,
+      "biome": "city",
+      "objects": {
+        "placed": 25806,
+        "withGroundCover": 223945,
+        "boxes": 2212,
+        "rocks": 2567,
+        "trees": 14781,
+        "covers": 198139,
+        "dressing": {
+          "city": 1190,
+          "forest": 3622,
+          "volcano": 429,
+          "caves": 151,
+          "total": 5392
+        },
+        "caves": {
+          "crystals": 277,
+          "stalactites": 432,
+          "stalagmites": 139
+        },
+        "pylons": 6
+      }
+    },
+    "10-weapon-closeup": {
+      "calls": 675,
+      "triangles": 17422846,
+      "geometries": 765,
+      "textures": 150,
+      "biome": "city",
+      "objects": {
+        "placed": 25806,
+        "withGroundCover": 223945,
+        "boxes": 2212,
+        "rocks": 2567,
+        "trees": 14781,
+        "covers": 198139,
+        "dressing": {
+          "city": 1190,
+          "forest": 3622,
+          "volcano": 429,
+          "caves": 151,
+          "total": 5392
+        },
+        "caves": {
+          "crystals": 277,
+          "stalactites": 432,
+          "stalagmites": 139
+        },
+        "pylons": 6
+      }
+    },
+    "11-aerial-vista": {
+      "calls": 654,
+      "triangles": 17031054,
+      "geometries": 765,
+      "textures": 150,
+      "biome": "coast",
+      "objects": {
+        "placed": 25806,
+        "withGroundCover": 223945,
+        "boxes": 2212,
+        "rocks": 2567,
+        "trees": 14781,
+        "covers": 198139,
+        "dressing": {
+          "city": 1190,
+          "forest": 3622,
+          "volcano": 429,
+          "caves": 151,
+          "total": 5392
+        },
+        "caves": {
+          "crystals": 277,
+          "stalactites": 432,
+          "stalagmites": 139
+        },
+        "pylons": 6
+      }
+    }
+  },
+  "perf": {
+    "ultra": {
+      "frames": 45,
+      "msPerFrame": 10.33,
+      "fps": 96.8,
+      "calls": 818,
+      "triangles": 17453174
+    },
+    "high": {
+      "frames": 45,
+      "msPerFrame": 5.41,
+      "fps": 185,
+      "calls": 821,
+      "triangles": 17454070
+    },
+    "medium": {
+      "frames": 45,
+      "msPerFrame": 5.38,
+      "fps": 186,
+      "calls": 821,
+      "triangles": 17454070
+    },
+    "low": {
+      "frames": 45,
+      "msPerFrame": 5.43,
+      "fps": 184.2,
+      "calls": 821,
+      "triangles": 17454070
+    }
+  },
+  "mobile": null,
+  "errors": []
+}

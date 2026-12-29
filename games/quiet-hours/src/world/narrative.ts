@@ -72,7 +72,7 @@ export const SettingsSchema = z.strictObject({
   muted: z.boolean(),
   masterVolume: z.number().min(0).max(1),
   ambientIntensity: z.number().min(0).max(1).default(AUDIO_DEFAULTS.ambientIntensity),
-  graphicsQuality: z.enum(["ultra", "high", "standard"]).default("ultra"),
+  graphicsQuality: z.enum(["auto", "mobile", "low", "medium", "high", "ultra", "standard"]).default("ultra"),
   textDensity: TextDensitySchema.default("minimal"),
   dyslexiaFont: z.boolean(),
   highContrastInk: z.boolean(),

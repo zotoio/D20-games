@@ -122,7 +122,7 @@ function groundMaterial(lib: Library, biome: BiomeDef): THREE.MeshStandardMateri
             }
             if (far > 0.0) tri(tB, vTex * 0.0042, w, far * 0.58 * dryLand, g, gShade, gRough);
             // High-altitude orbital geological relief: mountain chains, crater rings & tectonic rifts catching terminator light!
-            if (orbital > 0.01) {
+            if (orbital > 0.01 && uAirSteps >= 10.0) {
               vec3 ow = pow(abs(up), vec3(4.0));
               ow /= ow.x + ow.y + ow.z;
               vec3 u1 = up * 5.2;
@@ -260,7 +260,7 @@ function groundMaterial(lib: Library, biome: BiomeDef): THREE.MeshStandardMateri
           vec3 r = vWPos - cameraPosition;
           float d = length(r);
           vec3 through;
-          vec3 l = airlight(cameraPosition, r / d, d, 8, through);
+          vec3 l = airlight(cameraPosition, r / d, d, int(min(uAirSteps, 8.0)), through);
           gl_FragColor.rgb = gl_FragColor.rgb * through + l;
           if (uScanOn > 0.0) {
             vec3 up = normalize(vWPos);
@@ -424,7 +424,7 @@ export class Terrain {
 }
 
 /** The cloud deck, seen from both sides. */
-export function cloudDeck(lib: Library, radius: number, biome: BiomeDef): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> {
+export function cloudDeck(lib: Library, radius: number, biome: BiomeDef, lite = false): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> {
   const c = biome.clouds!;
   const mat = new THREE.ShaderMaterial({
     uniforms: { ...shared, ...cloudUniforms, tNoise: { value: lib.noise } },
@@ -469,12 +469,12 @@ export function cloudDeck(lib: Library, radius: number, biome: BiomeDef): THREE.
         vec3 tint = mix(uCloudColor * 1.08, uCloudColor * vec3(1.28, 0.84, 0.62), dusk * 0.72);
         vec3 col = tint * (sun * (body * 1.05 * smoothstep(-0.12, 0.32, c + 0.10) + rim) + 0.065 * smoothstep(-0.28, 0.22, c));
         vec3 through;
-        vec3 l = airlight(cameraPosition, ray, far, 6, through);
+        vec3 l = airlight(cameraPosition, ray, far, int(min(uAirSteps, 6.0)), through);
         float near = smoothstep(60.0, 900.0, far);
         gl_FragColor = vec4(col * through + l, a * 0.96 * near);
       }`,
   });
-  const m = new THREE.Mesh(new THREE.SphereGeometry(radius + c.height, 160, 100), mat);
+  const m = new THREE.Mesh(new THREE.SphereGeometry(radius + c.height, lite ? 64 : 160, lite ? 40 : 100), mat);
   m.renderOrder = 6;
   return m;
 }

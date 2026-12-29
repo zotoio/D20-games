@@ -15,10 +15,12 @@ export const shared = {
   uAirH: { value: 1000 },
   /** Extra fog hugging the ground, per metre, and its thickness. */
   uHaze: { value: new THREE.Vector2(0, 200) },
+  /** Raymarch step budget for atmospheric scattering (14 desktop, 7 mobile/low). */
+  uAirSteps: { value: 14 },
 };
 
 export const AIR_UNIFORMS = /* glsl */ `
-uniform float uTime; uniform vec3 uSun; uniform vec3 uSunColor; uniform float uR; uniform vec3 uAirS; uniform vec3 uAirM; uniform float uAirH; uniform vec2 uHaze;`;
+uniform float uTime; uniform vec3 uSun; uniform vec3 uSunColor; uniform float uR; uniform vec3 uAirS; uniform vec3 uAirM; uniform float uAirH; uniform vec2 uHaze; uniform float uAirSteps;`;
 
 /**
  * Single scattering by marching the view ray. Good from orbit, from a cockpit and from the ground, because it only ever
@@ -117,7 +119,7 @@ export function skyShell(): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMateria
       void main() {
         #include <logdepthbuf_fragment>
         vec3 through;
-        vec3 l = airlight(cameraPosition, normalize(vW - cameraPosition), 1e9, 14, through);
+        vec3 l = airlight(cameraPosition, normalize(vW - cameraPosition), 1e9, int(uAirSteps), through);
         // A bright sky hides the stars behind it, as it does to an eye.
         float day = exp(-dot(l, vec3(0.3, 0.5, 0.2)) * 9.0);
         gl_FragColor = vec4(l, 1.0 - dot(through, vec3(0.3, 0.5, 0.2)) * day);

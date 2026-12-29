@@ -408,7 +408,8 @@ export class Sky {
     if (under < 0.5) this.fog.color.lerp(tint.fog, 0.24 * day);
     this.fog.color.addScalar(boom * 0.12);
     const thick = 0.00072 * tint.density + w.fog * 0.0125 + w.rain * 0.0016 + w.ash * 0.0035;
-    this.fog.density = lerp(Math.max(thick, 2.0 / this.farthest), 0.011, under);
+    const horizonFloor = this.farthest < 1600 ? 2.8 / this.farthest : 2.0 / this.farthest;
+    this.fog.density = lerp(Math.max(thick, horizonFloor), 0.011, under);
     this.envIntensity = lerp(0.96 * lerp(0.54 * clamp01(0.55 + 0.45 * this.nightLight), 1, day), 0.28, under);
     scene.environmentIntensity = this.envIntensity;
     shared.uSkyZenith.value.copy(c("uZenith"));

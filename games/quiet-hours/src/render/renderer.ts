@@ -10,6 +10,7 @@ import {
   PALETTES,
   blendAtmosphere,
 } from "../content/index.ts";
+import { extractGpuRenderer, probeQualityPreset, ResolutionGovernor, type QualityPresetId } from "@demos/quality";
 import type { GameSettings, GraphicsQuality, SceneSnapshot } from "../world/index.ts";
 import * as THREE from "three";
 import { type CameraRig, createCameraRig } from "./camera-rig.ts";
@@ -115,6 +116,8 @@ export class QuietHoursRenderer {
   private width = 1280;
   private height = 720;
   private lastQuality: GraphicsQuality = "ultra";
+  private activePreset: QualityPresetId = "ultra";
+  private governor = new ResolutionGovernor({ basePixelRatio: 1, maxPixelRatio: 2, minPixelRatio: 0.75 });
   private pointerX = 0.5;
   private pointerY = 0.5;
   private moveX = 0;
@@ -161,17 +164,42 @@ export class QuietHoursRenderer {
     this.resize(window.innerWidth || 1280, window.innerHeight || 720, "ultra");
   }
 
+  get resolvedQuality(): QualityPresetId {
+    return this.activePreset;
+  }
+
+  stepGovernor(dtSec: number): void {
+    if (!this.governor.step(dtSec).changed) return;
+    const dpr = this.governor.pixelRatio;
+    this.gl.setPixelRatio(dpr);
+    this.gl.setSize(this.width, this.height, false);
+    this.post.resize(this.width, this.height, dpr);
+    this.overlayCanvas.width = Math.max(1, Math.round(this.width * dpr));
+    this.overlayCanvas.height = Math.max(1, Math.round(this.height * dpr));
+    if (this.overlayCtx) this.overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
   resize(width: number, height: number, quality: GraphicsQuality): void {
     this.width = Math.max(1, width);
     this.height = Math.max(1, height);
     this.lastQuality = quality;
+    const mapped = quality === "standard" ? "medium" : quality;
+    this.activePreset = probeQualityPreset(mapped, extractGpuRenderer(this.gl.getContext()), "ultra").preset;
+    const isLite = this.activePreset === "mobile" || this.activePreset === "low";
     const rawDpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
-    const cap = quality === "ultra" ? 2.0 : quality === "high" ? 1.5 : 1.0;
-    const dpr = Math.min(cap, rawDpr);
+    const cap = this.activePreset === "ultra" ? 2.0 : this.activePreset === "high" ? 1.5 : this.activePreset === "mobile" ? 1.5 : this.activePreset === "medium" ? 1.25 : 1.0;
+    this.governor = new ResolutionGovernor({
+      basePixelRatio: rawDpr,
+      maxPixelRatio: cap,
+      minPixelRatio: this.activePreset === "mobile" ? 0.75 : 0.7,
+    });
+    const dpr = this.governor.pixelRatio;
 
     this.gl.setPixelRatio(dpr);
     this.gl.setSize(this.width, this.height, false);
+    this.post.setMobileMode(isLite);
     this.post.resize(this.width, this.height, dpr);
+    this.camera.far = isLite ? 98 : this.activePreset === "medium" ? 140 : 180;
     this.camera.aspect = this.width / Math.max(1, this.height);
     this.camera.fov = this.camera.aspect < 0.8 ? 78 : this.camera.aspect < 1.2 ? 68 : 62;
     this.camera.updateProjectionMatrix();
@@ -492,8 +520,10 @@ export class QuietHoursRenderer {
     this.shared.uWashColor.value.set(atm.washPrimaryHex);
     this.shared.uAccentColor.value.set(atm.accentHex);
     this.shared.uFogColor.value.set(atm.paperHex);
-    this.shared.uFogDensity.value = 0.014 + atm.fogDensity * 0.018;
-    this.shared.uWalkRevealFar.value = envId === "sea_headland_lighthouse" || envId === "title_jetty" || envId === "salt_flat" ? 46.0 : 28.0;
+    const isLite = this.activePreset === "mobile" || this.activePreset === "low";
+    this.shared.uFogDensity.value = 0.014 + atm.fogDensity * 0.018 + (isLite ? 0.008 : 0);
+    const farReveal = envId === "sea_headland_lighthouse" || envId === "title_jetty" || envId === "salt_flat" ? 46.0 : 28.0;
+    this.shared.uWalkRevealFar.value = isLite ? farReveal * 0.76 : farReveal;
     this.shared.uReducedMotion.value = settings.reducedMotion ? 1 : 0;
     this.shared.uHighContrast.value = settings.highContrastInk ? 1 : 0;
 

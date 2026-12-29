@@ -1,3 +1,4 @@
+import type { QualityOverride } from "@demos/quality";
 import type { CircuitId } from "../content/circuits.ts";
 import type { CraftId } from "../content/crafts.ts";
 import type { ComfortId, EffectId } from "../content/effects.ts";
@@ -9,6 +10,7 @@ import type { World } from "../world/world.ts";
 /** What the menus may ask of the game. */
 export interface Host {
   readonly settings: Settings;
+  readonly qualityOverride?: QualityOverride;
   readonly world: World;
   readonly best: number | null;
   readonly tour: Tour | null;
@@ -18,6 +20,7 @@ export interface Host {
   pickCraft(id: CraftId): void;
   setSeed(text: string): void;
   setComfort(id: ComfortId): void;
+  setQualityOverride?(id: QualityOverride): void;
   setLevel(id: EffectId, value: number): void;
   resetLevels(): void;
   setVolume(v: number): void;

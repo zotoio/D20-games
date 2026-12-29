@@ -1,3 +1,4 @@
+import { QUALITY_OVERRIDE_LABELS, QUALITY_OVERRIDES, type QualityOverride } from "@demos/quality";
 import { coatGradeOf, COWS } from "../content/cows.ts";
 import { FOODS } from "../content/foods.ts";
 import { RULES } from "../content/rules.ts";
@@ -74,6 +75,7 @@ export interface HudCallbacks {
   readonly onToggleMute: () => void;
   readonly onToggleReducedMotion: () => void;
   readonly onSetLookSensitivity: (value: number) => void;
+  readonly onSetQualityOverride?: (override: QualityOverride) => void;
   readonly onToggleLineage: () => void;
   readonly onCloseLineage: () => void;
   readonly onSetIntroVideo: (open: boolean) => void;
@@ -95,6 +97,7 @@ export interface HudState {
   readonly muted: boolean;
   readonly reducedMotion: boolean;
   readonly lookSensitivity: number;
+  readonly qualityOverride?: QualityOverride;
   readonly showLineage: boolean;
   readonly watchingIntroVideo: boolean;
   readonly chapterBannerDismissed: boolean;
@@ -499,7 +502,7 @@ export class HighlandHud {
     this.toastTextEl.textContent = state.toastText;
 
     // Modal overlay rendering (rebuilt only when key changes so buttons stay responsive)
-    const overlayKey = `${state.screen}:${sim.stageId}:${state.selectedStageId}:${state.unlockedStageIndex}:${state.clearedStages.join(",")}:${state.hallOfFame.length}:${sim.over ?? ""}:${sim.loseReason ?? ""}:${sim.endlessWave}:${state.bestFairValue}:${state.bestScore}:${state.reducedMotion}:${state.muted}:${state.touchMode}:${state.introVideoUrl ?? ""}:${state.watchingIntroVideo}`;
+    const overlayKey = `${state.screen}:${sim.stageId}:${state.selectedStageId}:${state.unlockedStageIndex}:${state.clearedStages.join(",")}:${state.hallOfFame.length}:${sim.over ?? ""}:${sim.loseReason ?? ""}:${sim.endlessWave}:${state.bestFairValue}:${state.bestScore}:${state.reducedMotion}:${state.qualityOverride}:${state.muted}:${state.touchMode}:${state.introVideoUrl ?? ""}:${state.watchingIntroVideo}`;
     this.overlay.hidden = playing;
     if (playing) {
       if (this.lastOverlayKey !== "") {
@@ -791,6 +794,15 @@ export class HighlandHud {
       motionToggle.addEventListener("click", this.callbacks.onToggleReducedMotion);
       prefsRow.append(muteToggle, motionToggle);
 
+      const qualRow = el("div", "prefs-row");
+      const currentQ = state.qualityOverride ?? "auto";
+      for (const opt of QUALITY_OVERRIDES) {
+        const btn = el("button", opt === currentQ ? "chip-btn active" : "chip-btn", QUALITY_OVERRIDE_LABELS[opt]);
+        btn.type = "button";
+        btn.addEventListener("click", () => this.callbacks.onSetQualityOverride?.(opt));
+        qualRow.append(btn);
+      }
+
       const sensWrap = el("label", "sensitivity-control");
       const sensHeader = el("span", "sensitivity-header");
       const sensTitle = el("span", "", "Touch Look Sensitivity");
@@ -812,7 +824,7 @@ export class HighlandHud {
         }
       });
       sensWrap.append(sensHeader, sensSlider);
-      body.append(prefsRow, sensWrap);
+      body.append(prefsRow, qualRow, sensWrap);
 
       const row = el("div", "btn-row");
       const resumeBtn = el("button", "btn-primary", state.touchMode ? "Resume" : "Resume [P / Esc]");

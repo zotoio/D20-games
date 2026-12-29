@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { extractGpuRenderer, probeQualityPreset } from "@demos/quality";
 import { DEFAULTS, SETTINGS, SETTING_IDS, type Settings } from "../content/settings.ts";
 import { parseSave, type SaveFile } from "../game/save.ts";
 
@@ -50,12 +51,13 @@ export function readCareer(): { file: SaveFile; text: string } | { reason: strin
 /** Refuses anything that could not be read back, so a good save is never replaced by a bad one. */
 export const writeCareer = (text: string): boolean => parseSave(text).ok && write(SAVE, text);
 
-/** Machines that draw in software start on Low instead of a slideshow. */
+/** Software GPUs start on Low, phones start on Auto -> Mobile, desktop stays Auto -> Ultra. */
 export function firstSettings(): Settings {
   const gl = document.createElement("canvas").getContext("webgl2");
   if (!gl) throw new Error("WebGL 2 is not available");
-  const ext = gl.getExtension("WEBGL_debug_renderer_info");
-  const name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : "";
+  const gpu = extractGpuRenderer(gl);
   gl.getExtension("WEBGL_lose_context")?.loseContext();
-  return /swiftshader|llvmpipe|software|basic render/i.test(name) ? { ...DEFAULTS, quality: "low" } : DEFAULTS;
+  const { preset, profile } = probeQualityPreset("auto", gpu, "ultra");
+  if (profile.isSoftwareRenderer) return { ...DEFAULTS, quality: "low" };
+  return preset === "mobile" ? { ...DEFAULTS, quality: "mobile", bloom: 0 } : { ...DEFAULTS, quality: "auto" };
 }

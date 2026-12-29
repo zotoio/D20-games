@@ -326,7 +326,33 @@ interface ParticleSlot {
  * - Optional TRELLIS.2 + Blender 5.2.1 + SkinTokens rigged GLB loader with `AnimationMixer` & `Cow_Fringe_Brushable`
  * - Subtle motion-safe miniature diorama tilt-shift DOF pass (disabled when `reducedMotion` is active)
  */
+import type { QualityPresetId } from "@demos/quality";
+
+interface HighlandQualityConfig {
+  far: number;
+  fog: number;
+  anomalyFog: number;
+  shadowSize: number;
+  shadowFar: number;
+  foliageDensity: number;
+  grassFadeEnd: number;
+  cloudCount: number;
+  tiltShift: "full" | "lite" | "off";
+  maxRatio: number;
+  aniso: number;
+}
+
+export const HIGHLAND_QUALITY_CONFIGS: Readonly<Record<QualityPresetId, HighlandQualityConfig>> = {
+  mobile: { far: 115, fog: 0.0175, anomalyFog: 0.021, shadowSize: 512, shadowFar: 58, foliageDensity: 0.35, grassFadeEnd: 46, cloudCount: 5, tiltShift: "lite", maxRatio: 1.5, aniso: 2 },
+  low: { far: 135, fog: 0.014, anomalyFog: 0.0175, shadowSize: 512, shadowFar: 60, foliageDensity: 0.3, grassFadeEnd: 52, cloudCount: 4, tiltShift: "off", maxRatio: 1.0, aniso: 2 },
+  medium: { far: 185, fog: 0.0098, anomalyFog: 0.012, shadowSize: 1024, shadowFar: 72, foliageDensity: 0.65, grassFadeEnd: 78, cloudCount: 7, tiltShift: "lite", maxRatio: 1.35, aniso: 4 },
+  high: { far: 230, fog: 0.0076, anomalyFog: 0.0096, shadowSize: 2048, shadowFar: 80, foliageDensity: 0.85, grassFadeEnd: 105, cloudCount: 9, tiltShift: "full", maxRatio: 1.75, aniso: 8 },
+  ultra: { far: 260, fog: 0.0068, anomalyFog: 0.0086, shadowSize: 2048, shadowFar: 85, foliageDensity: 1.0, grassFadeEnd: 120, cloudCount: 10, tiltShift: "full", maxRatio: 2.0, aniso: 8 },
+};
+
 export class HighlandStage {
+  readonly quality: QualityPresetId;
+  private readonly qualityCfg: HighlandQualityConfig;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(66, 16 / 9, 0.08, 260);
@@ -432,10 +458,14 @@ export class HighlandStage {
   private readonly guidanceArrow: THREE.Mesh;
   private readonly guidanceArrowMat: THREE.MeshBasicMaterial;
 
-  constructor(renderer: THREE.WebGLRenderer, layout: CoastLayout) {
+  constructor(renderer: THREE.WebGLRenderer, layout: CoastLayout, quality: QualityPresetId = "ultra") {
+    this.quality = quality;
+    this.qualityCfg = HIGHLAND_QUALITY_CONFIGS[quality];
     this.renderer = renderer;
+    this.camera.far = this.qualityCfg.far;
+    this.camera.updateProjectionMatrix();
     this.scene.background = new THREE.Color(0x9fb8c6);
-    this.scene.fog = new THREE.FogExp2(0xcfdad6, 0.0068);
+    this.scene.fog = new THREE.FogExp2(0xcfdad6, this.qualityCfg.fog);
     this.camera.rotation.order = "YXZ";
 
     // 1. Atmospheric coastal sky dome + PMREM environment map (`org1.jpg` sunlit marine sky!)
@@ -445,9 +475,9 @@ export class HighlandStage {
     this.sunLight = new THREE.DirectionalLight(0xffe4b2, 2.45);
     this.sunLight.position.set(22, 19, -15);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(2048, 2048);
+    this.sunLight.shadow.mapSize.set(this.qualityCfg.shadowSize, this.qualityCfg.shadowSize);
     this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 85;
+    this.sunLight.shadow.camera.far = this.qualityCfg.shadowFar;
     this.sunLight.shadow.camera.left = -24;
     this.sunLight.shadow.camera.right = 24;
     this.sunLight.shadow.camera.top = 24;
@@ -488,11 +518,17 @@ export class HighlandStage {
     this.ocean = buildRollingOcean(this.owned);
     this.scene.add(this.ocean.mesh);
 
-    // 5. Dense Instanced 3D Coastal Foliage (2,800 swaying grass tufts, 240 moss cushions, 320 wildflowers, 440 beach pebbles)
-    this.foliage = buildInstancedCoastalFoliage(this.scene, layout.seed, this.owned);
+    // 5. Dense Instanced 3D Coastal Foliage (scaled & distance-faded per quality preset)
+    this.foliage = buildInstancedCoastalFoliage(
+      this.scene,
+      layout.seed,
+      this.owned,
+      this.qualityCfg.foliageDensity,
+      this.qualityCfg.grassFadeEnd,
+    );
 
     // 5b. Surreal drifting 3D needle-felted wool clouds & floating giant wool teacup lighthouse buoy!
-    this.driftingClouds = buildDriftingWoolClouds(this.scene, layout.seed, this.owned);
+    this.driftingClouds = buildDriftingWoolClouds(this.scene, layout.seed, this.owned, this.qualityCfg.cloudCount);
     this.teacupLighthouse = buildFloatingTeacupLighthouse(this.scene, layout.seed, this.owned);
 
     // 6. Central Coastal Pasture Heart (delicate mossy wildflower ring nestled on the sculpted meadow!)
@@ -2171,14 +2207,16 @@ export class HighlandStage {
     // fine brushing wool-fluff fibers & warm sheen glints, and Rage Charge sparks/gears/shockwaves)
     this.microDetail = this.keep(new MicroDetailSystem(this.scene, layout.seed + 511));
 
-    // 18. Miniature Diorama Tilt-Shift Depth-of-Field Pass (graceful fallback if unsupported)
+    // 18. Miniature Diorama Tilt-Shift Depth-of-Field Pass (lite 4-tap half-res on mobile; off on low)
     let tiltShift: MiniatureTiltShiftPass | null = null;
-    try {
-      const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-      tiltShift = new MiniatureTiltShiftPass(size.x || 1280, size.y || 720);
-      this.owned.push(tiltShift);
-    } catch {
-      tiltShift = null;
+    if (this.qualityCfg.tiltShift !== "off") {
+      try {
+        const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+        tiltShift = new MiniatureTiltShiftPass(size.x || 1280, size.y || 720, this.qualityCfg.tiltShift === "lite");
+        this.owned.push(tiltShift);
+      } catch {
+        tiltShift = null;
+      }
     }
     this.tiltShift = tiltShift;
   }
@@ -2788,10 +2826,10 @@ export class HighlandStage {
       if (snap.activeAnomaly) {
         this.tempFogColor.setHex(WEIRD_ANOMALIES[snap.activeAnomaly].tintHex);
         this.scene.fog.color.copy(this.baseFogColor).lerp(this.tempFogColor, 0.26);
-        this.scene.fog.density = 0.0086;
+        this.scene.fog.density = this.qualityCfg.anomalyFog;
       } else {
         this.scene.fog.color.copy(this.baseFogColor);
-        this.scene.fog.density = 0.0068;
+        this.scene.fog.density = this.qualityCfg.fog;
       }
     }
 
@@ -3282,6 +3320,7 @@ export class HighlandStage {
   }
 
   getDiagnostics(): {
+    quality: QualityPresetId;
     calls: number;
     geometries: number;
     textures: number;
@@ -3299,6 +3338,7 @@ export class HighlandStage {
       if (rig.glbInstance) cowsUsingGlb++;
     }
     return {
+      quality: this.quality,
       calls: this.lastSceneCalls || this.renderer.info.render.calls,
       geometries: this.renderer.info.memory.geometries,
       textures: this.renderer.info.memory.textures,

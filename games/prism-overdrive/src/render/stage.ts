@@ -1,3 +1,4 @@
+import { extractGpuRenderer, probeQualityPreset, type QualityPresetId } from "@demos/quality";
 import * as THREE from "three";
 import type { Frame } from "./kit.ts";
 import { Post, type Rush } from "./post.ts";
@@ -21,13 +22,34 @@ export class Stage {
   private old: { scenery: Scenery; reflections: Reflections | null } | null = null;
   private slide = 0;
   private scale = 1;
+  private _quality: QualityPresetId = "ultra";
+  private baseHaze = 0.001;
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, initialQuality?: QualityPresetId) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, depth: false, powerPreference: "high-performance" });
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.info.autoReset = false;
+    this._quality = initialQuality ?? probeQualityPreset("auto", extractGpuRenderer(this.renderer.getContext()), "ultra").preset;
+    const isLite = this._quality === "mobile" || this._quality === "low";
     this.scene.add(this.sun, this.sun.target, this.fill, this.camera);
-    this.post = new Post(this.renderer, this.scene, this.camera);
+    this.post = new Post(this.renderer, this.scene, this.camera, isLite);
+    this.applyQuality(this._quality);
+    this.resize();
+  }
+
+  get quality(): QualityPresetId {
+    return this._quality;
+  }
+
+  applyQuality(q: QualityPresetId): void {
+    this._quality = q;
+    const isLite = q === "mobile" || q === "low";
+    this.camera.far = isLite ? 2600 : q === "medium" ? 5500 : 9000;
+    this.camera.updateProjectionMatrix();
+    this.post.setLite(isLite);
+    if (this.scenery) {
+      this.scenery.shared.uniforms.uHaze.value = this.baseHaze * (isLite ? 1.85 : q === "medium" ? 1.3 : 1.0);
+    }
     this.resize();
   }
 
@@ -43,6 +65,9 @@ export class Stage {
       this.old = { scenery: this.scenery, reflections: this.reflections };
     }
     this.scenery = scenery;
+    this.baseHaze = scenery.shared.uniforms.uHaze.value;
+    const isLite = this._quality === "mobile" || this._quality === "low";
+    scenery.shared.uniforms.uHaze.value = this.baseHaze * (isLite ? 1.85 : this._quality === "medium" ? 1.3 : 1.0);
     this.scene.add(scenery.object);
     this.reflections = new Reflections(this.renderer, scenery.shared, this.scene);
   }
@@ -61,7 +86,8 @@ export class Stage {
 
   resize(): void {
     const [w, h] = [window.innerWidth || 1, window.innerHeight || 1];
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2) * this.scale);
+    const cap = this._quality === "mobile" ? 1.5 : this._quality === "low" ? 1.0 : this._quality === "medium" ? 1.35 : this._quality === "high" ? 1.75 : 2.0;
+    this.renderer.setPixelRatio(Math.min(cap, Math.min(window.devicePixelRatio || 1, cap) * this.scale));
     this.post.size(w, h);
     this.camera.aspect = w / h;
     this.shift = this.slide;

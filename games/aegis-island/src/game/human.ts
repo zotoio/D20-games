@@ -63,7 +63,8 @@ export class HumanView {
       const cam = this.stage.camera.position;
       const dx = p.x - cam.x;
       const dz = p.z - cam.z;
-      const far = dx * dx + dz * dz > 28 * 28;
+      const dLod = this.stage.npcLodDistance;
+      const far = dx * dx + dz * dz > dLod * dLod;
       this.rig.skinned.root.visible = !far;
       this.rig.skinnedLod1.root.visible = far;
     }

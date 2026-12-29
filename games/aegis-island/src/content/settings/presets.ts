@@ -21,6 +21,8 @@ export const PRESETS: readonly Preset[] = [
   { id: "natural", tab: "wildlife", name: "Natural", values: {} },
   { id: "teeth", tab: "wildlife", name: "Teeth", values: { temper: "savage", creatures: 1.6, creatureDamage: 1.6, creatureHealth: 1.4, creatureSize: 1.2 } },
   { id: "strange", tab: "wildlife", name: "Strange", values: { mutation: 1.6, variants: 12, creatureGlow: 1.8 } },
+  { id: "gfx-auto", tab: "graphics", name: "Auto", values: {} },
+  { id: "gfx-mobile", tab: "graphics", name: "Mobile", values: { quality: "mobile", shadowDetail: "auto", shadowRange: 0.5, grass: 0.35, particles: 0.45, viewRange: 0.75, groundDetail: 0.7, treeRange: 0.55, bloom: 0, grain: 0, edgeDark: 0.6, fringe: 0 } },
   { id: "gfx-low", tab: "graphics", name: "Low", values: { quality: "low", shadows: false, grass: 0, bloom: 0, particles: 0.45, viewRange: 0.7, groundDetail: 0.7, treeRange: 0.65 } },
   { id: "gfx-medium", tab: "graphics", name: "Medium", values: { quality: "medium", shadowDetail: "1024", shadowRange: 0.8, grass: 0.65, particles: 0.8, viewRange: 0.9 } },
   { id: "gfx-high", tab: "graphics", name: "High", values: { quality: "high" } },

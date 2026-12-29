@@ -1,3 +1,4 @@
+import { probeQualityPreset } from "@demos/quality";
 import { probeTouchEnvironment } from "@demos/core";
 import { QuietHoursAudio } from "../audio/index.ts";
 import { ACT_IDS, type EmotionalState, MECHANICS, type MechanicId, SIM_DT } from "../content/index.ts";
@@ -74,6 +75,18 @@ export class QuietHoursApp {
         : false;
 
     this.engine = new QuietHoursEngine(prefersReduced);
+    if (probeQualityPreset("auto", "", "ultra").profile.isMobile) {
+      let hasSavedQuality = false;
+      try {
+        const raw = localStorage.getItem("quiet-hours/settings-v1");
+        hasSavedQuality = Boolean(raw?.includes("graphicsQuality"));
+      } catch {
+        hasSavedQuality = false;
+      }
+      if (!hasSavedQuality) {
+        this.engine.updateSettings({ graphicsQuality: "mobile" });
+      }
+    }
     this.audio = new QuietHoursAudio();
     this.audio.applySettings(this.engine.settings);
     this.renderer = new QuietHoursRenderer(glCanvas, inkCanvas);
@@ -585,6 +598,7 @@ export class QuietHoursApp {
         this.audio.syncScene(snap, this.engine.state, this.pointerTelemetry(), this.engine.page === "ending");
         this.audio.step(dt, this.idleSeconds, hintX, this.renderer.getMovementEnergy());
       });
+      if (!document.hidden) this.renderer.stepGovernor(frameDt);
       this.renderFrame(frameDt, snap);
       this.ui.sync(snap);
       this.rafId = requestAnimationFrame(tick);

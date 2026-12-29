@@ -26,7 +26,7 @@ class Prism extends Effect {
     super(
       "Prism",
       /* glsl */ `
-uniform float uAberration, uKaleido, uWarp, uSpeed, uHue, uTurn, uVignette, uRipple, uClock;
+uniform float uAberration, uKaleido, uWarp, uSpeed, uHue, uTurn, uVignette, uRipple, uClock, uLite;
 uniform vec2 uCentre;
 ${film}
 vec3 safe(vec3 c) { return clamp(mix(vec3(0.), c, vec3(equal(c, c))), 0., 16.); }
@@ -37,6 +37,12 @@ vec3 turned(vec3 c, float a) {
   return max(c * co + cross(k, c) * sin(a) + k * dot(k, c) * (1. - co), 0.);
 }
 vec3 split(vec2 uv, vec2 dir) {
+  if (uLite > 0.5) {
+    // Lightweight 2-tap tint preserving prism fringe without 5-tap convolution cost.
+    vec3 c0 = safe(texture2D(inputBuffer, uv).rgb);
+    float r1 = safe(texture2D(inputBuffer, uv + dir * 0.65).rgb).r;
+    return vec3(mix(c0.r, r1, 0.55), c0.g, c0.b);
+  }
   // Five taps, from red on the outside to violet on the inside.
   vec3 a = safe(texture2D(inputBuffer, uv + dir).rgb);
   vec3 b = safe(texture2D(inputBuffer, uv + dir * .5).rgb);
@@ -71,12 +77,14 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   vec3 c = split(q, dir);
 
   // The kaleidoscope: six mirrors round the centre, seen through the outer part only.
-  float fold = 6.28318 / 6.;
-  float k = abs(mod(a + uClock * .11, fold) - fold * .5) + .35;
-  float fr = .24 + abs(fract(r * .8 + uClock * .03) - .5) * .8;
-  vec2 mirror = uCentre + vec2(cos(k), sin(k)) * fr / wide;
-  float seen = uKaleido * smoothstep(.3, 1., rim) * (.22 + .6 * uWarp);
-  c = mix(c, split(clamp(mirror, .003, .997), dir), seen);
+  if (uLite < 0.5) {
+    float fold = 6.28318 / 6.;
+    float k = abs(mod(a + uClock * .11, fold) - fold * .5) + .35;
+    float fr = .24 + abs(fract(r * .8 + uClock * .03) - .5) * .8;
+    vec2 mirror = uCentre + vec2(cos(k), sin(k)) * fr / wide;
+    float seen = uKaleido * smoothstep(.3, 1., rim) * (.22 + .6 * uWarp);
+    c = mix(c, split(clamp(mirror, .003, .997), dir), seen);
+  }
 
   // Iridescent edges where the cuts meet.
   float seam = smoothstep(.022, .0, abs(fract((a + uClock * .06) / cut + .5) - .5) * r) + smoothstep(.045, .0, abs(fract(r * 5.5 - uClock * .12 + .5) - .5));
@@ -91,7 +99,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
         blendFunction: BlendFunction.SET,
         attributes: EffectAttribute.CONVOLUTION,
         uniforms: new Map<string, THREE.Uniform>([
-          ...["uAberration", "uKaleido", "uWarp", "uSpeed", "uHue", "uTurn", "uVignette", "uRipple", "uClock"].map((n): [string, THREE.Uniform] => [n, new THREE.Uniform(0)]),
+          ...["uAberration", "uKaleido", "uWarp", "uSpeed", "uHue", "uTurn", "uVignette", "uRipple", "uClock", "uLite"].map((n): [string, THREE.Uniform] => [n, new THREE.Uniform(0)]),
           ["uCentre", new THREE.Uniform(new THREE.Vector2(0.5, 0.5))],
         ]),
       },
@@ -113,12 +121,14 @@ export class Post {
   private readonly quick: EffectPass;
   private readonly renderer: THREE.WebGLRenderer;
   private clock = 0;
+  private liteMode = false;
 
-  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
+  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, lite = false) {
     this.renderer = renderer;
+    this.liteMode = lite;
     this.composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: 0 });
     this.render = new RenderPass(scene, camera);
-    this.bloom = new BloomEffect({ blendFunction: BlendFunction.ADD, mipmapBlur: true, luminanceThreshold: 0.82, luminanceSmoothing: 0.28, intensity: 1, radius: 0.72, levels: 7 });
+    this.bloom = new BloomEffect({ blendFunction: BlendFunction.ADD, mipmapBlur: true, luminanceThreshold: 0.82, luminanceSmoothing: 0.28, intensity: 1, radius: 0.72, levels: lite ? 4 : 7 });
     const lum = this.bloom.luminanceMaterial;
     const read = "vec4 texel=texture2D(inputBuffer,vUv);";
     if (!lum.fragmentShader.includes(read)) throw new Error("the bloom shader has changed: its input is no longer held in range");
@@ -132,7 +142,15 @@ export class Post {
     this.composer.addPass(new EffectPass(camera, this.prism, this.tone));
     this.composer.addPass(this.smooth);
     this.composer.addPass(this.quick);
-    this.sharp = true;
+    this.sharp = !lite;
+    this.setLite(lite);
+  }
+
+  /** Lightweight mobile/low mode keeping the signature prism look at lower shader cost. */
+  setLite(on: boolean): void {
+    this.liteMode = on;
+    this.prism.uniforms.get("uLite")!.value = on ? 1 : 0;
+    this.sharp = !on;
   }
 
   /** SMAA, or the cheaper FXAA for graphics cards that are struggling. */
@@ -161,7 +179,7 @@ export class Post {
     set("uVignette", levels.vignette);
     set("uRipple", rush.pulse * levels.audio * levels.kaleidoscope);
     (u.get("uCentre")!.value as THREE.Vector2).copy(centre);
-    this.bloom.intensity = levels.bloom * (0.85 + 0.25 * warp);
+    this.bloom.intensity = levels.bloom * (this.liteMode ? 0.55 : 0.85 + 0.25 * warp);
     this.renderer.toneMappingExposure = levels.exposure;
   }
 

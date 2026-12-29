@@ -20,7 +20,7 @@ import { View } from "../view/index.ts";
 import { Stage } from "../view/stage.ts";
 import { preloadHeliosGlbs } from "../render/models/glb.ts";
 import { Input } from "./input.ts";
-import { Pacer } from "./pacer.ts";
+import { ResolutionGovernor } from "@demos/quality";
 import { firstSettings, readCareer, readSettings, writeCareer, writeSettings } from "./storage.ts";
 
 /** Seconds of watching it happen before the page about losing the ship. */
@@ -50,7 +50,7 @@ export class App implements Host {
   manual = false;
   private readonly ui: HTMLElement;
   private readonly loop = new FixedLoop();
-  private readonly pacer = new Pacer();
+  private governor: ResolutionGovernor;
   private hearing: Hearing | null = null;
   /** False while the title page is up and the world behind it is only scenery. */
   private playing = false;
@@ -67,6 +67,11 @@ export class App implements Host {
     this.settings = readSettings() ?? firstSettings();
     void preloadHeliosGlbs();
     this.stage = new Stage(canvas, this.settings);
+    this.governor = new ResolutionGovernor({
+      basePixelRatio: window.devicePixelRatio || 1,
+      maxPixelRatio: this.stage.quality === "mobile" ? 1.5 : 2.0,
+      minPixelRatio: this.stage.quality === "mobile" ? 0.75 : 0.65,
+    });
     this.input = new Input(canvas);
     this.touch = new TouchControls({
       enableTouch: () => this.input.enableTouch(),
@@ -127,7 +132,7 @@ export class App implements Host {
   }
 
   private size(): void {
-    this.stage.scale = this.pacer.scale;
+    this.stage.scale = this.governor.scale;
     this.stage.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
   }
 
@@ -234,7 +239,7 @@ export class App implements Host {
     this.ui.prepend(this.hud.root);
     this.hearing = new Hearing(game, this.stage, this.view.rig, this.audio);
     this.playing = playing;
-    this.pacer.reset();
+    this.governor.reset();
     this.size();
     if (!playing) return;
     this.film?.leave();
@@ -369,7 +374,7 @@ export class App implements Host {
     this.last = t;
     if (this.manual) return;
     this.frame(dt);
-    if (!document.hidden && !this.page && this.pacer.step(dt)) this.size();
+    if (!document.hidden && !this.page && this.governor.step(dt).changed) this.size();
   }
 
   /** On the title page the ship goes round its world by itself, and the head follows the mouse a little. */

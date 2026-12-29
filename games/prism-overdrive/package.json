@@ -20,6 +20,7 @@
     "@demos/campaign": "workspace:*",
     "@demos/core": "workspace:*",
     "@demos/fractal": "workspace:*",
+    "@demos/quality": "workspace:*",
     "@demos/showcase-ui": "workspace:*",
     "@dgreenheck/ez-tree": "catalog:",
     "@dimforge/rapier3d-compat": "catalog:",

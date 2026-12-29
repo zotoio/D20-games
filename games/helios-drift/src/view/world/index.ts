@@ -60,7 +60,7 @@ export class WorldView {
     this.detail = settings.quality;
     this.settled = false;
     const { scene, lib } = this.stage;
-    const q = QUALITY[settings.quality];
+    const q = QUALITY[this.stage.quality];
     const { planet, biome } = place;
     this.shell.visible = planet !== null;
     if (planet && biome) {
@@ -74,7 +74,7 @@ export class WorldView {
       cloudUniforms.uCloud.value.set(biome.clouds?.cover ?? 0, biome.clouds?.height ?? 3000, 0, 0);
       if (biome.clouds) {
         cloudUniforms.uCloudColor.value.set(biome.clouds.color);
-        this.clouds = cloudDeck(lib, planet.radius, biome);
+        this.clouds = cloudDeck(lib, planet.radius, biome, q.postLite);
         scene.add(this.clouds);
       }
     }

@@ -9,7 +9,8 @@ import type { RelayProp } from "../game/props/relay.ts";
 import { MAX_IMPORT_BYTES, parseSave, readSave, writeSave, type SaveData } from "../game/save.ts";
 import { effective, hasSettings, parseSettings, readSettings, writeSettings } from "../game/settings.ts";
 import { NetClient, type ServerMessage, type Welcome } from "../net/client.ts";
-import { Stage } from "../render/stage.ts";
+import { ResolutionGovernor } from "@demos/quality";
+import { Stage, resolveAegisQuality, type Quality } from "../render/stage.ts";
 import { download } from "../ui/dom.ts";
 import { Hud } from "../ui/hud.ts";
 import { TouchControls } from "../ui/touch.ts";
@@ -21,7 +22,6 @@ import type { Actions, Context, MultiplayerForm } from "../ui/screens/view.ts";
 import { randomSeed } from "../ui/widgets.ts";
 import { generateWorld, parseSeed } from "../world/worldgen.ts";
 import { FrameCounter } from "./frames.ts";
-import { Pacer } from "./pacer.ts";
 import { Screens, type ScreensHost } from "./screens.ts";
 import { TitleCamera } from "./title-camera.ts";
 
@@ -57,10 +57,10 @@ export class App implements Actions, ScreensHost {
   /** Whether this island has been played on, and so needs building again for a new run. */
   private used = false;
   private rebuild = false;
-  private built: Settings["quality"] = "ultra";
+  private built: Quality = "ultra";
   private notice = "";
   private last = 0;
-  private readonly pacer = new Pacer();
+  private governor = new ResolutionGovernor({ basePixelRatio: 1, maxPixelRatio: 2, minPixelRatio: 0.75 });
   private readonly counter = new FrameCounter();
   private readonly titleCamera = new TitleCamera();
 
@@ -109,14 +109,16 @@ export class App implements Actions, ScreensHost {
     });
   }
 
-  /** Machines without a real GPU start on Low instead of a slideshow. */
+  /** Machines without a real GPU start on Low, phones start on Auto -> Mobile, desktop stays Auto -> Ultra. */
   private firstSettings(): Settings {
     const s = readSettings();
     if (hasSettings()) return s;
-    const gl = this.renderer.getContext();
-    const ext = gl.getExtension("WEBGL_debug_renderer_info");
-    const name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : "";
-    return /swiftshader|llvmpipe|software|basic render/i.test(name) ? { ...s, quality: "low", shadows: false } : s;
+    const resolved = resolveAegisQuality(s.quality, this.renderer);
+    if (resolved === "low") return { ...s, quality: "low", shadows: false };
+    if (resolved === "mobile") {
+      return { ...s, quality: "auto", shadowDetail: "auto", shadowRange: 0.5, grass: 0.35, particles: 0.45, viewRange: 0.75, groundDetail: 0.7, treeRange: 0.55, bloom: 0, grain: 0, edgeDark: 0.6, fringe: 0 };
+    }
+    return s;
   }
 
   async boot(): Promise<void> {
@@ -181,11 +183,17 @@ export class App implements Actions, ScreensHost {
     this.screens.show(view, "loading");
     this.seed = seed;
     const world = await generateWorld(seed, view.stage(0, 0.35));
-    this.built = this.options.quality;
-    this.stage = await Stage.create(this.renderer, world, this.graphics(), view.stage(0.35, 0.95));
+    this.built = resolveAegisQuality(this.options.quality, this.renderer);
+    const maxRatio = this.built === "mobile" ? 1.5 : this.built === "low" ? 1.0 : this.built === "medium" ? 1.35 : this.built === "high" ? 1.75 : 2.0;
+    this.governor = new ResolutionGovernor({
+      basePixelRatio: window.devicePixelRatio || 1,
+      maxPixelRatio: maxRatio,
+      minPixelRatio: this.built === "mobile" ? 0.75 : 0.65,
+    });
+    this.stage = await Stage.create(this.renderer, world, this.graphics(), view.stage(0.35, 0.95), this.built);
     this.map = paintIsland(world);
     this.used = false;
-    this.pacer.reset();
+    this.governor.reset();
     this.rebuild = false;
     this.titleCamera.update(this.stage, 0);
     this.stage.update(0.016, 0);
@@ -200,7 +208,7 @@ export class App implements Actions, ScreensHost {
   }
 
   private graphics(): Settings {
-    return { ...this.rules(), renderScale: this.options.renderScale * this.pacer.scale };
+    return { ...this.rules(), renderScale: this.options.renderScale * this.governor.scale };
   }
 
   /** Rebuilds the current island at a new quality level without losing the run. */
@@ -384,8 +392,11 @@ export class App implements Actions, ScreensHost {
   change(s: Settings, commit: boolean): void {
     const old = this.options;
     this.options = s;
-    if (!s.autoScale) this.pacer.reset();
-    if (old.quality !== s.quality) this.rebuild = !!this.stage && s.quality !== this.built;
+    if (!s.autoScale) this.governor.reset();
+    if (old.quality !== s.quality) {
+      const target = resolveAegisQuality(s.quality, this.renderer);
+      this.rebuild = !!this.stage && target !== this.built;
+    }
     this.configure();
     if (!commit) return;
     writeSettings(s);
@@ -413,7 +424,9 @@ export class App implements Actions, ScreensHost {
     if (this.manual) return;
     this.frame(dt);
     // A low frame rate limit must not read as a slow machine.
-    if (!document.hidden && this.options.autoScale && this.stage && !this.busy && this.pacer.step(dt, cap === "30" ? 30 : 60)) this.stage.apply(this.graphics());
+    if (!document.hidden && this.options.autoScale && this.stage && !this.busy && cap !== "30" && this.governor.step(dt).changed) {
+      this.stage.apply(this.graphics());
+    }
     const fps = this.counter.count(now);
     if (fps !== null && this.options.showFps) this.hud.fps(`${fps} fps`);
   }

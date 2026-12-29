@@ -1,3 +1,4 @@
+import { QUALITY_OVERRIDE_LABELS, QUALITY_OVERRIDES } from "@demos/quality";
 import { COMFORT, COMFORT_IDS, EFFECT_IDS, EFFECTS } from "../content/effects.ts";
 import { button, choice, el, slider } from "./dom.ts";
 import type { Host } from "./host.ts";
@@ -9,6 +10,18 @@ export const comfort = (host: Host): HTMLElement => {
   return el("div", { class: "preset" }, choice("Comfort", COMFORT_IDS.map((id) => [id, COMFORT[id].name, COMFORT[id].line] as const), host.settings.comfort, (id) => host.setComfort(id)), el("p", {}, `${now.line}.`));
 };
 
+export const qualityPicker = (host: Host): HTMLElement =>
+  el(
+    "div",
+    { class: "preset" },
+    choice(
+      "Detail",
+      QUALITY_OVERRIDES.map((id) => [id, QUALITY_OVERRIDE_LABELS[id], id === "auto" ? "Automatic for this device" : `${QUALITY_OVERRIDE_LABELS[id]} render preset`] as const),
+      host.qualityOverride ?? "auto",
+      (id) => host.setQualityOverride?.(id),
+    ),
+  );
+
 /** The Effects Lab: every effect on a slider that acts at once on the picture behind it. */
 export function lab(host: Host): HTMLElement {
   const { comfort: preset, levels } = host.settings;
@@ -17,6 +30,7 @@ export function lab(host: Host): HTMLElement {
     { class: "lab", "data-page": "lab", "aria-label": "Effects Lab" },
     el("header", {}, el("h2", {}, "Effects Lab"), button("Close", () => host.back(), "quiet")),
     comfort(host),
+    qualityPicker(host),
     el(
       "div",
       { class: "scroll" },

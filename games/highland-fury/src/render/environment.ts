@@ -469,12 +469,14 @@ export function buildInstancedCoastalFoliage(
   scene: THREE.Scene,
   seed: number,
   owned: { dispose(): void }[],
+  density = 1,
+  grassFadeEnd = 120,
 ): FoliageHandle {
   const rng = new SeededRng(seed + 887);
   const dummy = new THREE.Object3D();
   const col = new THREE.Color();
 
-  // 1. Swaying 3D Curved Coastal Grass & Dry Marram Reed Tufts (2,100 instances, 1 draw call, grounded root AO!)
+  // 1. Swaying 3D Curved Coastal Grass & Dry Marram Reed Tufts (1 draw call, grounded root AO + distance fade!)
   const windUniforms = {
     uWindTime: { value: 0 },
     uWindAmp: { value: 1 },
@@ -489,12 +491,14 @@ export function buildInstancedCoastalFoliage(
   tuftMat.onBeforeCompile = (shader) => {
     shader.uniforms.uWindTime = windUniforms.uWindTime;
     shader.uniforms.uWindAmp = windUniforms.uWindAmp;
+    shader.uniforms.uFadeEnd = { value: grassFadeEnd };
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
         `#include <common>
         uniform float uWindTime;
         uniform float uWindAmp;
+        uniform float uFadeEnd;
         varying float vRootAo;`,
       )
       .replace(
@@ -507,6 +511,8 @@ export function buildInstancedCoastalFoliage(
         #endif
         float tipWeight = clamp(position.y * 2.2, 0.0, 1.0);
         vRootAo = mix(0.48, 1.12, smoothstep(0.0, 0.85, tipWeight));
+        float distFade = 1.0 - smoothstep(uFadeEnd * 0.62, uFadeEnd, length(instPos.xz - cameraPosition.xz));
+        transformed *= distFade;
         float gust = sin(uWindTime * 2.1 + instPos.x * 0.42 + instPos.z * 0.35) * 0.088 * uWindAmp;
         float flutter = cos(uWindTime * 3.8 + instPos.x * 0.9 - instPos.z * 0.7) * 0.026 * uWindAmp;
         transformed.x += (gust + flutter) * tipWeight * tipWeight;
@@ -526,7 +532,8 @@ export function buildInstancedCoastalFoliage(
   };
   owned.push(tuftGeo, tuftMat);
 
-  const grassCount = 2800;
+  const safeDensity = Math.max(0.15, Math.min(1, density));
+  const grassCount = Math.round(2800 * safeDensity);
   const grassMesh = new THREE.InstancedMesh(tuftGeo, tuftMat, grassCount);
   grassMesh.castShadow = false;
   grassMesh.receiveShadow = true;
@@ -614,10 +621,10 @@ export function buildInstancedCoastalFoliage(
   applyWoolFresnelRim(mossMat, 0xa8c868, 0.42, 2.5);
   owned.push(mossGeo, mossBumpTex, mossNormalTex, mossMat);
 
-  const mossCount = 240;
+  const mossCount = Math.round(240 * safeDensity);
   const mossMesh = new THREE.InstancedMesh(mossGeo, mossMat, mossCount);
   mossMesh.receiveShadow = true;
-  mossMesh.castShadow = true;
+  mossMesh.castShadow = safeDensity >= 0.7;
   const mossCols = [0x374c1f, 0x455a27, 0x2e411a, 0x52612b];
   let mIdx = 0;
 
@@ -656,7 +663,7 @@ export function buildInstancedCoastalFoliage(
   });
   owned.push(flowerGeo, flowerMat);
 
-  const flowerCount = 320;
+  const flowerCount = Math.round(320 * safeDensity);
   const flowerMesh = new THREE.InstancedMesh(flowerGeo, flowerMat, flowerCount);
   let fIdx = 0;
   for (let i = 0; i < flowerCount * 2 && fIdx < flowerCount; i++) {
@@ -700,10 +707,10 @@ export function buildInstancedCoastalFoliage(
   });
   owned.push(pebbleGeo, pebbleMat);
 
-  const pebbleCount = 440;
+  const pebbleCount = Math.round(440 * safeDensity);
   const pebbleMesh = new THREE.InstancedMesh(pebbleGeo, pebbleMat, pebbleCount);
   pebbleMesh.receiveShadow = true;
-  pebbleMesh.castShadow = true;
+  pebbleMesh.castShadow = safeDensity >= 0.7;
   const pebbleCols = [0x6e6c66, 0x8b8275, 0x575b5c, 0xa89b84, 0x4b4c47, 0x7e6b58];
   let pIdx = 0;
 
@@ -876,10 +883,12 @@ export class MiniatureTiltShiftPass {
   private readonly quadGeo: THREE.PlaneGeometry;
   private readonly quadMat: THREE.ShaderMaterial;
   private readonly texelSize = new THREE.Vector2(1 / 1280, 1 / 720);
+  private readonly rtScale: number;
 
-  constructor(width: number, height: number) {
-    const w = Math.max(2, Math.floor(width));
-    const h = Math.max(2, Math.floor(height));
+  constructor(width: number, height: number, liteMode = false) {
+    this.rtScale = liteMode ? 0.65 : 1.0;
+    const w = Math.max(2, Math.floor(width * this.rtScale));
+    const h = Math.max(2, Math.floor(height * this.rtScale));
     this.texelSize.set(1 / w, 1 / h);
     this.rt = new THREE.WebGLRenderTarget(w, h, {
       minFilter: THREE.LinearFilter,
@@ -895,6 +904,7 @@ export class MiniatureTiltShiftPass {
         uFocusY: { value: 0.46 },
         uBlurStrength: { value: 1.55 },
         uBandHalfWidth: { value: 0.18 },
+        uLite: { value: liteMode ? 1.0 : 0.0 },
       },
       depthTest: false,
       depthWrite: false,
@@ -911,11 +921,12 @@ export class MiniatureTiltShiftPass {
         uniform float uFocusY;
         uniform float uBlurStrength;
         uniform float uBandHalfWidth;
+        uniform float uLite;
         varying vec2 vUv;
 
         void main() {
-          // Authentic 12-tap golden-angle circular macro tilt-shift bokeh (dialed up on wide shots, sweeps & zooms;
-          // opened to a crisp wide focal window on hero Highland cow close-ups so wet eyes & wool fringe stay razor sharp)
+          // Authentic 12-tap golden-angle circular macro tilt-shift bokeh on desktop;
+          // lighter 4-tap diorama tilt-shift on mobile so the signature look stays intact.
           float distFromFocus = abs(vUv.y - uFocusY);
           float bandOuter = min(0.58, uBandHalfWidth + 0.27);
           float coc = smoothstep(uBandHalfWidth, bandOuter, distFromFocus) * uBlurStrength;
@@ -923,6 +934,13 @@ export class MiniatureTiltShiftPass {
           vec4 col;
           if (coc < 0.03) {
             col = texture2D(tDiffuse, vUv);
+          } else if (uLite > 0.5) {
+            vec2 off = uTexel * coc * 1.1;
+            col = texture2D(tDiffuse, vUv) * 0.28;
+            col += texture2D(tDiffuse, vUv + vec2( off.x * 1.3,  off.y * 0.9)) * 0.18;
+            col += texture2D(tDiffuse, vUv + vec2(-off.x * 1.3,  off.y * 0.9)) * 0.18;
+            col += texture2D(tDiffuse, vUv + vec2( off.x * 1.3, -off.y * 0.9)) * 0.18;
+            col += texture2D(tDiffuse, vUv + vec2(-off.x * 1.3, -off.y * 0.9)) * 0.18;
           } else {
             vec2 off = uTexel * coc;
             col = texture2D(tDiffuse, vUv) * 0.16;
@@ -959,8 +977,8 @@ export class MiniatureTiltShiftPass {
   }
 
   resize(width: number, height: number): void {
-    const w = Math.max(2, Math.floor(width));
-    const h = Math.max(2, Math.floor(height));
+    const w = Math.max(2, Math.floor(width * this.rtScale));
+    const h = Math.max(2, Math.floor(height * this.rtScale));
     this.rt.setSize(w, h);
     this.texelSize.set(1 / w, 1 / h);
   }
@@ -1014,6 +1032,7 @@ export function buildDriftingWoolClouds(
   scene: THREE.Scene,
   seed: number,
   owned: { dispose(): void }[],
+  cloudCount = 10,
 ): DriftingCloudEntry[] {
   const rng = new SeededRng(seed + 1777);
   const bumpTex = createWoolBumpTexture(seed + 1781);
@@ -1047,7 +1066,7 @@ export function buildDriftingWoolClouds(
   owned.push(bumpTex, normalTex, cloudMat, lobeGeo, faceMat, eyeMat, faceGeo, earGeo, eyeGeo, hoofGeo);
 
   const entries: DriftingCloudEntry[] = [];
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < Math.max(1, Math.min(10, cloudCount)); i++) {
     const grp = new THREE.Group();
     const lobes = 4 + (i % 3);
     for (let l = 0; l < lobes; l++) {

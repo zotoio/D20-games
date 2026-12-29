@@ -1,5 +1,12 @@
 import { FixedLoop } from "@demos/core";
 import { GuidanceCoachView, GuidanceDirector, HelpCodex } from "@demos/guidance";
+import {
+  extractGpuRenderer,
+  probeQualityPreset,
+  ResolutionGovernor,
+  type QualityOverride,
+  type QualityPresetId,
+} from "@demos/quality";
 import * as THREE from "three";
 import { HighlandAudio } from "../audio/sound.ts";
 import { PALETTE } from "../content/palette.ts";
@@ -21,7 +28,7 @@ import { bots, type BotName } from "../game/bots.ts";
 import type { SimEvent } from "../game/events.ts";
 import { HighlandFurySim, type SimInput } from "../game/sim.ts";
 import { type LoadedOptionalAssets, loadOptionalAssets } from "../render/optional-assets.ts";
-import { HighlandStage, type StageSnapshot } from "../render/stage.ts";
+import { HIGHLAND_QUALITY_CONFIGS, HighlandStage, type StageSnapshot } from "../render/stage.ts";
 import { computeSlowMoTimeScale, STOP_MOTION } from "../render/stop-motion.ts";
 import {
   HIGHLAND_MECHANICS,
@@ -82,6 +89,8 @@ export class HighlandFuryApp {
   private readonly abort = new AbortController();
 
   private save: SaveData;
+  private activeQuality: QualityPresetId;
+  private governor: ResolutionGovernor;
   private selectedStageId: StageId = STAGE_IDS[0]!;
   private lastChapter: Chapter | null = null;
   private manualMode = false;
@@ -132,14 +141,25 @@ export class HighlandFuryApp {
     }
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "default" });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.activeQuality = probeQualityPreset(
+      this.save.qualityOverride,
+      extractGpuRenderer(this.renderer.getContext()),
+      "ultra",
+    ).preset;
+    const qCfg = HIGHLAND_QUALITY_CONFIGS[this.activeQuality];
+    this.governor = new ResolutionGovernor({
+      basePixelRatio: window.devicePixelRatio || 1,
+      maxPixelRatio: qCfg.maxRatio,
+      minPixelRatio: this.activeQuality === "mobile" ? 0.75 : 0.7,
+    });
+    this.renderer.setPixelRatio(this.governor.pixelRatio);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.06;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.sim = new HighlandFurySim(initialSeed);
-    this.stage = new HighlandStage(this.renderer, this.sim.layout);
+    this.stage = new HighlandStage(this.renderer, this.sim.layout, this.activeQuality);
     this.audio = new HighlandAudio(initialSeed, this.save.muted);
     this.look = new LookControls(canvas);
 
@@ -163,6 +183,7 @@ export class HighlandFuryApp {
       onToggleMute: () => this.toggleMute(),
       onToggleReducedMotion: () => this.toggleReducedMotion(),
       onSetLookSensitivity: (value) => this.setLookSensitivity(value),
+      onSetQualityOverride: (override) => this.setQualityOverride(override),
       onToggleLineage: () => {
         this.showLineage = !this.showLineage;
         this.syncHud();
@@ -650,6 +671,7 @@ export class HighlandFuryApp {
       playerYaw: Number(this.sim.player.yaw.toFixed(4)),
       playerPitch: Number(this.sim.player.pitch.toFixed(4)),
       lookSensitivity: this.save.lookSensitivity,
+      qualityOverride: this.save.qualityOverride,
       hearts: this.sim.player.hearts,
       anger: Math.round(this.sim.player.anger),
       centralHp: Math.round(this.sim.centralHp),
@@ -810,7 +832,35 @@ export class HighlandFuryApp {
     );
   }
 
+  private setQualityOverride(override: QualityOverride): void {
+    this.save = { ...this.save, qualityOverride: override };
+    writeSave(this.save);
+    const nextQuality = probeQualityPreset(
+      override,
+      extractGpuRenderer(this.renderer.getContext()),
+      "ultra",
+    ).preset;
+    if (nextQuality !== this.activeQuality) {
+      this.activeQuality = nextQuality;
+      const qCfg = HIGHLAND_QUALITY_CONFIGS[nextQuality];
+      this.governor = new ResolutionGovernor({
+        basePixelRatio: window.devicePixelRatio || 1,
+        maxPixelRatio: qCfg.maxRatio,
+        minPixelRatio: nextQuality === "mobile" ? 0.75 : 0.7,
+      });
+      this.renderer.setPixelRatio(this.governor.pixelRatio);
+      this.stage.dispose();
+      this.stage = new HighlandStage(this.renderer, this.sim.layout, nextQuality);
+      this.stage.resize(window.innerWidth, window.innerHeight);
+      if (this.optionalAssets) this.stage.applyOptionalAssets(this.optionalAssets);
+    }
+    this.renderFrame();
+    this.syncHud();
+  }
+
   private handleResize(): void {
+    this.governor.setBasePixelRatio(window.devicePixelRatio || 1);
+    this.renderer.setPixelRatio(this.governor.pixelRatio);
     this.stage.resize(window.innerWidth, window.innerHeight);
   }
 
@@ -857,6 +907,10 @@ export class HighlandFuryApp {
         }
 
         this.fixed.advance(dt, (stepDt) => this.tick(stepDt, true));
+        if (!document.hidden && this.governor.step(dt).changed) {
+          this.renderer.setPixelRatio(this.governor.pixelRatio);
+          this.stage.resize(window.innerWidth, window.innerHeight);
+        }
         this.renderFrame();
         this.syncHud();
       } else {
@@ -1238,6 +1292,7 @@ export class HighlandFuryApp {
       muted: this.audio.isMuted,
       reducedMotion: this.save.reducedMotion,
       lookSensitivity: this.save.lookSensitivity,
+      qualityOverride: this.save.qualityOverride,
       showLineage: this.showLineage,
       watchingIntroVideo: this.introVideoOpen,
       chapterBannerDismissed: this.chapterBannerDismissed,

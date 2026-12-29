@@ -1,4 +1,5 @@
 import { clamp01, damp, lerp, smoothstep } from "@demos/core";
+import { extractGpuRenderer, probeQualityPreset, type QualityPresetId } from "@demos/quality";
 import * as THREE from "three";
 import { QUALITY, type Settings } from "../content/settings.ts";
 import type { Game } from "../game/game.ts";
@@ -32,7 +33,7 @@ export class Stage {
   private readonly sparks: { light: THREE.PointLight; power: number; fade: number }[] = [];
   private spark = 0;
   private post: Post;
-  private quality: Settings["quality"];
+  quality: QualityPresetId;
   private width = 1;
   private height = 1;
   private ratio = 1;
@@ -53,8 +54,9 @@ export class Stage {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     // The post chain draws several times a frame, and the counts should cover all of it.
     this.renderer.info.autoReset = false;
-    this.quality = settings.quality;
-    this.lib = new Library(settings.quality === "low" ? 256 : 512);
+    this.quality = probeQualityPreset(settings.quality, extractGpuRenderer(this.renderer.getContext()), "ultra").preset;
+    this.lib = new Library(this.quality === "low" || this.quality === "mobile" ? 256 : 512);
+    this.syncAirAndAniso();
     this.surroundings = new Surroundings(this.renderer);
     for (const m of [this.lib.wall, this.lib.fitting, this.lib.suit, this.lib.glass, this.lib.mfdGlass]) {
       m.envMap = this.surroundings.cabin;
@@ -80,8 +82,22 @@ export class Stage {
     this.scene.add(this.sun, this.sun.target, this.sky, this.lamp, this.lamp.target, ...this.sparks.map((s) => s.light));
   }
 
+  private syncAirAndAniso(): void {
+    const q = QUALITY[this.quality];
+    shared.uAirSteps.value = q.postLite ? 7 : 14;
+    const cap = q.postLite ? 2 : Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    const clampTex = (t: THREE.Texture | null | undefined) => {
+      if (!t || t.anisotropy <= cap) return;
+      t.anisotropy = cap;
+      t.needsUpdate = true;
+    };
+    clampTex(this.lib.noise);
+    for (const t of Object.values(this.lib.surfaces)) clampTex(t);
+  }
+
   private makePost(): Post {
-    return new Post(this.renderer, this.scene, this.camera, QUALITY[this.quality].samples, this.vmScene, this.vmCamera);
+    const q = QUALITY[this.quality];
+    return new Post(this.renderer, this.scene, this.camera, q.samples, this.vmScene, this.vmCamera, q.postLite);
   }
 
   private shadows(): void {
@@ -96,8 +112,10 @@ export class Stage {
   }
 
   apply(s: Settings): void {
-    if (s.quality !== this.quality) {
-      this.quality = s.quality;
+    const nextQ = probeQualityPreset(s.quality, extractGpuRenderer(this.renderer.getContext()), "ultra").preset;
+    if (nextQ !== this.quality) {
+      this.quality = nextQ;
+      this.syncAirAndAniso();
       this.shadows();
       this.post.dispose();
       this.post = this.makePost();
@@ -106,14 +124,14 @@ export class Stage {
         if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) (m as THREE.Material).needsUpdate = true;
       });
     }
-    this.post.glow = s.bloom;
+    this.post.glow = QUALITY[this.quality].postLite ? 0 : s.bloom;
   }
 
   resize(w: number, h: number, device: number): void {
     this.width = w;
     this.height = h;
     this.ratio = device;
-    const r = Math.min(device, QUALITY[this.quality].ratio) * this.scale;
+    const r = Math.min(QUALITY[this.quality].ratio, Math.min(device, QUALITY[this.quality].ratio) * this.scale);
     this.renderer.setPixelRatio(r);
     this.renderer.setSize(w, h, false);
     this.post.setSize(w, h, r);

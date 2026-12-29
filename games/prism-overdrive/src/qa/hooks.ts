@@ -43,6 +43,7 @@ export function installHooks(app: App): void {
         shards: race.sys.breaking.shards.length,
         camera: view.rig.id,
         comfort: app.settings.comfort,
+        quality: app.stage.quality,
         levels: { ...app.settings.levels },
         audio: app.audio.running,
         hand: { ...app.hand },

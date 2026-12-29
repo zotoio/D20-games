@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { clamp01, damp, hash2 } from "@demos/core";
+import { extractGpuRenderer, probeQualityPreset } from "@demos/quality";
 import { BIOMES, BIOME_IDS, type BiomeId } from "../content/biomes.ts";
 import type { Settings } from "../content/settings/index.ts";
 import type { Genome } from "../world/breeding.ts";
@@ -29,7 +30,7 @@ import { Sky, type Tint } from "./sky.ts";
 import { CaveMesh, Structures } from "./structures.ts";
 import { Terrain, WorldTextures, createLavaLake, createOcean } from "./terrain.ts";
 
-export type Quality = "low" | "medium" | "high" | "ultra";
+export type Quality = "mobile" | "low" | "medium" | "high" | "ultra";
 
 /** Everything the renderer reads from the settings. `renderScale` already includes automatic scaling. */
 export type GraphicsOptions = Settings;
@@ -47,14 +48,22 @@ interface Preset {
   view: number;
   atmosphere: boolean;
   dressing: number;
+  aniso: number;
+  npcLodDistance: number;
+  pbrTier: "low" | "medium" | "high" | "ultra";
 }
 
 const PRESETS: Record<Quality, Preset> = {
-  low: { texture: 256, foliage: { near: 16, mid: 52, far: 680, grass: 0 }, detail: 0.65, shadowSize: 1024, shadowFar: 95, maxRatio: 1, samples: 0, post: false, particles: 1600, view: 2400, atmosphere: false, dressing: 0.35 },
-  medium: { texture: 512, foliage: { near: 32, mid: 100, far: 1150, grass: 24000 }, detail: 1.05, shadowSize: 2048, shadowFar: 140, maxRatio: 1.35, samples: 2, post: true, particles: 3500, view: 3000, atmosphere: true, dressing: 0.7 },
-  high: { texture: 1024, foliage: { near: 44, mid: 142, far: 1900, grass: 52000 }, detail: 1.55, shadowSize: 2048, shadowFar: 185, maxRatio: 1.75, samples: 4, post: true, particles: 6000, view: 3600, atmosphere: true, dressing: 1.0 },
-  ultra: { texture: 2048, foliage: { near: 72, mid: 220, far: 2600, grass: 138000 }, detail: 2.0, shadowSize: 4096, shadowFar: 240, maxRatio: 2.0, samples: 4, post: true, particles: 8500, view: 4200, atmosphere: true, dressing: 1.35 },
+  mobile: { texture: 256, foliage: { near: 14, mid: 36, far: 480, grass: 9000 }, detail: 0.55, shadowSize: 512, shadowFar: 62, maxRatio: 1.5, samples: 0, post: false, particles: 1400, view: 1150, atmosphere: false, dressing: 0.38, aniso: 2, npcLodDistance: 14, pbrTier: "low" },
+  low: { texture: 256, foliage: { near: 16, mid: 52, far: 680, grass: 0 }, detail: 0.65, shadowSize: 1024, shadowFar: 95, maxRatio: 1, samples: 0, post: false, particles: 1600, view: 2400, atmosphere: false, dressing: 0.35, aniso: 2, npcLodDistance: 18, pbrTier: "low" },
+  medium: { texture: 512, foliage: { near: 32, mid: 100, far: 1150, grass: 24000 }, detail: 1.05, shadowSize: 2048, shadowFar: 140, maxRatio: 1.35, samples: 2, post: true, particles: 3500, view: 3000, atmosphere: true, dressing: 0.7, aniso: 8, npcLodDistance: 24, pbrTier: "medium" },
+  high: { texture: 1024, foliage: { near: 44, mid: 142, far: 1900, grass: 52000 }, detail: 1.55, shadowSize: 2048, shadowFar: 185, maxRatio: 1.75, samples: 4, post: true, particles: 6000, view: 3600, atmosphere: true, dressing: 1.0, aniso: 8, npcLodDistance: 28, pbrTier: "high" },
+  ultra: { texture: 2048, foliage: { near: 72, mid: 220, far: 2600, grass: 138000 }, detail: 2.0, shadowSize: 4096, shadowFar: 240, maxRatio: 2.0, samples: 4, post: true, particles: 8500, view: 4200, atmosphere: true, dressing: 1.35, aniso: 16, npcLodDistance: 28, pbrTier: "ultra" },
 };
+
+export function resolveAegisQuality(choice: Settings["quality"], renderer: THREE.WebGLRenderer): Quality {
+  return probeQualityPreset(choice, extractGpuRenderer(renderer.getContext()), "ultra").preset;
+}
 
 const TINTS = Object.fromEntries(BIOME_IDS.map((b) => [b, { ...BIOMES[b].air, fog: new THREE.Color(BIOMES[b].air.fog) }])) as Record<BiomeId, Tint>;
 const LIT = new THREE.Color();
@@ -86,6 +95,8 @@ export class Stage {
   glitch = 0;
   submerged = 0;
   showView = true;
+  readonly builtQuality: Quality;
+  readonly npcLodDistance: number;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly preset: Preset;
   private readonly tex: WorldTextures;
@@ -117,12 +128,14 @@ export class Stage {
   private sunlit = 1;
   private sunClock = 0;
 
-  private constructor(renderer: THREE.WebGLRenderer, world: World, collision: CollisionWorld, options: GraphicsOptions, parts: { lib: MaterialLibrary; tex: WorldTextures; foliage: Foliage }) {
+  private constructor(renderer: THREE.WebGLRenderer, world: World, collision: CollisionWorld, options: GraphicsOptions, builtQuality: Quality, parts: { lib: MaterialLibrary; tex: WorldTextures; foliage: Foliage }) {
     this.renderer = renderer;
     this.world = world;
     this.collision = collision;
     this.options = options;
-    this.preset = PRESETS[options.quality];
+    this.builtQuality = builtQuality;
+    this.preset = PRESETS[builtQuality];
+    this.npcLodDistance = this.preset.npcLodDistance;
     this.lib = parts.lib;
     this.tex = parts.tex;
     this.foliage = parts.foliage;
@@ -140,8 +153,8 @@ export class Stage {
     this.caves = new CaveMesh(world, this.lib);
     this.dressing = new Dressing(world, this.models, this.preset.dressing, options.shadows);
     this.cityLiving = new CityLiving(world, this.lib, options.shadows);
-    this.cityFires = new CityFires(world, options.quality);
-    this.cityCrowd = new CityCrowd(world, this.models, options.quality);
+    this.cityFires = new CityFires(world, builtQuality);
+    this.cityCrowd = new CityCrowd(world, this.models, builtQuality);
     this.cityAudio = new CityAudio(world);
     this.atmosphere = new Atmosphere(world, this.lib, this.preset.atmosphere);
     this.fx = new Fx(this.lib, world.lights, shared.uTime, shared.uWind, this.preset.particles, this.models.hard);
@@ -179,14 +192,15 @@ export class Stage {
     this.apply(options);
   }
 
-  static async create(renderer: THREE.WebGLRenderer, world: World, options: GraphicsOptions, progress: (f: number, label: string) => Promise<void>): Promise<Stage> {
-    const preset = PRESETS[options.quality];
+  static async create(renderer: THREE.WebGLRenderer, world: World, options: GraphicsOptions, progress: (f: number, label: string) => Promise<void>, qualityOverride?: Quality): Promise<Stage> {
+    const builtQuality = qualityOverride ?? resolveAegisQuality(options.quality, renderer);
+    const preset = PRESETS[builtQuality];
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.95 * options.brightness;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.enabled = true;
-    const aniso = Math.min(options.quality === "low" ? 2 : options.quality === "ultra" ? 16 : 8, renderer.capabilities.getMaxAnisotropy());
+    const aniso = Math.min(preset.aniso, renderer.capabilities.getMaxAnisotropy());
     const lib = new MaterialLibrary(preset.texture, aniso);
     const names = [
       "jungle",
@@ -213,7 +227,7 @@ export class Stage {
       "cobble",
     ] as const;
     await progress(0.05, "Loading photogrammetry surfaces");
-    await lib.preload(options.quality, names, (f) => progress(0.05 + f * 0.55, "Loading photogrammetry surfaces"));
+    await lib.preload(preset.pbrTier, names, (f) => progress(0.05 + f * 0.55, "Loading photogrammetry surfaces"));
     for (const n of names) lib.surface(n);
     await progress(0.7, "Growing the rainforest");
     const tex = new WorldTextures(world);
@@ -226,7 +240,7 @@ export class Stage {
     ]);
     await progress(0.85, "Cutting the caves");
     const collision = new CollisionWorld(world);
-    const stage = new Stage(renderer, world, collision, options, { lib, tex, foliage });
+    const stage = new Stage(renderer, world, collision, options, builtQuality, { lib, tex, foliage });
     await progress(0.95, "Compiling shaders");
     return stage;
   }
@@ -278,7 +292,7 @@ export class Stage {
     const w = Math.max(1, window.innerWidth);
     const h = Math.max(1, window.innerHeight);
     const aspect = w / h;
-    const ratio = Math.min(window.devicePixelRatio || 1, this.preset.maxRatio) * this.options.renderScale;
+    const ratio = Math.min(this.preset.maxRatio, Math.min(window.devicePixelRatio || 1, this.preset.maxRatio) * this.options.renderScale);
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = this.viewCamera.aspect = aspect;

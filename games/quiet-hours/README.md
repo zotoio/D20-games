@@ -16,11 +16,9 @@ Additional requirement from Andrew (2026-12-29, 12:54 PM AEDT):
 
 ## Intro Film
 
-A 20-second 1920×1080, 60 fps hand-inked charcoal and gouache intro, rendered on `zoto`. It moves from the fogged Harbour Diner through Salt Terrace and the lighthouse beam, then the backward pocket watch and rooftop gravity garden, and opens into a warm Saltmere harbour dawn.
+A 24-second 1920×1080, 60 fps realtime **3D first-person charcoal-on-cotton-paper** intro film (H.264 MP4, AAC stereo), rendered on this machine's RTX 4090. It opens on blank cotton paper as charcoal lines sketch the Harbour Diner into existence, ignites the golden ember ribbon toward the glowing booths into a completion bloom, cuts mid-draw through four distinct coastal chapters (Misheard Street, Switchboard City, The Unreliable Lighthouse, and the rooftop Local Gravity Garden), and closes on the Saltmere jetty harbour drawing itself beneath the charcoal title wordmark.
 
-Closing line, from about 18.6 s: *Morning comes in over Saltmere, and the harbour is still here.*
-
-The score is synthesized felt piano, coastal surf and rain, a foghorn drone, a reverse watch tick, and a warm fifth at dawn. No spoken voice.
+The adaptive soundtrack is synthesized strictly from Quiet Hours' own procedural WebAudio palettes, impulse responses, and organic foley recipes (felt piano, cello, bowed glass, coastal breeze, wordless ghostly choir mist, willow-charcoal grain, paper flutter, switchboard clicks, distant foghorn, and sea pebbles) — zero spoken voice/TTS, zero Stable Audio 3 — mastered to −16 LUFS integrated with true peaks below −1 dBFS.
 
 <video src="media/quiet-hours-intro.mp4" poster="media/quiet-hours-poster.png" controls playsinline width="100%"></video>
 

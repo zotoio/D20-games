@@ -1164,7 +1164,7 @@ const buildUnreliableLighthouse: BuilderFn = (shared) => {
     wheel.rotation.z += ((isWide ? 1.1 : 0) - wheel.rotation.z) * Math.min(1, ctx.dt * 6);
     updatePaperSignMesh(lSign, isWide ? "Wide" : "Narrow", { accent: isWide ? "#d97a4e" : "#4f7a54" });
     setHoverRecursive(lever, isSameMeta(ctx.hoveredMeta, lever.userData.sketchInteract as SketchObjectMeta) ? 1 : 0);
-    return { focusWorldPos: new THREE.Vector3(0, 2.8, -10.0), targetHintWorldPos: new THREE.Vector3(boats[1]!.position.x, 0.85, boats[1]!.position.z) };
+    return { focusWorldPos: new THREE.Vector3(0, 2.8, -10.0), targetHintWorldPos: new THREE.Vector3(boats[1]!.position.x, 2.55, boats[1]!.position.z) };
   });
 };
 

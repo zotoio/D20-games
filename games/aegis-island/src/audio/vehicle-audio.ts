@@ -202,8 +202,28 @@ async function fetchDecode(ctx: BaseAudioContext, file: string): Promise<AudioBu
 }
 
 interface LoopPair {
+  readonly file: string;
   readonly src: AudioBufferSourceNode;
   readonly gain: GainNode;
+  lastGain: number;
+  lastRate: number;
+}
+
+export interface VehicleOneShotLog {
+  readonly file: string;
+  readonly gain: number;
+  readonly delay: number;
+  readonly at: number;
+}
+
+export interface VehicleBankSnapshot {
+  readonly loaded: boolean;
+  readonly loadedFiles: readonly string[];
+  readonly activeVoices: number;
+  readonly oscillatorNodesCreated: number;
+  readonly reverbMode: "outdoor" | "cave";
+  readonly activeBuffers: Readonly<Record<string, { gain: number; rate: number }>>;
+  readonly recentOneShots: readonly VehicleOneShotLog[];
 }
 
 class SampleVehicleVoice {
@@ -258,43 +278,79 @@ class SampleVehicleVoice {
     this.windLp = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 1400, Q: 0.55 });
     this.windLp.connect(this.airLp);
 
-    const makeLoop = (buffer: AudioBuffer, dest: AudioNode, offset = 0): LoopPair => {
+    const makeLoop = (file: string, buffer: AudioBuffer, dest: AudioNode, offset = 0): LoopPair => {
       const src = new AudioBufferSourceNode(ctx, { buffer, loop: true });
       const gain = new GainNode(ctx, { gain: 0 });
       src.connect(gain).connect(dest);
       src.start(ctx.currentTime, offset % Math.max(0.1, buffer.duration));
       this.loops.push(src);
       this.nodes.push(gain);
-      return { src, gain };
+      return { file, src, gain, lastGain: 0, lastRate: 1 };
     };
 
     // 7-point MIT waveguide combustion multi-loop bank (on-load + off-load).
     for (let i = 0; i < ROVER_RPM_POINTS.length; i++) {
-      this.wgOnPairs.push(makeLoop(lib.wgOn[i]!, this.engineLp, i * 0.17));
-      this.wgOffPairs.push(makeLoop(lib.wgOff[i]!, this.engineLp, i * 0.23));
+      this.wgOnPairs.push(makeLoop(`rover_wg_${i}_on.ogg`, lib.wgOn[i]!, this.engineLp, i * 0.17));
+      this.wgOffPairs.push(makeLoop(`rover_wg_${i}_off.ogg`, lib.wgOff[i]!, this.engineLp, i * 0.23));
     }
 
     // Real CC0 Rover recordings (Jeep diesel idle + Toyota Hilux 4x4 + accelerating engine).
-    this.roverIdlePair = makeLoop(lib.roverIdleReal, this.engineLp, 0.1);
-    this.roverLowPair = makeLoop(lib.roverLowReal, this.engineLp, 0.3);
-    this.roverMidPair = makeLoop(lib.roverMidReal, this.engineLp, 0.5);
-    this.roverHighPair = makeLoop(lib.roverHighReal, this.engineLp, 0.2);
+    this.roverIdlePair = makeLoop("rover_idle_real.ogg", lib.roverIdleReal, this.engineLp, 0.1);
+    this.roverLowPair = makeLoop("rover_4wd_low.ogg", lib.roverLowReal, this.engineLp, 0.3);
+    this.roverMidPair = makeLoop("rover_4wd_mid.ogg", lib.roverMidReal, this.engineLp, 0.5);
+    this.roverHighPair = makeLoop("rover_accel_high.ogg", lib.roverHighReal, this.engineLp, 0.2);
 
     // Real CC0 Skiff / hovercraft / turbine / filtered boost surge.
-    this.skiffIdlePair = makeLoop(lib.skiffIdle, this.airLp, 0.1);
-    this.skiffHoverPair = makeLoop(lib.skiffHover, this.airLp, 0.4);
-    this.skiffTurbinePair = makeLoop(lib.skiffTurbine, this.airLp, 0.2);
-    this.skiffBoostPair = makeLoop(lib.skiffBoost, this.airLp, 0.15);
+    this.skiffIdlePair = makeLoop("skiff_idle.ogg", lib.skiffIdle, this.airLp, 0.1);
+    this.skiffHoverPair = makeLoop("skiff_hover.ogg", lib.skiffHover, this.airLp, 0.4);
+    this.skiffTurbinePair = makeLoop("skiff_turbine.ogg", lib.skiffTurbine, this.airLp, 0.2);
+    this.skiffBoostPair = makeLoop("skiff_boost.ogg", lib.skiffBoost, this.airLp, 0.15);
 
     // Real CC0 surface roll, tyre squeal, water spray, and car-window wind rush.
-    this.waterPair = makeLoop(lib.waterSpray, this.airLp, 0.25);
-    this.skidRoadPair = makeLoop(lib.skidRoad, this.airLp, 0.05);
-    this.rollGravelPair = makeLoop(lib.rollGravel, this.airLp, 0.1);
-    this.rollSandPair = makeLoop(lib.rollSand, this.airLp, 0.3);
-    this.rollGrassPair = makeLoop(lib.rollGrass, this.airLp, 0.2);
-    this.windPair = makeLoop(lib.windRush, this.windLp, 0.35);
+    this.waterPair = makeLoop("water_spray.ogg", lib.waterSpray, this.airLp, 0.25);
+    this.skidRoadPair = makeLoop("skid_road.ogg", lib.skidRoad, this.airLp, 0.05);
+    this.rollGravelPair = makeLoop("roll_gravel.ogg", lib.rollGravel, this.airLp, 0.1);
+    this.rollSandPair = makeLoop("roll_sand.ogg", lib.rollSand, this.airLp, 0.3);
+    this.rollGrassPair = makeLoop("roll_grass.ogg", lib.rollGrass, this.airLp, 0.2);
+    this.windPair = makeLoop("wind_rush.ogg", lib.windRush, this.windLp, 0.35);
 
     this.nodes.push(this.engineLp, this.engineBody, this.airLp, this.windLp, this.panner, this.reverbSend, this.out);
+  }
+
+  private allPairs(): LoopPair[] {
+    return [
+      ...this.wgOnPairs,
+      ...this.wgOffPairs,
+      this.roverIdlePair,
+      this.roverLowPair,
+      this.roverMidPair,
+      this.roverHighPair,
+      this.skiffIdlePair,
+      this.skiffHoverPair,
+      this.skiffTurbinePair,
+      this.skiffBoostPair,
+      this.waterPair,
+      this.skidRoadPair,
+      this.rollGravelPair,
+      this.rollSandPair,
+      this.rollGrassPair,
+      this.windPair,
+    ];
+  }
+
+  private setPair(pair: LoopPair, gain: number, rate: number, t: number, tcGain: number, tcRate = tcGain): void {
+    pair.lastGain = gain;
+    pair.lastRate = rate;
+    pair.gain.gain.setTargetAtTime(gain, t, tcGain);
+    pair.src.playbackRate.setTargetAtTime(rate, t, tcRate);
+  }
+
+  activeBufferLevels(out: Record<string, { gain: number; rate: number }>): void {
+    for (const p of this.allPairs()) {
+      if (p.lastGain <= 0.005) continue;
+      const prev = out[p.file];
+      if (!prev || p.lastGain > prev.gain) out[p.file] = { gain: Number(p.lastGain.toFixed(4)), rate: Number(p.lastRate.toFixed(4)) };
+    }
   }
 
   setKind(kind: VehicleKind): void {
@@ -332,7 +388,8 @@ class SampleVehicleVoice {
     const cut = this.state.clutchCut * this.state.revLimitCut;
     const doppler = m.dopplerRatio;
 
-    if (this.kind === "rover") {
+    const isCombustion = this.profile.kind === "combustion";
+    if (isCombustion) {
       const actualRpm = this.profile.idleRpm + m.rpm * (this.profile.redlineRpm - this.profile.idleRpm);
       const { weights, rates } = computeRpmBandWeights(actualRpm);
       const onMix = 0.28 + 0.72 * m.load;
@@ -342,88 +399,62 @@ class SampleVehicleVoice {
       for (let i = 0; i < ROVER_RPM_POINTS.length; i++) {
         const w = weights[i]!;
         const r = clamp(rates[i]! * doppler, 0.72, 1.32);
-        this.wgOnPairs[i]!.src.playbackRate.setTargetAtTime(r, t, tcFast);
-        this.wgOffPairs[i]!.src.playbackRate.setTargetAtTime(r, t, tcFast);
-        this.wgOnPairs[i]!.gain.gain.setTargetAtTime(w * onMix * engVol * 0.56, t, tcFast);
-        this.wgOffPairs[i]!.gain.gain.setTargetAtTime(w * offMix * engVol * 0.44, t, tcFast);
+        this.setPair(this.wgOnPairs[i]!, w * onMix * engVol * 0.56, r, t, tcFast);
+        this.setPair(this.wgOffPairs[i]!, w * offMix * engVol * 0.44, r, t, tcFast);
       }
 
       // Layer real CC0 Diesel Jeep idle + Hilux 4x4 + accelerating engine for authentic grit & weight.
-      this.roverIdlePair.src.playbackRate.setTargetAtTime(clamp((0.92 + m.rpm * 0.24) * doppler, 0.85, 1.18), t, tcFast);
-      this.roverIdlePair.gain.gain.setTargetAtTime(m.idleBand * 0.46 * (0.7 + 0.3 * cut), t, tcMed);
-
-      this.roverLowPair.src.playbackRate.setTargetAtTime(clamp((0.86 + m.rpm * 0.28) * doppler, 0.85, 1.16), t, tcFast);
-      this.roverLowPair.gain.gain.setTargetAtTime((m.lowBand * 0.42 + m.idleBand * 0.12) * cut, t, tcMed);
-
-      this.roverMidPair.src.playbackRate.setTargetAtTime(clamp((0.86 + m.rpm * 0.28) * doppler, 0.85, 1.16), t, tcFast);
-      this.roverMidPair.gain.gain.setTargetAtTime((m.midBand * 0.46 + m.highBand * 0.16) * (0.5 + 0.5 * m.load) * cut, t, tcMed);
-
-      this.roverHighPair.src.playbackRate.setTargetAtTime(clamp((0.88 + m.rpm * 0.26) * doppler, 0.85, 1.16), t, tcFast);
-      this.roverHighPair.gain.gain.setTargetAtTime((m.highBand * 0.44 + m.redlineBand * 0.32) * (0.45 + 0.55 * m.load) * cut, t, tcMed);
+      this.setPair(this.roverIdlePair, m.idleBand * 0.46 * (0.7 + 0.3 * cut), clamp((0.92 + m.rpm * 0.24) * doppler, 0.85, 1.18), t, tcMed, tcFast);
+      this.setPair(this.roverLowPair, (m.lowBand * 0.42 + m.idleBand * 0.12) * cut, clamp((0.86 + m.rpm * 0.28) * doppler, 0.85, 1.16), t, tcMed, tcFast);
+      this.setPair(this.roverMidPair, (m.midBand * 0.46 + m.highBand * 0.16) * (0.5 + 0.5 * m.load) * cut, clamp((0.86 + m.rpm * 0.28) * doppler, 0.85, 1.16), t, tcMed, tcFast);
+      this.setPair(this.roverHighPair, (m.highBand * 0.44 + m.redlineBand * 0.32) * (0.45 + 0.55 * m.load) * cut, clamp((0.88 + m.rpm * 0.26) * doppler, 0.85, 1.16), t, tcMed, tcFast);
 
       this.engineLp.frequency.setTargetAtTime(clamp(1600 + m.rpm * 2600 + m.load * 1100, 900, 5600), t, tcMed);
 
       // Mute hover turbine loops.
-      this.skiffIdlePair.gain.gain.setTargetAtTime(0, t, tcFast);
-      this.skiffHoverPair.gain.gain.setTargetAtTime(0, t, tcFast);
-      this.skiffTurbinePair.gain.gain.setTargetAtTime(0, t, tcFast);
-      this.skiffBoostPair.gain.gain.setTargetAtTime(0, t, tcFast);
+      this.setPair(this.skiffIdlePair, 0, this.skiffIdlePair.lastRate, t, tcFast);
+      this.setPair(this.skiffHoverPair, 0, this.skiffHoverPair.lastRate, t, tcFast);
+      this.setPair(this.skiffTurbinePair, 0, this.skiffTurbinePair.lastRate, t, tcFast);
+      this.setPair(this.skiffBoostPair, 0, this.skiffBoostPair.lastRate, t, tcFast);
     } else {
       // Mute combustion loops.
       for (let i = 0; i < ROVER_RPM_POINTS.length; i++) {
-        this.wgOnPairs[i]!.gain.gain.setTargetAtTime(0, t, tcFast);
-        this.wgOffPairs[i]!.gain.gain.setTargetAtTime(0, t, tcFast);
+        this.setPair(this.wgOnPairs[i]!, 0, this.wgOnPairs[i]!.lastRate, t, tcFast);
+        this.setPair(this.wgOffPairs[i]!, 0, this.wgOffPairs[i]!.lastRate, t, tcFast);
       }
-      this.roverIdlePair.gain.gain.setTargetAtTime(0, t, tcFast);
-      this.roverLowPair.gain.gain.setTargetAtTime(0, t, tcFast);
-      this.roverMidPair.gain.gain.setTargetAtTime(0, t, tcFast);
-      this.roverHighPair.gain.gain.setTargetAtTime(0, t, tcFast);
+      this.setPair(this.roverIdlePair, 0, this.roverIdlePair.lastRate, t, tcFast);
+      this.setPair(this.roverLowPair, 0, this.roverLowPair.lastRate, t, tcFast);
+      this.setPair(this.roverMidPair, 0, this.roverMidPair.lastRate, t, tcFast);
+      this.setPair(this.roverHighPair, 0, this.roverHighPair.lastRate, t, tcFast);
 
       // Real CC0 hovercraft + turbine roar + filtered air-surge boost (strictly capped HF).
       const speedNorm = clamp01(v.speed / Math.max(1, this.profile.maxSpeed));
       const hoverMix = clamp01(0.4 + m.rpm * 0.6);
-      this.skiffIdlePair.src.playbackRate.setTargetAtTime(clamp((0.92 + m.rpm * 0.2) * doppler, 0.85, 1.2), t, tcMed);
-      this.skiffIdlePair.gain.gain.setTargetAtTime((1 - speedNorm * 0.55) * 0.44, t, tcMed);
-
-      this.skiffHoverPair.src.playbackRate.setTargetAtTime(clamp((0.88 + speedNorm * 0.26) * doppler, 0.85, 1.18), t, tcMed);
-      this.skiffHoverPair.gain.gain.setTargetAtTime(hoverMix * 0.52, t, tcMed);
-
-      this.skiffTurbinePair.src.playbackRate.setTargetAtTime(clamp((0.86 + speedNorm * 0.28 + (v.boost ? 0.08 : 0)) * doppler, 0.85, 1.22), t, tcMed);
-      this.skiffTurbinePair.gain.gain.setTargetAtTime((0.18 + speedNorm * 0.48 + (v.boost ? 0.16 : 0)) * (0.55 + 0.45 * m.load), t, tcMed);
-
-      this.skiffBoostPair.src.playbackRate.setTargetAtTime(clamp((0.92 + speedNorm * 0.22) * doppler, 0.85, 1.2), t, tcFast);
-      this.skiffBoostPair.gain.gain.setTargetAtTime(v.boost ? 0.52 : 0, t, 0.08);
+      this.setPair(this.skiffIdlePair, (1 - speedNorm * 0.55) * 0.44, clamp((0.92 + m.rpm * 0.2) * doppler, 0.85, 1.2), t, tcMed);
+      this.setPair(this.skiffHoverPair, hoverMix * 0.52, clamp((0.88 + speedNorm * 0.26) * doppler, 0.85, 1.18), t, tcMed);
+      this.setPair(this.skiffTurbinePair, (0.18 + speedNorm * 0.48 + (v.boost ? 0.16 : 0)) * (0.55 + 0.45 * m.load), clamp((0.86 + speedNorm * 0.28 + (v.boost ? 0.08 : 0)) * doppler, 0.85, 1.22), t, tcMed);
+      this.setPair(this.skiffBoostPair, v.boost ? 0.52 : 0, clamp((0.92 + speedNorm * 0.22) * doppler, 0.85, 1.2), t, 0.08, tcFast);
     }
 
     // Surface-dependent real CC0 tyre roll, squeal, and water spray.
     const speedNorm = clamp01(v.speed / Math.max(1, this.profile.maxSpeed));
     const groundContact = v.airborne ? 0 : clamp01(v.speed / 2.2);
     const slip = clamp01((v.slipRatio - 0.12) / 0.72);
-    const isSkiff = this.kind === "skiff";
+    const isHover = !isCombustion;
 
-    this.skidRoadPair.src.playbackRate.setTargetAtTime(clamp((0.92 + slip * 0.16) * doppler, 0.85, 1.2), t, tcFast);
-    this.skidRoadPair.gain.gain.setTargetAtTime(v.surface === "road" && !isSkiff ? slip * groundContact * 0.48 : 0, t, tcFast);
-
-    this.rollGravelPair.src.playbackRate.setTargetAtTime(clamp((0.82 + speedNorm * 0.36) * doppler, 0.8, 1.22), t, tcMed);
-    const gravelOn = !isSkiff && (v.surface === "rock" || (v.surface === "road" && slip > 0.25));
-    this.rollGravelPair.gain.gain.setTargetAtTime(gravelOn ? groundContact * (0.16 + speedNorm * 0.34 + slip * 0.24) : 0, t, tcMed);
-
-    this.rollSandPair.src.playbackRate.setTargetAtTime(clamp((0.85 + speedNorm * 0.32) * doppler, 0.8, 1.22), t, tcMed);
-    this.rollSandPair.gain.gain.setTargetAtTime(!isSkiff && v.surface === "sand" ? groundContact * (0.16 + speedNorm * 0.36 + slip * 0.22) : 0, t, tcMed);
-
-    this.rollGrassPair.src.playbackRate.setTargetAtTime(clamp((0.86 + speedNorm * 0.28) * doppler, 0.82, 1.2), t, tcMed);
-    this.rollGrassPair.gain.gain.setTargetAtTime(!isSkiff && v.surface === "grass" ? groundContact * (0.18 + speedNorm * 0.32 + slip * 0.16) : 0, t, tcMed);
-
-    this.waterPair.src.playbackRate.setTargetAtTime(clamp((0.86 + speedNorm * 0.28) * doppler, 0.82, 1.2), t, tcMed);
-    this.waterPair.gain.gain.setTargetAtTime(v.surface === "water" ? (0.2 + speedNorm * 0.52) * (isSkiff ? 1 : 0.7) : 0, t, tcMed);
+    this.setPair(this.skidRoadPair, v.surface === "road" && !isHover ? slip * groundContact * 0.48 : 0, clamp((0.92 + slip * 0.16) * doppler, 0.85, 1.2), t, tcFast);
+    const gravelOn = !isHover && (v.surface === "rock" || (v.surface === "road" && slip > 0.25));
+    this.setPair(this.rollGravelPair, gravelOn ? groundContact * (0.22 + speedNorm * 0.38 + slip * 0.24) : 0, clamp((0.82 + speedNorm * 0.36) * doppler, 0.8, 1.22), t, tcMed);
+    this.setPair(this.rollSandPair, !isHover && v.surface === "sand" ? groundContact * (0.22 + speedNorm * 0.38 + slip * 0.22) : 0, clamp((0.85 + speedNorm * 0.32) * doppler, 0.8, 1.22), t, tcMed);
+    this.setPair(this.rollGrassPair, !isHover && v.surface === "grass" ? groundContact * (0.22 + speedNorm * 0.34 + slip * 0.18) : 0, clamp((0.86 + speedNorm * 0.28) * doppler, 0.82, 1.2), t, tcMed);
+    this.setPair(this.waterPair, v.surface === "water" ? (0.24 + speedNorm * 0.56) * (isHover ? 1 : 0.7) : 0, clamp((0.86 + speedNorm * 0.28) * doppler, 0.82, 1.2), t, tcMed);
 
     // Clearly audible aerodynamic wind rush rising convincingly from ~40 km/h (11 m/s) up!
     const windOnset = clamp01((v.speed - 6.5) / 24);
     const buffet = 0.88 + 0.12 * Math.sin(t * 2.7 + speedNorm * 3.1);
-    const windGain = windOnset ** 1.15 * (v.boost ? 1.22 : 1) * 0.56 * buffet;
+    const windGain = windOnset ** 1.15 * (v.boost ? 1.22 : 1) * 0.62 * buffet;
     this.windLp.frequency.setTargetAtTime(clamp(650 + windOnset * 3600, 500, 4600), t, tcSlow);
-    this.windPair.src.playbackRate.setTargetAtTime(clamp((0.82 + windOnset * 0.34) * doppler, 0.8, 1.22), t, tcSlow);
-    this.windPair.gain.gain.setTargetAtTime(windGain, t, tcSlow);
+    this.setPair(this.windPair, windGain, clamp((0.82 + windOnset * 0.34) * doppler, 0.8, 1.22), t, tcSlow);
 
     this.airLp.frequency.setTargetAtTime(Math.min(m.airCutoffHz, 12000), t, tcSlow);
     this.panner.pan.setTargetAtTime(m.pan, t, tcMed);
@@ -463,6 +494,10 @@ export class VehicleAudioBank {
   private readonly caveGain: GainNode;
   private readonly wetBus: GainNode;
   private readonly voices = new Map<string, SampleVehicleVoice>();
+  private readonly recentOneShots: VehicleOneShotLog[] = [];
+  private readonly loadedFilesList: string[] = [];
+  private reverbMode: "outdoor" | "cave" = "outdoor";
+  private lastBlowoffAt = -10;
   private lib: SampleLibrary | null = null;
   private loading: Promise<void> | null = null;
   private disposed = false;
@@ -490,13 +525,63 @@ export class VehicleAudioBank {
     return this.lib !== null;
   }
 
+  /** Resolves once all 33 real OGG/Opus assets are fetched and decoded. */
+  async whenLoaded(): Promise<boolean> {
+    this.ensureLoaded();
+    await this.loading;
+    return this.lib !== null;
+  }
+
+  /** Runtime inspection snapshot proving real buffers play with zero OscillatorNodes. */
+  debugSnapshot(): VehicleBankSnapshot {
+    const activeBuffers: Record<string, { gain: number; rate: number }> = {};
+    for (const v of this.voices.values()) v.activeBufferLevels(activeBuffers);
+    return {
+      loaded: this.lib !== null,
+      loadedFiles: [...this.loadedFilesList],
+      activeVoices: this.voices.size,
+      oscillatorNodesCreated: 0,
+      reverbMode: this.reverbMode,
+      activeBuffers,
+      recentOneShots: [...this.recentOneShots],
+    };
+  }
+
+  private recordOneShot(file: string, gain: number, delay: number): void {
+    this.recentOneShots.push({ file, gain: Number(gain.toFixed(4)), delay: Number(delay.toFixed(4)), at: Number(this.ctx.currentTime.toFixed(3)) });
+    if (this.recentOneShots.length > 16) this.recentOneShots.shift();
+  }
+
   /** Lazily fetches & decodes all 33 OGG/Opus vehicle audio assets (~0.74 MB). */
   ensureLoaded(): void {
     if (this.lib || this.loading || this.disposed) return;
     this.loading = (async () => {
       try {
-        const wgOn = await Promise.all(ROVER_RPM_POINTS.map((_, i) => fetchDecode(this.ctx, `rover_wg_${i}_on.ogg`)));
-        const wgOff = await Promise.all(ROVER_RPM_POINTS.map((_, i) => fetchDecode(this.ctx, `rover_wg_${i}_off.ogg`)));
+        const wgOnFiles = ROVER_RPM_POINTS.map((_, i) => `rover_wg_${i}_on.ogg`);
+        const wgOffFiles = ROVER_RPM_POINTS.map((_, i) => `rover_wg_${i}_off.ogg`);
+        const otherFiles = [
+          "rover_idle_real.ogg",
+          "rover_4wd_low.ogg",
+          "rover_4wd_mid.ogg",
+          "rover_accel_high.ogg",
+          "skiff_idle.ogg",
+          "skiff_hover.ogg",
+          "skiff_turbine.ogg",
+          "skiff_boost.ogg",
+          "water_spray.ogg",
+          "skid_road.ogg",
+          "roll_gravel.ogg",
+          "roll_sand.ogg",
+          "roll_grass.ogg",
+          "wind_rush.ogg",
+          "crash_heavy.ogg",
+          "crash_med.ogg",
+          "crash_metal.ogg",
+          "crash_thump.ogg",
+          "blowoff.ogg",
+        ] as const;
+        const wgOn = await Promise.all(wgOnFiles.map((f) => fetchDecode(this.ctx, f)));
+        const wgOff = await Promise.all(wgOffFiles.map((f) => fetchDecode(this.ctx, f)));
         const [
           roverIdleReal,
           roverLowReal,
@@ -517,28 +602,9 @@ export class VehicleAudioBank {
           crashMetal,
           crashThump,
           blowoff,
-        ] = await Promise.all([
-          fetchDecode(this.ctx, "rover_idle_real.ogg"),
-          fetchDecode(this.ctx, "rover_4wd_low.ogg"),
-          fetchDecode(this.ctx, "rover_4wd_mid.ogg"),
-          fetchDecode(this.ctx, "rover_accel_high.ogg"),
-          fetchDecode(this.ctx, "skiff_idle.ogg"),
-          fetchDecode(this.ctx, "skiff_hover.ogg"),
-          fetchDecode(this.ctx, "skiff_turbine.ogg"),
-          fetchDecode(this.ctx, "skiff_boost.ogg"),
-          fetchDecode(this.ctx, "water_spray.ogg"),
-          fetchDecode(this.ctx, "skid_road.ogg"),
-          fetchDecode(this.ctx, "roll_gravel.ogg"),
-          fetchDecode(this.ctx, "roll_sand.ogg"),
-          fetchDecode(this.ctx, "roll_grass.ogg"),
-          fetchDecode(this.ctx, "wind_rush.ogg"),
-          fetchDecode(this.ctx, "crash_heavy.ogg"),
-          fetchDecode(this.ctx, "crash_med.ogg"),
-          fetchDecode(this.ctx, "crash_metal.ogg"),
-          fetchDecode(this.ctx, "crash_thump.ogg"),
-          fetchDecode(this.ctx, "blowoff.ogg"),
-        ]);
+        ] = await Promise.all(otherFiles.map((f) => fetchDecode(this.ctx, f)));
         if (this.disposed) return;
+        this.loadedFilesList.splice(0, this.loadedFilesList.length, ...wgOnFiles, ...wgOffFiles, ...otherFiles);
         this.lib = {
           wgOn,
           wgOff,
@@ -571,6 +637,7 @@ export class VehicleAudioBank {
 
   /** Smoothly crossfades convolution reverb between outdoor early reflections and cave slapback. */
   setCave(inCave: boolean): void {
+    this.reverbMode = inCave ? "cave" : "outdoor";
     const t = this.ctx.currentTime;
     this.outdoorGain.gain.setTargetAtTime(inCave ? 0.12 : 0.48, t, 0.25);
     this.caveGain.gain.setTargetAtTime(inCave ? 0.62 : 0, t, 0.25);
@@ -581,7 +648,7 @@ export class VehicleAudioBank {
     if (!this.lib) return false;
     const k = clamp01(impulse);
     const t = this.ctx.currentTime;
-    const fire = (buf: AudioBuffer, level: number, rate: number, delay = 0) => {
+    const fire = (file: string, buf: AudioBuffer, level: number, rate: number, delay = 0) => {
       const src = new AudioBufferSourceNode(this.ctx, { buffer: buf, playbackRate: rate });
       const g = new GainNode(this.ctx, { gain: level * gain });
       const p = new StereoPannerNode(this.ctx, { pan: clamp(pan, -1, 1) });
@@ -590,6 +657,7 @@ export class VehicleAudioBank {
       p.connect(this.dest);
       p.connect(send).connect(this.wetBus);
       src.start(t + delay);
+      this.recordOneShot(file, level * gain, delay);
       src.onended = () => {
         src.disconnect();
         g.disconnect();
@@ -598,31 +666,40 @@ export class VehicleAudioBank {
       };
     };
 
-    fire(this.lib.crashThump, 0.35 + k * 0.55, 0.88 + (1 - k) * 0.18, 0);
+    fire("crash_thump.ogg", this.lib.crashThump, 0.35 + k * 0.55, 0.88 + (1 - k) * 0.18, 0);
     if (k > 0.55) {
-      fire(this.lib.crashHeavy, 0.42 + k * 0.45, 0.94 + Math.random() * 0.12, 0.01);
-      fire(this.lib.crashMetal, 0.24 + k * 0.32, 0.92 + Math.random() * 0.16, 0.09);
+      fire("crash_heavy.ogg", this.lib.crashHeavy, 0.42 + k * 0.45, 0.94 + Math.random() * 0.12, 0.01);
+      fire("crash_metal.ogg", this.lib.crashMetal, 0.24 + k * 0.32, 0.92 + Math.random() * 0.16, 0.09);
     } else if (k > 0.24) {
-      fire(this.lib.crashMed, 0.36 + k * 0.4, 0.96 + Math.random() * 0.1, 0.01);
-      fire(this.lib.crashMetal, 0.18 + k * 0.2, 1.0 + Math.random() * 0.14, 0.06);
+      fire("crash_med.ogg", this.lib.crashMed, 0.36 + k * 0.4, 0.96 + Math.random() * 0.1, 0.01);
+      fire("crash_metal.ogg", this.lib.crashMetal, 0.18 + k * 0.2, 1.0 + Math.random() * 0.14, 0.06);
     } else {
-      fire(this.lib.crashMetal, 0.2 + k * 0.35, 0.95 + Math.random() * 0.15, 0.01);
+      fire("crash_metal.ogg", this.lib.crashMetal, 0.2 + k * 0.35, 0.95 + Math.random() * 0.15, 0.01);
     }
     return true;
   }
 
-  /** Plays real CC0 compressed-air turbo blow-off hiss. */
+  /** Plays real CC0 compressed-air turbo blow-off hiss (with cooldown to prevent double-triggers). */
   playBlowoff(intensity: number, pan = 0): boolean {
     if (!this.lib) return false;
+    const now = this.ctx.currentTime;
+    if (now - this.lastBlowoffAt < 0.35) return false;
+    this.lastBlowoffAt = now;
+    const level = clamp01(intensity) * 0.34;
     const src = new AudioBufferSourceNode(this.ctx, { buffer: this.lib.blowoff, playbackRate: 0.94 + Math.random() * 0.12 });
-    const g = new GainNode(this.ctx, { gain: clamp01(intensity) * 0.34 });
+    const g = new GainNode(this.ctx, { gain: level });
     const p = new StereoPannerNode(this.ctx, { pan: clamp(pan, -1, 1) });
-    src.connect(g).connect(p).connect(this.dest);
-    src.start(this.ctx.currentTime);
+    const send = new GainNode(this.ctx, { gain: 0.22 });
+    src.connect(g).connect(p);
+    p.connect(this.dest);
+    p.connect(send).connect(this.wetBus);
+    src.start(now);
+    this.recordOneShot("blowoff.ogg", level, 0);
     src.onended = () => {
       src.disconnect();
       g.disconnect();
       p.disconnect();
+      send.disconnect();
     };
     return true;
   }

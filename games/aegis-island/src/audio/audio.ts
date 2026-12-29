@@ -5,7 +5,7 @@ import type { Settings } from "../content/settings/index.ts";
 import type { VehicleKind } from "../content/vehicles.ts";
 import { Score } from "./score.ts";
 import { RATE, SOUNDS, renderBed, type Bed } from "./synth.ts";
-import { VehicleAudioBank, makeTruePeakCurve, type VehicleVoiceInput } from "./vehicle-audio.ts";
+import { VehicleAudioBank, makeTruePeakCurve, type VehicleBankSnapshot, type VehicleVoiceInput } from "./vehicle-audio.ts";
 
 export interface EngineState {
   id?: string;
@@ -81,6 +81,11 @@ export class Audio {
     return this.ctx?.state === "running";
   }
 
+  /** Snapshot of loaded/active vehicle audio buffers and oscillator count (always 0). */
+  vehicleDebug(): VehicleBankSnapshot | null {
+    return this.vehicleBank?.debugSnapshot() ?? null;
+  }
+
   /** Must be called from a user gesture at least once. */
   start(): void {
     if (this.ctx) {
@@ -129,9 +134,7 @@ export class Audio {
         if (v.mine) this.play("shift", null, intensity * 0.72);
       },
       onBlowoff: (v, intensity) => {
-        if (v.mine && !this.vehicleBank?.playBlowoff(intensity, 0)) {
-          this.play("blowoff", null, intensity * 0.85);
-        }
+        if (v.mine) this.vehicleBank?.playBlowoff(intensity, 0);
       },
     });
     // Begin lazy loading real CC0 + waveguide vehicle audio assets right after first gesture.
@@ -199,17 +202,19 @@ export class Audio {
       cut = name.startsWith("thunder") ? 9000 * Math.exp(-d / 500) + 350 : 16000 * Math.exp(-d / 80) + 500;
     }
     if (g < 0.004) return;
-    // Use real CC0 layered impact audio when decoded (metal crunch + glass/debris + low thump + reverb).
-    if ((name === "crash" || name === "crash-light" || name === "crash-heavy") && this.vehicleBank) {
-      const impulse = name === "crash-heavy" ? Math.max(0.75, clamp01(gain)) : name === "crash-light" ? Math.min(0.4, clamp01(gain * 0.7)) : clamp01(gain);
-      if (this.vehicleBank.playCrash(impulse, pan, this.levels.sfx ** 1.5)) {
-        this.last.set(name, now);
-        this.transientDuck = Math.max(this.transientDuck, clamp01(impulse * 0.95));
-        return;
+    // Never fall back to procedural synth impacts or blow-offs: play only decoded CC0 recordings.
+    if (name === "crash" || name === "crash-light" || name === "crash-heavy") {
+      if (this.vehicleBank) {
+        const impulse = name === "crash-heavy" ? Math.max(0.75, clamp01(gain)) : name === "crash-light" ? Math.min(0.4, clamp01(gain * 0.7)) : clamp01(gain);
+        if (this.vehicleBank.playCrash(impulse, pan, this.levels.sfx ** 1.5)) {
+          this.last.set(name, now);
+          this.transientDuck = Math.max(this.transientDuck, clamp01(impulse * 0.95));
+        }
       }
+      return;
     }
-    if (name === "blowoff" && this.vehicleBank?.playBlowoff(clamp01(gain), pan)) {
-      this.last.set(name, now);
+    if (name === "blowoff") {
+      if (this.vehicleBank?.playBlowoff(clamp01(gain), pan)) this.last.set(name, now);
       return;
     }
 

@@ -6,8 +6,8 @@ import { GRAVITY, type Drive } from "./types.ts";
 export const hover: Drive = {
   floats: true,
   parks: false,
-  sag: 0.5,
-  reach: 0.4,
+  sag: 0.45,
+  reach: 0.45,
 
   support(v, x, z, y) {
     const c = v.stage.collision;
@@ -20,32 +20,60 @@ export const hover: Drive = {
   grip: () => 1,
   bite: (fwd, top) => lerp(1, 0.62, clamp01(Math.abs(fwd) / top)) * (fwd < -1 ? -1 : 1),
 
-  settle(v, floor, dt) {
-    const gap = floor - v.y;
-    if (gap > -0.7) v.vy = damp(v.vy, gap * 9, 9, dt) + GRAVITY * dt * clamp01(1 + gap);
-    v.y = Math.max(floor - 0.45, v.y + v.vy * dt);
+  settle(v, wheelGroundY, dt) {
+    const avgFloor = (wheelGroundY[0] + wheelGroundY[1] + wheelGroundY[2] + wheelGroundY[3]) * 0.25;
+    const gap = avgFloor - v.y;
+    const frontY = (wheelGroundY[0] + wheelGroundY[1]) * 0.5;
+    const rearY = (wheelGroundY[2] + wheelGroundY[3]) * 0.5;
+    const leftY = (wheelGroundY[0] + wheelGroundY[2]) * 0.5;
+    const rightY = (wheelGroundY[1] + wheelGroundY[3]) * 0.5;
+    v.pitchTarget = Math.atan2(frontY - rearY, Math.max(0.5, v.def.half * 2));
+    v.rollTarget = Math.atan2(rightY - leftY, 1.96);
+
+    // Critically damped repulsor air-cushion spring: equilibrium at gap=0 (exact ride height, zero floatiness).
+    if (gap > -0.95) {
+      const cushion = Math.max(0, GRAVITY + gap * 64 - v.vy * 14.5);
+      const springAccel = cushion - GRAVITY;
+      v.vy = clamp(v.vy + springAccel * dt, -24, 14);
+    } else {
+      v.vy = clamp(v.vy - GRAVITY * dt, -30, 14);
+    }
+    const minY = avgFloor - 0.36;
+    v.y += v.vy * dt;
+    if (v.y < minY) {
+      v.y = minY;
+      v.vy = Math.max(0, v.vy);
+    }
     v.grounded = gap > -1.1;
+    // Settle tiny micro-oscillations cleanly at rest.
+    if (v.grounded && Math.abs(gap) < 0.03 && Math.abs(v.vy) < 0.08) {
+      v.y = avgFloor;
+      v.vy = 0;
+    }
   },
 
   wade() {},
 
-  pose(v, dt) {
+  pose(v, _dt) {
     const j = v.rig.joints;
-    const t = performance.now() / 1000;
-    const k = 1 - Math.exp(-dt * 6);
-    j.body!.rotation.z += (clamp(v.yawRate * v.forwardSpeed * 0.013, -0.52, 0.52) - j.body!.rotation.z) * k;
-    j.body!.rotation.x += (clamp(-v.throttle * 0.075 - (v.boosting ? 0.045 : 0), -0.14, 0.12) - j.body!.rotation.x) * k;
-    j.body!.position.y = v.driver ? Math.sin(t * 2.4 + v.x) * 0.038 : -0.18;
+    const t = v.simTime;
+    j.body!.rotation.z = v.bodyRoll;
+    j.body!.rotation.x = v.bodyPitch;
+    j.body!.position.y = v.driver ? Math.sin(t * 2.4 + v.x) * 0.035 + v.bodyHeave : -0.18;
     j.pads!.visible = !!v.driver;
     const glow = v.stage.models.glow;
     const active = !!v.driver;
-    const plumeScale = v.boosting ? 1.45 + Math.sin(t * 48) * 0.22 : active ? 0.55 + clamp01(Math.abs(v.throttle)) * 0.5 + Math.sin(t * 32) * 0.08 : 0;
+    const plumeScale = v.boosting
+      ? 1.45 + Math.sin(t * 48) * 0.22
+      : active
+        ? 0.55 + clamp01(Math.abs(v.throttle)) * 0.5 + Math.sin(t * 32) * 0.08
+        : 0;
     for (let i = 0; i < 2; i++) {
       const side = i === 0 ? -1 : 1;
       const nac = j[`thruster${i}`];
       if (nac) {
-        nac.rotation.x = damp(nac.rotation.x, clamp(v.throttle * 0.26 + (v.boosting ? 0.16 : 0), -0.35, 0.42), 10, dt);
-        nac.rotation.y = damp(nac.rotation.y, clamp(-v.steer * 0.28 + side * (v.braking ? 0.22 : 0), -0.35, 0.35), 10, dt);
+        nac.rotation.x = damp(nac.rotation.x, clamp(v.throttle * 0.26 + (v.boosting ? 0.16 : 0), -0.35, 0.42), 10, 1 / 120);
+        nac.rotation.y = damp(nac.rotation.y, clamp(-v.steer * 0.28 + side * (v.braking ? 0.22 : 0), -0.35, 0.35), 10, 1 / 120);
       }
       const pl = j[`plume${i}`];
       if (pl) {

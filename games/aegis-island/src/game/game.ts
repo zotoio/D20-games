@@ -1,4 +1,5 @@
-import { Emitter, FixedLoop } from "@demos/core";
+import { Emitter } from "@demos/core";
+import { PhysicsLoop } from "../world/physics.ts";
 import type { Audio } from "../audio/audio.ts";
 import { keyFor, type Action } from "../content/keys.ts";
 import { FINAL_RELAY } from "../content/relays.ts";
@@ -55,7 +56,7 @@ export class Game {
   playSeconds = 0;
   /** Plays a sound at a place, or in the player's head when `p` is null. */
   readonly sound: PlaySound = (name, p = null, gain = 1, rate = 1) => this.audio.play(name, p, gain, rate);
-  private readonly loop = new FixedLoop();
+  private readonly loop = new PhysicsLoop();
   private readonly phases = new Map<Phase, System[]>();
   private untilSurvey = 0;
   private disposed = false;

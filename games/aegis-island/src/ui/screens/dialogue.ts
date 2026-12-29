@@ -38,6 +38,7 @@ export class DialoguePanel implements View {
     this.root.replaceChildren(
       el("div", { class: "talk-in" }, el("p", { class: "who" }, el("b", {}, this.npc.def.name), el("small", {}, this.npc.def.role)), el("p", { class: "line-text" }, this.game.fill(n.text)), el("ol", {}, ...options.map((o, i) => el("li", {}, el("button", { type: "button", on: { click: () => this.picks[i]!() } }, el("span", { class: "key" }, String(i + 1)), o.label))))),
     );
+    void this.game.audio.playNpcLine(this.npc.id, node);
     (this.root.querySelector("button") as HTMLButtonElement | null)?.focus({ preventScroll: true });
   }
 
@@ -48,6 +49,7 @@ export class DialoguePanel implements View {
   }
 
   close(): void {
+    this.game.audio.stopNpcLine();
     this.npc.talking = false;
   }
 }

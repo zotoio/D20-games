@@ -27,16 +27,19 @@ export class Hud {
   private readonly memo = new Map<string, string>();
   private readonly radioQueue: RadioLine[] = [];
   private radioFor = 0;
+  private radioGen = 0;
   private bannerFor = 0;
   private hitFor = 0;
   private miniClock = 0;
-  private onRadio: () => void;
+  private onRadio: (line: RadioLine, extend: (seconds: number) => void) => void;
+  private onRadioClear?: () => void;
   private readonly marks: HTMLElement[] = [];
   private deathBy = "";
   private settings!: Settings;
 
-  constructor(settings: Settings, onRadio: () => void) {
+  constructor(settings: Settings, onRadio: (line: RadioLine, extend: (seconds: number) => void) => void, onRadioClear?: () => void) {
     this.onRadio = onRadio;
+    this.onRadioClear = onRadioClear;
     const r = (name: string, cls: string, tag: "div" | "span" | "b" = "div", ...kids: (Node | string)[]) => (this.refs[name] = el(tag, { class: cls }, ...kids));
     this.compass = el("canvas", { class: "compass", "aria-hidden": "true" });
     this.mini = el("canvas", { class: "mini", "aria-hidden": "true" });
@@ -123,6 +126,8 @@ export class Hud {
   clear(): void {
     this.radioQueue.length = 0;
     this.radioFor = this.bannerFor = 0;
+    this.radioGen++;
+    this.onRadioClear?.();
     this.refs.toasts!.replaceChildren();
     this.refs.feed!.replaceChildren();
     this.refs.arcs!.replaceChildren();
@@ -278,7 +283,10 @@ export class Hud {
         this.text("radioText", g.fill(next.text));
         this.refs.radio!.classList.toggle("hostile", !!next.hostile);
         this.radioFor = (2.2 + next.text.length * 0.052) * this.settings.radioPace;
-        this.onRadio();
+        const gen = ++this.radioGen;
+        this.onRadio(next, (seconds) => {
+          if (gen === this.radioGen && seconds > this.radioFor) this.radioFor = seconds;
+        });
       }
     }
     if (!p.alive) this.text("deadSub", `${this.deathBy}. Back in ${Math.max(1, Math.ceil(g.sys.life.respawnIn))}`);

@@ -52,9 +52,32 @@
       "model": "gemini-4-neon (xhigh)",
       "kind": "verbatim",
       "text": "ok now improve all graphics fidelity, models, animation. object counts, ultra high detail at AAA studio quality use Astra6.3 high or neon ex high, or other hi media model"
+    },
+    {
+      "label": "ComfyUI HQ model & texture pass",
+      "date": "2026-12-29",
+      "model": "gemini-helium (high)",
+      "kind": "verbatim",
+      "text": "Do a super hq model and texture pass with  comfy on aegis game and video/intro."
     }
   ],
   "videos": [
+    {
+      "id": "intro",
+      "title": "Intro Cinematic",
+      "duration": "0:26",
+      "caption": "1080p60 cinematic intro rendered on RTX 4090 Ultra with adaptive WebAudio soundtrack: coast title reveal, Commander Okafor at camp, rover dash & cockpit, bioluminescent crystal caverns, rain-soaked citadel drones, and the glowing caldera.",
+      "src": "videos/intro.mp4",
+      "poster": "artifacts/media/intro-poster.jpg"
+    },
+    {
+      "id": "gameplay-clip",
+      "title": "Gameplay Clip",
+      "duration": "0:10",
+      "caption": "1080p60 live Ultra gameplay clip: rainforest sprint under emerald sword ferns and a rain-soaked city skirmish against AEGIS drones and stalkers.",
+      "src": "videos/gameplay-clip.mp4",
+      "poster": "artifacts/media/gameplay-clip-poster.jpg"
+    },
     {
       "id": "gameplay-trailer",
       "title": "Gameplay Trailer",

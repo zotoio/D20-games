@@ -33,6 +33,9 @@ export function attachTestHooks(app: FacetfallApp): void {
     wellRect() {
       return app.wellRect();
     },
+    cubeRect() {
+      return app.cubeRect();
+    },
     seatFlush(edge: "left" | "right" = "right") {
       const face = app.sim.faces[app.sim.focus];
       face.active = { id: "wedge", rot: 0, x: edge === "left" ? 0 : 6, y: 2 };

@@ -179,6 +179,10 @@ export class FacetfallApp {
     return this.stage.wellScreenRect(this.canvas);
   }
 
+  cubeRect(): { x: number; y: number; w: number; h: number } {
+    return this.stage.cubeScreenRect(this.canvas);
+  }
+
   diagnostics() {
     return {
       screen: this.screen,

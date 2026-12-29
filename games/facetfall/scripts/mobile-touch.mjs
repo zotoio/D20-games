@@ -61,11 +61,9 @@ async function assertLayout(page, label) {
   }
   if (report.height > report.width) {
     const overlap = await page.evaluate(() => {
-      const well = window.__GAME_TEST_HOOKS__.wellRect();
-      const pad = Math.max(12, well.h * 0.1);
-      const cube = { x: well.x - pad, y: well.y - pad, w: well.w + pad * 2, h: well.h + pad * 2 };
+      const cube = window.__GAME_TEST_HOOKS__.cubeRect();
       const hits = [];
-      for (const sel of [".net", ".gd-coach-card", ".next"]) {
+      for (const sel of [".net", ".gd-coach-card", ".next", ".goal", ".timers"]) {
         const node = document.querySelector(sel);
         if (!node) continue;
         const box = node.getBoundingClientRect();
@@ -159,6 +157,8 @@ async function runProfile(profile) {
 
 async function runNarrowLayouts() {
   for (const viewport of [
+    { name: "390x844 portrait", width: 390, height: 844 },
+    { name: "412x915 portrait", width: 412, height: 915 },
     { name: "360x640 portrait", width: 360, height: 640 },
     { name: "640x360 landscape", width: 640, height: 360 },
   ]) {

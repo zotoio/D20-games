@@ -353,10 +353,10 @@ export class FacetfallStage {
     const portrait = this.camera.aspect < 0.8;
     const landscapeShort = height < 460 && this.camera.aspect > 1.4;
     const shortPortrait = portrait && height < 720;
-    const z = portrait ? (shortPortrait ? 7.4 : 6.85) : landscapeShort ? 2.22 : 2.92;
+    const z = portrait ? (shortPortrait ? 7.2 : 7.15) : landscapeShort ? 2.22 : 2.92;
     this.camera.position.set(portrait ? 0.42 : 0.68, portrait ? 0.36 : landscapeShort ? 0.22 : 0.34, z);
-    this.camera.position.x = portrait && shortPortrait ? 0.72 : this.camera.position.x;
-    this.camera.lookAt(portrait && shortPortrait ? 0.28 : 0, portrait ? (shortPortrait ? -0.36 : -0.68) : landscapeShort ? 0.0 : 0.02, 0);
+    this.camera.position.x = portrait && shortPortrait ? 0.28 : this.camera.position.x;
+    this.camera.lookAt(0, portrait ? (shortPortrait ? -0.55 : -0.66) : landscapeShort ? 0.0 : 0.02, 0);
     this.camera.updateProjectionMatrix();
     this.post.resize(width, height, this.pixelRatio);
   }
@@ -389,6 +389,30 @@ export class FacetfallStage {
       minY = Math.min(minY, y);
       maxX = Math.max(maxX, x);
       maxY = Math.max(maxY, y);
+    }
+    return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+  }
+
+  cubeScreenRect(canvas: HTMLCanvasElement): { x: number; y: number; w: number; h: number } {
+    const half = 0.56;
+    let minX = Number.POSITIVE_INFINITY;
+    let minY = Number.POSITIVE_INFINITY;
+    let maxX = Number.NEGATIVE_INFINITY;
+    let maxY = Number.NEGATIVE_INFINITY;
+    for (const x of [-half, half]) {
+      for (const y of [-half, half]) {
+        for (const z of [-half, half]) {
+          const corner = new THREE.Vector3(x, y, z);
+          this.cube.localToWorld(corner);
+          corner.project(this.camera);
+          const sx = (corner.x * 0.5 + 0.5) * canvas.clientWidth;
+          const sy = (-corner.y * 0.5 + 0.5) * canvas.clientHeight;
+          minX = Math.min(minX, sx);
+          minY = Math.min(minY, sy);
+          maxX = Math.max(maxX, sx);
+          maxY = Math.max(maxY, sy);
+        }
+      }
     }
     return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
   }

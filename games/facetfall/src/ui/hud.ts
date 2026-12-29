@@ -216,9 +216,7 @@ export class Hud {
     const warn = FACE_IDS.filter((id) => sim.faces[id].unlocked && sim.faces[id].pressure >= RULES.warnPressure).map(
       (id) => FACE_BY_ID[id].name,
     );
-    this.banner.textContent = warn.length
-      ? `${focus.name} is lit. Pressure rising on ${warn.join(", ")}.`
-      : `${focus.name} is lit. ${chapter?.showHow ?? ""}`;
+    this.banner.textContent = warn.length ? `${focus.name} · ${warn.join(" · ")}` : focus.name;
     this.paintNext(sim.faces[sim.focus].nextId);
     for (const node of this.net.querySelectorAll<HTMLButtonElement>(".face")) {
       const id = node.dataset.face as FaceId;

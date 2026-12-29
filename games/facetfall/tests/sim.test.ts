@@ -5,6 +5,7 @@ import { mapAcross, neighborsOf } from "../src/world/cube.ts";
 import {
   createSim,
   edgeCross,
+  edgeReady,
   ghostLanding,
   hardDrop,
   moveFocus,
@@ -218,6 +219,15 @@ describe("facetfall simulation", () => {
     stepSim(sim, 1 / 60);
     expect(sim.faces.tide.topped).toBe(true);
     expect(sim.over).toBe(true);
+  });
+
+  it("reports a valid edge push only when the shard is flush and the neighbour can take it", () => {
+    const sim = createSim(29, 3);
+    sim.faces.dawn.active = { id: "wedge", rot: 0, x: 6, y: 2 };
+    expect(edgeReady(sim, "right")).toBe(true);
+    expect(edgeReady(sim, "left")).toBe(false);
+    sim.chapter = 2;
+    expect(edgeReady(sim, "right")).toBe(false);
   });
 
   it("leaves the destination unchanged when an edge cross fails", () => {

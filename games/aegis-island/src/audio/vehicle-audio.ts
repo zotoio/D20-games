@@ -89,6 +89,16 @@ export function followSkiffEnvelope(current: number, target: number, dt: number,
   return current + (target - current) * (1 - Math.exp(-dt / Math.max(1e-4, tau)));
 }
 
+/**
+ * Skiff air low-pass. The local 4.2 kHz cap, lowered on boost, never replaces
+ * the distance-dependent air-absorption cutoff.
+ */
+export function skiffAirCutoffHz(airCutoffHz: number, boostAmt: number, isolate = false): number {
+  if (isolate) return 18000;
+  const cap = 4200 - clamp01(boostAmt) * 1400;
+  return Math.min(airCutoffHz, cap);
+}
+
 /** Zeros the quieter of any two layers that share a source recording. */
 export function suppressSkiffSharedSources(gains: number[], sources: readonly number[]): void {
   const winner = new Map<number, number>();
@@ -690,7 +700,7 @@ class SampleVehicleVoice {
     this.setPair(this.windPair, windGain, clamp((0.82 + windOnset * 0.34) * doppler, 0.8, 1.22), t, tcSlow);
 
     const skiffBoosting = isHover && !skiffIsolate ? this.skiffBoostEnv : 0;
-    this.airLp.frequency.setTargetAtTime(skiffIsolate ? 18000 : isHover ? 4200 - skiffBoosting * 1400 : m.airCutoffHz, t, 0.28);
+    this.airLp.frequency.setTargetAtTime(isHover ? skiffAirCutoffHz(m.airCutoffHz, skiffBoosting, skiffIsolate) : m.airCutoffHz, t, 0.28);
     this.panner.pan.setTargetAtTime(m.pan, t, tcMed);
     this.out.gain.setTargetAtTime(skiffIsolate ? 1 : m.masterGain * 0.68, t, tcFast);
     return m;

@@ -1,7 +1,7 @@
 import { TRUE_PEAK_CEILING, computeVehicleMix, createGearboxState, renderWaveguideLoop, stepVehicleGearbox } from "@demos/audio";
 import { describe, expect, it } from "vitest";
 import { encodeWavStereo16, renderOfflineVehicleQa } from "../src/audio/offline-qa.ts";
-import { ROVER_RPM_POINTS, SKIFF_OFF_SOURCE_IDS, SKIFF_ON_SOURCE_IDS, SKIFF_RATE_MAX, SKIFF_RATE_MIN, SKIFF_RPM_POINTS, buildAcousticProfile, computeRpmBandWeights, computeSkiffBandWeights, followSkiffEnvelope, makeTruePeakCurve, skiffBandRate, suppressSkiffSharedSources } from "../src/audio/vehicle-audio.ts";
+import { ROVER_RPM_POINTS, SKIFF_OFF_SOURCE_IDS, SKIFF_ON_SOURCE_IDS, SKIFF_RATE_MAX, SKIFF_RATE_MIN, SKIFF_RPM_POINTS, buildAcousticProfile, computeRpmBandWeights, computeSkiffBandWeights, followSkiffEnvelope, makeTruePeakCurve, skiffAirCutoffHz, skiffBandRate, suppressSkiffSharedSources } from "../src/audio/vehicle-audio.ts";
 
 describe("aegis vehicle audio", () => {
   it("builds valid acoustic profiles for every vehicle kind", () => {
@@ -121,6 +121,39 @@ describe("aegis vehicle audio", () => {
     expect(swell).toBeGreaterThan(boost);
     for (let i = 0; i < 20; i++) boost = followSkiffEnvelope(boost, 0, dt, 0.7);
     expect(boost).toBeGreaterThan(0.25);
+  });
+
+  it("keeps distant skiff low-pass and attenuation under the air-absorption curve", () => {
+    const profile = buildAcousticProfile("skiff");
+    const state = createGearboxState();
+    const mixAt = (distance: number) =>
+      computeVehicleMix(profile, state, {
+        speed: 18,
+        forwardSpeed: 18,
+        throttle: 0.7,
+        brake: 0,
+        boost: false,
+        slipRatio: 0.1,
+        surface: "water",
+        airborne: false,
+        distance,
+        relativeSpeed: 0,
+        pan: 0,
+      });
+    const near = mixAt(0);
+    const mid = mixAt(100);
+    const far = mixAt(120);
+    expect(near.airCutoffHz).toBeGreaterThan(4200);
+    expect(skiffAirCutoffHz(near.airCutoffHz, 0)).toBe(4200);
+    expect(skiffAirCutoffHz(near.airCutoffHz, 1)).toBe(2800);
+    expect(mid.airCutoffHz).toBeLessThan(4200);
+    expect(mid.airCutoffHz).toBeGreaterThan(far.airCutoffHz);
+    expect(skiffAirCutoffHz(mid.airCutoffHz, 0)).toBeCloseTo(mid.airCutoffHz, 5);
+    expect(skiffAirCutoffHz(far.airCutoffHz, 0)).toBeCloseTo(far.airCutoffHz, 5);
+    expect(skiffAirCutoffHz(far.airCutoffHz, 0)).toBeLessThan(skiffAirCutoffHz(mid.airCutoffHz, 0));
+    expect(mid.masterGain).toBeLessThan(near.masterGain);
+    expect(far.masterGain).toBeLessThan(mid.masterGain);
+    expect(far.distanceGain).toBeLessThan(mid.distanceGain);
   });
 
   it("never keeps two skiff layers from the same recording", () => {

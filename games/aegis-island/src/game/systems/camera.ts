@@ -1,6 +1,7 @@
 import { clamp, clamp01, damp, lerp } from "@demos/core";
 import * as THREE from "three";
 import type { Game } from "../game.ts";
+import { CAMERA_BOB_PITCH_MAX, CAMERA_BOB_ROLL_MAX, cameraBobTarget } from "../gait.ts";
 import { motionGain } from "../settings.ts";
 import { type Frame, System } from "../system.ts";
 import type { Vehicle } from "../vehicles/vehicle.ts";
@@ -14,6 +15,11 @@ export class Camera extends System {
   /** Distance behind the vehicle. Snaps in when blocked, eases back out. */
   private distance = 7;
   private recoilDebt = 0;
+  /** Neck-filtered gait. The camera follows this, not the raw footfalls. */
+  private bobY = 0;
+  private bobLat = 0;
+  private bobPitch = 0;
+  private bobRoll = 0;
 
   constructor(game: Game) {
     super(game);
@@ -56,13 +62,14 @@ export class Camera extends System {
     const cam = stage.camera;
     const pAngles = f.paused ? { yaw: p.yaw, pitch: p.pitch, roll: 0 } : sys.motion.easeAngles(p, f.alpha);
     const vAngles = v ? (f.paused ? { yaw: v.yaw, pitch: v.pitch, roll: v.roll } : sys.motion.easeAngles(v, f.alpha)) : null;
-    const { fov, roll } = !v ? this.eyes(f.alpha, pAngles.yaw) : cockpit ? this.seat(v, vAngles!) : this.chase(v, dt, pAngles);
+    const { fov, roll } = !v ? this.eyes(f.alpha, pAngles.yaw, dt) : cockpit ? this.seat(v, vAngles!) : this.chase(v, dt, pAngles);
 
     this.trauma = Math.max(0, this.trauma - dt * 1.7);
     const s = this.trauma * this.trauma * settings.cameraShake;
     const n = (k: number) => Math.sin(time * 31 * k) * 0.6 + Math.sin(time * 31 * k * 2.3 + 1) * 0.4;
     const pitch = v && !cockpit ? clamp(pAngles.pitch, PITCH_DOWN, PITCH_UP) : pAngles.pitch;
-    cam.rotation.set(pitch + s * 0.035 * n(1.1) + (v && cockpit ? vAngles!.pitch * 0.55 : 0), pAngles.yaw + s * 0.03 * n(0.9), roll + s * 0.05 * n(1.4), "YXZ");
+    const gaitPitch = !v ? this.bobPitch : 0;
+    cam.rotation.set(pitch + gaitPitch + s * 0.035 * n(1.1) + (v && cockpit ? vAngles!.pitch * 0.55 : 0), pAngles.yaw + s * 0.03 * n(0.9), roll + s * 0.05 * n(1.4), "YXZ");
     cam.position.y += s * 0.05 * n(1.7);
     const next = damp(cam.fov, clamp(fov, 12, 128), 14, dt || 1);
     if (Math.abs(next - cam.fov) > 0.01) {
@@ -104,24 +111,27 @@ export class Camera extends System {
     return { fov: this.rideFov(v), roll: settings.cameraRoll ? clamp(-v.yawRate * rush * 0.045, -0.06, 0.06) : 0 };
   }
 
-  private eyes(alpha: number, yaw: number): { fov: number; roll: number } {
+  private eyes(alpha: number, yaw: number, dt: number): { fov: number; roll: number } {
     const { stage, player: p, settings, sys } = this.game;
     const { weapons } = sys.arsenal;
     const at = sys.motion.ease(p, stage.camera.position, alpha);
     if (!p.alive) {
       const k = clamp01((sys.life.respawnTotal - sys.life.respawnIn) * 1.6);
       at.y += lerp(p.eye, 0.3, k * k);
+      this.bobY = this.bobLat = this.bobPitch = this.bobRoll = 0;
       return { fov: settings.fov, roll: 0.7 * k * k };
     }
-    const phase = p.stride * Math.PI;
     const gain = p.grounded ? (1 - weapons.aim * 0.8) * motionGain(settings.headBob) : 0;
-    // Walk stays near 1.3 cm. Sprint opens to about 2.6 cm. Lowest at foot plant.
-    const vertical = lerp(0.013, 0.026, p.sprinting ? 1 : clamp01((p.speed - 5.1) / 3.3));
-    const lateral = lerp(0.005, 0.007, p.sprinting ? 1 : 0);
-    const plant = 0.5 + 0.5 * Math.cos(phase * 2);
-    at.y += p.eye + p.stepOffset - p.land * 0.16 - plant * vertical * gain;
-    at.x += Math.cos(yaw) * Math.sin(phase) * lateral * gain;
-    at.z -= Math.sin(yaw) * Math.sin(phase) * lateral * gain;
-    return { fov: (settings.fov + (p.sprinting ? 5 * settings.fovKick : 0)) / weapons.zoom, roll: Math.sin(phase) * 0.014 * gain };
+    const raw = cameraBobTarget(p.stride, p.speed, p.sprinting);
+    // Heavy neck filter: the horizon stays nearly level while the weapon carries the stride.
+    const follow = dt > 0 ? dt : 1 / 60;
+    this.bobY = damp(this.bobY, raw.y * gain, 16, follow);
+    this.bobLat = damp(this.bobLat, raw.lateral * gain, 16, follow);
+    this.bobPitch = damp(this.bobPitch, clamp(raw.pitch * gain, -CAMERA_BOB_PITCH_MAX, CAMERA_BOB_PITCH_MAX), 4.5, follow);
+    this.bobRoll = damp(this.bobRoll, clamp(raw.roll * gain, -CAMERA_BOB_ROLL_MAX, CAMERA_BOB_ROLL_MAX), 4.5, follow);
+    at.y += p.eye + p.stepOffset - p.land * 0.16 + this.bobY;
+    at.x += Math.cos(yaw) * this.bobLat;
+    at.z -= Math.sin(yaw) * this.bobLat;
+    return { fov: (settings.fov + (p.sprinting ? 5 * settings.fovKick : 0)) / weapons.zoom, roll: this.bobRoll };
   }
 }

@@ -3,7 +3,7 @@ import { choice, orOff, pct, put, range, times, toggle } from "./kinds.ts";
 export const ACCESS = {
   ...put("access", "Motion", {
     cameraShake: range("Camera shake", 1, 0, 1.5, 0.05, orOff(pct)),
-    headBob: range("Head bob", 1, 0, 1.5, 0.05, orOff(pct)),
+    headBob: range("Camera bob", 0.6, 0, 1.5, 0.05, orOff(pct), "Neck-stabilised gait motion. Reduced motion turns this off."),
     weaponSway: range("Weapon sway", 1, 0, 1.5, 0.05, orOff(pct)),
     cameraRoll: toggle("Camera leans in turns", true),
     flashes: range("Bright flashes", 1, 0, 1, 0.05, orOff(pct), "Lightning and explosions"),

@@ -5,15 +5,15 @@
   "diagnostics": {
     "motion": {
       "reducedMotion": false,
-      "headBob": 1
+      "headBob": 0.6
     },
     "fpSprint": {
       "screen": null,
       "seed": 1977,
-      "geometries": 647,
+      "geometries": 648,
       "textures": 309,
-      "calls": 2310,
-      "triangles": 17664621,
+      "calls": 2308,
+      "triangles": 17681785,
       "objects": {
         "placed": 25549,
         "withGroundCover": 25549,
@@ -126,7 +126,7 @@
         "relays": [],
         "prompt": null,
         "objective": "Live skirmish",
-        "creatures": 23,
+        "creatures": 22,
         "watching": null,
         "guide": [],
         "carry": 1,
@@ -135,13 +135,20 @@
         "net": null
       }
     },
+    "fpBob": {
+      "verticalCm": 2.311824667102602,
+      "pitchDeg": 0.1827873308232896,
+      "rollDeg": 0.07704935496551932,
+      "headBob": 0.6,
+      "reducedMotion": false
+    },
     "mobile": {
       "screen": null,
       "seed": 1977,
-      "geometries": 440,
+      "geometries": 435,
       "textures": 256,
-      "calls": 398,
-      "triangles": 2616276,
+      "calls": 386,
+      "triangles": 2606294,
       "objects": {
         "placed": 22828,
         "withGroundCover": 22828,
@@ -254,7 +261,7 @@
         "relays": [],
         "prompt": null,
         "objective": "Live skirmish",
-        "creatures": 24,
+        "creatures": 22,
         "watching": null,
         "guide": [],
         "carry": 1,

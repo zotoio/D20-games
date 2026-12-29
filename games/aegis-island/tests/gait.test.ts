@@ -1,7 +1,20 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { RUN_CYCLE_MPS, RUN_CYCLE_SEC, SPRINT_CYCLE_MPS, SPRINT_CYCLE_SEC, WALK_CYCLE_MPS, WALK_CYCLE_SEC } from "../src/game/gait.ts";
+import {
+  CAMERA_BOB_PITCH_MAX,
+  CAMERA_BOB_ROLL_MAX,
+  CAMERA_BOB_SPRINT_M,
+  CAMERA_BOB_WALK_M,
+  RUN_CYCLE_MPS,
+  RUN_CYCLE_SEC,
+  SPRINT_CYCLE_MPS,
+  SPRINT_CYCLE_SEC,
+  WALK_CYCLE_MPS,
+  WALK_CYCLE_SEC,
+  cameraBobTarget,
+} from "../src/game/gait.ts";
+import { defOf } from "../src/content/settings/index.ts";
 
 const MODELS_DIR = path.resolve(import.meta.dirname, "../public/assets/models");
 
@@ -209,6 +222,32 @@ describe("locomotion stride matches ground speed", () => {
       const lean = sum / samples;
       expect(lean, `${clip} forward lean ${lean.toFixed(3)} m`).toBeGreaterThan(0.04);
     }
+  });
+
+  it("keeps the default camera bob inside the neck-stabilised range", () => {
+    const bob = defOf("headBob");
+    expect(bob.label).toBe("Camera bob");
+    expect(bob.kind === "range" ? bob.def : 0).toBe(0.6);
+    let walk = 0;
+    let sprint = 0;
+    let pitch = 0;
+    let roll = 0;
+    for (let i = 0; i < 48; i++) {
+      const stride = i / 48;
+      const w = cameraBobTarget(stride, 1.4, false);
+      const s = cameraBobTarget(stride, 8.2, true);
+      walk = Math.max(walk, -w.y);
+      sprint = Math.max(sprint, -s.y);
+      pitch = Math.max(pitch, Math.abs(s.pitch));
+      roll = Math.max(roll, Math.abs(s.roll));
+    }
+    expect(walk).toBeCloseTo(CAMERA_BOB_WALK_M);
+    expect(sprint).toBeCloseTo(CAMERA_BOB_SPRINT_M);
+    expect(CAMERA_BOB_WALK_M * 0.6).toBeGreaterThan(0.014);
+    expect(CAMERA_BOB_SPRINT_M * 0.6).toBeGreaterThan(0.032);
+    expect(CAMERA_BOB_SPRINT_M * 0.6).toBeLessThan(0.045);
+    expect(pitch).toBeLessThanOrEqual(CAMERA_BOB_PITCH_MAX);
+    expect(roll).toBeLessThanOrEqual(CAMERA_BOB_ROLL_MAX);
   });
 
   it("records the Quaternius library as CC0 with no extra restriction", () => {

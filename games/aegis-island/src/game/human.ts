@@ -26,6 +26,25 @@ const _headLookQuat = new THREE.Quaternion();
 const _headLookEuler = new THREE.Euler(0, 0, 0, "YXZ");
 const _chestFlinchQuat = new THREE.Quaternion();
 const _xAxis = new THREE.Vector3(1, 0, 0);
+const _yAxis = new THREE.Vector3(0, 1, 0);
+const _zAxis = new THREE.Vector3(0, 0, 1);
+const _ikA = new THREE.Vector3();
+const _ikB = new THREE.Vector3();
+const _ikC = new THREE.Vector3();
+const _ikTarget = new THREE.Vector3();
+const _ikPole = new THREE.Vector3();
+const _ikDir = new THREE.Vector3();
+const _ikAxis = new THREE.Vector3();
+const _ikBend = new THREE.Vector3();
+const _ikElbow = new THREE.Vector3();
+const _ikFrom = new THREE.Vector3();
+const _ikTo = new THREE.Vector3();
+const _ikOrigin = new THREE.Vector3();
+const _ikParentQ = new THREE.Quaternion();
+const _ikWorldQ = new THREE.Quaternion();
+const _ikDelta = new THREE.Quaternion();
+const _gunWorldQ = new THREE.Quaternion();
+const _handWorldQ = new THREE.Quaternion();
 
 /** Procedural spring-driven locomotion & weight transfer for NPCs, bots and other players. */
 export class HumanView {
@@ -36,7 +55,11 @@ export class HumanView {
   private flinch = 0;
   private gaitPhase = 0;
   private aimHold = 0;
-  private readonly readyArms = new Map<string, THREE.Quaternion>();
+  private gripsReady = false;
+  private readonly gripLocalL = new THREE.Vector3();
+  private readonly gripLocalR = new THREE.Vector3();
+  private readonly handRelL = new THREE.Quaternion();
+  private readonly handRelR = new THREE.Quaternion();
   private readonly armed: boolean;
   private readonly stage: Stage;
   headYaw = 0;
@@ -48,19 +71,35 @@ export class HumanView {
     stage.scene.add(rig.root);
   }
 
-  private captureReadyArms(active: SkinnedInstance): void {
-    for (const name of ["Shoulder.L", "Shoulder.R", "UpperArm.L", "UpperArm.R", "ForeArm.L", "ForeArm.R", "Hand.L", "Hand.R"]) {
-      const bone = active.bones.get(name);
-      if (bone) this.readyArms.set(name, bone.quaternion.clone());
-    }
+  /** Sample hand grips from the Aim pose so later IK can keep both hands on the rifle. */
+  private captureGrips(active: SkinnedInstance): void {
+    const gun = this.rig.joints.gun;
+    const left = active.bones.get("Hand.L");
+    const right = active.bones.get("Hand.R");
+    if (!gun || !left || !right) return;
+    gun.updateWorldMatrix(true, false);
+    left.updateWorldMatrix(true, false);
+    right.updateWorldMatrix(true, false);
+    left.updateWorldMatrix(true, false);
+    right.updateWorldMatrix(true, false);
+    gun.updateWorldMatrix(true, false);
+    left.getWorldPosition(this.gripLocalL);
+    right.getWorldPosition(this.gripLocalR);
+    gun.worldToLocal(this.gripLocalL);
+    gun.worldToLocal(this.gripLocalR);
+    gun.getWorldQuaternion(_gunWorldQ).invert();
+    left.getWorldQuaternion(this.handRelL).premultiply(_gunWorldQ);
+    right.getWorldQuaternion(this.handRelR).premultiply(_gunWorldQ);
+    this.gripsReady = true;
   }
 
   /** Bots can start a run before they ever stand in Aim, so sample the rifle pose once. */
-  private ensureReadyArms(active: SkinnedInstance): void {
-    if (!this.armed || this.readyArms.size > 0) return;
+  private ensureGrips(active: SkinnedInstance): void {
+    if (!this.armed || this.gripsReady || active !== this.rig.skinned) return;
     active.play("Aim", 0, 1);
     active.update(0);
-    this.captureReadyArms(active);
+    this.socketGun(active);
+    this.captureGrips(active);
   }
 
   hit(): void {
@@ -126,7 +165,7 @@ export class HumanView {
         this.gaitPhase = (this.gaitPhase + (speed * dt) / Math.max(0.45, cycleM)) % 1;
       }
       const poseOne = (active: SkinnedInstance): void => {
-        this.ensureReadyArms(active);
+        this.ensureGrips(active);
         if (!moving) {
           const clip = p.seated ? "Seat" : p.talking ? "Talk" : this.armed && !p.idle ? "Aim" : "Idle";
           active.play(clip, 0.18, 1);
@@ -134,15 +173,19 @@ export class HumanView {
           // Capture the rifle carry after Aim has posed the arms, not from the bind pose.
           if (this.armed && clip === "Aim") {
             this.aimHold += dt;
-            if (this.aimHold > 0.2) this.captureReadyArms(active);
+            if (this.aimHold > 0.2 && active === this.rig.skinned) {
+              this.socketGun(active);
+              this.captureGrips(active);
+            }
           } else this.aimHold = 0;
         } else {
           this.aimHold = 0;
           active.locomote({ idle: idleW, walk: walkW, run: runW, sprint: sprintW }, this.gaitPhase);
           active.update(dt);
-          if (this.armed) this.holdWeaponArms(active, speed);
           this.leanIntoMotion(active, g, speed);
+          if (this.armed) this.poseRifleUpper(active, speed);
         }
+        if (!moving || !this.armed) this.restoreSpine(active);
         const headBone = active.bones.get("Head");
         if (headBone) {
           const targetHeadYaw = clamp(this.headYaw + g.idleLookYaw, -0.75, 0.75) * 0.65;
@@ -161,6 +204,7 @@ export class HumanView {
       if (this.rig.skinnedLod1) poseOne(this.rig.skinnedLod1);
       const shown = this.rig.skinnedLod1 && !this.rig.skinned.root.visible ? this.rig.skinnedLod1 : this.rig.skinned;
       this.socketGun(shown);
+      if (this.armed && moving) this.finishRifle(shown, speed);
       return;
     }
 
@@ -236,36 +280,6 @@ export class HumanView {
     gun.userData.carryRoll = gun.rotation.z;
   }
 
-  /** Hands stay on the rifle. The chest keeps the stride counter-rotation. */
-  private holdWeaponArms(active: SkinnedInstance, speed: number): void {
-    if (this.readyArms.size === 0) return;
-    const pace = clamp01(speed / 6);
-    // Shoulders stay in the rifle pose so a turning chest does not pull the hands off the grips.
-    const hold: Record<string, number> = {
-      "Shoulder.L": 1,
-      "Shoulder.R": 1,
-      "UpperArm.L": 1,
-      "UpperArm.R": 1,
-      "ForeArm.L": 1,
-      "ForeArm.R": 1,
-      "Hand.L": 1,
-      "Hand.R": 1,
-    };
-    for (const [name, quat] of this.readyArms) {
-      const bone = active.bones.get(name);
-      if (!bone) continue;
-      bone.quaternion.slerp(quat, hold[name] ?? 0.7);
-    }
-    const gun = this.rig.joints.gun;
-    if (gun) {
-      const base = (gun.userData.carry ??= gun.position.clone()) as THREE.Vector3;
-      const plant = 0.5 + 0.5 * Math.cos(this.gaitPhase * Math.PI * 4);
-      gun.position.set(base.x, base.y - plant * 0.035 * pace, base.z);
-      const roll = (gun.userData.carryRoll ??= gun.rotation.z) as number;
-      gun.rotation.z = roll + Math.sin(this.gaitPhase * Math.PI * 2) * 0.045 * pace;
-    }
-  }
-
   private leanIntoMotion(active: SkinnedInstance, g: { torsoPitch: number; torsoRoll: number }, speed: number): void {
     const hips = active.bones.get("Hips");
     const chest = active.bones.get("Chest");
@@ -277,10 +291,218 @@ export class HumanView {
       hips.quaternion.multiply(_chestFlinchQuat);
     }
     if (chest) {
-      _headLookEuler.set(g.torsoPitch * 0.2 - extra, Math.sin(this.gaitPhase * Math.PI * 2) * 0.16, g.torsoRoll * 0.4, "YXZ");
+      _headLookEuler.set(g.torsoPitch * 0.2 - extra, 0, g.torsoRoll * 0.4, "YXZ");
       _headLookQuat.setFromEuler(_headLookEuler);
       chest.quaternion.multiply(_headLookQuat);
     }
+  }
+
+  /**
+   * Spine and shoulders counter the pelvis. Hands stay IK-locked to the rifle,
+   * and the rifle lags the torso instead of riding it as one block.
+   */
+  private poseRifleUpper(active: SkinnedInstance, speed: number): void {
+    const pace = clamp01((speed - 1.2) / 6.2);
+    const sprint = smoothstep(6.3, 7.8, speed);
+    const phase = this.gaitPhase * Math.PI * 2;
+    const swing = Math.sin(phase);
+    const plant = 0.5 + 0.5 * Math.cos(phase * 2);
+
+    const hips = active.bones.get("Hips");
+    const spine = active.bones.get("Spine");
+    const chest = active.bones.get("Chest");
+    const pelvisYaw = hips ? yawOf(hips.quaternion) : 0;
+    // 6–10° at a run, more in a sprint, opposite the pelvis.
+    const counter = clamp(-pelvisYaw * 0.35 - swing * lerp(0.11, 0.15, pace), -0.14 - sprint * 0.04, 0.14 + sprint * 0.04);
+    if (spine) {
+      // Walk and sprint hold the spine rotation still. Three.js then skips the
+      // mixer write, so a multiply would stack every frame and fold the torso.
+      holdClipPose(spine);
+      _headLookEuler.set(plant * 0.035 * pace, counter * 0.45, swing * 0.03 * pace, "YXZ");
+      _headLookQuat.setFromEuler(_headLookEuler);
+      spine.quaternion.multiply(_headLookQuat);
+      rememberProceduralPose(spine);
+      // The run clips leave spine translation alone, so the plant dip has to be absolute.
+      const baseY = (spine.userData.gaitBaseY ??= spine.position.y) as number;
+      spine.position.y = baseY - plant * 0.012 * pace;
+    }
+    if (chest) {
+      _headLookEuler.set(plant * 0.04 * pace, counter * 0.55, -swing * 0.025 * pace, "YXZ");
+      _headLookQuat.setFromEuler(_headLookEuler);
+      chest.quaternion.multiply(_headLookQuat);
+    }
+
+    for (const [name, side] of [["Shoulder.L", 1], ["Shoulder.R", -1]] as const) {
+      const shoulder = active.bones.get(name);
+      if (!shoulder) continue;
+      _headLookEuler.set(plant * 0.02 * pace, -counter * 0.35, side * plant * 0.03 * pace, "YXZ");
+      _headLookQuat.setFromEuler(_headLookEuler);
+      shoulder.quaternion.multiply(_headLookQuat);
+    }
+  }
+
+  private restoreSpine(active: SkinnedInstance): void {
+    const spine = active.bones.get("Spine");
+    if (!spine) return;
+    const baseY = spine.userData.gaitBaseY;
+    if (typeof baseY === "number") spine.position.y = baseY;
+    const clip = spine.userData.gaitClipQ as THREE.Quaternion | undefined;
+    const out = spine.userData.gaitOutQ as THREE.Quaternion | undefined;
+    // Idle usually rewrites the spine. If that track is still, put the clip pose back.
+    if (clip && out && spine.quaternion.angleTo(out) < 1e-4) spine.quaternion.copy(clip);
+    spine.userData.gaitOutQ = undefined;
+  }
+
+  /** Rifle lags the torso. Both skeletons then IK their hands onto the same grips. */
+  private finishRifle(shown: SkinnedInstance, speed: number): void {
+    const gun = this.rig.joints.gun;
+    if (!gun) return;
+    const pace = clamp01((speed - 1.2) / 6.2);
+    const lagPhase = (this.gaitPhase - 0.08 + 1) % 1;
+    const lag = lagPhase * Math.PI * 2;
+    const lagPlant = 0.5 + 0.5 * Math.cos(lag * 2);
+    const plant = 0.5 + 0.5 * Math.cos(this.gaitPhase * Math.PI * 4);
+    const base = (gun.userData.carry ??= gun.position.clone()) as THREE.Vector3;
+    gun.position.set(base.x, base.y - lagPlant * 0.018 * pace, base.z + Math.sin(lag) * 0.006 * pace);
+    const roll = (gun.userData.carryRoll ??= gun.rotation.z) as number;
+    gun.rotation.z = roll + Math.sin(lag) * 0.05 * pace;
+    if (!this.gripsReady) return;
+    for (let i = 0; i < 3; i++) this.pullRifleIntoReach(shown, gun);
+    gun.updateWorldMatrix(true, false);
+    this.lockHand(shown, "L", gun, this.gripLocalL, this.handRelL, plant, pace);
+    this.lockHand(shown, "R", gun, this.gripLocalR, this.handRelR, plant, pace);
+    const other = shown === this.rig.skinned ? this.rig.skinnedLod1 : this.rig.skinned;
+    if (other) {
+      this.lockHand(other, "L", gun, this.gripLocalL, this.handRelL, plant, pace);
+      this.lockHand(other, "R", gun, this.gripLocalR, this.handRelR, plant, pace);
+    }
+  }
+
+  /** Slide the rifle back toward the chest if a grip has moved past arm reach. */
+  private pullRifleIntoReach(active: SkinnedInstance, gun: THREE.Object3D): void {
+    for (const side of ["R", "L"] as const) {
+      const shoulder = active.bones.get(`UpperArm.${side}`);
+      const fore = active.bones.get(`ForeArm.${side}`);
+      const hand = active.bones.get(`Hand.${side}`);
+      if (!shoulder || !fore || !hand) continue;
+      gun.updateWorldMatrix(true, false);
+      shoulder.getWorldPosition(_ikA);
+      fore.getWorldPosition(_ikB);
+      hand.getWorldPosition(_ikC);
+      const reach = _ikA.distanceTo(_ikB) + _ikB.distanceTo(_ikC) - 0.015;
+      _ikTarget.copy(side === "R" ? this.gripLocalR : this.gripLocalL);
+      gun.localToWorld(_ikTarget);
+      const need = _ikA.distanceTo(_ikTarget);
+      if (need <= reach) continue;
+      _ikDir.copy(_ikA).sub(_ikTarget).normalize();
+      gun.getWorldPosition(_ikOrigin);
+      _ikOrigin.addScaledVector(_ikDir, need - reach);
+      gun.parent?.worldToLocal(_ikOrigin);
+      gun.position.copy(_ikOrigin);
+    }
+  }
+
+  private lockHand(
+    active: SkinnedInstance,
+    side: "L" | "R",
+    gun: THREE.Object3D,
+    grip: THREE.Vector3,
+    handRel: THREE.Quaternion,
+    plant: number,
+    pace: number,
+  ): void {
+    const upper = active.bones.get(`UpperArm.${side}`);
+    const fore = active.bones.get(`ForeArm.${side}`);
+    const hand = active.bones.get(`Hand.${side}`);
+    if (!upper || !fore || !hand) return;
+    _ikTarget.copy(grip);
+    gun.updateWorldMatrix(true, false);
+    gun.localToWorld(_ikTarget);
+    fore.getWorldPosition(_ikPole);
+    // Elbow give: the pole drops a little at plant so the arm absorbs the stride.
+    _ikPole.y -= 0.04 + plant * 0.05 * pace;
+    solveTwoBone(upper, fore, hand, _ikTarget, _ikPole);
+    gun.getWorldQuaternion(_gunWorldQ);
+    _handWorldQ.copy(_gunWorldQ).multiply(handRel);
+    hand.parent?.getWorldQuaternion(_ikParentQ);
+    hand.quaternion.copy(_ikParentQ.invert().multiply(_handWorldQ));
+  }
+}
+
+/**
+ * Three.js writes a bone only when the clip sample changes. A constant track
+ * leaves last frame's procedural offset in place, so start from the clip pose.
+ */
+function holdClipPose(bone: THREE.Bone): void {
+  const clip = bone.userData.gaitClipQ as THREE.Quaternion | undefined;
+  const out = bone.userData.gaitOutQ as THREE.Quaternion | undefined;
+  if (!clip || !out) {
+    bone.userData.gaitClipQ = bone.quaternion.clone();
+    return;
+  }
+  if (bone.quaternion.angleTo(out) < 1e-4) bone.quaternion.copy(clip);
+  else (bone.userData.gaitClipQ as THREE.Quaternion).copy(bone.quaternion);
+}
+
+function rememberProceduralPose(bone: THREE.Bone): void {
+  const out = (bone.userData.gaitOutQ ??= new THREE.Quaternion()) as THREE.Quaternion;
+  out.copy(bone.quaternion);
+}
+
+function yawOf(q: THREE.Quaternion): number {
+  return Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z));
+}
+
+function rotateBoneToward(bone: THREE.Bone, fromWorld: THREE.Vector3, toWorld: THREE.Vector3): void {
+  bone.getWorldPosition(_ikOrigin);
+  _ikFrom.copy(fromWorld).sub(_ikOrigin);
+  _ikTo.copy(toWorld).sub(_ikOrigin);
+  if (_ikFrom.lengthSq() < 1e-10 || _ikTo.lengthSq() < 1e-10) return;
+  _ikFrom.normalize();
+  _ikTo.normalize();
+  _ikDelta.setFromUnitVectors(_ikFrom, _ikTo);
+  bone.getWorldQuaternion(_ikWorldQ);
+  _ikWorldQ.premultiply(_ikDelta);
+  bone.parent?.getWorldQuaternion(_ikParentQ);
+  bone.quaternion.copy(_ikParentQ.invert().multiply(_ikWorldQ));
+  bone.updateWorldMatrix(false, true);
+}
+
+/** Two-bone IK. The pole keeps the elbow on the same side as the current bend. */
+function solveTwoBone(upper: THREE.Bone, fore: THREE.Bone, hand: THREE.Bone, target: THREE.Vector3, pole: THREE.Vector3): void {
+  upper.updateWorldMatrix(true, true);
+  upper.getWorldPosition(_ikA);
+  fore.getWorldPosition(_ikB);
+  hand.getWorldPosition(_ikC);
+  const lab = _ikA.distanceTo(_ikB);
+  const lcb = _ikC.distanceTo(_ikB);
+  let lat = _ikA.distanceTo(target);
+  const maxReach = (lab + lcb) * 0.995;
+  const minReach = Math.abs(lab - lcb) + 1e-4;
+  lat = clamp(lat, minReach, maxReach);
+  _ikDir.copy(target).sub(_ikA);
+  if (_ikDir.lengthSq() < 1e-10) return;
+  _ikDir.normalize();
+  _ikAxis.copy(pole).sub(_ikA).cross(_ikDir);
+  if (_ikAxis.lengthSq() < 1e-8) _ikAxis.crossVectors(_ikDir, _yAxis);
+  if (_ikAxis.lengthSq() < 1e-8) _ikAxis.crossVectors(_ikDir, _zAxis);
+  _ikAxis.normalize();
+  _ikBend.copy(_ikAxis).cross(_ikDir).normalize();
+  const cosA = clamp((lab * lab + lat * lat - lcb * lcb) / (2 * lab * lat), -1, 1);
+  const angA = Math.acos(cosA);
+  _ikElbow.copy(_ikA).addScaledVector(_ikDir, Math.cos(angA) * lab).addScaledVector(_ikBend, Math.sin(angA) * lab);
+  rotateBoneToward(upper, _ikB, _ikElbow);
+  fore.getWorldPosition(_ikB);
+  hand.getWorldPosition(_ikC);
+  rotateBoneToward(fore, _ikC, target);
+  // A few reach passes close the last centimetres after the analytic bend.
+  for (let i = 0; i < 4; i++) {
+    fore.getWorldPosition(_ikB);
+    hand.getWorldPosition(_ikC);
+    rotateBoneToward(fore, _ikC, target);
+    upper.getWorldPosition(_ikA);
+    hand.getWorldPosition(_ikC);
+    rotateBoneToward(upper, _ikC, target);
   }
 }
 

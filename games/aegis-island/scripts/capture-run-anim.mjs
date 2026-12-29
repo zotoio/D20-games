@@ -89,6 +89,7 @@ async function boot(width, height, mobile = false) {
       fringe: 0,
       bloom: 0,
       showClock: false,
+      headBob: 0.6,
     });
     h.setSeed(1977, "skirmish", true);
   }, mobile);
@@ -176,6 +177,29 @@ try {
     (h) => h.step(1 / 60, true),
   );
   notes.diagnostics.fpSprint = await hooks(desk.page, (h) => h.getDiagnostics());
+  notes.diagnostics.fpBob = await hooks(desk.page, (h) => {
+    const cam = h.app.game.stage.camera;
+    const p = h.app.game.player;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    let maxPitch = 0;
+    let maxRoll = 0;
+    for (let i = 0; i < 90; i++) {
+      h.step(1 / 60, true);
+      const bob = cam.position.y - (p.y + p.eye + p.stepOffset);
+      minY = Math.min(minY, bob);
+      maxY = Math.max(maxY, bob);
+      maxPitch = Math.max(maxPitch, Math.abs(cam.rotation.x - p.pitch));
+      maxRoll = Math.max(maxRoll, Math.abs(cam.rotation.z));
+    }
+    return {
+      verticalCm: (maxY - minY) * 100,
+      pitchDeg: maxPitch * 180 / Math.PI,
+      rollDeg: maxRoll * 180 / Math.PI,
+      headBob: h.app.game.settings.headBob,
+      reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+    };
+  });
   await hooks(desk.page, (h) => {
     h.hold("forward", false);
     h.hold("sprint", false);

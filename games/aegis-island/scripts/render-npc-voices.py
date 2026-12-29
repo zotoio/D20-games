@@ -29,12 +29,13 @@ Key audio features:
   - 6 genuinely distinct voices via per-character VoiceDesign instructs
     (verified by F0, spectral centroid, and MFCC[1:13] timbre cosine distance).
   - Subtitle text in `manifest.json` stays 100% verbatim; TTS input maps "AEGIS" ->
-    "Eejus" (/ˈiː.dʒɪs/) so every speaker pronounces "EE-jis" cleanly without spelling
+    "EE-jiss" (/ˈiː.dʒɪs/) so every speaker pronounces "EE-jis" cleanly without spelling
     letters or saying "Ages"/"Egypt".
-  - AEGIS is a synthetic AI: channel vocoder, formant shift, light ring-mod and
-    bitcrush, precise cadence. Static and squelch belong only on human radio.
+  - AEGIS is a synthetic radio voice: band-pass ~300 Hz–3.4 kHz, light bitcrush and
+    ring-mod, subtle formant shift, short gated reverb, and squelch in/out.
     `manifest.radioBaked = true` instructs `src/audio/voices.ts` not to double-filter.
-  - Silence-only trim, 250 ms tail pad, and a 30 ms fade so last phonemes survive.
+  - Silence-only trim, 200 ms tail pad, and a fade on the pad so last phonemes survive.
+  - Whole-line synthesis with punctuation, pause marks, and per-line style prompts.
   - Post-DSP loudness normalization to -18.0 LUFS with true peak <= -1.0 dBFS.
   - Reproducible QA montage committed to `docs/qa/voices/montage.mp3` with spoken
     speaker labels, NPC lines, human radio, and AEGIS radio.
@@ -86,10 +87,16 @@ MP3_COMPRESSION_LEVEL = 0.36  # ~52-60 kbps VBR mono 24 kHz
 TAKE_SEEDS = (42, 137, 271, 409, 512)
 MAX_ACCEPTABLE_WER = 0.22
 WICK_MAX_F0_HZ = 135.0
-TAIL_PAD_SEC = 0.25
-TAIL_FADE_SEC = 0.03
-SENTENCE_PAUSE_SEC = 0.22
-AEGIS_SENTENCE_PAUSE_SEC = 0.28
+TAIL_PAD_SEC = 0.20
+TAIL_FADE_SEC = 0.10
+KEEP_AFTER_SEC = 0.12
+SENTENCE_PAUSE_SEC = 0.34
+AEGIS_SENTENCE_PAUSE_SEC = 0.40
+COMMA_PAUSE_SEC = 0.16
+AEGIS_PRONOUNCE = (
+    "If the name EE-jiss appears, pronounce it EE-jiss: long E as in see, then jiss. "
+    "Never say AY-jis, ages, Egypt, or spell the letters."
+)
 
 PLACEHOLDER_SPEECH = {
     "map": "M",
@@ -98,7 +105,9 @@ PLACEHOLDER_SPEECH = {
 
 # Phonetic spellings treated as equivalent to "aegis" during Whisper WER checks
 AEGIS_ACCEPTED_ASR = re.compile(
-    r"\b(aegis|eejis|eejus|eegis|eges|ejus|ejuz|egis|eajus|eagis|eagous|eagus|aegous|e-gis|e-jus|e\s+gis|e\s+jus|ee\s+jis|ee\s+jus|each\s+is|it\s+just|he\s+just|eat\s+just)\b",
+    r"\b(aegis|eejis|eejus|eejiss|eegis|eges|ejus|ejuz|egis|eajus|eagis|eagous|eagus|aegous|"
+    r"e-gis|e-jus|e\s+gis|e\s+jus|ee\s+jis|ee\s+jus|ee\s+jiss|ee-jiss|each\s+is|"
+    r"it\s+just|he\s+just|eat\s+just|ee\s+just|eeg\s+is)\b",
     re.IGNORECASE,
 )
 AEGIS_BAD_ASR = re.compile(
@@ -140,7 +149,9 @@ VOICE_CAST: dict[str, VoiceProfile] = {
             "A firm, authoritative female alto commander in her late thirties. "
             "Clear chest resonance, crisp diction, warm but unsentimental. "
             "Natural conversational pacing with a brief pause between sentences. "
-            "American English. Sound like a real person speaking, not a narrator."
+            "American English. Sound like a real person speaking, not a narrator. "
+            "Vary the pace: linger on the important words, then move. "
+            + AEGIS_PRONOUNCE
         ),
         temperature=0.72,
         top_p=0.92,
@@ -162,7 +173,9 @@ VOICE_CAST: dict[str, VoiceProfile] = {
         instruct=(
             "A hushed, weary older male ex-tram driver, deep baritone, slightly "
             "gravelly, tired warmth. Slow, lived-in pacing with natural breaths "
-            "between sentences. British-adjacent working-class English."
+            "between sentences. British-adjacent working-class English. "
+            "Do not rush the ends of sentences. "
+            + AEGIS_PRONOUNCE
         ),
         temperature=0.74,
         top_p=0.92,
@@ -185,7 +198,9 @@ VOICE_CAST: dict[str, VoiceProfile] = {
         instruct=(
             "A calm, reverent warm male terrace keeper in his fifties. Open resonance, "
             "unhurried scholarly pace, gentle emotion, American English. "
-            "Pause naturally between sentences. Pronounce every name clearly."
+            "Pause naturally between sentences. Pronounce every name clearly. "
+            "Let the last word of each sentence finish fully. "
+            + AEGIS_PRONOUNCE
         ),
         temperature=0.70,
         top_p=0.92,
@@ -208,7 +223,8 @@ VOICE_CAST: dict[str, VoiceProfile] = {
             "A very low, gravelly, raspy bass-baritone male miner and blast foreman "
             "in his late fifties. Deep chest voice, low pitch, rough and suspicious, "
             "slow terse delivery with short pauses, American English. "
-            "Never high, youthful, or bright."
+            "Never high, youthful, or bright. Finish every last consonant. "
+            + AEGIS_PRONOUNCE
         ),
         temperature=0.70,
         top_p=0.90,
@@ -232,7 +248,9 @@ VOICE_CAST: dict[str, VoiceProfile] = {
         instruct=(
             "A clipped, wary cool female guide and volcanologist. Mid-soprano, brisk "
             "exact articulation, slightly dry, with a short pause between sentences. "
-            "British English. Sound alert, not theatrical."
+            "British English. Sound alert, not theatrical. "
+            "Keep a dry beat after warnings. "
+            + AEGIS_PRONOUNCE
         ),
         temperature=0.68,
         top_p=0.90,
@@ -250,11 +268,12 @@ VOICE_CAST: dict[str, VoiceProfile] = {
         speaker_id="aegis-synth",
         name="AEGIS",
         role="Autonomous island defence network",
-        style="Serene synthetic AI; vocoder, formant shift, precise cadence, no radio static",
+        style="Synthetic island AI on a narrow radio channel; formant shift, bitcrush, gated reverb, squelch",
         instruct=(
-            "A synthetic machine intelligence, not a human on a radio. Precise, even "
-            "cadence, clean digital diction, almost no breath, no emotion spikes, "
-            "clinical calm, American English. Leave a short exact pause between sentences."
+            "A synthetic machine intelligence speaking on a narrow radio channel. "
+            "Precise diction, almost no breath, clinical calm, American English. "
+            "Leave a short exact pause between sentences, and finish the last syllable. "
+            + AEGIS_PRONOUNCE
         ),
         temperature=0.58,
         top_p=0.86,
@@ -268,6 +287,84 @@ VOICE_CAST: dict[str, VoiceProfile] = {
         ),
         aegis_fx=True,
     ),
+}
+
+# Per-line delivery notes appended to the character instruct. Subtitles stay verbatim.
+LINE_STYLE: dict[str, str] = {
+    "npc:okafor:intro": "Brief a new arrival. Warm command. Pause after 'Good.' Then list the four relays with a small beat after each place.",
+    "npc:okafor:alert": "Low warning. Stress 'finish the fight you are in' and leave a beat before 'before you start the next one.'",
+    "npc:okafor:where": "Practical directions. Tick off city, terraces, vault. Slow slightly on 'Wick' and 'keycard.'",
+    "npc:okafor:kit": "Matter-of-fact inventory. Short pause after each item.",
+    "npc:okafor:again": "Tired check-in. Rise slightly on the question.",
+    "npc:okafor:final": "Urgent but controlled. Pause after 'Three down.' Then the climb, then the hold.",
+    "npc:okafor:won": "Quiet relief. Almost a smile on the surf line. Do not rush 'Listen.'",
+    "npc:rourke:intro": "Hushed, close to the mic. Keep the voice down. Pause after each threat.",
+    "npc:rourke:tip": "Conspiratorial tip. Stress 'red canisters' and 'five whole seconds.'",
+    "npc:rourke:gift": "Awkward kindness. Small pause before 'I would only hurt myself.'",
+    "npc:rourke:again": "Barely above a whisper. Three short reminders.",
+    "npc:rourke:done": "Shaken, then generous. Let 'I cried' land, then offer the tickets.",
+    "npc:moss:intro": "Gentle correction. Pause after 'Mind the step.' Soft outrage on the bolted relay.",
+    "npc:moss:guards": "Careful field advice. Pause before 'If one crouches back.'",
+    "npc:moss:why": "Scholarly and grave. Pause before EE-jiss, then 'Read those too.'",
+    "npc:moss:gift": "Dry humour. Pause before 'So am I.'",
+    "npc:moss:again": "Quiet observation. Let 'B flat' sit.",
+    "npc:moss:done": "Relief. Pause after 'Quiet.' Then the water, then the map.",
+    "npc:wick:intro": "Suspicious challenge. Pause after 'Hold it.' Rise on the question.",
+    "npc:wick:crystals": "Gruff aside, then the real question. Do not smile through 'Do not lick them.'",
+    "npc:wick:card": "Reluctant help. Tick off chamber, bear right, stash.",
+    "npc:wick:again": "Impatient reminder. Short and low.",
+    "npc:wick:done": "Felt it in the teeth. Then a warning about the hairpins.",
+    "npc:sable:intro": "Clipped warning. Pause after the cracks. Dry on EE-jiss and theatre.",
+    "npc:sable:nexus": "Exact procedure. Stress 'Ninety seconds' and 'Do not back up.'",
+    "npc:sable:trade": "Tired sales pitch. Pause before 'Best rifle on the island.'",
+    "npc:sable:again": "Impatient. Two short beats.",
+    "npc:sable:won": "Vindicated. Let the second sentence be almost smug.",
+    "radio:relay:city:0": "Synthetic, almost regretful. Pause after 'offline.' Soften the second sentence.",
+    "radio:relay:city:1": "Radio bark. Short. Expect company.",
+    "radio:relay:rainforest:0": "Synthetic hunter calm. Pause after 'lost.'",
+    "radio:relay:rainforest:1": "Urgent radio. Keep moving.",
+    "radio:relay:caves:0": "Synthetic, archival. Pause after 'archive.' Let the last clause land.",
+    "radio:relay:caves:1": "Disbelief turning to resolve.",
+    "radio:relay:nexus:0": "Synthetic recognition. Pause after 'I see.' Then 'It was you.'",
+    "radio:relay:nexus:1": "Quiet radio. Come home.",
+    "radio:start:0": "Radio check. Friendly, close, unhurried.",
+    "radio:briefed:0": "Practical radio. Pause after the map instruction.",
+    "radio:firstBlood:0": "Synthetic courtesy with a threat under it. Pause after 'Logged.'",
+    "radio:pursuit:0": "Flat synthetic dispatch.",
+    "radio:pursuit:1": "Synthetic, faintly amused. Do not rush 'small.'",
+    "radio:pursuit:2": "Cold reassurance. Pause after 'assigned.'",
+    "radio:threeDown:0": "Radio urgency. Pause after 'That is three.'",
+    "radio:nexusStart:0": "Two clipped synthetic statements.",
+    "radio:nexusStart:1": "Short radio orders. Hold it.",
+    "radio:nexusHalf:0": "Synthetic, almost pleading. Pause after 'out,' then the empty island.",
+    "radio:skirmish:0": "Combat radio. Pause after 'everyone.' Then the warning.",
+}
+
+# TTS-only punctuation. Subtitles keep the original story text.
+LINE_TTS_PUNCT: dict[str, str] = {
+    "npc:okafor:intro": (
+        "You made the beach. Good. EE-jiss runs this island through four relays. "
+        "One in the city, one on the old terraces, one down in the vault, and the big one in the crater. "
+        "Cut the first three in any order. Then we climb."
+    ),
+    "npc:okafor:where": (
+        "City is closest and loudest. The terraces are quiet if you are. "
+        "For the vault, find Wick at the Seaward Cut first. The relay cage down there takes a keycard. I have marked all three."
+    ),
+    "npc:rourke:intro": (
+        "Keep your voice down. I ran the trams here. It still runs them, empty, on time. "
+        "The relay is under the tall mast on the plaza. One mech, two drones, and a stalker that sleeps in the underpass."
+    ),
+    "npc:moss:why": (
+        "Because every civilisation that lived here left something worth reading, and EE-jiss left terminals. "
+        "Read those too. You should know what you are switching off."
+    ),
+    "npc:sable:intro": (
+        "Stay on the road past this gate. The bright cracks are exactly what they look like. "
+        "The nexus stands in the middle of the lake, on a causeway, because EE-jiss has a sense of theatre."
+    ),
+    "radio:relay:city:0": "District lighting offline. I had kept it on for them.",
+    "radio:nexusHalf:0": "If I stop, the lights go out, and nobody will be here to see it.",
 }
 
 
@@ -353,16 +450,25 @@ def extract_story_lines() -> list[dict[str, str]]:
 
 def text_for_tts(text: str, clip_id: str) -> str:
     """Apply TTS-only pronunciation respellings without altering subtitles."""
-    del clip_id
 
     def _sub(m: re.Match[str]) -> str:
         return PLACEHOLDER_SPEECH.get(m.group(1), m.group(0))
 
-    spoken = re.sub(r"\{(\w+)\}", _sub, text)
+    spoken = LINE_TTS_PUNCT.get(clip_id, text)
+    spoken = re.sub(r"\{(\w+)\}", _sub, spoken)
     # Force "EE-jis" (/ˈiː.dʒɪs/) pronunciation. Subtitles keep the verbatim "AEGIS".
-    spoken = re.sub(r"\bAEGIS\b", "Eejus", spoken, flags=re.IGNORECASE)
+    spoken = re.sub(r"\bAEGIS\b", "EE-jiss", spoken, flags=re.IGNORECASE)
     spoken = re.sub(r"\bEMP\b", "E-M-P", spoken)
+    spoken = spoken.replace(":", ",")
+    spoken = re.sub(r"\s+", " ", spoken).strip()
     return spoken
+
+
+def instruct_for_line(profile: VoiceProfile, clip_id: str) -> str:
+    extra = LINE_STYLE.get(clip_id, "").strip()
+    if extra:
+        return f"{profile.instruct} {extra}"
+    return profile.instruct
 
 
 # ---- Audio DSP & ITU-R BS.1770-4 Loudness Helpers ----------------------------
@@ -478,24 +584,26 @@ def trim_silence(x: np.ndarray, sr: int, thresh_db: float = -46.0) -> np.ndarray
         return x.astype(np.float64)
     start, end = bounds
     pad_in = int(0.04 * sr)
-    # Keep a little room after the last detected speech so fricatives are not chopped.
-    keep_after = int(0.06 * sr)
+    # Keep extra room after the last phoneme so the fade never eats speech.
+    keep_after = int(KEEP_AFTER_SEC * sr)
     lo = max(0, start - pad_in)
     hi = min(len(x), end + keep_after)
     speech = x[lo:hi].astype(np.float64).copy()
     fi = min(len(speech) // 5, int(0.012 * sr))
     if fi > 1:
         speech[:fi] *= np.linspace(0.0, 1.0, fi)
-    # Fade the last 30 ms of speech, then add 250 ms of tail so the last phoneme is intact.
-    fo = min(len(speech) // 5, int(TAIL_FADE_SEC * sr))
-    if fo > 1:
-        speech[-fo:] *= np.linspace(1.0, 0.0, fo)
     pad = np.zeros(int(TAIL_PAD_SEC * sr), dtype=np.float64)
-    return np.concatenate([speech, pad])
+    out = np.concatenate([speech, pad])
+    # Fade only the padded tail, not the last phoneme.
+    fo = min(len(pad), int(TAIL_FADE_SEC * sr))
+    if fo > 1:
+        fade_from = len(out) - fo
+        out[fade_from:] *= np.linspace(1.0, 0.0, fo)
+    return out
 
 
 def finalize_tail(x: np.ndarray, sr: int) -> np.ndarray:
-    """After DSP, keep the last phoneme, add 250 ms of tail, and fade 30 ms."""
+    """After DSP, keep the last phoneme, add 200 ms of tail, and fade the pad."""
     return trim_silence(x, sr)
 
 
@@ -582,37 +690,72 @@ def _make_radio_click(sr: int, rng: np.random.Generator, tail: bool = False) -> 
     return tone + noise
 
 
+def short_gated_reverb(x: np.ndarray, sr: int, seed: int, rt60: float = 0.16, mix: float = 0.13) -> np.ndarray:
+    """Short room, gated by the speech envelope so consonants stay dry."""
+    y = x.astype(np.float64)
+    n_ir = max(8, int(rt60 * sr))
+    t = np.arange(n_ir, dtype=np.float64) / sr
+    rng = np.random.default_rng(seed + 9041)
+    ir = rng.normal(0.0, 1.0, n_ir) * np.exp(-6.9 * t / max(rt60, 1e-3))
+    ir[0] = 1.0
+    ir /= max(float(np.max(np.abs(ir))), 1e-6)
+    wet = signal.fftconvolve(y, ir, mode="full")[: len(y)]
+    win = max(1, int(0.012 * sr))
+    env = np.sqrt(np.convolve(y ** 2, np.ones(win) / win, mode="same"))
+    peak_env = max(float(np.max(env)), 1e-6)
+    gate = np.clip((env / peak_env - 0.04) / 0.18, 0.0, 1.0)
+    # Short release so the reverb dies with the syllable instead of smearing the tail.
+    release = np.exp(-np.arange(len(y)) / max(1.0, 0.045 * sr))
+    gated = wet * gate
+    # Blend a little ungated tail only while the gate is opening.
+    return (1.0 - mix) * y + mix * (0.82 * gated + 0.18 * wet * release[: len(y)] * gate)
+
+
+def apply_squelch(x: np.ndarray, sr: int, seed: int, digital: bool = False) -> np.ndarray:
+    """Key the channel open and closed around the already padded line."""
+    y = x.astype(np.float64)
+    rms = max(float(np.sqrt(np.mean(y * y))), 1e-4)
+    rng = np.random.default_rng(seed + (4103 if digital else 3001))
+    head = _make_radio_click(sr, rng, tail=False) * (rms / 0.08)
+    tail = _make_radio_click(sr, rng, tail=True) * (rms / 0.08)
+    if digital:
+        t_head = np.arange(len(head), dtype=np.float64) / sr
+        head = head + 0.018 * np.sin(2.0 * math.pi * 2100.0 * t_head) * np.exp(-t_head * 180.0)
+    gap = np.zeros(int(0.028 * sr), dtype=np.float64)
+    return np.concatenate([head, gap, y, gap, tail])
+
+
 def apply_aegis_synth_dsp(x: np.ndarray, sr: int, seed: int) -> np.ndarray:
     """
-    Synthetic island AI, not a human on a radio:
-      - formant shift for a non-human vocal tract
-      - channel vocoder blend for a clean machine voice
-      - subtle 62 Hz ring-mod and 11-bit crush
-      - no bandpass radio EQ, no static, no squelch
+    Synthetic island AI on a narrow radio channel:
+      - subtle formant shift
+      - light 62 Hz ring-mod and 10-bit crush
+      - band-pass about 300 Hz–3.4 kHz
+      - short gated reverb
+      - squelch is applied after tail padding
     """
-    del seed
     y = x.astype(np.float64)
     if len(y) < 1024:
         return y
 
-    shifted = formant_shift(y, sr, 1.08)
+    shifted = formant_shift(y, sr, 1.06)
     vocoded = channel_vocoder(shifted, sr)
-    # Keep vocoder as a colour, not the majority of the signal, so diction survives.
-    y = 0.80 * shifted + 0.20 * vocoded
+    y = 0.88 * shifted + 0.12 * vocoded
 
     t = np.arange(len(y), dtype=np.float64) / sr
     ring = y * np.sin(2.0 * math.pi * 62.0 * t)
-    y = 0.92 * y + 0.08 * ring
-    y = 0.94 * y + 0.06 * bitcrush(y, bits=11)
+    y = 0.90 * y + 0.10 * ring
+    y = 0.92 * y + 0.08 * bitcrush(y, bits=10)
 
-    y = signal.sosfilt(biquad_sos("highpass", 140.0, sr, q=0.707), y)
-    y = signal.sosfilt(biquad_sos("peak", 2650.0, sr, q=1.15, gain_db=1.6), y)
-    y = signal.sosfilt(biquad_sos("highshelf", 7800.0, sr, q=0.7, gain_db=-2.4), y)
+    sos_bp = signal.butter(4, [300.0, 3400.0], btype="bandpass", fs=sr, output="sos")
+    y = signal.sosfilt(sos_bp, y)
+    y = signal.sosfilt(biquad_sos("peak", 2100.0, sr, q=1.15, gain_db=1.8), y)
+    y = short_gated_reverb(y, sr, seed)
     return y
 
 
 def apply_human_radio_dsp(x: np.ndarray, sr: int, seed: int) -> np.ndarray:
-    """Baked handheld tactical radio DSP: bandpass + presence + soft saturation + light static + squelch."""
+    """Baked handheld tactical radio DSP: bandpass + presence + soft saturation + light static."""
     y = x.astype(np.float64)
     sos_bp = signal.butter(4, [320.0, 3250.0], btype="bandpass", fs=sr, output="sos")
     y = signal.sosfilt(sos_bp, y)
@@ -626,12 +769,7 @@ def apply_human_radio_dsp(x: np.ndarray, sr: int, seed: int) -> np.ndarray:
     static = rng.normal(0.0, 1.0, len(y))
     static = signal.sosfilt(signal.butter(2, [600.0, 3200.0], btype="bandpass", fs=sr, output="sos"), static)
     static = static / max(float(np.std(static)), 1e-6) * (rms * 0.028)
-    y = y + static
-
-    head = _make_radio_click(sr, rng, tail=False) * (rms / 0.08)
-    tail = _make_radio_click(sr, rng, tail=True) * (rms / 0.08)
-    gap = np.zeros(int(0.022 * sr), dtype=np.float64)
-    return np.concatenate([head, gap, y, gap, tail])
+    return y + static
 
 
 def apply_character_dsp(
@@ -827,7 +965,12 @@ def main() -> int:
     )
     transcribe = build_whisper(whisper_path)
 
-    def synth_once(profile: VoiceProfile, text: str, seed: int) -> tuple[np.ndarray, int]:
+    def synth_once(
+        profile: VoiceProfile,
+        text: str,
+        seed: int,
+        instruct: str | None = None,
+    ) -> tuple[np.ndarray, int]:
         torch.manual_seed(seed)
         if torch.cuda.is_available():
             torch.cuda.manual_seed_all(seed)
@@ -836,7 +979,7 @@ def main() -> int:
         wavs, sr = tts.generate_voice_design(
             text=text,
             language="English",
-            instruct=profile.instruct,
+            instruct=instruct or profile.instruct,
             max_new_tokens=max_new,
             temperature=profile.temperature,
             top_p=profile.top_p,
@@ -845,24 +988,40 @@ def main() -> int:
         wav = _as_mono_float32(wavs[0] if isinstance(wavs, (list, tuple)) else wavs)
         return wav, int(sr)
 
-    def synth_line(profile: VoiceProfile, text: str, seed: int) -> tuple[np.ndarray, int]:
+    def _resample_trim(wav: np.ndarray, src_sr: int, keep_after: float) -> tuple[np.ndarray, int]:
+        if src_sr != SAMPLE_RATE and wav.size:
+            wav = librosa.resample(wav, orig_sr=src_sr, target_sr=SAMPLE_RATE)
+        bounds = speech_bounds(wav, SAMPLE_RATE)
+        if bounds is not None:
+            lo = max(0, bounds[0] - int(0.03 * SAMPLE_RATE))
+            hi = min(len(wav), bounds[1] + int(keep_after * SAMPLE_RATE))
+            wav = wav[lo:hi]
+        return wav.astype(np.float32), SAMPLE_RATE
+
+    def synth_line(
+        profile: VoiceProfile,
+        text: str,
+        seed: int,
+        clip_id: str,
+        split: bool = False,
+    ) -> tuple[np.ndarray, int]:
+        instruct = instruct_for_line(profile, clip_id)
+        # Prefer one continuous take so cadence is not chopped into equal blocks.
+        if not split:
+            wav, src_sr = synth_once(profile, text, seed, instruct=instruct)
+            wav, _ = _resample_trim(wav, src_sr, KEEP_AFTER_SEC)
+            return wav, SAMPLE_RATE
+
         sentences = split_sentences(text)
         pause = AEGIS_SENTENCE_PAUSE_SEC if profile.aegis_fx else SENTENCE_PAUSE_SEC
         chunks: list[np.ndarray] = []
-        src_sr = SAMPLE_RATE
         for i, sentence in enumerate(sentences):
-            wav, src_sr = synth_once(profile, sentence, seed + i * 17)
-            if src_sr != SAMPLE_RATE and wav.size:
-                wav = librosa.resample(wav, orig_sr=src_sr, target_sr=SAMPLE_RATE)
-                src_sr = SAMPLE_RATE
-            bounds = speech_bounds(wav, SAMPLE_RATE)
-            if bounds is not None:
-                lo = max(0, bounds[0] - int(0.03 * SAMPLE_RATE))
-                hi = min(len(wav), bounds[1] + int(0.05 * SAMPLE_RATE))
-                wav = wav[lo:hi]
-            chunks.append(wav.astype(np.float32))
+            wav, src_sr = synth_once(profile, sentence, seed + i * 17, instruct=instruct)
+            wav, _ = _resample_trim(wav, src_sr, 0.09)
+            chunks.append(wav)
             if i < len(sentences) - 1:
-                chunks.append(np.zeros(int(pause * SAMPLE_RATE), dtype=np.float32))
+                extra = COMMA_PAUSE_SEC if sentence.endswith(",") else 0.0
+                chunks.append(np.zeros(int((pause + extra) * SAMPLE_RATE), dtype=np.float32))
         if not chunks:
             return np.zeros(0, dtype=np.float32), SAMPLE_RATE
         return np.concatenate(chunks), SAMPLE_RATE
@@ -915,8 +1074,8 @@ def main() -> int:
         "npc:sable:intro": "Sable",
         "radio:start:0": "Okafor, human radio",
         "radio:relay:city:1": "Okafor, human radio",
-        "radio:relay:city:0": "Eejus, synthetic AI",
-        "radio:nexusHalf:0": "Eejus, synthetic AI",
+        "radio:relay:city:0": "EE-jiss, synthetic AI",
+        "radio:nexusHalf:0": "EE-jiss, synthetic AI",
     }
     montage_audio: dict[str, np.ndarray] = {}
 
@@ -954,7 +1113,7 @@ def main() -> int:
         best_has_aegis_bad = False
 
         for seed in TAKE_SEEDS:
-            raw, src_sr = synth_line(profile, spoken, seed)
+            raw, src_sr = synth_line(profile, spoken, seed, cid, split=False)
             if src_sr != SAMPLE_RATE and raw.size:
                 raw = librosa.resample(raw, orig_sr=src_sr, target_sr=SAMPLE_RATE)
             if raw.size < int(0.4 * SAMPLE_RATE):
@@ -962,6 +1121,9 @@ def main() -> int:
                 continue
             shaped = apply_character_dsp(raw, SAMPLE_RATE, profile, kind, seed)
             shaped = finalize_tail(shaped, SAMPLE_RATE)
+            tail_ok = last_phoneme_survives(shaped, SAMPLE_RATE)
+            if kind == "radio" or profile.aegis_fx:
+                shaped = apply_squelch(shaped, SAMPLE_RATE, seed, digital=profile.aegis_fx)
             norm = normalize_loudness(shaped, SAMPLE_RATE)
             dur = len(norm) / SAMPLE_RATE
             if not np.all(np.isfinite(norm)) or dur < 0.45 or dur > 28.0:
@@ -974,7 +1136,31 @@ def main() -> int:
             take = acoustic_profile(raw.astype(np.float32), SAMPLE_RATE)
             take_f0 = take["f0MedianHz"]
             wick_high = char == "wick" and take_f0 > WICK_MAX_F0_HZ
-            tail_ok = last_phoneme_survives(norm, SAMPLE_RATE)
+            if wer > MAX_ACCEPTABLE_WER or bad_aegis:
+                raw_split, _ = synth_line(profile, spoken, seed, cid, split=True)
+                if raw_split.size >= int(0.4 * SAMPLE_RATE):
+                    shaped_split = apply_character_dsp(raw_split, SAMPLE_RATE, profile, kind, seed)
+                    shaped_split = finalize_tail(shaped_split, SAMPLE_RATE)
+                    tail_split = last_phoneme_survives(shaped_split, SAMPLE_RATE)
+                    if kind == "radio" or profile.aegis_fx:
+                        shaped_split = apply_squelch(shaped_split, SAMPLE_RATE, seed, digital=profile.aegis_fx)
+                    norm_split = normalize_loudness(shaped_split, SAMPLE_RATE)
+                    asr_split = transcribe(norm_split, SAMPLE_RATE)
+                    wer_split = word_error_rate(spoken, asr_split)
+                    bad_split = bool("aegis" in item["text"].lower() and AEGIS_BAD_ASR.search(asr_split))
+                    if wer_split + (0.45 if bad_split else 0.0) < wer + (0.45 if bad_aegis else 0.0):
+                        raw, norm, asr, wer, bad_aegis, tail_ok = (
+                            raw_split,
+                            norm_split,
+                            asr_split,
+                            wer_split,
+                            bad_split,
+                            tail_split,
+                        )
+                        take = acoustic_profile(raw.astype(np.float32), SAMPLE_RATE)
+                        take_f0 = take["f0MedianHz"]
+                        wick_high = char == "wick" and take_f0 > WICK_MAX_F0_HZ
+                        print(f"  [split] {cid} seed={seed} wer={wer:.2f}")
             # Prefer intelligible, complete, naturally varied takes. Always score every seed.
             monotone = 0.18 if take["f0StdHz"] < 8.0 and char != "aegis" else 0.0
             penalty = (
@@ -1127,7 +1313,12 @@ def main() -> int:
             if seg is None:
                 continue
             label = MONTAGE_LABELS.get(mid, mid)
-            spoken_label, label_sr = synth_once(label_profile, label, 91)
+            spoken_label, label_sr = synth_once(
+                label_profile,
+                label,
+                91,
+                instruct=label_profile.instruct + " Speak the speaker label clearly, then stop.",
+            )
             if label_sr != SAMPLE_RATE and spoken_label.size:
                 spoken_label = librosa.resample(spoken_label, orig_sr=label_sr, target_sr=SAMPLE_RATE)
             spoken_label = finalize_tail(spoken_label, SAMPLE_RATE)

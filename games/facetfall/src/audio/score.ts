@@ -38,6 +38,10 @@ export class FacetfallScore {
   private loop: Tone.Loop | null = null;
   private step = 0;
   private lastVoiceAt = 0;
+  private lastBpm = 96;
+  private lastTension = 0;
+  private unlocking: Promise<void> | null = null;
+  private tensionOsc: Tone.PolySynth;
   private telemetry: ScoreTelemetry = { activeFaces: 1, pressure: 0, focus: "dawn", intensity: 0.2 };
 
   constructor() {
@@ -72,23 +76,37 @@ export class FacetfallScore {
       this.voices.push({ synth, pan });
       void id;
     });
-    const tensionOsc = new Tone.PolySynth(Tone.Synth, {
+    this.tensionOsc = new Tone.PolySynth(Tone.Synth, {
       oscillator: { type: "sawtooth" },
       envelope: { attack: 0.3, decay: 0.2, sustain: 0.5, release: 0.6 },
     }).connect(this.tension);
-    tensionOsc.volume.value = -16;
-    tensionOsc.triggerAttack(["A3", "Eb4", "G4"]);
+    this.tensionOsc.volume.value = -16;
   }
 
   async unlock(): Promise<void> {
     if (this.started) return;
+    if (this.unlocking) return this.unlocking;
+    this.unlocking = this.begin();
+    try {
+      await this.unlocking;
+    } finally {
+      this.unlocking = null;
+    }
+  }
+
+  private async begin(): Promise<void> {
     await Tone.start();
-    this.started = true;
+    if (this.started) return;
     const transport = Tone.getTransport();
     transport.bpm.value = 96;
+    this.lastBpm = 96;
     this.loop = new Tone.Loop((time) => this.tick(time), "8n").start(0);
     transport.start();
-    this.pad.triggerAttack(PROGRESSION[0]!, Tone.now() + 0.02);
+    const now = Tone.now() + 0.02;
+    this.pad.triggerAttack(PROGRESSION[0]!, now);
+    this.tensionOsc.triggerAttack(["A3", "Eb4", "G4"], now);
+    this.started = true;
+    this.applyTelemetry();
   }
 
   get unlocked(): boolean {
@@ -105,13 +123,28 @@ export class FacetfallScore {
 
   setMuted(muted: boolean): void {
     this.muted = muted;
+    if (!this.started) return;
     this.master.gain.rampTo(muted ? 0 : 0.78, 0.05);
   }
 
   setTelemetry(t: ScoreTelemetry): void {
     this.telemetry = t;
-    Tone.getTransport().bpm.rampTo(90 + t.activeFaces * 3 + t.pressure * 16, 0.4);
-    this.tension.gain.rampTo(t.pressure > 0.55 ? 0.18 + t.pressure * 0.35 : 0.02, 0.3);
+    if (!this.started) return;
+    this.applyTelemetry();
+  }
+
+  private applyTelemetry(): void {
+    const t = this.telemetry;
+    const bpm = 90 + t.activeFaces * 3 + t.pressure * 16;
+    const tension = t.pressure > 0.55 ? 0.18 + t.pressure * 0.35 : 0.02;
+    if (Math.abs(bpm - this.lastBpm) > 0.35) {
+      this.lastBpm = bpm;
+      Tone.getTransport().bpm.rampTo(bpm, 0.4);
+    }
+    if (Math.abs(tension - this.lastTension) > 0.01) {
+      this.lastTension = tension;
+      this.tension.gain.rampTo(tension, 0.3);
+    }
   }
 
   play(kind: "shift" | "rotate" | "lock" | "clear" | "warn" | "affinity" | "ring" | "cube" | "edge", face: FaceId): void {
@@ -154,6 +187,7 @@ export class FacetfallScore {
       v.synth.dispose();
       v.pan.dispose();
     }
+    this.tensionOsc.dispose();
     this.tension.dispose();
     this.music.dispose();
     this.sfx.dispose();

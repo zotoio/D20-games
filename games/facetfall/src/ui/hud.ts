@@ -211,7 +211,10 @@ export class Hud {
   sync(sim: FacetfallSim): void {
     const chapter = CHAPTERS[sim.chapter - 1];
     const goal = chapter?.goalClears ?? RULES.chapterClearGoal[sim.chapter - 1] ?? 6;
-    this.stats.textContent = `Ch ${sim.chapter} ${chapter?.title ?? ""} · ${sim.stats.score}`;
+    const narrow = window.innerWidth <= 820 || window.matchMedia("(pointer: coarse)").matches;
+    this.stats.textContent = narrow
+      ? `Ch ${sim.chapter} · ${sim.stats.score}`
+      : `Ch ${sim.chapter} ${chapter?.title ?? ""} · ${sim.stats.score}`;
     this.goal.textContent = `Chapter goal ${Math.min(sim.stats.lines, goal)} / ${goal} clears`;
     const ring = windowLeft(sim, "ring");
     const cube = windowLeft(sim, "cube");

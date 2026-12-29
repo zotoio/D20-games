@@ -45,7 +45,7 @@ export interface QualityDef {
 }
 export const QUALITY: Readonly<Record<Settings["quality"], QualityDef>> = {
   auto: { ratio: 2, split: 2.6, scatter: 1.25, shadow: 3072, samples: 4, particles: 2000, lodBias: 1.0, postLite: false },
-  mobile: { ratio: 1.5, split: 1.25, scatter: 0.35, shadow: 512, samples: 0, particles: 400, lodBias: 0.5, postLite: true },
+  mobile: { ratio: 1.25, split: 1.05, scatter: 0.25, shadow: 0, samples: 0, particles: 200, lodBias: 0.4, postLite: true },
   low: { ratio: 1, split: 1.5, scatter: 0.4, shadow: 0, samples: 0, particles: 500, lodBias: 0.6, postLite: true },
   medium: { ratio: 1.5, split: 2, scatter: 0.8, shadow: 2048, samples: 2, particles: 1200, lodBias: 0.85, postLite: false },
   high: { ratio: 2, split: 2.6, scatter: 1.25, shadow: 3072, samples: 4, particles: 2000, lodBias: 1.0, postLite: false },

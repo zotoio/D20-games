@@ -24,10 +24,11 @@ export class Screens {
   material(kind: ScreenKind): THREE.MeshBasicMaterial {
     let s = this.live.get(kind);
     if (!s) {
-      const pen = new Pen(640, 396);
+      const lite = this.game.settings.quality === "mobile" || this.game.settings.quality === "low";
+      const pen = new Pen(lite ? 384 : 640, lite ? 240 : 396);
       const texture = new THREE.CanvasTexture(pen.canvas);
       texture.colorSpace = THREE.SRGBColorSpace;
-      texture.anisotropy = 4;
+      texture.anisotropy = lite ? 1 : 4;
       const material = new THREE.MeshBasicMaterial({ map: texture });
       material.color.setScalar(1.15);
       s = { pen, texture, material };
@@ -46,7 +47,8 @@ export class Screens {
   update(dt: number, seated: boolean): void {
     this.wait -= dt;
     if (this.wait > 0) return;
-    this.wait = 0.045;
+    const lite = this.game.settings.quality === "mobile" || this.game.settings.quality === "low";
+    this.wait = lite ? 0.12 : 0.045;
     const kinds = seated ? HELM.filter((k) => this.live.has(k)) : [...this.live.keys()];
     const kind = kinds[this.turn++ % kinds.length];
     if (kind) this.draw(kind);

@@ -69,8 +69,11 @@ export class WorldView {
       place.grove!.density = q.scatter;
       place.grove!.clear();
       this.growths = new Growths(place, this.stage);
-      this.fauna = new Fauna(place, this.stage, this.game.sys.fauna.list);
-      scene.add(this.terrain.group, this.growths.group, this.fauna.group);
+      if (!q.postLite) {
+        this.fauna = new Fauna(place, this.stage, this.game.sys.fauna.list);
+        scene.add(this.fauna.group);
+      }
+      scene.add(this.terrain.group, this.growths.group);
       cloudUniforms.uCloud.value.set(biome.clouds?.cover ?? 0, biome.clouds?.height ?? 3000, 0, 0);
       if (biome.clouds) {
         cloudUniforms.uCloudColor.value.set(biome.clouds.color);

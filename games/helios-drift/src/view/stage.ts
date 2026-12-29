@@ -84,7 +84,7 @@ export class Stage {
 
   private syncAirAndAniso(): void {
     const q = QUALITY[this.quality];
-    shared.uAirSteps.value = q.postLite ? 7 : 14;
+    shared.uAirSteps.value = this.quality === "mobile" ? 5 : q.postLite ? 7 : 14;
     const cap = q.postLite ? 2 : Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
     const clampTex = (t: THREE.Texture | null | undefined) => {
       if (!t || t.anisotropy <= cap) return;
@@ -241,7 +241,8 @@ export class Stage {
 
     this.envAge += dt;
     const w = this.envWas;
-    if (this.envAge > 0.8 && (this.envAge > 1e8 || w.up.dot(up) < 0.995 || w.sun.dot(sun) < 0.997 || Math.abs(w.day - this.day) > 0.05 || Math.abs(w.space - this.space) > 0.12)) {
+    const envHold = QUALITY[this.quality].postLite ? 2.4 : 0.8;
+    if (this.envAge > envHold && (this.envAge > 1e8 || w.up.dot(up) < 0.995 || w.sun.dot(sun) < 0.997 || Math.abs(w.day - this.day) > 0.05 || Math.abs(w.space - this.space) > 0.12)) {
       this.envAge = 0;
       w.up.copy(up);
       w.sun.copy(sun);

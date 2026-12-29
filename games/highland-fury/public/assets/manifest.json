@@ -2,6 +2,7 @@
   "version": 1,
   "models": {
     "highlandCow": "../assets/models/highland-cow.glb",
+    "cowCalf": "../assets/models/highland-calf.glb",
     "farmer": "../assets/models/farmer.glb",
     "roboMower": "../assets/models/robo-mower.glb",
     "seagull": "../assets/models/seagull.glb",

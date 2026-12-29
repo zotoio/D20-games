@@ -1,4 +1,13 @@
 import { FixedLoop, clamp } from "@demos/core";
+import {
+  extractGpuRenderer,
+  loadQualityOverride,
+  probeQualityPreset,
+  ResolutionGovernor,
+  saveQualityOverride,
+  type QualityOverride,
+  type QualityPresetId,
+} from "@demos/quality";
 import * as THREE from "three";
 import { BeachAudio } from "../audio/sound.ts";
 import { FOODS } from "../content/foods.ts";
@@ -8,7 +17,7 @@ import { RULES, type BeachCowsSave } from "../content/rules.ts";
 import { CHAPTERS } from "../content/story.ts";
 import type { SimEvent } from "../game/events.ts";
 import { type BeachSim, createSim, type SimInput } from "../game/sim.ts";
-import { Stage } from "../render/stage.ts";
+import { BEACH_QUALITY_CONFIGS, Stage } from "../render/stage.ts";
 import { Hud } from "../ui/hud.ts";
 import { LookControls } from "./look.ts";
 import { loadSave, writeSave } from "./storage.ts";
@@ -30,6 +39,8 @@ export class App {
   stage!: Stage;
   audio!: BeachAudio;
   readonly renderer: THREE.WebGLRenderer;
+  qualityOverride: QualityOverride = "auto";
+  activeQuality: QualityPresetId = "ultra";
   /** QA hooks turn this off and call `frame` directly. */
   running = true;
   paused = false;
@@ -41,6 +52,7 @@ export class App {
   private readonly held = new Set<string>();
   private readonly input: SimInput = { x: 0, z: 0, dash: false, feed: false, brush: false };
   private save: BeachCowsSave;
+  private governor: ResolutionGovernor;
   private lastNow = 0;
   private calloutText = "";
   private calloutTimer = 0;
@@ -49,15 +61,28 @@ export class App {
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement, seed: number) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.save = loadSave();
+    this.qualityOverride = loadQualityOverride("beach-cows/quality");
+    this.activeQuality = probeQualityPreset(
+      this.qualityOverride,
+      extractGpuRenderer(this.renderer.getContext()),
+      "ultra",
+    ).preset;
+    this.governor = new ResolutionGovernor({
+      basePixelRatio: window.devicePixelRatio || 1,
+      maxPixelRatio: BEACH_QUALITY_CONFIGS[this.activeQuality].maxRatio,
+      minPixelRatio: this.activeQuality === "mobile" ? 0.75 : 0.65,
+    });
+    this.renderer.setPixelRatio(this.governor.pixelRatio);
     this.look = new LookControls(canvas);
     this.hud = new Hud(ui, {
       onRestart: () => this.start(this.sim.seed + 1),
       onToggleMute: () => this.toggleMute(),
       onToggleLineage: () => this.toggleLineage(),
       onResetLineage: () => this.resetLineage(),
+      onQuality: (override) => this.setQualityOverride(override),
     });
+    this.hud.setQuality(this.qualityOverride, this.activeQuality);
 
     this.start(seed);
 
@@ -150,7 +175,7 @@ export class App {
     this.look.setEngaged(true);
 
     this.sim = createSim(seed, { savedLineage: this.save.lineage });
-    this.stage = new Stage(this.renderer, this.sim.layout);
+    this.stage = new Stage(this.renderer, this.sim.layout, this.activeQuality);
     this.audio = new BeachAudio(seed, this.save.muted);
     this.input.dash = false;
     this.input.feed = false;
@@ -181,7 +206,7 @@ export class App {
     this.paused = false;
     this.lineageOpen = false;
     this.sim = createSim(seed, { skipIntro: true, savedLineage: this.save.lineage });
-    this.stage = new Stage(this.renderer, this.sim.layout);
+    this.stage = new Stage(this.renderer, this.sim.layout, this.activeQuality);
     this.audio = new BeachAudio(seed, this.save.muted);
     this.calloutText = CHAPTERS.beach_play.prompt;
     this.calloutTimer = 4;
@@ -203,7 +228,30 @@ export class App {
     this.start(this.sim.seed + 1);
   }
 
+  setQualityOverride(override: QualityOverride): void {
+    this.qualityOverride = override;
+    saveQualityOverride("beach-cows/quality", override);
+    const next = probeQualityPreset(override, extractGpuRenderer(this.renderer.getContext()), "ultra").preset;
+    this.activeQuality = next;
+    this.governor = new ResolutionGovernor({
+      basePixelRatio: window.devicePixelRatio || 1,
+      maxPixelRatio: BEACH_QUALITY_CONFIGS[next].maxRatio,
+      minPixelRatio: next === "mobile" ? 0.75 : 0.65,
+    });
+    this.renderer.setPixelRatio(this.governor.pixelRatio);
+    this.stage?.dispose();
+    this.stage = new Stage(this.renderer, this.sim.layout, next);
+    this.resize();
+    this.stage.sync(this.snapshot());
+    this.stage.render();
+    this.hud.setQuality(this.qualityOverride, this.activeQuality);
+  }
+
   frame(dt: number, draw = true): void {
+    if (this.governor.step(dt).changed) {
+      this.renderer.setPixelRatio(this.governor.pixelRatio);
+      this.resize();
+    }
     if (!this.paused && !this.lineageOpen) {
       const look = this.look.takeLook(dt);
       this.sim.player.yaw += look.x * RULES.lookSensitivity;

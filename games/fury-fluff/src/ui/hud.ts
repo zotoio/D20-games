@@ -1,3 +1,4 @@
+import { QUALITY_OVERRIDE_LABELS, QUALITY_OVERRIDES, type QualityOverride, type QualityPresetId } from "@demos/quality";
 import type { BandSnapshot } from "../audio/band.ts";
 import { TUNING } from "../content/tuning.ts";
 import type { FuryFluffSim, SimEvent } from "../game/types.ts";
@@ -8,6 +9,7 @@ export interface HudCallbacks {
   onResume: () => void;
   onToggleMute: () => void;
   onToggleReducedMotion: () => void;
+  onQuality: (override: QualityOverride) => void;
 }
 
 const TUTORIAL_STEPS = [
@@ -50,6 +52,7 @@ export class Hud {
   private readonly timeVal: HTMLElement;
   private readonly muteBtn: HTMLButtonElement;
   private readonly motionBtn: HTMLButtonElement;
+  private readonly qualityBtns = new Map<QualityOverride, HTMLButtonElement>();
   private readonly toastEl: HTMLElement;
   private readonly heartPips: HTMLElement[] = [];
   private readonly seedPips: HTMLElement[] = [];
@@ -109,6 +112,13 @@ export class Hud {
     this.motionBtn.type = "button";
     this.motionBtn.addEventListener("click", cb.onToggleReducedMotion);
     actions.append(this.muteBtn, this.motionBtn);
+    for (const id of QUALITY_OVERRIDES) {
+      const button = el("button", "hud-btn", QUALITY_OVERRIDE_LABELS[id]);
+      button.type = "button";
+      button.addEventListener("click", () => cb.onQuality(id));
+      this.qualityBtns.set(id, button);
+      actions.append(button);
+    }
     rightPanel.append(sRow, bRow, tRow, actions);
 
     top.append(leftPanel, this.tutorialBox, rightPanel);
@@ -235,6 +245,15 @@ export class Hud {
     this.endOverlay.append(endCard);
 
     root.append(top, this.toastEl, bottom, this.titleOverlay, this.pauseOverlay, this.endOverlay);
+  }
+
+  setQuality(override: QualityOverride, resolved: QualityPresetId): void {
+    for (const [id, button] of this.qualityBtns) {
+      const on = id === override;
+      button.classList.toggle("active", on);
+      button.setAttribute("aria-pressed", on ? "true" : "false");
+      button.title = id === "auto" ? `Auto · ${QUALITY_OVERRIDE_LABELS[resolved]}` : QUALITY_OVERRIDE_LABELS[id];
+    }
   }
 
   setScreens(screen: "title" | "play" | "paused" | "end"): void {

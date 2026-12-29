@@ -126,6 +126,8 @@ export function installHooks(app: App): void {
           calls: render.calls,
           audioBpm: app.audio.score.tune.bpm,
           audioMuted: app.audio.isMuted,
+          quality: app.stage.quality,
+          qualityOverride: app.qualityOverride,
         };
       },
     },

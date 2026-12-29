@@ -218,6 +218,9 @@ importers:
       '@demos/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@demos/quality':
+        specifier: workspace:*
+        version: link:../../packages/quality
       '@demos/render':
         specifier: workspace:*
         version: link:../../packages/render
@@ -273,6 +276,9 @@ importers:
       '@demos/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@demos/quality':
+        specifier: workspace:*
+        version: link:../../packages/quality
       '@demos/showcase-ui':
         specifier: workspace:*
         version: link:../../packages/showcase-ui

@@ -64,6 +64,7 @@ body {
   padding: 10px 14px;
   backdrop-filter: blur(6px);
   min-width: 210px;
+  max-width: 100%;
 }
 
 .hud-title-row {
@@ -147,6 +148,7 @@ body {
 
 .hud-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 8px;
   pointer-events: auto;
@@ -406,4 +408,21 @@ body {
   font-family: var(--font-mono);
   font-size: 0.74rem;
   color: rgba(194, 205, 184, 0.75);
+}
+
+@media (max-width: 720px) {
+  .hud-top {
+    flex-wrap: wrap;
+  }
+
+  .hud-panel {
+    min-width: 0;
+    flex: 1 1 148px;
+  }
+
+  .tutorial-banner {
+    order: 3;
+    flex: 1 1 100%;
+    max-width: none;
+  }
 }

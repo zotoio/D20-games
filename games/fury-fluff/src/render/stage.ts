@@ -1,3 +1,4 @@
+import type { QualityPresetId } from "@demos/quality";
 import * as THREE from "three";
 import { MOWERS, OBSTACLES, RIVALS } from "../content/entities.ts";
 import { PALETTE } from "../content/palette.ts";
@@ -38,13 +39,32 @@ interface RivalVisual {
 
 const SPARK_POOL_SIZE = 36;
 
+interface FluffQualityConfig {
+  far: number;
+  fogNear: number;
+  fogFar: number;
+  sparks: number;
+  maxRatio: number;
+}
+
+/** Ultra keeps the grey-box meadow. Mobile pulls fog in so the shorter far plane never pops. */
+export const FLUFF_QUALITY_CONFIGS: Readonly<Record<QualityPresetId, FluffQualityConfig>> = {
+  mobile: { far: 92, fogNear: 22, fogFar: 48, sparks: 16, maxRatio: 1.5 },
+  low: { far: 100, fogNear: 24, fogFar: 52, sparks: 16, maxRatio: 1.0 },
+  medium: { far: 120, fogNear: 28, fogFar: 62, sparks: 24, maxRatio: 1.35 },
+  high: { far: 132, fogNear: 32, fogFar: 68, sparks: 32, maxRatio: 1.75 },
+  ultra: { far: 140, fogNear: 34, fogFar: 72, sparks: 36, maxRatio: 2.0 },
+};
+
 /**
  * Stage 2 grey-box 3D renderer: plain semantic shapes, expressive fluff puff scaling,
  * spinning mower beacons, bright dashed rival charge telegraphs, and full GPU disposal.
  */
 export class MeadowStage {
+  readonly quality: QualityPresetId;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.5, 140);
+  private readonly sparkBudget: number;
 
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly materials: THREE.Material[] = [];
@@ -100,9 +120,14 @@ export class MeadowStage {
   private animTime = 0;
   reducedMotion = false;
 
-  constructor() {
+  constructor(quality: QualityPresetId = "ultra") {
+    this.quality = quality;
+    const cfg = FLUFF_QUALITY_CONFIGS[quality];
+    this.sparkBudget = cfg.sparks;
+    this.camera.far = cfg.far;
+    this.camera.updateProjectionMatrix();
     this.scene.background = new THREE.Color(PALETTE.skyBg);
-    this.scene.fog = new THREE.Fog(PALETTE.skyBg, 34, 72);
+    this.scene.fog = new THREE.Fog(PALETTE.skyBg, cfg.fogNear, cfg.fogFar);
 
     const trackG = <T extends THREE.BufferGeometry>(g: T): T => {
       this.geometries.push(g);
@@ -306,7 +331,7 @@ export class MeadowStage {
       sp.maxLife = 0.42;
       sp.life = sp.maxLife;
       spawned++;
-      if (spawned >= count) break;
+      if (spawned >= count || spawned >= this.sparkBudget) break;
     }
   }
 

@@ -1,3 +1,4 @@
+import { QUALITY_OVERRIDE_LABELS, QUALITY_OVERRIDES, type QualityOverride, type QualityPresetId } from "@demos/quality";
 import { FOODS, type FoodKind } from "../content/foods.ts";
 import { fairJudgeVerdict, LINEAGE_TRAITS, type LineageRecord } from "../content/lineage.ts";
 import { RULES } from "../content/rules.ts";
@@ -60,6 +61,7 @@ export interface HudHandlers {
   onToggleMute(): void;
   onToggleLineage(): void;
   onResetLineage(): void;
+  onQuality(override: QualityOverride): void;
 }
 
 /** Accessible DOM HUD with live herd friendship/value strip and Family Tree overlay. Strictly `textContent`-only. */
@@ -74,6 +76,7 @@ export class Hud {
   private readonly tideEl: HTMLSpanElement;
   private readonly lineageBtn: HTMLButtonElement;
   private readonly muteBtn: HTMLButtonElement;
+  private readonly qualityBtns = new Map<QualityOverride, HTMLButtonElement>();
 
   private readonly midRow: HTMLDivElement;
   private readonly objectives: HTMLDivElement;
@@ -115,7 +118,14 @@ export class Hud {
     const actions = div("hud-actions");
     this.lineageBtn = btn("hud-btn lineage-btn", "Family Tree (L)", handlers.onToggleLineage);
     this.muteBtn = btn("hud-btn", "Sound: On (M)", handlers.onToggleMute);
-    actions.append(this.lineageBtn, this.muteBtn);
+    const qualityRow = div("hud-actions");
+    qualityRow.setAttribute("aria-label", "Graphics quality");
+    for (const id of QUALITY_OVERRIDES) {
+      const button = btn("hud-btn", QUALITY_OVERRIDE_LABELS[id], () => handlers.onQuality(id));
+      this.qualityBtns.set(id, button);
+      qualityRow.append(button);
+    }
+    actions.append(this.lineageBtn, this.muteBtn, qualityRow);
 
     this.topBar.append(
       this.scoreEl,
@@ -203,6 +213,15 @@ export class Hud {
       this.lineageModal,
       this.card,
     );
+  }
+
+  setQuality(override: QualityOverride, resolved: QualityPresetId): void {
+    for (const [id, button] of this.qualityBtns) {
+      const on = id === override;
+      button.classList.toggle("active", on);
+      button.setAttribute("aria-pressed", on ? "true" : "false");
+      button.title = id === "auto" ? `Auto · ${QUALITY_OVERRIDE_LABELS[resolved]}` : QUALITY_OVERRIDE_LABELS[id];
+    }
   }
 
   update(s: HudSnapshot): void {

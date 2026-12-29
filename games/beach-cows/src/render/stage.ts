@@ -1,3 +1,4 @@
+import type { QualityPresetId } from "@demos/quality";
 import { SharedContactShadow, WeaponMotionSpring, createContactShadowMesh } from "@demos/render";
 import * as THREE from "three";
 import type { CowKind } from "../content/cows.ts";
@@ -177,6 +178,26 @@ interface FoodSlot {
   readonly topMat: THREE.MeshPhysicalMaterial;
 }
 
+interface BeachQualityConfig {
+  far: number;
+  fog: number;
+  shadowSize: number;
+  shadowFar: number;
+  envSize: number;
+  maxRatio: number;
+  aniso: number;
+  tuftStep: number;
+}
+
+/** Ultra keeps the pitch look. Mobile shortens the far plane and hides the cut with denser fog. */
+export const BEACH_QUALITY_CONFIGS: Readonly<Record<QualityPresetId, BeachQualityConfig>> = {
+  mobile: { far: 200, fog: 0.011, shadowSize: 512, shadowFar: 64, envSize: 64, maxRatio: 1.5, aniso: 2, tuftStep: 9 },
+  low: { far: 210, fog: 0.0095, shadowSize: 512, shadowFar: 70, envSize: 64, maxRatio: 1.0, aniso: 2, tuftStep: 9 },
+  medium: { far: 230, fog: 0.007, shadowSize: 1024, shadowFar: 90, envSize: 96, maxRatio: 1.35, aniso: 4, tuftStep: 6 },
+  high: { far: 250, fog: 0.0054, shadowSize: 1024, shadowFar: 100, envSize: 128, maxRatio: 1.75, aniso: 8, tuftStep: 4.5 },
+  ultra: { far: 260, fog: 0.0046, shadowSize: 1024, shadowFar: 110, envSize: 128, maxRatio: 2.0, aniso: 8, tuftStep: 4.5 },
+};
+
 /**
  * Pitch-ready photo-gloss PBR Three.js first-person stage for Beach Cows.
  * Uses ACES Filmic tone mapping, PMREM golden-hour sky reflections, reflective ocean water,
@@ -184,6 +205,8 @@ interface FoodSlot {
  * and calm toned-down telegraph visuals. Tracks and frees every GPU allocation in `dispose()`.
  */
 export class Stage {
+  readonly quality: QualityPresetId;
+  private readonly qualityCfg: BeachQualityConfig;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(68, 16 / 9, 0.08, 260);
@@ -225,17 +248,21 @@ export class Stage {
   private readonly buntingFlags: THREE.Mesh[] = [];
   private readonly foodPool: FoodSlot[] = [];
 
-  constructor(renderer: THREE.WebGLRenderer, layout: BeachLayout) {
+  constructor(renderer: THREE.WebGLRenderer, layout: BeachLayout, quality: QualityPresetId = "ultra") {
     this.renderer = renderer;
+    this.quality = quality;
+    this.qualityCfg = BEACH_QUALITY_CONFIGS[quality];
+    this.camera.far = this.qualityCfg.far;
+    this.camera.updateProjectionMatrix();
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = quality === "mobile" || quality === "low" ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 
     // Warm golden-hour coastal atmosphere matching the horizon of our procedural sky dome.
     this.scene.background = new THREE.Color(0xbcd9eb);
-    this.scene.fog = new THREE.FogExp2(0xd8e4df, 0.0046);
+    this.scene.fog = new THREE.FogExp2(0xd8e4df, this.qualityCfg.fog);
     this.camera.rotation.order = "YXZ";
 
     const retainedShadow = this.contactShadow.retain();
@@ -258,9 +285,9 @@ export class Stage {
     const sun = new THREE.DirectionalLight(0xffd79b, 2.45);
     sun.position.set(32, 15, 18);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.mapSize.set(this.qualityCfg.shadowSize, this.qualityCfg.shadowSize);
     sun.shadow.camera.near = 4;
-    sun.shadow.camera.far = 110;
+    sun.shadow.camera.far = this.qualityCfg.shadowFar;
     sun.shadow.camera.left = -36;
     sun.shadow.camera.right = 36;
     sun.shadow.camera.top = 42;
@@ -467,13 +494,25 @@ export class Stage {
       this.scene.add(group);
       this.foodPool.push({ group, base, top, ring, baseMat, topMat });
     }
+
+    const maxAniso = Math.min(this.qualityCfg.aniso, this.renderer.capabilities.getMaxAnisotropy());
+    this.scene.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      const mats = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
+      for (const mat of mats) {
+        const maps = mat as THREE.MeshStandardMaterial;
+        for (const tex of [maps.map, maps.normalMap, maps.roughnessMap, maps.metalnessMap]) {
+          if (tex) tex.anisotropy = maxAniso;
+        }
+      }
+    });
   }
 
   private bakeSkyReflections(skyDome: THREE.Mesh): void {
     const tempScene = new THREE.Scene();
     const skyClone = new THREE.Mesh(skyDome.geometry, skyDome.material);
     tempScene.add(skyClone);
-    const cubeRT = new THREE.WebGLCubeRenderTarget(128, {
+    const cubeRT = new THREE.WebGLCubeRenderTarget(this.qualityCfg.envSize, {
       generateMipmaps: true,
       minFilter: THREE.LinearMipmapLinearFilter,
     });
@@ -1015,7 +1054,7 @@ export class Stage {
 
     // Add coastal marram grass tufts along the dune ridge for natural depth.
     const bladeGeo = this.track(new THREE.ConeGeometry(0.16, 0.85, 5));
-    for (let gx = -RULES.beachHalfX + 2; gx <= RULES.beachHalfX - 2; gx += 4.5) {
+    for (let gx = -RULES.beachHalfX + 2; gx <= RULES.beachHalfX - 2; gx += this.qualityCfg.tuftStep) {
       if (Math.abs(gx) < 4) continue;
       const g = new THREE.Group();
       for (let b = 0; b < 4; b++) {

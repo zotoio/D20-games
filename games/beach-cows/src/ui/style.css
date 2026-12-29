@@ -39,6 +39,7 @@ body {
 
 .hud-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-left: auto;
 }
@@ -84,6 +85,11 @@ body {
 .hud-btn:hover {
   background: rgba(31, 56, 68, 0.92);
   border-color: rgba(242, 206, 122, 0.65);
+}
+
+.hud-btn.active {
+  border-color: rgba(242, 206, 122, 0.9);
+  color: #f7da88;
 }
 
 .lineage-btn {

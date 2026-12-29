@@ -45,6 +45,8 @@ export function installHooks(app: App): void {
           band: app.band.snapshot(),
           geometries: memory.geometries,
           calls: render.calls,
+          quality: app.stage.quality,
+          qualityOverride: app.qualityOverride,
         };
       },
     },

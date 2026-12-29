@@ -91,7 +91,7 @@ export class WeaponView {
   /** Muzzle position in the world, approximated from the camera so tracers start at the barrel. */
   muzzle(): THREE.Vector3 {
     const cam = this.stage.camera;
-    const v = new THREE.Vector3(lerp(0.17, 0, this.aim), lerp(-0.13, -0.07, this.aim), -0.85);
+    const v = new THREE.Vector3(lerp(0.20, 0, this.aim), lerp(-0.16, -0.08, this.aim), -0.92);
     return v.applyQuaternion(cam.quaternion).add(cam.position);
   }
 
@@ -227,39 +227,45 @@ export class WeaponView {
       sprinting: this.sprint > 0.5,
       swayScale: this.combat.rules.weaponSway,
     });
-    // Soft ADS: blend only part-way toward the optic so both wrapped gloves stay in frame.
-    const adsBlend = a * 0.38;
-    const xBase = lerp(hip[0], hip[0] * 0.58, adsBlend);
+    // ADS raises the optic toward the firing axis while both wrapped gloves stay in frame.
+    const adsBlend = a * 0.78;
+    const xBase = lerp(hip[0], hip[0] * 0.40, adsBlend);
     // Aspect-aware placement: smoothly blend portrait pull-in out as aim approaches 1 (no snap discontinuity).
     const aspect = this.stage.viewCamera.aspect || 1.77;
     const narrow = clamp(1 - aspect, 0, 0.58);
     const breathT = performance.now() * 0.0014;
-    const breathX = Math.sin(breathT * 0.85) * 0.0032 * free;
-    const breathY = Math.sin(breathT * 1.7) * 0.0042 * free;
-    const adsY = lerp(hip[1], hip[1] + 0.018, adsBlend);
-    const adsZ = lerp(hip[2], hip[2] + 0.028, adsBlend);
+    const breathX = Math.sin(breathT * 0.85) * 0.0074 * free;
+    const breathY = Math.sin(breathT * 1.7) * 0.0096 * free;
+    const idleSwayX = Math.sin(breathT * 0.47) * 0.0062 * free;
+    const idleSwayY = Math.cos(breathT * 0.39) * 0.0054 * free;
+    const adsY = lerp(hip[1], hip[1] + 0.046, adsBlend);
+    const adsZ = lerp(hip[2], hip[2] + 0.052, adsBlend);
     const strideBob = p.sprinting ? 1.7 : 1;
-    const x = xBase * lerp(1, 0.12, narrow) + spr.posX + breathX + Math.sin(lag) * 0.016 * this.bob * free * strideBob;
-    const y = adsY + narrow * 0.012 + spr.posY + breathY - plant * 0.048 * this.bob * free * strideBob - p.land * 0.04;
-    const z = adsZ - narrow * 0.008 + spr.posZ;
-    // Reload: roll the weapon toward camera so both wrapped gloves stay framed; mag drops only a little.
+    const x = xBase * lerp(1, 0.62, narrow) + spr.posX + breathX + idleSwayX + Math.sin(lag) * 0.016 * this.bob * free * strideBob;
+    const y = adsY + narrow * 0.010 + spr.posY + breathY + idleSwayY - plant * 0.048 * this.bob * free * strideBob - p.land * 0.04;
+    const z = adsZ - narrow * 0.018 + spr.posZ;
+    // Reload: roll the weapon in so the support hand can leave the handguard and work the magazine.
     const total = this.def.reload;
     const r = this.reloading > 0 ? 1 - this.reloading / total : 0;
     const tilt = this.reloading > 0 ? Math.sin(Math.min(1, r * 3.2) * Math.PI * 0.5) * (r > 0.82 ? (1 - r) / 0.18 : 1) : 0;
     const drop = this.reloading > 0 ? Math.sin(clamp((r - 0.12) / 0.56, 0, 1) * Math.PI) : 0;
     const rack = this.reloading > 0 ? Math.sin(clamp((r - 0.72) / 0.18, 0, 1) * Math.PI) : 0;
-    this.holder.position.set(x - tilt * 0.012, y - this.swap * 0.34 + tilt * 0.056 - this.sprint * 0.032, z + this.sprint * 0.05 + tilt * 0.062 + rack * 0.010);
+    this.holder.position.set(x - tilt * 0.034, y - this.swap * 0.34 + tilt * 0.074 - this.sprint * 0.032, z + this.sprint * 0.05 + tilt * 0.056 + rack * 0.010);
     this.holder.rotation.set(
-      spr.rotX - this.swap * 0.9 + tilt * 0.14 - this.sprint * 0.28 + rack * 0.04 + narrow * 0.02 * (1 - a),
-      lerp(0.36, 0.24, adsBlend) - narrow * 0.08 + spr.rotY + this.sprint * 0.62 + tilt * 0.14,
-      tilt * 0.16 + lerp(-0.05, -0.03, adsBlend) + spr.rotZ + Math.sin(lag) * 0.055 * this.bob * free * strideBob + this.sprint * 0.12,
+      spr.rotX - this.swap * 0.9 + tilt * 0.28 - this.sprint * 0.28 + rack * 0.04 + narrow * 0.02 * (1 - a),
+      lerp(0.24, 0.06, adsBlend) - narrow * 0.04 + spr.rotY + this.sprint * 0.62 + tilt * 0.28,
+      tilt * 0.42 + lerp(-0.04, -0.02, adsBlend) + spr.rotZ + Math.sin(lag) * 0.055 * this.bob * free * strideBob + this.sprint * 0.12,
     );
-    const { mag, left, slide, display } = rig.joints;
-    mag!.position.set(-drop * 0.02, -drop * 0.08, drop * 0.03);
+    const { mag, left, slide, display, magGrip } = rig.joints;
+    mag!.position.set(-drop * 0.018, -drop * 0.142, drop * 0.040);
     const base = (left!.userData.base ??= left!.position.clone()) as THREE.Vector3;
+    const magBase = magGrip ? ((magGrip.userData.base ??= magGrip.position.clone()) as THREE.Vector3) : null;
+    if (magGrip && magBase) {
+      magGrip.position.set(magBase.x + mag!.position.x, magBase.y + mag!.position.y, magBase.z + mag!.position.z);
+    }
     const slidePull = Math.max(this.slide, rack);
-    // Keep the support glove wrapped on the handguard through the reload beat.
-    left!.position.set(base.x - drop * 0.012, base.y - drop * 0.028 + rack * 0.016, base.z + drop * 0.03 + slidePull * feel.slide.hand);
+    // Skinned IK blends GripSocket_L onto MagSocket; keep the handguard socket planted.
+    left!.position.set(base.x, base.y + rack * 0.012, base.z + slidePull * feel.slide.hand);
     slide!.position.z = slidePull * feel.slide.travel;
     if (feel.drum) mag!.rotation.z = damp(mag!.rotation.z, (this.inv.ammo[this.current].mag * Math.PI * 2) / feel.drum, 12, dt);
     // Live diegetic ammo readout on the weapon receiver/optic.

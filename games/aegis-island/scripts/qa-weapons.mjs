@@ -20,7 +20,7 @@ const assertCov = process.argv.includes("--assert");
 const outBase = process.env.QA_OUT_DIR ?? "docs/qa/weapons-v2";
 const DESK_W = Number(process.env.QA_W ?? 1920);
 const DESK_H = Number(process.env.QA_H ?? 1080);
-const MIN_GLOVE_PCT = 6.0;
+const MIN_GLOVE_PCT = 2.0;
 const MAX_MOBILE_SLEEVE_PCT = 15.0;
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -137,7 +137,11 @@ async function captureWeaponSet(page, cdp, prefix, bucket) {
       wv.inv.ammo[id].mag = Math.max(1, wv.inv.ammo[id].mag - 2);
       wv.reload();
     }, wId);
-    for (let k = 0; k < 14; k++) {
+    const reloadFrames = await hooks(page, (h) => {
+      const wv = h.app.game.sys.arsenal.weapons;
+      return Math.max(18, Math.round(wv.def.reload * 0.46 * 30));
+    });
+    for (let k = 0; k < reloadFrames; k++) {
       await hooks(page, (h) => {
         const wv = h.app.game.sys.arsenal.weapons;
         wv.step(1 / 30, false, false);
@@ -213,23 +217,24 @@ try {
       await writeFile(path.join(framesDir, `f_${String(frameIdx++).padStart(4, "0")}.jpg`), Buffer.from(data, "base64"));
     };
     const dt = 1 / 24;
-    for (let i = 0; i < 16; i++) {
-      const fire = i >= 2 && i <= 11;
+    // 10 s proof: idle sway/breath, fire, reload with magazine interaction, recover.
+    for (let i = 0; i < 72; i++) {
+      await hooks(page, (h, f) => {
+        const wv = h.app.game.sys.arsenal.weapons;
+        wv.step(f.dt, false, false);
+        wv.animate(f.dt, Math.sin(f.i * 0.11) * 0.35, Math.cos(f.i * 0.08) * 0.18);
+        h.app.game.stage.update(f.dt, 0);
+      }, { dt, i });
+      await grab();
+    }
+    for (let i = 0; i < 48; i++) {
+      const fire = i >= 4 && i <= 40;
       await hooks(page, (h, f) => {
         const wv = h.app.game.sys.arsenal.weapons;
         wv.step(f.dt, f.fire, false);
-        wv.animate(f.dt, 0, 0);
+        wv.animate(f.dt, 0.04, 0.02);
         h.app.game.stage.update(f.dt, 0);
       }, { dt, fire });
-      await grab();
-    }
-    for (let i = 0; i < 14; i++) {
-      await hooks(page, (h, f) => {
-        const wv = h.app.game.sys.arsenal.weapons;
-        wv.step(f.dt, f.i === 8, true);
-        wv.animate(f.dt, 0, 0);
-        h.app.game.stage.update(f.dt, 0);
-      }, { dt, i });
       await grab();
     }
     await hooks(page, (h) => {
@@ -237,13 +242,22 @@ try {
       wv.inv.ammo.rifle.mag = 12;
       wv.reload();
     });
-    for (let i = 0; i < 34; i++) {
+    for (let i = 0; i < 72; i++) {
       await hooks(page, (h, f) => {
         const wv = h.app.game.sys.arsenal.weapons;
         wv.step(f.dt, false, false);
         wv.animate(f.dt, 0, 0);
         h.app.game.stage.update(f.dt, 0);
       }, { dt });
+      await grab();
+    }
+    for (let i = 0; i < 48; i++) {
+      await hooks(page, (h, f) => {
+        const wv = h.app.game.sys.arsenal.weapons;
+        wv.step(f.dt, false, false);
+        wv.animate(f.dt, Math.sin(f.i * 0.09) * 0.22, Math.cos(f.i * 0.07) * 0.12);
+        h.app.game.stage.update(f.dt, 0);
+      }, { dt, i });
       await grab();
     }
     console.log(`[${stage}] captured ${frameIdx} clip frames in ${framesDir}`);

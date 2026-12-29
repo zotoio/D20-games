@@ -365,7 +365,7 @@ nav { display: flex; flex-direction: column; gap: 6px; }
 .hud.touch-on .vitals .quick { display: none; }
 .hud.touch-on .arms { bottom: max(226px, calc(env(safe-area-inset-bottom) + 216px)); }
 .hud.touch-on .toasts { bottom: max(270px, calc(env(safe-area-inset-bottom) + 260px)); }
-.hud.touch-on .radio { bottom: max(206px, calc(env(safe-area-inset-bottom) + 196px)); width: min(440px, 60vw); }
+.hud.touch-on .radio { bottom: max(306px, calc(env(safe-area-inset-bottom) + 296px)); width: min(440px, calc(100vw - 32px)); font-size: calc(16px * var(--say, 1)); }
 
 @media (max-height: 500px) {
   .touch-stick-zone { width: 146px; height: 146px; }
@@ -376,4 +376,5 @@ nav { display: flex; flex-direction: column; gap: 6px; }
   .touch-fire { width: 76px; height: 76px; font-size: 16px; }
   .hud.touch-on .vitals { bottom: max(164px, calc(env(safe-area-inset-bottom) + 154px)); }
   .hud.touch-on .arms { bottom: max(192px, calc(env(safe-area-inset-bottom) + 182px)); }
+  .hud.touch-on .radio { top: max(92px, calc(env(safe-area-inset-top) + 84px)); bottom: auto; width: min(420px, calc(100vw - 32px)); }
 }

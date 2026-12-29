@@ -25,7 +25,7 @@
       "stepIndex": 0,
       "targetFps": 60,
       "fpsPolicy": "quality",
-      "frameP90Ms": 16.799999952316284,
+      "frameP90Ms": 16.800000190734863,
       "calls": 1,
       "faces": 6,
       "helpOpen": false
@@ -147,7 +147,7 @@
       "preset": "low",
       "override": "auto",
       "stepIndex": 0,
-      "p90Ms": 16.700000000000273,
+      "p90Ms": 16.700000000000728,
       "pixelRatio": 1,
       "settled": true,
       "reasons": [
@@ -203,7 +203,7 @@
       "preset": "mobile",
       "override": "auto",
       "stepIndex": 0,
-      "p90Ms": 41.53333333333348,
+      "p90Ms": 33.40000009536743,
       "pixelRatio": 1.5,
       "settled": true,
       "reasons": [
@@ -259,7 +259,7 @@
       "preset": "mobile",
       "override": "auto",
       "stepIndex": 0,
-      "p90Ms": 33.26666666666666,
+      "p90Ms": 33.40000009536743,
       "pixelRatio": 1.5,
       "settled": true,
       "reasons": [

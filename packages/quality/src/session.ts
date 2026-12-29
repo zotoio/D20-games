@@ -39,6 +39,7 @@ export interface AdaptiveSessionOptions {
   targetFps?: number;
   fpsPolicy?: FpsPolicy;
   floorFps?: number;
+  raiseHoldSec?: number;
 }
 
 /** QA-only renderer override from `?qaGpu=`. Empty in normal play. */
@@ -125,6 +126,7 @@ export class AdaptiveSession {
   private readonly targetFpsOption: number | undefined;
   private readonly fpsPolicyOption: FpsPolicy | undefined;
   private readonly floorFpsOption: number | undefined;
+  private readonly raiseHoldSecOption: number | undefined;
 
   constructor(options: AdaptiveSessionOptions, boot = bootAdaptiveQuality(options)) {
     this.storageKey = options.storageKey;
@@ -134,6 +136,7 @@ export class AdaptiveSession {
     this.targetFpsOption = options.targetFps;
     this.fpsPolicyOption = options.fpsPolicy;
     this.floorFpsOption = options.floorFps;
+    this.raiseHoldSecOption = options.raiseHoldSec;
     this.basePixelRatio =
       options.basePixelRatio ?? (typeof window !== "undefined" && window.devicePixelRatio > 0 ? window.devicePixelRatio : 1);
     this.governor = this.makeGovernor();
@@ -240,6 +243,8 @@ export class AdaptiveSession {
         this.fpsPolicyOption === "pace" && this.boot.preset === "mobile" ? (this.targetFpsOption ?? 40) : undefined,
       fpsPolicy: this.fpsPolicyOption === "pace" && this.boot.preset === "mobile" ? "pace" : "quality",
       floorFps: this.floorFpsOption,
+      raiseHoldSec:
+        this.fpsPolicyOption === "pace" && this.boot.preset === "mobile" ? this.raiseHoldSecOption : undefined,
     });
   }
 }

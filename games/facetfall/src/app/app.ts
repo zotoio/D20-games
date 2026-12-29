@@ -58,6 +58,8 @@ export class FacetfallApp {
   private acc = 0;
   private paceAcc = 0;
   private lastPresent = 0;
+  private probeUntil = 0;
+  private nextProbe = 0;
   private readonly frameTimes: number[] = [];
   private raf = 0;
   private muted = false;
@@ -89,6 +91,7 @@ export class FacetfallApp {
       fpsPolicy: "pace",
       targetFps: 40,
       floorFps: 30,
+      raiseHoldSec: 2,
     });
     const budget = DEFAULT_BUDGETS[this.governor.preset];
     this.renderer.setPixelRatio(this.governor.pixelRatio);
@@ -411,10 +414,25 @@ export class FacetfallApp {
       this.draw(dt);
       return;
     }
+    const needsProbe = this.governor.targetFps < 40 || this.governor.governor.currentStep > 0;
+    if (needsProbe) {
+      if (this.nextProbe === 0) this.nextProbe = now + 20000;
+      if (now >= this.nextProbe && this.probeUntil === 0) {
+        this.probeUntil = now + 3000;
+        this.nextProbe = now + 16000;
+      }
+    }
+    if (now < this.probeUntil) {
+      this.paceAcc = 0;
+      this.draw(dt);
+      return;
+    }
+    this.probeUntil = 0;
     const budget = 1 / this.governor.targetFps;
     this.paceAcc += dt;
     if (this.paceAcc + 0.001 < budget) return;
-    const presented = this.paceAcc;
+    const stamp = performance.now();
+    const presented = this.lastPresent > 0 ? Math.min(0.1, (stamp - this.lastPresent) / 1000) : budget;
     this.paceAcc = Math.min(this.paceAcc - budget, budget);
     this.draw(presented);
   };

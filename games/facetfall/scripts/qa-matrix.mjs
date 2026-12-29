@@ -26,7 +26,16 @@ async function sample(label, viewport, query, mobile) {
     window.__GAME_TEST_HOOKS__.forceChapter(6);
     window.__GAME_TEST_HOOKS__.paintWell();
   });
-  await page.waitForTimeout(2800);
+  if (mobile) {
+    await page.waitForFunction(() => {
+      const diag = window.__GAME_TEST_HOOKS__.getDiagnostics();
+      if (diag.targetFps !== 30 && diag.targetFps !== 40) return false;
+      const budgetMs = 1000 / diag.targetFps;
+      return diag.frameP90Ms >= budgetMs * 0.9 && diag.frameP90Ms <= budgetMs * 1.1 && diag.stepIndex === 0;
+    }, null, { timeout: 14000 });
+  } else {
+    await page.waitForTimeout(2800);
+  }
   const timing = await page.evaluate(async () => {
     const times = [];
     let last = performance.now();
@@ -55,6 +64,25 @@ async function sample(label, viewport, query, mobile) {
   });
   const diag = await page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics());
   const quality = await page.evaluate(() => window.__ADAPTIVE_QUALITY__ ?? null);
+  if (label === "desktop-ultra") {
+    if (diag.quality !== "ultra" || diag.targetFps !== 60) {
+      throw new Error(`desktop Ultra lost 60 fps lock: ${diag.quality} @ ${diag.targetFps}`);
+    }
+    if (timing.p90Ms > 16.67 * 1.1) throw new Error(`desktop Ultra p90 ${timing.p90Ms}ms exceeds 60 fps by more than 10%`);
+  }
+  if (mobile) {
+    if (diag.quality !== diag.startQuality || diag.stepIndex !== 0) {
+      throw new Error(`${label}: quality dropped below the starting tier`);
+    }
+    const budgetMs = 1000 / diag.targetFps;
+    if (
+      (diag.targetFps !== 30 && diag.targetFps !== 40) ||
+      diag.frameP90Ms < budgetMs * 0.9 ||
+      diag.frameP90Ms > budgetMs * 1.1
+    ) {
+      throw new Error(`${label}: mobile pace ${diag.targetFps} fps p90 ${diag.frameP90Ms}`);
+    }
+  }
   await page.screenshot({ path: path.join(outDir, `${label}.png`) });
   rows.push({ label, viewport, timing, diag, quality });
   await page.close();

@@ -1,4 +1,4 @@
-import { AdaptiveGovernor, type AdaptiveFrame, type AdaptiveView } from "./adaptive.ts";
+import { AdaptiveGovernor, type AdaptiveFrame, type AdaptiveView, type FpsPolicy } from "./adaptive.ts";
 import {
   collectCapabilitySignals,
   deviceFingerprint,
@@ -36,6 +36,10 @@ export interface AdaptiveSessionOptions {
   override?: QualityOverride;
   basePixelRatio?: number;
   storage?: StorageLike | null;
+  targetFps?: number;
+  fpsPolicy?: FpsPolicy;
+  floorFps?: number;
+  raiseHoldSec?: number;
 }
 
 /** QA-only renderer override from `?qaGpu=`. Empty in normal play. */
@@ -93,7 +97,7 @@ export async function bootAdaptiveQualityAsync(options: AdaptiveSessionOptions):
 }
 
 /** QA snapshot written to `window.__ADAPTIVE_QUALITY__`. */
-export function publishAdaptiveQa(boot: AdaptiveBoot, frame: AdaptiveFrame): void {
+export function publishAdaptiveQa(boot: AdaptiveBoot, frame: AdaptiveFrame, governor?: AdaptiveGovernor): void {
   if (typeof window === "undefined") return;
   (window as Window & { __ADAPTIVE_QUALITY__?: unknown }).__ADAPTIVE_QUALITY__ = {
     startPreset: boot.startPreset,
@@ -105,6 +109,8 @@ export function publishAdaptiveQa(boot: AdaptiveBoot, frame: AdaptiveFrame): voi
     settled: frame.settled,
     reasons: boot.reasons,
     view: frame.view,
+    targetFps: governor?.targetFps,
+    fpsPolicy: governor?.fpsPolicy,
   };
 }
 
@@ -117,12 +123,20 @@ export class AdaptiveSession {
   private readonly storage: StorageLike | null | undefined;
   private lastPersist = -1;
   private basePixelRatio: number;
+  private readonly targetFpsOption: number | undefined;
+  private readonly fpsPolicyOption: FpsPolicy | undefined;
+  private readonly floorFpsOption: number | undefined;
+  private readonly raiseHoldSecOption: number | undefined;
 
   constructor(options: AdaptiveSessionOptions, boot = bootAdaptiveQuality(options)) {
     this.storageKey = options.storageKey;
     this.settledKey = options.settledKey ?? `${options.storageKey}.settled`;
     this.storage = options.storage;
     this.boot = boot;
+    this.targetFpsOption = options.targetFps;
+    this.fpsPolicyOption = options.fpsPolicy;
+    this.floorFpsOption = options.floorFps;
+    this.raiseHoldSecOption = options.raiseHoldSec;
     this.basePixelRatio =
       options.basePixelRatio ?? (typeof window !== "undefined" && window.devicePixelRatio > 0 ? window.devicePixelRatio : 1);
     this.governor = this.makeGovernor();
@@ -134,6 +148,14 @@ export class AdaptiveSession {
 
   get preset(): QualityPresetId {
     return this.boot.preset;
+  }
+
+  get targetFps(): number {
+    return this.governor.targetFps;
+  }
+
+  get fpsPolicy(): FpsPolicy {
+    return this.governor.fpsPolicy;
   }
 
   get pixelRatio(): number {
@@ -181,7 +203,7 @@ export class AdaptiveSession {
         frame = { ...this.governor.step(Math.min(dtSec, 0.016)), changed: true, direction: "down", exhausted: false };
       }
     }
-    publishAdaptiveQa(this.boot, frame);
+    publishAdaptiveQa(this.boot, frame, this.governor);
     if (this.boot.override === "auto" && frame.settled && frame.stepIndex !== this.lastPersist) {
       saveSettledLevel(
         this.settledKey,
@@ -194,17 +216,21 @@ export class AdaptiveSession {
   }
 
   publish(): void {
-    publishAdaptiveQa(this.boot, {
-      view: this.governor.currentView,
-      pixelRatio: this.governor.pixelRatio,
-      p90Ms: 0,
-      stepIndex: this.governor.currentStep,
-      changed: false,
-      direction: "hold",
-      settled: true,
-      governorEnabled: this.governor.governorEnabled,
-      exhausted: false,
-    });
+    publishAdaptiveQa(
+      this.boot,
+      {
+        view: this.governor.currentView,
+        pixelRatio: this.governor.pixelRatio,
+        p90Ms: 0,
+        stepIndex: this.governor.currentStep,
+        changed: false,
+        direction: "hold",
+        settled: true,
+        governorEnabled: this.governor.governorEnabled,
+        exhausted: false,
+      },
+      this.governor,
+    );
   }
 
   private makeGovernor(): AdaptiveGovernor {
@@ -213,6 +239,12 @@ export class AdaptiveSession {
       override: this.boot.override,
       basePixelRatio: this.basePixelRatio,
       initialStep: this.boot.override === "auto" ? this.boot.stepIndex : 0,
+      targetFps:
+        this.fpsPolicyOption === "pace" && this.boot.preset === "mobile" ? (this.targetFpsOption ?? 40) : undefined,
+      fpsPolicy: this.fpsPolicyOption === "pace" && this.boot.preset === "mobile" ? "pace" : "quality",
+      floorFps: this.floorFpsOption,
+      raiseHoldSec:
+        this.fpsPolicyOption === "pace" && this.boot.preset === "mobile" ? this.raiseHoldSecOption : undefined,
     });
   }
 }

@@ -21,6 +21,11 @@
       "won": false,
       "quality": "ultra",
       "override": "auto",
+      "startQuality": "ultra",
+      "stepIndex": 0,
+      "targetFps": 60,
+      "fpsPolicy": "quality",
+      "frameP90Ms": 16.800000190734863,
       "calls": 1,
       "faces": 6,
       "helpOpen": false
@@ -45,7 +50,9 @@
         "farScale": 1,
         "fogScale": 1,
         "lodBias": 1
-      }
+      },
+      "targetFps": 60,
+      "fpsPolicy": "quality"
     }
   },
   {
@@ -70,6 +77,11 @@
       "won": false,
       "quality": "low",
       "override": "auto",
+      "startQuality": "low",
+      "stepIndex": 0,
+      "targetFps": 60,
+      "fpsPolicy": "quality",
+      "frameP90Ms": 16.799999952316284,
       "calls": 42,
       "faces": 6,
       "helpOpen": false
@@ -79,7 +91,7 @@
       "preset": "low",
       "override": "auto",
       "stepIndex": 0,
-      "p90Ms": 16.700000000000273,
+      "p90Ms": 16.700000000000728,
       "pixelRatio": 1,
       "settled": true,
       "reasons": [
@@ -94,7 +106,9 @@
         "farScale": 0.55,
         "fogScale": 1.35,
         "lodBias": 0.6
-      }
+      },
+      "targetFps": 60,
+      "fpsPolicy": "quality"
     }
   },
   {
@@ -119,6 +133,11 @@
       "won": false,
       "quality": "low",
       "override": "auto",
+      "startQuality": "low",
+      "stepIndex": 0,
+      "targetFps": 60,
+      "fpsPolicy": "quality",
+      "frameP90Ms": 16.799999952316284,
       "calls": 42,
       "faces": 6,
       "helpOpen": false
@@ -128,7 +147,7 @@
       "preset": "low",
       "override": "auto",
       "stepIndex": 0,
-      "p90Ms": 16.700000000000273,
+      "p90Ms": 16.700000000000728,
       "pixelRatio": 1,
       "settled": true,
       "reasons": [
@@ -143,7 +162,9 @@
         "farScale": 0.55,
         "fogScale": 1.35,
         "lodBias": 0.6
-      }
+      },
+      "targetFps": 60,
+      "fpsPolicy": "quality"
     }
   },
   {
@@ -168,7 +189,12 @@
       "won": false,
       "quality": "mobile",
       "override": "auto",
-      "calls": 42,
+      "startQuality": "mobile",
+      "stepIndex": 0,
+      "targetFps": 30,
+      "fpsPolicy": "pace",
+      "frameP90Ms": 33.40000009536743,
+      "calls": 41,
       "faces": 6,
       "helpOpen": false
     },
@@ -177,7 +203,7 @@
       "preset": "mobile",
       "override": "auto",
       "stepIndex": 0,
-      "p90Ms": 16.700000000000273,
+      "p90Ms": 33.40000009536743,
       "pixelRatio": 1.5,
       "settled": true,
       "reasons": [
@@ -192,7 +218,9 @@
         "farScale": 0.42,
         "fogScale": 1.65,
         "lodBias": 0.5
-      }
+      },
+      "targetFps": 30,
+      "fpsPolicy": "pace"
     }
   },
   {
@@ -217,6 +245,11 @@
       "won": false,
       "quality": "mobile",
       "override": "auto",
+      "startQuality": "mobile",
+      "stepIndex": 0,
+      "targetFps": 30,
+      "fpsPolicy": "pace",
+      "frameP90Ms": 33.40000009536743,
       "calls": 42,
       "faces": 6,
       "helpOpen": false
@@ -226,7 +259,7 @@
       "preset": "mobile",
       "override": "auto",
       "stepIndex": 0,
-      "p90Ms": 16.700000000000728,
+      "p90Ms": 33.40000009536743,
       "pixelRatio": 1.5,
       "settled": true,
       "reasons": [
@@ -241,7 +274,9 @@
         "farScale": 0.42,
         "fogScale": 1.65,
         "lodBias": 0.5
-      }
+      },
+      "targetFps": 30,
+      "fpsPolicy": "pace"
     }
   }
 ]

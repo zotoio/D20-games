@@ -56,6 +56,11 @@ export class FacetfallApp {
   private readonly codex: HelpCodex<FacetfallGuideCtx>;
   private last = 0;
   private acc = 0;
+  private paceAcc = 0;
+  private lastPresent = 0;
+  private probeUntil = 0;
+  private nextProbe = 0;
+  private readonly frameTimes: number[] = [];
   private raf = 0;
   private muted = false;
   private orbitYaw = 0;
@@ -80,7 +85,14 @@ export class FacetfallApp {
       preserveDrawingBuffer: true,
     });
     this.gpuRenderer = extractGpuRenderer(this.renderer.getContext());
-    this.governor = new AdaptiveSession({ storageKey: "facetfall/quality", gpuRenderer: this.gpuRenderer });
+    this.governor = new AdaptiveSession({
+      storageKey: "facetfall/quality",
+      gpuRenderer: this.gpuRenderer,
+      fpsPolicy: "pace",
+      targetFps: 40,
+      floorFps: 30,
+      raiseHoldSec: 2,
+    });
     const budget = DEFAULT_BUDGETS[this.governor.preset];
     this.renderer.setPixelRatio(this.governor.pixelRatio);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
@@ -194,6 +206,11 @@ export class FacetfallApp {
       won: this.sim.won,
       quality: this.governor.preset,
       override: this.governor.override,
+      startQuality: this.governor.boot.startPreset,
+      stepIndex: this.governor.governor.currentStep,
+      targetFps: this.governor.targetFps,
+      fpsPolicy: this.governor.fpsPolicy,
+      frameP90Ms: this.frameP90(),
       calls: this.renderer.info.render.calls,
       faces: FACE_IDS.filter((id) => this.sim.faces[id].unlocked).length,
       helpOpen: this.codex.isOpen,
@@ -367,6 +384,7 @@ export class FacetfallApp {
   }
 
   private draw(dt: number): void {
+    this.noteFrame(dt);
     const frame = this.governor.step(dt);
     const budget = DEFAULT_BUDGETS[this.governor.preset];
     this.stage.applyQuality(budget, frame.view, frame.pixelRatio, this.renderer);
@@ -391,8 +409,48 @@ export class FacetfallApp {
       this.tick(1 / 60);
       this.acc -= 1 / 60;
     }
-    this.draw(dt);
+    if (this.governor.targetFps >= 60) {
+      this.paceAcc = 0;
+      this.draw(dt);
+      return;
+    }
+    const needsProbe = this.governor.targetFps < 40 || this.governor.governor.currentStep > 0;
+    if (needsProbe) {
+      if (this.nextProbe === 0) this.nextProbe = now + 20000;
+      if (now >= this.nextProbe && this.probeUntil === 0) {
+        this.probeUntil = now + 3000;
+        this.nextProbe = now + 16000;
+      }
+    }
+    if (now < this.probeUntil) {
+      this.paceAcc = 0;
+      this.draw(dt);
+      return;
+    }
+    this.probeUntil = 0;
+    const budget = 1 / this.governor.targetFps;
+    this.paceAcc += dt;
+    if (this.paceAcc + 0.001 < budget) return;
+    const stamp = performance.now();
+    const presented = this.lastPresent > 0 ? Math.min(0.1, (stamp - this.lastPresent) / 1000) : budget;
+    this.paceAcc = Math.min(this.paceAcc - budget, budget);
+    this.draw(presented);
   };
+
+  private noteFrame(_dt: number): void {
+    const now = performance.now();
+    if (this.lastPresent > 0) {
+      this.frameTimes.push(now - this.lastPresent);
+      if (this.frameTimes.length > 120) this.frameTimes.shift();
+    }
+    this.lastPresent = now;
+  }
+
+  private frameP90(): number {
+    if (this.frameTimes.length === 0) return 0;
+    const sorted = [...this.frameTimes].sort((a, b) => a - b);
+    return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.9))] ?? 0;
+  }
 
   private touchIntent(name: string): void {
     void this.unlockAudio();

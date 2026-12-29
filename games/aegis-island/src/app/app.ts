@@ -69,7 +69,16 @@ export class App implements Actions, ScreensHost {
     this.renderer.info.autoReset = false;
     this.options = this.firstSettings();
     this.input = new Input(canvas);
-    this.hud = new Hud(this.options, () => this.audio.play("radio", null));
+    this.hud = new Hud(
+      this.options,
+      (line, extend) => {
+        this.audio.play("radio", null);
+        void this.audio.playRadioLine(line).then((dur) => {
+          if (dur && dur > 0) extend(dur + 0.45);
+        });
+      },
+      () => this.audio.stopRadioLine(),
+    );
     this.touch = new TouchControls(this.input, {
       settings: () => this.options,
       onChange: (next) => this.change(next, true),
@@ -172,6 +181,7 @@ export class App implements Actions, ScreensHost {
   private async load(seed: number): Promise<void> {
     this.busy = true;
     this.input.disengage();
+    this.audio.stopVoices();
     this.game?.dispose();
     this.game = null;
     this.stage?.dispose();
@@ -257,6 +267,8 @@ export class App implements Actions, ScreensHost {
       hitmarker: (k) => hud.hitmarker(k),
       hurt: (a, k) => hud.hurt(a, k),
       dialogue: (npc) => {
+        this.hud.holdRadio();
+        this.audio.stopRadioLine();
         this.screens.show(new DialoguePanel(npc, this.game!, () => this.resume()), "dialogue");
         this.audio.play("click", null);
       },

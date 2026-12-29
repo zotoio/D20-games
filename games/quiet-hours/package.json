@@ -18,11 +18,13 @@
     "@fontsource/barlow-condensed": "catalog:",
     "@fontsource/ibm-plex-mono": "catalog:",
     "@fontsource/unbounded": "catalog:",
+    "three": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@demos/testkit": "workspace:*",
     "@types/node": "catalog:",
+    "@types/three": "catalog:",
     "playwright": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",

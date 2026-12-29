@@ -50,6 +50,22 @@
   ],
   "videos": [
     {
+      "id": "gameplay",
+      "title": "Gameplay",
+      "duration": "0:18",
+      "caption": "Live 1920x1080 60 fps play on RTX 4090 with the adaptive soundtrack: chapters wake the cube, an edge push, affinity light, a ring clear, and the cube clear.",
+      "src": "media/facetfall-gameplay.mp4",
+      "poster": "media/facetfall-gameplay-poster.png"
+    },
+    {
+      "id": "gameplay-portrait",
+      "title": "Portrait Gameplay",
+      "duration": "0:18",
+      "caption": "1080x1920 phone-emulation cut of the same live run, with touch controls and the adaptive soundtrack.",
+      "src": "media/facetfall-gameplay-portrait.mp4",
+      "poster": "media/facetfall-gameplay-portrait-poster.png"
+    },
+    {
       "id": "intro",
       "title": "Intro Film",
       "duration": "0:36",

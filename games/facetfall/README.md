@@ -8,6 +8,20 @@ Play: [facetfall.d20.zoto.io/play/](https://facetfall.d20.zoto.io/play/)
 
 > i want tetris, but inside a cube, so there are potentially 6 different tetris games going at once that have affinity and are designed and surfaced in a way that makes this complex task seem not overwhelming, challenging, but doable. the user has to work hard, but feel like a genius doing it and looking back at what they did. 6 tetris games is impossible in classical terms, so invent gameplay mechanics and arc that make this possible.
 
+## Gameplay video
+
+Live 1920×1080 60 fps capture on RTX 4090, with the adaptive soundtrack and SFX. The cube wakes across chapters, a shard is pushed across an edge, affinity light fires, then a ring clear and the cube clear.
+
+<video src="media/facetfall-gameplay.mp4" poster="media/facetfall-gameplay-poster.png" controls playsinline width="100%"></video>
+
+[Watch gameplay MP4](media/facetfall-gameplay.mp4)
+
+Portrait phone cut, 1080×1920, recorded in Pixel emulation:
+
+<video src="media/facetfall-gameplay-portrait.mp4" poster="media/facetfall-gameplay-portrait-poster.png" controls playsinline width="360"></video>
+
+[Watch portrait MP4](media/facetfall-gameplay-portrait.mp4)
+
 ## Intro video
 
 Cinematic intro, 1920×1080, 36 s, stereo score, no HUD.

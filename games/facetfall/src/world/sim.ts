@@ -469,10 +469,28 @@ function flushAgainst(face: FaceState, edge: EdgeId): boolean {
   return cells.some(([, y]) => y >= RULES.rows - 1);
 }
 
-export function edgeCross(sim: FacetfallSim, edge: EdgeId): boolean {
+export function edgeReady(sim: FacetfallSim, edge: EdgeId): boolean {
   if (sim.chapter < 3) return false;
   const face = sim.faces[sim.focus];
   if (!face.active || !flushAgainst(face, edge)) return false;
+  const link = linkOf(sim.focus, edge);
+  const dest = sim.faces[link.face];
+  if (!dest.unlocked || dest.topped || dest.queued) return false;
+  const mapped = occupies(face.active).map(([x, y]) => mapAcross(sim.focus, edge, x, y));
+  const local = occupies({ ...face.active, x: 0, y: 0 });
+  const incoming: ActiveShard = {
+    id: face.active.id,
+    rot: face.active.rot,
+    x: Math.min(...mapped.map((c) => c.x)) - Math.min(...local.map((c) => c[0])),
+    y: Math.min(...mapped.map((c) => c.y)) - Math.min(...local.map((c) => c[1])),
+  };
+  return fits(dest.grid, incoming);
+}
+
+export function edgeCross(sim: FacetfallSim, edge: EdgeId): boolean {
+  if (!edgeReady(sim, edge)) return false;
+  const face = sim.faces[sim.focus];
+  if (!face.active) return false;
   const link = linkOf(sim.focus, edge);
   const dest = sim.faces[link.face];
   if (!dest.unlocked || dest.topped) return false;

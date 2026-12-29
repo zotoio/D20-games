@@ -2,7 +2,7 @@ import type { FacetfallApp } from "../app/index.ts";
 import { audioBufferToWav, renderIntroMix } from "../audio/score.ts";
 import { emptyIntent } from "../game/input.ts";
 import { shardCells } from "../content/index.ts";
-import { createSim, hardDrop, rotateCube, setFocus, stepSim } from "../world/index.ts";
+import { createSim, edgeCross as crossEdge, hardDrop, rotateCube, setFocus, stepSim } from "../world/index.ts";
 
 export function attachTestHooks(app: FacetfallApp): void {
   const hooks = {
@@ -23,12 +23,14 @@ export function attachTestHooks(app: FacetfallApp): void {
     },
     rotateCube(yaw: number) {
       rotateCube(app.sim, yaw, 0);
+      app.flushSimEvents();
     },
     setFocus(face: "dawn" | "tide" | "grove" | "ember" | "dusk" | "void") {
       setFocus(app.sim, face);
     },
     hardDrop() {
       hardDrop(app.sim);
+      app.flushSimEvents();
     },
     wellRect() {
       return app.wellRect();
@@ -36,11 +38,23 @@ export function attachTestHooks(app: FacetfallApp): void {
     cubeRect() {
       return app.cubeRect();
     },
+    captureAudio() {
+      return app.captureAudio();
+    },
+    edgeCross(edge: "left" | "right" = "right") {
+      const crossed = crossEdge(app.sim, edge);
+      app.flushSimEvents();
+      return crossed;
+    },
     seatFlush(edge: "left" | "right" = "right") {
       const face = app.sim.faces[app.sim.focus];
       face.active = { id: "wedge", rot: 0, x: edge === "left" ? 0 : 6, y: 2 };
       face.lockAcc = 0;
       return face.active;
+    },
+    fillAndClearFace(faceId: "dawn" | "tide" | "grove" | "ember" | "dusk" | "void") {
+      setFocus(app.sim, faceId);
+      return hooks.fillAndClear();
     },
     forceChapter(chapter: number) {
       app.input.queued = emptyIntent();
@@ -88,6 +102,7 @@ export function attachTestHooks(app: FacetfallApp): void {
       face.active = { id: "spark", rot: 0, x: 2, y: Math.max(0, landY - 2) };
       const before = app.sim.stats.lines;
       hardDrop(app.sim);
+      app.flushSimEvents();
       return { cleared: app.sim.stats.lines > before, lines: app.sim.stats.lines };
     },
     forceFinale(won: boolean) {

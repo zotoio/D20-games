@@ -7,6 +7,7 @@ import {
   readBatterySignals,
   type CapabilitySignals,
 } from "./capability.ts";
+import { drawingPixelCount, igpuPixelBudget } from "./pixel.ts";
 import { loadQualityOverride, saveQualityOverride, type StorageLike } from "./persist.ts";
 import { loadSettledLevel, saveSettledLevel } from "./settled.ts";
 import type { QualityOverride, QualityPresetId } from "./types.ts";
@@ -27,6 +28,7 @@ export interface AdaptiveBoot {
   stepIndex: number;
   signals: CapabilitySignals;
   reasons: string[];
+  pixelBudget: number | null;
 }
 
 export interface AdaptiveSessionOptions {
@@ -70,6 +72,7 @@ export function bootAdaptiveQuality(options: AdaptiveSessionOptions): AdaptiveBo
     stepIndex: settled?.stepIndex ?? 0,
     signals,
     reasons: decision.reasons,
+    pixelBudget: igpuPixelBudget(signals),
   };
 }
 
@@ -93,6 +96,7 @@ export async function bootAdaptiveQualityAsync(options: AdaptiveSessionOptions):
     stepIndex: settled?.stepIndex ?? 0,
     signals: merged,
     reasons: decision.reasons,
+    pixelBudget: igpuPixelBudget(merged),
   };
 }
 
@@ -111,6 +115,9 @@ export function publishAdaptiveQa(boot: AdaptiveBoot, frame: AdaptiveFrame, gove
     view: frame.view,
     targetFps: governor?.targetFps,
     fpsPolicy: governor?.fpsPolicy,
+    pixelBudget: boot.pixelBudget,
+    drawingPixels: drawingPixelCount(boot.signals.viewportWidth, boot.signals.viewportHeight, frame.pixelRatio),
+    gpuRenderer: boot.signals.gpuRenderer ?? "",
   };
 }
 
@@ -170,6 +177,16 @@ export class AdaptiveSession {
   setBasePixelRatio(basePixelRatio: number): void {
     this.basePixelRatio = basePixelRatio > 0 ? basePixelRatio : 1;
     this.governor.setBasePixelRatio(this.basePixelRatio);
+  }
+
+  setViewport(width: number, height: number): void {
+    this.boot = {
+      ...this.boot,
+      signals: { ...this.boot.signals, viewportWidth: width, viewportHeight: height },
+      pixelBudget: igpuPixelBudget({ ...this.boot.signals, viewportWidth: width, viewportHeight: height }),
+    };
+    this.governor.setViewport(width, height);
+    this.governor.setPixelBudget(this.boot.pixelBudget);
   }
 
   reset(): void {
@@ -240,11 +257,14 @@ export class AdaptiveSession {
       basePixelRatio: this.basePixelRatio,
       initialStep: this.boot.override === "auto" ? this.boot.stepIndex : 0,
       targetFps:
-        this.fpsPolicyOption === "pace" && this.boot.preset === "mobile" ? (this.targetFpsOption ?? 40) : undefined,
+        this.fpsPolicyOption === "pace" && this.boot.preset === "mobile" ? (this.targetFpsOption ?? 60) : undefined,
       fpsPolicy: this.fpsPolicyOption === "pace" && this.boot.preset === "mobile" ? "pace" : "quality",
       floorFps: this.floorFpsOption,
       raiseHoldSec:
         this.fpsPolicyOption === "pace" && this.boot.preset === "mobile" ? this.raiseHoldSecOption : undefined,
+      pixelBudget: this.boot.pixelBudget,
+      viewportWidth: this.boot.signals.viewportWidth,
+      viewportHeight: this.boot.signals.viewportHeight,
     });
   }
 }

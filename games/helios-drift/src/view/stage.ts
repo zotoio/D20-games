@@ -1,6 +1,8 @@
 import { clamp01, damp, lerp, smoothstep } from "@demos/core";
+import type { AdaptiveView, QualityPresetId } from "@demos/quality";
 import * as THREE from "three";
-import { QUALITY, type Settings } from "../content/settings.ts";
+import { heliosQualityDef } from "./quality.ts";
+import { QUALITY, type QualityDef, type Settings } from "../content/settings.ts";
 import type { Game } from "../game/game.ts";
 import { setAir, shared, sunAtHeight } from "../render/air.ts";
 import { Library } from "../render/materials.ts";
@@ -32,10 +34,13 @@ export class Stage {
   private readonly sparks: { light: THREE.PointLight; power: number; fade: number }[] = [];
   private spark = 0;
   private post: Post;
-  private quality: Settings["quality"];
+  quality: QualityPresetId = "ultra";
+  live: QualityDef = QUALITY.ultra;
   private width = 1;
   private height = 1;
   private ratio = 1;
+  /** Pixel ratio chosen by the adaptive governor, already budget-capped. */
+  governedRatio = 1;
   /** Scales the resolution when frames take too long. */
   scale = 1;
   private envAge = 1e9;
@@ -53,8 +58,9 @@ export class Stage {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     // The post chain draws several times a frame, and the counts should cover all of it.
     this.renderer.info.autoReset = false;
-    this.quality = settings.quality;
-    this.lib = new Library(settings.quality === "low" ? 256 : 512);
+    this.quality = settings.quality === "auto" ? "ultra" : settings.quality;
+    this.live = QUALITY[this.quality];
+    this.lib = new Library(this.quality === "low" || this.quality === "mobile" ? 256 : 512);
     this.surroundings = new Surroundings(this.renderer);
     for (const m of [this.lib.wall, this.lib.fitting, this.lib.suit, this.lib.glass, this.lib.mfdGlass]) {
       m.envMap = this.surroundings.cabin;
@@ -81,11 +87,11 @@ export class Stage {
   }
 
   private makePost(): Post {
-    return new Post(this.renderer, this.scene, this.camera, QUALITY[this.quality].samples, this.vmScene, this.vmCamera);
+    return new Post(this.renderer, this.scene, this.camera, this.live.samples, this.vmScene, this.vmCamera);
   }
 
   private shadows(): void {
-    const size = QUALITY[this.quality].shadow;
+    const size = this.live.shadow;
     this.renderer.shadowMap.enabled = size > 0;
     this.sun.castShadow = size > 0;
     if (size > 0 && this.sun.shadow.mapSize.x !== size) {
@@ -96,24 +102,31 @@ export class Stage {
   }
 
   apply(s: Settings): void {
-    if (s.quality !== this.quality) {
-      this.quality = s.quality;
+    this.post.glow = this.live.postLite ? 0 : s.bloom;
+  }
+
+  applyAdaptive(preset: QualityPresetId, view: AdaptiveView, pixelRatio: number): void {
+    const next = heliosQualityDef(preset, view);
+    const rebuild = preset !== this.quality || next.samples !== this.live.samples || next.shadow !== this.live.shadow;
+    this.quality = preset;
+    this.live = next;
+    this.governedRatio = pixelRatio;
+    if (rebuild) {
       this.shadows();
       this.post.dispose();
       this.post = this.makePost();
-      this.resize(this.width, this.height, this.ratio);
       this.scene.traverse((o) => {
         if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) (m as THREE.Material).needsUpdate = true;
       });
     }
-    this.post.glow = s.bloom;
+    this.resize(this.width, this.height, this.ratio);
   }
 
   resize(w: number, h: number, device: number): void {
     this.width = w;
     this.height = h;
     this.ratio = device;
-    const r = Math.min(device, QUALITY[this.quality].ratio) * this.scale;
+    const r = Math.max(0.2, this.governedRatio || Math.min(device, this.live.ratio) * this.scale);
     this.renderer.setPixelRatio(r);
     this.renderer.setSize(w, h, false);
     this.post.setSize(w, h, r);

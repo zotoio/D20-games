@@ -50,12 +50,7 @@ export function readCareer(): { file: SaveFile; text: string } | { reason: strin
 /** Refuses anything that could not be read back, so a good save is never replaced by a bad one. */
 export const writeCareer = (text: string): boolean => parseSave(text).ok && write(SAVE, text);
 
-/** Machines that draw in software start on Low instead of a slideshow. */
+/** First visit uses Auto. Software renderers still resolve to Low through the shared probe. */
 export function firstSettings(): Settings {
-  const gl = document.createElement("canvas").getContext("webgl2");
-  if (!gl) throw new Error("WebGL 2 is not available");
-  const ext = gl.getExtension("WEBGL_debug_renderer_info");
-  const name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : "";
-  gl.getExtension("WEBGL_lose_context")?.loseContext();
-  return /swiftshader|llvmpipe|software|basic render/i.test(name) ? { ...DEFAULTS, quality: "low" } : DEFAULTS;
+  return { ...DEFAULTS, quality: "auto" };
 }

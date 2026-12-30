@@ -23,6 +23,8 @@ export interface DeviceSignals {
   viewportWidth: number;
   viewportHeight: number;
   devicePixelRatio: number;
+  screenWidth?: number;
+  screenHeight?: number;
   deviceMemoryGb?: number;
   hardwareConcurrency?: number;
   gpuRenderer?: string;

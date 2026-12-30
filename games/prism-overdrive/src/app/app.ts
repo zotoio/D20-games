@@ -1,5 +1,6 @@
 import { buy, earn, leaveShop, type Purse, win } from "@demos/campaign";
 import { damp, FixedLoop } from "@demos/core";
+import { formatAdaptiveHud, FramePacer, type AdaptiveSession, type QualityOverride } from "@demos/quality";
 import { Audio } from "../audio/index.ts";
 import { type CircuitId, CIRCUITS } from "../content/circuits.ts";
 import type { CraftId } from "../content/crafts.ts";
@@ -25,7 +26,7 @@ import { View } from "../view/index.ts";
 import { buildWorld, readSeed, type World } from "../world/world.ts";
 import { Hand } from "./hand.ts";
 import { Input } from "./input.ts";
-import { Pacer } from "./pacer.ts";
+import { createPrismQuality, loadPrismQualityOverride, readPrismGpu, savePrismQualityOverride } from "./quality.ts";
 import { bestLap, keepLap, readSettings, readTour, writeSettings, writeTour } from "./storage.ts";
 
 export type Page = "title" | "race" | "pause" | "results" | "shop" | "help" | "lab";
@@ -65,7 +66,12 @@ export class App implements Host {
   private from: Page = "title";
   private why: string | null = null;
   private readonly loop = new FixedLoop();
-  private readonly pacer = new Pacer();
+  readonly quality: AdaptiveSession;
+  qualityOverride: QualityOverride;
+  private readonly frames = new FramePacer();
+  private gpuRenderer = "";
+  private fps = 60;
+  readonly perf = document.createElement("p");
   private readonly known = new Set<string>();
   private readonly abort = new AbortController();
   private camera: CameraId = "chase";
@@ -84,6 +90,10 @@ export class App implements Host {
     this.settings = readSettings();
     this.tour = readTour();
     this.stage = new Stage(canvas);
+    this.gpuRenderer = readPrismGpu(this.stage.renderer.getContext());
+    this.qualityOverride = loadPrismQualityOverride();
+    this.quality = createPrismQuality(this.gpuRenderer, this.qualityOverride);
+    this.applyQuality();
     this.input = new Input(this.hands);
     this.input.onAction = (a) => this.act(a);
     this.input.onMenu = (move) => this.menu(move);
@@ -97,7 +107,9 @@ export class App implements Host {
       triggerAction: (a) => this.input.triggerAction(a),
       onAudio: () => void this.audio.start(),
     });
-    this.ui.append(this.touch.root);
+    this.perf.className = "perf";
+    this.perf.dataset.perf = "";
+    this.ui.append(this.touch.root, this.perf);
     this.audio.level(this.settings.volume, this.settings.muted);
     void this.audio.preload().catch(() => undefined);
     this.veil.id = "veil";
@@ -105,7 +117,7 @@ export class App implements Host {
     ui.after(this.veil);
 
     const o = { signal: this.abort.signal };
-    window.addEventListener("resize", () => this.stage.resize(), o);
+    window.addEventListener("resize", () => this.applyQuality(), o);
     // Browsers allow sound only from inside a press.
     for (const e of ["pointerdown", "keydown"]) window.addEventListener(e, () => void this.audio.start(), o);
     window.addEventListener("touchstart", () => void this.audio.start(), { ...o, passive: true });
@@ -143,6 +155,25 @@ export class App implements Host {
   setComfort(comfort: ComfortId): void {
     this.change({ comfort, levels: startLevels(comfort) });
     this.refresh();
+  }
+  setQualityOverride(override: QualityOverride): void {
+    this.qualityOverride = override;
+    savePrismQualityOverride(override);
+    this.quality.setOverride(override, this.gpuRenderer);
+    this.applyQuality();
+    this.refresh();
+  }
+  private applyQuality(): void {
+    this.quality.setViewport(window.innerWidth || 1, window.innerHeight || 1);
+    this.quality.setBasePixelRatio(window.devicePixelRatio || 1);
+    this.stage.applyAdaptive(this.quality.preset, this.quality.view, this.quality.pixelRatio);
+    this.quality.publish();
+    this.perf.textContent = formatAdaptiveHud({
+      preset: this.quality.preset,
+      override: this.quality.override,
+      fps: this.fps,
+      targetFps: this.quality.targetFps,
+    });
   }
   setLevel(id: EffectId, value: number): void {
     this.change({ levels: clampLevels({ ...this.settings.levels, [id]: value }, this.settings.comfort) });
@@ -277,7 +308,9 @@ export class App implements Host {
     if (!this.manual) await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     if (asked !== this.asked) return;
     this.veil.classList.remove("on");
-    this.pacer.reset();
+    this.quality.reset();
+    this.frames.reset();
+    this.applyQuality();
     this.refresh();
   }
 
@@ -429,10 +462,16 @@ export class App implements Host {
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     if (this.manual || !this.view || document.hidden) return;
-    if (this.pacer.step(dt)) {
-      this.stage.resolution = this.pacer.scale;
-      this.stage.post.sharp = this.pacer.scale > 0.75;
-    }
+    this.fps = this.fps * 0.9 + (1 / Math.max(dt, 1 / 240)) * 0.1;
+    const stepped = this.quality.step(dt);
+    if (stepped.changed) this.applyQuality();
+    else this.perf.textContent = formatAdaptiveHud({
+      preset: this.quality.preset,
+      override: this.quality.override,
+      fps: this.fps,
+      targetFps: this.quality.targetFps,
+    });
+    if (!this.frames.step(dt, this.quality.targetFps)) return;
     this.frame(dt);
   }
 

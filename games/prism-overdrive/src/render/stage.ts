@@ -1,4 +1,6 @@
+import type { AdaptiveView, QualityPresetId } from "@demos/quality";
 import * as THREE from "three";
+import { prismFar, prismHaze, prismLite } from "./tune.ts";
 import type { Frame } from "./kit.ts";
 import { Post, type Rush } from "./post.ts";
 import type { Scenery } from "./scenery.ts";
@@ -21,6 +23,9 @@ export class Stage {
   private old: { scenery: Scenery; reflections: Reflections | null } | null = null;
   private slide = 0;
   private scale = 1;
+  quality: QualityPresetId = "ultra";
+  private governedRatio = 1;
+  private baseHaze = 0.001;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, depth: false, powerPreference: "high-performance" });
@@ -28,6 +33,16 @@ export class Stage {
     this.renderer.info.autoReset = false;
     this.scene.add(this.sun, this.sun.target, this.fill, this.camera);
     this.post = new Post(this.renderer, this.scene, this.camera);
+    this.resize();
+  }
+
+  applyAdaptive(preset: QualityPresetId, view: AdaptiveView, pixelRatio: number): void {
+    this.quality = preset;
+    this.governedRatio = pixelRatio;
+    this.camera.far = prismFar(preset, view.farScale);
+    this.camera.updateProjectionMatrix();
+    this.post.sharp = !prismLite(preset) && view.postScale > 0.5;
+    if (this.scenery) this.scenery.shared.uniforms.uHaze.value = this.baseHaze * prismHaze(preset, view.fogScale);
     this.resize();
   }
 
@@ -43,6 +58,8 @@ export class Stage {
       this.old = { scenery: this.scenery, reflections: this.reflections };
     }
     this.scenery = scenery;
+    this.baseHaze = scenery.shared.uniforms.uHaze.value;
+    scenery.shared.uniforms.uHaze.value = this.baseHaze * prismHaze(this.quality, 1);
     this.scene.add(scenery.object);
     this.reflections = new Reflections(this.renderer, scenery.shared, this.scene);
   }
@@ -61,7 +78,8 @@ export class Stage {
 
   resize(): void {
     const [w, h] = [window.innerWidth || 1, window.innerHeight || 1];
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2) * this.scale);
+    this.renderer.setPixelRatio(this.governedRatio || Math.min(window.devicePixelRatio || 1, 2) * this.scale);
+    this.renderer.setSize(w, h, false);
     this.post.size(w, h);
     this.camera.aspect = w / h;
     this.shift = this.slide;

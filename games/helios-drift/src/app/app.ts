@@ -1,4 +1,5 @@
 import { FixedLoop } from "@demos/core";
+import { formatAdaptiveHud, FramePacer, type AdaptiveSession, type QualityOverride } from "@demos/quality";
 import { Audio } from "../audio/index.ts";
 import { BODIES } from "../content/bodies.ts";
 import type { Action } from "../content/keys.ts";
@@ -20,7 +21,7 @@ import { View } from "../view/index.ts";
 import { Stage } from "../view/stage.ts";
 import { preloadHeliosGlbs } from "../render/models/glb.ts";
 import { Input } from "./input.ts";
-import { Pacer } from "./pacer.ts";
+import { createHeliosQuality, readHeliosGpu } from "./quality.ts";
 import { firstSettings, readCareer, readSettings, writeCareer, writeSettings } from "./storage.ts";
 
 /** Seconds of watching it happen before the page about losing the ship. */
@@ -50,7 +51,11 @@ export class App implements Host {
   manual = false;
   private readonly ui: HTMLElement;
   private readonly loop = new FixedLoop();
-  private readonly pacer = new Pacer();
+  private readonly quality: AdaptiveSession;
+  private readonly frames = new FramePacer();
+  private gpuRenderer = "";
+  private fps = 60;
+  readonly perf = el("p", { class: "perf", "data-perf": "" });
   private hearing: Hearing | null = null;
   /** False while the title page is up and the world behind it is only scenery. */
   private playing = false;
@@ -67,6 +72,9 @@ export class App implements Host {
     this.settings = readSettings() ?? firstSettings();
     void preloadHeliosGlbs();
     this.stage = new Stage(canvas, this.settings);
+    this.gpuRenderer = readHeliosGpu(this.stage.renderer.getContext());
+    this.quality = createHeliosQuality(this.gpuRenderer, this.settings.quality);
+    this.applyQuality();
     this.input = new Input(canvas);
     this.touch = new TouchControls({
       enableTouch: () => this.input.enableTouch(),
@@ -78,7 +86,7 @@ export class App implements Host {
       onMenuAction: (a) => this.menuAction(a),
       onAudio: () => this.audio.start(),
     });
-    this.ui.append(this.touch.root);
+    this.ui.append(this.touch.root, this.perf);
     const query = new URLSearchParams(location.search);
     const asked = Number(query.get("seed") ?? Number.NaN);
     this.suggested = Number.isInteger(asked) && asked >= 0 && asked <= 99999 ? asked : 1 + Math.floor(Math.random() * 99998);
@@ -127,8 +135,22 @@ export class App implements Host {
   }
 
   private size(): void {
-    this.stage.scale = this.pacer.scale;
+    this.quality.setViewport(window.innerWidth, window.innerHeight);
+    this.quality.setBasePixelRatio(window.devicePixelRatio || 1);
+    this.applyQuality();
     this.stage.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
+  }
+
+  private applyQuality(): void {
+    this.stage.applyAdaptive(this.quality.preset, this.quality.view, this.quality.pixelRatio);
+    if (this.game) this.game.detail = this.quality.preset;
+    this.quality.publish();
+    this.perf.textContent = formatAdaptiveHud({
+      preset: this.quality.preset,
+      override: this.quality.override,
+      fps: this.fps,
+      targetFps: this.quality.targetFps,
+    });
   }
 
   // ---- Screens -------------------------------------------------------------
@@ -227,6 +249,7 @@ export class App implements Host {
     this.input.attach(null);
     this.lost = 0;
     const game = new Game(state, this.settings);
+    game.detail = this.quality.preset;
     this.game = game;
     this.view = new View(game, this.stage);
     this.hud = new Hud(game, this.stage, this.view);
@@ -234,7 +257,8 @@ export class App implements Host {
     this.ui.prepend(this.hud.root);
     this.hearing = new Hearing(game, this.stage, this.view.rig, this.audio);
     this.playing = playing;
-    this.pacer.reset();
+    this.quality.reset();
+    this.frames.reset();
     this.size();
     if (!playing) return;
     this.film?.leave();
@@ -350,7 +374,9 @@ export class App implements Host {
   change<K extends SettingId>(id: K, value: Settings[K]): void {
     this.settings = { ...this.settings, [id]: value };
     writeSettings(this.settings);
+    if (id === "quality") this.quality.setOverride(value as QualityOverride, this.gpuRenderer);
     this.apply();
+    this.applyQuality();
   }
 
   private apply(): void {
@@ -368,8 +394,17 @@ export class App implements Host {
     const dt = Math.min(0.1, Math.max(0.001, (t - this.last) / 1000));
     this.last = t;
     if (this.manual) return;
+    this.fps = this.fps * 0.9 + (1 / Math.max(dt, 1 / 240)) * 0.1;
+    const stepped = this.quality.step(dt);
+    if (stepped.changed) this.applyQuality();
+    else this.perf.textContent = formatAdaptiveHud({
+      preset: this.quality.preset,
+      override: this.quality.override,
+      fps: this.fps,
+      targetFps: this.quality.targetFps,
+    });
+    if (!this.frames.step(dt, this.quality.targetFps)) return;
     this.frame(dt);
-    if (!document.hidden && !this.page && this.pacer.step(dt)) this.size();
   }
 
   /** On the title page the ship goes round its world by itself, and the head follows the mouse a little. */

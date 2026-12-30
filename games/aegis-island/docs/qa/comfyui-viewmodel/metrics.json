@@ -1,0 +1,592 @@
+{
+  "rifle": {
+    "cov": {
+      "resolution": "1920x1080",
+      "sampleSize": "480x270",
+      "weaponFov": 58,
+      "glovePct": 1.39,
+      "gloveLeftPct": 0.17,
+      "gloveRightPct": 1.22,
+      "sleevePct": 0.44,
+      "sleeveLeftPct": 0.35,
+      "sleeveRightPct": 0.08,
+      "weaponPct": 13.1,
+      "coveragePct": 14.93,
+      "centerClearPct": 85.07,
+      "boxL": {
+        "x": 1068,
+        "y": 772,
+        "w": 76,
+        "h": 144,
+        "visible": true
+      },
+      "boxR": {
+        "x": 1112,
+        "y": 916,
+        "w": 332,
+        "h": 164,
+        "visible": true
+      }
+    },
+    "scr": {
+      "id": "rifle",
+      "hip": [
+        0.168,
+        -0.128,
+        -0.56
+      ],
+      "fov": 58,
+      "muzzle": [
+        55.2,
+        64.7
+      ],
+      "gripR": [
+        71.6,
+        91.7
+      ],
+      "gripL": [
+        58,
+        73
+      ],
+      "mag": [
+        60.4,
+        86.3
+      ]
+    },
+    "fingers": {
+      "weapon": "rifle",
+      "fingers": {
+        "L_Index": {
+          "dist": 0.0414,
+          "contact": true,
+          "penetrating": false
+        },
+        "L_Middle": {
+          "dist": 0.0609,
+          "contact": false,
+          "penetrating": false
+        },
+        "L_Ring": {
+          "dist": 0.0612,
+          "contact": false,
+          "penetrating": false
+        },
+        "L_Little": {
+          "dist": 0.0686,
+          "contact": false,
+          "penetrating": false
+        },
+        "L_Thumb": {
+          "dist": 0.0851,
+          "contact": false,
+          "penetrating": false
+        },
+        "R_Index": {
+          "dist": 0.0273,
+          "contact": true,
+          "penetrating": false
+        },
+        "R_Middle": {
+          "dist": 0.092,
+          "contact": false,
+          "penetrating": false
+        },
+        "R_Ring": {
+          "dist": 0.0687,
+          "contact": false,
+          "penetrating": false
+        },
+        "R_Little": {
+          "dist": 0.0456,
+          "contact": false,
+          "penetrating": false
+        },
+        "R_Thumb": {
+          "dist": 0.0378,
+          "contact": true,
+          "penetrating": false
+        }
+      },
+      "palms": {
+        "L": {
+          "dist": 0.0002,
+          "seated": true
+        },
+        "R": {
+          "dist": 0.0002,
+          "seated": true
+        }
+      }
+    }
+  },
+  "scatter": {
+    "cov": {
+      "resolution": "1920x1080",
+      "sampleSize": "480x270",
+      "weaponFov": 58,
+      "glovePct": 1.21,
+      "gloveLeftPct": 0.25,
+      "gloveRightPct": 0.96,
+      "sleevePct": 0.37,
+      "sleeveLeftPct": 0.35,
+      "sleeveRightPct": 0.02,
+      "weaponPct": 12.09,
+      "coveragePct": 13.67,
+      "centerClearPct": 87.64,
+      "boxL": {
+        "x": 1064,
+        "y": 784,
+        "w": 100,
+        "h": 152,
+        "visible": true
+      },
+      "boxR": {
+        "x": 1116,
+        "y": 876,
+        "w": 328,
+        "h": 204,
+        "visible": true
+      }
+    },
+    "scr": {
+      "id": "scatter",
+      "hip": [
+        0.164,
+        -0.132,
+        -0.545
+      ],
+      "fov": 58,
+      "muzzle": [
+        54.6,
+        65.6
+      ],
+      "gripR": [
+        72.1,
+        93.7
+      ],
+      "gripL": [
+        57.8,
+        74.5
+      ],
+      "mag": [
+        60.6,
+        87
+      ]
+    },
+    "fingers": {
+      "weapon": "scatter",
+      "fingers": {
+        "L_Index": {
+          "dist": 0.051,
+          "contact": false,
+          "penetrating": false
+        },
+        "L_Middle": {
+          "dist": 0.0708,
+          "contact": false,
+          "penetrating": false
+        },
+        "L_Ring": {
+          "dist": 0.0782,
+          "contact": false,
+          "penetrating": false
+        },
+        "L_Little": {
+          "dist": 0.0865,
+          "contact": false,
+          "penetrating": false
+        },
+        "L_Thumb": {
+          "dist": 0.105,
+          "contact": false,
+          "penetrating": false
+        },
+        "R_Index": {
+          "dist": 0.0165,
+          "contact": true,
+          "penetrating": false
+        },
+        "R_Middle": {
+          "dist": 0.0888,
+          "contact": false,
+          "penetrating": false
+        },
+        "R_Ring": {
+          "dist": 0.0612,
+          "contact": false,
+          "penetrating": false
+        },
+        "R_Little": {
+          "dist": 0.0412,
+          "contact": true,
+          "penetrating": false
+        },
+        "R_Thumb": {
+          "dist": 0.0352,
+          "contact": true,
+          "penetrating": false
+        }
+      },
+      "palms": {
+        "L": {
+          "dist": 0.0002,
+          "seated": true
+        },
+        "R": {
+          "dist": 0.0002,
+          "seated": true
+        }
+      }
+    }
+  },
+  "rail": {
+    "cov": {
+      "resolution": "1920x1080",
+      "sampleSize": "480x270",
+      "weaponFov": 58,
+      "glovePct": 0.79,
+      "gloveLeftPct": 0.16,
+      "gloveRightPct": 0.63,
+      "sleevePct": 0.84,
+      "sleeveLeftPct": 0.38,
+      "sleeveRightPct": 0.46,
+      "weaponPct": 14.03,
+      "coveragePct": 15.66,
+      "centerClearPct": 84.92,
+      "boxL": {
+        "x": 1064,
+        "y": 772,
+        "w": 84,
+        "h": 124,
+        "visible": true
+      },
+      "boxR": {
+        "x": 1084,
+        "y": 844,
+        "w": 160,
+        "h": 204,
+        "visible": true
+      }
+    },
+    "scr": {
+      "id": "rail",
+      "hip": [
+        0.172,
+        -0.136,
+        -0.645
+      ],
+      "fov": 58,
+      "muzzle": [
+        53.2,
+        64.3
+      ],
+      "gripR": [
+        67.7,
+        87.1
+      ],
+      "gripL": [
+        57.5,
+        72.4
+      ],
+      "mag": [
+        66.4,
+        93.4
+      ]
+    },
+    "fingers": {
+      "weapon": "rail",
+      "fingers": {
+        "L_Index": {
+          "dist": 0.1048,
+          "contact": false,
+          "penetrating": false
+        },
+        "L_Middle": {
+          "dist": 0.0913,
+          "contact": false,
+          "penetrating": false
+        },
+        "L_Ring": {
+          "dist": 0.0681,
+          "contact": false,
+          "penetrating": false
+        },
+        "L_Little": {
+          "dist": 0.0624,
+          "contact": false,
+          "penetrating": false
+        },
+        "L_Thumb": {
+          "dist": 0.0705,
+          "contact": false,
+          "penetrating": false
+        },
+        "R_Index": {
+          "dist": 0.0323,
+          "contact": true,
+          "penetrating": false
+        },
+        "R_Middle": {
+          "dist": 0.0797,
+          "contact": false,
+          "penetrating": false
+        },
+        "R_Ring": {
+          "dist": 0.0519,
+          "contact": false,
+          "penetrating": false
+        },
+        "R_Little": {
+          "dist": 0.0318,
+          "contact": true,
+          "penetrating": false
+        },
+        "R_Thumb": {
+          "dist": 0.0303,
+          "contact": true,
+          "penetrating": false
+        }
+      },
+      "palms": {
+        "L": {
+          "dist": 0.0002,
+          "seated": true
+        },
+        "R": {
+          "dist": 0.0002,
+          "seated": true
+        }
+      }
+    }
+  },
+  "arc": {
+    "cov": {
+      "resolution": "1920x1080",
+      "sampleSize": "480x270",
+      "weaponFov": 58,
+      "glovePct": 1.28,
+      "gloveLeftPct": 0.01,
+      "gloveRightPct": 1.26,
+      "sleevePct": 1.6,
+      "sleeveLeftPct": 1.41,
+      "sleeveRightPct": 0.18,
+      "weaponPct": 13.35,
+      "coveragePct": 16.23,
+      "centerClearPct": 81.41,
+      "boxL": {
+        "x": 1044,
+        "y": 664,
+        "w": 56,
+        "h": 104,
+        "visible": true
+      },
+      "boxR": {
+        "x": 1096,
+        "y": 900,
+        "w": 320,
+        "h": 180,
+        "visible": true
+      }
+    },
+    "scr": {
+      "id": "arc",
+      "hip": [
+        0.166,
+        -0.13,
+        -0.575
+      ],
+      "fov": 58,
+      "muzzle": [
+        54.9,
+        65
+      ],
+      "gripR": [
+        70.2,
+        90.5
+      ],
+      "gripL": [
+        58.1,
+        74.5
+      ],
+      "mag": [
+        59.5,
+        83.3
+      ]
+    },
+    "fingers": {
+      "weapon": "arc",
+      "fingers": {
+        "L_Index": {
+          "dist": 0.0151,
+          "contact": true,
+          "penetrating": false
+        },
+        "L_Middle": {
+          "dist": 0.0417,
+          "contact": true,
+          "penetrating": false
+        },
+        "L_Ring": {
+          "dist": 0.0514,
+          "contact": false,
+          "penetrating": false
+        },
+        "L_Little": {
+          "dist": 0.0471,
+          "contact": false,
+          "penetrating": false
+        },
+        "L_Thumb": {
+          "dist": 0.0536,
+          "contact": false,
+          "penetrating": false
+        },
+        "R_Index": {
+          "dist": 0.0069,
+          "contact": true,
+          "penetrating": false
+        },
+        "R_Middle": {
+          "dist": 0.1012,
+          "contact": false,
+          "penetrating": false
+        },
+        "R_Ring": {
+          "dist": 0.0774,
+          "contact": false,
+          "penetrating": false
+        },
+        "R_Little": {
+          "dist": 0.0479,
+          "contact": false,
+          "penetrating": false
+        },
+        "R_Thumb": {
+          "dist": 0.0366,
+          "contact": true,
+          "penetrating": false
+        }
+      },
+      "palms": {
+        "L": {
+          "dist": 0.0002,
+          "seated": true
+        },
+        "R": {
+          "dist": 0.0002,
+          "seated": true
+        }
+      }
+    }
+  },
+  "reload": {
+    "cov": {
+      "resolution": "1920x1080",
+      "sampleSize": "480x270",
+      "weaponFov": 58,
+      "glovePct": 1.2,
+      "gloveLeftPct": 0.31,
+      "gloveRightPct": 0.89,
+      "sleevePct": 0.75,
+      "sleeveLeftPct": 0.52,
+      "sleeveRightPct": 0.23,
+      "weaponPct": 13.57,
+      "coveragePct": 15.52,
+      "centerClearPct": 83.73,
+      "boxL": {
+        "x": 1088,
+        "y": 904,
+        "w": 132,
+        "h": 172,
+        "visible": true
+      },
+      "boxR": {
+        "x": 1236,
+        "y": 928,
+        "w": 280,
+        "h": 152,
+        "visible": true
+      }
+    },
+    "scr": {
+      "id": "rifle",
+      "hip": [
+        0.168,
+        -0.128,
+        -0.56
+      ],
+      "fov": 58,
+      "muzzle": [
+        48.4,
+        61.9
+      ],
+      "gripR": [
+        73.3,
+        90.1
+      ],
+      "gripL": [
+        54.3,
+        72.8
+      ],
+      "mag": [
+        59.4,
+        85.3
+      ]
+    }
+  },
+  "landscape": {
+    "cov": {
+      "resolution": "844x390",
+      "sampleSize": "480x222",
+      "weaponFov": 58,
+      "glovePct": 1.17,
+      "gloveLeftPct": 0.13,
+      "gloveRightPct": 1.04,
+      "sleevePct": 0.37,
+      "sleeveLeftPct": 0.29,
+      "sleeveRightPct": 0.09,
+      "weaponPct": 10.84,
+      "coveragePct": 12.39,
+      "centerClearPct": 84.69,
+      "boxL": {
+        "x": 460.7,
+        "y": 277.6,
+        "w": 26.4,
+        "h": 52.7,
+        "visible": true
+      },
+      "boxR": {
+        "x": 476.5,
+        "y": 332,
+        "w": 121.3,
+        "h": 58,
+        "visible": true
+      }
+    },
+    "scr": {
+      "id": "rifle",
+      "hip": [
+        0.168,
+        -0.128,
+        -0.56
+      ],
+      "fov": 58,
+      "muzzle": [
+        54.3,
+        64.6
+      ],
+      "gripR": [
+        67.7,
+        91.3
+      ],
+      "gripL": [
+        56.6,
+        72.8
+      ],
+      "mag": [
+        58.5,
+        86
+      ]
+    }
+  }
+}

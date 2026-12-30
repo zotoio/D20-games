@@ -46,11 +46,11 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.22, 0, 0],
     displaySize: [0.036, 0.019],
     displayAccent: "#5df2e0",
-    leftGrip: [-0.026, -0.042, -0.204],
-    rightGrip: [0.034, -0.086, 0.078],
-    magGrip: [-0.028, -0.110, -0.020],
-    boltGrip: [-0.030, 0.024, 0.016],
-    trigger: [0.0, -0.044, 0.018],
+    leftGrip: [-0.026, -0.042, -0.210],
+    rightGrip: [0.028, -0.100, 0.075],
+    magGrip: [-0.012, -0.130, -0.138],
+    boltGrip: [-0.030, 0.024, 0.150],
+    trigger: [0.0, -0.050, 0.020],
     leftPalm: [0.86, 0.34, 0.18],
     leftFinger: [0.10, -0.22, -0.97],
     rightPalm: [-0.98, 0.02, 0.08],
@@ -69,11 +69,11 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.24, 0, 0],
     displaySize: [0.034, 0.018],
     displayAccent: "#f0c35a",
-    leftGrip: [-0.024, -0.044, -0.328],
-    rightGrip: [0.034, -0.086, 0.074],
-    magGrip: [-0.028, -0.048, -0.036],
-    boltGrip: [-0.034, 0.014, 0.046],
-    trigger: [0.0, -0.045, 0.018],
+    leftGrip: [-0.024, -0.042, -0.220],
+    rightGrip: [0.028, -0.092, 0.080],
+    magGrip: [-0.012, -0.115, -0.122],
+    boltGrip: [-0.034, 0.014, 0.166],
+    trigger: [0.0, -0.048, 0.024],
     leftPalm: [0.86, 0.34, 0.18],
     leftFinger: [0.10, -0.22, -0.97],
     rightPalm: [-0.98, 0.02, 0.08],
@@ -92,11 +92,11 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.18, 0, 0],
     displaySize: [0.035, 0.018],
     displayAccent: "#64f8ff",
-    leftGrip: [-0.026, -0.044, -0.220],
-    rightGrip: [0.034, -0.086, 0.082],
-    magGrip: [-0.038, -0.072, -0.124],
-    boltGrip: [-0.036, 0.018, 0.054],
-    trigger: [0.0, -0.048, 0.032],
+    leftGrip: [-0.026, -0.040, -0.200],
+    rightGrip: [0.028, -0.100, 0.055],
+    magGrip: [-0.012, -0.120, 0.111],
+    boltGrip: [-0.036, 0.018, 0.334],
+    trigger: [0.0, -0.050, 0.018],
     leftPalm: [0.86, 0.34, 0.18],
     leftFinger: [0.10, -0.22, -0.97],
     rightPalm: [-0.98, 0.02, 0.08],
@@ -115,11 +115,11 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.22, 0, 0],
     displaySize: [0.034, 0.018],
     displayAccent: "#f0c35a",
-    leftGrip: [0.024, -0.100, -0.340],
-    rightGrip: [0.034, -0.090, 0.074],
-    magGrip: [-0.042, -0.020, -0.080],
-    boltGrip: [-0.032, 0.014, 0.042],
-    trigger: [0.0, -0.054, 0.018],
+    leftGrip: [-0.024, -0.048, -0.180],
+    rightGrip: [0.028, -0.095, 0.075],
+    magGrip: [-0.012, -0.110, -0.146],
+    boltGrip: [-0.032, 0.014, 0.114],
+    trigger: [0.0, -0.050, 0.022],
     leftPalm: [-0.92, 0.12, 0.28],
     leftFinger: [0.08, -0.18, -0.98],
     rightPalm: [-0.98, 0.02, 0.08],
@@ -299,6 +299,12 @@ export function weaponRig(w: Workshop, id: WeaponId): Rig {
   const glb = weaponGlb(id);
   if (glb) {
     const cloned = cloneStaticGlb(glb, { castShadow: false, receiveShadow: true, envMapIntensity: 0.82 });
+    // The exported GLB carries sockets for authoring. Runtime grip joints below
+    // own the GripSocket_* names, so rename the asset copies before lookup.
+    for (const socketName of ["GripSocket_L", "GripSocket_R", "MagSocket", "MuzzleSocket", "SightSocket"]) {
+      const assetSocket = cloned.getObjectByName(socketName);
+      if (assetSocket) assetSocket.name = `Asset_${socketName}`;
+    }
     const magNode = cloned.getObjectByName(bind.magKey);
     const slideNode = cloned.getObjectByName(bind.slideKey);
     tuneHierarchy(cloned);

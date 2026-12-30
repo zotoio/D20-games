@@ -91,7 +91,7 @@ export class WeaponView {
   /** Muzzle position in the world, approximated from the camera so tracers start at the barrel. */
   muzzle(): THREE.Vector3 {
     const cam = this.stage.camera;
-    const v = new THREE.Vector3(lerp(0.20, 0, this.aim), lerp(-0.16, -0.08, this.aim), -0.92);
+    const v = new THREE.Vector3(lerp(0.14, 0, this.aim), lerp(-0.22, -0.10, this.aim), -1.22);
     return v.applyQuaternion(cam.quaternion).add(cam.position);
   }
 
@@ -261,8 +261,8 @@ export class WeaponView {
     this.holder.scale.setScalar(lerp(1, this.current === "rail" ? 0.72 : 0.80, portrait));
     this.holder.position.set(x - tilt * 0.028, y - this.swap * 0.34 + tilt * 0.058 - this.sprint * 0.032, z + this.sprint * 0.05 + tilt * 0.036 + rack * 0.010);
     this.holder.rotation.set(
-      spr.rotX - this.swap * 0.9 + tilt * 0.22 - this.sprint * 0.28 + rack * 0.04 + narrow * 0.02 * (1 - a) + lerp(-0.48, 0, adsBlend),
-      lerp(0.08, 0.10, adsBlend) - narrow * 0.02 + spr.rotY + this.sprint * 0.42 + tilt * 0.20,
+      spr.rotX - this.swap * 0.9 + tilt * 0.22 - this.sprint * 0.28 + rack * 0.04 + narrow * 0.02 * (1 - a) + lerp(-0.12, 0, adsBlend),
+      lerp(0.11, 0.12, adsBlend) - narrow * 0.02 + spr.rotY + this.sprint * 0.42 + tilt * 0.20,
       tilt * 0.36 + lerp(-0.04, 0.0, adsBlend) + spr.rotZ + Math.sin(lag) * 0.028 * this.bob * free * strideBob + this.sprint * 0.08,
     );
     const { mag, left, slide, display, magGrip, boltGrip } = rig.joints;
@@ -304,25 +304,11 @@ export class WeaponView {
       const ammo = this.inv.ammo[this.current];
       updateDisplay(ammo.mag, this.def.mag, this.reloading > 0);
     }
-    // Hip keeps the support hand out of frame so the firing grip stays the readable hand.
-    const showSupport = this.aim > 0.2 || this.reloading > 0 || this.swap > 0.05;
     if (skinned) {
       poseSkinnedHands(rig.root, this.current, this.aim, r);
-      rig.root.traverse((obj) => {
-        if (
-          obj.name === "Armature_L" ||
-          obj.name === "Cuff_L" ||
-          obj.name === "Sleeve_L" ||
-          obj.name === "WristCap_L" ||
-          obj.name === "Hand_L" ||
-          obj.name.startsWith("Hand_L")
-        ) {
-          obj.visible = showSupport;
-        }
-      });
     } else {
       const support = rig.root.getObjectByName("Hand_L");
-      if (support) support.visible = showSupport;
+      if (support) support.visible = true;
     }
   }
 

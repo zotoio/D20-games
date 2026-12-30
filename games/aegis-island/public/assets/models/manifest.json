@@ -28,5 +28,112 @@
       "built": "packages/fps-arms/scripts/scan_glb.py: Draco glTF 2.0, two skins, full finger rig, no external URIs"
     },
     "builder": "games/aegis-island/scripts/build_fps_arms.py"
+  },
+  "comfyui-viewmodel-weapons": {
+    "files": [
+      "vk9-rifle-hero.glb",
+      "vk9-rifle-lod1.glb",
+      "breaker-scatter-hero.glb",
+      "breaker-scatter-lod1.glb",
+      "longshore-rail-hero.glb",
+      "longshore-rail-lod1.glb",
+      "kiln-arc-hero.glb",
+      "kiln-arc-lod1.glb"
+    ],
+    "role": "Futuristic grounded first-person weapon meshes for rifle, scatter, rail, and arc. Magazines and slides are separate nodes. Sockets mark the muzzle, magazine, and both grips.",
+    "licence": "Outputs are original generated meshes. Generation tools and weights stay off the shipped build.",
+    "pipeline": [
+      "games/aegis-island/scripts/comfyui-viewmodel/gen_concepts.py",
+      "games/aegis-island/scripts/comfyui-viewmodel/run_trellis.py",
+      "games/aegis-island/scripts/comfyui-viewmodel/clean_weapons.py"
+    ],
+    "models": [
+      {
+        "name": "Z-Image-Turbo",
+        "file": "z_image_turbo_bf16.safetensors",
+        "role": "ComfyUI concept sheets",
+        "licence": "Apache-2.0",
+        "version": "local ComfyUI install"
+      },
+      {
+        "name": "Qwen3-4B text encoder",
+        "file": "qwen_3_4b.safetensors",
+        "role": "ComfyUI text encoder for Z-Image",
+        "licence": "Apache-2.0",
+        "version": "local ComfyUI install"
+      },
+      {
+        "name": "Z-Image VAE",
+        "file": "ae.safetensors",
+        "role": "ComfyUI VAE",
+        "licence": "Apache-2.0",
+        "version": "local ComfyUI install"
+      },
+      {
+        "name": "TRELLIS-image-large",
+        "file": "JeffreyXiang/TRELLIS-image-large",
+        "role": "image-to-3D mesh",
+        "licence": "MIT",
+        "version": "25e0d31ffbebe4b5a97464dd851910efc3002d96"
+      },
+      {
+        "name": "DINOv2 ViT-L/14 registers",
+        "role": "TRELLIS image encoder",
+        "licence": "Apache-2.0"
+      },
+      {
+        "name": "FlexiCubes",
+        "role": "TRELLIS mesh decode",
+        "licence": "Apache-2.0"
+      },
+      {
+        "name": "u2net",
+        "file": "u2net.onnx",
+        "role": "rembg background removal before TRELLIS",
+        "licence": "Apache-2.0",
+        "note": "Used only during generation. Not shipped."
+      }
+    ],
+    "rejected": [
+      {
+        "name": "TRELLIS.2-4B / DINOv3",
+        "reason": "DINOv3 licence forbids development or use of guns. Not used for these weapons."
+      },
+      {
+        "name": "Hunyuan3D-2 / 2.1",
+        "reason": "Community licence excludes EU/UK/KR and is not a permissive or commercial-OK grant for this repo."
+      },
+      {
+        "name": "nvdiffrast texture bake",
+        "reason": "NVIDIA licence. TRELLIS texture baking was skipped; Blender projected the concept sheets instead."
+      }
+    ],
+    "hands": {
+      "asset": "fp-arms.glb",
+      "licence": "CC0-1.0",
+      "note": "Existing rigged Godot XR Tools / MakeHuman glove mesh with five fingers and three joints. Not regenerated from image-to-3D."
+    },
+    "triangles": {
+      "vk9-rifle-hero.glb": 14011,
+      "breaker-scatter-hero.glb": 14009,
+      "longshore-rail-hero.glb": 15010,
+      "kiln-arc-hero.glb": 14012,
+      "fp-arms.glb": 9516
+    },
+    "builtSha256": {
+      "vk9-rifle-hero.glb": "0110e0db3cb987fa6001d32204024e2f4b0fa28ff30cbee84ad271d4365497c3",
+      "vk9-rifle-lod1.glb": "add3f437b5c51535cf65508f15aacbb785799ab03e33808ac7fdbf5f5ef292b1",
+      "breaker-scatter-hero.glb": "1701b2b4d45295c4e4364f2c14d10df8d9969e5449b7f0d7ea36e31f6620e4a0",
+      "breaker-scatter-lod1.glb": "6afd9683af45789dc34eef0620804076ea7a5443db574051ab68b16f5c70a22b",
+      "longshore-rail-hero.glb": "07509aa00a0f24ecdc613d96e8e86ac78201daf3fd6c76760858c46c1a79ff42",
+      "longshore-rail-lod1.glb": "1d09dd73b33598515279073aec6e7b6bac835015752b6aa3d9a1d9c27dfafb59",
+      "kiln-arc-hero.glb": "0b859eb855f1c5fdbffe32756d59e1f09380de9220e1463de213ff003f1a0ba5",
+      "kiln-arc-lod1.glb": "81ed2fe76ec1fc89a9997cb2ae097aabd144edc11160f3e80fd0ae8b566aed64"
+    },
+    "securityScan": {
+      "date": "2026-12-31",
+      "built": "glTF 2.0 GLB, Draco, embedded WebP images, no external URIs, no scripts"
+    },
+    "retrieved": "2026-12-31"
   }
 }

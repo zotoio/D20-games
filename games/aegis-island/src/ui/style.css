@@ -670,4 +670,5 @@ nav { display: flex; flex-direction: column; gap: 6px; }
   .hud.touch-on .ride { width: 156px; }
   .hud.touch-on .toasts { left: max(172px, calc(env(safe-area-inset-left) + 164px)); bottom: max(208px, calc(env(safe-area-inset-bottom) + 200px)); }
   .hud.touch-on .radio { top: max(78px, calc(env(safe-area-inset-top) + 70px)); bottom: auto; width: min(400px, 48vw); font-size: 15px; }
+  .radio { top: max(78px, calc(env(safe-area-inset-top) + 70px)); bottom: auto; }
 }

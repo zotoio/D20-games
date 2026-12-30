@@ -8,8 +8,8 @@ const W = 0x3b2f27;
 const C = 0x262b30;
 
 export const scatter: WeaponModel = {
-  muzzle: [0, 0.034, -0.59],
-  sight: [0, 0.096, 0.2],
+  muzzle: [0, 0.014, -0.588],
+  sight: [0, 0.105, 0.02],
   support: [0, -0.035, -0.32],
   grip: 0.058,
   build(w, { add, display, slide, turn }) {

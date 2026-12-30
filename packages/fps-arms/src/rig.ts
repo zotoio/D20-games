@@ -45,9 +45,9 @@ const RIFLE: WeaponPoses = {
   },
   R: {
     // Index sits on the trigger; the other three wrap the grip and the thumb crosses over.
-    hip: { Index: [18, 22, 12], Middle: [72, 86, 54], Ring: [78, 90, 58], Little: [74, 86, 54], Thumb: [48, 58, 36] },
-    ads: { Index: [16, 20, 12], Middle: [68, 82, 52], Ring: [74, 86, 56], Little: [70, 82, 52], Thumb: [46, 56, 34] },
-    reload: { Index: [18, 22, 12], Middle: [70, 84, 52], Ring: [76, 88, 56], Little: [72, 84, 52], Thumb: [48, 58, 36] },
+    hip: { Index: [16, 20, 10], Middle: [54, 68, 40], Ring: [60, 74, 44], Little: [56, 70, 42], Thumb: [42, 52, 30] },
+    ads: { Index: [14, 18, 10], Middle: [50, 64, 38], Ring: [56, 70, 42], Little: [52, 66, 40], Thumb: [40, 50, 28] },
+    reload: { Index: [16, 20, 10], Middle: [52, 66, 38], Ring: [58, 72, 42], Little: [54, 68, 40], Thumb: [42, 52, 30] },
   },
 };
 

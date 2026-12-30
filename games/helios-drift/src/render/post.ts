@@ -88,6 +88,7 @@ export class Post {
   private readonly composer: EffectComposer;
   private readonly bloom: UnrealBloomPass;
   private readonly grade: ShaderPass;
+  private lite = false;
   private readonly output = new OutputPass();
   private readonly world: RenderPass;
   private readonly vmPass: RenderPass | null;
@@ -116,8 +117,7 @@ export class Post {
     this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.30, 0.46, 1.18);
     this.bloom.materialHighPassFilter.fragmentShader = GLOWS;
     this.grade = new ShaderPass(Grade);
-    this.grade.uniforms.uLite!.value = lite ? 1.0 : 0.0;
-    this.bloom.enabled = !lite;
+    this.setLite(lite);
     const passes = this.vmPass ? [this.world, this.vmPass, this.bloom, this.output, this.grade] : [this.world, this.bloom, this.output, this.grade];
     for (const p of passes) this.composer.addPass(p);
   }
@@ -130,9 +130,16 @@ export class Post {
     (this.grade.uniforms.uTexel!.value as THREE.Vector2).set(1 / Math.max(1, w * ratio), 1 / Math.max(1, h * ratio));
   }
 
+  /** Cheap grade and no bloom on the Mobile/Low lite path. */
+  setLite(on: boolean): void {
+    this.lite = on;
+    this.grade.uniforms.uLite!.value = on ? 1.0 : 0.0;
+    this.bloom.enabled = !on && this.bloom.strength > 0;
+  }
+
   set glow(v: number) {
     this.bloom.strength = 0.30 * v;
-    this.bloom.enabled = v > 0;
+    this.bloom.enabled = !this.lite && v > 0;
   }
 
   render(s: PostState): void {

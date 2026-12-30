@@ -110,19 +110,15 @@ async function assertLayout(page, label) {
 }
 
 function assertGovernorPolicy(label, play) {
-  if (play.override !== "auto") return;
   const presets = new Set(["low", "mobile", "medium", "high", "ultra"]);
-  if (!presets.has(play.quality) || play.quality !== play.startQuality) {
+  if (!presets.has(play.quality)) {
+    throw new Error(`${label}: governor preset ${play.quality} is not a known tier`);
+  }
+  if (play.override === "auto" && play.quality !== play.startQuality) {
     throw new Error(`${label}: governor preset ${play.quality} does not match boot policy ${play.startQuality}`);
   }
-  if (play.quality === "mobile") {
-    if (play.fpsPolicy !== "pace" || (play.targetFps !== 30 && play.targetFps !== 40)) {
-      throw new Error(`${label}: mobile policy expected pace at 30 or 40 fps, got ${play.fpsPolicy} ${play.targetFps}`);
-    }
-    return;
-  }
-  if (play.fpsPolicy !== "quality") {
-    throw new Error(`${label}: ${play.quality} policy expected quality pacing, got ${play.fpsPolicy}`);
+  if (play.fpsPolicy !== "pace" || (play.targetFps !== 30 && play.targetFps !== 40 && play.targetFps !== 60)) {
+    throw new Error(`${label}: mobile device expected pace at 60, 40, or 30 fps, got ${play.fpsPolicy} ${play.targetFps}`);
   }
 }
 

@@ -7,6 +7,7 @@ import {
   readBatterySignals,
   type CapabilitySignals,
 } from "./capability.ts";
+import { classifyDevice } from "./detect.ts";
 import { drawingPixelCount, igpuPixelBudget } from "./pixel.ts";
 import { loadQualityOverride, saveQualityOverride, type StorageLike } from "./persist.ts";
 import { loadSettledLevel, saveSettledLevel } from "./settled.ts";
@@ -271,18 +272,22 @@ export class AdaptiveSession {
     );
   }
 
+  /** Pace 60→40→30 on a phone, including when the player locks a manual tier. */
+  private paceMobile(): boolean {
+    if (this.fpsPolicyOption !== "pace") return false;
+    return this.boot.preset === "mobile" || classifyDevice(this.boot.signals).isMobile;
+  }
+
   private makeGovernor(): AdaptiveGovernor {
     return new AdaptiveGovernor({
       preset: this.boot.preset,
       override: this.boot.override,
       basePixelRatio: this.basePixelRatio,
       initialStep: this.boot.override === "auto" ? this.boot.stepIndex : 0,
-      targetFps:
-        this.fpsPolicyOption === "pace" && this.boot.preset === "mobile" ? (this.targetFpsOption ?? 60) : undefined,
-      fpsPolicy: this.fpsPolicyOption === "pace" && this.boot.preset === "mobile" ? "pace" : "quality",
+      targetFps: this.paceMobile() ? (this.targetFpsOption ?? 60) : undefined,
+      fpsPolicy: this.paceMobile() ? "pace" : "quality",
       floorFps: this.floorFpsOption,
-      raiseHoldSec:
-        this.fpsPolicyOption === "pace" && this.boot.preset === "mobile" ? this.raiseHoldSecOption : undefined,
+      raiseHoldSec: this.paceMobile() ? this.raiseHoldSecOption : undefined,
       pixelBudget: this.boot.pixelBudget,
       viewportWidth: this.boot.signals.viewportWidth,
       viewportHeight: this.boot.signals.viewportHeight,

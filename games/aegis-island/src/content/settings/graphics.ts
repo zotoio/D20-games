@@ -4,7 +4,6 @@ export const GRAPHICS = {
   ...put("graphics", "Performance", {
     quality: choice("Detail level", "auto", [["auto", "Auto"], ["mobile", "Mobile"], ["low", "Low"], ["medium", "Medium"], ["high", "High"], ["ultra", "Ultra"]], "Auto follows this device. A manual choice always wins. Rebuilds the island when you leave settings and keeps your run"),
     renderScale: range("Render scale", 1, 0.5, 1.5, 0.05, pct),
-    autoScale: toggle("Lower resolution when it runs slowly", true),
     frameCap: choice("Frame rate limit", "none", [["none", "None"], ["30", "30"], ["60", "60"], ["120", "120"]]),
     showFps: toggle("Show frame rate", false),
   }),

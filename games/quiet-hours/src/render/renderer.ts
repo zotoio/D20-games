@@ -192,6 +192,11 @@ export class QuietHoursRenderer {
     }
   }
 
+  /** Mobile charcoal path from the AdaptiveSession Mobile tier. Desktop stays on the full sketch. */
+  setCharcoalMobile(on: boolean): void {
+    this.post.setMobileMode(on);
+  }
+
   getStageAspect(): number {
     return this.width / Math.max(1, this.height);
   }

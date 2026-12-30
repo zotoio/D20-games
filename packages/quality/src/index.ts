@@ -41,7 +41,6 @@ export {
   tierFromRenderer,
   type GpuTier,
 } from "./gpu.ts";
-export { ResolutionGovernor, type GovernorOptions, type GovernorStep } from "./governor.ts";
 export {
   loadQualityOverride,
   normalizePresetId,

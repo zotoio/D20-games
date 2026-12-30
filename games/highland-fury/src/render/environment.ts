@@ -883,7 +883,7 @@ export class MiniatureTiltShiftPass {
   private readonly quadGeo: THREE.PlaneGeometry;
   private readonly quadMat: THREE.ShaderMaterial;
   private readonly texelSize = new THREE.Vector2(1 / 1280, 1 / 720);
-  private readonly rtScale: number;
+  private rtScale: number;
 
   constructor(width: number, height: number, liteMode = false) {
     this.rtScale = liteMode ? 0.65 : 1.0;
@@ -989,6 +989,12 @@ export class MiniatureTiltShiftPass {
     const h = Math.max(2, Math.floor(height * this.rtScale));
     this.rt.setSize(w, h);
     this.texelSize.set(1 / w, 1 / h);
+  }
+
+  /** Mobile tilt-shift uses a smaller target and the lite shader path. */
+  setLite(on: boolean): void {
+    this.rtScale = on ? 0.65 : 1.0;
+    this.quadMat.uniforms.uLite!.value = on ? 1.0 : 0.0;
   }
 
   render(

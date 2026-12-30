@@ -46,7 +46,6 @@ await H((h) => {
   h.settings({
     quality: "ultra",
     shadows: true,
-    autoScale: false,
     startKit: "all",
     infiniteAmmo: true,
     autosave: 300,

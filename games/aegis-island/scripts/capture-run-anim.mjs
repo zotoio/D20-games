@@ -79,7 +79,6 @@ async function boot(width, height, mobile = false) {
   await hooks(page, (h, phone) => {
     h.settings({
       quality: phone ? "medium" : "ultra",
-      autoScale: false,
       weather: "clear",
       grass: 0,
       shadows: !phone,

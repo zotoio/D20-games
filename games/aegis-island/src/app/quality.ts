@@ -44,3 +44,15 @@ export function aegisDrawQuality(preset: QualityPresetId): Quality {
   if (preset === "high") return "high";
   return "ultra";
 }
+
+/** User render scale times the AdaptiveSession pixel ratio. No second scaler. */
+export function aegisGovernedRenderScale(
+  userScale: number,
+  sessionPixelRatio: number,
+  devicePixelRatio: number,
+  maxRatio: number,
+): number {
+  const dpr = Math.min(devicePixelRatio || 1, maxRatio);
+  const governed = dpr > 0 ? sessionPixelRatio / dpr : 1;
+  return userScale * governed;
+}

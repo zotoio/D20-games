@@ -16,7 +16,6 @@ import {
   mapCapabilityToPreset,
   MOBILE_PRESET,
   parseQualityOverride,
-  ResolutionGovernor,
   resolveGpuTier,
   resolveQualityPreset,
   saveQualityOverride,
@@ -327,6 +326,26 @@ describe("AdaptiveGovernor hysteresis", () => {
     expect(gov.currentStep).toBe(0);
     expect(gov.step(0.04).governorEnabled).toBe(false);
   });
+
+  it("still paces fps on a manual mobile override without dropping quality steps", () => {
+    const gov = new AdaptiveGovernor({
+      preset: "low",
+      override: "low",
+      basePixelRatio: 1,
+      targetFps: 60,
+      floorFps: 30,
+      fpsPolicy: "pace",
+      cooldownSec: 0,
+      warmupSec: 0,
+    });
+    for (let i = 0; i < 180; i++) gov.step(0.022);
+    expect(gov.currentStep).toBe(0);
+    expect(gov.targetFps).toBe(40);
+    for (let i = 0; i < 180; i++) gov.step(0.03);
+    expect(gov.currentStep).toBe(0);
+    expect(gov.targetFps).toBe(30);
+    expect(gov.step(0.03).governorEnabled).toBe(false);
+  });
 });
 
 describe("@demos/quality persistence", () => {
@@ -341,68 +360,6 @@ describe("@demos/quality persistence", () => {
     expect(parseQualityOverride('{"version":1,"override":"bogus"}')).toBe("auto");
     expect(parseQualityOverride('{"version":1,"override":"low","extra":1}')).toBe("auto");
     expect(parseQualityOverride("{broken")).toBe("auto");
-  });
-});
-
-describe("ResolutionGovernor", () => {
-  it("caps mobile pixel ratio, downscales with hysteresis, and ignores outlier frames", () => {
-    const gov = new ResolutionGovernor({
-      basePixelRatio: 3,
-      maxPixelRatio: 1.5,
-      minPixelRatio: 0.75,
-      slowMs: 21,
-      fastMs: 14.5,
-      downStep: 0.1,
-      upStep: 0.05,
-      downHoldSec: 0.4,
-      upHoldSec: 1.0,
-      cooldownSec: 0.5,
-      warmupSec: 0,
-    });
-    expect(gov.pixelRatio).toBe(1.5);
-    // Outlier frames (tab switch) must never trigger scaling
-    expect(gov.step(1.2).changed).toBe(false);
-    expect(gov.pixelRatio).toBe(1.5);
-
-    // Sustained slow frames (~33ms = 30fps) step down once after hold window
-    let dropped = 0;
-    for (let i = 0; i < 40; i++) {
-      if (gov.step(0.033).direction === "down") dropped++;
-    }
-    expect(dropped).toBeGreaterThanOrEqual(1);
-    expect(gov.pixelRatio).toBeLessThan(1.5);
-    expect(gov.pixelRatio).toBeGreaterThanOrEqual(0.75);
-
-    const low = gov.pixelRatio;
-    // Brief fast frames below upHoldSec must NOT immediately upscale (hysteresis)
-    for (let i = 0; i < 10; i++) gov.step(0.012);
-    expect(gov.pixelRatio).toBe(low);
-
-    // Sustained fast frames upscale smoothly back toward cap
-    for (let i = 0; i < 400; i++) gov.step(0.01);
-    expect(gov.pixelRatio).toBe(1.5);
-  });
-
-  it("ignores initial warmup hitches and recovers gently on vsynced 60Hz displays", () => {
-    const gov = new ResolutionGovernor({
-      basePixelRatio: 1,
-      maxPixelRatio: 2,
-      minPixelRatio: 0.65,
-      warmupSec: 2.0,
-      downHoldSec: 0.4,
-      upHoldSec: 1.0,
-      cooldownSec: 0.5,
-    });
-    for (let i = 0; i < 30; i++) gov.step(0.05);
-    expect(gov.pixelRatio).toBe(1);
-
-    // Drop once after sustained slow post-warmup frames
-    for (let i = 0; i < 40; i++) gov.step(0.033);
-    expect(gov.pixelRatio).toBeLessThan(1);
-
-    // Steady vsynced 60fps (16.67ms) recovers back up to ceiling instead of ratcheting down forever
-    for (let i = 0; i < 500; i++) gov.step(1 / 60);
-    expect(gov.pixelRatio).toBe(1);
   });
 });
 
@@ -445,6 +402,50 @@ describe("integrated GPU pixel budget", () => {
     expect(session.preset).toBe("mobile");
     expect(session.fpsPolicy).toBe("pace");
     expect(session.targetFps).toBe(60);
+  });
+
+  it("keeps the mobile fps lock when a phone player picks a manual Low tier", () => {
+    const previousWindow = globalThis.window;
+    const previousNavigator = globalThis.navigator;
+    const stubWindow = {
+      innerWidth: 390,
+      innerHeight: 844,
+      devicePixelRatio: 3,
+      matchMedia: (query: string) => ({ matches: query.includes("coarse") }),
+      screen: { width: 390, height: 844 },
+      ontouchstart: null,
+    };
+    const stubNavigator = {
+      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)",
+      maxTouchPoints: 5,
+      userAgentData: { mobile: true },
+      hardwareConcurrency: 6,
+      deviceMemory: 6,
+    };
+    Object.defineProperty(globalThis, "window", { value: stubWindow, configurable: true });
+    Object.defineProperty(globalThis, "navigator", { value: stubNavigator, configurable: true });
+    try {
+      const session = new AdaptiveSession({
+        storageKey: "test.mobile-manual-low",
+        override: "low",
+        gpuRenderer: "Apple GPU",
+        basePixelRatio: 3,
+        storage: { getItem: () => null, setItem: () => {} },
+        fpsPolicy: "pace",
+        floorFps: 30,
+      });
+      expect(session.preset).toBe("low");
+      expect(session.override).toBe("low");
+      expect(session.fpsPolicy).toBe("pace");
+      expect(session.targetFps).toBe(60);
+      for (let i = 0; i < 360; i++) session.step(0.022);
+      expect(session.preset).toBe("low");
+      expect(session.governor.currentStep).toBe(0);
+      expect(session.targetFps).toBe(40);
+    } finally {
+      Object.defineProperty(globalThis, "window", { value: previousWindow, configurable: true });
+      Object.defineProperty(globalThis, "navigator", { value: previousNavigator, configurable: true });
+    }
   });
 
   it("paces 40 fps frames without dropping presents on a 60 fps target", () => {

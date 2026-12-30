@@ -115,7 +115,7 @@ async function captureAegis(browser) {
     await page.waitForFunction(() => window.__GAME_TEST_HOOKS__?.app.screen === "title" && !window.__GAME_TEST_HOOKS__.app.busy, null, { timeout: 120_000 });
 
     await H((h) => {
-      h.settings({ quality: "ultra", shadows: true, autoScale: false, weather: "clear", timeFlows: false, grain: 0.4, fringe: 0.4, showClock: false });
+      h.settings({ quality: "ultra", shadows: true, weather: "clear", timeFlows: false, grain: 0.4, fringe: 0.4, showClock: false });
       h.setSeed(1977);
     });
     await page.waitForTimeout(300);
@@ -257,7 +257,7 @@ async function captureAegis(browser) {
       };
       // Segment 1 (0..2.5s): Coastline sprint past Blender palms, wildflowers & clouds
       await H((h) => {
-        h.settings({ quality: "ultra", weather: "clear", autoScale: false });
+        h.settings({ quality: "ultra", weather: "clear" });
         h.setState({ x: -395, z: 668, yaw: 0.72, pitch: -0.02, time: 0.67, god: true });
         h.app.hud.clear();
         h.hold("forward", true);
@@ -327,7 +327,7 @@ async function captureAegis(browser) {
     // Real GPU performance measurement at ultra and low
     for (const q of ["ultra", "medium", "low"]) {
       await H((h, quality) => {
-        h.settings({ quality, weather: "clear", autoScale: false });
+        h.settings({ quality, weather: "clear" });
         h.setState({ x: -395, z: 668, yaw: 0.85, pitch: -0.04, time: 0.68, god: true });
         h.step(0.5);
       }, q);

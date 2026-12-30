@@ -46,4 +46,27 @@ describe("Helios Drift quality", () => {
       }).postLite,
     ).toBe(true);
   });
+
+  it("uses the reduced air raymarch budget on the Mobile and Low lite path", () => {
+    expect(heliosQualityDef("mobile", {
+      resolutionScale: 1,
+      dprCap: 1.25,
+      postScale: 0,
+      particleScale: 0.45,
+      shadowScale: 1,
+      farScale: 0.42,
+      fogScale: 1.65,
+      lodBias: 0.5,
+    }).postLite).toBe(true);
+    expect(heliosQualityDef("ultra", {
+      resolutionScale: 1,
+      dprCap: 2,
+      postScale: 1,
+      particleScale: 1,
+      shadowScale: 1,
+      farScale: 1,
+      fogScale: 1,
+      lodBias: 1,
+    }).postLite).toBe(false);
+  });
 });

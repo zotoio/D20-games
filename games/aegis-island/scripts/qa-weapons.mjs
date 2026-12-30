@@ -63,7 +63,7 @@ async function shot(page, cdp, name) {
 async function measurePerf(page, quality) {
   await hooks(page, async (h, q) => {
     const sp = h.app.stage.world.spawn;
-    h.settings({ quality: q, autoScale: false });
+    h.settings({ quality: q });
     if (h.app.stage.options?.quality !== q) {
       await h.app.regrade();
     }
@@ -170,7 +170,7 @@ try {
   const cdp = await page.context().newCDPSession(page);
   await waitScreen(page, "title", 180_000);
   await hooks(page, (h) => {
-    h.settings({ quality: "ultra", autoScale: false, weather: "clear", shadows: true, startKit: "all", infiniteAmmo: true, grain: 0, fringe: 0, showClock: false });
+    h.settings({ quality: "ultra", weather: "clear", shadows: true, startKit: "all", infiniteAmmo: true, grain: 0, fringe: 0, showClock: false });
     h.setSeed(1977);
   });
   await page.waitForTimeout(400);

@@ -41,7 +41,7 @@ export class Stage {
     this.governedRatio = pixelRatio;
     this.camera.far = prismFar(preset, view.farScale);
     this.camera.updateProjectionMatrix();
-    this.post.sharp = !prismLite(preset) && view.postScale > 0.5;
+    this.post.setLite(prismLite(preset) || view.postScale < 0.5);
     if (this.scenery) this.scenery.shared.uniforms.uHaze.value = this.baseHaze * prismHaze(preset, view.fogScale);
     this.resize();
   }
@@ -61,7 +61,7 @@ export class Stage {
     this.baseHaze = scenery.shared.uniforms.uHaze.value;
     scenery.shared.uniforms.uHaze.value = this.baseHaze * prismHaze(this.quality, 1);
     this.scene.add(scenery.object);
-    this.reflections = new Reflections(this.renderer, scenery.shared, this.scene);
+    this.reflections = new Reflections(this.renderer, scenery.shared, this.scene, prismLite(this.quality));
   }
 
   private sweep(): void {

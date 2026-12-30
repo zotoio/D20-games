@@ -22,8 +22,7 @@ import type { Actions, Context, MultiplayerForm } from "../ui/screens/view.ts";
 import { randomSeed } from "../ui/widgets.ts";
 import { generateWorld, parseSeed } from "../world/worldgen.ts";
 import { FrameCounter } from "./frames.ts";
-import { Pacer } from "./pacer.ts";
-import { aegisDrawQuality, aegisGovernorDt, aegisOverrideFromSetting, createAegisQuality, readAegisGpu } from "./quality.ts";
+import { aegisDrawQuality, aegisGovernedRenderScale, aegisGovernorDt, aegisOverrideFromSetting, createAegisQuality, readAegisGpu } from "./quality.ts";
 import { Screens, type ScreensHost } from "./screens.ts";
 import { TitleCamera } from "./title-camera.ts";
 
@@ -62,7 +61,6 @@ export class App implements Actions, ScreensHost {
   private built: Settings["quality"] = "ultra";
   private notice = "";
   private last = 0;
-  private readonly pacer = new Pacer();
   private readonly counter = new FrameCounter();
   private readonly titleCamera = new TitleCamera();
   private readonly quality: AdaptiveSession;
@@ -211,7 +209,6 @@ export class App implements Actions, ScreensHost {
     this.stage = await Stage.create(this.renderer, world, this.graphics(), view.stage(0.35, 0.95));
     this.map = paintIsland(world);
     this.used = false;
-    this.pacer.reset();
     this.rebuild = false;
     this.titleCamera.update(this.stage, 0);
     this.stage.update(0.016, 0);
@@ -228,9 +225,11 @@ export class App implements Actions, ScreensHost {
   private graphics(): Settings {
     const quality = aegisDrawQuality(this.quality.preset);
     const maxRatio = quality === "mobile" || quality === "low" ? 1 : quality === "medium" ? 1.35 : quality === "high" ? 1.75 : 2;
-    const dpr = Math.min(window.devicePixelRatio || 1, maxRatio);
-    const governed = dpr > 0 ? this.quality.pixelRatio / dpr : 1;
-    return { ...this.rules(), quality, renderScale: this.options.renderScale * this.pacer.scale * governed };
+    return {
+      ...this.rules(),
+      quality,
+      renderScale: aegisGovernedRenderScale(this.options.renderScale, this.quality.pixelRatio, window.devicePixelRatio || 1, maxRatio),
+    };
   }
 
   private applyQuality(): void {
@@ -430,7 +429,6 @@ export class App implements Actions, ScreensHost {
   change(s: Settings, commit: boolean): void {
     const old = this.options;
     this.options = s;
-    if (!s.autoScale) this.pacer.reset();
     if (old.quality !== s.quality) {
       this.quality.setOverride(aegisOverrideFromSetting(s.quality), this.gpuRenderer);
       this.applyQuality();
@@ -480,8 +478,6 @@ export class App implements Actions, ScreensHost {
     this.paceAcc = 0;
     this.fpsNow = this.fpsNow * 0.9 + (1 / Math.max(stepDt, 1 / 240)) * 0.1;
     this.frame(stepDt);
-    // A low frame rate limit must not read as a slow machine.
-    if (!document.hidden && this.options.autoScale && this.stage && !this.busy && this.pacer.step(dt, cap === "30" ? 30 : 60)) this.stage.apply(this.graphics());
     const fps = this.counter.count(now);
     if (fps !== null && this.options.showFps) this.hud.fps(`${fps} fps`);
   }

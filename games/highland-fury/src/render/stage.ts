@@ -2222,11 +2222,27 @@ export class HighlandStage {
   }
 
   async warmup(): Promise<void> {
+    const hidden: THREE.Object3D[] = [];
+    this.scene.traverse((object) => {
+      if (!object.visible) {
+        hidden.push(object);
+        object.visible = true;
+      }
+    });
     await warmupRenderer(this.renderer, this.scene, this.camera);
+    for (const object of hidden) object.visible = false;
   }
 
   compileNow(): void {
+    const hidden: THREE.Object3D[] = [];
+    this.scene.traverse((object) => {
+      if (!object.visible) {
+        hidden.push(object);
+        object.visible = true;
+      }
+    });
     this.renderer.compile(this.scene, this.camera);
+    for (const object of hidden) object.visible = false;
   }
 
   /**

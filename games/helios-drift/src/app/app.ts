@@ -72,8 +72,7 @@ export class App implements Host {
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
     this.ui = ui;
     this.settings = readSettings() ?? firstSettings();
-    void preloadHeliosGlbs();
-    preloadHeliosAudio();
+    void preloadHeliosGlbs().finally(() => preloadHeliosAudio());
     this.stage = new Stage(canvas, this.settings);
     this.gpuRenderer = readHeliosGpu(this.stage.renderer.getContext());
     this.quality = createHeliosQuality(this.gpuRenderer, this.settings.quality);

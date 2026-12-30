@@ -196,7 +196,9 @@ export class AdaptiveGovernor {
     let direction: AdaptiveFrame["direction"] = "hold";
     let changed = false;
     const hitch = p99 > Math.max(48, this.targetMs * 2.4);
-    if (p90 > this.targetMs * 1.08 || hitch) {
+    // Isolated compile spikes lift p99 while p90 stays on target. Count a hitch only
+    // once p90 is also off the target, so one stall does not lock a lower frame rate.
+    if (p90 > this.targetMs * 1.08 || (hitch && p90 > this.targetMs * 1.02)) {
       this.dropHold += hitch ? dtSec * 1.8 : dtSec;
       this.raiseHold = 0;
       if (this.dropHold >= this.dropHoldSec && this.fpsPolicy === "pace" && this.targetFpsValue > this.floorFps) {

@@ -350,6 +350,9 @@ export class App implements Host {
     this.loop.reset();
     if (show) {
       this.view.rig.id = "orbit";
+      this.frame(0);
+      this.stage.compileNow();
+      this.frame(0);
       return;
     }
     this.view.rig.id = this.camera;

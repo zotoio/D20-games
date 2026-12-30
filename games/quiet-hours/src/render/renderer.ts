@@ -472,8 +472,16 @@ export class QuietHoursRenderer {
     const warmKey = `${envId}:${snapshot.id}`;
     if (this.warmedKey !== warmKey) {
       this.warmedKey = warmKey;
+      const hidden: THREE.Object3D[] = [];
+      this.scene.traverse((object) => {
+        if (!object.visible) {
+          hidden.push(object);
+          object.visible = true;
+        }
+      });
       this.gl.compile(this.scene, this.camera);
       this.gl.compile(this.fpRig.vmScene, this.fpRig.vmCamera);
+      for (const object of hidden) object.visible = false;
     }
 
     if (isNowPlay && !this.lastPageWasPlay) {

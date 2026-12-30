@@ -23,7 +23,7 @@ import { randomSeed } from "../ui/widgets.ts";
 import { generateWorld, parseSeed } from "../world/worldgen.ts";
 import { FrameCounter } from "./frames.ts";
 import { Pacer } from "./pacer.ts";
-import { aegisDrawQuality, aegisOverrideFromSetting, createAegisQuality, readAegisGpu } from "./quality.ts";
+import { aegisDrawQuality, aegisGovernorDt, aegisOverrideFromSetting, createAegisQuality, readAegisGpu } from "./quality.ts";
 import { Screens, type ScreensHost } from "./screens.ts";
 import { TitleCamera } from "./title-camera.ts";
 
@@ -227,7 +227,7 @@ export class App implements Actions, ScreensHost {
 
   private graphics(): Settings {
     const quality = aegisDrawQuality(this.quality.preset);
-    const maxRatio = quality === "low" ? 1 : quality === "medium" ? 1.35 : quality === "high" ? 1.75 : 2;
+    const maxRatio = quality === "mobile" || quality === "low" ? 1 : quality === "medium" ? 1.35 : quality === "high" ? 1.75 : 2;
     const dpr = Math.min(window.devicePixelRatio || 1, maxRatio);
     const governed = dpr > 0 ? this.quality.pixelRatio / dpr : 1;
     return { ...this.rules(), quality, renderScale: this.options.renderScale * this.pacer.scale * governed };
@@ -247,7 +247,7 @@ export class App implements Actions, ScreensHost {
   }
 
   /** Rebuilds the current island at a new quality level without losing the run. */
-  private async regrade(): Promise<void> {
+  private async regrade(pause = true): Promise<void> {
     const g = this.game;
     const save = g ? g.snapshot() : null;
     const chaos = g?.chaos ?? false;
@@ -255,7 +255,8 @@ export class App implements Actions, ScreensHost {
     if (save) {
       this.start({ mode: save.mode, chaos, save });
       this.screens.hide();
-      this.open("pause");
+      if (pause) this.open("pause");
+      else this.resume();
     } else this.title();
   }
 
@@ -461,11 +462,13 @@ export class App implements Actions, ScreensHost {
     this.last = now;
     if (this.manual) return;
     this.fpsNow = this.fpsNow * 0.9 + (1 / Math.max(dt, 1 / 240)) * 0.1;
-    const stepped = this.quality.step(dt);
+    const stepped = this.quality.step(aegisGovernorDt(dt, cap));
     if (stepped.changed || Math.abs(stepped.pixelRatio - this.appliedRatio) > 0.001) {
       this.applyQuality();
-      if (this.stage && aegisDrawQuality(this.quality.preset) !== this.built) this.rebuild = true;
-      else this.stage?.apply(this.graphics());
+      if (this.stage && aegisDrawQuality(this.quality.preset) !== this.built) {
+        this.rebuild = true;
+        if (this.game && !this.game.net && !this.busy) void this.regrade(false);
+      } else this.stage?.apply(this.graphics());
     } else this.perf.textContent = formatAdaptiveHud({
       preset: this.quality.preset,
       override: this.quality.override,

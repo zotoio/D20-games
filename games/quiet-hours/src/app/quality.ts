@@ -27,6 +27,10 @@ export function quietOverrideFromSetting(quality: GraphicsQuality): QualityOverr
   return quality;
 }
 
+export function quietOverrideNeedsReset(current: QualityOverride, quality: GraphicsQuality): boolean {
+  return quietOverrideFromSetting(quality) !== current;
+}
+
 export function quietDrawQuality(preset: QualityPresetId): "ultra" | "high" | "standard" {
   if (preset === "ultra") return "ultra";
   if (preset === "high" || preset === "medium") return "high";

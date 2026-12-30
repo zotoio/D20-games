@@ -5,7 +5,7 @@ import { ACT_IDS, type EmotionalState, MECHANICS, type MechanicId, SIM_DT } from
 import { QuietHoursEngine } from "../game/index.ts";
 import { QuietHoursRenderer } from "../render/index.ts";
 import { QuietHoursUi } from "../ui/index.ts";
-import { createQuietQuality, quietDrawQuality, quietOverrideFromSetting, readQuietGpu } from "./quality.ts";
+import { createQuietQuality, quietDrawQuality, quietOverrideFromSetting, quietOverrideNeedsReset, readQuietGpu } from "./quality.ts";
 
 export class QuietHoursApp {
   readonly engine: QuietHoursEngine;
@@ -134,7 +134,9 @@ export class QuietHoursApp {
     });
     this.engine.bus.on("change", () => {
       this.audio.applySettings(this.engine.settings);
-      this.quality.setOverride(quietOverrideFromSetting(this.engine.settings.graphicsQuality), this.gpuRenderer);
+      if (quietOverrideNeedsReset(this.quality.override, this.engine.settings.graphicsQuality)) {
+        this.quality.setOverride(quietOverrideFromSetting(this.engine.settings.graphicsQuality), this.gpuRenderer);
+      }
       this.applyQuality();
       const nextModal = this.engine.modal;
       if (nextModal !== this.lastModal) {
@@ -438,7 +440,9 @@ export class QuietHoursApp {
   private applyQuality(): void {
     this.quality.setViewport(window.innerWidth || 1, window.innerHeight || 1);
     this.quality.setBasePixelRatio(window.devicePixelRatio || 1);
-    this.appliedRatio = this.quality.pixelRatio;
+    const ratio = this.quality.pixelRatio;
+    this.renderer.resize(window.innerWidth || 1, window.innerHeight || 1, quietDrawQuality(this.quality.preset), ratio);
+    this.appliedRatio = ratio;
     this.quality.publish();
     this.perf.textContent = formatAdaptiveHud({
       preset: this.quality.preset,
@@ -604,7 +608,6 @@ export class QuietHoursApp {
       const stepped = this.quality.step(frameDt);
       if (stepped.changed || Math.abs(stepped.pixelRatio - this.appliedRatio) > 0.001) {
         this.applyQuality();
-        this.renderer.resize(window.innerWidth || 1, window.innerHeight || 1, quietDrawQuality(this.quality.preset), this.quality.pixelRatio);
       } else this.perf.textContent = formatAdaptiveHud({
         preset: this.quality.preset,
         override: this.quality.override,

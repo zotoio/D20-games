@@ -1,6 +1,6 @@
 import { AdaptiveGovernor, classifyDevice } from "@demos/quality";
 import { describe, expect, it } from "vitest";
-import { createQuietQuality, quietDrawQuality } from "../src/app/quality.ts";
+import { createQuietQuality, quietDrawQuality, quietOverrideFromSetting, quietOverrideNeedsReset } from "../src/app/quality.ts";
 import { defaultSettings } from "../src/world/narrative.ts";
 
 describe("Quiet Hours quality", () => {
@@ -34,5 +34,13 @@ describe("Quiet Hours quality", () => {
     const locked = new AdaptiveGovernor({ preset: "ultra", override: "ultra", basePixelRatio: 1, warmupSec: 0 });
     for (let i = 0; i < 180; i++) locked.step(0.03);
     expect(locked.currentStep).toBe(0);
+  });
+
+  it("resets the governor only when the graphics override actually changes", () => {
+    expect(quietOverrideNeedsReset("auto", "auto")).toBe(false);
+    expect(quietOverrideNeedsReset("auto", "high")).toBe(true);
+    expect(quietOverrideFromSetting("standard")).toBe("low");
+    const session = createQuietQuality("ANGLE (NVIDIA, NVIDIA GeForce RTX 4090)", "high");
+    expect(session.pixelRatio).toBeGreaterThan(0);
   });
 });

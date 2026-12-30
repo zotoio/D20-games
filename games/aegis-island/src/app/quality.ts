@@ -15,7 +15,15 @@ export function createAegisQuality(gpuRenderer: string, override: QualityOverrid
     override,
     fpsPolicy: "pace",
     floorFps: 30,
+    targetFps: 30,
   });
+}
+
+/** Scale a capped frame so an intentional 30 fps limit is not treated as overload. */
+export function aegisGovernorDt(dt: number, frameCap: string): number {
+  const hz = Number(frameCap);
+  if (!Number.isFinite(hz) || hz <= 0 || hz >= 60) return dt;
+  return dt * (hz / 60);
 }
 
 export function readAegisGpu(gl: WebGLRenderingContext | WebGL2RenderingContext | null): string {
@@ -30,7 +38,8 @@ export function aegisOverrideFromSetting(quality: string): QualityOverride {
 }
 
 export function aegisDrawQuality(preset: QualityPresetId): Quality {
-  if (preset === "mobile" || preset === "low") return "low";
+  if (preset === "mobile") return "mobile";
+  if (preset === "low") return "low";
   if (preset === "medium") return "medium";
   if (preset === "high") return "high";
   return "ultra";

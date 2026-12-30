@@ -13,7 +13,7 @@ Highland Fury stays the keeper. Identity: a woolly, fluffy, surrealist diorama w
 | 3 | Merge Beach Cows glamour tiers, fair moments, lineage persistence, and judge verdicts into Highland Fury | 45 min |
 | 4 | Merge Fury Fluff puff physics, wave pacing, and anger-driven fluff scale into Highland Fury | 35 min |
 | 5 | Wire `@demos/quality`, mobile draw-distance preset, show-how for every new mechanic | 30 min |
-| 6 | Remove `games/beach-cows` and `games/fury-fluff`; update catalog, workspace, CI, hosting redirects | 25 min |
+| 6 | Remove `games/beach-cows` and `games/fury-fluff`; update catalog, workspace, CI, hosting | 25 min |
 | 7 | State-based tests, mobile touch suite, lint, typecheck, test, build, public scan | 30 min |
 | 8 | Desktop and mobile screenshots, short gameplay clip, README MP4 on zoto, mark PR ready | 35 min |
 
@@ -65,7 +65,7 @@ These systems already live in the keeper and stay as the spine of the game:
 | Fury Fluff grey-box Munsell flats and lavender rival puffs | Stage 2 placeholder art; Highland Fury already has finished wool-felt rivals and Barnacle |
 | Fury Fluff 16-patch meadow and 2–3 minute single-round structure | Highland Fury's five-stage campaign is the progression; a second round length would fight it |
 | Fury Fluff Angry Squeak as the only taunt | Highland Fury's bellow and herd moo already cover taunt and shockwave |
-| Separate Beach Cows / Fury Fluff showcases, trailers, and ports | Andrew asked to delete the other two games; old URLs 301 to Highland Fury |
+| Separate Beach Cows / Fury Fluff showcases, trailers, and ports | Andrew asked to delete the other two games; old URLs return 404 |
 | TTS, voiceover, Stable Audio 3 | Standing D20 rule: adaptive WebAudio and moos only |
 
 ## Progression after the merge
@@ -76,9 +76,9 @@ These systems already live in the keeper and stay as the spine of the game:
 4. **Seaside Fair Championship** — fair arch, Judge-o-Matic, judge verdict, Golden Bell.
 5. **Endless Weird** — inherited lineage and glamour persist; waves escalate from the Fury Fluff burst table.
 
-## Redirects
+## Retired URLs
 
-Old hosts `beach-cows.d20.zoto.io` and `fury-fluff.d20.zoto.io`, plus landing paths `/beach-cows` and `/fury-fluff`, 301 to `https://highland-fury.d20.zoto.io/play/`. The redirect lives in this repo: `packages/hosting/src/routing.ts` (`retiredCowRedirectUrl`) and `packages/hosting/src/server.ts`. `zoto-sites` nginx only proxies `*.d20.zoto.io` to that container, so no separate zoto-sites PR is required unless the edge later 404s before the Node host sees the request.
+The old Beach Cows and Fury Fluff hosts and landing paths fall through to the normal 404. There are no redirects.
 
 ## Standing D20 bars this consolidation must still pass
 

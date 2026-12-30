@@ -18,6 +18,7 @@
     "@demos/core": "workspace:*",
     "@demos/fps-arms": "workspace:*",
     "@demos/guidance": "workspace:*",
+    "@demos/quality": "workspace:*",
     "@demos/render": "workspace:*",
     "@demos/showcase-ui": "workspace:*",
     "@demos/touch-fps": "workspace:*",

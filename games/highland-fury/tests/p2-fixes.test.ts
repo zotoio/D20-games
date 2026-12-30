@@ -87,14 +87,20 @@ describe("Highland Fury P2 follow-ups", () => {
     expect(pass.targetHeight).toBe(360);
 
     let pixelRatio = 1;
+    let sizeCalls = 0;
     const renderer = {
+      getPixelRatio() {
+        return pixelRatio;
+      },
       setPixelRatio(value: number) {
         pixelRatio = value;
       },
       getSize(target: THREE.Vector2) {
         return target.set(640, 360);
       },
-      setSize() {},
+      setSize() {
+        sizeCalls += 1;
+      },
       getDrawingBufferSize(target: THREE.Vector2) {
         return target.set(Math.floor(640 * pixelRatio), Math.floor(360 * pixelRatio));
       },
@@ -104,5 +110,10 @@ describe("Highland Fury P2 follow-ups", () => {
     expect(sized).toEqual({ width: 1280, height: 720 });
     expect(pass.targetWidth).toBe(1280);
     expect(pass.targetHeight).toBe(720);
+    expect(sizeCalls).toBe(1);
+
+    const again = syncTiltShiftToDrawingBuffer(renderer, pass, 2);
+    expect(again).toEqual({ width: 1280, height: 720 });
+    expect(sizeCalls).toBe(1);
   });
 });

@@ -4,6 +4,7 @@ import type { ModelFactory, Rig } from "./models/index.ts";
 import type { Quality } from "./stage.ts";
 
 export const CROWD_BUDGET: Record<Quality, { total: number; rigged: number }> = {
+  mobile: { total: 6, rigged: 2 },
   low: { total: 10, rigged: 3 },
   medium: { total: 22, rigged: 6 },
   high: { total: 34, rigged: 10 },

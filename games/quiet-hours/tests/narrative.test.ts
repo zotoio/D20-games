@@ -50,9 +50,9 @@ describe("narrative & editorial craft", () => {
 });
 
 describe("strict Zod storage validation", () => {
-  it("defaults graphics quality to ultra and ambientIntensity to 0.75, and rejects tampered/malformed settings", () => {
+  it("defaults graphics quality to auto and ambientIntensity to 0.75, and rejects tampered/malformed settings", () => {
     const fresh = safeParseSettings(null, false);
-    expect(fresh.graphicsQuality).toBe("ultra");
+    expect(fresh.graphicsQuality).toBe("auto");
     expect(fresh.ambientIntensity).toBe(0.75);
     expect(fresh.reducedMotion).toBe(false);
 
@@ -74,7 +74,7 @@ describe("strict Zod storage validation", () => {
     expect(reduced.reducedMotion).toBe(true);
 
     const tampered = safeParseSettings('{"graphicsQuality":"<script>","muted":"yes","ambientIntensity":99}', false);
-    expect(tampered.graphicsQuality).toBe("ultra");
+    expect(tampered.graphicsQuality).toBe("auto");
     expect(tampered.ambientIntensity).toBe(0.75);
     expect(tampered.muted).toBe(false);
   });

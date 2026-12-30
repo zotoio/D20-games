@@ -1,6 +1,6 @@
 // GPU capture for Highland Fury consolidation: stills, gameplay clip, intro film.
 import { existsSync } from "node:fs";
-import { mkdir, writeFile, copyFile } from "node:fs/promises";
+import { mkdir, copyFile } from "node:fs/promises";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { chromium } from "playwright";
@@ -193,7 +193,7 @@ await desktop.evaluate(() => {
 await skipGuides(desktop);
 for (let i = 0; i < clipSeconds * clipFps; i++) {
   const t = i / clipFps;
-  await desktop.evaluate((time) => {
+  await desktop.evaluate(({ time, fps }) => {
     const h = window.__GAME_TEST_HOOKS__;
     const sim = h.app.sim;
     const cow = sim.cows[0];
@@ -202,7 +202,7 @@ for (let i = 0; i < clipSeconds * clipFps; i++) {
       sim.player.z = cow.z + 2.4;
       sim.player.yaw = Math.atan2(cow.x - sim.player.x, cow.z - sim.player.z);
       sim.player.pitch = -0.1;
-      if (time > 1.2 && time < 4.5 && Math.floor(time * 4) !== Math.floor((time - 1 / clipFps) * 4)) {
+      if (time > 1.2 && time < 4.5 && Math.floor(time * 4) !== Math.floor((time - 1 / fps) * 4)) {
         sim.brushCowById(cow.id);
       }
       cow.groomed = Math.min(0.96, cow.groomed + 0.012);
@@ -211,8 +211,8 @@ for (let i = 0; i < clipSeconds * clipFps; i++) {
     if (time > 6) {
       sim.player.anger = Math.min(100, sim.player.anger + 1.4);
     }
-    h.step(1 / 30, true);
-  }, t);
+    h.step(1 / fps, true);
+  }, { time: t, fps: clipFps });
   await desktop.screenshot({
     path: path.join(clipFrames, `f${String(i).padStart(4, "0")}.png`),
     fullPage: false,
@@ -233,7 +233,7 @@ await desktop.evaluate(() => {
 await skipGuides(desktop);
 for (let i = 0; i < introSeconds * introFps; i++) {
   const t = i / introFps;
-  await desktop.evaluate((time) => {
+  await desktop.evaluate(({ time, fps }) => {
     const h = window.__GAME_TEST_HOOKS__;
     const sim = h.app.sim;
     if (time < 4) {
@@ -290,8 +290,8 @@ for (let i = 0; i < introSeconds * introFps; i++) {
       }
     }
     h.manual(true);
-    h.step(1 / introFps, true);
-  }, t);
+    h.step(1 / fps, true);
+  }, { time: t, fps: introFps });
   await grab(desktop, path.join(framesDir, `f${String(i).padStart(4, "0")}.png`));
   if (i % 60 === 0) console.log(`intro frame ${i}/${introSeconds * introFps} t=${t.toFixed(1)}`);
 }

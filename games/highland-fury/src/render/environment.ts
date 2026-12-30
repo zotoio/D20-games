@@ -1008,6 +1008,7 @@ export class MiniatureTiltShiftPass {
 /** Rebuilds the drawing buffer after a pixel-ratio change and sizes the tilt-shift target to match. */
 export function syncTiltShiftToDrawingBuffer(
   renderer: {
+    getPixelRatio(): number;
     setPixelRatio(value: number): void;
     getSize(target: THREE.Vector2): THREE.Vector2;
     setSize(width: number, height: number, updateStyle?: boolean): void;
@@ -1016,9 +1017,11 @@ export function syncTiltShiftToDrawingBuffer(
   tiltShift: { resize(width: number, height: number): void } | null,
   pixelRatio: number,
 ): { width: number; height: number } {
-  renderer.setPixelRatio(pixelRatio);
   const size = renderer.getSize(new THREE.Vector2());
-  renderer.setSize(size.x, size.y, false);
+  if (renderer.getPixelRatio() !== pixelRatio) {
+    renderer.setPixelRatio(pixelRatio);
+    renderer.setSize(size.x, size.y, false);
+  }
   const buf = renderer.getDrawingBufferSize(new THREE.Vector2());
   const width = buf.x || size.x;
   const height = buf.y || size.y;

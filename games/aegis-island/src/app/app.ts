@@ -1,3 +1,4 @@
+import { formatAdaptiveHud, FramePacer, type AdaptiveSession } from "@demos/quality";
 import * as THREE from "three";
 import { Audio } from "../audio/audio.ts";
 import { RELAYS } from "../content/relays.ts";
@@ -22,6 +23,7 @@ import { randomSeed } from "../ui/widgets.ts";
 import { generateWorld, parseSeed } from "../world/worldgen.ts";
 import { FrameCounter } from "./frames.ts";
 import { Pacer } from "./pacer.ts";
+import { aegisDrawQuality, aegisOverrideFromSetting, createAegisQuality, readAegisGpu } from "./quality.ts";
 import { Screens, type ScreensHost } from "./screens.ts";
 import { TitleCamera } from "./title-camera.ts";
 
@@ -63,11 +65,24 @@ export class App implements Actions, ScreensHost {
   private readonly pacer = new Pacer();
   private readonly counter = new FrameCounter();
   private readonly titleCamera = new TitleCamera();
+  private readonly quality: AdaptiveSession;
+  private readonly frames = new FramePacer();
+  private gpuRenderer = "";
+  private fpsNow = 60;
+  private paceAcc = 0;
+  private appliedRatio = 0;
+  private readonly perf = document.createElement("p");
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.renderer.info.autoReset = false;
     this.options = this.firstSettings();
+    this.gpuRenderer = readAegisGpu(this.renderer.getContext());
+    this.quality = createAegisQuality(this.gpuRenderer, aegisOverrideFromSetting(this.options.quality));
+    this.applyQuality();
+    this.perf.className = "perf";
+    this.perf.dataset.perf = "";
+    ui.append(this.perf);
     this.input = new Input(canvas);
     this.hud = new Hud(
       this.options,
@@ -98,7 +113,8 @@ export class App implements Actions, ScreensHost {
 
   private listen(canvas: HTMLCanvasElement): void {
     window.addEventListener("resize", () => {
-      this.stage?.resize();
+      this.applyQuality();
+      this.stage?.apply(this.graphics());
       this.screens.view?.resize?.();
     });
     window.addEventListener("pointerdown", () => this.audio.start());
@@ -125,7 +141,7 @@ export class App implements Actions, ScreensHost {
     const gl = this.renderer.getContext();
     const ext = gl.getExtension("WEBGL_debug_renderer_info");
     const name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : "";
-    return /swiftshader|llvmpipe|software|basic render/i.test(name) ? { ...s, quality: "low", shadows: false } : s;
+    return /swiftshader|llvmpipe|software|basic render/i.test(name) ? { ...s, quality: "low", shadows: false } : { ...s, quality: "auto" };
   }
 
   async boot(): Promise<void> {
@@ -191,7 +207,7 @@ export class App implements Actions, ScreensHost {
     this.screens.show(view, "loading");
     this.seed = seed;
     const world = await generateWorld(seed, view.stage(0, 0.35));
-    this.built = this.options.quality;
+    this.built = aegisDrawQuality(this.quality.preset);
     this.stage = await Stage.create(this.renderer, world, this.graphics(), view.stage(0.35, 0.95));
     this.map = paintIsland(world);
     this.used = false;
@@ -210,7 +226,24 @@ export class App implements Actions, ScreensHost {
   }
 
   private graphics(): Settings {
-    return { ...this.rules(), renderScale: this.options.renderScale * this.pacer.scale };
+    const quality = aegisDrawQuality(this.quality.preset);
+    const maxRatio = quality === "low" ? 1 : quality === "medium" ? 1.35 : quality === "high" ? 1.75 : 2;
+    const dpr = Math.min(window.devicePixelRatio || 1, maxRatio);
+    const governed = dpr > 0 ? this.quality.pixelRatio / dpr : 1;
+    return { ...this.rules(), quality, renderScale: this.options.renderScale * this.pacer.scale * governed };
+  }
+
+  private applyQuality(): void {
+    this.quality.setViewport(window.innerWidth || 1, window.innerHeight || 1);
+    this.quality.setBasePixelRatio(window.devicePixelRatio || 1);
+    this.appliedRatio = this.quality.pixelRatio;
+    this.quality.publish();
+    this.perf.textContent = formatAdaptiveHud({
+      preset: this.quality.preset,
+      override: this.quality.override,
+      fps: this.fpsNow,
+      targetFps: this.quality.targetFps,
+    });
   }
 
   /** Rebuilds the current island at a new quality level without losing the run. */
@@ -397,7 +430,11 @@ export class App implements Actions, ScreensHost {
     const old = this.options;
     this.options = s;
     if (!s.autoScale) this.pacer.reset();
-    if (old.quality !== s.quality) this.rebuild = !!this.stage && s.quality !== this.built;
+    if (old.quality !== s.quality) {
+      this.quality.setOverride(aegisOverrideFromSetting(s.quality), this.gpuRenderer);
+      this.applyQuality();
+      this.rebuild = !!this.stage && aegisDrawQuality(this.quality.preset) !== this.built;
+    }
     this.configure();
     if (!commit) return;
     writeSettings(s);
@@ -423,7 +460,23 @@ export class App implements Actions, ScreensHost {
     const dt = Math.min(0.1, Math.max(0.001, (now - this.last) / 1000));
     this.last = now;
     if (this.manual) return;
-    this.frame(dt);
+    this.fpsNow = this.fpsNow * 0.9 + (1 / Math.max(dt, 1 / 240)) * 0.1;
+    const stepped = this.quality.step(dt);
+    if (stepped.changed || Math.abs(stepped.pixelRatio - this.appliedRatio) > 0.001) {
+      this.applyQuality();
+      if (this.stage && aegisDrawQuality(this.quality.preset) !== this.built) this.rebuild = true;
+      else this.stage?.apply(this.graphics());
+    } else this.perf.textContent = formatAdaptiveHud({
+      preset: this.quality.preset,
+      override: this.quality.override,
+      fps: this.fpsNow,
+      targetFps: this.quality.targetFps,
+    });
+    this.paceAcc += dt;
+    if (!this.frames.step(dt, this.quality.targetFps)) return;
+    const stepDt = Math.min(0.1, this.paceAcc);
+    this.paceAcc = 0;
+    this.frame(stepDt);
     // A low frame rate limit must not read as a slow machine.
     if (!document.hidden && this.options.autoScale && this.stage && !this.busy && this.pacer.step(dt, cap === "30" ? 30 : 60)) this.stage.apply(this.graphics());
     const fps = this.counter.count(now);

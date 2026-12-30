@@ -82,7 +82,7 @@ export class QuietHoursRenderer {
   private readonly glCanvas: HTMLCanvasElement;
   private readonly overlayCanvas: HTMLCanvasElement;
   private readonly overlayCtx: CanvasRenderingContext2D | null;
-  private readonly gl: THREE.WebGLRenderer;
+  readonly gl: THREE.WebGLRenderer;
   private readonly scene: THREE.Scene;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly cameraRig: CameraRig;
@@ -120,6 +120,7 @@ export class QuietHoursRenderer {
   private width = 1280;
   private height = 720;
   private lastQuality: GraphicsQuality = "ultra";
+  private lastPixelRatio = 0;
   private pointerX = 0.5;
   private pointerY = 0.5;
   private moveX = 0;
@@ -166,13 +167,14 @@ export class QuietHoursRenderer {
     this.resize(window.innerWidth || 1280, window.innerHeight || 720, "ultra");
   }
 
-  resize(width: number, height: number, quality: GraphicsQuality): void {
+  resize(width: number, height: number, quality: GraphicsQuality, pixelRatio?: number): void {
     this.width = Math.max(1, width);
     this.height = Math.max(1, height);
     this.lastQuality = quality;
     const rawDpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
     const cap = quality === "ultra" ? 2.0 : quality === "high" ? 1.5 : 1.0;
-    const dpr = Math.min(cap, rawDpr);
+    const dpr = pixelRatio && pixelRatio > 0 ? pixelRatio : this.lastPixelRatio > 0 ? this.lastPixelRatio : Math.min(cap, rawDpr);
+    this.lastPixelRatio = dpr;
 
     this.gl.setPixelRatio(dpr);
     this.gl.setSize(this.width, this.height, false);

@@ -4,6 +4,8 @@ import {
   AdaptiveSession,
   DEFAULT_BUDGETS,
   extractGpuRenderer,
+  formatAdaptiveHud,
+  FramePacer,
   type QualityOverride,
 } from "@demos/quality";
 import * as THREE from "three";
@@ -130,7 +132,11 @@ export class HighlandFuryApp {
   private lastGuidanceWorldPos: { x: number; z: number } | null = null;
   private disposed = false;
   private readonly governor: AdaptiveSession;
+  private readonly frames = new FramePacer();
   private gpuRenderer = "";
+  private fps = 60;
+  private paceAcc = 0;
+  private readonly perf = document.createElement("p");
 
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, initialSeed: number) {
     this.canvas = canvas;
@@ -162,6 +168,9 @@ export class HighlandFuryApp {
 
     this.sim = new HighlandFurySim(initialSeed, undefined, this.save.lineage);
     this.stage = new HighlandStage(this.renderer, this.sim.layout);
+    this.perf.className = "perf";
+    this.perf.dataset.perf = "";
+    uiRoot.append(this.perf);
     this.applyQuality();
     this.audio = new HighlandAudio(initialSeed, this.save.muted);
     this.look = new LookControls(canvas);
@@ -841,6 +850,8 @@ export class HighlandFuryApp {
   }
 
   private applyQuality(): void {
+    this.governor.setViewport(window.innerWidth || 1, window.innerHeight || 1);
+    this.governor.setBasePixelRatio(window.devicePixelRatio || 1);
     const budget = DEFAULT_BUDGETS[this.governor.preset];
     const view = this.governor.view;
     this.stage.applyQuality({
@@ -853,6 +864,13 @@ export class HighlandFuryApp {
       shadowMapSize: budget.shadowMapSize,
     });
     this.lastAppliedQuality = appliedQualityFromGovernor(this.governor.pixelRatio, view);
+    this.governor.publish();
+    this.perf.textContent = formatAdaptiveHud({
+      preset: this.governor.preset,
+      override: this.governor.override,
+      fps: this.fps,
+      targetFps: this.governor.targetFps,
+    });
   }
 
   setQuality(value: string): void {
@@ -878,16 +896,27 @@ export class HighlandFuryApp {
       const dt = this.lastRafMs > 0 ? Math.min(0.08, (nowMs - this.lastRafMs) / 1000) : RULES.dt;
       this.lastRafMs = nowMs;
       this.realElapsed += dt;
+      this.fps = this.fps * 0.9 + (1 / Math.max(dt, 1 / 240)) * 0.1;
       const qualityFrame = this.governor.step(dt);
       const nextQuality = appliedQualityFromGovernor(qualityFrame.pixelRatio, qualityFrame.view);
       if (qualityValuesMoved(this.lastAppliedQuality, nextQuality)) this.applyQuality();
+      else this.perf.textContent = formatAdaptiveHud({
+        preset: this.governor.preset,
+        override: this.governor.override,
+        fps: this.fps,
+        targetFps: this.governor.targetFps,
+      });
+      this.paceAcc += dt;
+      if (!this.frames.step(dt, this.governor.targetFps)) return;
+      const frameDt = Math.min(0.08, this.paceAcc);
+      this.paceAcc = 0;
 
       if (this.screen === "play") {
         // Brief tactile hit-stop on heavy impacts (suppressed when reducedMotion is enabled).
         if (this.hitStopTimer > 0 && !this.save.reducedMotion) {
-          this.hitStopTimer = Math.max(0, this.hitStopTimer - dt);
-          this.stage.stepParticles(dt * 0.25);
-          this.stage.stepMicroDetail(dt, dt * 0.25, this.realElapsed, this.save.reducedMotion);
+          this.hitStopTimer = Math.max(0, this.hitStopTimer - frameDt);
+          this.stage.stepParticles(frameDt * 0.25);
+          this.stage.stepMicroDetail(frameDt, frameDt * 0.25, this.realElapsed, this.save.reducedMotion);
           this.renderFrame();
           return;
         }
@@ -900,24 +929,24 @@ export class HighlandFuryApp {
             STOP_MOTION.slowMoDurationSec,
             STOP_MOTION.slowMoMinScale,
           );
-          this.slowMoTimer = Math.max(0, this.slowMoTimer - dt);
+          this.slowMoTimer = Math.max(0, this.slowMoTimer - frameDt);
           if (this.slowMoTimer <= 0) this.slowMoImpactPos = null;
-          this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 0.42);
-          this.fixed.advance(dt * timeScale, (stepDt) => this.tick(stepDt, false));
-          const effectDt = dt * Math.max(0.28, timeScale);
+          this.shakeIntensity = Math.max(0, this.shakeIntensity - frameDt * 0.42);
+          this.fixed.advance(frameDt * timeScale, (stepDt) => this.tick(stepDt, false));
+          const effectDt = frameDt * Math.max(0.28, timeScale);
           this.stage.stepParticles(effectDt);
-          this.stage.stepMicroDetail(dt, effectDt, this.realElapsed, this.save.reducedMotion);
+          this.stage.stepMicroDetail(frameDt, effectDt, this.realElapsed, this.save.reducedMotion);
           this.renderFrame();
           this.syncHud();
           return;
         }
 
-        this.fixed.advance(dt, (stepDt) => this.tick(stepDt, true));
+        this.fixed.advance(frameDt, (stepDt) => this.tick(stepDt, true));
         this.renderFrame();
         this.syncHud();
       } else {
-        this.stage.stepMicroDetail(dt, dt, this.realElapsed, this.save.reducedMotion);
-        this.updateAudioMood(dt);
+        this.stage.stepMicroDetail(frameDt, frameDt, this.realElapsed, this.save.reducedMotion);
+        this.updateAudioMood(frameDt);
       }
     };
     this.rafId = requestAnimationFrame(loop);

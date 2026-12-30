@@ -49,6 +49,11 @@ interface Preset {
   dressing: number;
 }
 
+function drawQuality(quality: GraphicsOptions["quality"]): Quality {
+  if (quality === "medium" || quality === "high" || quality === "ultra") return quality;
+  return "low";
+}
+
 const PRESETS: Record<Quality, Preset> = {
   low: { texture: 256, foliage: { near: 16, mid: 52, far: 680, grass: 0 }, detail: 0.65, shadowSize: 1024, shadowFar: 95, maxRatio: 1, samples: 0, post: false, particles: 1600, view: 2400, atmosphere: false, dressing: 0.35 },
   medium: { texture: 512, foliage: { near: 32, mid: 100, far: 1150, grass: 24000 }, detail: 1.05, shadowSize: 2048, shadowFar: 140, maxRatio: 1.35, samples: 2, post: true, particles: 3500, view: 3000, atmosphere: true, dressing: 0.7 },
@@ -128,7 +133,7 @@ export class Stage {
     this.world = world;
     this.collision = collision;
     this.options = options;
-    this.preset = PRESETS[options.quality];
+    this.preset = PRESETS[drawQuality(options.quality)];
     this.lib = parts.lib;
     this.tex = parts.tex;
     this.foliage = parts.foliage;
@@ -146,8 +151,8 @@ export class Stage {
     this.caves = new CaveMesh(world, this.lib);
     this.dressing = new Dressing(world, this.models, this.preset.dressing, options.shadows);
     this.cityLiving = new CityLiving(world, this.lib, options.shadows);
-    this.cityFires = new CityFires(world, options.quality);
-    this.cityCrowd = new CityCrowd(world, this.models, options.quality);
+    this.cityFires = new CityFires(world, drawQuality(options.quality));
+    this.cityCrowd = new CityCrowd(world, this.models, drawQuality(options.quality));
     this.cityAudio = new CityAudio(world);
     this.atmosphere = new Atmosphere(world, this.lib, this.preset.atmosphere);
     this.fx = new Fx(this.lib, world.lights, shared.uTime, shared.uWind, this.preset.particles, this.models.hard);
@@ -187,13 +192,13 @@ export class Stage {
   }
 
   static async create(renderer: THREE.WebGLRenderer, world: World, options: GraphicsOptions, progress: (f: number, label: string) => Promise<void>): Promise<Stage> {
-    const preset = PRESETS[options.quality];
+    const preset = PRESETS[drawQuality(options.quality)];
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.95 * options.brightness;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.enabled = true;
-    const aniso = Math.min(options.quality === "low" ? 2 : options.quality === "ultra" ? 16 : 8, renderer.capabilities.getMaxAnisotropy());
+    const aniso = Math.min(drawQuality(options.quality) === "low" ? 2 : drawQuality(options.quality) === "ultra" ? 16 : 8, renderer.capabilities.getMaxAnisotropy());
     const lib = new MaterialLibrary(preset.texture, aniso);
     const names = [
       "jungle",
@@ -220,7 +225,7 @@ export class Stage {
       "cobble",
     ] as const;
     await progress(0.05, "Loading photogrammetry surfaces");
-    await lib.preload(options.quality, names, (f) => progress(0.05 + f * 0.55, "Loading photogrammetry surfaces"));
+    await lib.preload(drawQuality(options.quality), names, (f) => progress(0.05 + f * 0.55, "Loading photogrammetry surfaces"));
     for (const n of names) lib.surface(n);
     await progress(0.7, "Growing the rainforest");
     const tex = new WorldTextures(world);

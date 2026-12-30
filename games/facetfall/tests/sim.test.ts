@@ -1,7 +1,17 @@
 import { SeededRng } from "@demos/core";
 import { describe, expect, it } from "vitest";
 import { FACE_IDS, RULES, SHARDS, shardCells, srsKicks, TETROMINO_IDS } from "../src/content/index.ts";
-import { clearRows, emptyGrid, fits, fullRows, lowerOneRow, maxHeight, nearFullRows, pressureOf } from "../src/world/board.ts";
+import {
+  clearRows,
+  emptyGrid,
+  fits,
+  fullRows,
+  lowerOneRow,
+  maxHeight,
+  nearFullRows,
+  occupies,
+  pressureOf,
+} from "../src/world/board.ts";
 import { mapAcross, neighborsOf } from "../src/world/cube.ts";
 import {
   createSim,
@@ -9,6 +19,7 @@ import {
   edgeCross,
   edgeReady,
   ghostLanding,
+  giftLanding,
   hardDrop,
   moveFocus,
   rotateCube,
@@ -348,6 +359,20 @@ describe("facetfall simulation", () => {
       const minY = Math.min(...cells.map(([, y]) => y));
       const spawnY = -minY;
       for (const [, y] of cells) expect(spawnY + y).toBeGreaterThanOrEqual(0);
+    }
+  });
+});
+describe("affinity gift landing", () => {
+  it("lands the vertical beam on every least-filled column, including the left edge", () => {
+    for (let target = 0; target < RULES.cols; target++) {
+      const grid = emptyGrid();
+      for (let x = 0; x < RULES.cols; x++) {
+        if (x !== target) grid[RULES.rows - 1]![x] = { shardId: "o", affinity: "dawn" };
+      }
+      const landing = giftLanding(grid);
+      expect(fits(grid, landing)).toBe(true);
+      const columns = [...new Set(occupies(landing).map(([x]) => x))];
+      expect(columns).toEqual([target]);
     }
   });
 });

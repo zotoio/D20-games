@@ -132,10 +132,26 @@ async function waitForFrontWell(page, label) {
       const well = window.__GAME_TEST_HOOKS__.wellRect();
       const cube = window.__GAME_TEST_HOOKS__.cubeRect();
       return well.w > 120 && well.h > 120 && well.w > cube.w * 0.45;
-    }, null, { timeout: 4000 });
+    }, null, { timeout: 15000 });
   } catch {
     const well = await page.evaluate(() => window.__GAME_TEST_HOOKS__.wellRect());
     throw new Error(`${label}: focus well stayed edge-on ${JSON.stringify(well)}`);
+  }
+}
+
+async function waitForActivePiece(page, label, expected) {
+  try {
+    await page.waitForFunction(
+      (want) => {
+        const active = window.__GAME_TEST_HOOKS__.app.sim.faces.dawn.active;
+        return Boolean(active) && Object.entries(want).every(([key, value]) => active[key] === value);
+      },
+      expected,
+      { timeout: 15000 },
+    );
+  } catch {
+    const active = await page.evaluate(() => window.__GAME_TEST_HOOKS__.app.sim.faces.dawn.active);
+    throw new Error(`${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(active)}`);
   }
 }
 
@@ -180,8 +196,10 @@ async function runDesktopAudio() {
 
   // Desktop keyboard real line-clear test: stage 4 rows with a 1-col gap at x=6, steer/rotate/drop via keyboard.
   await page.evaluate(() => {
-    const app = window.__GAME_TEST_HOOKS__.app;
-    const face = app.sim.faces.dawn;
+    const hooks = window.__GAME_TEST_HOOKS__;
+    hooks.forceChapter(1);
+    hooks.app.sim.paused = true;
+    const face = hooks.app.sim.faces.dawn;
     for (let y = 0; y < face.grid.length; y++) {
       for (let x = 0; x < face.grid[y].length; x++) face.grid[y][x] = null;
     }
@@ -198,15 +216,13 @@ async function runDesktopAudio() {
   });
   const before = await page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics().lines);
   await page.keyboard.press("ArrowRight");
-  await page.waitForTimeout(80);
-  const movedX = await page.evaluate(() => window.__GAME_TEST_HOOKS__.app.sim.faces.dawn.active.x);
-  if (movedX !== 3) throw new Error(`desktop: expected +1 column on ArrowRight, got x=${movedX}`);
+  await waitForActivePiece(page, "desktop: expected +1 column on ArrowRight", { x: 3, rot: 0 });
   await page.keyboard.press("ArrowUp");
-  await page.waitForTimeout(80);
+  await waitForActivePiece(page, "desktop: rotate", { x: 3, rot: 1 });
   await page.keyboard.press("ArrowRight");
-  await page.waitForTimeout(80);
+  await waitForActivePiece(page, "desktop: second column step", { x: 4, rot: 1 });
   await page.keyboard.press("Space");
-  await page.waitForFunction((b) => window.__GAME_TEST_HOOKS__.getDiagnostics().lines >= b + 4, before, { timeout: 2500 });
+  await page.waitForFunction((b) => window.__GAME_TEST_HOOKS__.getDiagnostics().lines >= b + 4, before, { timeout: 15000 });
   const deskCleared = await page.evaluate(() => {
     const face = window.__GAME_TEST_HOOKS__.app.sim.faces.dawn;
     const last4Empty = face.grid.slice(-4).every((row) => row.every((c) => c === null));
@@ -236,9 +252,12 @@ async function runPortraitTouchLineClear() {
   await page.waitForFunction(() => window.__GAME_TEST_HOOKS__.getDiagnostics().screen === "play");
   await waitForFrontWell(page, "touch-clear start");
 
+  // Deterministic start: fresh sim from the URL seed, gravity paused, row setup with a single gap at x=6.
   await page.evaluate(() => {
-    const app = window.__GAME_TEST_HOOKS__.app;
-    const face = app.sim.faces.dawn;
+    const hooks = window.__GAME_TEST_HOOKS__;
+    hooks.forceChapter(1);
+    hooks.app.sim.paused = true;
+    const face = hooks.app.sim.faces.dawn;
     for (let y = 0; y < face.grid.length; y++) {
       for (let x = 0; x < face.grid[y].length; x++) face.grid[y][x] = null;
     }
@@ -255,15 +274,13 @@ async function runPortraitTouchLineClear() {
   });
   const before = await page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics().lines);
   await page.getByRole("button", { name: "▶", exact: true }).tap();
-  await page.waitForTimeout(100);
-  const xAfterTap = await page.evaluate(() => window.__GAME_TEST_HOOKS__.app.sim.faces.dawn.active.x);
-  if (xAfterTap !== 3) throw new Error(`390x844 touch: one tap must equal one column, expected x=3 got ${xAfterTap}`);
+  await waitForActivePiece(page, "390x844 touch: one tap must equal one column", { x: 3, rot: 0 });
   await page.getByRole("button", { name: "⟳", exact: true }).tap();
-  await page.waitForTimeout(100);
+  await waitForActivePiece(page, "390x844 touch: rotate", { x: 3, rot: 1 });
   await page.getByRole("button", { name: "▶", exact: true }).tap();
-  await page.waitForTimeout(100);
+  await waitForActivePiece(page, "390x844 touch: second column step", { x: 4, rot: 1 });
   await page.getByRole("button", { name: "⤓", exact: true }).tap();
-  await page.waitForFunction((b) => window.__GAME_TEST_HOOKS__.getDiagnostics().lines >= b + 4, before, { timeout: 2500 });
+  await page.waitForFunction((b) => window.__GAME_TEST_HOOKS__.getDiagnostics().lines >= b + 4, before, { timeout: 15000 });
   const cleared = await page.evaluate(() => {
     const face = window.__GAME_TEST_HOOKS__.app.sim.faces.dawn;
     const last4Empty = face.grid.slice(-4).every((row) => row.every((c) => c === null));

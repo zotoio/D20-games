@@ -329,7 +329,7 @@ export class FacetfallStage {
 
     for (let g = 0; g < RULES.rows * 2; g++) {
       const marker = new THREE.Mesh(
-        new THREE.PlaneGeometry(CELL_PITCH * 0.94, CELL_PITCH * 0.94),
+        new THREE.PlaneGeometry(1, 1),
         new THREE.MeshBasicMaterial({
           map: this.gapMap,
           color: "#ffe59a",

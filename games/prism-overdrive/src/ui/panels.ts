@@ -6,7 +6,7 @@ import { TIERS } from "../content/tuning.ts";
 import type { Race } from "../game/race.ts";
 import { button, clock, el, keyName, ordinal, slider } from "./dom.ts";
 import type { Host } from "./host.ts";
-import { comfort } from "./lab.ts";
+import { comfort, qualityPicker } from "./lab.ts";
 
 const page = (id: string, name: string, ...rest: (Node | string | null)[]): HTMLElement => el("section", { class: `panel ${id}`, "data-page": id, role: "dialog", "aria-label": name }, el("h2", {}, name), ...rest);
 const volume = (host: Host) => slider("Volume", host.settings.muted ? 0 : host.settings.volume, 0, 1, 0.05, (v) => host.setVolume(v), (v) => `${Math.round(v * 100)}%`);
@@ -18,6 +18,7 @@ export const pause = (host: Host, why: string | null): HTMLElement =>
     why && el("p", { role: "status" }, why),
     el("div", { class: "stack" }, button("Go on", () => host.resume(), "main"), button(host.inTour ? "Retry stage" : "Start again", () => host.go()), button("Effects Lab", () => host.openLab()), button("How to drive", () => host.openHelp()), button("Leave the race", () => host.leave())),
     comfort(host),
+    qualityPicker(host),
     volume(host),
   );
 

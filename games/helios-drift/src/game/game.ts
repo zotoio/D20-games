@@ -25,6 +25,8 @@ export class Game {
   ship: Ship;
   place: Place;
   settings: Settings = DEFAULTS;
+  /** Resolved Auto/manual preset used for scatter and world detail. */
+  detail: keyof typeof QUALITY = "ultra";
   /** Up at the player's position. */
   readonly up = new Vector3(0, 1, 0);
 
@@ -42,7 +44,7 @@ export class Game {
   makePlace(body: BodyId | null): Place {
     const { voyage, time } = this.state;
     const from = voyage ? norm(scale(voyage.p0, -1)) : norm(scale(this.orbits.at(this.state.body, time), -1));
-    return new Place(body, this.state.seed, QUALITY[this.settings.quality].scatter, from);
+    return new Place(body, this.state.seed, QUALITY[this.detail].scatter, from);
   }
 
   /** Moves everything to another place and lets the systems forget the old one. */

@@ -46,6 +46,8 @@ export function collectDeviceSignals(gpuRenderer = ""): DeviceSignals {
       viewportWidth: 1280,
       viewportHeight: 720,
       devicePixelRatio: 1,
+      screenWidth: 1280,
+      screenHeight: 720,
       gpuRenderer,
     };
   }
@@ -63,6 +65,8 @@ export function collectDeviceSignals(gpuRenderer = ""): DeviceSignals {
     viewportWidth: window.innerWidth || 1280,
     viewportHeight: window.innerHeight || 720,
     devicePixelRatio: typeof window.devicePixelRatio === "number" && window.devicePixelRatio > 0 ? window.devicePixelRatio : 1,
+    screenWidth: window.screen?.width || window.innerWidth || 1280,
+    screenHeight: window.screen?.height || window.innerHeight || 720,
     gpuRenderer,
   };
   if (typeof nav.userAgentData?.mobile === "boolean") signals.userAgentDataMobile = nav.userAgentData.mobile;
@@ -113,8 +117,7 @@ export function classifyDevice(signals: DeviceSignals, desktopDefault: QualityPr
     else if (tier === "mid") recommendedPreset = "medium";
     else if (tier === "low" || tier === "software") recommendedPreset = "low";
     if ((mem !== undefined && mem <= 4) || (cores !== undefined && cores <= 2)) recommendedPreset = "low";
-    const pixelLoad = signals.viewportWidth * signals.viewportHeight * signals.devicePixelRatio * signals.devicePixelRatio;
-    if (pixelLoad > 1920 * 1080 * 2.25 && recommendedPreset === "ultra") recommendedPreset = "high";
+    // Capable discrete GPUs keep Ultra at 4K. Pixel-budget capping is applied later for integrated GPUs.
   }
 
   return {

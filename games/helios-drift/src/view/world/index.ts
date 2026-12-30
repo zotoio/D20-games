@@ -1,6 +1,5 @@
 import { clamp01, smoothstep } from "@demos/core";
 import * as THREE from "three";
-import { QUALITY } from "../../content/settings.ts";
 import type { Game } from "../../game/game.ts";
 import type { Place } from "../../game/place.ts";
 import { skyShell } from "../../render/air.ts";
@@ -54,13 +53,13 @@ export class WorldView {
   }
 
   private enter(): void {
-    const { place, settings } = this.game;
+    const { place } = this.game;
     this.leave();
     this.place = place;
-    this.detail = settings.quality;
+    this.detail = this.stage.quality;
     this.settled = false;
     const { scene, lib } = this.stage;
-    const q = QUALITY[settings.quality];
+    const q = this.stage.live;
     const { planet, biome } = place;
     this.shell.visible = planet !== null;
     if (planet && biome) {
@@ -110,7 +109,7 @@ export class WorldView {
   /** `ms` is the time that may go on new ground. */
   update(dt: number, ms: number): void {
     const { game, stage } = this;
-    if (game.place !== this.place || game.settings.quality !== this.detail) this.enter();
+    if (game.place !== this.place || this.stage.quality !== this.detail) this.enter();
     const { place, sys, state } = game;
     const cam = stage.camera.position;
     this.heavens.update();

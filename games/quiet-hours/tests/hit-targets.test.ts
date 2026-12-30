@@ -44,6 +44,40 @@ describe("Per-stage hit-target alignment", () => {
     expect(sim.snapshot().chapterComplete).toBe(false);
   });
 
+  it("Crowded Table: pieces set down out of order hide only those pieces and the stage completes", () => {
+    const sim = makeSim("crowded_table");
+    const order = [2, 0, 3, 1];
+    const seen: number[] = [];
+    for (const id of order) {
+      sim.invokeAction(`place_${id}`, () => {});
+      seen.push(id);
+      const snap = sim.snapshot();
+      expect([...(snap.completedGoalIds ?? [])].sort((a, b) => a - b)).toEqual([...seen].sort((a, b) => a - b));
+      expect(snap.goalCurrent).toBe(seen.length);
+      for (let piece = 0; piece < 4; piece++) {
+        expect(snap.completedGoalIds?.includes(piece) ?? false).toBe(seen.includes(piece));
+      }
+    }
+    expect(sim.snapshot().chapterComplete).toBe(true);
+  });
+
+  it("Crowded Table: clicking pieces in random order, then the shelf, completes the stage", () => {
+    const sim = makeSim("crowded_table");
+    const items = [
+      [0.32, 0.52],
+      [0.46, 0.58],
+      [0.58, 0.5],
+      [0.7, 0.56],
+    ] as const;
+    for (const id of [3, 1, 0, 2]) {
+      const item = items[id]!;
+      tap(sim, item[0], item[1]);
+      tap(sim, 0.82, 0.34);
+      expect(sim.snapshot().completedGoalIds).toContain(id);
+    }
+    expect(sim.snapshot().chapterComplete).toBe(true);
+  });
+
   it("Dark Hall: tapping one window lights only that window", () => {
     const sim = makeSim("dark_hall");
     tap(sim, 0.76, 0.34);

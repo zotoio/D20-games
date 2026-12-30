@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { GraphicsQuality } from "../world/narrative.ts";
-import { type CharcoalSharedUniforms, createCharcoalMeshMaterial } from "./shaders.ts";
+import { type CharcoalSharedUniforms, createCharcoalMeshMaterial, createLightPoolUniforms } from "./shaders.ts";
 import { disposeObjectTree, makeLantern3D, makeSketchPart } from "./sketch-kit.ts";
 
 export interface FirstPersonRig {
@@ -112,8 +112,30 @@ function applyCharcoalMaterials(
   });
 }
 
+/** The sculpted hand sits at negative Z; the forearm shell runs toward +Z. Keep the hand. */
+function trimForearm(root: THREE.Object3D, keepBelowZ: number): void {
+  root.traverse((child) => {
+    if (!(child instanceof THREE.Mesh)) return;
+    const geo = child.geometry;
+    const pos = geo.getAttribute("position");
+    const index = geo.getIndex();
+    if (!pos || !index) return;
+    const kept: number[] = [];
+    for (let i = 0; i < index.count; i += 3) {
+      const a = index.getX(i);
+      const b = index.getX(i + 1);
+      const c = index.getX(i + 2);
+      if (pos.getZ(a) <= keepBelowZ && pos.getZ(b) <= keepBelowZ && pos.getZ(c) <= keepBelowZ) {
+        kept.push(a, b, c);
+      }
+    }
+    geo.setIndex(kept);
+    geo.computeBoundingSphere();
+  });
+}
+
 /** Procedural fallback hand used only until the hero Blender GLB finishes loading. */
-function makeFallbackHand(shared: CharcoalSharedUniforms, side: -1 | 1): THREE.Group {
+function makeFallbackHand(shared: CharcoalSharedUniforms): THREE.Group {
   const hand = new THREE.Group();
   const palm = makeSketchPart(shared, new THREE.CapsuleGeometry(0.032, 0.04, 6, 10), {
     color: "#edd9c5",
@@ -124,14 +146,6 @@ function makeFallbackHand(shared: CharcoalSharedUniforms, side: -1 | 1): THREE.G
   palm.scale.set(1.06, 0.72, 1.0);
   palm.rotation.x = Math.PI * 0.5;
   hand.add(palm);
-  const sleeve = makeSketchPart(shared, new THREE.CylinderGeometry(0.044, 0.066, 0.95, 10), {
-    color: "#3b434e",
-    wash: 0.92,
-    alwaysDrawn: true,
-  });
-  sleeve.position.set(side * 0.008, -0.52, 0.03);
-  sleeve.rotation.set(0.58, 0, side * 0.36);
-  hand.add(sleeve);
   return hand;
 }
 
@@ -164,12 +178,13 @@ export function createFirstPersonRig(shared: CharcoalSharedUniforms): FirstPerso
     uWalkRevealFar: { value: 12.0 },
     uReducedMotion: shared.uReducedMotion,
     uHighContrast: shared.uHighContrast,
+    ...createLightPoolUniforms(),
   };
 
   // --- Left hand + swinging vintage caged brass lantern ---
   const leftPivot = new THREE.Group();
   const leftHandMount = new THREE.Group();
-  const leftFallback = makeFallbackHand(vmShared, -1);
+  const leftFallback = makeFallbackHand(vmShared);
   leftHandMount.add(leftFallback);
 
   const lanternSwing = new THREE.Group();
@@ -212,7 +227,7 @@ export function createFirstPersonRig(shared: CharcoalSharedUniforms): FirstPerso
   // --- Right hand + cedar charcoal pencil holder ---
   const rightPivot = new THREE.Group();
   const rightHandMount = new THREE.Group();
-  const rightFallback = makeFallbackHand(vmShared, 1);
+  const rightFallback = makeFallbackHand(vmShared);
   rightHandMount.add(rightFallback);
 
   const pencilMount = new THREE.Group();
@@ -275,13 +290,15 @@ export function createFirstPersonRig(shared: CharcoalSharedUniforms): FirstPerso
       const r = handsScene.getObjectByName("Hand_Right");
       if (l) {
         clearMount(leftHandMount);
-        l.position.set(0, 0, 0);
-        l.rotation.set(0.16, 0.22, -0.1);
+        trimForearm(l, -0.045);
+        l.position.set(0, -0.02, 0.01);
+        l.rotation.set(0.42, 0.18, -0.08);
         leftHandMount.add(l);
         ok = true;
       }
       if (r) {
         clearMount(rightHandMount);
+        trimForearm(r, -0.045);
         r.position.set(0, 0, 0);
         r.rotation.set(-0.14, -0.22, 0.26);
         rightHandMount.add(r);
@@ -358,18 +375,18 @@ export function createFirstPersonRig(shared: CharcoalSharedUniforms): FirstPerso
       const bobX = Math.cos(bobPhase * 0.5) * (0.006 + moveSpeed * 0.013) * motion;
 
       // Aspect-aware bottom-corner anchoring so hands stay crisp and clear of touch controls
-      const rigZ = 0.78;
+      const rigZ = 0.84;
       const effFov = vmCamera.fov || fovDeg;
       const halfH = rigZ * Math.tan(THREE.MathUtils.degToRad(effFov * 0.5));
       const halfW = halfH * aspect;
       const isPortrait = aspect < 0.85;
-      const scaleL = isPortrait ? 0.6 : aspect > 1.85 ? 0.82 : 0.86;
-      const scaleR = isPortrait ? 0.68 : aspect > 1.85 ? 0.86 : 0.9;
+      const scaleL = isPortrait ? 0.28 : aspect > 1.85 ? 0.34 : 0.32;
+      const scaleR = isPortrait ? 0.3 : aspect > 1.85 ? 0.34 : 0.32;
 
-      const leftX = -Math.min(halfW * (isPortrait ? 0.68 : 0.74), 0.52);
-      const leftY = -halfH * (isPortrait ? 0.14 : 0.16);
-      const rightX = Math.min(halfW * (isPortrait ? 0.68 : 0.74), 0.5);
-      const rightY = -halfH * (isPortrait ? 0.48 : 0.58);
+      const leftX = -Math.min(halfW * (isPortrait ? 0.58 : 0.68), 0.48);
+      const leftY = -halfH * (isPortrait ? 0.36 : 0.44);
+      const rightX = Math.min(halfW * (isPortrait ? 0.62 : 0.7), 0.48);
+      const rightY = -halfH * (isPortrait ? 0.46 : 0.54);
 
       // Physical pendulum lantern sway reacting to turns, pitch, and walking stride
       const targetSwingZ = THREE.MathUtils.clamp(yawVel * 0.3 + Math.sin(time * 1.45) * 0.052, -0.32, 0.32) * motion;
@@ -394,6 +411,7 @@ export function createFirstPersonRig(shared: CharcoalSharedUniforms): FirstPerso
       }
       const reach = Math.sin(reachTimer * Math.PI);
       const sketchZig = reachTimer > 0 ? Math.sin(reachTimer * 28) * 0.025 : 0;
+      rightPivot.visible = reachTimer > 0.02;
       rightPivot.scale.setScalar(scaleR);
       rightPivot.position.set(
         rightX - reach * 0.13 - bobX + sketchZig,

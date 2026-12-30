@@ -179,6 +179,8 @@ export interface SceneSnapshot {
   /** Optional integer goal progress for crisp diegetic lantern pips (e.g. 2/3). */
   readonly goalCurrent?: number;
   readonly goalTarget?: number;
+  /** IDs of goal pieces already completed. Free-order stages must use this, not the count. */
+  readonly completedGoalIds?: readonly number[];
   /** Optional chapter protagonist focal position [0..1] when driven directly by the scene. */
   readonly playerPos?: readonly [number, number];
   /** True once the core tactile interaction has reached a satisfying completion beat. */

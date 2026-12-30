@@ -140,14 +140,16 @@ export class Reflections {
   private map: THREE.WebGLRenderTarget | null = null;
   private left = 0;
 
-  private readonly interval: number;
-  private readonly size: number;
+  private interval: number;
+  private size: number;
+  private lite = false;
 
   constructor(renderer: THREE.WebGLRenderer, shared: Shared, onto: THREE.Scene, lite = false) {
     this.pmrem = new THREE.PMREMGenerator(renderer);
     this.onto = onto;
-    this.interval = lite ? 3.2 : EVERY;
-    this.size = lite ? 64 : 128;
+    this.interval = EVERY;
+    this.size = 128;
+    this.setLite(lite);
     const dome = new THREE.Mesh(
       this.bin.keep(new THREE.IcosahedronGeometry(10, 3)),
       this.bin.keep(
@@ -168,6 +170,23 @@ void main() {
       ),
     );
     this.scene.add(dome);
+  }
+
+  /** Live Mobile/Low uses a smaller bake and a slower refresh; High/Ultra restore the full map. */
+  setLite(on: boolean): void {
+    if (this.lite === on && this.size === (on ? 64 : 128)) return;
+    this.lite = on;
+    this.interval = on ? 3.2 : EVERY;
+    this.size = on ? 64 : 128;
+    this.left = 0;
+  }
+
+  get bakeSize(): number {
+    return this.size;
+  }
+
+  get refreshInterval(): number {
+    return this.interval;
   }
 
   update({ dt, levels }: Frame): void {

@@ -42,6 +42,7 @@ export class Stage {
     this.camera.far = prismFar(preset, view.farScale);
     this.camera.updateProjectionMatrix();
     this.post.setLite(prismLite(preset) || view.postScale < 0.5);
+    this.reflections?.setLite(prismLite(preset));
     if (this.scenery) this.scenery.shared.uniforms.uHaze.value = this.baseHaze * prismHaze(preset, view.fogScale);
     this.resize();
   }

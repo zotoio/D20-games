@@ -215,7 +215,7 @@ export class GuidanceEnvelope {
     }
 
     // Arm the ~4s intro guidance window right when the self-drawing charcoal reveal settles
-    if (this.introArmed && input.drawProgress >= 0.9) {
+    if (this.introArmed && input.drawProgress >= 0.36) {
       this.introArmed = false;
       this.introRemaining = this.cfg.introHoldSeconds;
     } else if (this.introRemaining > 0) {

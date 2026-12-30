@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-29T23:28:42.358Z",
+  "capturedAt": "2026-12-30T00:03:15.958Z",
   "durationMs": 180000,
   "desktop": {
     "profile": "desktop-1080p",
@@ -17,7 +17,7 @@
     "playback": {
       "underrunEvents": 0,
       "underrunDuration": 0,
-      "totalDuration": 179.4565
+      "totalDuration": 179.4458
     },
     "scene": "unquiet_bed",
     "underrunEvents": 0
@@ -38,7 +38,7 @@
     "playback": {
       "underrunEvents": 0,
       "underrunDuration": 0,
-      "totalDuration": 179.4565
+      "totalDuration": 179.4564
     },
     "scene": "unquiet_bed",
     "underrunEvents": 0

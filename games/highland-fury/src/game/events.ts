@@ -1,4 +1,5 @@
 import type { Chapter } from "../content/story.ts";
+import type { GlamourTier } from "../content/glamour.ts";
 import type { BrushKind, MutationKind, WeirdAnomalyKind } from "../content/weird.ts";
 
 export type LoseReason = "pasture" | "herd" | "hearts" | "tide";
@@ -15,6 +16,14 @@ export type SimEvent =
       readonly x: number;
       readonly z: number;
       readonly coatHex: number;
+      readonly glamourTier: GlamourTier;
+    }
+  | {
+      readonly type: "glamour";
+      readonly cowName: string;
+      readonly glamourTier: GlamourTier;
+      readonly x: number;
+      readonly z: number;
     }
   | { readonly type: "snort"; readonly cowName: string; readonly isCalf: boolean; readonly x: number; readonly z: number }
   | {

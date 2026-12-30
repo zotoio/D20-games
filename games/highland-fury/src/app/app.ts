@@ -1,5 +1,11 @@
 import { FixedLoop } from "@demos/core";
 import { GuidanceCoachView, GuidanceDirector, HelpCodex } from "@demos/guidance";
+import {
+  AdaptiveSession,
+  DEFAULT_BUDGETS,
+  extractGpuRenderer,
+  type QualityOverride,
+} from "@demos/quality";
 import * as THREE from "three";
 import { HighlandAudio } from "../audio/sound.ts";
 import { PALETTE } from "../content/palette.ts";
@@ -36,7 +42,7 @@ import {
 } from "../ui/hud.ts";
 import { HighlandTouchControls } from "../ui/touch.ts";
 import { LookControls } from "./look.ts";
-import { loadSave, recordRunInSave, type SaveData, writeSave } from "./storage.ts";
+import { loadSave, persistLineage, recordRunInSave, type SaveData, writeSave } from "./storage.ts";
 
 function createNudgeCowBadge(): SVGSVGElement {
   const ns = "http://www.w3.org/2000/svg";
@@ -117,6 +123,8 @@ export class HighlandFuryApp {
   private calmSeconds = 0;
   private lastGuidanceWorldPos: { x: number; z: number } | null = null;
   private disposed = false;
+  private readonly governor: AdaptiveSession;
+  private gpuRenderer = "";
 
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, initialSeed: number) {
     this.canvas = canvas;
@@ -132,14 +140,23 @@ export class HighlandFuryApp {
     }
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "default" });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.gpuRenderer = extractGpuRenderer(this.renderer.getContext());
+    this.governor = new AdaptiveSession({
+      storageKey: "highland-fury/quality",
+      gpuRenderer: this.gpuRenderer,
+      fpsPolicy: "pace",
+      targetFps: 60,
+      floorFps: 30,
+    });
+    this.renderer.setPixelRatio(this.governor.pixelRatio);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.06;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-    this.sim = new HighlandFurySim(initialSeed);
+    this.sim = new HighlandFurySim(initialSeed, undefined, this.save.lineage);
     this.stage = new HighlandStage(this.renderer, this.sim.layout);
+    this.applyQuality();
     this.audio = new HighlandAudio(initialSeed, this.save.muted);
     this.look = new LookControls(canvas);
 
@@ -187,6 +204,7 @@ export class HighlandFuryApp {
       },
       onSelectBrush: (kind) => this.selectBrush(kind),
       onTriggerMooShockwave: () => this.triggerMooShockwave(),
+      onSetQuality: (value) => this.setQuality(value),
     });
 
     this.touch = new HighlandTouchControls(canvas, {
@@ -471,9 +489,10 @@ export class HighlandFuryApp {
     this.stage.dispose();
     this.audio.dispose();
 
-    this.sim = new HighlandFurySim(nextSeed, nextStage);
+    this.sim = new HighlandFurySim(nextSeed, nextStage, this.save.lineage);
     this.stage = new HighlandStage(this.renderer, this.sim.layout);
     this.stage.resize(window.innerWidth, window.innerHeight);
+    this.applyQuality();
     this.audio = new HighlandAudio(nextSeed, this.save.muted);
     this.screen = "play";
     this.introVideoOpen = false;
@@ -812,6 +831,33 @@ export class HighlandFuryApp {
 
   private handleResize(): void {
     this.stage.resize(window.innerWidth, window.innerHeight);
+    this.applyQuality();
+  }
+
+  private applyQuality(): void {
+    const budget = DEFAULT_BUDGETS[this.governor.preset];
+    const view = this.governor.view;
+    this.stage.applyQuality({
+      pixelRatio: this.governor.pixelRatio,
+      farScale: view.farScale,
+      fogScale: view.fogScale,
+      shadowScale: view.shadowScale,
+      postScale: view.postScale,
+      particleScale: view.particleScale,
+      shadowMapSize: budget.shadowMapSize,
+    });
+  }
+
+  setQuality(value: string): void {
+    const override = (["auto", "mobile", "low", "medium", "high", "ultra"] as const).includes(
+      value as QualityOverride,
+    )
+      ? (value as QualityOverride)
+      : "auto";
+    this.governor.setOverride(override, this.gpuRenderer);
+    this.applyQuality();
+    this.stage.resize(window.innerWidth, window.innerHeight);
+    this.syncHud();
   }
 
   private startLoop(): void {
@@ -825,6 +871,8 @@ export class HighlandFuryApp {
       const dt = this.lastRafMs > 0 ? Math.min(0.08, (nowMs - this.lastRafMs) / 1000) : RULES.dt;
       this.lastRafMs = nowMs;
       this.realElapsed += dt;
+      const qualityFrame = this.governor.step(dt);
+      if (qualityFrame.changed) this.applyQuality();
 
       if (this.screen === "play") {
         // Brief tactile hit-stop on heavy impacts (suppressed when reducedMotion is enabled).
@@ -997,6 +1045,15 @@ export class HighlandFuryApp {
             ev.combo >= 2
               ? `Brushed ${ev.cowName} (${Math.round(ev.groomed * 100)}%) · ${ev.combo}× FLUFF COMBO — £${ev.value}!`
               : `Brushed ${ev.cowName} (${Math.round(ev.groomed * 100)}%) — Worth £${ev.value}!`,
+          );
+          break;
+        case "glamour":
+          this.audio.playMutationChime();
+          this.stage.spawnBurst("petals", ev.x, 1.2, ev.z, ev.glamourTier === "crown" ? 0xf0c45a : 0x2f6f78);
+          this.setToast(
+            ev.glamourTier === "crown"
+              ? `${ev.cowName} earned a Show-Ring Crown and runway glow!`
+              : `${ev.cowName} put on Coastal Shades!`,
           );
           break;
         case "snort":
@@ -1193,6 +1250,7 @@ export class HighlandFuryApp {
       stageDef.index,
       this.sim.over === "win",
     );
+    this.save = persistLineage(this.save, this.sim.exportLineage());
     writeSave(this.save);
   }
 
@@ -1247,6 +1305,7 @@ export class HighlandFuryApp {
       bestScore: this.save.bestScore,
       toastText: this.toastText,
       introVideoUrl: this.introVideoUrl,
+      qualityOverride: this.governor.override,
     });
     const rageReady = this.sim.player.anger >= RULES.rageChargeCost || this.sim.player.rageTimer > 0;
     const playControlsActive = this.screen === "play" && !this.showLineage && !this.codex.isOpen;

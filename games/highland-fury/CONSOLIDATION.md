@@ -78,7 +78,7 @@ These systems already live in the keeper and stay as the spine of the game:
 
 ## Redirects
 
-Old hosts `beach-cows.d20.zoto.io` and `fury-fluff.d20.zoto.io`, plus landing paths `/beach-cows` and `/fury-fluff`, will 301 to `https://highland-fury.d20.zoto.io/play/`. The Node multi-host server in this repo (`packages/hosting`) owns Host routing; `zoto-sites` nginx only proxies `*.d20.zoto.io` to that container, so the redirect can live here. If a path still 404s at the edge after that, a small `zoto-sites` PR will be opened and named in the PR body.
+Old hosts `beach-cows.d20.zoto.io` and `fury-fluff.d20.zoto.io`, plus landing paths `/beach-cows` and `/fury-fluff`, 301 to `https://highland-fury.d20.zoto.io/play/`. The redirect lives in this repo: `packages/hosting/src/routing.ts` (`retiredCowRedirectUrl`) and `packages/hosting/src/server.ts`. `zoto-sites` nginx only proxies `*.d20.zoto.io` to that container, so no separate zoto-sites PR is required unless the edge later 404s before the Node host sees the request.
 
 ## Standing D20 bars this consolidation must still pass
 

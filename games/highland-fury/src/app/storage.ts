@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SavedLineageSchema, type SavedCowLineage } from "../content/lineage-save.ts";
 import { STAGE_IDS, type StageId } from "../content/weird.ts";
 
 const STORAGE_KEY = "highland-fury.save.v1";
@@ -29,6 +30,7 @@ export const SaveSchema = z
     clearedStages: z.array(z.string().min(1).max(40)).max(12).default([]),
     endlessBestWave: z.number().int().min(0).max(999).default(0),
     hallOfFame: z.array(HallOfFameEntrySchema).max(8).default([]),
+    lineage: SavedLineageSchema.default([]),
   })
   .strict();
 
@@ -44,19 +46,20 @@ const DEFAULT_SAVE: SaveData = {
   clearedStages: [],
   endlessBestWave: 0,
   hallOfFame: [],
+  lineage: [],
 };
 
 export function loadSave(storage?: Pick<Storage, "getItem">): SaveData {
   try {
     const store = storage ?? globalThis.localStorage;
     const raw = store?.getItem(STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_SAVE, clearedStages: [], hallOfFame: [] };
+    if (!raw) return { ...DEFAULT_SAVE, clearedStages: [], hallOfFame: [], lineage: [] };
     const parsed = SaveSchema.safeParse(JSON.parse(raw));
     return parsed.success
       ? parsed.data
-      : { ...DEFAULT_SAVE, clearedStages: [], hallOfFame: [] };
+      : { ...DEFAULT_SAVE, clearedStages: [], hallOfFame: [], lineage: [] };
   } catch {
-    return { ...DEFAULT_SAVE, clearedStages: [], hallOfFame: [] };
+    return { ...DEFAULT_SAVE, clearedStages: [], hallOfFame: [], lineage: [] };
   }
 }
 
@@ -95,5 +98,10 @@ export function recordRunInSave(
     clearedStages: [...clearedSet],
     endlessBestWave: Math.max(prev.endlessBestWave, entry.wave),
     hallOfFame: merged,
+    lineage: prev.lineage,
   };
+}
+
+export function persistLineage(prev: SaveData, lineage: readonly SavedCowLineage[]): SaveData {
+  return { ...prev, lineage: [...lineage] };
 }

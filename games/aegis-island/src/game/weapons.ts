@@ -234,9 +234,10 @@ export class WeaponView {
     const adsYTarget = sight ? -sight.position.y : hip[1] + 0.046;
     const adsZTarget = sight ? hip[2] - 0.032 : hip[2] - 0.012;
     const xBase = lerp(hip[0], adsX, adsBlend);
-    // Aspect-aware placement: smoothly blend portrait pull-in out as aim approaches 1 (no snap discontinuity).
+    // Aspect-aware placement: landscape stays lower-right; portrait FOV is too narrow for the same hip x.
     const aspect = this.stage.viewCamera.aspect || 1.77;
     const narrow = clamp(1 - aspect, 0, 0.58) * (1 - adsBlend);
+    const portrait = clamp((1 - aspect) / 0.54, 0, 1) * (1 - adsBlend);
     const breathT = performance.now() * 0.0014;
     const breathX = Math.sin(breathT * 0.85) * 0.0036 * free;
     const breathY = Math.sin(breathT * 1.7) * 0.0048 * free;
@@ -245,8 +246,10 @@ export class WeaponView {
     const adsY = lerp(hip[1], adsYTarget, adsBlend);
     const adsZ = lerp(hip[2], adsZTarget, adsBlend);
     const strideBob = p.sprinting ? 1.7 : 1;
-    const x = xBase * lerp(1, 0.48, narrow) + spr.posX + breathX + idleSwayX + Math.sin(lag) * 0.008 * this.bob * free * strideBob;
-    const y = adsY - narrow * 0.018 + spr.posY + breathY + idleSwayY - plant * 0.022 * this.bob * free * strideBob - p.land * 0.02;
+    const portraitDrop = this.current === "rail" ? 0.198 : this.current === "rifle" ? 0.108 : this.current === "scatter" ? 0.150 : 0.170;
+    const portraitX = this.current === "rail" ? 0.214 : 0.164;
+    const x = lerp(xBase, portraitX, portrait) + spr.posX + breathX + idleSwayX + Math.sin(lag) * 0.008 * this.bob * free * strideBob;
+    const y = adsY - portrait * portraitDrop + spr.posY + breathY + idleSwayY - plant * 0.022 * this.bob * free * strideBob - p.land * 0.02;
     const z = adsZ + narrow * 0.036 + spr.posZ;
     // Reload: roll the weapon in so the support hand can leave the handguard and work the magazine.
     const total = this.def.reload;
@@ -255,10 +258,11 @@ export class WeaponView {
     const tilt = this.reloading > 0 ? Math.sin(Math.min(1, r * 3.2) * Math.PI * 0.5) * (r > 0.88 ? (1 - r) / 0.12 : 1) : 0;
     const drop = this.reloading > 0 ? motion.drop : 0;
     const rack = this.reloading > 0 ? motion.rack : 0;
+    this.holder.scale.setScalar(lerp(1, this.current === "rail" ? 0.72 : 0.80, portrait));
     this.holder.position.set(x - tilt * 0.028, y - this.swap * 0.34 + tilt * 0.058 - this.sprint * 0.032, z + this.sprint * 0.05 + tilt * 0.036 + rack * 0.010);
     this.holder.rotation.set(
-      spr.rotX - this.swap * 0.9 + tilt * 0.22 - this.sprint * 0.28 + rack * 0.04 + narrow * 0.02 * (1 - a),
-      lerp(0.30, 0.10, adsBlend) - narrow * 0.03 + spr.rotY + this.sprint * 0.42 + tilt * 0.20,
+      spr.rotX - this.swap * 0.9 + tilt * 0.22 - this.sprint * 0.28 + rack * 0.04 + narrow * 0.02 * (1 - a) + lerp(-0.48, 0, adsBlend),
+      lerp(0.08, 0.10, adsBlend) - narrow * 0.02 + spr.rotY + this.sprint * 0.42 + tilt * 0.20,
       tilt * 0.36 + lerp(-0.04, 0.0, adsBlend) + spr.rotZ + Math.sin(lag) * 0.028 * this.bob * free * strideBob + this.sprint * 0.08,
     );
     const { mag, left, slide, display, magGrip } = rig.joints;
@@ -281,6 +285,13 @@ export class WeaponView {
     }
     if (rig.root.getObjectByName("Armature_L")) {
       poseSkinnedHands(rig.root, this.current, this.aim, r);
+      // Hip keeps the support hand out of frame so a floating wrap cannot read as broken anatomy.
+      const showSupport = this.aim > 0.2 || this.reloading > 0 || this.swap > 0.05;
+      rig.root.traverse((obj) => {
+        if (obj.name === "Armature_L" || obj.name === "Cuff_L" || obj.name === "Hand_L" || obj.name.startsWith("Hand_L")) {
+          obj.visible = showSupport;
+        }
+      });
     }
   }
 

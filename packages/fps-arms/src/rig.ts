@@ -38,14 +38,14 @@ const THUMB_FLEX: Record<"L" | "R", number> = { L: -1, R: -1 };
 
 const RIFLE: WeaponPoses = {
   L: {
-    hip: { Index: [54, 66, 40], Middle: [64, 76, 48], Ring: [68, 80, 50], Little: [62, 74, 46], Thumb: [44, 54, 32] },
+    hip: { Index: [62, 74, 46], Middle: [72, 84, 52], Ring: [76, 88, 54], Little: [70, 82, 50], Thumb: [50, 60, 36] },
     ads: { Index: [56, 68, 42], Middle: [66, 78, 50], Ring: [70, 82, 52], Little: [64, 76, 48], Thumb: [46, 56, 34] },
     travel: { Index: [18, 22, 12], Middle: [22, 26, 14], Ring: [24, 28, 16], Little: [20, 24, 14], Thumb: [16, 20, 12] },
     reload: { Index: [62, 76, 46], Middle: [70, 84, 52], Ring: [74, 88, 54], Little: [68, 82, 50], Thumb: [50, 62, 36] },
     bolt: { Index: [22, 14, 8], Middle: [54, 66, 38], Ring: [60, 72, 42], Little: [56, 68, 40], Thumb: [28, 36, 18] },
   },
   R: {
-    hip: { Index: [8, 10, 6], Middle: [58, 70, 42], Ring: [64, 76, 46], Little: [60, 72, 42], Thumb: [36, 46, 28] },
+    hip: { Index: [12, 16, 8], Middle: [68, 80, 50], Ring: [74, 86, 52], Little: [70, 82, 50], Thumb: [42, 52, 32] },
     ads: { Index: [10, 12, 6], Middle: [60, 72, 44], Ring: [66, 78, 48], Little: [62, 74, 44], Thumb: [38, 48, 30] },
     reload: { Index: [8, 10, 6], Middle: [66, 80, 48], Ring: [72, 86, 52], Little: [68, 82, 48], Thumb: [40, 52, 30] },
   },

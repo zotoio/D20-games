@@ -37,6 +37,7 @@ import {
   type DriftingCloudEntry,
   type FoliageHandle,
   MiniatureTiltShiftPass,
+  syncTiltShiftToDrawingBuffer,
   type OceanHandle,
   setupCoastalSkyAndEnv,
   type TeacupLighthouseHandle,
@@ -2610,7 +2611,7 @@ export class HighlandStage {
     readonly particleScale: number;
     readonly shadowMapSize: number;
   }): void {
-    this.renderer.setPixelRatio(opts.pixelRatio);
+    syncTiltShiftToDrawingBuffer(this.renderer, this.tiltShift, opts.pixelRatio);
     this.qualityFogScale = opts.fogScale;
     this.qualityPostScale = opts.postScale;
     this.qualityParticleScale = opts.particleScale;

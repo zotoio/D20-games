@@ -213,7 +213,7 @@ export class AdaptiveGovernor {
         direction = "down";
         changed = true;
       }
-    } else if (p90 < this.targetMs * 0.92) {
+    } else if (p90 <= this.targetMs * 1.02) {
       this.raiseHold += dtSec;
       this.dropHold = 0;
       const higher = this.targetFpsValue < 40 && this.preferredFps >= 40 ? 40 : this.preferredFps;

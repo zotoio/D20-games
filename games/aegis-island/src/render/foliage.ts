@@ -368,7 +368,7 @@ export class Foliage {
   private readonly textures: THREE.Texture[] = [];
   private readonly lastPos = new THREE.Vector3(1e9, 0, 0);
   private readonly lastDir = new THREE.Vector3();
-  private readonly quality: FoliageQuality;
+  private quality: FoliageQuality;
   private range = 1;
 
   private constructor(quality: FoliageQuality) {
@@ -619,6 +619,12 @@ export class Foliage {
     mesh.frustumCulled = false;
     this.group.add(mesh);
     return mesh;
+  }
+
+  /** Switches near/mid/far tree distances after Auto demotes the runtime preset. */
+  setQuality(quality: FoliageQuality): void {
+    this.quality = quality;
+    this.lastPos.set(1e9, 0, 0);
   }
 
   /** Scales how far trees stay detailed and how much ground cover is drawn. */

@@ -8,6 +8,7 @@ export interface CharcoalViewModelLayer {
 
 export interface CharcoalPostProcessor {
   resize(width: number, height: number, dpr: number): void;
+  setMobileMode(on: boolean): void;
   render(
     gl: THREE.WebGLRenderer,
     scene: THREE.Scene,
@@ -81,6 +82,7 @@ export function createCharcoalPostProcessor(
       uReducedMotion: shared.uReducedMotion,
       uHighContrast: shared.uHighContrast,
       uDrawProgress: { value: 1.0 },
+      uMobileMode: { value: 0.0 },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -100,6 +102,7 @@ export function createCharcoalPostProcessor(
       uniform float uReducedMotion;
       uniform float uHighContrast;
       uniform float uDrawProgress;
+      uniform float uMobileMode;
       varying vec2 vUv;
 
       float hash21(vec2 p) {
@@ -166,11 +169,11 @@ export function createCharcoalPostProcessor(
 
         float tooth = paperTooth(px);
 
-        // 1. Double-stroke charcoal edge contour (bold primary + offset faint graphite ghost line!)
+        // 1. Double-stroke charcoal edge contour on desktop; single crisp wobbly charcoal stroke on mobile
         float edgeMain = sampleEdge(vUv + wobble, texel * 1.35);
-        float edgeGhost = sampleEdge(vUv + wobbleGhost, texel * 1.9);
+        float edgeGhost = uMobileMode > 0.5 ? 0.0 : sampleEdge(vUv + wobbleGhost, texel * 1.9);
         float edgeBreak = smoothstep(0.12, 0.58, tooth + 0.18);
-        float charcoalLine = clamp((edgeMain * 0.92 + edgeGhost * 0.38) * edgeBreak * (1.0 + uHighContrast * 0.45), 0.0, 1.0);
+        float charcoalLine = clamp((edgeMain * 0.94 + edgeGhost * 0.38) * edgeBreak * (1.0 + uHighContrast * 0.45), 0.0, 1.0);
 
         // 2. Lighting-driven straight diagonal willow-charcoal cross-hatching (broken by cotton tooth amplitude, NO wavy moire!)
         float g1 = abs(fract((px.x + px.y * 0.92) * 0.095) - 0.5) * 2.0;
@@ -188,19 +191,22 @@ export function createCharcoalPostProcessor(
         float isSkyFade = smoothstep(0.4, 0.96, texture2D(tNormal, vUv).a);
         if (lum < 0.66) hatch += (1.0 - s1) * smoothstep(0.66, 0.36, lum) * 0.36;
         if (lum < 0.46) hatch += (1.0 - s2) * smoothstep(0.46, 0.22, lum) * 0.48;
-        if (lum < 0.28) hatch += (1.0 - s3) * smoothstep(0.28, 0.08, lum) * 0.44;
+        if (uMobileMode < 0.5 && lum < 0.28) hatch += (1.0 - s3) * smoothstep(0.28, 0.08, lum) * 0.44;
 
         hatch *= (1.0 - warmKeep * 0.88) * (1.0 - isSkyFade * 0.82) * hatchStage * (0.45 + toothBreak * 0.68) * (1.0 + uHighContrast * 0.35);
         hatch = clamp(hatch, 0.0, 0.76);
 
-        // 3. Soft charcoal smudge blur around dark regions
-        vec3 blur = (
-          texture2D(tColor, vUv + texel * vec2(2.0, 0.0)).rgb +
-          texture2D(tColor, vUv - texel * vec2(2.0, 0.0)).rgb +
-          texture2D(tColor, vUv + texel * vec2(0.0, 2.0)).rgb +
-          texture2D(tColor, vUv - texel * vec2(0.0, 2.0)).rgb
-        ) * 0.25;
-        vec3 washed = mix(baseCol, blur, smoothstep(0.6, 0.2, lum) * 0.28 * (1.0 - warmKeep));
+        // 3. Soft charcoal smudge blur around dark regions (skipped on mobile to save 4 texture taps/px)
+        vec3 washed = baseCol;
+        if (uMobileMode < 0.5) {
+          vec3 blur = (
+            texture2D(tColor, vUv + texel * vec2(2.0, 0.0)).rgb +
+            texture2D(tColor, vUv - texel * vec2(2.0, 0.0)).rgb +
+            texture2D(tColor, vUv + texel * vec2(0.0, 2.0)).rgb +
+            texture2D(tColor, vUv - texel * vec2(0.0, 2.0)).rgb
+          ) * 0.25;
+          washed = mix(baseCol, blur, smoothstep(0.6, 0.2, lum) * 0.28 * (1.0 - warmKeep));
+        }
 
         // 4. Composite onto warm cotton paper tooth
         vec3 paperGrain = mix(uPaperColor * 0.94, uPaperColor * 1.04, tooth);
@@ -241,6 +247,9 @@ export function createCharcoalPostProcessor(
       colorRT.setSize(w, h);
       normalRT.setSize(w, h);
       postMat.uniforms.uResolution!.value.set(w, h);
+    },
+    setMobileMode(on) {
+      postMat.uniforms.uMobileMode!.value = on ? 1.0 : 0.0;
     },
     render(gl, scene, camera, _shared, drawProgress, vm) {
       postMat.uniforms.uDrawProgress!.value = drawProgress;

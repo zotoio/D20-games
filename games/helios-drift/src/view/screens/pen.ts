@@ -22,11 +22,16 @@ export class Pen {
   readonly w: number;
   readonly h: number;
 
-  constructor(w: number, h: number) {
+  constructor(w: number, h: number, pixelScale = 1) {
     this.canvas = document.createElement("canvas");
-    this.canvas.width = this.w = w;
-    this.canvas.height = this.h = h;
+    this.w = w;
+    this.h = h;
+    const scale = pixelScale > 0 && pixelScale <= 1 ? pixelScale : 1;
+    this.canvas.width = Math.max(1, Math.round(w * scale));
+    this.canvas.height = Math.max(1, Math.round(h * scale));
     this.g = this.canvas.getContext("2d")!;
+    // Drawing stays in the 640×396 instrument layout even when the backing canvas is smaller.
+    if (scale !== 1) this.g.scale(scale, scale);
   }
 
   clear(title: string, note = "", noteColor = DIM): void {

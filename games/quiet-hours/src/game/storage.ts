@@ -2,6 +2,7 @@ import { MECHANICS, type MechanicId, STORAGE_KEYS } from "../content/index.ts";
 import {
   type GameSettings,
   type NarrativeState,
+  SettingsSchema,
   defaultSettings,
   safeParseNarrativeState,
   safeParseSettings,
@@ -36,6 +37,19 @@ export function loadSettings(prefersReducedMotion: boolean): GameSettings {
     return safeParseSettings(localStorage.getItem(STORAGE_KEYS.settings), prefersReducedMotion);
   } catch {
     return defaultSettings(prefersReducedMotion);
+  }
+}
+
+/** True only when storage holds settings that pass the schema and name a graphics quality. */
+export function hasSavedGraphicsQuality(): boolean {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.settings);
+    if (!raw) return false;
+    const parsed: unknown = JSON.parse(raw);
+    if (!SettingsSchema.safeParse(parsed).success) return false;
+    return typeof parsed === "object" && parsed !== null && Object.hasOwn(parsed, "graphicsQuality");
+  } catch {
+    return false;
   }
 }
 

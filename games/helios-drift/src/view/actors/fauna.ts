@@ -30,8 +30,11 @@ export class Fauna {
   private readonly species: FaunaSpecies[] = [];
   private readonly list: Creature[] = [];
 
-  constructor(place: Place, stage: Stage, animals: readonly Animal[]) {
+  private readonly lod: number;
+
+  constructor(place: Place, stage: Stage, animals: readonly Animal[], lod = LOD) {
     this.place = place;
+    this.lod = lod;
     const nearMap = new Map<FaunaDef, FaunaSpecies>();
     const farMap = new Map<FaunaDef, FaunaSpecies>();
     for (const animal of animals) {
@@ -66,7 +69,7 @@ export class Fauna {
     for (const c of this.list) {
       const a = c.animal;
       const flyer = c.def.altitude !== undefined;
-      const far = a.pos.distanceToSquared(focus) > LOD * LOD;
+      const far = a.pos.distanceToSquared(focus) > this.lod * this.lod;
       c.near.group.visible = a.visible && !far;
       c.far.group.visible = a.visible && far;
       if (!a.visible) continue;

@@ -79,6 +79,35 @@ describe("strict Zod storage validation", () => {
     expect(tampered.muted).toBe(false);
   });
 
+  it("treats only schema-valid saved graphics quality as a stored preference", async () => {
+    const { hasSavedGraphicsQuality } = await import("../src/game/storage.ts");
+    const store = new Map<string, string>();
+    const localStorage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, value);
+      },
+    };
+    Object.defineProperty(globalThis, "localStorage", { value: localStorage, configurable: true });
+    expect(hasSavedGraphicsQuality()).toBe(false);
+    store.set("quiet-hours/settings-v1", '{"graphicsQuality":"mobile"}');
+    expect(hasSavedGraphicsQuality()).toBe(false);
+    store.set(
+      "quiet-hours/settings-v1",
+      JSON.stringify({
+        muted: false,
+        masterVolume: 0.5,
+        graphicsQuality: "high",
+        dyslexiaFont: false,
+        highContrastInk: false,
+        reducedMotion: false,
+      }),
+    );
+    expect(hasSavedGraphicsQuality()).toBe(true);
+    store.set("quiet-hours/settings-v1", '{"graphicsQuality":"<script>","muted":"yes"}');
+    expect(hasSavedGraphicsQuality()).toBe(false);
+  });
+
   it("round-trips valid narrative state and rejects corrupted JSON cleanly", () => {
     const state = createInitialNarrativeState(2026);
     const parsed = safeParseNarrativeState(JSON.stringify(state));

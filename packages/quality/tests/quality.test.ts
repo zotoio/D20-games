@@ -203,10 +203,10 @@ describe("AdaptiveGovernor hysteresis", () => {
     for (let i = 0; i < 180; i++) gov.step(1 / 60);
     expect(gov.currentStep).toBe(dropped);
 
-    for (let i = 0; i < 300; i++) gov.step(0.012);
+    for (let i = 0; i < 300; i++) gov.step(1 / 60);
     expect(gov.currentStep).toBe(dropped);
 
-    for (let i = 0; i < 700; i++) gov.step(0.012);
+    for (let i = 0; i < 700; i++) gov.step(1 / 60);
     expect(gov.currentStep).toBeLessThan(dropped);
   });
 
@@ -241,6 +241,32 @@ describe("AdaptiveGovernor hysteresis", () => {
     });
     for (let i = 0; i < 180; i++) gov.step(0.4);
     expect(gov.currentStep).toBeGreaterThanOrEqual(1);
+  });
+
+  it("records game-loop frame intervals for QA", async () => {
+    const { AdaptiveSession } = await import("../src/index.ts");
+    const session = new AdaptiveSession({
+      storageKey: "test.trace",
+      override: "auto",
+      gpuRenderer: "ANGLE (NVIDIA, NVIDIA GeForce RTX 4090)",
+      basePixelRatio: 1,
+      storage: { getItem: () => null, setItem: () => {} },
+    });
+    const host = globalThis as typeof globalThis & {
+      window?: { __ADAPTIVE_QUALITY__?: { frameCount?: number; frameTrace?: number[] } };
+    };
+    const previous = host.window;
+    const stub: { __ADAPTIVE_QUALITY__?: { frameCount?: number; frameTrace?: number[] } } = {};
+    host.window = stub as typeof host.window;
+    try {
+      session.step(1 / 60);
+      session.step(1 / 30);
+      expect(session.preset).toBe("ultra");
+      expect(stub.__ADAPTIVE_QUALITY__?.frameCount).toBe(2);
+      expect(stub.__ADAPTIVE_QUALITY__?.frameTrace).toEqual([16.67, 33.33]);
+    } finally {
+      host.window = previous;
+    }
   });
 
   it("keeps a non-mobile session on its budget frame rate when pace is requested", async () => {

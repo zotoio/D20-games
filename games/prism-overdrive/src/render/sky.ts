@@ -140,9 +140,14 @@ export class Reflections {
   private map: THREE.WebGLRenderTarget | null = null;
   private left = 0;
 
-  constructor(renderer: THREE.WebGLRenderer, shared: Shared, onto: THREE.Scene) {
+  private readonly interval: number;
+  private readonly size: number;
+
+  constructor(renderer: THREE.WebGLRenderer, shared: Shared, onto: THREE.Scene, lite = false) {
     this.pmrem = new THREE.PMREMGenerator(renderer);
     this.onto = onto;
+    this.interval = lite ? 3.2 : EVERY;
+    this.size = lite ? 64 : 128;
     const dome = new THREE.Mesh(
       this.bin.keep(new THREE.IcosahedronGeometry(10, 3)),
       this.bin.keep(
@@ -172,8 +177,8 @@ void main() {
   }
 
   bake(): void {
-    this.left = EVERY;
-    const next = this.pmrem.fromScene(this.scene, 0, 0.1, 40, { size: 128 });
+    this.left = this.interval;
+    const next = this.pmrem.fromScene(this.scene, 0, 0.1, 40, { size: this.size });
     this.map?.dispose();
     this.map = next;
     this.onto.environment = next.texture;

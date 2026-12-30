@@ -69,7 +69,8 @@ export class View {
     this.rig.update(dt, alpha);
     this.waited += dt;
     const hidden = this.cover > 0.5;
-    this.world.update(dt, hidden ? 40 : 5);
+    const lite = stage.quality === "mobile" || stage.quality === "low";
+    this.world.update(dt, hidden ? (lite ? 16 : 40) : lite ? 2 : 5);
     if (this.world.settled || this.waited > 6) this.cover = damp(this.cover, 0, 3.2, dt);
 
     const inside = this.rig.within;

@@ -7,7 +7,7 @@ The mesh is the CC0 Godot XR Tools / MakeHuman glove rig (five fingers, three jo
 - Weapon / viewmodel FOV default: 58
 - Hip coverage target: 10–18% of the frame
 - Centre 70% stays clear
-- Hands and a short cuff only; forearms barely enter frame
+- Aegis keeps a skinned sleeve that continues off the frame edge; other looks keep a short cuff
 - Motion: small idle breath, gentle walk bob, recoil that settles quickly
 
 Licence: CC0 1.0, see `LICENSE-CC0.md`.

@@ -85,12 +85,12 @@ def main() -> None:
     leather_stitch = stitch_mask(RES, 18, 9, 9, (180, 620, 1180, 1680))
     leather_h = np.clip(leather_h + leather_stitch * 0.28, 0.0, 1.0)
     leather_alb = np.stack(
-        [0.23 + leather_h * 0.07, 0.185 + leather_h * 0.055, 0.145 + leather_h * 0.042],
+        [0.52 + leather_h * 0.10, 0.44 + leather_h * 0.08, 0.34 + leather_h * 0.06],
         axis=-1,
     )
-    leather_alb = leather_alb * (1.0 - leather_stitch[..., None] * 0.22) + leather_stitch[..., None] * np.array([0.34, 0.30, 0.24])
-    leather_rough = np.clip(0.62 + (1.0 - leather_h) * 0.22 - leather_stitch * 0.08, 0.48, 0.90)
-    write_set("glove_leather", leather_alb, leather_h, leather_rough, np.zeros_like(leather_h), 1.45)
+    leather_alb = leather_alb * (1.0 - leather_stitch[..., None] * 0.16) + leather_stitch[..., None] * np.array([0.58, 0.50, 0.40])
+    leather_rough = np.clip(0.82 + (1.0 - leather_h) * 0.12 - leather_stitch * 0.04, 0.78, 0.96)
+    write_set("glove_leather", leather_alb, leather_h, leather_rough, np.zeros_like(leather_h), 0.85)
 
     weave_u = np.sin(np.linspace(0, 86 * math.pi, RES, endpoint=False))[None, :]
     weave_v = np.sin(np.linspace(0, 86 * math.pi, RES, endpoint=False))[:, None]
@@ -100,22 +100,22 @@ def main() -> None:
     fabric_stitch = stitch_mask(RES, 16, 8, 8, (240, 780, 1320, 1840))
     fabric_h = np.clip(fabric_h + fabric_stitch * 0.24, 0.0, 1.0)
     fabric_alb = np.stack(
-        [0.22 + fabric_h * 0.07, 0.235 + fabric_h * 0.07, 0.185 + fabric_h * 0.055],
+        [0.46 + fabric_h * 0.10, 0.48 + fabric_h * 0.10, 0.38 + fabric_h * 0.08],
         axis=-1,
     )
-    fabric_alb = fabric_alb * (1.0 - fabric_stitch[..., None] * 0.18) + fabric_stitch[..., None] * np.array([0.31, 0.32, 0.26])
-    fabric_rough = np.clip(0.78 + (1.0 - fabric_h) * 0.16 - fabric_stitch * 0.06, 0.68, 0.97)
-    write_set("glove_fabric", fabric_alb, fabric_h, fabric_rough, np.zeros_like(fabric_h), 1.35)
+    fabric_alb = fabric_alb * (1.0 - fabric_stitch[..., None] * 0.14) + fabric_stitch[..., None] * np.array([0.54, 0.55, 0.44])
+    fabric_rough = np.clip(0.86 + (1.0 - fabric_h) * 0.10 - fabric_stitch * 0.04, 0.80, 0.98)
+    write_set("glove_fabric", fabric_alb, fabric_h, fabric_rough, np.zeros_like(fabric_h), 0.75)
 
     pad_n = tileable_noise(RES, 36, 31)
     cells = np.clip(np.sin(n2 * math.pi * 8.0) * np.sin(n1 * math.pi * 8.0), 0.0, 1.0)
     pad_h = np.clip(0.35 + cells * 0.45 + pad_n * 0.2, 0.0, 1.0)
     pad_alb = np.stack(
-        [0.30 + pad_h * 0.08, 0.305 + pad_h * 0.08, 0.31 + pad_h * 0.08],
+        [0.42 + pad_h * 0.08, 0.41 + pad_h * 0.08, 0.38 + pad_h * 0.08],
         axis=-1,
     )
-    pad_rough = np.clip(0.48 + (1.0 - pad_h) * 0.18, 0.42, 0.70)
-    write_set("glove_knuckle", pad_alb, pad_h, pad_rough, np.full_like(pad_h, 0.04), 1.8)
+    pad_rough = np.clip(0.80 + (1.0 - pad_h) * 0.12, 0.76, 0.94)
+    write_set("glove_knuckle", pad_alb, pad_h, pad_rough, np.zeros_like(pad_h), 0.9)
 
     fold = np.clip(np.sin(np.linspace(0, 10 * math.pi, RES, endpoint=False))[:, None] * 0.5 + 0.5, 0.0, 1.0)
     fold_x = np.clip(np.sin(np.linspace(0, 4 * math.pi, RES, endpoint=False))[None, :] * 0.5 + 0.5, 0.0, 1.0)
@@ -123,11 +123,11 @@ def main() -> None:
     sleeve_stitch = stitch_mask(RES, 20, 10, 10, (320, 980, 1540))
     sleeve_h = np.clip(sleeve_h + sleeve_stitch * 0.16, 0.0, 1.0)
     sleeve_alb = np.stack(
-        [0.20 + sleeve_h * 0.06, 0.22 + sleeve_h * 0.06, 0.17 + sleeve_h * 0.045],
+        [0.40 + sleeve_h * 0.08, 0.43 + sleeve_h * 0.08, 0.34 + sleeve_h * 0.06],
         axis=-1,
     )
-    sleeve_rough = np.clip(0.84 + (1.0 - sleeve_h) * 0.12, 0.78, 0.98)
-    write_set("sleeve_cordura", sleeve_alb, sleeve_h, sleeve_rough, np.zeros_like(sleeve_h), 1.15)
+    sleeve_rough = np.clip(0.88 + (1.0 - sleeve_h) * 0.08, 0.84, 0.98)
+    write_set("sleeve_cordura", sleeve_alb, sleeve_h, sleeve_rough, np.zeros_like(sleeve_h), 0.7)
     print(f"wrote PBR maps to {OUT}")
 
 

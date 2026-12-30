@@ -1,0 +1,32 @@
+{
+  "fp-arms": {
+    "files": ["fp-arms.glb", "fp-arms-lod.glb"],
+    "role": "First-person skinned tactical gloves with five fingers, three joints each, and a sleeve extruded from the authored wrist.",
+    "source": "https://github.com/GodotVR/godot-xr-tools",
+    "sourceFiles": [
+      "addons/godot-xr-tools/hands/model/Hand_Glove_L.gltf",
+      "addons/godot-xr-tools/hands/model/Hand_Glove_R.gltf"
+    ],
+    "licence": "CC0-1.0",
+    "licenceFiles": [
+      "assets/src/fps-arms/License.md",
+      "public/assets/models/fp-hands-LICENSE.md"
+    ],
+    "retrieved": "2026-12-29",
+    "sourceSha256": {
+      "Hand_Glove_L.gltf": "5afa8503d009e1f024a08ad917729a3ebe50a8f9485681167a3446e7458a7264",
+      "Hand_Glove_R.gltf": "921be5c8095500818e8647dc9258552eaf5cdfcf54f71c7122dd7ffbe9180012",
+      "License.md": "cbe5dc22b073664e9f4412904c40de66dbc6742c9e7b8c2a8b82ecde54034c10"
+    },
+    "builtSha256": {
+      "fp-arms.glb": "ae743867efe7085058527c7e0bdb3dd104acfa1021d2148a1ad02cbf9e35f5f1",
+      "fp-arms-lod.glb": "ab0d1cf346f8c8b9ec394d82fef258ba235c4ba55af8c8bb6515dc53689ad470"
+    },
+    "securityScan": {
+      "date": "2026-12-30",
+      "source": "JSON glTF only, embedded buffers, no scripts or executables",
+      "built": "packages/fps-arms/scripts/scan_glb.py: Draco glTF 2.0, two skins, full finger rig, no external URIs"
+    },
+    "builder": "games/aegis-island/scripts/build_fps_arms.py"
+  }
+}

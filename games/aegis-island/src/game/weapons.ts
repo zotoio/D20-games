@@ -309,7 +309,14 @@ export class WeaponView {
     if (skinned) {
       poseSkinnedHands(rig.root, this.current, this.aim, r);
       rig.root.traverse((obj) => {
-        if (obj.name === "Armature_L" || obj.name === "Cuff_L" || obj.name === "Hand_L" || obj.name.startsWith("Hand_L")) {
+        if (
+          obj.name === "Armature_L" ||
+          obj.name === "Cuff_L" ||
+          obj.name === "Sleeve_L" ||
+          obj.name === "WristCap_L" ||
+          obj.name === "Hand_L" ||
+          obj.name.startsWith("Hand_L")
+        ) {
           obj.visible = showSupport;
         }
       });

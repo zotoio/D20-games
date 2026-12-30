@@ -12,4 +12,9 @@ The first-person hands in Isle of Aegis are derived from the Godot XR Tools hand
 - Licence: CC0 1.0 Universal. DigitalN8m4r3 (Miodrag Sejic) waived copyright to the hand models. See `License.md`. The mesh was made with MakeHuman Community Edition; MakeHuman claims no rights over exported output.
 - Security scan (2026-12-29): JSON glTF only, embedded base64 buffers, no external URIs, no scripts, no executables. `file(1)` reports JSON text. No `<script`, `eval(`, or `javascript:` payloads.
 
-Local changes: slim Cordura cuff, knuckle padding, tactical PBR maps, forearm bone, and runtime finger poses. Built by `scripts/build_fps_arms.py`.
+- Built GLB SHA-256 (2026-12-30):
+  - `fp-arms.glb` `ae743867efe7085058527c7e0bdb3dd104acfa1021d2148a1ad02cbf9e35f5f1`
+  - `fp-arms-lod.glb` `ab0d1cf346f8c8b9ec394d82fef258ba235c4ba55af8c8bb6515dc53689ad470`
+- Built GLB security scan (2026-12-30): Draco glTF 2.0, two skins, full finger rig, no external URIs.
+
+Local changes: opened the authored wrist, extruded a skinned Cordura sleeve from that rim, slim cuff, knuckle padding, matte tactical PBR maps, forearm bone, and runtime finger poses. Built by `scripts/build_fps_arms.py`. Recorded in `public/assets/models/manifest.json`.

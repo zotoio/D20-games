@@ -123,9 +123,7 @@ describe("game discovery and catalog generation", () => {
       "prism-overdrive",
       "highland-fury",
       "quiet-hours",
-      "beach-cows",
       "facetfall",
-      "fury-fluff",
     ]);
 
     expect(listedGames(games).map((g) => g.slug)).toEqual([
@@ -136,9 +134,6 @@ describe("game discovery and catalog generation", () => {
       "quiet-hours",
       "facetfall",
     ]);
-    expect(games.find((g) => g.slug === "beach-cows")?.manifest.listed).toBe(false);
-    expect(games.find((g) => g.slug === "fury-fluff")?.manifest.listed).toBe(false);
-
     const { catalog, mediaFiles } = await buildPublicCatalog(games, "d20.zoto.io");
     expect(catalog.games).toHaveLength(6);
     expect(catalog.games.map((g) => g.slug)).toEqual([

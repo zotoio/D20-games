@@ -82,14 +82,21 @@
       "model": "Open Game Studio (zotoio/D20 v1.2.0)",
       "kind": "verbatim",
       "text": "Ok make the full game, ensuring it is weird"
+    },
+    {
+      "label": "Cow-game consolidation",
+      "date": "2026-12-30",
+      "model": "grok-4.7",
+      "kind": "verbatim",
+      "text": "need to consolidate best bits of the 3 cow games into highland.. and delete the other two cow games."
     }
   ],
   "videos": [
     {
       "id": "intro",
       "title": "1080p60 Intro Film",
-      "duration": "0:20",
-      "caption": "Live RTX 4090 gameplay: Croft Dawn wool-felt brushing, weird coastal mutations and the Synchronized Herd Moo Shockwave, Cloud-Fluff cows over the tidal surf, and Lord Archibald's tartan-and-brass Judge-o-Matic Carriage. Formant cow moos and coastal-folk music; no spoken voice.",
+      "duration": "0:16",
+      "caption": "Live RTX 4090 capture of the consolidated Highland Fury: Croft Dawn brushing and coastal shades, Coastal Pasture fluff-puff Anger, Tidal Beach crown glamour, and the Seaside Fair arch with Judge-o-Matic. Formant cow moos and coastal-folk music; no spoken voice.",
       "src": "media/highland-fury-intro.mp4",
       "poster": "media/highland-fury-poster.png"
     }
@@ -129,6 +136,26 @@
       "src": "artifacts/qa/golden-bell-ceremony.png",
       "alt": "Seaside Fair Golden Bell Award Ceremony victory screen showing Herd Fair Value, weird mutations, and per-cow Gen 1 to Gen 3 coat grades and pedigree multipliers",
       "caption": "Seaside Fair Golden Bell Award Ceremony judging every cow's brushed coat grade, weird mutations, and pedigree multiplier."
+    },
+    {
+      "src": "artifacts/qa/glamour-crown-closeup.png",
+      "alt": "Highland cow wearing a wool-felt show-ring crown and coastal shades after Golden Fleece grooming",
+      "caption": "Glamour tiers from Beach Cows, recast as wool-felt fair kit: coastal shades at Show-Fluffed, show-ring crown at Golden Fleece."
+    },
+    {
+      "src": "artifacts/qa/fair-arch-glamour.png",
+      "alt": "Seaside Fair timber arch with bunting at the north gate and crowned Highland cows in the championship pasture",
+      "caption": "Seaside Fair arrival: wool-felt timber arch and bunting at the north gate."
+    },
+    {
+      "src": "artifacts/qa/fluff-puff-anger.png",
+      "alt": "Coastal Pasture herd with Anger-driven fluff puff on the Highland cows",
+      "caption": "Fury Fluff puff scale: Anger visibly swells the wool before a Rage Charge."
+    },
+    {
+      "src": "artifacts/qa/mobile-play.png",
+      "alt": "Mobile Highland Fury play view with thumbstick, drag-to-look, and tap FEED BRUSH DASH MOO buttons",
+      "caption": "Mobile play: floating thumbstick, drag-to-look, and tap action buttons."
     }
   ],
   "photosensitivityNote": "Uses warm golden-hour coastal lighting with zero harsh full-screen flashes. Respects prefers-reduced-motion automatically and includes an in-HUD Motion: Calm toggle that disables tilt-shift blur, slow-mo bullet-time, hit-stop, and micro-shake.",

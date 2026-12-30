@@ -1,5 +1,8 @@
 import { clamp, clamp01, SeededRng } from "@demos/core";
 import { COW_KINDS, COWS, type CowKind } from "../content/cows.ts";
+import { fairJudgeVerdict, glamourTierOf, type GlamourTier } from "../content/glamour.ts";
+import type { SavedCowLineage } from "../content/lineage-save.ts";
+import { FINAL_WAVE_BURSTS } from "../content/waves.ts";
 import { FOODS, MUTATION_FOOD_KINDS, type FoodKind } from "../content/foods.ts";
 import { RULES } from "../content/rules.ts";
 import { CHAPTER_COPY, type Chapter } from "../content/story.ts";
@@ -91,6 +94,7 @@ export interface PlayerState {
   mooShockwaveCooldown: number;
   invulnTimer: number;
   hopPhase: number;
+  puffScale: number;
 }
 
 export interface CowState {
@@ -132,6 +136,8 @@ export interface CowState {
   wanderX: number;
   wanderZ: number;
   wanderTimer: number;
+  puffScale: number;
+  glamourTier: GlamourTier;
 }
 
 export interface FoodItem {
@@ -355,8 +361,11 @@ export class HighlandFurySim {
   private nextExtraPatchIdx = 0;
   private nextSproutIdx = 0;
   private finalWaveSpawned = false;
+  private finalWaveElapsed = 0;
+  private finalWaveBurstCursor = 0;
   private gullSquadronTimer = 14.0;
   private anomalyCursor = 0;
+  private readonly savedLineage: readonly SavedCowLineage[];
 
   readonly player: PlayerState;
   readonly cows: CowState[] = [];
@@ -374,13 +383,18 @@ export class HighlandFurySim {
 
   private pendingEvents: SimEvent[] = [];
 
-  constructor(seed = 1977, stageId: StageId = STAGE_IDS[0]!) {
+  constructor(
+    seed = 1977,
+    stageId: StageId = STAGE_IDS[0]!,
+    savedLineage: readonly SavedCowLineage[] = [],
+  ) {
     this.seed = seed;
     this.stageId = stageId;
     this.stageDef = STAGES[stageId];
     this.layout = buildCoastLayout(seed);
     this.rng = new SeededRng(seed + this.stageDef.index * 97).fork("sim");
     this.rivalScore = this.stageDef.rivalStartingScore;
+    this.savedLineage = savedLineage;
 
     this.player = {
       x: 0,
@@ -407,11 +421,15 @@ export class HighlandFurySim {
       mooShockwaveCooldown: 0,
       invulnTimer: 0,
       hopPhase: 0,
+      puffScale: 1,
     };
 
     // Spawn Highland herd in the farmyard initially.
     for (const site of this.layout.farmCows) {
       const def = COWS[site.kind];
+      const saved = this.savedLineage.find((row) => row.kind === site.kind);
+      const baseGroomed = this.stageDef.hasFarmIntro ? 0.08 : 0.48;
+      const groomed = saved ? Math.max(baseGroomed, saved.groomed * 0.72) : baseGroomed;
       this.cows.push({
         id: this.nextId++,
         kind: site.kind,
@@ -421,8 +439,10 @@ export class HighlandFurySim {
         z: site.z,
         yaw: Math.PI + this.rng.range(-0.45, 0.45),
         hunger: 76,
-        groomed: this.stageDef.hasFarmIntro ? 0.08 : 0.48,
-        friendliness: def.startingFriendliness + (this.stageDef.hasFarmIntro ? 0 : 16),
+        groomed,
+        friendliness: saved
+          ? Math.max(def.startingFriendliness, Math.round(saved.friendliness * 0.7))
+          : def.startingFriendliness + (this.stageDef.hasFarmIntro ? 0 : 16),
         inheritedBonus: 0,
         lineageMultiplier: 1,
         mutationMultiplier: 1,
@@ -445,6 +465,8 @@ export class HighlandFurySim {
         wanderX: site.x,
         wanderZ: site.z,
         wanderTimer: this.rng.range(1.5, 4.0),
+        puffScale: 1,
+        glamourTier: glamourTierOf(groomed),
       });
     }
 
@@ -1003,6 +1025,7 @@ export class HighlandFurySim {
     }
 
     this.clampPlayerToZones();
+    this.updateFluffPuff(dt);
 
     // Brushing (B / Right Click)
     if (input.brush && p.brushCooldown <= 0) {
@@ -1088,6 +1111,8 @@ export class HighlandFurySim {
     cow.brushCount++;
     cow.snortTimer = 0.85;
     cow.happyTimer = 1.6;
+    const prevGlamour = cow.glamourTier;
+    cow.glamourTier = glamourTierOf(cow.groomed);
     cow.headTiltTarget = (cow.brushCount % 2 === 0 ? 1 : -1) * 0.28;
     if (brush.staticChargeBoost > 0) {
       cow.staticChargeTimer = Math.max(cow.staticChargeTimer, 8.0 * brush.staticChargeBoost);
@@ -1114,7 +1139,18 @@ export class HighlandFurySim {
       x: cow.x,
       z: cow.z,
       coatHex: def.coatHex,
+      glamourTier: cow.glamourTier,
     });
+    if (cow.glamourTier !== prevGlamour && cow.glamourTier !== "none") {
+      this.actionScore += RULES.glamourTierBonus;
+      this.emit({
+        type: "glamour",
+        cowName: cow.displayName,
+        glamourTier: cow.glamourTier,
+        x: cow.x,
+        z: cow.z,
+      });
+    }
   }
 
   /** Direct tactile brushing targeting a specific cow (used by mobile touch drag-on-cow). */
@@ -1290,6 +1326,8 @@ export class HighlandFurySim {
       wanderX: cx,
       wanderZ: cz,
       wanderTimer: 2.0,
+      puffScale: 1.08,
+      glamourTier: glamourTierOf(0.62),
     });
     this.actionScore += 55;
     this.emit({ type: "calfBloom", calfName: name, parentName: parent.displayName, x: cx, z: cz });
@@ -2625,11 +2663,12 @@ export class HighlandFurySim {
 
       if (patchesDone && fairReady && !this.finalWaveSpawned) {
         this.finalWaveSpawned = true;
+        this.finalWaveElapsed = 0;
+        this.finalWaveBurstCursor = 0;
         this.chapter = "final_wave";
         this.centralHp = Math.min(RULES.centralMaxHp, this.centralHp + 20);
         this.player.anger = Math.min(RULES.maxAnger, this.player.anger + RULES.rageChargeCost);
-        for (let i = 0; i < RULES.finalWaveMulchers; i++) this.spawnStageContraption(true);
-        for (let i = 0; i < RULES.finalWaveTrimmers; i++) this.spawnStageContraption(false);
+        this.spawnDueFinalWaveBursts();
         this.emit({ type: "finalWave" });
         this.emit({ type: "chapter", chapter: "final_wave" });
       }
@@ -2637,7 +2676,10 @@ export class HighlandFurySim {
     }
 
     if (this.chapter === "final_wave") {
-      if (this.mowers.length === 0) {
+      this.finalWaveElapsed += _dt;
+      this.spawnDueFinalWaveBursts();
+      const burstsDone = this.finalWaveBurstCursor >= FINAL_WAVE_BURSTS.length;
+      if (burstsDone && this.mowers.length === 0) {
         this.gateOpen = true;
         this.chapter = "gate_open";
         this.emit({ type: "gateOpen" });
@@ -2675,8 +2717,10 @@ export class HighlandFurySim {
           c.lineageMultiplier = 1;
           c.mutationMultiplier = 1;
           c.fairValue = 0;
+          c.glamourTier = "none";
           continue;
         }
+        c.glamourTier = glamourTierOf(c.groomed);
 
         if (c.groomed >= 0.45) {
           calmBonus += def.calmRadiusBonus;
@@ -2740,6 +2784,49 @@ export class HighlandFurySim {
 
     this.activeCalmRadiusBonus = Number(calmBonus.toFixed(2));
     this.herdFairValue = totalFair;
+  }
+
+  get judgeVerdict(): string {
+    const live = this.cows.filter((c) => c.state !== "lost");
+    return fairJudgeVerdict({
+      herdValue: this.herdFairValue,
+      crownedCows: live.filter((c) => c.glamourTier === "crown").length,
+      shadedCows: live.filter((c) => c.glamourTier === "shades" || c.glamourTier === "crown").length,
+      mutations: this.mutationsAwakened,
+      mooShockwaves: this.mooShockwavesFired,
+    });
+  }
+
+  exportLineage(): SavedCowLineage[] {
+    return this.cows
+      .filter((c) => !c.isBloomCalf)
+      .map((c) => ({
+        kind: c.kind,
+        groomed: Number(c.groomed.toFixed(3)),
+        friendliness: Math.round(c.friendliness),
+      }));
+  }
+
+  private spawnDueFinalWaveBursts(): void {
+    while (this.finalWaveBurstCursor < FINAL_WAVE_BURSTS.length) {
+      const burst = FINAL_WAVE_BURSTS[this.finalWaveBurstCursor]!;
+      if (this.finalWaveElapsed + 1e-6 < burst.delaySec) break;
+      for (let i = 0; i < burst.mulchers; i++) this.spawnStageContraption(true);
+      for (let i = 0; i < burst.trimmers; i++) this.spawnStageContraption(false);
+      this.finalWaveBurstCursor++;
+    }
+  }
+
+  private updateFluffPuff(dt: number): void {
+    const p = this.player;
+    const angerRatio = p.anger / RULES.maxAnger;
+    const desiredPlayer =
+      1 + angerRatio * RULES.angerPuffScale + (p.rageTimer > 0 ? RULES.ragePuffScale : 0);
+    p.puffScale += (desiredPlayer - p.puffScale) * Math.min(1, 12 * dt);
+    for (const cow of this.cows) {
+      const desired = 1 + cow.groomed * RULES.groomPuffScale + angerRatio * 0.06;
+      cow.puffScale += (desired - cow.puffScale) * Math.min(1, 10 * dt);
+    }
   }
 
   private checkLoseConditions(): void {

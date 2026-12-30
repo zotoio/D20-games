@@ -60,6 +60,9 @@ describe("Highland Fury guidance integration", () => {
       "judge_boss",
       "golden_bell",
       "endless_weird",
+      "glamour_tiers",
+      "groom_groove",
+      "fluff_puff",
     ];
     for (const id of required) {
       expect(ids.has(id)).toBe(true);
@@ -169,8 +172,8 @@ describe("Highland Fury guidance integration", () => {
     expect(director.getActiveGuide()?.mechanic.id).toBe("brush_cow");
     expect(director.getQueuedIds()).toEqual([]);
 
-    // First brush completes brush_cow AND unlocks carry_forage + weird_brushes simultaneously;
-    // only carry_forage goes active and weird_brushes queues cleanly behind it.
+    // First brush completes brush_cow AND unlocks carry_forage + groom_groove + weird_brushes;
+    // only carry_forage goes active and the rest queue cleanly behind it.
     const cow = sim.cows[0]!;
     sim.brushCowById(cow.id);
     for (const ev of sim.drainEvents()) {
@@ -179,11 +182,15 @@ describe("Highland Fury guidance integration", () => {
     director.update(makeCtx(sim), 0.1);
     expect(director.getStatus("brush_cow")).toBe("mastered");
     expect(director.getProgress("carry_forage").unlocked).toBe(true);
+    expect(director.getProgress("groom_groove").unlocked).toBe(true);
     expect(director.getProgress("weird_brushes").unlocked).toBe(true);
     expect(director.getActiveGuide()?.mechanic.id).toBe("carry_forage");
-    expect(director.getQueuedIds()).toEqual(["weird_brushes"]);
+    expect(director.getQueuedIds()).toEqual(["groom_groove", "weird_brushes"]);
 
-    // Skipping carry_forage promotes weird_brushes cleanly with empty queue
+    // Skipping carry_forage promotes groom_groove, then weird_brushes, with no stacking
+    expect(director.skip()).toBe(true);
+    expect(director.getActiveGuide()?.mechanic.id).toBe("groom_groove");
+    expect(director.getQueuedIds()).toEqual(["weird_brushes"]);
     expect(director.skip()).toBe(true);
     expect(director.getActiveGuide()?.mechanic.id).toBe("weird_brushes");
     expect(director.getQueuedIds()).toEqual([]);

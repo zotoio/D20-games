@@ -161,6 +161,7 @@ function makeCallbacks() {
     onDismissToast: vi.fn(),
     onSelectBrush: vi.fn(),
     onTriggerMooShockwave: vi.fn(),
+    onSetQuality: vi.fn(),
   } satisfies HudCallbacks;
 }
 
@@ -196,6 +197,7 @@ function makeState(sim: HighlandFurySim, overrides: Partial<HudState> = {}): Hud
     bestScore: 1200,
     toastText: "",
     introVideoUrl: "../media/intro.mp4",
+    qualityOverride: "auto",
     ...overrides,
   };
 }

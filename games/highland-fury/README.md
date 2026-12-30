@@ -6,7 +6,7 @@ An **organic, high-quality weird** first-person 3D coastal pasture action game b
 
 ## Intro Film (`public/media/intro.mp4`)
 
-> The cranked 20-second 1080p60 live-gameplay intro film lives at `public/media/intro.mp4`; `"introVideo": "../media/intro.mp4"` in `public/assets/manifest.json` unlocks the Title Screen **"Watch Intro Film"** modal button. The showcase landing hero uses the same film from `media/highland-fury-intro.mp4` (declared in `d20-game.json` `videos`). Strictly **NO Stable Audio 3 sounds** and no spoken voice.
+> The 16-second 1080p60 live-gameplay intro film lives at `public/media/intro.mp4`; `"introVideo": "../media/intro.mp4"` in `public/assets/manifest.json` unlocks the Title Screen **"Watch Intro Film"** modal button. The showcase landing hero uses the same film from `media/highland-fury-intro.mp4` (declared in `d20-game.json` `videos`). Strictly **NO Stable Audio 3 sounds** and no spoken voice.
 
 ## Prompts & Creative Direction
 
@@ -31,6 +31,10 @@ Built from Andrew's unified direction (28 Dec 2026, verbatim):
 > **"go nuts and make realistic. don't use voice, but do use moo." · "Needs comfy quality."**
 >
 > **"Ok make the full game, ensuring it is weird"**
+
+Andrew's consolidation request (30 Dec 2026, verbatim):
+
+> **"need to consolidate best bits of the 3 cow games into highland.. and delete the other two cow games."**
 
 ### Full 5-Stage Weird Coastal Campaign + Endless Weird Mode
 
@@ -136,7 +140,8 @@ pnpm --filter highland-fury build && pnpm --filter highland-fury start # product
 
 <video src="public/media/intro.mp4" poster="public/media/intro-poster.png" controls muted playsinline width="960"></video>
 
-- **Video:** [public/media/intro.mp4](public/media/intro.mp4) (`1920×1080`, locked `60 fps`, H.264 High + AAC `48 kHz` stereo, 20.0 s, `faststart`, ~23.0 MB). Captured live from the latest `main` build (100% consistent HQ wool-felt GLB cows, dark-peat Barnacle, tartan/brass Judge-o-Matic) on `zoto`'s RTX 4090 in headless Chromium. Five shots: Croft Dawn wool-felt close-up and brushing → Coastal Pasture weird mutations, the dark-peat wool-felt Barnacle and the Synchronized Herd Moo Shockwave → Tidal Beach surf with Cloud-Fluff levitating cows → Stage 4 boss Lord Archibald's Judge-o-Matic Carriage → closing title card **HIGHLAND FURY** (*Fluffy. Weird. Unstoppable.*). Soundtrack: expressive formant-synthesized cow moos, an upbeat procedural Scottish coastal-folk melody and rhythm, and crisp foley, normalized to about −16 LUFS — zero spoken voice, zero Stable Audio 3.
+- **Video:** [public/media/intro.mp4](public/media/intro.mp4) (`1920×1080`, locked `60 fps`, H.264 High + AAC `48 kHz`, 16.0 s, `faststart`). Captured live on `zoto`'s RTX 4090 in headless Chromium with no splash screen and no focus steal. Four shots of the consolidated game: Croft Dawn brushing with coastal shades → Coastal Pasture fluff-puff Anger → Tidal Beach crown glamour → Seaside Fair arch and Judge-o-Matic. Soundtrack: formant cow moos and the adaptive coastal-folk bed — zero spoken voice, zero Stable Audio 3.
+- **Gameplay clip:** [media/highland-fury-gameplay.mp4](media/highland-fury-gameplay.mp4) (`1280×720`, 10.0 s) showing brushing, glamour, and Anger puff.
 - **Showcase copy:** [media/highland-fury-intro.mp4](media/highland-fury-intro.mp4) with poster [media/highland-fury-poster.png](media/highland-fury-poster.png), wired as the `videos` hero entry in `d20-game.json`.
 - **Poster:** [public/media/intro-poster.png](public/media/intro-poster.png)
 
@@ -144,7 +149,8 @@ pnpm --filter highland-fury build && pnpm --filter highland-fury start # product
 
 | Stage | Model / Tool | Exact Version / Revision |
 | --- | --- | --- |
-| Cloud Coding Agent | `gemini-4-neon` | `reasoning_effort: high` |
+| Cloud Coding Agent (consolidation) | `grok-4.7` | Highland Fury cow-game merge, 2026-12-30 |
+| Cloud Coding Agent (original Highland Fury) | `gemini-4-neon` | `reasoning_effort: high` |
 | Concept Art Base Checkpoint | ComfyUI `Tongyi-MAI/Z-Image-Turbo` | `z_image_turbo_bf16.safetensors` + `qwen_3_4b.safetensors` + `ae.safetensors` |
 | Chained Safetensors LoRA 1 | `wcde/Z-Image-Turbo-DeJPEG-Lora` | `dejpeg_detailed.safetensors` (`a963b554171a35895660af26fe9e931994fb9587`, strength `0.45`) |
 | Chained Safetensors LoRA 2 | `artificialguybr/ClayAnimation-Redmond-ZIMAGE` | `[ZImage.Turbo]ClayAnimation_Redmond.safetensors` (`003081e35b180c24eb6f6cb525138c558de68a3f`, strength `0.50`) |

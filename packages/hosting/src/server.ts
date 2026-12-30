@@ -5,7 +5,7 @@ import type { Duplex } from "node:stream";
 import { pathToFileURL } from "node:url";
 import type { SiteCatalog } from "./manifest.ts";
 import { resolveSafeFile, serveStaticFile } from "./range.ts";
-import { normalizeBaseDomain, resolveHostTarget } from "./routing.ts";
+import { normalizeBaseDomain, resolveHostTarget, retiredCowRedirectUrl } from "./routing.ts";
 
 export interface HostedGameConfig {
   slug: string;
@@ -163,7 +163,20 @@ export async function createMultiHostServer(options: MultiHostServerOptions): Pr
       return;
     }
 
-    const target = resolveHostTarget(readEffectiveHost(req, trustProxy), {
+    const effectiveHost = readEffectiveHost(req, trustProxy);
+    const retired = retiredCowRedirectUrl(effectiveHost ?? "", pathname, baseDomain);
+    if (retired) {
+      res.writeHead(301, {
+        location: retired,
+        "cache-control": "no-cache",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer",
+      });
+      res.end();
+      return;
+    }
+
+    const target = resolveHostTarget(effectiveHost, {
       baseDomain,
       slugs,
       allowLocalhost,

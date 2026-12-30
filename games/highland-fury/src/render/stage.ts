@@ -146,6 +146,8 @@ export interface StageSnapshot {
     readonly staticChargeTimer: number;
     readonly mooChorusTimer: number;
     readonly hoverY: number;
+    readonly puffScale?: number;
+    readonly glamourTier?: "none" | "shades" | "crown";
   }[];
   readonly foods: readonly {
     readonly id: number;
@@ -408,6 +410,9 @@ export class HighlandStage {
   private readonly pickNdc = new THREE.Vector2();
   private readonly baseFogColor = new THREE.Color(0xcfdad6);
   private readonly tempFogColor = new THREE.Color();
+  private qualityFogScale = 1;
+  private qualityPostScale = 1;
+  private qualityParticleScale = 1;
 
   private readonly bullDef = RIVAL_BULLS[RIVAL_BULL_KINDS[0]!];
   private readonly bullRoot: THREE.Group;
@@ -669,6 +674,37 @@ export class HighlandStage {
           fence.add(rail);
         }
         this.scene.add(fence);
+      } else if (prop.kind === "fairArch") {
+        const arch = new THREE.Group();
+        arch.position.set(prop.x, py, prop.z);
+        arch.rotation.y = prop.rotY;
+        const postGeo = this.keep(new THREE.CylinderGeometry(0.16, 0.2, 3.4, 8));
+        for (const sx of [-2.35, 2.35]) {
+          const post = new THREE.Mesh(postGeo, driftMat);
+          post.position.set(sx, 1.7, 0);
+          post.castShadow = true;
+          arch.add(post);
+        }
+        const lintel = new THREE.Mesh(this.keep(new THREE.BoxGeometry(5.1, 0.28, 0.32)), driftMat);
+        lintel.position.set(0, 3.35, 0);
+        lintel.castShadow = true;
+        arch.add(lintel);
+        const buntingMat = this.keep(
+          new THREE.MeshStandardMaterial({ color: 0xc45a3a, roughness: 0.9, metalness: 0 }),
+        );
+        const buntingAlt = this.keep(
+          new THREE.MeshStandardMaterial({ color: 0xe6c25b, roughness: 0.9, metalness: 0 }),
+        );
+        for (let i = 0; i < 7; i++) {
+          const flag = new THREE.Mesh(
+            this.keep(new THREE.ConeGeometry(0.16, 0.42, 3)),
+            i % 2 === 0 ? buntingMat : buntingAlt,
+          );
+          flag.position.set(-1.8 + i * 0.6, 3.05, 0.08);
+          flag.rotation.x = Math.PI;
+          arch.add(flag);
+        }
+        this.scene.add(arch);
       } else if (prop.kind === "fairSign") {
         const signGroup = new THREE.Group();
         signGroup.position.set(prop.x, py - 0.05, prop.z);
@@ -2350,8 +2386,9 @@ export class HighlandStage {
 
     const baseY = terrainHeight(x, z) + y;
     const isSoft = kind === "wool" || kind === "dust" || kind === "feathers" || kind === "petals";
-    const count =
+    const rawCount =
       kind === "bolts" ? 12 : kind === "wool" ? 8 : kind === "feathers" ? 8 : kind === "dust" ? 7 : 8;
+    const count = Math.max(2, Math.round(rawCount * this.qualityParticleScale));
     const tmpColor = new THREE.Color();
     for (let i = 0; i < count; i++) {
       const slot = this.particles[this.particleCursor]!;
@@ -2561,6 +2598,31 @@ export class HighlandStage {
     const buf = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     this.tiltShift?.resize(buf.x || width, buf.y || height);
     this.viewModel.resize(width, height);
+  }
+
+  /** Applies adaptive quality: pixel ratio, draw distance, fog, shadows, post, and particles. */
+  applyQuality(opts: {
+    readonly pixelRatio: number;
+    readonly farScale: number;
+    readonly fogScale: number;
+    readonly shadowScale: number;
+    readonly postScale: number;
+    readonly particleScale: number;
+    readonly shadowMapSize: number;
+  }): void {
+    this.renderer.setPixelRatio(opts.pixelRatio);
+    this.qualityFogScale = opts.fogScale;
+    this.qualityPostScale = opts.postScale;
+    this.qualityParticleScale = opts.particleScale;
+    this.camera.far = Math.max(72, 260 * opts.farScale);
+    this.camera.updateProjectionMatrix();
+    const shadowSize = Math.max(256, Math.round(opts.shadowMapSize * Math.max(0.35, opts.shadowScale)));
+    if (this.sunLight.shadow.mapSize.x !== shadowSize) {
+      this.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
+      this.sunLight.shadow.map?.dispose();
+      this.sunLight.shadow.map = null;
+    }
+    this.sunLight.castShadow = opts.shadowScale > 0.2;
   }
 
   render(snap: StageSnapshot): void {
@@ -2788,10 +2850,10 @@ export class HighlandStage {
       if (snap.activeAnomaly) {
         this.tempFogColor.setHex(WEIRD_ANOMALIES[snap.activeAnomaly].tintHex);
         this.scene.fog.color.copy(this.baseFogColor).lerp(this.tempFogColor, 0.26);
-        this.scene.fog.density = 0.0086;
+        this.scene.fog.density = 0.0086 * this.qualityFogScale;
       } else {
         this.scene.fog.color.copy(this.baseFogColor);
-        this.scene.fog.density = 0.0068;
+        this.scene.fog.density = 0.0068 * this.qualityFogScale;
       }
     }
 
@@ -3264,14 +3326,14 @@ export class HighlandStage {
 
     // Render with dynamic miniature diorama tilt-shift DOF pass (strong on wide shots, sweeps & zooms;
     // razor-crisp on hero Highland cow close-ups; bypassed under reducedMotion)
-    if (this.tiltShift) {
+    if (this.tiltShift && this.qualityPostScale >= 0.45) {
       this.lastSceneCalls = this.tiltShift.render(
         this.renderer,
         this.scene,
         this.camera,
         !snap.reducedMotion,
         this.tiltShiftFocusY,
-        this.tiltShiftStrength,
+        this.tiltShiftStrength * this.qualityPostScale,
         this.tiltShiftBandHalfWidth,
       );
     } else {

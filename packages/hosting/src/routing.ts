@@ -37,6 +37,33 @@ export function parseHostHeader(raw: string | undefined): string {
   return HOST_CHAR_RE.test(host) ? host : "";
 }
 
+/** Retired cow-game slugs that 301 to Highland Fury after consolidation. */
+export const RETIRED_COW_SLUGS = new Set(["beach-cows", "fury-fluff"]);
+
+/** Canonical play URL the retired cow games redirect to. */
+export const HIGHLAND_FURY_PLAY_URL = "https://highland-fury.d20.zoto.io/play/";
+
+const RETIRED_PATH_RE = /^\/(beach-cows|fury-fluff)(?:\/.*)?$/;
+
+/** Returns the Highland Fury play URL when this host or landing path is a retired cow game. */
+export function retiredCowRedirectUrl(rawHost: string, pathname: string, baseDomain: string): string | null {
+  const host = parseHostHeader(rawHost);
+  const cleanDomain = normalizeBaseDomain(baseDomain);
+  const suffix = `.${cleanDomain}`;
+  if (host.endsWith(suffix)) {
+    const sub = host.slice(0, -suffix.length);
+    if (RETIRED_COW_SLUGS.has(sub)) return HIGHLAND_FURY_PLAY_URL;
+  }
+  for (const localSuffix of [".d20.localhost", ".localhost"]) {
+    if (host.endsWith(localSuffix)) {
+      const sub = host.slice(0, -localSuffix.length);
+      if (RETIRED_COW_SLUGS.has(sub)) return HIGHLAND_FURY_PLAY_URL;
+    }
+  }
+  if (RETIRED_PATH_RE.test(pathname)) return HIGHLAND_FURY_PLAY_URL;
+  return null;
+}
+
 /** Resolves an incoming Host header to the landing page, a discovered game slug, or 404. */
 export function resolveHostTarget(rawHost: string | undefined, options: ResolveHostOptions): HostTarget {
   const baseDomain = normalizeBaseDomain(options.baseDomain);

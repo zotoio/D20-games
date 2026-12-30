@@ -154,6 +154,83 @@ export const HIGHLAND_MECHANICS: readonly MechanicDef<HighlandGuidanceCtx>[] = [
   }),
 
   defineMechanic<HighlandGuidanceCtx>({
+    id: "glamour_tiers",
+    title: "Coastal Shades & Show-Ring Crown",
+    verb: "Glamour",
+    category: "interact",
+    pictogram: "brush",
+    stageTag: "Stage 1 · Croft Dawn",
+    lockedHint: "Unlocks once a cow reaches Show-Fluffed.",
+    controls: {
+      keyboard: "Keep brushing",
+      touch: "Keep brushing",
+      gamepad: "Keep brushing",
+    },
+    summary: "Brush a cow to Show-Fluffed for coastal shades, then Golden Fleece for a show-ring crown and runway glow.",
+    unlockedWhen: (ctx) => ctx.sim.cows.some((c) => c.state !== "lost" && c.groomed >= 0.65),
+    steps: [
+      {
+        id: "step_glamour",
+        glyph: { keyboard: "B / Right-Click", touch: "BRUSH", gamepad: "X" },
+        line: "Keep brushing until shades or a crown appear.",
+        highlight: { kind: "world", target: "nearest_unbrushed_cow", color: "#f0c45a" },
+        completeOnEvent: "glamour",
+        completeWhen: (ctx) => ctx.sim.cows.some((c) => c.glamourTier === "shades" || c.glamourTier === "crown"),
+      },
+    ],
+  }),
+
+  defineMechanic<HighlandGuidanceCtx>({
+    id: "groom_groove",
+    title: "Groom Groove Combo",
+    verb: "Combo",
+    category: "interact",
+    pictogram: "brush",
+    stageTag: "Stage 1 · Croft Dawn",
+    lockedHint: "Unlocks after your first brush.",
+    controls: {
+      keyboard: "Brush in rhythm",
+      touch: "Brush in rhythm",
+      gamepad: "Brush in rhythm",
+    },
+    summary: "Chain brushes before the groove fades to lift the soundtrack and stamp a fluff combo.",
+    unlockedWhen: (ctx) => ctx.sim.totalBrushes >= 1,
+    steps: [
+      {
+        id: "step_groove",
+        glyph: { keyboard: "B ×2", touch: "BRUSH ×2", gamepad: "X ×2" },
+        line: "Brush again while the fluff combo is still glowing.",
+        completeWhen: (ctx) => ctx.sim.player.fluffCombo >= 2 || ctx.sim.groomingGrooveTimer > 0,
+      },
+    ],
+  }),
+
+  defineMechanic<HighlandGuidanceCtx>({
+    id: "fluff_puff",
+    title: "Anger Fluff Puff",
+    verb: "Puff",
+    category: "combat",
+    pictogram: "charge",
+    stageTag: "Stage 2 · Coastal Pasture",
+    lockedHint: "Unlocks when Rage starts to rise.",
+    controls: {
+      keyboard: "Dodge or take hits",
+      touch: "DASH to build Rage",
+      gamepad: "Dodge",
+    },
+    summary: "Anger puffs the herd's wool. Calm down before a Rage Charge if you want to keep held seeds.",
+    unlockedWhen: (ctx) => ctx.sim.player.anger >= 18 || ctx.sim.player.puffScale > 1.04,
+    steps: [
+      {
+        id: "step_puff",
+        glyph: { keyboard: "Watch the wool", touch: "Watch the wool", gamepad: "Watch the wool" },
+        line: "Let Rage puff the wool, then hold Shift to calm it.",
+        completeWhen: (ctx) => ctx.sim.player.puffScale >= 1.06 || ctx.calmSeconds >= 0.35,
+      },
+    ],
+  }),
+
+  defineMechanic<HighlandGuidanceCtx>({
     id: "weird_brushes",
     title: "3 Weird Brushes",
     verb: "Swap",

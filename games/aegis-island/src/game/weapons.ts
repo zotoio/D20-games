@@ -3,7 +3,7 @@ import { clamp, damp, lerp } from "@demos/core";
 import { WeaponMotionSpring } from "@demos/render";
 import { WEAPONS, WEAPON_IDS, damageScale, type LobShot, type Weapon, type WeaponId } from "../content/weapons.ts";
 import type { Rig } from "../render/models/index.ts";
-import { disposeSkinnedArms, reloadMotion } from "../render/models/weapons/fps-arms.ts";
+import { disposeSkinnedArms, poseSkinnedHands, reloadMotion } from "../render/models/weapons/fps-arms.ts";
 import type { Stage } from "../render/stage.ts";
 import type { Combat, P3, Target } from "./combat.ts";
 import type { Player } from "./player.ts";
@@ -274,12 +274,13 @@ export class WeaponView {
     }
     const slidePull = Math.max(this.slide, rack);
     slide!.position.z = slidePull * feel.slide.travel;
-    // Static Hand_L rides GripSocket_L: walk that socket to MagSocket, then BoltSocket.
     const plantedX = base.x;
     const plantedY = base.y + rack * 0.012;
     const plantedZ = base.z + slidePull * feel.slide.hand;
     left!.position.set(plantedX, plantedY, plantedZ);
-    if (this.reloading > 0 && magGrip) {
+    const skinned = Boolean(rig.root.getObjectByName("Armature_L"));
+    // Static Hand_L rides GripSocket_L. Skinned IK walks the palm itself.
+    if (!skinned && this.reloading > 0 && magGrip) {
       if (boltGrip && motion.bolt > 0.001) {
         const fromX = motion.mag > 0.2 ? magGrip.position.x : plantedX;
         const fromY = motion.mag > 0.2 ? magGrip.position.y : plantedY;
@@ -305,8 +306,17 @@ export class WeaponView {
     }
     // Hip keeps the support hand out of frame so the firing grip stays the readable hand.
     const showSupport = this.aim > 0.2 || this.reloading > 0 || this.swap > 0.05;
-    const support = rig.root.getObjectByName("Hand_L");
-    if (support) support.visible = showSupport;
+    if (skinned) {
+      poseSkinnedHands(rig.root, this.current, this.aim, r);
+      rig.root.traverse((obj) => {
+        if (obj.name === "Armature_L" || obj.name === "Cuff_L" || obj.name === "Hand_L" || obj.name.startsWith("Hand_L")) {
+          obj.visible = showSupport;
+        }
+      });
+    } else {
+      const support = rig.root.getObjectByName("Hand_L");
+      if (support) support.visible = showSupport;
+    }
   }
 
   get zoom(): number {

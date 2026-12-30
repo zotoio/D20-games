@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import { cloneStaticGlb } from "@demos/render";
 import type { WeaponId } from "../../../content/weapons.ts";
-import { weaponGlb } from "../heroes.ts";
+import { handsGlb, weaponGlb } from "../heroes.ts";
 import type { Rig, Workshop } from "../workshop.ts";
 import { arc } from "./arc.ts";
+import { attachSkinnedHands } from "./fps-arms.ts";
 import { leftHand, rightHand } from "./hands.ts";
 import type { WeaponModel } from "./model.ts";
 import { attachAmmoDisplay } from "./optic.ts";
@@ -330,12 +331,14 @@ export function weaponRig(w: Workshop, id: WeaponId): Rig {
   right.userData.useSocketRotation = false;
   magGrip.userData.useSocketRotation = false;
   boltGrip.userData.useSocketRotation = false;
-  // The shared fps-arms rig could not close a firing grip: the wrist clamp left
-  // the palm facing out, so one digit stuck out and the rest splayed. A static
-  // pre-posed glove keeps the hip anatomy readable.
-  left.add(leftHand(w));
-  const firing = rightHand(w);
-  right.add(firing);
+  const hGlb = handsGlb(id);
+  const skinned = Boolean(hGlb?.scene.getObjectByName("Armature_L") && hGlb.scene.getObjectByName("Armature_R"));
+  if (hGlb && skinned) {
+    attachSkinnedHands(hGlb, left, right, id, "aegis", 0.94);
+  } else {
+    left.add(leftHand(w));
+    right.add(rightHand(w));
+  }
 
   const joints: Rig["joints"] = { muzzle, mag, slide, ads, left, right, magGrip, boltGrip };
   if (display) joints.display = display;

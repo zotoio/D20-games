@@ -16,8 +16,6 @@ import {
   parseByteRange,
   parseHostHeader,
   resolveHostTarget,
-  retiredCowRedirectUrl,
-  HIGHLAND_FURY_PLAY_URL,
   resolveSafeFile,
   scanPublicDirectory,
   studioGuideUrl,
@@ -71,10 +69,6 @@ describe("host-based routing", () => {
       host: "prism-overdrive.localhost",
     });
     expect(resolveHostTarget("missing.d20.zoto.io", { baseDomain: "d20.zoto.io", slugs }).kind).toBe("not-found");
-    expect(retiredCowRedirectUrl("beach-cows.d20.zoto.io", "/play/", "d20.zoto.io")).toBe(HIGHLAND_FURY_PLAY_URL);
-    expect(retiredCowRedirectUrl("fury-fluff.d20.zoto.io", "/", "d20.zoto.io")).toBe(HIGHLAND_FURY_PLAY_URL);
-    expect(retiredCowRedirectUrl("d20.zoto.io", "/beach-cows", "d20.zoto.io")).toBe(HIGHLAND_FURY_PLAY_URL);
-    expect(retiredCowRedirectUrl("d20.zoto.io", "/fury-fluff/play/", "d20.zoto.io")).toBe(HIGHLAND_FURY_PLAY_URL);
     expect(resolveHostTarget("deep.aegis-island.d20.zoto.io", { baseDomain: "d20.zoto.io", slugs }).kind).toBe("not-found");
   });
 

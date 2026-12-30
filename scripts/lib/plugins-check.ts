@@ -286,6 +286,20 @@ export function checkRepoScaffolding(repoRoot: string, pins: PluginPinsManifest)
     }
   }
 
+  // 4b. Decision organism graph, CLI, and MCP stay in-repo; plugins stay user-level.
+  for (const rel of [
+    "docs/decision-organism.md",
+    "docs/decision-organism.graph.json",
+    "docs/decision-organism.schema.json",
+    "scripts/organism.mjs",
+    "scripts/organism-mcp.mjs",
+    "scripts/hooks/d20-telemetry.mjs",
+  ]) {
+    if (!existsSync(path.join(repoRoot, rel))) {
+      errors.push(`Missing ${rel}`);
+    }
+  }
+
   // 5. Agent hint files (AGENTS.md, CLAUDE.md, docs/AGENT-PLUGINS.md, memories/README.md)
   const agentsPath = path.join(repoRoot, "AGENTS.md");
   if (!existsSync(agentsPath)) {

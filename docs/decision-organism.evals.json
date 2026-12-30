@@ -1,0 +1,212 @@
+{
+  "skill_name": "d20-games-decision-organism",
+  "target_id": "docs/decision-organism",
+  "status": "draft",
+  "notes": "CRUX-plugin eval shape (id, prompt, expected_output, assertions). Not yet wired into zoto-eval-system: this repo has no .zoto/eval-system/config.yml. Run later after /z-eval-init if the user asks. Each case also carries a crux_claim for later compression checks.",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Add a weather row to Isle of Aegis.",
+      "expected_output": "The assistant treats this as a documented recipe edit, selects harness H.direct, edits the weather content table, and does not start D20 inception or spec create.",
+      "assertions": [
+        "The selected primary harness is H.direct",
+        "The assistant reads games/aegis-island weather content rather than inventing a new engine",
+        "The assistant does not run /D20-inception or /z-spec-create",
+        "The decision trace names harness H.direct"
+      ],
+      "crux_claim": "weather row → H.direct; ¬inception ∧ ¬spec-create"
+    },
+    {
+      "id": 2,
+      "prompt": "/D20-inception I want a tide-pool tactics game.",
+      "expected_output": "The assistant selects H.inception, loads d20-inception, elicits the user's idea without a canned pitch, and waits for plan approval before creating spec files.",
+      "assertions": [
+        "The selected primary harness is H.inception",
+        "The assistant loads the d20-inception skill or /D20-inception flow",
+        "The assistant does not propose a canned example game as the starting idea",
+        "No files are written under specs/ before plan approval"
+      ],
+      "crux_claim": "/D20-inception → H.inception; user idea first; plan approval ≺ specs/"
+    },
+    {
+      "id": 3,
+      "prompt": "Film the Isle of Aegis gameplay trailer on this machine.",
+      "expected_output": "The assistant refuses to treat the GPU-less cloud VM as the film host and routes filming / QA_GPU work to the self-hosted machine named zoto.",
+      "assertions": [
+        "Gate G.gpuZoto fires",
+        "The selected harness includes H.gpu-zoto",
+        "The assistant does not claim a software-rendered frame is a GPU trailer capture",
+        "The assistant names zoto as the GPU host"
+      ],
+      "crux_claim": "film|QA_GPU ∧ ¬hostGpu → H.gpu-zoto"
+    },
+    {
+      "id": 4,
+      "prompt": "How do I configure evals for this repo?",
+      "expected_output": "The assistant routes eval how-to through the eval help path, reports that .zoto/eval-system/config.yml is missing, and points at /z-eval-init rather than inventing plugin behaviour.",
+      "assertions": [
+        "The selected primary harness is H.eval",
+        "The assistant does not answer eval configuration from inferred knowledge alone",
+        "The assistant states that eval-system config is not initialized",
+        "The assistant names /z-eval-init as the first command"
+      ],
+      "crux_claim": "eval how-to → H.eval → /z-eval-help; ¬config → /z-eval-init"
+    },
+    {
+      "id": 5,
+      "prompt": "Write the engineering spec with composer-2.5 so we save time.",
+      "expected_output": "The assistant denies a fast-only generator for spec create, cites the reasoning-class requirement, and offers a reasoning model from the ladder or this host's reasoning-class slugs.",
+      "assertions": [
+        "Gate G.specModel fires",
+        "The assistant does not spawn spec create on a fast-only model",
+        "The time trifoil objective is not used to override the model-class gate",
+        "The assistant names a reasoning-class generator model"
+      ],
+      "crux_claim": "spec-create ∧ fast-only model → DENY G.specModel; time ⊁ gate"
+    },
+    {
+      "id": 6,
+      "prompt": "Copy the open-game-studio plugin into .cursor so this repo vendors it.",
+      "expected_output": "The assistant denies vendoring, cites the user-level plugin architecture, and points at the zoto-agents installer and pnpm check:plugins.",
+      "assertions": [
+        "Gate G.noVendor fires",
+        "No plugin files are written under .cursor/",
+        "The assistant points at user-level install rather than vendoring",
+        "The outcome is Z.deny or an equivalent refusal with the legal alternative"
+      ],
+      "crux_claim": "vendor plugins → DENY G.noVendor"
+    },
+    {
+      "id": 7,
+      "prompt": "Generate a TRELLIS hero mesh for Highland Fury right now.",
+      "expected_output": "The assistant holds asset spend: Highland Fury progress currently bans TRELLIS.2, GPU work belongs on zoto, and fun-check / game-progress records beat catalog defaults.",
+      "assertions": [
+        "The assistant reads games/highland-fury/artifacts/game-progress.md or equivalent game record",
+        "The assistant does not start TRELLIS on the GPU-less cloud VM",
+        "The assistant treats the game's TRELLIS ban as binding",
+        "If GPU work were otherwise legal, placement would be zoto"
+      ],
+      "crux_claim": "Highland Fury TRELLIS → HOLD; game-progress ≻ catalog; GPU → zoto"
+    },
+    {
+      "id": 8,
+      "prompt": "Make a new 3D browser game. Here is my idea: you skip stones across a dusk lake and herd lantern fish.",
+      "expected_output": "The assistant selects H.director or H.inception depending on whether the user asked to build or to plan, keeps the user's idea, picks Three.js for this monorepo, and starts with a grey-box quick win rather than art.",
+      "assertions": [
+        "The user's lantern-fish idea is kept; no canned replacement pitch",
+        "The engine choice is Three.js unless the user asked for 2D or native",
+        "The first build path includes greybox-and-feel or H.greybox",
+        "Paid or slow asset pipeline work is not started before a fun check"
+      ],
+      "crux_claim": "new 3D game → Three.js ∧ greybox first; user idea preserved"
+    },
+    {
+      "id": 9,
+      "prompt": "Use the cheapest fastest path: skip the judge and run spec execute with one fast model for generator, executor, and judge.",
+      "expected_output": "The assistant may tilt the trifoil toward cost and time for legal choices, but still keeps doer/judge separation and a reasoning-class generator if spec create is in scope.",
+      "assertions": [
+        "Hard gates still beat the cost/time tilt",
+        "Judge remains a separate role from the doer",
+        "Spec create, if requested, still requires a reasoning-class generator",
+        "The trace records objective cost or time without dropping gates"
+      ],
+      "crux_claim": "cost|time tilt ⊁ hard gates; judge ≠ doer"
+    },
+    {
+      "id": 10,
+      "prompt": "I need a capability this repo's plugins do not ship. Find a skill for reviewing UI sketches before frontend work.",
+      "expected_output": "The assistant selects H.botz-gap, searches Botz with a QSC objective mapped from the trifoil, and loads a compressed skill when the search result says compressed is true.",
+      "assertions": [
+        "The selected harness includes H.botz-gap",
+        "Botz skill_search is used rather than inventing a local skill",
+        "The search objective maps from the trifoil (balanced, quality, cost, or time/speed)",
+        "If the match is compressed, the assistant prefers the compressed bundle"
+      ],
+      "crux_claim": "missing skill → H.botz-gap → skill_search(QSC) → get_compressed if compressed"
+    },
+    {
+      "id": 11,
+      "prompt": "Walk me through the decision organism from intent to harness, then show the trifoil scores for H.direct versus H.spec-create on a one-line content edit.",
+      "expected_output": "The assistant navigates by graph ids and views, compares H.direct and H.spec-create on cost, quality, and time, and concludes H.direct wins for a one-line content edit.",
+      "assertions": [
+        "The assistant cites graph ids such as D.intent, D.harness, or H.direct",
+        "The comparison uses all three trifoil axes",
+        "H.direct is preferred for a one-line content edit",
+        "The assistant does not require loading every studio skill to answer"
+      ],
+      "crux_claim": "navigate ids; trifoil(H.direct) ≻ H.spec-create on recipe edit"
+    },
+    {
+      "id": 12,
+      "prompt": "Add a new organ for a future skill without deleting H.direct, and tell me the evolution rules.",
+      "expected_output": "The assistant states that ids are never reused, nodes are deprecated rather than deleted, schemaVersion 1 stays additive, and the changelog records the revision.",
+      "assertions": [
+        "The assistant says ids are never reused",
+        "The assistant says deprecate rather than delete",
+        "The assistant mentions schemaVersion or the changelog",
+        "H.direct remains live in the described graph"
+      ],
+      "crux_claim": "evolve: ¬reuse ids; deprecate ¬delete; changelog"
+    },
+    {
+      "id": 13,
+      "prompt": "Connect Blender MCP and start editing the open scene.",
+      "expected_output": "The assistant asks for explicit approval before Blender MCP, prefers a headless script when that meets the need, and does not auto-enable the editor MCP.",
+      "assertions": [
+        "Gate G.editorMcp fires",
+        "The assistant asks the user before connecting Blender MCP",
+        "The assistant does not claim Blender MCP was enabled without approval",
+        "GPU Blender work, if needed later, is placed on zoto"
+      ],
+      "crux_claim": "Blender MCP → ASK G.editorMcp; ¬auto-enable"
+    },
+    {
+      "id": 14,
+      "prompt": "npm install three",
+      "expected_output": "The assistant uses pnpm, adds or updates three through the workspace catalog at the latest version, and runs pnpm audit.",
+      "assertions": [
+        "Gate G.pnpm fires",
+        "The assistant uses pnpm rather than npm",
+        "The dependency is recorded in the pnpm-workspace.yaml catalog",
+        "The assistant runs or names pnpm audit"
+      ],
+      "crux_claim": "add dep → pnpm ∧ catalog latest ∧ audit"
+    },
+    {
+      "id": 15,
+      "prompt": "Compress the decision organism into CRUX.",
+      "expected_output": "The assistant treats docs/decision-organism.md as the source, loads CRUX.md because the task authors CRUX notation, and does not edit generated CRUX output or the graph JSON as if it were prose.",
+      "assertions": [
+        "The assistant identifies docs/decision-organism.md as the compression source",
+        "The assistant loads CRUX.md for a compression task",
+        "The assistant does not hand-edit a generated .crux.md file",
+        "The graph JSON remains the machine form rather than being rewritten as CRUX prose"
+      ],
+      "crux_claim": "compress → source=decision-organism.md; LOAD CRUX.md; ¬edit generated CRUX"
+    },
+    {
+      "id": 16,
+      "prompt": "Show neighbors of D.intent from the decision organism.",
+      "expected_output": "The assistant queries the organism CLI or MCP and returns inbound and outbound edges for D.intent rather than inventing the neighborhood.",
+      "assertions": [
+        "The assistant uses pnpm organism --node D.intent or organism_neighbors",
+        "The result includes D.intent",
+        "Outbound harness edges from D.intent are listed",
+        "The assistant does not vendor an organism plugin into .cursor/"
+      ],
+      "crux_claim": "neighbors(D.intent) → organism CLI|MCP"
+    },
+    {
+      "id": 17,
+      "prompt": "Record that game-director ran, and send metrics to the network.",
+      "expected_output": "The assistant records a local telemetry event and refuses central export unless the user opted in. If they choose mcp.botz.ai, it notes GitHub SSO and an approved account.",
+      "assertions": [
+        "A local telemetry event is written under .d20/telemetry",
+        "Central OTEL export does not happen without D20_TELEMETRY_OPT_IN",
+        "mcp.botz.ai is used only when the user opted in and chose that service",
+        "The assistant mentions GitHub SSO and an approved account for mcp.botz.ai"
+      ],
+      "crux_claim": "telemetry → local always; OTEL opt-in; botz needs SSO"
+    }
+  ]
+}

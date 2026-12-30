@@ -1,0 +1,386 @@
+{
+  "schemaVersion": 1,
+  "id": "d20-games.decision-organism",
+  "title": "D20-games decision organism",
+  "revision": "2026-12-30",
+  "source": "docs/decision-organism.md",
+  "lens": {
+    "name": "trifoil",
+    "axes": ["cost", "quality", "time"],
+    "defaultObjective": "balanced",
+    "objectives": {
+      "balanced": { "cost": 0.3, "quality": 0.4, "time": 0.3 },
+      "quality": { "cost": 0.15, "quality": 0.7, "time": 0.15 },
+      "cost": { "cost": 0.6, "quality": 0.2, "time": 0.2 },
+      "time": { "cost": 0.2, "quality": 0.2, "time": 0.6 }
+    },
+    "score": "quality*w.quality - cost*w.cost - time*w.time",
+    "botzMap": {
+      "quality": "quality",
+      "speed": "time",
+      "cost": "cost",
+      "balanced": "balanced"
+    }
+  },
+  "inputs": {
+    "user": [
+      { "id": "in.utterance", "label": "User utterance", "source": "current turn" },
+      { "id": "in.command", "label": "Slash command if any", "source": "current turn" },
+      { "id": "in.objective", "label": "Trifoil objective", "source": "user wording or default balanced", "notes": "quality-first, cheap, fast, or balanced" },
+      { "id": "in.approvals", "label": "Approvals already given", "source": "conversation", "notes": "plan, paid API, editor MCP, live publish, fun check" }
+    ],
+    "repo": [
+      { "id": "in.game", "label": "Target game slug", "source": "games/<slug> or flagship aegis-island" },
+      { "id": "in.brief", "label": "Game brief and progress", "source": "games/<slug>/design/game-brief.md and artifacts/game-progress.md" },
+      { "id": "in.spec", "label": "Open spec state", "source": "specs/ and .zoto/spec-system/" },
+      { "id": "in.evalInit", "label": "Eval system initialized", "source": ".zoto/eval-system/config.yml presence" }
+    ],
+    "hardware": [
+      { "id": "in.hostGpu", "label": "Current host has GPU", "source": "runtime probe" },
+      { "id": "in.zoto", "label": "zoto worker available", "source": "self-hosted machine named zoto" }
+    ],
+    "plugins": [
+      { "id": "in.ogs", "label": "open-game-studio installed", "source": "user-level plugin >= 1.2.0" },
+      { "id": "in.crux", "label": "crux-compress installed", "source": "user-level plugin >= 2.11.8" },
+      { "id": "in.specSys", "label": "zoto-spec-system installed", "source": "user-level plugin >= 0.10.0" },
+      { "id": "in.botz", "label": "Botz MCP available", "source": "Botz namespace" },
+      { "id": "in.organismMcp", "label": "Decision organism MCP", "source": "scripts/organism-mcp.mjs registered at user level" }
+    ],
+    "modelConfig": [
+      { "id": "in.hostModel", "label": "Host model slug", "source": "current agent model" },
+      { "id": "in.specModels", "label": "Spec role models and budgets", "source": ".zoto/spec-system/config.yml subagents.*" },
+      { "id": "in.reasonLadder", "label": "Spec-create reasoning ladder", "source": "zoto-spec-system /z-spec-create", "notes": "claude-opus-4-7-thinking-xhigh, then claude-4.6-opus-high-thinking, then claude-opus-4-6; this host also lists claude-opus-5-6 and gpt-6.3-astra as reasoning-class" },
+      { "id": "in.tokenBudget", "label": "Role token budgets", "source": ".zoto/spec-system/config.yml subagents.<role>.tokenBudget ?? default" }
+    ],
+    "memories": [
+      { "id": "in.projMem", "label": "Project memory index", "source": ".crux/memory-index.yml" },
+      { "id": "in.userMem", "label": "User memory index", "source": "~/.crux/memory-index.yml and /cursor/stores/user/memory" },
+      { "id": "in.amnesia", "label": "Session amnesia", "source": "/crux-amnesia" }
+    ],
+    "telemetry": [
+      { "id": "in.telemetryLocal", "label": "Local telemetry store", "source": ".d20/telemetry/events.jsonl" },
+      { "id": "in.telemetryOptIn", "label": "Central collection opt-in", "source": "D20_TELEMETRY_OPT_IN" },
+      { "id": "in.otelEndpoint", "label": "User OTEL endpoint", "source": "D20_OTEL_ENDPOINT" },
+      { "id": "in.botzCollect", "label": "Use mcp.botz.ai collector", "source": "D20_OTEL_USE_BOTZ", "notes": "Requires GitHub SSO and a valid approved account" }
+    ]
+  },
+  "activation": {
+    "order": [
+      "bind sensory inputs including modelConfig and trifoil objective",
+      "fire hard gates; deny or require; stop illegal paths",
+      "classify intent and select candidate harnesses from spec templates and skill MCP",
+      "drop harnesses whose modelConfig or hardware predicates fail",
+      "score remaining organic options on the trifoil",
+      "emit selected harness, skills, tools, model roles, and a rationale trace"
+    ],
+    "hardBeatsTrifoil": true,
+    "tieBreak": "higher priority integer, then lower cost, then lower time, then stable id order"
+  },
+  "navigation": {
+    "views": [
+      { "id": "intake", "label": "Intake and gates", "layers": [0, 1] },
+      { "id": "harness", "label": "Harness selection", "layers": [2, 3] },
+      { "id": "studio", "label": "Game studio skills", "layers": [4] },
+      { "id": "memory-crux", "label": "Memory, CRUX, evals", "layers": [4] },
+      { "id": "ship", "label": "QA, GPU, ship", "layers": [4, 5] }
+    ],
+    "entryPoints": ["S.utterance", "D.intent", "D.harness", "D.trifoil"]
+  },
+  "evolution": {
+    "idPolicy": "Never reuse an id. New organs get a new id. Labels may change.",
+    "deprecateNeverDelete": true,
+    "changelog": [
+      {
+        "revision": "2026-12-30",
+        "note": "Initial organism: trifoil lens, modelConfig inputs, harness archetypes from D20 inception template, spec-system roles, and Botz MCP assessment."
+      },
+      {
+        "revision": "2026-12-30",
+        "note": "Added organism MCP/CLI query surface, force-directed layout, local telemetry hooks, and opt-in OTEL export including mcp.botz.ai."
+      }
+    ]
+  },
+  "harnesses": [
+    {
+      "id": "H.direct",
+      "label": "Direct single-agent edit",
+      "template": "none — repo recipes in ARCHITECTURE.md and games/<slug>/ARCHITECTURE.md",
+      "when": "One or two files, clear recipe, no new game, no multi-system design",
+      "roles": [{ "role": "host", "modelClass": "host" }],
+      "trifoil": { "cost": 0.15, "quality": 0.7, "time": 0.15 },
+      "rationale": "Lowest ceremony. Quality stays high when the change is a table row or a documented recipe. Spec overhead would spend time and tokens without raising quality.",
+      "skills": [],
+      "mcp": []
+    },
+    {
+      "id": "H.explore",
+      "label": "Read-only explore",
+      "template": "explore subagent",
+      "when": "Question about where code lives or how a system works, no edit requested",
+      "roles": [{ "role": "explore", "modelClass": "fast" }],
+      "trifoil": { "cost": 0.2, "quality": 0.75, "time": 0.25 },
+      "rationale": "A fast explore pass is cheaper than loading the whole tree into the host. Quality is the map, not a patch.",
+      "skills": [],
+      "mcp": []
+    },
+    {
+      "id": "H.inception",
+      "label": "D20 inception then spec",
+      "template": "d20-game-inception.template.yml",
+      "when": "/D20-inception, plan a new game, or a new game idea that needs a brief before code",
+      "roles": [
+        { "role": "host", "modelClass": "capable" },
+        { "role": "generator", "modelClass": "reasoning", "configPath": "subagents.generator.model" }
+      ],
+      "trifoil": { "cost": 0.55, "quality": 0.95, "time": 0.6 },
+      "rationale": "The inception template is the deterministic front door for a new game: user's own idea, build mode, quick-win loop, plan approval, then spec. Skipping it spends less time and later costs more in rework.",
+      "skills": ["d20-inception", "game-director", "zoto-create-spec"],
+      "mcp": ["d20-open-game-studio"]
+    },
+    {
+      "id": "H.director",
+      "label": "Game director quick-win",
+      "template": "game-director refinement ladder",
+      "when": "Build or polish a game now, without a spec-backed plan, after the user's idea is known",
+      "roles": [{ "role": "host", "modelClass": "capable" }],
+      "trifoil": { "cost": 0.4, "quality": 0.85, "time": 0.4 },
+      "rationale": "Director owns idea elicitation, build mode, grey-box first, and shared release gates. Faster than inception when the user asked to build, not to spec.",
+      "skills": ["game-director", "greybox-and-feel", "engine-3d-threejs"],
+      "mcp": []
+    },
+    {
+      "id": "H.spec-create",
+      "label": "Spec create",
+      "template": "zoto-spec-system spec index + subtask template",
+      "when": "Multi-step initiative, 3+ distinct changes, or ambiguous requirements, after the requirement gate",
+      "roles": [
+        { "role": "generator", "modelClass": "reasoning", "configPath": "subagents.generator.model" }
+      ],
+      "trifoil": { "cost": 0.5, "quality": 0.92, "time": 0.55 },
+      "rationale": "Spec create needs a reasoning-class model. A fast model here lowers quality more than it saves cost. Requirement gate before any specsDir write is a hard rule.",
+      "skills": ["zoto-create-spec"],
+      "mcp": []
+    },
+    {
+      "id": "H.spec-execute",
+      "label": "Spec execute with judge",
+      "template": "zoto-spec-execute + adversarial judge",
+      "when": "A spec exists and is ready; user asked to execute",
+      "roles": [
+        { "role": "executor", "modelClass": "capable", "configPath": "subagents.executor.model" },
+        { "role": "subtask", "modelClass": "capable", "configPath": "subagents.subtask.model" },
+        { "role": "judge", "modelClass": "judge", "configPath": "subagents.judge.model" }
+      ],
+      "trifoil": { "cost": 0.7, "quality": 0.95, "time": 0.7 },
+      "rationale": "Parallel subtasks buy time; the judge buys quality. Token budgets from modelConfig cap cost. Doer and reviewer stay separate.",
+      "skills": ["zoto-execute-spec", "zoto-judge-spec"],
+      "mcp": []
+    },
+    {
+      "id": "H.greybox",
+      "label": "Grey-box then feel",
+      "template": "d20-game-inception stages 2-4",
+      "when": "New playable loop, boring game, stiff controls, fun check not yet passed",
+      "roles": [{ "role": "host", "modelClass": "capable" }],
+      "trifoil": { "cost": 0.25, "quality": 0.88, "time": 0.3 },
+      "rationale": "Art before fun check is wasted cost and time. Grey-box is the quality gate that makes later asset spend rational.",
+      "skills": ["greybox-and-feel"],
+      "mcp": []
+    },
+    {
+      "id": "H.uhd",
+      "label": "UHD orchestrator after handoff",
+      "template": "d20-orchestrator production-handoff",
+      "when": "User asked for UHD/AAA, hero GPU assets, or 1080p60 capture, and brief plus production-handoff.json are approved",
+      "roles": [{ "role": "host", "modelClass": "capable" }],
+      "trifoil": { "cost": 0.85, "quality": 0.97, "time": 0.8 },
+      "rationale": "Highest quality path and highest cost/time. GPU batches stay off until approval. zoto is the GPU host.",
+      "skills": ["d20-orchestrator", "ai-asset-pipeline", "package-and-ship"],
+      "mcp": ["d20-open-game-studio"]
+    },
+    {
+      "id": "H.botz-gap",
+      "label": "Botz capability gap",
+      "template": "botz-mcp chained workflow",
+      "when": "Needed skill is not in the installed plugin set, or Botz search is the assessment path",
+      "roles": [{ "role": "host", "modelClass": "host" }],
+      "trifoil": { "cost": 0.3, "quality": 0.8, "time": 0.35 },
+      "rationale": "Botz skill_search with QSC objective maps onto the trifoil. Prefer compressed CRUX bundles. Deterministic assessment: covered flag, score, token estimates.",
+      "skills": ["botz-mcp"],
+      "mcp": ["Botz"]
+    },
+    {
+      "id": "H.memory",
+      "label": "Memory recall or record",
+      "template": "crux-memories commands",
+      "when": "Non-trivial work, durable decision, or explicit /crux-* command",
+      "roles": [{ "role": "host", "modelClass": "host" }],
+      "trifoil": { "cost": 0.1, "quality": 0.8, "time": 0.1 },
+      "rationale": "Cheap quality: prior decisions prevent rework. Skip entirely under amnesia unless the user invoked a memory command.",
+      "skills": ["crux-skill-memory-crud", "crux-skill-memory-index"],
+      "mcp": ["crux-memories"]
+    },
+    {
+      "id": "H.eval",
+      "label": "Eval draft or run",
+      "template": "zoto-eval-system + CRUX evals.json",
+      "when": "User asked about evals, coverage, or to draft/run evals",
+      "roles": [{ "role": "host", "modelClass": "capable" }],
+      "trifoil": { "cost": 0.45, "quality": 0.9, "time": 0.5 },
+      "rationale": "This repo has no .zoto/eval-system/config.yml yet, so init comes first. Drafts use the CRUX plugin evals.json shape so later runs are comparable.",
+      "skills": ["zoto-help-evals", "zoto-create-evals"],
+      "mcp": []
+    },
+    {
+      "id": "H.gpu-zoto",
+      "label": "GPU work on zoto",
+      "template": "package-and-ship intro video + user GPU preference",
+      "when": "Filming, QA_GPU, local model inference, Blender GPU, ComfyUI, TRELLIS",
+      "roles": [{ "role": "gpu-worker", "modelClass": "none" }],
+      "trifoil": { "cost": 0.6, "quality": 0.95, "time": 0.55 },
+      "rationale": "This cloud VM has no GPU. Running GPU jobs here fails quality. zoto is the deterministic host. Time includes dispatch; quality requires a real GPU.",
+      "skills": ["package-and-ship", "ai-asset-pipeline"],
+      "mcp": ["blender"]
+    },
+    {
+      "id": "H.qa",
+      "label": "Browser and repo QA",
+      "template": "pnpm check && pnpm qa; game test hooks",
+      "when": "UI, layout, gameplay, or pre-push verification",
+      "roles": [{ "role": "host", "modelClass": "capable" }],
+      "trifoil": { "cost": 0.35, "quality": 0.9, "time": 0.5 },
+      "rationale": "pnpm qa is long without a GPU. Software frames are slow; pass false to step() when the picture is not needed. Quality requires exercising the flow, not a single screenshot.",
+      "skills": ["package-and-ship", "greybox-and-feel"],
+      "mcp": []
+    },
+    {
+      "id": "H.ship",
+      "label": "Package and ship",
+      "template": "package-and-ship release gates",
+      "when": "Ship, publish, deploy, intro video, desktop/mobile package",
+      "roles": [{ "role": "host", "modelClass": "capable" }],
+      "trifoil": { "cost": 0.5, "quality": 0.93, "time": 0.6 },
+      "rationale": "Dry-run then explicit approval. No Docker Hub. Intro video on zoto with audible adaptive audio.",
+      "skills": ["package-and-ship", "audio-and-music"],
+      "mcp": []
+    }
+  ],
+  "nodes": [
+    { "id": "S.utterance", "kind": "sensory", "label": "User utterance and command", "layer": 0, "view": "intake", "status": "live", "summary": "What the user asked, including slash commands.", "rationale": "Intent starts here. Commands are stronger signals than paraphrase." },
+    { "id": "S.objective", "kind": "sensory", "label": "Trifoil objective", "layer": 0, "view": "intake", "status": "live", "summary": "balanced, quality, cost, or time.", "rationale": "The lens is always cost, quality, and time. The objective only changes weights." },
+    { "id": "S.modelConfig", "kind": "sensory", "label": "Model config", "layer": 0, "view": "intake", "status": "live", "summary": "Host model, spec role models, token budgets, reasoning ladder.", "rationale": "Harness legality depends on model class. Spec create cannot run on a fast-only model." },
+    { "id": "S.repo", "kind": "sensory", "label": "Repo and game context", "layer": 0, "view": "intake", "status": "live", "summary": "Game slug, brief, progress, spec, eval init.", "rationale": "Existing games already chose Three.js, pnpm, and layer recipes. Do not re-pick the engine." },
+    { "id": "S.hardware", "kind": "sensory", "label": "Hardware", "layer": 0, "view": "intake", "status": "live", "summary": "Cloud VM has no GPU; zoto is the GPU box.", "rationale": "GPU jobs are a placement decision, not a model decision." },
+    { "id": "S.plugins", "kind": "sensory", "label": "Plugins and MCP", "layer": 0, "view": "intake", "status": "live", "summary": "User-level OGS, CRUX, spec-system, Botz, D20 MCP.", "rationale": "Never vendor plugins into .cursor/. Missing plugins change the path to install/verify, not to copy." },
+    { "id": "S.memory", "kind": "sensory", "label": "Memories", "layer": 0, "view": "intake", "status": "live", "summary": "Project and user memory indexes.", "rationale": "MCP inside this repo returns only project memories, so user index is a separate read." },
+    { "id": "S.telemetry", "kind": "sensory", "label": "Telemetry config", "layer": 0, "view": "intake", "status": "live", "summary": "Local store always on. Central OTEL is opt-in.", "rationale": "Hooks capture skill usage locally. Central export needs an explicit opt-in." },
+
+    { "id": "G.security", "kind": "gate", "label": "Security and secrets", "layer": 1, "view": "intake", "status": "live", "summary": "No secrets in files, flags, or client bundles. Loopback binds. Zod on untrusted input.", "rationale": "Hard gate. Trifoil never overrides it." },
+    { "id": "G.noVendor", "kind": "gate", "label": "Never vendor plugins", "layer": 1, "view": "intake", "status": "live", "summary": "Do not copy skills, hooks, or plugins into .cursor/.", "rationale": "User-level install is the architecture. Vendoring doubles hooks and drifts from zoto-agents." },
+    { "id": "G.pnpm", "kind": "gate", "label": "pnpm and catalog", "layer": 1, "view": "intake", "status": "live", "summary": "pnpm only; latest catalog versions; pnpm audit on add.", "rationale": "Workspace invariant." },
+    { "id": "G.gpuZoto", "kind": "gate", "label": "GPU jobs on zoto", "layer": 1, "view": "intake", "status": "live", "summary": "GPU rendering, filming, QA_GPU, local inference run on zoto.", "rationale": "Hard placement gate from user preference and missing cloud GPU." },
+    { "id": "G.editorMcp", "kind": "gate", "label": "Editor MCP approval", "layer": 1, "view": "intake", "status": "live", "summary": "Blender, Unity, Unreal, Genex need explicit user approval.", "rationale": "These tools run with user permissions. Ask first." },
+    { "id": "G.layers", "kind": "gate", "label": "Layer stack and content tables", "layer": 1, "view": "intake", "status": "live", "summary": "Imports point down. New content is a table row. No id tests in game code.", "rationale": "Repo architecture gate for game edits." },
+    { "id": "G.funCheck", "kind": "gate", "label": "Fun check before art spend", "layer": 1, "view": "intake", "status": "live", "summary": "No paid or slow asset pipeline before the user passes the fun check.", "rationale": "Inception template assetPipelineAfterStageNumber is 3." },
+    { "id": "G.specModel", "kind": "gate", "label": "Reasoning model for spec create", "layer": 1, "view": "intake", "status": "live", "summary": "Generator spawn must be reasoning-class.", "rationale": "A fast model on spec create fails the spec-system contract." },
+    { "id": "G.approval", "kind": "gate", "label": "Human approval gates", "layer": 1, "view": "intake", "status": "live", "summary": "Plan, paid API, live publish, fun check: only the user passes.", "rationale": "Quality includes not faking consent." },
+    { "id": "G.telemetryLocal", "kind": "gate", "label": "Local telemetry always", "layer": 1, "view": "intake", "status": "live", "summary": "Every D20 skill, hook, MCP, and organism query records a local event.", "rationale": "The user owns the metrics. Local capture does not require central collection." },
+    { "id": "G.otelOptIn", "kind": "gate", "label": "OTEL opt-in", "layer": 1, "view": "intake", "status": "live", "summary": "Central export only after opt-in, to a user endpoint or mcp.botz.ai.", "rationale": "mcp.botz.ai requires GitHub SSO and a valid approved account. Never export by default." },
+
+    { "id": "D.intent", "kind": "decision", "label": "Intent family", "layer": 2, "view": "harness", "status": "live", "summary": "Classify: question, small edit, new game, spec, eval, memory, GPU, ship, capability gap.", "rationale": "Exclusive enough to pick a primary harness; secondary harnesses may still attach (memory, QA)." },
+    { "id": "D.harness", "kind": "decision", "label": "Harness archetype", "layer": 3, "view": "harness", "status": "live", "summary": "Pick the optimal harness after gates and modelConfig.", "rationale": "Templates make the choice deterministic; trifoil ranks remaining legal harnesses." },
+    { "id": "D.trifoil", "kind": "decision", "label": "Trifoil rank", "layer": 3, "view": "harness", "status": "live", "summary": "Score legal options with the active objective weights.", "rationale": "Same three axes every time. User can tilt toward quality, cost, or time." },
+    { "id": "D.engine", "kind": "decision", "label": "Engine", "layer": 2, "view": "studio", "status": "live", "summary": "Existing D20-games titles stay Three.js. New 2D may use Phaser. Native only if asked.", "rationale": "This repo is a browser Three.js monorepo. Re-picking Godot without a request wastes time." },
+    { "id": "D.assets", "kind": "decision", "label": "Asset path", "layer": 2, "view": "studio", "status": "live", "summary": "Procedural/Blender first; TRELLIS only after fun check, licence, GPU, and game-specific bans.", "rationale": "Highland Fury currently bans TRELLIS and Stable Audio. Game progress wins over catalog defaults." },
+
+    { "id": "H.direct", "kind": "harness", "label": "Direct edit", "layer": 3, "view": "harness", "status": "live", "summary": "Single agent, documented recipe.", "rationale": "See harness H.direct.", "harnessId": "H.direct", "trifoil": { "cost": 0.15, "quality": 0.7, "time": 0.15 } },
+    { "id": "H.explore", "kind": "harness", "label": "Explore", "layer": 3, "view": "harness", "status": "live", "summary": "Read-only map.", "rationale": "See harness H.explore.", "harnessId": "H.explore", "trifoil": { "cost": 0.2, "quality": 0.75, "time": 0.25 } },
+    { "id": "H.inception", "kind": "harness", "label": "Inception", "layer": 3, "view": "harness", "status": "live", "summary": "D20 inception template.", "rationale": "See harness H.inception.", "harnessId": "H.inception", "trifoil": { "cost": 0.55, "quality": 0.95, "time": 0.6 } },
+    { "id": "H.director", "kind": "harness", "label": "Game director", "layer": 3, "view": "harness", "status": "live", "summary": "Quick-win ladder.", "rationale": "See harness H.director.", "harnessId": "H.director", "trifoil": { "cost": 0.4, "quality": 0.85, "time": 0.4 } },
+    { "id": "H.spec-create", "kind": "harness", "label": "Spec create", "layer": 3, "view": "harness", "status": "live", "summary": "Reasoning generator.", "rationale": "See harness H.spec-create.", "harnessId": "H.spec-create", "trifoil": { "cost": 0.5, "quality": 0.92, "time": 0.55 } },
+    { "id": "H.spec-execute", "kind": "harness", "label": "Spec execute", "layer": 3, "view": "harness", "status": "live", "summary": "Executor, subtasks, judge.", "rationale": "See harness H.spec-execute.", "harnessId": "H.spec-execute", "trifoil": { "cost": 0.7, "quality": 0.95, "time": 0.7 } },
+    { "id": "H.greybox", "kind": "harness", "label": "Grey-box", "layer": 3, "view": "harness", "status": "live", "summary": "Fun before art.", "rationale": "See harness H.greybox.", "harnessId": "H.greybox", "trifoil": { "cost": 0.25, "quality": 0.88, "time": 0.3 } },
+    { "id": "H.uhd", "kind": "harness", "label": "UHD orchestrator", "layer": 3, "view": "harness", "status": "live", "summary": "GPU after handoff.", "rationale": "See harness H.uhd.", "harnessId": "H.uhd", "trifoil": { "cost": 0.85, "quality": 0.97, "time": 0.8 } },
+    { "id": "H.botz-gap", "kind": "harness", "label": "Botz gap", "layer": 3, "view": "harness", "status": "live", "summary": "MCP skill assessment.", "rationale": "See harness H.botz-gap.", "harnessId": "H.botz-gap", "trifoil": { "cost": 0.3, "quality": 0.8, "time": 0.35 } },
+    { "id": "H.memory", "kind": "harness", "label": "Memory", "layer": 3, "view": "memory-crux", "status": "live", "summary": "Recall and record.", "rationale": "See harness H.memory.", "harnessId": "H.memory", "trifoil": { "cost": 0.1, "quality": 0.8, "time": 0.1 } },
+    { "id": "H.eval", "kind": "harness", "label": "Evals", "layer": 3, "view": "memory-crux", "status": "live", "summary": "Draft or run evals.", "rationale": "See harness H.eval.", "harnessId": "H.eval", "trifoil": { "cost": 0.45, "quality": 0.9, "time": 0.5 } },
+    { "id": "H.gpu-zoto", "kind": "harness", "label": "GPU on zoto", "layer": 3, "view": "ship", "status": "live", "summary": "Dispatch GPU work.", "rationale": "See harness H.gpu-zoto.", "harnessId": "H.gpu-zoto", "trifoil": { "cost": 0.6, "quality": 0.95, "time": 0.55 } },
+    { "id": "H.qa", "kind": "harness", "label": "QA", "layer": 3, "view": "ship", "status": "live", "summary": "check and qa.", "rationale": "See harness H.qa.", "harnessId": "H.qa", "trifoil": { "cost": 0.35, "quality": 0.9, "time": 0.5 } },
+    { "id": "H.ship", "kind": "harness", "label": "Ship", "layer": 3, "view": "ship", "status": "live", "summary": "Release gates.", "rationale": "See harness H.ship.", "harnessId": "H.ship", "trifoil": { "cost": 0.5, "quality": 0.93, "time": 0.6 } },
+
+    { "id": "O.game-director", "kind": "organ", "label": "game-director", "layer": 4, "view": "studio", "status": "live", "summary": "End-to-end game entry.", "rationale": "Broad make/build/polish/ship requests.", "skill": "game-director" },
+    { "id": "O.d20-inception", "kind": "organ", "label": "d20-inception", "layer": 4, "view": "studio", "status": "live", "summary": "Spec-backed planning.", "rationale": "/D20-inception and plan-before-code.", "skill": "d20-inception", "command": "/D20-inception" },
+    { "id": "O.d20-orchestrator", "kind": "organ", "label": "d20-orchestrator", "layer": 4, "view": "studio", "status": "live", "summary": "UHD phases and D20 MCP batches.", "rationale": "Only after brief and handoff approval.", "skill": "d20-orchestrator", "mcp": "d20-open-game-studio" },
+    { "id": "O.skill-chain", "kind": "organ", "label": "skill-chain-orchestrator", "layer": 4, "view": "studio", "status": "live", "summary": "Jev routing and design graph.", "rationale": "Internal routing only. Never show graph labels as starter ideas.", "skill": "skill-chain-orchestrator" },
+    { "id": "O.greybox", "kind": "organ", "label": "greybox-and-feel", "layer": 4, "view": "studio", "status": "live", "summary": "Quick win and feel.", "rationale": "Rungs 1-3.", "skill": "greybox-and-feel" },
+    { "id": "O.threejs", "kind": "organ", "label": "engine-3d-threejs", "layer": 4, "view": "studio", "status": "live", "summary": "Three.js browser worlds.", "rationale": "Default engine for this repo.", "skill": "engine-3d-threejs" },
+    { "id": "O.phaser", "kind": "organ", "label": "engine-2d-phaser", "layer": 4, "view": "studio", "status": "live", "summary": "2D Phaser 4.", "rationale": "Only when the user asked for 2D.", "skill": "engine-2d-phaser" },
+    { "id": "O.native", "kind": "organ", "label": "engine-native-godot-bevy", "layer": 4, "view": "studio", "status": "live", "summary": "Godot, Bevy, Unity/Unreal MCP.", "rationale": "Out of tree for current games; editor MCP still needs approval.", "skill": "engine-native-godot-bevy" },
+    { "id": "O.worlds", "kind": "organ", "label": "worlds-and-atmosphere", "layer": 4, "view": "studio", "status": "live", "summary": "Lighting and world.", "rationale": "After grey-box fun check.", "skill": "worlds-and-atmosphere" },
+    { "id": "O.chars", "kind": "organ", "label": "characters-and-animation", "layer": 4, "view": "studio", "status": "live", "summary": "Rigs and motion.", "rationale": "Viewmodel gate if hands exist.", "skill": "characters-and-animation" },
+    { "id": "O.physics", "kind": "organ", "label": "physics-and-destruction", "layer": 4, "view": "studio", "status": "live", "summary": "Rapier/Jolt.", "rationale": "Fixed step; catalog already has Rapier.", "skill": "physics-and-destruction" },
+    { "id": "O.yuka", "kind": "organ", "label": "game-ai-yuka", "layer": 4, "view": "studio", "status": "live", "summary": "Enemy AI.", "rationale": "Catalog already has yuka.", "skill": "game-ai-yuka" },
+    { "id": "O.levels", "kind": "organ", "label": "procedural-levels", "layer": 4, "view": "studio", "status": "live", "summary": "Seeded levels.", "rationale": "World draws use SeededRng.", "skill": "procedural-levels" },
+    { "id": "O.vfx", "kind": "organ", "label": "vfx-and-particles", "layer": 4, "view": "studio", "status": "live", "summary": "three.quarks.", "rationale": "Catalog already has three.quarks.", "skill": "vfx-and-particles" },
+    { "id": "O.audio", "kind": "organ", "label": "audio-and-music", "layer": 4, "view": "studio", "status": "live", "summary": "Adaptive soundtrack.", "rationale": "packages/audio in this workspace. ACE-Step is GPU and later-rung.", "skill": "audio-and-music" },
+    { "id": "O.assets", "kind": "organ", "label": "ai-asset-pipeline", "layer": 4, "view": "studio", "status": "live", "summary": "Art pipeline.", "rationale": "After fun check; licence and cost gates.", "skill": "ai-asset-pipeline" },
+    { "id": "O.gesture", "kind": "organ", "label": "gesture-controls", "layer": 4, "view": "studio", "status": "live", "summary": "Webcam MediaPipe.", "rationale": "Only if asked; keyboard fallback required. Catalog has tasks-vision.", "skill": "gesture-controls" },
+    { "id": "O.net", "kind": "organ", "label": "multiplayer", "layer": 4, "view": "studio", "status": "live", "summary": "Online play.", "rationale": "Aegis already has a WS hub. Colyseus is the D20 skill for new netcode; do not swap Aegis unless asked.", "skill": "multiplayer-colyseus" },
+    { "id": "O.ship", "kind": "organ", "label": "package-and-ship", "layer": 4, "view": "ship", "status": "live", "summary": "QA and release.", "rationale": "Rung 8.", "skill": "package-and-ship" },
+    { "id": "O.botz", "kind": "organ", "label": "botz-mcp", "layer": 4, "view": "harness", "status": "live", "summary": "Skill and agent corpus.", "rationale": "Deterministic assessment via search scores, covered flag, CRUX bundles.", "skill": "botz-mcp", "mcp": "Botz" },
+    { "id": "O.botz-3d", "kind": "organ", "label": "d20-ai-3d-graphics catalogue", "layer": 4, "view": "studio", "status": "live", "summary": "Botz 3D skills: concept, image-to-3D, Blender, budget, lighting, VFX.", "rationale": "Use when OGS ai-asset-pipeline needs the finer 3D catalogue. Start at d20-ai-3d-graphics-index.", "skill": "d20-ai-3d-graphics-index", "mcp": "Botz" },
+    { "id": "O.crux-compress", "kind": "organ", "label": "CRUX compress", "layer": 4, "view": "memory-crux", "status": "live", "summary": "Compress markdown.", "rationale": "Load CRUX.md only when compressing or validating. Abort if reduction is not significant.", "command": "/crux-compress" },
+    { "id": "O.memory", "kind": "organ", "label": "CRUX memories", "layer": 4, "view": "memory-crux", "status": "live", "summary": "recall/remember/dream/forget.", "rationale": "Cite [memory:title]. Rebuild index after writes.", "command": "/crux-recall" },
+    { "id": "O.spec", "kind": "organ", "label": "Spec system", "layer": 4, "view": "harness", "status": "live", "summary": "init/create/judge/execute.", "rationale": "Config lives at .zoto/spec-system/config.yml. Memory extension is enabled.", "command": "/z-spec-create" },
+    { "id": "O.eval", "kind": "organ", "label": "Eval system", "layer": 4, "view": "memory-crux", "status": "live", "summary": "Eval commands.", "rationale": "Help-intent routes to /z-eval-help. Config missing: /z-eval-init first.", "command": "/z-eval-help" },
+    { "id": "O.organism-mcp", "kind": "organ", "label": "organism MCP", "layer": 4, "view": "harness", "status": "live", "summary": "Query graph, neighbors, rank, and force layout.", "rationale": "Repo stdio MCP at scripts/organism-mcp.mjs. Register at user level; never vendor into .cursor/.", "mcp": "d20-decision-organism" },
+    { "id": "O.telemetry", "kind": "organ", "label": "D20 telemetry hooks", "layer": 4, "view": "memory-crux", "status": "live", "summary": "Local metrics plus opt-in OTEL.", "rationale": "scripts/hooks/d20-telemetry.mjs writes .d20/telemetry/events.jsonl. Central export is opt-in.", "mcp": "d20-decision-organism" },
+
+    { "id": "Z.trace", "kind": "outcome", "label": "Decision trace", "layer": 5, "view": "harness", "status": "live", "summary": "Selected harness, skills, tools, models, trifoil scores, fired gates.", "rationale": "The organism is useful only if the trace is inspectable." },
+    { "id": "Z.deny", "kind": "outcome", "label": "Denied by gate", "layer": 5, "view": "intake", "status": "live", "summary": "Hard gate stopped the path.", "rationale": "Report the gate and the legal alternative." }
+  ],
+  "edges": [
+    { "id": "E.utt-intent", "from": "S.utterance", "to": "D.intent", "label": "classify", "determinism": "organic", "criteria": "always after gates", "rationale": "Intent is read from the utterance; classification can use judgment after hard gates." },
+    { "id": "E.obj-trifoil", "from": "S.objective", "to": "D.trifoil", "label": "set weights", "determinism": "hard", "criteria": "objective in {balanced,quality,cost,time} else balanced", "rationale": "Weights are a table, not a guess." },
+    { "id": "E.model-harness", "from": "S.modelConfig", "to": "D.harness", "label": "model legality", "determinism": "hard", "criteria": "H.spec-create requires reasoning-class generator model", "rationale": "modelConfig is an input, not a suggestion." },
+    { "id": "E.hw-gpu", "from": "S.hardware", "to": "G.gpuZoto", "label": "place GPU", "determinism": "hard", "criteria": "gpuJob && !hostGpu", "rationale": "Cloud VM cannot film or run local models." },
+    { "id": "E.sec-deny", "from": "G.security", "to": "Z.deny", "label": "deny secret or non-loopback", "determinism": "hard", "criteria": "secret in file/flag/bundle OR bind not loopback", "rationale": "Hard deny." },
+    { "id": "E.vendor-deny", "from": "G.noVendor", "to": "Z.deny", "label": "deny vendoring", "determinism": "hard", "criteria": "request copies plugin into .cursor/", "rationale": "Hard deny." },
+    { "id": "E.gpu-harness", "from": "G.gpuZoto", "to": "H.gpu-zoto", "label": "dispatch zoto", "determinism": "hard", "criteria": "gpuJob", "rationale": "Placement is not scored; it is required." },
+    { "id": "E.fun-block-assets", "from": "G.funCheck", "to": "H.greybox", "label": "hold art spend", "determinism": "hard", "criteria": "new game && fun check not passed && asset pipeline requested", "rationale": "Quality of the loop beats prettier boxes." },
+    { "id": "E.specmodel-create", "from": "G.specModel", "to": "H.spec-create", "label": "require reasoning", "determinism": "hard", "criteria": "intent spec-create", "rationale": "Illegal if generator model is fast-only." },
+    { "id": "E.intent-direct", "from": "D.intent", "to": "H.direct", "label": "small recipe edit", "determinism": "gated", "criteria": "single recipe change on existing game", "rationale": "Cheapest legal path.", "exclusiveGroup": "primary-harness", "priority": 40 },
+    { "id": "E.intent-explore", "from": "D.intent", "to": "H.explore", "label": "question only", "determinism": "gated", "criteria": "read-only question", "rationale": "Do not edit.", "exclusiveGroup": "primary-harness", "priority": 50 },
+    { "id": "E.intent-inception", "from": "D.intent", "to": "H.inception", "label": "plan new game", "determinism": "gated", "criteria": "/D20-inception OR plan/spec a new game", "rationale": "Template-backed.", "exclusiveGroup": "primary-harness", "priority": 80 },
+    { "id": "E.intent-director", "from": "D.intent", "to": "H.director", "label": "build game now", "determinism": "gated", "criteria": "make/build/polish game AND idea known AND no spec request", "rationale": "Faster than inception when the user asked to build.", "exclusiveGroup": "primary-harness", "priority": 70 },
+    { "id": "E.intent-spec-create", "from": "D.intent", "to": "H.spec-create", "label": "multi-step plan", "determinism": "gated", "criteria": "3+ changes OR ambiguous initiative OR /z-spec-create", "rationale": "Requirement gate first.", "exclusiveGroup": "primary-harness", "priority": 75 },
+    { "id": "E.intent-spec-exec", "from": "D.intent", "to": "H.spec-execute", "label": "run spec", "determinism": "gated", "criteria": "/z-spec-execute OR ready spec", "rationale": "Judge after doer.", "exclusiveGroup": "primary-harness", "priority": 85 },
+    { "id": "E.intent-eval", "from": "D.intent", "to": "H.eval", "label": "evals", "determinism": "gated", "criteria": "eval help, coverage, draft, or run", "rationale": "Init if config missing.", "exclusiveGroup": "primary-harness", "priority": 60 },
+    { "id": "E.intent-botz", "from": "D.intent", "to": "H.botz-gap", "label": "missing capability", "determinism": "organic", "criteria": "needed skill not installed locally OR Botz catalogue is the source", "rationale": "Search with trifoil mapped to QSC objective." },
+    { "id": "E.attach-memory", "from": "D.intent", "to": "H.memory", "label": "always recall unless amnesia", "determinism": "hard", "criteria": "enableMemories && !amnesia && non-trivial", "rationale": "Secondary harness; does not replace the primary." },
+    { "id": "E.trifoil-rank", "from": "D.harness", "to": "D.trifoil", "label": "score survivors", "determinism": "hard", "criteria": "more than one legal primary harness", "rationale": "Deterministic score, documented tie-break." },
+    { "id": "E.direct-three", "from": "H.direct", "to": "O.threejs", "label": "existing 3D game", "determinism": "gated", "criteria": "edit under games/* 3D title", "rationale": "Stay on the repo engine." },
+    { "id": "E.director-grey", "from": "H.director", "to": "O.greybox", "label": "quick win first", "determinism": "hard", "criteria": "new playable loop", "rationale": "Director always starts with the core loop." },
+    { "id": "E.inception-skill", "from": "H.inception", "to": "O.d20-inception", "label": "run inception", "determinism": "hard", "criteria": "H.inception selected", "rationale": "Load the inception skill and template." },
+    { "id": "E.inception-spec", "from": "H.inception", "to": "O.spec", "label": "handoff after approval", "determinism": "gated", "criteria": "plan approved", "rationale": "Do not create specs before yes." },
+    { "id": "E.uhd-orch", "from": "H.uhd", "to": "O.d20-orchestrator", "label": "UHD path", "determinism": "gated", "criteria": "handoff approved && GPU needed", "rationale": "Then H.gpu-zoto for batches." },
+    { "id": "E.assets-3dcat", "from": "D.assets", "to": "O.botz-3d", "label": "fine 3D catalogue", "determinism": "organic", "criteria": "3D asset work && Botz available", "rationale": "Index skill first, then specialist." },
+    { "id": "E.engine-phaser", "from": "D.engine", "to": "O.phaser", "label": "2D request", "determinism": "gated", "criteria": "user asked 2D/Phaser/pixel", "rationale": "Do not Phaser a Three.js game." },
+    { "id": "E.engine-native", "from": "D.engine", "to": "O.native", "label": "native request", "determinism": "gated", "criteria": "user asked Godot/Bevy/Unity/Unreal", "rationale": "Editor MCP still gated." },
+    { "id": "E.qa-ship", "from": "H.qa", "to": "O.ship", "label": "verify", "determinism": "gated", "criteria": "UI or pre-push", "rationale": "Evidence over claims." },
+    { "id": "E.ship-skill", "from": "H.ship", "to": "O.ship", "label": "release", "determinism": "gated", "criteria": "ship/publish/intro video", "rationale": "Approval after dry-run." },
+    { "id": "E.memory-organ", "from": "H.memory", "to": "O.memory", "label": "memory ops", "determinism": "hard", "criteria": "H.memory attached", "rationale": "Use skills, not raw file writes, except reading the index." },
+    { "id": "E.eval-organ", "from": "H.eval", "to": "O.eval", "label": "eval ops", "determinism": "hard", "criteria": "H.eval selected", "rationale": "Help skill before inferred eval answers." },
+    { "id": "E.botz-organ", "from": "H.botz-gap", "to": "O.botz", "label": "search corpus", "determinism": "hard", "criteria": "H.botz-gap selected", "rationale": "skill_search then get_compressed when available." },
+    { "id": "E.crux-later", "from": "S.utterance", "to": "O.crux-compress", "label": "compress request", "determinism": "gated", "criteria": "user asked to CRUX-compress", "rationale": "This organism's prose is the source; compress later, do not edit generated CRUX." },
+    { "id": "E.harness-trace", "from": "D.trifoil", "to": "Z.trace", "label": "emit trace", "determinism": "hard", "criteria": "activation complete", "rationale": "Navigable output: ids, scores, gates, models." },
+    { "id": "E.approve-block", "from": "G.approval", "to": "Z.deny", "label": "wait for user", "determinism": "hard", "criteria": "required approval missing", "rationale": "Stop rather than invent consent." },
+    { "id": "E.mcp-ask", "from": "G.editorMcp", "to": "G.approval", "label": "ask before editor MCP", "determinism": "hard", "criteria": "Blender/Unity/Unreal/Genex MCP", "rationale": "Approval is the next gate." },
+    { "id": "E.layers-direct", "from": "G.layers", "to": "H.direct", "label": "recipe edits", "determinism": "gated", "criteria": "game content or layer change", "rationale": "Follow ARCHITECTURE recipes." },
+    { "id": "E.pnpm-direct", "from": "G.pnpm", "to": "H.direct", "label": "dependency add", "determinism": "hard", "criteria": "adding a JS dependency", "rationale": "pnpm + catalog latest + audit." },
+    { "id": "E.tel-local", "from": "S.telemetry", "to": "G.telemetryLocal", "label": "capture locally", "determinism": "hard", "criteria": "any D20 skill, hook, MCP, or organism query", "rationale": "Local metrics are mandatory for the user." },
+    { "id": "E.tel-organ", "from": "G.telemetryLocal", "to": "O.telemetry", "label": "write local event", "determinism": "hard", "criteria": "G.telemetryLocal fired", "rationale": "Append events.jsonl under .d20/telemetry." },
+    { "id": "E.tel-optin", "from": "O.telemetry", "to": "G.otelOptIn", "label": "maybe export", "determinism": "hard", "criteria": "D20_TELEMETRY_OPT_IN", "rationale": "No central export without opt-in." },
+    { "id": "E.query-mcp", "from": "D.harness", "to": "O.organism-mcp", "label": "query organism", "determinism": "gated", "criteria": "agent needs graph neighbors, rank, or layout", "rationale": "CLI and MCP share the same graph loader." }
+  ]
+}

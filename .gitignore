@@ -14,3 +14,4 @@ dist-runtime/
 **/artifacts/play.wav
 **/artifacts/desktop.webm
 **/artifacts/portrait.webm
+.d20/telemetry/

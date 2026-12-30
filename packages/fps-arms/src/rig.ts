@@ -440,8 +440,9 @@ function hideLongSleeves(root: THREE.Object3D): void {
   });
 }
 
-function tuneGloveMaterials(root: THREE.Object3D, look: ArmsLook): void {
+function tuneGloveMaterials(root: THREE.Object3D, look: ArmsLook): THREE.Material[] {
   const palette = LOOKS[look];
+  const cloned: THREE.Material[] = [];
   root.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return;
     obj.castShadow = false;
@@ -451,6 +452,7 @@ function tuneGloveMaterials(root: THREE.Object3D, look: ArmsLook): void {
     const tuned = src.map((raw) => {
       if (!(raw instanceof THREE.MeshStandardMaterial)) return raw;
       const m = raw.clone();
+      cloned.push(m);
       forceOpaque(m);
       m.envMapIntensity = 0.34;
       m.metalness = Math.min(m.metalness, 0.04);
@@ -482,6 +484,27 @@ function tuneGloveMaterials(root: THREE.Object3D, look: ArmsLook): void {
     });
     obj.material = Array.isArray(obj.material) ? tuned : tuned[0]!;
   });
+  return cloned;
+}
+
+function bindArmsDispose(
+  host: THREE.Object3D,
+  cloned: ReturnType<typeof cloneSkinnedGlb>,
+  materials: THREE.Material[],
+): void {
+  host.userData.disposeSkinnedArms = () => {
+    cloned.dispose();
+    for (const material of materials) material.dispose();
+    host.getObjectByName("Armature_L")?.removeFromParent();
+    host.getObjectByName("Armature_R")?.removeFromParent();
+    delete host.userData.disposeSkinnedArms;
+  };
+}
+
+/** Releases per-instance skeletons and cloned glove materials. Shared GLB buffers stay cached. */
+export function disposeSkinnedArms(host: THREE.Object3D): void {
+  const dispose = host.userData.disposeSkinnedArms as (() => void) | undefined;
+  dispose?.();
 }
 
 function socketOf(root: THREE.Object3D, name: string): THREE.Object3D | null {
@@ -589,7 +612,7 @@ export function attachSkinnedHands(
   const cloned = cloneSkinnedGlb(gltf);
   captureRest(cloned.root);
   hideLongSleeves(cloned.root);
-  tuneGloveMaterials(cloned.root, look);
+  const materials = tuneGloveMaterials(cloned.root, look);
   const host = left.parent ?? cloned.root;
   const armL = cloned.root.getObjectByName("Armature_L");
   const armR = cloned.root.getObjectByName("Armature_R");
@@ -598,6 +621,7 @@ export function attachSkinnedHands(
   poseSkinnedHands(host, id, 0, 0);
   left.userData.skinnedRoot = host;
   right.userData.skinnedRoot = host;
+  bindArmsDispose(host, cloned, materials);
   return host;
 }
 
@@ -610,11 +634,12 @@ export function attachHeldArms(
   const cloned = cloneSkinnedGlb(gltf);
   captureRest(cloned.root);
   hideLongSleeves(cloned.root);
-  tuneGloveMaterials(cloned.root, look);
+  const materials = tuneGloveMaterials(cloned.root, look);
   const armL = cloned.root.getObjectByName("Armature_L");
   const armR = cloned.root.getObjectByName("Armature_R");
   if (armL) attachArm(armL, host, "L", scale);
   if (armR) attachArm(armR, host, "R", scale);
+  bindArmsDispose(host, cloned, materials);
   return host;
 }
 

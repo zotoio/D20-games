@@ -3,7 +3,7 @@ import { clamp, damp, lerp } from "@demos/core";
 import { WeaponMotionSpring } from "@demos/render";
 import { WEAPONS, WEAPON_IDS, damageScale, type LobShot, type Weapon, type WeaponId } from "../content/weapons.ts";
 import type { Rig } from "../render/models/index.ts";
-import { poseSkinnedHands, reloadMotion } from "../render/models/weapons/fps-arms.ts";
+import { disposeSkinnedArms, poseSkinnedHands, reloadMotion } from "../render/models/weapons/fps-arms.ts";
 import type { Stage } from "../render/stage.ts";
 import type { Combat, P3, Target } from "./combat.ts";
 import type { Player } from "./player.ts";
@@ -289,6 +289,7 @@ export class WeaponView {
   }
 
   dispose(): void {
+    for (const rig of this.rigs.values()) disposeSkinnedArms(rig.root);
     this.holder.removeFromParent();
   }
 }

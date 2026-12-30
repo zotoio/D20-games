@@ -2,6 +2,7 @@ import {
   CARRY_POSE,
   WRAP_POSE,
   attachHeldArms,
+  disposeSkinnedArms,
   markGripSocket,
   poseHeldArms,
   viewmodelFov,
@@ -238,6 +239,9 @@ export class FirstPersonViewModel {
   private armsReady = false;
   private readonly gripL = new THREE.Object3D();
   private readonly gripR = new THREE.Object3D();
+  private restLeftQ: THREE.Quaternion | null = null;
+  private restBrushQ: THREE.Quaternion | null = null;
+  private restBrushSlot: BrushSlot | null = null;
   private readonly carriedFoodSlots: { key: string; obj: THREE.Object3D }[] = [];
   private readonly carriedSeedSlots: THREE.Object3D[] = [];
 
@@ -630,8 +634,14 @@ export class FirstPersonViewModel {
       const rightWorld = brush
         ? brush.localToWorld(handleLocal)
         : this.brushMount.getWorldPosition(handleLocal);
-      this.gripL.position.copy(this.rigRoot.worldToLocal(leftWorld.clone()));
-      this.gripR.position.copy(this.rigRoot.worldToLocal(rightWorld.clone()));
+      const brushObj = brush ?? this.brushMount;
+      if (this.restBrushSlot !== this.visibleSlot) {
+        this.restBrushQ = null;
+        this.restBrushSlot = this.visibleSlot;
+      }
+      this.seatGrip(this.gripL, this.leftPivot, leftWorld, "left");
+      this.seatGrip(this.gripR, brushObj, rightWorld, "brush");
+      this.rigRoot.updateMatrixWorld(true);
       const carrying = input.carryingFood.length > 0 || input.carryingSeeds > 0;
       const leftArm = this.rigRoot.getObjectByName("Armature_L");
       if (leftArm) {
@@ -657,8 +667,31 @@ export class FirstPersonViewModel {
     renderer.autoClear = prevAutoClear;
   }
 
+  private seatGrip(
+    socket: THREE.Object3D,
+    source: THREE.Object3D,
+    worldPos: THREE.Vector3,
+    rest: "left" | "brush",
+  ): void {
+    socket.position.copy(this.rigRoot.worldToLocal(worldPos.clone()));
+    const sourceQ = source.getWorldQuaternion(new THREE.Quaternion());
+    const restQ = rest === "left" ? this.restLeftQ : this.restBrushQ;
+    if (!restQ) {
+      if (rest === "left") this.restLeftQ = sourceQ.clone();
+      else this.restBrushQ = sourceQ.clone();
+      socket.quaternion.identity();
+      return;
+    }
+    // Palm/finger axes were authored for an unrotated socket. Apply only the
+    // stroke/swap delta so the hip wrap stays put and the hand follows the brush.
+    const delta = sourceQ.multiply(restQ.clone().invert());
+    const rigQ = this.rigRoot.getWorldQuaternion(new THREE.Quaternion());
+    socket.quaternion.copy(rigQ.clone().invert().multiply(delta).multiply(rigQ));
+  }
+
   dispose(): void {
     this.disposed = true;
+    disposeSkinnedArms(this.rigRoot);
     for (const g of this.ownedGeo) g.dispose();
     for (const m of this.ownedMat) m.dispose();
     for (const t of this.ownedTex) t.dispose();

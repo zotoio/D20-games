@@ -2,6 +2,7 @@ import {
   TRIGGER_POSE,
   WRAP_POSE,
   attachHeldArms,
+  disposeSkinnedArms,
   markGripSocket,
   poseHeldArms,
 } from "@demos/fps-arms";
@@ -467,6 +468,7 @@ export class Things {
 
   dispose(): void {
     this.disposed = true;
+    disposeSkinnedArms(this.fpRoot);
     this.stage.vmScene.remove(this.fpRoot);
     for (const g of this.fpOwnedGeo) g.dispose();
     for (const m of this.fpOwnedMat) m.dispose();

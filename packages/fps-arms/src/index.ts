@@ -25,6 +25,7 @@ export {
 export {
   attachHeldArms,
   attachSkinnedHands,
+  disposeSkinnedArms,
   isSkinnedHands,
   markGripSocket,
   poseHeldArms,

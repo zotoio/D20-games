@@ -1,5 +1,6 @@
 export {
   attachSkinnedHands,
+  disposeSkinnedArms,
   isSkinnedHands,
   poseSkinnedHands,
   reloadMotion,

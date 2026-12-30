@@ -43,7 +43,8 @@
       { "id": "in.ogs", "label": "open-game-studio installed", "source": "user-level plugin >= 1.2.0" },
       { "id": "in.crux", "label": "crux-compress installed", "source": "user-level plugin >= 2.11.8" },
       { "id": "in.specSys", "label": "zoto-spec-system installed", "source": "user-level plugin >= 0.10.0" },
-      { "id": "in.botz", "label": "Botz MCP available", "source": "Botz namespace" }
+      { "id": "in.botz", "label": "Botz MCP available", "source": "Botz namespace" },
+      { "id": "in.organismMcp", "label": "Decision organism MCP", "source": "scripts/organism-mcp.mjs registered at user level" }
     ],
     "modelConfig": [
       { "id": "in.hostModel", "label": "Host model slug", "source": "current agent model" },
@@ -55,6 +56,12 @@
       { "id": "in.projMem", "label": "Project memory index", "source": ".crux/memory-index.yml" },
       { "id": "in.userMem", "label": "User memory index", "source": "~/.crux/memory-index.yml and /cursor/stores/user/memory" },
       { "id": "in.amnesia", "label": "Session amnesia", "source": "/crux-amnesia" }
+    ],
+    "telemetry": [
+      { "id": "in.telemetryLocal", "label": "Local telemetry store", "source": ".d20/telemetry/events.jsonl" },
+      { "id": "in.telemetryOptIn", "label": "Central collection opt-in", "source": "D20_TELEMETRY_OPT_IN" },
+      { "id": "in.otelEndpoint", "label": "User OTEL endpoint", "source": "D20_OTEL_ENDPOINT" },
+      { "id": "in.botzCollect", "label": "Use mcp.botz.ai collector", "source": "D20_OTEL_USE_BOTZ", "notes": "Requires GitHub SSO and a valid approved account" }
     ]
   },
   "activation": {
@@ -86,6 +93,10 @@
       {
         "revision": "2026-12-30",
         "note": "Initial organism: trifoil lens, modelConfig inputs, harness archetypes from D20 inception template, spec-system roles, and Botz MCP assessment."
+      },
+      {
+        "revision": "2026-12-30",
+        "note": "Added organism MCP/CLI query surface, force-directed layout, local telemetry hooks, and opt-in OTEL export including mcp.botz.ai."
       }
     ]
   },
@@ -262,6 +273,7 @@
     { "id": "S.hardware", "kind": "sensory", "label": "Hardware", "layer": 0, "view": "intake", "status": "live", "summary": "Cloud VM has no GPU; zoto is the GPU box.", "rationale": "GPU jobs are a placement decision, not a model decision." },
     { "id": "S.plugins", "kind": "sensory", "label": "Plugins and MCP", "layer": 0, "view": "intake", "status": "live", "summary": "User-level OGS, CRUX, spec-system, Botz, D20 MCP.", "rationale": "Never vendor plugins into .cursor/. Missing plugins change the path to install/verify, not to copy." },
     { "id": "S.memory", "kind": "sensory", "label": "Memories", "layer": 0, "view": "intake", "status": "live", "summary": "Project and user memory indexes.", "rationale": "MCP inside this repo returns only project memories, so user index is a separate read." },
+    { "id": "S.telemetry", "kind": "sensory", "label": "Telemetry config", "layer": 0, "view": "intake", "status": "live", "summary": "Local store always on. Central OTEL is opt-in.", "rationale": "Hooks capture skill usage locally. Central export needs an explicit opt-in." },
 
     { "id": "G.security", "kind": "gate", "label": "Security and secrets", "layer": 1, "view": "intake", "status": "live", "summary": "No secrets in files, flags, or client bundles. Loopback binds. Zod on untrusted input.", "rationale": "Hard gate. Trifoil never overrides it." },
     { "id": "G.noVendor", "kind": "gate", "label": "Never vendor plugins", "layer": 1, "view": "intake", "status": "live", "summary": "Do not copy skills, hooks, or plugins into .cursor/.", "rationale": "User-level install is the architecture. Vendoring doubles hooks and drifts from zoto-agents." },
@@ -272,6 +284,8 @@
     { "id": "G.funCheck", "kind": "gate", "label": "Fun check before art spend", "layer": 1, "view": "intake", "status": "live", "summary": "No paid or slow asset pipeline before the user passes the fun check.", "rationale": "Inception template assetPipelineAfterStageNumber is 3." },
     { "id": "G.specModel", "kind": "gate", "label": "Reasoning model for spec create", "layer": 1, "view": "intake", "status": "live", "summary": "Generator spawn must be reasoning-class.", "rationale": "A fast model on spec create fails the spec-system contract." },
     { "id": "G.approval", "kind": "gate", "label": "Human approval gates", "layer": 1, "view": "intake", "status": "live", "summary": "Plan, paid API, live publish, fun check: only the user passes.", "rationale": "Quality includes not faking consent." },
+    { "id": "G.telemetryLocal", "kind": "gate", "label": "Local telemetry always", "layer": 1, "view": "intake", "status": "live", "summary": "Every D20 skill, hook, MCP, and organism query records a local event.", "rationale": "The user owns the metrics. Local capture does not require central collection." },
+    { "id": "G.otelOptIn", "kind": "gate", "label": "OTEL opt-in", "layer": 1, "view": "intake", "status": "live", "summary": "Central export only after opt-in, to a user endpoint or mcp.botz.ai.", "rationale": "mcp.botz.ai requires GitHub SSO and a valid approved account. Never export by default." },
 
     { "id": "D.intent", "kind": "decision", "label": "Intent family", "layer": 2, "view": "harness", "status": "live", "summary": "Classify: question, small edit, new game, spec, eval, memory, GPU, ship, capability gap.", "rationale": "Exclusive enough to pick a primary harness; secondary harnesses may still attach (memory, QA)." },
     { "id": "D.harness", "kind": "decision", "label": "Harness archetype", "layer": 3, "view": "harness", "status": "live", "summary": "Pick the optimal harness after gates and modelConfig.", "rationale": "Templates make the choice deterministic; trifoil ranks remaining legal harnesses." },
@@ -319,6 +333,8 @@
     { "id": "O.memory", "kind": "organ", "label": "CRUX memories", "layer": 4, "view": "memory-crux", "status": "live", "summary": "recall/remember/dream/forget.", "rationale": "Cite [memory:title]. Rebuild index after writes.", "command": "/crux-recall" },
     { "id": "O.spec", "kind": "organ", "label": "Spec system", "layer": 4, "view": "harness", "status": "live", "summary": "init/create/judge/execute.", "rationale": "Config lives at .zoto/spec-system/config.yml. Memory extension is enabled.", "command": "/z-spec-create" },
     { "id": "O.eval", "kind": "organ", "label": "Eval system", "layer": 4, "view": "memory-crux", "status": "live", "summary": "Eval commands.", "rationale": "Help-intent routes to /z-eval-help. Config missing: /z-eval-init first.", "command": "/z-eval-help" },
+    { "id": "O.organism-mcp", "kind": "organ", "label": "organism MCP", "layer": 4, "view": "harness", "status": "live", "summary": "Query graph, neighbors, rank, and force layout.", "rationale": "Repo stdio MCP at scripts/organism-mcp.mjs. Register at user level; never vendor into .cursor/.", "mcp": "d20-decision-organism" },
+    { "id": "O.telemetry", "kind": "organ", "label": "D20 telemetry hooks", "layer": 4, "view": "memory-crux", "status": "live", "summary": "Local metrics plus opt-in OTEL.", "rationale": "scripts/hooks/d20-telemetry.mjs writes .d20/telemetry/events.jsonl. Central export is opt-in.", "mcp": "d20-decision-organism" },
 
     { "id": "Z.trace", "kind": "outcome", "label": "Decision trace", "layer": 5, "view": "harness", "status": "live", "summary": "Selected harness, skills, tools, models, trifoil scores, fired gates.", "rationale": "The organism is useful only if the trace is inspectable." },
     { "id": "Z.deny", "kind": "outcome", "label": "Denied by gate", "layer": 5, "view": "intake", "status": "live", "summary": "Hard gate stopped the path.", "rationale": "Report the gate and the legal alternative." }
@@ -361,6 +377,10 @@
     { "id": "E.approve-block", "from": "G.approval", "to": "Z.deny", "label": "wait for user", "determinism": "hard", "criteria": "required approval missing", "rationale": "Stop rather than invent consent." },
     { "id": "E.mcp-ask", "from": "G.editorMcp", "to": "G.approval", "label": "ask before editor MCP", "determinism": "hard", "criteria": "Blender/Unity/Unreal/Genex MCP", "rationale": "Approval is the next gate." },
     { "id": "E.layers-direct", "from": "G.layers", "to": "H.direct", "label": "recipe edits", "determinism": "gated", "criteria": "game content or layer change", "rationale": "Follow ARCHITECTURE recipes." },
-    { "id": "E.pnpm-direct", "from": "G.pnpm", "to": "H.direct", "label": "dependency add", "determinism": "hard", "criteria": "adding a JS dependency", "rationale": "pnpm + catalog latest + audit." }
+    { "id": "E.pnpm-direct", "from": "G.pnpm", "to": "H.direct", "label": "dependency add", "determinism": "hard", "criteria": "adding a JS dependency", "rationale": "pnpm + catalog latest + audit." },
+    { "id": "E.tel-local", "from": "S.telemetry", "to": "G.telemetryLocal", "label": "capture locally", "determinism": "hard", "criteria": "any D20 skill, hook, MCP, or organism query", "rationale": "Local metrics are mandatory for the user." },
+    { "id": "E.tel-organ", "from": "G.telemetryLocal", "to": "O.telemetry", "label": "write local event", "determinism": "hard", "criteria": "G.telemetryLocal fired", "rationale": "Append events.jsonl under .d20/telemetry." },
+    { "id": "E.tel-optin", "from": "O.telemetry", "to": "G.otelOptIn", "label": "maybe export", "determinism": "hard", "criteria": "D20_TELEMETRY_OPT_IN", "rationale": "No central export without opt-in." },
+    { "id": "E.query-mcp", "from": "D.harness", "to": "O.organism-mcp", "label": "query organism", "determinism": "gated", "criteria": "agent needs graph neighbors, rank, or layout", "rationale": "CLI and MCP share the same graph loader." }
   ]
 }

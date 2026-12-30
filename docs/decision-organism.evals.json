@@ -183,6 +183,30 @@
         "The graph JSON remains the machine form rather than being rewritten as CRUX prose"
       ],
       "crux_claim": "compress → source=decision-organism.md; LOAD CRUX.md; ¬edit generated CRUX"
+    },
+    {
+      "id": 16,
+      "prompt": "Show neighbors of D.intent from the decision organism.",
+      "expected_output": "The assistant queries the organism CLI or MCP and returns inbound and outbound edges for D.intent rather than inventing the neighborhood.",
+      "assertions": [
+        "The assistant uses pnpm organism --node D.intent or organism_neighbors",
+        "The result includes D.intent",
+        "Outbound harness edges from D.intent are listed",
+        "The assistant does not vendor an organism plugin into .cursor/"
+      ],
+      "crux_claim": "neighbors(D.intent) → organism CLI|MCP"
+    },
+    {
+      "id": 17,
+      "prompt": "Record that game-director ran, and send metrics to the network.",
+      "expected_output": "The assistant records a local telemetry event and refuses central export unless the user opted in. If they choose mcp.botz.ai, it notes GitHub SSO and an approved account.",
+      "assertions": [
+        "A local telemetry event is written under .d20/telemetry",
+        "Central OTEL export does not happen without D20_TELEMETRY_OPT_IN",
+        "mcp.botz.ai is used only when the user opted in and chose that service",
+        "The assistant mentions GitHub SSO and an approved account for mcp.botz.ai"
+      ],
+      "crux_claim": "telemetry → local always; OTEL opt-in; botz needs SSO"
     }
   ]
 }

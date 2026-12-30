@@ -111,7 +111,7 @@ A pnpm workspace of browser games following [zotoio/D20](https://github.com/zoto
 
 ## Decision organism
 
-When choosing skills, tools, harnesses, or models, load [docs/decision-organism.md](docs/decision-organism.md) and the graph [docs/decision-organism.graph.json](docs/decision-organism.graph.json). Hard gates fire first. Remaining legal options are scored on the cost / quality / time trifoil. Model config from the host and `.zoto/spec-system/config.yml` is an input. Eval drafts for later routing tests are in [docs/decision-organism.evals.json](docs/decision-organism.evals.json).
+When choosing skills, tools, harnesses, or models, load [docs/decision-organism.md](docs/decision-organism.md) and the graph [docs/decision-organism.graph.json](docs/decision-organism.graph.json). Query it with `pnpm organism --node <id>` or the user-level stdio MCP `pnpm organism:mcp` (`scripts/organism-mcp.mjs`). Hard gates fire first. Remaining legal options are scored on the cost / quality / time trifoil. Model config from the host and `.zoto/spec-system/config.yml` is an input. Record skill and MCP usage locally with `node scripts/hooks/d20-telemetry.mjs`; central OTEL export stays opt-in. Eval drafts for later routing tests are in [docs/decision-organism.evals.json](docs/decision-organism.evals.json).
 
 ## User-Level Plugins & CRUX Memories
 

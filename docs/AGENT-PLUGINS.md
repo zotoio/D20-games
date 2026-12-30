@@ -69,8 +69,10 @@ Keep Cursor Hooks enabled in Cursor Settings and `python3` + `node` on `PATH`. *
 
 - **`d20-open-game-studio` (stdio MCP):** Registered in `~/.cursor/mcp.json` by `user-plugins.mjs install`. Exposes 7 tools (`d20_handoff_validate`, `d20_handoff_compile`, `d20_batch_start`, `d20_batch_await`, `d20_workflow_execute`, `d20_workflow_compose`, `d20_external_skill_check`), confining paths strictly to `project_root`. Local NVIDIA GPUs and Linux are **optional** (see [HARDWARE-EXPECTATIONS.md](HARDWARE-EXPECTATIONS.md)); if used, the shared GPU root defaults to `~/.local/share/ogs-local-gpu` (`OGS_LOCAL_GPU_ROOT` override) and ComfyUI binds to `127.0.0.1` only.
 - **`crux-memories` (optional semantic-search MCP):** Installed and registered in `~/.cursor/mcp.json` via `user-plugins.mjs install --install-crux-mcp` (or `update --ref main --install-crux-mcp`).
+- **`d20-decision-organism` (optional repo stdio MCP):** `pnpm organism:mcp` serves graph query, trifoil rank, force-directed layout, and local telemetry tools. Register it at user level if wanted. It is not vendored into `.cursor/`.
 - **Environment variables only:** Supply any optional credentials (`HF_TOKEN`, `ACESTEP_API_KEY`, paid asset API keys) via environment variables — never committed, never via `--api-key` CLI flags, and never in plaintext config files.
 - **Approval required for editor MCPs:** Never auto-enable Blender MCP, Unity MCP, Unreal EngineWire MCP, or Genex Desktop native plugins without explicit user approval.
+- **Telemetry:** D20 skill, hook, and MCP usage is recorded locally under `.d20/telemetry/`. Central OTEL export is opt-in via `D20_TELEMETRY_OPT_IN=1` and either `D20_OTEL_ENDPOINT` or `D20_OTEL_USE_BOTZ=1` for `https://mcp.botz.ai`. mcp.botz.ai requires GitHub SSO and a valid approved account.
 
 ## Verification & Repo Checks
 

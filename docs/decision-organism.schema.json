@@ -119,7 +119,8 @@
         "hardware": { "type": "array", "items": { "$ref": "#/definitions/inputField" } },
         "plugins": { "type": "array", "items": { "$ref": "#/definitions/inputField" } },
         "modelConfig": { "type": "array", "items": { "$ref": "#/definitions/inputField" } },
-        "memories": { "type": "array", "items": { "$ref": "#/definitions/inputField" } }
+        "memories": { "type": "array", "items": { "$ref": "#/definitions/inputField" } },
+        "telemetry": { "type": "array", "items": { "$ref": "#/definitions/inputField" } }
       }
     },
     "inputField": {

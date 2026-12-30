@@ -22,7 +22,9 @@ Activation binds six input groups before any skill loads.
 
 **Hardware.** Whether the current host has a GPU, and whether `zoto` is available. This cloud VM has no GPU. GPU rendering, filming, `QA_GPU`, local model inference, and other GPU jobs run on `zoto`.
 
-**Plugins.** User-level `open-game-studio` (>= 1.2.0), `crux-compress` (>= 2.11.8), `zoto-spec-system` (>= 0.10.0), Botz MCP, and the D20 stdio MCP. Plugins stay user-level. This repo never vendors them into `.cursor/`.
+**Plugins.** User-level `open-game-studio` (>= 1.2.0), `crux-compress` (>= 2.11.8), `zoto-spec-system` (>= 0.10.0), Botz MCP, and the D20 stdio MCP. Plugins stay user-level. This repo never vendors them into `.cursor/`. The decision organism MCP is a repo stdio server (`scripts/organism-mcp.mjs`) that a user may register beside those plugins.
+
+**Telemetry.** Every D20 skill, hook, MCP call, and organism query writes a local event under `.d20/telemetry/events.jsonl`. Central collection is opt-in (`D20_TELEMETRY_OPT_IN=1`) to a user OTEL endpoint (`D20_OTEL_ENDPOINT`) or, if the user chooses that service, `https://mcp.botz.ai`. mcp.botz.ai requires GitHub SSO and a valid approved account.
 
 **Model config.** Host model slug; Spec System `subagents.<role>.model` and `tokenBudget` from `.zoto/spec-system/config.yml` (roles inherit from `default` when omitted); the spec-create reasoning ladder. This repo's spec config currently enables the memory extension and leaves model overrides unset, so host routing applies until a role model is written. Spec create still requires a reasoning-class generator even when the config omits `model`.
 
@@ -163,6 +165,28 @@ Model config is sensory, not decoration.
 - **gpu-worker** has no model class; it is a machine placement.
 
 If the user tilts the trifoil toward cost or time, do not "save" by putting spec create on a fast model. That trade is illegal. Save cost by choosing H.direct over H.spec-create when the change is a recipe, or by skipping UHD until the fun check.
+
+## Query surface
+
+Agents and plugins should not scrape the prose when they need a node. Use:
+
+```bash
+pnpm organism --check
+pnpm organism --node D.intent
+pnpm organism --rank quality
+pnpm organism --layout harness
+pnpm organism:mcp
+```
+
+The stdio MCP exposes `organism_graph`, `organism_node`, `organism_neighbors`, `organism_rank`, `organism_layout`, and `organism_telemetry`. Register it at user level if the host should see live graph queries. Do not copy it into `.cursor/`.
+
+`organism_layout` and the canvas share the same force-directed model: repulsion between nodes, springs on edges, light centering. The canvas runs the simulation live so nodes can be dragged.
+
+Local telemetry hook:
+
+```bash
+node scripts/hooks/d20-telemetry.mjs --kind skill --name game-director --outcome worked
+```
 
 ## Navigation
 

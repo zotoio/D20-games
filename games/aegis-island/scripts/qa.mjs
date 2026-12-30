@@ -571,8 +571,8 @@ try {
   check("run completed", false, String(e.stack ?? e).slice(0, 800));
 }
 
-// Reload and restart cancel in-flight voice fetches. Those aborts are navigation, not missing clips.
-const kept = (list) => list.filter((e) => !(/\/assets\/audio\/voices\//.test(e) && /ERR_ABORTED/.test(e)));
+// Reload and restart cancel in-flight voice and vehicle fetches. Those aborts are navigation, not missing clips.
+const kept = (list) => list.filter((e) => !((/\/assets\/audio\/voices\//.test(e) || /\/audio\/vehicles\//.test(e)) && /ERR_ABORTED/.test(e)));
 errors.splice(0, errors.length, ...kept(errors));
 errorsB.splice(0, errorsB.length, ...kept(errorsB));
 check("no uncaught console errors", errors.length + errorsB.length === 0, [...errors, ...errorsB].slice(0, 5));

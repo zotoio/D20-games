@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { GraphicsQuality } from "../world/narrative.ts";
-import { type CharcoalSharedUniforms, createCharcoalMeshMaterial } from "./shaders.ts";
+import { type CharcoalSharedUniforms, createCharcoalMeshMaterial, createLightPoolUniforms } from "./shaders.ts";
 import { disposeObjectTree, makeLantern3D, makeSketchPart } from "./sketch-kit.ts";
 
 export interface FirstPersonRig {
@@ -164,6 +164,7 @@ export function createFirstPersonRig(shared: CharcoalSharedUniforms): FirstPerso
     uWalkRevealFar: { value: 12.0 },
     uReducedMotion: shared.uReducedMotion,
     uHighContrast: shared.uHighContrast,
+    ...createLightPoolUniforms(),
   };
 
   // --- Left hand + swinging vintage caged brass lantern ---
@@ -363,13 +364,13 @@ export function createFirstPersonRig(shared: CharcoalSharedUniforms): FirstPerso
       const halfH = rigZ * Math.tan(THREE.MathUtils.degToRad(effFov * 0.5));
       const halfW = halfH * aspect;
       const isPortrait = aspect < 0.85;
-      const scaleL = isPortrait ? 0.6 : aspect > 1.85 ? 0.82 : 0.86;
-      const scaleR = isPortrait ? 0.68 : aspect > 1.85 ? 0.86 : 0.9;
+      const scaleL = isPortrait ? 0.36 : aspect > 1.85 ? 0.44 : 0.42;
+      const scaleR = isPortrait ? 0.4 : aspect > 1.85 ? 0.46 : 0.45;
 
       const leftX = -Math.min(halfW * (isPortrait ? 0.68 : 0.74), 0.52);
-      const leftY = -halfH * (isPortrait ? 0.14 : 0.16);
+      const leftY = -halfH * (isPortrait ? 0.3 : 0.34);
       const rightX = Math.min(halfW * (isPortrait ? 0.68 : 0.74), 0.5);
-      const rightY = -halfH * (isPortrait ? 0.48 : 0.58);
+      const rightY = -halfH * (isPortrait ? 0.62 : 0.7);
 
       // Physical pendulum lantern sway reacting to turns, pitch, and walking stride
       const targetSwingZ = THREE.MathUtils.clamp(yawVel * 0.3 + Math.sin(time * 1.45) * 0.052, -0.32, 0.32) * motion;

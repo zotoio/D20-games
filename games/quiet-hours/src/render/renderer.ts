@@ -18,9 +18,13 @@ import { type CharcoalPostProcessor, createCharcoalPostProcessor } from "./charc
 import { CHAPTER_ENVIRONMENT, type EnvironmentId, type EnvironmentRig, buildEnvironment } from "./environments.ts";
 import { type FirstPersonRig, createFirstPersonRig } from "./fp-rig.ts";
 import { GuidanceEnvelope } from "./guidance.ts";
+import { STAGE_TEMPERATURE } from "./night-rooms.ts";
 import { type ParticleGuidanceSystem, createParticleGuidanceSystem } from "./particles.ts";
 import { type CharcoalSharedUniforms, createSharedUniforms } from "./shaders.ts";
 import { type SketchObjectMeta, setDrawProgressRecursive } from "./sketch-kit.ts";
+
+const NIGHT_STAGE_TINT = new THREE.Color("#5f7596");
+const DAWN_STAGE_TINT = new THREE.Color("#f5d9a6");
 
 /** Returns true only when `obj` and every ancestor in its scene graph chain are visible. */
 export function isEffectivelyVisible(obj: THREE.Object3D): boolean {
@@ -96,6 +100,7 @@ export class QuietHoursRenderer {
   private readonly projTmp = new THREE.Vector3();
   private readonly toTargetTmp = new THREE.Vector3();
   private readonly rightTmp = new THREE.Vector3();
+  private readonly stageTintTmp = new THREE.Color();
 
   private activeEnv: EnvironmentRig | null = null;
   private activeEnvId: EnvironmentId | null = null;
@@ -472,7 +477,11 @@ export class QuietHoursRenderer {
     if (this.lockedDrawProgress !== null) {
       this.chapterDrawProgress = this.lockedDrawProgress;
     } else if (isNowPlay) {
-      this.chapterDrawProgress = Math.min(1, this.chapterDrawProgress + clampedDt * (settings.reducedMotion ? 1.8 : 0.72));
+      // Line work draws in on entry and as the goal advances; the wash settles only when the sketch completes.
+      const drawTarget = snapshot.chapterComplete ? 1 : 0.4 + 0.3 * THREE.MathUtils.clamp(snapshot.progress, 0, 1);
+      const delta = drawTarget - this.chapterDrawProgress;
+      const step = clampedDt * (settings.reducedMotion ? 1.8 : 0.5);
+      this.chapterDrawProgress += Math.sign(delta) * Math.min(Math.abs(delta), step);
     } else {
       this.chapterDrawProgress = 1.0;
     }
@@ -492,6 +501,11 @@ export class QuietHoursRenderer {
     this.shared.uWashColor.value.set(atm.washPrimaryHex);
     this.shared.uAccentColor.value.set(atm.accentHex);
     this.shared.uFogColor.value.set(atm.paperHex);
+    const stageTemperature = isNowPlay ? STAGE_TEMPERATURE[snapshot.id] : 1;
+    const stageTint = this.stageTintTmp.copy(NIGHT_STAGE_TINT).lerp(DAWN_STAGE_TINT, stageTemperature);
+    this.shared.uPaperColor.value.lerp(stageTint, 0.16);
+    this.shared.uFogColor.value.copy(this.shared.uPaperColor.value);
+    this.shared.uWashColor.value.lerp(stageTint, 0.22);
     this.shared.uFogDensity.value = 0.014 + atm.fogDensity * 0.018;
     this.shared.uWalkRevealFar.value = envId === "sea_headland_lighthouse" || envId === "title_jetty" || envId === "salt_flat" ? 46.0 : 28.0;
     this.shared.uReducedMotion.value = settings.reducedMotion ? 1 : 0;

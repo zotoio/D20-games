@@ -53,7 +53,7 @@ describe("Event-driven lantern guidance envelope", () => {
     env.step({
       dt: 0.1,
       isPlay: true,
-      drawProgress: 0.4,
+      drawProgress: 0.2,
       idleSeconds: 0,
       alignDot: 1,
       chapterComplete: false,
@@ -411,13 +411,13 @@ describe("First-entry auto mechanic intro (non-blocking & persisted)", () => {
 
       // Does not trigger while draw-on is incomplete
       expect(
-        engine.updateHelpIntro(0.1, { drawProgress: 0.4, idleSeconds: 0, chapterComplete: false, progressed: false }),
+        engine.updateHelpIntro(0.1, { drawProgress: 0.2, idleSeconds: 0, chapterComplete: false, progressed: false }),
       ).toBe(false);
       expect(engine.helpIntroActive).toBe(false);
 
-      // Activates non-blocking once draw-on completes
+      // Activates once the entry line work has drawn in (progress stays below 0.7 until completion)
       expect(
-        engine.updateHelpIntro(0.1, { drawProgress: 0.96, idleSeconds: 0, chapterComplete: false, progressed: false }),
+        engine.updateHelpIntro(0.1, { drawProgress: 0.4, idleSeconds: 0, chapterComplete: false, progressed: false }),
       ).toBe(true);
       expect(engine.helpIntroActive).toBe(true);
       expect(engine.helpIntroReason).toBe("first_entry");

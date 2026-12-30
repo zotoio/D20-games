@@ -364,6 +364,7 @@ function wrapRoom(
   interactables: THREE.Object3D[],
   dust: DustRig,
   sync: (ctx: ChapterSyncContext) => ChapterSyncResult,
+  ownedTextures: readonly THREE.Texture[] = [],
 ): Chapter3DRig {
   return {
     id,
@@ -382,6 +383,7 @@ function wrapRoom(
     },
     dispose() {
       disposeObjectTree(root);
+      for (const tex of ownedTextures) tex.dispose();
     },
   };
 }
@@ -567,12 +569,13 @@ export function buildCrowdedTable(shared: CharcoalSharedUniforms): Chapter3DRig 
   root.add(makeGlowPlane(LAMP_LIGHT, 3.2, 3.2, 0.22, 0.02, true).translateZ(-1.4));
 
   return wrapRoom("crowded_table", root, interactables, dust, (ctx) => {
-    const n = ctx.snapshot.goalCurrent ?? 0;
+    const done = new Set(ctx.snapshot.completedGoalIds ?? []);
+    const n = done.size;
     setBloomRecursive(lamp, 0.2 + n * 0.18);
     for (let i = 0; i < cups.length; i++) {
-      cups[i]!.visible = i >= n;
+      cups[i]!.visible = !done.has(i);
     }
-    const next = Math.min(3, n);
+    const next = cups.findIndex((_, i) => !done.has(i));
     writeLightPools(shared, [
       { x: 0, y: 1.1, z: -1.4, radius: 2.6, color: LAMP_LIGHT, strength: 0.7 },
       { x: 3.2, y: 1.5, z: -2.4, radius: 2.2, color: windowLightHex(STAGE_TEMPERATURE.crowded_table), strength: 0.26 },
@@ -580,7 +583,7 @@ export function buildCrowdedTable(shared: CharcoalSharedUniforms): Chapter3DRig 
     ]);
     return {
       focusWorldPos: new THREE.Vector3(0, 1.1, -1.4),
-      targetHintWorldPos: cups[next]?.position.clone() ?? new THREE.Vector3(2.4, 1.4, -3.6),
+      targetHintWorldPos: (next >= 0 ? cups[next]?.position.clone() : undefined) ?? new THREE.Vector3(2.4, 1.4, -3.6),
     };
   });
 }
@@ -618,12 +621,12 @@ export function buildDarkHall(shared: CharcoalSharedUniforms): Chapter3DRig {
   root.add(makeGlowPlane("#a9b3c4", 7, 7, 0.14, 0.1, false).translateZ(-2.2));
 
   return wrapRoom("dark_hall", root, interactables, dust, (ctx) => {
-    const n = ctx.snapshot.goalCurrent ?? 0;
-    const next = Math.min(2, n);
+    const done = new Set(ctx.snapshot.completedGoalIds ?? []);
+    const next = windowRigs.findIndex((_, i) => !done.has(i));
     const pools: LightPool[] = [{ x: 0, y: 1.2, z: -1.4, radius: 4, color: NIGHT_LIGHT, strength: 0.2 }];
     for (let i = 0; i < windowRigs.length; i++) {
       const rig = windowRigs[i]!;
-      const lit = i < n;
+      const lit = done.has(i);
       setPaneTexture(rig.pane, lit ? litTex : darkTex);
       const mat = rig.pane.material as THREE.MeshBasicMaterial;
       mat.color.setScalar(lit ? 1 : i === next ? 0.75 + 0.25 * Math.sin(ctx.time * 3.2) : 0.6);
@@ -634,9 +637,9 @@ export function buildDarkHall(shared: CharcoalSharedUniforms): Chapter3DRig {
     writeLightPools(shared, pools);
     return {
       focusWorldPos: new THREE.Vector3(0, 1.6, -4.8),
-      targetHintWorldPos: windowRigs[next]!.group.position.clone(),
+      targetHintWorldPos: (next >= 0 ? windowRigs[next]?.group.position.clone() : undefined) ?? new THREE.Vector3(0, 1.6, -4.8),
     };
-  });
+  }, [darkTex, litTex]);
 }
 
 export function buildStormPane(shared: CharcoalSharedUniforms): Chapter3DRig {

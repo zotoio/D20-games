@@ -63,6 +63,17 @@ export interface AudioDiagnostics {
   readonly proxGain: number;
   readonly energy: AudioEnergyBands;
   readonly bedVoices?: number;
+  readonly ducked: boolean;
+  readonly masterGain: number;
+}
+
+/** Help overlay ducks the master to this fraction of the player's volume. */
+export const HELP_DUCK_RATIO = 0.38;
+export const HELP_DUCK_TAU = 0.14;
+
+export function helpDuckMasterTarget(volume: number, muted: boolean, ducked: boolean, ambientIntensity = 1): number {
+  if (muted || ambientIntensity <= 0.001) return 0;
+  return volume * (ducked ? HELP_DUCK_RATIO : 1);
 }
 
 interface PooledVoice {
@@ -106,6 +117,7 @@ export class QuietHoursAudio {
 
   private started = false;
   private muted = false;
+  private ducked = false;
   private volume: number = AUDIO_DEFAULTS.masterVolume;
   private ambientIntensity: number = AUDIO_DEFAULTS.ambientIntensity;
   private activeEmotion: EmotionalState = "overbooked";
@@ -319,8 +331,8 @@ export class QuietHoursAudio {
 
   private applyGraphTargets(tau: number): void {
     const silent = this.muted || this.ambientIntensity <= 0.001;
-    const master = silent ? 0 : this.volume;
-    this.ramp(this.masterGain?.gain, master, tau);
+    const master = helpDuckMasterTarget(this.volume, this.muted, this.ducked, this.ambientIntensity);
+    this.ramp(this.masterGain?.gain, master, this.ducked ? HELP_DUCK_TAU : tau);
     this.ramp(this.ambientBus?.gain, silent ? 0 : this.ambientIntensity, tau);
     this.ramp(this.foleyGain?.gain, this.muted ? 0 : 0.9, tau);
     this.ramp(this.musicGain?.gain, silent ? 0 : 0.72, tau);
@@ -337,7 +349,13 @@ export class QuietHoursAudio {
   }
 
   setDucked(ducked: boolean): void {
-    this.ramp(this.masterGain?.gain, ducked || this.muted ? 0 : this.volume, 0.08);
+    if (this.ducked === ducked) return;
+    this.ducked = ducked;
+    this.ramp(
+      this.masterGain?.gain,
+      helpDuckMasterTarget(this.volume, this.muted, this.ducked, this.ambientIntensity),
+      HELP_DUCK_TAU,
+    );
   }
 
   setEmotion(emotion: EmotionalState): void {
@@ -544,6 +562,8 @@ export class QuietHoursAudio {
       proxGain: this.lastProxGain,
       energy: { ...this.smoothedBands },
       bedVoices: this.fallbackOsc.length + (this.rainSrc ? 1 : 0),
+      ducked: this.ducked,
+      masterGain: this.masterGain?.gain.value ?? 0,
     };
   }
 

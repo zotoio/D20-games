@@ -1,7 +1,9 @@
 import { SeededRng } from "@demos/core";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  HELP_DUCK_RATIO,
   QuietHoursAudio,
+  helpDuckMasterTarget,
   buildCharcoalGrainBuffer,
   buildClickNoiseBuffer,
   buildFeltHammerBuffer,
@@ -647,6 +649,36 @@ describe("organic interaction foley palette & true silence guarantees", () => {
     expect(audio.getStateSummary().proxGain).toBe(0);
     expect(lastCtx!.createdNodes).toBe(nodesAtMute);
 
+    audio.dispose();
+  });
+
+  it("ducks the master under the help overlay and restores it, without a later sync cancelling the duck", () => {
+    expect(helpDuckMasterTarget(0.8, false, true)).toBeCloseTo(0.8 * HELP_DUCK_RATIO);
+    expect(helpDuckMasterTarget(0.8, false, false)).toBeCloseTo(0.8);
+    expect(helpDuckMasterTarget(0.8, true, true)).toBe(0);
+
+    Object.defineProperty(globalThis, "window", {
+      value: { AudioContext: MockAudioContext },
+      configurable: true,
+      writable: true,
+    });
+    const audio = new QuietHoursAudio();
+    audio.applySettings({ ...defaultSettings(false), masterVolume: 0.8, muted: false, ambientIntensity: 0.7 });
+    audio.unlock();
+    const openGain = audio.getStateSummary().masterGain;
+    expect(openGain).toBeGreaterThan(0.5);
+    audio.setDucked(true);
+    expect(audio.getStateSummary().ducked).toBe(true);
+    expect(audio.getStateSummary().masterGain).toBeCloseTo(openGain * HELP_DUCK_RATIO);
+    audio.syncScene(
+      MECHANIC_REGISTRY.unquiet_bed(new SeededRng(1), createInitialNarrativeState()).snapshot(),
+      createInitialNarrativeState(),
+    );
+    expect(audio.getStateSummary().ducked).toBe(true);
+    expect(audio.getStateSummary().masterGain).toBeCloseTo(openGain * HELP_DUCK_RATIO);
+    audio.setDucked(false);
+    expect(audio.getStateSummary().ducked).toBe(false);
+    expect(audio.getStateSummary().masterGain).toBeCloseTo(openGain);
     audio.dispose();
   });
 });

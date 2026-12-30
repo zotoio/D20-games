@@ -1,0 +1,283 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://zotoio.github.io/D20-games/schemas/decision-organism.schema.json",
+  "title": "D20-games decision organism",
+  "description": "Schema for the navigable, evolvable decision graph used as agent context. Hard gates fire first; remaining choices are scored on the cost / quality / time trifoil.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "title",
+    "revision",
+    "source",
+    "lens",
+    "inputs",
+    "activation",
+    "navigation",
+    "evolution",
+    "harnesses",
+    "nodes",
+    "edges"
+  ],
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "id": { "type": "string", "minLength": 1 },
+    "title": { "type": "string", "minLength": 1 },
+    "revision": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+    "source": { "type": "string", "minLength": 1 },
+    "lens": { "$ref": "#/definitions/lens" },
+    "inputs": { "$ref": "#/definitions/inputs" },
+    "activation": { "$ref": "#/definitions/activation" },
+    "navigation": { "$ref": "#/definitions/navigation" },
+    "evolution": { "$ref": "#/definitions/evolution" },
+    "harnesses": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/definitions/harness" }
+    },
+    "nodes": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/definitions/node" }
+    },
+    "edges": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/definitions/edge" }
+    }
+  },
+  "definitions": {
+    "trifoil": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cost", "quality", "time"],
+      "properties": {
+        "cost": { "type": "number", "minimum": 0, "maximum": 1 },
+        "quality": { "type": "number", "minimum": 0, "maximum": 1 },
+        "time": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "description": "cost and time: 0 is cheapest/fastest, 1 is most expensive/slowest. quality: 1 is highest quality."
+    },
+    "weights": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cost", "quality", "time"],
+      "properties": {
+        "cost": { "type": "number", "minimum": 0, "maximum": 1 },
+        "quality": { "type": "number", "minimum": 0, "maximum": 1 },
+        "time": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "lens": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "axes", "defaultObjective", "objectives", "score"],
+      "properties": {
+        "name": { "type": "string", "const": "trifoil" },
+        "axes": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["cost", "quality", "time"] },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "defaultObjective": {
+          "type": "string",
+          "enum": ["balanced", "quality", "cost", "time"]
+        },
+        "objectives": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["balanced", "quality", "cost", "time"],
+          "properties": {
+            "balanced": { "$ref": "#/definitions/weights" },
+            "quality": { "$ref": "#/definitions/weights" },
+            "cost": { "$ref": "#/definitions/weights" },
+            "time": { "$ref": "#/definitions/weights" }
+          }
+        },
+        "score": { "type": "string", "minLength": 1 },
+        "botzMap": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "quality": { "type": "string" },
+            "speed": { "type": "string" },
+            "cost": { "type": "string" },
+            "balanced": { "type": "string" }
+          }
+        }
+      }
+    },
+    "inputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["user", "repo", "hardware", "plugins", "modelConfig", "memories"],
+      "properties": {
+        "user": { "type": "array", "items": { "$ref": "#/definitions/inputField" } },
+        "repo": { "type": "array", "items": { "$ref": "#/definitions/inputField" } },
+        "hardware": { "type": "array", "items": { "$ref": "#/definitions/inputField" } },
+        "plugins": { "type": "array", "items": { "$ref": "#/definitions/inputField" } },
+        "modelConfig": { "type": "array", "items": { "$ref": "#/definitions/inputField" } },
+        "memories": { "type": "array", "items": { "$ref": "#/definitions/inputField" } }
+      }
+    },
+    "inputField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "source"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "source": { "type": "string", "minLength": 1 },
+        "notes": { "type": "string" }
+      }
+    },
+    "activation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["order", "hardBeatsTrifoil", "tieBreak"],
+      "properties": {
+        "order": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 4
+        },
+        "hardBeatsTrifoil": { "type": "boolean", "const": true },
+        "tieBreak": { "type": "string", "minLength": 1 }
+      }
+    },
+    "navigation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["views", "entryPoints"],
+      "properties": {
+        "views": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "label", "layers"],
+            "properties": {
+              "id": { "type": "string" },
+              "label": { "type": "string" },
+              "layers": { "type": "array", "items": { "type": "integer" } }
+            }
+          }
+        },
+        "entryPoints": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "evolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["idPolicy", "deprecateNeverDelete", "changelog"],
+      "properties": {
+        "idPolicy": { "type": "string" },
+        "deprecateNeverDelete": { "type": "boolean", "const": true },
+        "changelog": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["revision", "note"],
+            "properties": {
+              "revision": { "type": "string" },
+              "note": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "harness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "template",
+        "when",
+        "roles",
+        "trifoil",
+        "rationale"
+      ],
+      "properties": {
+        "id": { "type": "string", "pattern": "^H\\." },
+        "label": { "type": "string" },
+        "template": { "type": "string" },
+        "when": { "type": "string" },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["role", "modelClass"],
+            "properties": {
+              "role": { "type": "string" },
+              "modelClass": {
+                "type": "string",
+                "enum": ["host", "reasoning", "capable", "fast", "judge", "none"]
+              },
+              "configPath": { "type": "string" }
+            }
+          }
+        },
+        "trifoil": { "$ref": "#/definitions/trifoil" },
+        "rationale": { "type": "string" },
+        "skills": { "type": "array", "items": { "type": "string" } },
+        "mcp": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "label", "layer", "view", "status", "summary", "rationale"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "kind": {
+          "type": "string",
+          "enum": ["sensory", "gate", "decision", "harness", "organ", "outcome"]
+        },
+        "label": { "type": "string" },
+        "layer": { "type": "integer", "minimum": 0, "maximum": 5 },
+        "view": { "type": "string" },
+        "status": { "type": "string", "enum": ["live", "draft", "deprecated"] },
+        "summary": { "type": "string" },
+        "rationale": { "type": "string" },
+        "trifoil": { "$ref": "#/definitions/trifoil" },
+        "harnessId": { "type": "string" },
+        "skill": { "type": "string" },
+        "command": { "type": "string" },
+        "mcp": { "type": "string" },
+        "nav": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "parent": { "type": "string" },
+            "related": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "from", "to", "label", "determinism", "criteria", "rationale"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^E\\." },
+        "from": { "type": "string" },
+        "to": { "type": "string" },
+        "label": { "type": "string" },
+        "determinism": { "type": "string", "enum": ["hard", "gated", "organic"] },
+        "criteria": { "type": "string" },
+        "rationale": { "type": "string" },
+        "exclusiveGroup": { "type": "string" },
+        "priority": { "type": "integer" },
+        "trifoilBias": { "$ref": "#/definitions/weights" }
+      }
+    }
+  }
+}

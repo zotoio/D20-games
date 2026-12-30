@@ -109,6 +109,10 @@ Parent agents may pass a `context_manifest` stanza in the spawn prompt to tell a
 
 A pnpm workspace of browser games following [zotoio/D20](https://github.com/zotoio/D20). [ARCHITECTURE.md](ARCHITECTURE.md) explains the layout and layers, and `games/aegis-island/ARCHITECTURE.md` has a recipe for each kind of addition. Read a game's `design/game-brief.md` before changing how it plays, and `artifacts/game-progress.md` for decisions already made.
 
+## Decision organism
+
+When choosing skills, tools, harnesses, or models, load [docs/decision-organism.md](docs/decision-organism.md) and the graph [docs/decision-organism.graph.json](docs/decision-organism.graph.json). Hard gates fire first. Remaining legal options are scored on the cost / quality / time trifoil. Model config from the host and `.zoto/spec-system/config.yml` is an input. Eval drafts for later routing tests are in [docs/decision-organism.evals.json](docs/decision-organism.evals.json).
+
 ## User-Level Plugins & CRUX Memories
 
 `zotoio/D20` is the plugin source (OSS tools + Hugging Face/local-GPU models), `zotoio/zoto-agents` publishes the user-level plugins, and `zotoio/D20-games` is the example-games monorepo — **never vendor plugins into `.cursor/`**.

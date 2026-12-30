@@ -91,6 +91,7 @@ void main() {
 }`;
 
 const LIGHT_BUDGET: Record<Quality, { total: number; shadows: number }> = {
+  mobile: { total: 1, shadows: 0 },
   low: { total: 2, shadows: 0 },
   medium: { total: 4, shadows: 0 },
   high: { total: 6, shadows: 0 },

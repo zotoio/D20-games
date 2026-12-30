@@ -957,9 +957,9 @@ export class QuietHoursUi {
     );
 
     // Visual quality
-    const qualityBtns = (["ultra", "high", "standard"] as readonly GraphicsQuality[]).map((q) => {
+    const qualityBtns = (["auto", "mobile", "low", "medium", "high", "ultra"] as readonly GraphicsQuality[]).map((q) => {
       const b = el("button", {
-        className: `mist-choice ${st.graphicsQuality === q ? "is-active" : ""}`,
+        className: `mist-choice ${st.graphicsQuality === q || (q === "low" && st.graphicsQuality === "standard") ? "is-active" : ""}`,
         text: q[0]!.toUpperCase() + q.slice(1),
         type: "button",
       });

@@ -45,7 +45,7 @@ async function run() {
     });
 
     const initial = await page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics());
-    assert.equal(initial.graphicsQuality, "ultra");
+    assert.equal(initial.graphicsQuality, "auto");
     assert.equal(initial.gpu.webglActive, true);
     await page.screenshot({ path: path.join(QA_DIR, "01-title.png") });
 

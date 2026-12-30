@@ -1,0 +1,38 @@
+[
+  {
+    "game": "aegis-island",
+    "profile": "desktop-gpu",
+    "fps": 60,
+    "startPreset": "ultra",
+    "settledPreset": "ultra",
+    "pixelBudget": null,
+    "drawingPixels": 1075196,
+    "targetFps": 60,
+    "pixelRatio": 0.72,
+    "screenshot": "/home/andrewv/git/D20-games-adaptive-quality-e7fe/games/aegis-island/artifacts/qa/adaptive/desktop-gpu.jpg"
+  },
+  {
+    "game": "aegis-island",
+    "profile": "igpu-uhd630-4k",
+    "fps": 0.8,
+    "startPreset": "low",
+    "settledPreset": "low",
+    "pixelBudget": 1250000,
+    "drawingPixels": 1248620,
+    "targetFps": 60,
+    "pixelRatio": 0.388,
+    "screenshot": "/home/andrewv/git/D20-games-adaptive-quality-e7fe/games/aegis-island/artifacts/qa/adaptive/igpu-uhd630-4k.jpg"
+  },
+  {
+    "game": "aegis-island",
+    "profile": "mobile-390x844",
+    "fps": 17.5,
+    "startPreset": "mobile",
+    "settledPreset": "mobile",
+    "pixelBudget": null,
+    "drawingPixels": 740610,
+    "targetFps": 40,
+    "pixelRatio": 1.5,
+    "screenshot": "/home/andrewv/git/D20-games-adaptive-quality-e7fe/games/aegis-island/artifacts/qa/adaptive/mobile-390x844.jpg"
+  }
+]

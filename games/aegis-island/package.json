@@ -17,6 +17,7 @@
     "@demos/audio": "workspace:*",
     "@demos/core": "workspace:*",
     "@demos/guidance": "workspace:*",
+    "@demos/quality": "workspace:*",
     "@demos/render": "workspace:*",
     "@demos/showcase-ui": "workspace:*",
     "@demos/touch-fps": "workspace:*",

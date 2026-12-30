@@ -96,6 +96,34 @@ export interface QualityParticleBudget {
 }
 
 export const QUALITY_PARTICLE_BUDGETS: Readonly<Record<GraphicsQuality, QualityParticleBudget>> = {
+  auto: {
+    maxStreamMotes: 140,
+    maxOrbiters: 28,
+    maxAmbientMotes: 160,
+    showInkRibbon: true,
+    restLanternEmbers: 4,
+  },
+  mobile: {
+    maxStreamMotes: 54,
+    maxOrbiters: 10,
+    maxAmbientMotes: 64,
+    showInkRibbon: false,
+    restLanternEmbers: 2,
+  },
+  low: {
+    maxStreamMotes: 54,
+    maxOrbiters: 10,
+    maxAmbientMotes: 64,
+    showInkRibbon: false,
+    restLanternEmbers: 2,
+  },
+  medium: {
+    maxStreamMotes: 96,
+    maxOrbiters: 18,
+    maxAmbientMotes: 110,
+    showInkRibbon: true,
+    restLanternEmbers: 3,
+  },
   ultra: {
     maxStreamMotes: 140,
     maxOrbiters: 28,

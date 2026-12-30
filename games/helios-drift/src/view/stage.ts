@@ -41,6 +41,7 @@ export class Stage {
   private ratio = 1;
   /** Pixel ratio chosen by the adaptive governor, already budget-capped. */
   governedRatio = 1;
+  private bloom = 1;
   /** Scales the resolution when frames take too long. */
   scale = 1;
   private envAge = 1e9;
@@ -102,6 +103,7 @@ export class Stage {
   }
 
   apply(s: Settings): void {
+    this.bloom = s.bloom;
     this.post.glow = this.live.postLite ? 0 : s.bloom;
   }
 
@@ -115,6 +117,7 @@ export class Stage {
       this.shadows();
       this.post.dispose();
       this.post = this.makePost();
+      this.post.glow = this.live.postLite ? 0 : this.bloom;
       this.scene.traverse((o) => {
         if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) (m as THREE.Material).needsUpdate = true;
       });

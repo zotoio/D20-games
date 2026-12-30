@@ -71,6 +71,8 @@ export class App implements Host {
   private readonly frames = new FramePacer();
   private gpuRenderer = "";
   private fps = 60;
+  private paceAcc = 0;
+  private appliedRatio = 0;
   readonly perf = document.createElement("p");
   private readonly known = new Set<string>();
   private readonly abort = new AbortController();
@@ -167,6 +169,7 @@ export class App implements Host {
     this.quality.setViewport(window.innerWidth || 1, window.innerHeight || 1);
     this.quality.setBasePixelRatio(window.devicePixelRatio || 1);
     this.stage.applyAdaptive(this.quality.preset, this.quality.view, this.quality.pixelRatio);
+    this.appliedRatio = this.quality.pixelRatio;
     this.quality.publish();
     this.perf.textContent = formatAdaptiveHud({
       preset: this.quality.preset,
@@ -464,15 +467,18 @@ export class App implements Host {
     if (this.manual || !this.view || document.hidden) return;
     this.fps = this.fps * 0.9 + (1 / Math.max(dt, 1 / 240)) * 0.1;
     const stepped = this.quality.step(dt);
-    if (stepped.changed) this.applyQuality();
+    if (stepped.changed || Math.abs(stepped.pixelRatio - this.appliedRatio) > 0.001) this.applyQuality();
     else this.perf.textContent = formatAdaptiveHud({
       preset: this.quality.preset,
       override: this.quality.override,
       fps: this.fps,
       targetFps: this.quality.targetFps,
     });
+    this.paceAcc += dt;
     if (!this.frames.step(dt, this.quality.targetFps)) return;
-    this.frame(dt);
+    const stepDt = Math.min(0.1, this.paceAcc);
+    this.paceAcc = 0;
+    this.frame(stepDt);
   }
 
   /** One picture, and as much of the race as fits in it. */

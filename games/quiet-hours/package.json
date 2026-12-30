@@ -14,6 +14,7 @@
     "qa:touch": "node scripts/qa-touch.mjs"
   },
   "dependencies": {
+    "@demos/audio": "workspace:*",
     "@demos/core": "workspace:*",
     "@demos/quality": "workspace:*",
     "@demos/showcase-ui": "workspace:*",

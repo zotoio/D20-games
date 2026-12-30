@@ -65,6 +65,20 @@ export class Stage {
     this.reflections = new Reflections(this.renderer, scenery.shared, this.scene, prismLite(this.quality));
   }
 
+  async warmup(): Promise<void> {
+    const renderer = this.renderer as THREE.WebGLRenderer & {
+      compileAsync?: (scene: THREE.Scene, camera: THREE.Camera) => Promise<unknown>;
+    };
+    if (typeof renderer.compileAsync === "function") await renderer.compileAsync(this.scene, this.camera);
+    else renderer.compile(this.scene, this.camera);
+    this.post.draw(0);
+  }
+
+  compileNow(): void {
+    this.renderer.compile(this.scene, this.camera);
+    this.post.draw(0);
+  }
+
   private sweep(): void {
     this.old?.scenery.dispose();
     this.old?.reflections?.dispose();

@@ -308,6 +308,7 @@ export class App implements Host {
     }
     if (!this.veil.classList.contains("on")) return;
     await this.scenery.ready;
+    await this.stage.warmup();
     if (!this.manual) await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     if (asked !== this.asked) return;
     this.veil.classList.remove("on");
@@ -378,6 +379,9 @@ export class App implements Host {
     });
     this.hud = new Hud(race, lap?.time ?? null, this.known, this.hands.on ? this.hands.canvas : null, () => (this.inTour ? this.tour : null));
     this.ui.prepend(this.hud.root);
+    this.frame(0);
+    this.stage.compileNow();
+    this.frame(0);
   }
 
   // ---- Pages ----

@@ -1,3 +1,4 @@
+import { warmupRenderer } from "@demos/render";
 import * as THREE from "three";
 import { COW_KINDS, COWS, type CowKind } from "../content/cows.ts";
 import { FOODS, type FoodKind } from "../content/foods.ts";
@@ -2218,6 +2219,14 @@ export class HighlandStage {
       tiltShift = null;
     }
     this.tiltShift = tiltShift;
+  }
+
+  async warmup(): Promise<void> {
+    await warmupRenderer(this.renderer, this.scene, this.camera);
+  }
+
+  compileNow(): void {
+    this.renderer.compile(this.scene, this.camera);
   }
 
   /**

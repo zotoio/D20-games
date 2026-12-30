@@ -267,7 +267,7 @@ export class Voices {
     this.active[channel] = { source: src, cleanup };
     this.syncDuck();
     try {
-      src.start();
+      src.start(ctx.currentTime + 0.02);
     } catch {
       cleanup();
       return null;

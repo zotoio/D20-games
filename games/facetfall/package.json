@@ -18,6 +18,7 @@
     "qa:states": "node scripts/capture-states.mjs"
   },
   "dependencies": {
+    "@demos/audio": "workspace:*",
     "@demos/core": "workspace:*",
     "@demos/guidance": "workspace:*",
     "@demos/quality": "workspace:*",

@@ -6,6 +6,7 @@ Makes a game's soundtrack out of what the player does. The track keeps its own k
 | --- | --- |
 | `@demos/audio` | The rules. No sound and no DOM, so game rules, bots and tests can use it |
 | `@demos/audio/tone` | Tone.js instruments that play what the rules say. Load it lazily: browsers allow sound only after a press |
+| `@demos/audio/web` | Shared Web Audio helpers: playback-latency contexts and a 120 ms lookahead scheduler |
 
 ## The parts
 

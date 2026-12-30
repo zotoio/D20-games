@@ -1,6 +1,6 @@
 import { FixedLoop } from "@demos/core";
 import { formatAdaptiveHud, FramePacer, type AdaptiveSession, type QualityOverride } from "@demos/quality";
-import { Audio } from "../audio/index.ts";
+import { Audio, preloadHeliosAudio } from "../audio/index.ts";
 import { BODIES } from "../content/bodies.ts";
 import type { Action } from "../content/keys.ts";
 import { DAY } from "../content/rules.ts";
@@ -73,6 +73,7 @@ export class App implements Host {
     this.ui = ui;
     this.settings = readSettings() ?? firstSettings();
     void preloadHeliosGlbs();
+    preloadHeliosAudio();
     this.stage = new Stage(canvas, this.settings);
     this.gpuRenderer = readHeliosGpu(this.stage.renderer.getContext());
     this.quality = createHeliosQuality(this.gpuRenderer, this.settings.quality);
@@ -260,6 +261,8 @@ export class App implements Host {
     this.hud.root.classList.toggle("backdrop", !playing);
     this.ui.prepend(this.hud.root);
     this.hearing = new Hearing(game, this.stage, this.view.rig, this.audio);
+    this.stage.renderer.compile(this.stage.scene, this.stage.camera);
+    this.stage.renderer.compile(this.stage.vmScene, this.stage.vmCamera);
     this.playing = playing;
     this.quality.reset();
     this.frames.reset();

@@ -1,5 +1,5 @@
 import { hz, subOf } from "@demos/audio";
-import { DropRig, HarmonicEngine, LoopVoice } from "@demos/audio/tone";
+import { configureTonePlayback, DropRig, HarmonicEngine, LoopVoice } from "@demos/audio/tone";
 import * as Tone from "tone";
 import type { MooKind, OptionalAssetManifest } from "../content/assets.ts";
 import type { HighlandActionId } from "../content/audio.ts";
@@ -244,6 +244,15 @@ export class HighlandAudio {
     if (delayMs === 0) this.lastMooMs = nowMs;
 
     if (delayMs > 0) {
+      const rawCtx = Tone.getContext().rawContext as AudioContext | undefined;
+      if (rawCtx && typeof rawCtx.createBufferSource === "function") {
+        const buffer = this.mooBuffers.get(kind);
+        this.mooSeed = (this.mooSeed * 1664525 + 1013904223) >>> 0;
+        const pitchJitter = 0.975 + ((this.mooSeed % 1000) / 1000) * 0.05;
+        if (buffer) this.playMooBuffer(buffer, kind, pitchJitter, delayMs / 1000);
+        else this.playProceduralMoo(kind, pitchJitter, delayMs / 1000);
+        return;
+      }
       const timer = setTimeout(() => {
         this.pendingMooTimers.delete(timer);
         this.playMoo(kind, 0, 0);
@@ -264,7 +273,7 @@ export class HighlandAudio {
     }
   }
 
-  private playMooBuffer(buffer: AudioBuffer, kind: MooKind, pitchJitter: number): void {
+  private playMooBuffer(buffer: AudioBuffer, kind: MooKind, pitchJitter: number, delaySec = 0): void {
     try {
       const rawCtx = Tone.getContext().rawContext as AudioContext;
       const src = rawCtx.createBufferSource();
@@ -284,19 +293,19 @@ export class HighlandAudio {
           // Already disconnected.
         }
       };
-      src.start();
+      src.start(rawCtx.currentTime + 0.02 + delaySec);
     } catch {
       // Ignore Web Audio sample playback issues in headless tabs.
     }
   }
 
-  private playProceduralMoo(kind: MooKind, pitchJitter: number): void {
+  private playProceduralMoo(kind: MooKind, pitchJitter: number, delaySec = 0): void {
     try {
       const rawCtx = Tone.getContext().rawContext as AudioContext | undefined;
       if (!rawCtx || typeof rawCtx.createOscillator !== "function") return;
 
       const prof = MOO_PROFILES[kind];
-      const t0 = rawCtx.currentTime + 0.01;
+      const t0 = rawCtx.currentTime + 0.02 + delaySec;
       const dur = prof.durationSec;
       const tPeak = t0 + dur * prof.pitchPeakAt;
       const tEnd = t0 + dur;
@@ -471,6 +480,7 @@ export class HighlandAudio {
       return;
     }
     try {
+      configureTonePlayback();
       await Tone.start();
       this.buildGraph();
       this.started = true;
@@ -945,8 +955,9 @@ export class HighlandAudio {
     this.latestTime = 0;
     this.transportId = transport.scheduleRepeat(
       (due) => {
-        const time = Math.max(due, Tone.immediate() + 0.005);
+        const time = Math.max(due, Tone.immediate() + 0.02);
         if (time <= this.latestTime) return;
+        if (due < Tone.immediate() - 0.08) return;
         this.latestTime = time;
         const stepData = this.score.at(this.step++, this.mood);
         this.playStep(stepData, time);

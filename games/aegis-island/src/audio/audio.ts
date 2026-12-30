@@ -1,4 +1,5 @@
 import { TRUE_PEAK_CEILING, computeDuckingFactor, type SurfaceKind } from "@demos/audio";
+import { audioWhen, createGameAudioContext } from "@demos/audio/web";
 import { clamp, clamp01 } from "@demos/core";
 import { BIOMES, UNDERGROUND, type BiomeId } from "../content/biomes.ts";
 import type { Settings } from "../content/settings/index.ts";
@@ -114,7 +115,7 @@ export class Audio {
     }
     let ctx: AudioContext;
     try {
-      ctx = new AudioContext({ latencyHint: "interactive" });
+      ctx = createGameAudioContext();
     } catch {
       return;
     }
@@ -295,7 +296,7 @@ export class Audio {
       this.voices--;
       vol.disconnect();
     };
-    src.start();
+    src.start(audioWhen(ctx));
   }
 
   listener(p: { x: number; y: number; z: number }, yaw: number): void {

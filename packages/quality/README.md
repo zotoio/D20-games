@@ -56,10 +56,10 @@ The result is `mobile`, `low`, `medium`, `high`, or `ultra`. If the game canvas 
 
 ## Runtime governor
 
-`new AdaptiveSession({ storageKey, gpuRenderer })` or `new AdaptiveGovernor({ preset, override, basePixelRatio })` watches p90 frame time over about 2 seconds.
+`new AdaptiveSession({ storageKey, gpuRenderer })` or `new AdaptiveGovernor({ preset, override, basePixelRatio })` watches p90 frame time over about 2 seconds, and p99 hitches above 48 ms.
 
-- Drop one step after 2 seconds below the target frame time
-- Raise one step after 8 seconds at or above the target frame rate
+- Drop one step after 2 seconds below the target frame time, or sooner when p99 shows repeated hitches
+- Raise one step after 8 seconds at or above the target frame rate, and only while p99 still has headroom
 - Step order: resolution scale, DPR cap, post-FX, particles, shadows, draw distance/fog, then LOD bias
 - If every knob is already cut and p90 is still below target, Auto demotes Ultra → High → Medium → Low
 - Values ramp, so fog, far plane, resolution, and LOD bias do not pop

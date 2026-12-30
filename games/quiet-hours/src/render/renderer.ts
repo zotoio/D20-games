@@ -95,6 +95,7 @@ export class QuietHoursRenderer {
   private lastStreamActive = false;
   private lastHelpOpen = false;
   private lastIdleSeconds = 0;
+  private warmedKey = "";
   private readonly raycaster = new THREE.Raycaster();
   private readonly ndcTmp = new THREE.Vector2();
   private readonly projTmp = new THREE.Vector3();
@@ -468,6 +469,12 @@ export class QuietHoursRenderer {
     const envId: EnvironmentId = isNowPlay ? CHAPTER_ENVIRONMENT[snapshot.id] : "title_jetty";
     const env = this.ensureEnvironment(envId);
     const chapter = this.ensureChapter(snapshot.id);
+    const warmKey = `${envId}:${snapshot.id}`;
+    if (this.warmedKey !== warmKey) {
+      this.warmedKey = warmKey;
+      this.gl.compile(this.scene, this.camera);
+      this.gl.compile(this.fpRig.vmScene, this.fpRig.vmCamera);
+    }
 
     if (isNowPlay && !this.lastPageWasPlay) {
       this.chapterDrawProgress = this.lockedDrawProgress ?? 0.08;

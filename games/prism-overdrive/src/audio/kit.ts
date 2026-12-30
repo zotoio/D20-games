@@ -1,7 +1,9 @@
+import { configureTonePlayback } from "@demos/audio/tone";
 import * as Tone from "tone";
 
 export { Foley } from "./foley.ts";
 export { Music } from "./music.ts";
+export { configureTonePlayback } from "@demos/audio/tone";
 
 /** Samples up to here pass untouched, and nothing leaves louder than the two together. */
 const KNEE = 0.75;
@@ -17,6 +19,7 @@ export class Desk {
   private readonly edge: Tone.WaveShaper;
 
   constructor() {
+    configureTonePlayback();
     this.input = new Tone.Gain(1);
     this.glue = new Tone.Compressor({ threshold: -16, ratio: 3, attack: 0.008, release: 0.18 });
     this.ear = new Tone.Analyser({ type: "fft", size: 1024, smoothing: 0.55 });

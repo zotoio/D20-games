@@ -91,7 +91,7 @@ void main() {
 }`;
 
 const LIGHT_BUDGET: Record<Quality, { total: number; shadows: number }> = {
-  mobile: { total: 2, shadows: 0 },
+  mobile: { total: 1, shadows: 0 },
   low: { total: 2, shadows: 0 },
   medium: { total: 4, shadows: 0 },
   high: { total: 6, shadows: 0 },
@@ -109,15 +109,11 @@ export class CityFires {
   private readonly instances: FireInstance[] = [];
   private readonly lightSlots: FireLightSlot[] = [];
   private readonly disposables: { dispose(): void }[] = [];
-  private readonly cullDistSq: number;
 
   constructor(world: World, quality: Quality) {
-    const allFires = world.cityData?.fires ?? [];
-    const isMobile = quality === "mobile";
-    const fires = isMobile ? allFires.slice(0, 8) : allFires;
+    const fires = world.cityData?.fires ?? [];
     this.activeCount = fires.length;
     this.lightBudget = LIGHT_BUDGET[quality];
-    this.cullDistSq = isMobile ? 160 * 160 : 340 * 340;
     if (!fires.length) return;
 
     const smokeGeo = this.track(new THREE.SphereGeometry(0.55, 7, 5));
@@ -185,7 +181,7 @@ export class CityFires {
 
       // Fire-lit rising smoke column (warm orange underside fading into dark cool smoke aloft)
       const smokeMeshes: FireInstance["smokeMeshes"] = [];
-      const smokeCount = isMobile ? 1 : f.kind === "wreck" ? 5 : 3;
+      const smokeCount = f.kind === "wreck" ? 5 : 3;
       for (let s = 0; s < smokeCount; s++) {
         const smMat = this.track(
           new THREE.MeshBasicMaterial({
@@ -202,7 +198,7 @@ export class CityFires {
       }
 
       // Rising glowing ember points
-      const eCount = isMobile ? 5 : f.kind === "wreck" ? 18 : 12;
+      const eCount = f.kind === "wreck" ? 18 : 12;
       const emberPos = new Float32Array(eCount * 3);
       const emberPhase = new Float32Array(eCount);
       for (let e = 0; e < eCount; e++) {
@@ -272,7 +268,7 @@ export class CityFires {
       const inst = this.instances[i]!;
       const f = inst.fire;
       const d2 = (f.x - cam.x) ** 2 + (f.z - cam.z) ** 2;
-      if (d2 > this.cullDistSq) continue;
+      if (d2 > 340 * 340) continue;
 
       inst.flameMat.uniforms.uIntensity!.value = f.intensity * (1.05 + night * 0.55);
       // Billboard shimmer slightly toward camera

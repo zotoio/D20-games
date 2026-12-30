@@ -1,5 +1,5 @@
 import { CHAPTERS, FACE_BY_ID, FACE_IDS, RULES, SHARD_BY_ID, shardCells, type FaceId } from "../content/index.ts";
-import { windowLeft, type FacetfallSim } from "../world/index.ts";
+import { occupies, windowLeft, type FacetfallSim } from "../world/index.ts";
 
 export interface HudHandlers {
   onStart: () => void;
@@ -32,6 +32,13 @@ const NET_POS: Record<FaceId, [number, number]> = {
   void: [1, 2],
 };
 
+function pressureTint(pressure: number, baseHex: string): string {
+  if (pressure >= RULES.dangerPressure) return "#ff4d3b";
+  if (pressure >= RULES.warnPressure) return "#ff9944";
+  if (pressure >= 0.45) return "#f0c24b";
+  return baseHex;
+}
+
 export class Hud {
   readonly root: HTMLElement;
   private readonly title: HTMLElement;
@@ -44,6 +51,8 @@ export class Hud {
   private readonly timers: HTMLElement;
   private readonly next: HTMLElement;
   private readonly net: HTMLElement;
+  private readonly netHint: HTMLElement;
+  private readonly miniCanvases = new Map<FaceId, HTMLCanvasElement>();
   private readonly quality: HTMLSelectElement;
   private readonly muteBtn: HTMLButtonElement;
   muted = false;
@@ -64,14 +73,30 @@ export class Hud {
 
     this.net = el("div", "net");
     this.net.setAttribute("aria-label", "Unfolded cube map");
+    this.netHint = el("div", "net-hint", "TAP");
+    this.netHint.setAttribute("aria-hidden", "true");
+    this.net.append(this.netHint);
     for (const id of FACE_IDS) {
       const [col, row] = NET_POS[id];
       const cell = el("button", "face");
       cell.dataset.face = id;
       cell.style.gridColumn = String(col + 1);
       cell.style.gridRow = String(row + 1);
-      cell.style.background = FACE_BY_ID[id].hex;
-      cell.append(el("span", "face-name", FACE_BY_ID[id].name));
+      const mini = document.createElement("canvas");
+      mini.className = "face-mini";
+      mini.width = RULES.cols * 3;
+      mini.height = RULES.rows * 3;
+      this.miniCanvases.set(id, mini);
+      cell.append(mini);
+      const labelMap: Record<FaceId, string> = {
+        dawn: "DAWN",
+        tide: "TIDE",
+        ember: "EMBR",
+        grove: "GROV",
+        dusk: "DUSK",
+        void: "VOID",
+      };
+      cell.append(el("span", "face-name", labelMap[id]));
       cell.setAttribute("aria-label", `${FACE_BY_ID[id].name} face`);
       const bar = el("div", "bar");
       cell.append(bar);
@@ -223,39 +248,104 @@ export class Hud {
     const warn = FACE_IDS.filter((id) => sim.faces[id].unlocked && sim.faces[id].pressure >= RULES.warnPressure).map(
       (id) => FACE_BY_ID[id].name,
     );
+    const activeCount = FACE_IDS.filter((id) => sim.faces[id].unlocked).length;
+    this.netHint.textContent = narrow ? (activeCount >= 2 ? "TAP" : "") : activeCount >= 2 ? "MAP · J/L" : "";
+    this.netHint.hidden = activeCount < 2;
     this.banner.textContent = warn.length
-      ? `${focus.name} is lit. Pressure rising on ${warn.join(", ")}.`
-      : `${focus.name} is lit. ${chapter?.showHow ?? ""}`;
-    this.paintNext(sim.faces[sim.focus].nextId);
+      ? `${focus.name} is lit. Danger: ${warn.join(", ")}.`
+      : activeCount >= 2 && sim.stats.rotates === 0
+        ? `${focus.name} lit · Tap a face or swipe edge`
+        : `${focus.name} is lit. ${chapter?.showHow ?? ""}`;
+    this.paintNext(sim.faces[sim.focus].nextId, sim.focus);
     for (const node of this.net.querySelectorAll<HTMLButtonElement>(".face")) {
       const id = node.dataset.face as FaceId;
       const face = sim.faces[id];
-      node.classList.toggle("on", id === sim.focus);
+      const isFocus = id === sim.focus;
+      const tint = pressureTint(face.pressure, FACE_BY_ID[id].hex);
+      const isWarn = face.unlocked && !isFocus && face.pressure >= RULES.warnPressure;
+      const isDanger = face.unlocked && !isFocus && face.pressure >= RULES.dangerPressure;
+      node.classList.toggle("on", isFocus);
+      node.classList.toggle("warn", isWarn);
+      node.classList.toggle("danger", isDanger);
       node.disabled = !face.unlocked;
       node.style.opacity = face.unlocked ? "1" : "0.28";
+      node.style.borderColor = face.unlocked ? tint : "rgba(255,255,255,0.12)";
       const bar = node.querySelector<HTMLElement>(".bar")!;
       bar.style.height = `${Math.round(face.pressure * 100)}%`;
+      bar.style.background = tint;
       node.title = `${FACE_BY_ID[id].name} pressure ${Math.round(face.pressure * 100)}%`;
+      this.paintMiniFace(id, sim);
     }
   }
 
-  private paintNext(id: string): void {
+  private paintMiniFace(id: FaceId, sim: FacetfallSim): void {
+    const canvas = this.miniCanvases.get(id);
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const face = sim.faces[id];
+    const w = canvas.width;
+    const h = canvas.height;
+    const cell = 3;
+    ctx.clearRect(0, 0, w, h);
+    if (!face.unlocked) {
+      ctx.fillStyle = "rgba(10, 20, 32, 0.7)";
+      ctx.fillRect(0, 0, w, h);
+      return;
+    }
+    const base = FACE_BY_ID[id].hex;
+    const rim = pressureTint(face.pressure, base);
+    ctx.fillStyle = face.pressure >= RULES.warnPressure ? "rgba(58, 16, 14, 0.85)" : "rgba(8, 18, 28, 0.88)";
+    ctx.fillRect(0, 0, w, h);
+    // Faint live grid cells
+    ctx.fillStyle = "rgba(255, 255, 255, 0.045)";
+    for (let y = 0; y < RULES.rows; y += 2) ctx.fillRect(0, y * cell, w, cell);
+    // Locked blocks
+    ctx.fillStyle = rim;
+    for (let y = 0; y < RULES.rows; y++) {
+      for (let x = 0; x < RULES.cols; x++) {
+        if (!face.grid[y]![x]) continue;
+        ctx.fillStyle = face.pressure >= RULES.warnPressure ? rim : base;
+        ctx.fillRect(x * cell + 0.3, y * cell + 0.3, cell - 0.6, cell - 0.6);
+      }
+    }
+    // Active falling piece on this face
+    if (face.active) {
+      ctx.fillStyle = "#f2fbff";
+      for (const [x, y] of occupies(face.active)) {
+        if (y < 0 || y >= RULES.rows || x < 0 || x >= RULES.cols) continue;
+        ctx.fillRect(x * cell + 0.2, y * cell + 0.2, cell - 0.4, cell - 0.4);
+      }
+    }
+  }
+
+  private paintNext(id: string, face: FaceId): void {
     const grid = this.next.querySelector<HTMLElement>("[data-role=next-grid]")!;
     grid.replaceChildren();
     const def = SHARD_BY_ID[id];
     if (!def) return;
     const cells = shardCells(id, 0);
-    let maxX = 0;
-    let maxY = 0;
+    let minX = 99;
+    let minY = 99;
+    let maxX = -99;
+    let maxY = -99;
     for (const [x, y] of cells) {
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
       maxX = Math.max(maxX, x);
       maxY = Math.max(maxY, y);
     }
-    grid.style.gridTemplateColumns = `repeat(${maxX + 1}, 10px)`;
-    for (let y = 0; y <= maxY; y++) {
-      for (let x = 0; x <= maxX; x++) {
-        const pip = el("span", cells.some(([cx, cy]) => cx === x && cy === y) ? "pip on" : "pip");
-        pip.style.background = cells.some(([cx, cy]) => cx === x && cy === y) ? FACE_BY_ID[def.affinity].hex : "transparent";
+    const cols = maxX - minX + 1;
+    grid.style.gridTemplateColumns = `repeat(${cols}, 11px)`;
+    const color = FACE_BY_ID[face].hex;
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        const hit = cells.some(([cx, cy]) => cx === x && cy === y);
+        const pip = el("span", hit ? "pip on" : "pip");
+        if (hit) {
+          pip.style.background = color;
+          pip.style.filter = `brightness(${1 + def.toneShift.l * 2.2})`;
+        }
         grid.appendChild(pip);
       }
     }

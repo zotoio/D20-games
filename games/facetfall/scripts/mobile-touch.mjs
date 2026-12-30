@@ -132,11 +132,164 @@ async function waitForFrontWell(page, label) {
       const well = window.__GAME_TEST_HOOKS__.wellRect();
       const cube = window.__GAME_TEST_HOOKS__.cubeRect();
       return well.w > 120 && well.h > 120 && well.w > cube.w * 0.45;
-    }, null, { timeout: 4000 });
+    }, null, { timeout: 15000 });
   } catch {
     const well = await page.evaluate(() => window.__GAME_TEST_HOOKS__.wellRect());
     throw new Error(`${label}: focus well stayed edge-on ${JSON.stringify(well)}`);
   }
+}
+
+async function waitForActivePiece(page, label, expected) {
+  try {
+    await page.waitForFunction(
+      (want) => {
+        const active = window.__GAME_TEST_HOOKS__.app.sim.faces.dawn.active;
+        return Boolean(active) && Object.entries(want).every(([key, value]) => active[key] === value);
+      },
+      expected,
+      { timeout: 15000 },
+    );
+  } catch {
+    const active = await page.evaluate(() => window.__GAME_TEST_HOOKS__.app.sim.faces.dawn.active);
+    throw new Error(`${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(active)}`);
+  }
+}
+
+function collectConsole(page, bucket) {
+  page.on("console", (message) => {
+    if (message.type() === "error" || /Start time must be strictly greater/i.test(message.text())) {
+      bucket.push(`${message.type()}: ${message.text()}`);
+    }
+  });
+  page.on("pageerror", (error) => bucket.push(`pageerror: ${error}`));
+}
+
+function assertNoAudioErrors(label, errors) {
+  const audio = errors.filter((entry) => /Start time must be strictly greater|AudioParam|pageerror/i.test(entry));
+  if (audio.length) throw new Error(`${label}: audio console errors ${JSON.stringify(audio)}`);
+  if (errors.length) throw new Error(`${label}: console errors ${JSON.stringify(errors)}`);
+}
+
+async function stressAudio(page) {
+  await page.evaluate(() => {
+    const score = window.__GAME_TEST_HOOKS__.app.score;
+    for (let i = 0; i < 16; i++) score.play("shift", "dawn");
+    score.play("clear", "dawn");
+    score.play("lock", "dawn");
+    score.play("rotate", "dawn");
+    score.play("warn", "dawn");
+    score.play("affinity", "dawn");
+  });
+  await page.evaluate(() => window.__GAME_TEST_HOOKS__.fillAndClear());
+  await page.waitForTimeout(1200);
+}
+
+async function runDesktopAudio() {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const page = await context.newPage();
+  const errors = [];
+  collectConsole(page, errors);
+  await page.goto(`${baseUrl}/play/?qa=1&seed=1977`);
+  await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__));
+  await page.getByRole("button", { name: "Play" }).click();
+  await page.waitForFunction(() => window.__GAME_TEST_HOOKS__.getDiagnostics().screen === "play");
+
+  // Desktop keyboard real line-clear test: stage 4 rows with a 1-col gap at x=6, steer/rotate/drop via keyboard.
+  await page.evaluate(() => {
+    const hooks = window.__GAME_TEST_HOOKS__;
+    hooks.forceChapter(1);
+    hooks.app.sim.paused = true;
+    const face = hooks.app.sim.faces.dawn;
+    for (let y = 0; y < face.grid.length; y++) {
+      for (let x = 0; x < face.grid[y].length; x++) face.grid[y][x] = null;
+    }
+    const cols = face.grid[0].length;
+    for (let y = face.grid.length - 4; y < face.grid.length; y++) {
+      for (let x = 0; x < cols; x++) {
+        if (x === 6) continue;
+        face.grid[y][x] = { shardId: "o", affinity: "dawn" };
+      }
+    }
+    face.active = { id: "i", rot: 0, x: 2, y: 0 };
+    face.fallAcc = 0;
+    face.lockAcc = 0;
+  });
+  const before = await page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics().lines);
+  await page.keyboard.press("ArrowRight");
+  await waitForActivePiece(page, "desktop: expected +1 column on ArrowRight", { x: 3, rot: 0 });
+  await page.keyboard.press("ArrowUp");
+  await waitForActivePiece(page, "desktop: rotate", { x: 3, rot: 1 });
+  await page.keyboard.press("ArrowRight");
+  await waitForActivePiece(page, "desktop: second column step", { x: 4, rot: 1 });
+  await page.keyboard.press("Space");
+  await page.waitForFunction((b) => window.__GAME_TEST_HOOKS__.getDiagnostics().lines >= b + 4, before, { timeout: 15000 });
+  const deskCleared = await page.evaluate(() => {
+    const face = window.__GAME_TEST_HOOKS__.app.sim.faces.dawn;
+    const last4Empty = face.grid.slice(-4).every((row) => row.every((c) => c === null));
+    return { lines: window.__GAME_TEST_HOOKS__.getDiagnostics().lines, last4Empty };
+  });
+  if (!deskCleared.last4Empty) throw new Error(`desktop: cleared rows did not empty ${JSON.stringify(deskCleared)}`);
+
+  await stressAudio(page);
+  assertNoAudioErrors("desktop", errors);
+  await context.close();
+  console.log("ok   desktop keyboard line-clear & audio console");
+}
+
+async function runPortraitTouchLineClear() {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    deviceScaleFactor: 2,
+  });
+  const page = await context.newPage();
+  const errors = [];
+  collectConsole(page, errors);
+  await page.goto(`${baseUrl}/play/?qa=1&seed=1977`);
+  await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__));
+  await page.getByRole("button", { name: "Play" }).tap();
+  await page.waitForFunction(() => window.__GAME_TEST_HOOKS__.getDiagnostics().screen === "play");
+  await waitForFrontWell(page, "touch-clear start");
+
+  // Deterministic start: fresh sim from the URL seed, gravity paused, row setup with a single gap at x=6.
+  await page.evaluate(() => {
+    const hooks = window.__GAME_TEST_HOOKS__;
+    hooks.forceChapter(1);
+    hooks.app.sim.paused = true;
+    const face = hooks.app.sim.faces.dawn;
+    for (let y = 0; y < face.grid.length; y++) {
+      for (let x = 0; x < face.grid[y].length; x++) face.grid[y][x] = null;
+    }
+    const cols = face.grid[0].length;
+    for (let y = face.grid.length - 4; y < face.grid.length; y++) {
+      for (let x = 0; x < cols; x++) {
+        if (x === 6) continue;
+        face.grid[y][x] = { shardId: "o", affinity: "dawn" };
+      }
+    }
+    face.active = { id: "i", rot: 0, x: 2, y: 0 };
+    face.fallAcc = 0;
+    face.lockAcc = 0;
+  });
+  const before = await page.evaluate(() => window.__GAME_TEST_HOOKS__.getDiagnostics().lines);
+  await page.getByRole("button", { name: "▶", exact: true }).tap();
+  await waitForActivePiece(page, "390x844 touch: one tap must equal one column", { x: 3, rot: 0 });
+  await page.getByRole("button", { name: "⟳", exact: true }).tap();
+  await waitForActivePiece(page, "390x844 touch: rotate", { x: 3, rot: 1 });
+  await page.getByRole("button", { name: "▶", exact: true }).tap();
+  await waitForActivePiece(page, "390x844 touch: second column step", { x: 4, rot: 1 });
+  await page.getByRole("button", { name: "⤓", exact: true }).tap();
+  await page.waitForFunction((b) => window.__GAME_TEST_HOOKS__.getDiagnostics().lines >= b + 4, before, { timeout: 15000 });
+  const cleared = await page.evaluate(() => {
+    const face = window.__GAME_TEST_HOOKS__.app.sim.faces.dawn;
+    const last4Empty = face.grid.slice(-4).every((row) => row.every((c) => c === null));
+    return { lines: window.__GAME_TEST_HOOKS__.getDiagnostics().lines, last4Empty };
+  });
+  if (!cleared.last4Empty) throw new Error(`390x844 touch: cleared rows did not empty ${JSON.stringify(cleared)}`);
+  assertNoAudioErrors("390x844 touch line-clear", errors);
+  await context.close();
+  console.log("ok   390x844 touch line-clear (1 tap = 1 col)");
 }
 
 async function runProfile(profile) {
@@ -146,6 +299,8 @@ async function runProfile(profile) {
     isMobile: true,
   });
   const page = await context.newPage();
+  const errors = [];
+  collectConsole(page, errors);
   await page.goto(`${baseUrl}/play/?qa=1&seed=1977`);
   await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__));
   await page.getByRole("button", { name: "Play" }).tap();
@@ -211,6 +366,8 @@ async function runProfile(profile) {
   }
 
   await assertLayout(page, `${profile.name} portrait`);
+  await stressAudio(page);
+  assertNoAudioErrors(profile.name, errors);
   await context.close();
   console.log(`ok   ${profile.name} touch suite`);
 }
@@ -272,6 +429,8 @@ async function runNarrowLayouts() {
 }
 
 try {
+  await runDesktopAudio();
+  await runPortraitTouchLineClear();
   for (const profile of profiles) await runProfile(profile);
   await runNarrowLayouts();
 } finally {

@@ -1,10 +1,11 @@
 import { probeTouchEnvironment } from "@demos/core";
+import { formatAdaptiveHud, FramePacer, type AdaptiveSession } from "@demos/quality";
 import { QuietHoursAudio } from "../audio/index.ts";
 import { ACT_IDS, type EmotionalState, MECHANICS, type MechanicId, SIM_DT } from "../content/index.ts";
 import { QuietHoursEngine } from "../game/index.ts";
-import { hasSavedGraphicsQuality } from "../game/storage.ts";
 import { QuietHoursRenderer } from "../render/index.ts";
 import { QuietHoursUi } from "../ui/index.ts";
+import { createQuietQuality, quietDrawQuality, quietOverrideFromSetting, quietOverrideNeedsReset, readQuietGpu } from "./quality.ts";
 
 export class QuietHoursApp {
   readonly engine: QuietHoursEngine;
@@ -50,11 +51,18 @@ export class QuietHoursApp {
     targetY: number;
   } | null = null;
   private lastActIndex = 0;
-  private lastSceneId: MechanicId = "booked_floor";
+  private lastSceneId: MechanicId = "unquiet_bed";
   private lastChapterComplete = false;
   private lastGoalProgress = 0;
   private readonly isTouchCapable: boolean;
   private disposed = false;
+  private readonly quality: AdaptiveSession;
+  private readonly frames = new FramePacer();
+  private gpuRenderer = "";
+  private fps = 60;
+  private paceAcc = 0;
+  private appliedRatio = 0;
+  private readonly perf = document.createElement("p");
 
   private readonly handleResizeBound: () => void;
   private readonly handleKeyDownBound: (ev: KeyboardEvent) => void;
@@ -75,12 +83,15 @@ export class QuietHoursApp {
         : false;
 
     this.engine = new QuietHoursEngine(prefersReduced);
-    if (!hasSavedGraphicsQuality()) {
-      this.engine.updateSettings({ graphicsQuality: "auto" });
-    }
     this.audio = new QuietHoursAudio();
     this.audio.applySettings(this.engine.settings);
     this.renderer = new QuietHoursRenderer(glCanvas, inkCanvas);
+    this.gpuRenderer = readQuietGpu(this.renderer.gl.getContext());
+    this.quality = createQuietQuality(this.gpuRenderer, quietOverrideFromSetting(this.engine.settings.graphicsQuality));
+    this.applyQuality();
+    this.perf.className = "perf";
+    this.perf.dataset.perf = "";
+    uiRoot.append(this.perf);
     this.ui = new QuietHoursUi(
       uiRoot,
       this.engine,
@@ -123,6 +134,10 @@ export class QuietHoursApp {
     });
     this.engine.bus.on("change", () => {
       this.audio.applySettings(this.engine.settings);
+      if (quietOverrideNeedsReset(this.quality.override, this.engine.settings.graphicsQuality)) {
+        this.quality.setOverride(quietOverrideFromSetting(this.engine.settings.graphicsQuality), this.gpuRenderer);
+      }
+      this.applyQuality();
       const nextModal = this.engine.modal;
       if (nextModal !== this.lastModal) {
         if (nextModal === "none") this.audio.playMenuFoley("close");
@@ -415,10 +430,30 @@ export class QuietHoursApp {
   resize(): void {
     const w = Math.max(1, window.innerWidth);
     const h = Math.max(1, window.innerHeight);
-    this.renderer.resize(w, h, this.engine.settings.graphicsQuality);
+    this.applyQuality();
+    this.renderer.resize(w, h, quietDrawQuality(this.quality.preset), this.quality.pixelRatio);
     if (!this.disposed) {
       this.renderFrame(0, this.engine.snapshot());
     }
+  }
+
+  private applyQuality(): void {
+    this.quality.setViewport(window.innerWidth || 1, window.innerHeight || 1);
+    this.quality.setBasePixelRatio(window.devicePixelRatio || 1);
+    const ratio = this.quality.pixelRatio;
+    this.renderer.resize(window.innerWidth || 1, window.innerHeight || 1, quietDrawQuality(this.quality.preset), ratio);
+    this.appliedRatio = ratio;
+    this.quality.publish();
+    this.perf.textContent = formatAdaptiveHud({
+      preset: this.quality.preset,
+      override: this.quality.override,
+      fps: this.fps,
+      targetFps: this.quality.targetFps,
+    });
+  }
+
+  private drawSettings() {
+    return { ...this.engine.settings, graphicsQuality: quietDrawQuality(this.quality.preset) };
   }
 
   setManual(on: boolean): void {
@@ -536,7 +571,7 @@ export class QuietHoursApp {
     const atm = this.renderer.render(
       dt,
       snap,
-      this.engine.settings,
+      this.drawSettings(),
       this.audio.getAudioEnergy(),
       this.engine.page,
       actIndex,
@@ -569,8 +604,25 @@ export class QuietHoursApp {
       if (this.disposed || this.manualClock) return;
       const frameDt = Math.min(0.1, Math.max(0, (now - this.lastTs) / 1000));
       this.lastTs = now;
+      this.fps = this.fps * 0.9 + (1 / Math.max(frameDt, 1 / 240)) * 0.1;
+      const stepped = this.quality.step(frameDt);
+      if (stepped.changed || Math.abs(stepped.pixelRatio - this.appliedRatio) > 0.001) {
+        this.applyQuality();
+      } else this.perf.textContent = formatAdaptiveHud({
+        preset: this.quality.preset,
+        override: this.quality.override,
+        fps: this.fps,
+        targetFps: this.quality.targetFps,
+      });
+      this.paceAcc += frameDt;
+      if (!this.frames.step(frameDt, this.quality.targetFps)) {
+        this.rafId = requestAnimationFrame(tick);
+        return;
+      }
+      const simDt = Math.min(0.1, this.paceAcc);
+      this.paceAcc = 0;
       let snap = this.engine.snapshot();
-      this.engine.loop.advance(frameDt, (dt) => {
+      this.engine.loop.advance(simDt, (dt) => {
         if (this.tapHoldTimer > 0) {
           this.tapHoldTimer = Math.max(0, this.tapHoldTimer - dt);
           this.engine.setPointer(this.tapHoldX, this.tapHoldY, true, false, this.renderer.getStageAspect());
@@ -589,8 +641,7 @@ export class QuietHoursApp {
         this.audio.syncScene(snap, this.engine.state, this.pointerTelemetry(), this.engine.page === "ending");
         this.audio.step(dt, this.idleSeconds, hintX, this.renderer.getMovementEnergy());
       });
-      if (!document.hidden) this.renderer.stepGovernor(frameDt);
-      this.renderFrame(frameDt, snap);
+      this.renderFrame(simDt, snap);
       this.ui.sync(snap);
       this.rafId = requestAnimationFrame(tick);
     };

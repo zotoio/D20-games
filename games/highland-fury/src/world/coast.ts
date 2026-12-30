@@ -58,6 +58,7 @@ export interface PropSite {
     | "farmFence"
     | "pathRock"
     | "fairSign"
+    | "fairArch"
     | "gatePost"
     | "truck"
     | "driftwood"
@@ -284,6 +285,8 @@ export function buildCoastLayout(seed: number): CoastLayout {
 
     // Seaside Fair wooden sign near the north pasture ridge
     { x: -7.4, z: RULES.pastureMinZ - 0.3, width: 5.2, height: 2.4, depth: 0.32, rotY: 0.14, kind: "fairSign" },
+    // Wool-felt timber arch and bunting framing the North Gate ceremony
+    { x: RULES.gateX, z: RULES.gateZ + 0.15, width: 5.2, height: 3.5, depth: 0.4, rotY: 0, kind: "fairArch" },
 
     // North Exit Gate posts
     { x: RULES.gateX - RULES.gateHalfWidth, z: RULES.gateZ, width: 0.55, height: 3.3, depth: 0.55, rotY: 0, kind: "gatePost" },

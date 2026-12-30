@@ -14,6 +14,13 @@ export interface ActiveShard {
   y: number;
 }
 
+export interface NearFullRow {
+  readonly row: number;
+  readonly filled: number;
+  readonly missing: number;
+  readonly emptyCols: readonly number[];
+}
+
 export function emptyGrid(): Grid {
   return Array.from({ length: RULES.rows }, () => Array.from({ length: RULES.cols }, () => null));
 }
@@ -52,6 +59,21 @@ export function fullRows(grid: Grid): number[] {
     if (grid[y]!.every((cell) => cell !== null)) rows.push(y);
   }
   return rows;
+}
+
+export function nearFullRows(grid: Grid): NearFullRow[] {
+  const out: NearFullRow[] = [];
+  for (let y = 0; y < RULES.rows; y++) {
+    const emptyCols: number[] = [];
+    for (let x = 0; x < RULES.cols; x++) {
+      if (grid[y]![x] === null) emptyCols.push(x);
+    }
+    const missing = emptyCols.length;
+    if (missing === 1 || missing === 2) {
+      out.push({ row: y, filled: RULES.cols - missing, missing, emptyCols });
+    }
+  }
+  return out;
 }
 
 export function clearRows(grid: Grid, rows: readonly number[]): number {

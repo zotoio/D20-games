@@ -16,7 +16,7 @@ export const qualityPicker = (host: Host): HTMLElement =>
     { class: "preset" },
     choice(
       "Detail",
-      QUALITY_OVERRIDES.map((id) => [id, QUALITY_OVERRIDE_LABELS[id], id === "auto" ? "Automatic for this device" : `${QUALITY_OVERRIDE_LABELS[id]} render preset`] as const),
+      QUALITY_OVERRIDES.map((id) => [id, QUALITY_OVERRIDE_LABELS[id]] as const),
       host.qualityOverride ?? "auto",
       (id) => host.setQualityOverride?.(id),
     ),

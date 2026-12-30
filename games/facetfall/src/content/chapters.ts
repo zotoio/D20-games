@@ -14,7 +14,7 @@ export const CHAPTERS: readonly ChapterDef[] = [
     faces: 1,
     unlocks: ["drop", "rotate_shard", "clear"],
     goalClears: 6,
-    showHow: "Steer a falling shard and fill a row.",
+    showHow: "Move, rotate, drop to fill a full row across the lit face.",
   },
   {
     id: 2,

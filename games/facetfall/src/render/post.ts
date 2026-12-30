@@ -93,7 +93,7 @@ export class FacetfallPost {
       this.composer.addPass(this.ssao);
     }
     if (budget.bloomEnabled) {
-      this.bloom = new UnrealBloomPass(new THREE.Vector2(w, h), budget.id === "ultra" ? 0.22 : 0.12, 0.18, 0.94);
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(w, h), budget.id === "ultra" ? 0.12 : 0.08, 0.16, 0.98);
       this.composer.addPass(this.bloom);
     }
     this.composer.addPass(new OutputPass());

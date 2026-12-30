@@ -19,28 +19,16 @@ export type EnvironmentId =
   | "warehouse_jetty"
   | "sea_headland_lighthouse"
   | "kitchen_interior"
-  | "rooftop_garden";
+  | "rooftop_garden"
+  | "night_home";
 
+/** Quiet Hours v2 rooms build their own interiors in night-rooms.ts; the environment only supplies the sky. */
 export const CHAPTER_ENVIRONMENT: Readonly<Record<MechanicId, EnvironmentId>> = {
-  booked_floor: "harbour_cafe",
-  split_shift: "harbour_cafe",
-  drifting_stop: "bus_kerb",
-  choir_of_machines: "printworks_hall",
-  misheard_street: "rainy_terrace",
-  wrong_lyric_weather: "rainy_terrace",
-  peeled_number: "rainy_terrace",
-  one_digit: "rainy_terrace",
-  missing_stair: "stairwell_hall",
-  switchboard_city: "switchboard_office",
-  you_are_the_smell: "wet_alley",
-  ink_ground: "ink_archive",
-  symmetry_thief: "mirror_quay",
-  salt_and_silence: "salt_flat",
-  echo_cartographer: "sea_cave",
-  tide_ledger: "warehouse_jetty",
-  unreliable_lighthouse: "sea_headland_lighthouse",
-  borrowed_hours: "kitchen_interior",
-  local_gravity_garden: "rooftop_garden",
+  unquiet_bed: "night_home",
+  crowded_table: "night_home",
+  dark_hall: "night_home",
+  storm_pane: "night_home",
+  open_door: "night_home",
 };
 
 export interface EnvironmentRig {
@@ -81,7 +69,7 @@ function makeSea(shared: CharcoalSharedUniforms, y = -0.7, size = 170): { mesh: 
   return { mesh, mat };
 }
 
-function makePlankFloor(shared: CharcoalSharedUniforms, w: number, d: number, zCenter: number, color = "#a88d6e"): THREE.Group {
+export function makePlankFloor(shared: CharcoalSharedUniforms, w: number, d: number, zCenter: number, color = "#a88d6e"): THREE.Group {
   const g = new THREE.Group();
   const floor = makeSketchPart(shared, new THREE.BoxGeometry(w, 0.2, d), {
     color,

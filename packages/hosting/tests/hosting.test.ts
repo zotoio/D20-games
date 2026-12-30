@@ -70,6 +70,8 @@ describe("host-based routing", () => {
     });
     expect(resolveHostTarget("missing.d20.zoto.io", { baseDomain: "d20.zoto.io", slugs }).kind).toBe("not-found");
     expect(resolveHostTarget("deep.aegis-island.d20.zoto.io", { baseDomain: "d20.zoto.io", slugs }).kind).toBe("not-found");
+    expect(resolveHostTarget("beach-cows.d20.zoto.io", { baseDomain: "d20.zoto.io", slugs }).kind).toBe("not-found");
+    expect(resolveHostTarget("fury-fluff.d20.zoto.io", { baseDomain: "d20.zoto.io", slugs }).kind).toBe("not-found");
   });
 
   it("computes production and local landing, play, and studio guide URLs", () => {
@@ -123,9 +125,7 @@ describe("game discovery and catalog generation", () => {
       "prism-overdrive",
       "highland-fury",
       "quiet-hours",
-      "beach-cows",
       "facetfall",
-      "fury-fluff",
     ]);
 
     expect(listedGames(games).map((g) => g.slug)).toEqual([
@@ -136,9 +136,6 @@ describe("game discovery and catalog generation", () => {
       "quiet-hours",
       "facetfall",
     ]);
-    expect(games.find((g) => g.slug === "beach-cows")?.manifest.listed).toBe(false);
-    expect(games.find((g) => g.slug === "fury-fluff")?.manifest.listed).toBe(false);
-
     const { catalog, mediaFiles } = await buildPublicCatalog(games, "d20.zoto.io");
     expect(catalog.games).toHaveLength(6);
     expect(catalog.games.map((g) => g.slug)).toEqual([
@@ -258,6 +255,19 @@ describe("live multi-host HTTP + Range + WebSocket server", () => {
     expect(unknown.status).toBe(404);
     expect(unknown.body.toString()).toContain("Game not found");
     expect(unknown.body.toString()).toContain("https://d20.zoto.io/");
+
+    const beachHost = await requestRaw(port, "/", { host: "beach-cows.d20.zoto.io" });
+    expect(beachHost.status).toBe(404);
+    expect(beachHost.headers.location).toBeUndefined();
+    const fluffHost = await requestRaw(port, "/", { host: "fury-fluff.d20.zoto.io" });
+    expect(fluffHost.status).toBe(404);
+    expect(fluffHost.headers.location).toBeUndefined();
+    const beachPath = await requestRaw(port, "/beach-cows", { host: "d20.zoto.io" });
+    expect(beachPath.status).toBe(404);
+    expect(beachPath.headers.location).toBeUndefined();
+    const fluffPath = await requestRaw(port, "/fury-fluff", { host: "d20.zoto.io" });
+    expect(fluffPath.status).toBe(404);
+    expect(fluffPath.headers.location).toBeUndefined();
   });
 
   it("streams video with 206 Partial Content, Content-Range, HEAD, If-Range, and 416", async () => {

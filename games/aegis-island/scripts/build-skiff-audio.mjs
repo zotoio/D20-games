@@ -49,6 +49,11 @@ const SOURCES = {
     url: "https://cdn.freesound.org/previews/162/162251_71257-hq.mp3",
     page: "https://freesound.org/people/qubodup/sounds/162251/",
   },
+  "jetski.mp3": {
+    id: 212441,
+    url: "https://cdn.freesound.org/previews/212/212441_2449158-hq.mp3",
+    page: "https://freesound.org/people/wjauch/sounds/212441/",
+  },
   "khivus_hover.mp3": {
     id: 556053,
     url: "https://cdn.freesound.org/previews/556/556053_4835746-hq.mp3",
@@ -86,7 +91,7 @@ const SOURCES = {
   },
 };
 
-const ENGINE_BANK = /^(skiff_rpm_\d_(on|off)|skiff_idle|skiff_hover|skiff_turbine|skiff_hull|skiff_burble|skiff_boost)\.ogg$/;
+const ENGINE_BANK = /^(skiff_rpm_\d_(on|off)|skiff_idle|skiff_hover|skiff_turbine|skiff_hull|skiff_burble|skiff_boost|skiff_whoosh)\.ogg$/;
 
 function decodeMono(file, start = 0, dur = null) {
   const args = ["-v", "error"];
@@ -469,6 +474,7 @@ provenance.push(buildAsset(BANDS.hull, "skiff_hull.ogg", "80k"));
 provenance.push(buildAsset(BANDS.burble, "skiff_burble.ogg", "80k"));
 provenance.push(buildAsset(BANDS.cavitation, "skiff_cavitation.ogg", "96k"));
 provenance.push(buildAsset(BANDS.boost, "skiff_boost.ogg", "96k"));
+provenance.push(buildAsset(BANDS.whoosh, "skiff_whoosh.ogg", "80k"));
 provenance.push(buildOneShot(BANDS.crashHull, "skiff_crash_hull.ogg", "96k"));
 provenance.push(buildOneShot(BANDS.crashSplash, "skiff_crash_splash.ogg", "96k"));
 

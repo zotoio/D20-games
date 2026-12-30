@@ -91,6 +91,30 @@ describe("Quiet Hours hero viewmodel GLB assets", () => {
     expect(hands + lantern + pencil).toBeLessThanOrEqual(30000);
   });
 
+  it("keeps the lantern grip trim at the wrist instead of clipping the palm", () => {
+    const rig = readFileSync(path.resolve(import.meta.dirname, "../src/render/fp-rig.ts"), "utf8");
+    expect(rig).toContain("HAND_KEEP_Z = 0.02");
+    expect(rig).toContain("hideForearmSleeve");
+    expect(rig).toContain("tintWristAsSkin");
+    expect(rig).not.toContain("fadeWristOffFrame");
+    expect(rig).toContain("makeWristHint");
+    expect(rig).toContain("LANTERN_GRIP_ROT");
+    expect(rig).toContain("LANTERN_GRIP_ROT_PORTRAIT");
+    expect(rig).toContain("LANTERN_GRIP_POS");
+    expect(rig).toContain("LANTERN_GRIP_POS_PORTRAIT");
+    expect(rig).toContain("LEFT_PIVOT_ROT");
+    expect(rig).toContain("const LANTERN_GRIP_POS: readonly [number, number, number] = [0.0, -0.004, 0.004]");
+    expect(rig).toContain("const LANTERN_GRIP_ROT: readonly [number, number, number] = [0.08, 1.5, -0.1]");
+    expect(rig).toContain("LANTERN_GRIP_SCALE");
+    expect(rig).toContain("leftHandGlb.scale.setScalar(gripScale)");
+    expect(rig).toContain("lanternSwing.add(leftHandMount)");
+    expect(rig).toContain("isWristPrimitive");
+    expect(rig).toContain('meshName.endsWith("_palm_2")');
+    expect(rig).toContain("sourceMat");
+    expect(rig).not.toContain("trimForearm(l, -0.045)");
+    expect(rig).not.toContain("-Math.PI / 2");
+  });
+
   it("validates LOD assets are strictly lighter than Ultra", () => {
     expect(validateGlb(path.join(MODELS_DIR, "fp-mara-hands-lod.glb"), ["Hand_Left", "Hand_Right"], 6000))
       .toBeLessThan(validateGlb(path.join(MODELS_DIR, "fp-mara-hands.glb"), ["Hand_Left", "Hand_Right"], 16000));

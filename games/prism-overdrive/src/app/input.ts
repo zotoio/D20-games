@@ -53,7 +53,6 @@ export class Input {
   }
 
   setTouchSteer(steer: number): void {
-    // A release back to centre must not turn a desktop keyboard race into touch auto-throttle.
     if (steer !== 0) this.touchActive = true;
     this.touchSteer = clamp(steer, -1, 1);
   }

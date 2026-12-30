@@ -58,6 +58,7 @@ export class QuietHoursEngine {
   private timeSinceProgress = 0;
   private failedTaps = 0;
   private lastIntroSceneId: MechanicId | null = null;
+  private completeHold = 0;
 
   constructor(prefersReducedMotion = false) {
     this.settings = loadSettings(prefersReducedMotion);
@@ -130,7 +131,8 @@ export class QuietHoursEngine {
       }
     }
 
-    if (this.introPendingDrawOn && ctx.drawProgress >= 0.92) {
+    // Entry line work settles near 0.4; the wash only reaches 1 when the chapter completes.
+    if (this.introPendingDrawOn && ctx.drawProgress >= 0.36) {
       this.introPendingDrawOn = false;
       this.helpIntroActive = true;
       this.helpIntroReason = "first_entry";
@@ -347,6 +349,16 @@ export class QuietHoursEngine {
       this.session.step(dt, frameInput, (cue) => this.bus.emit("foley", cue));
     }
     const snap = this.session.snapshot();
+    if (this.page === "play" && this.modal === "none" && snap.chapterComplete && snap.readyToResolve) {
+      this.completeHold += dt;
+      if (this.completeHold >= 1.05) {
+        this.completeHold = 0;
+        this.commitChoice(snap.suggestedChoiceId);
+        return this.session.snapshot();
+      }
+    } else {
+      this.completeHold = 0;
+    }
     if (snap.liveEmotion !== this.lastEmotion) {
       this.lastEmotion = snap.liveEmotion;
       this.bus.emit("emotion", snap.liveEmotion);

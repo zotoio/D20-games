@@ -38,26 +38,30 @@ export function fakeGlassMaterial(tint = "#cfefff", opacity = 0.14): THREE.Shade
   });
 }
 
+/**
+ * Optical outer cube shell tuned to preserve specular bevel highlights and cool glass tint
+ * without refractively doubling the square puzzle cells inside.
+ */
 export function cubeGlassMaterial(budget: QualityBudget): THREE.Material {
   if (!richGlass(budget)) return fakeGlassMaterial("#b9e4f6", 0.12);
   return new THREE.MeshPhysicalMaterial({
-    color: "#f7fcff",
-    metalness: 0,
-    roughness: 0.05,
-    transmission: 1,
-    thickness: 0.62,
-    ior: 1.45,
-    dispersion: 0.28,
+    color: "#dff3ff",
+    metalness: 0.02,
+    roughness: 0.07,
+    transmission: 0.24,
+    thickness: 0.22,
+    ior: 1.32,
+    dispersion: 0.12,
     attenuationColor: new THREE.Color("#b7dff0"),
-    attenuationDistance: 4.8,
-    transparent: false,
-    opacity: 1,
-    clearcoat: 0.65,
-    clearcoatRoughness: 0.14,
-    envMapIntensity: 0.72,
+    attenuationDistance: 6.5,
+    transparent: true,
+    opacity: 0.24,
+    clearcoat: 0.92,
+    clearcoatRoughness: 0.08,
+    envMapIntensity: 0.95,
     specularIntensity: 1,
-    emissive: "#06141c",
-    emissiveIntensity: 0.02,
+    emissive: "#0a2030",
+    emissiveIntensity: 0.08,
     depthWrite: false,
   });
 }
@@ -66,31 +70,30 @@ export function shardGlassMaterial(budget: QualityBudget, active: boolean): THRE
   if (!richGlass(budget)) {
     return new THREE.MeshStandardMaterial({
       color: "#d7eef8",
-      roughness: 0.28,
-      metalness: 0.04,
-      transparent: true,
-      opacity: active ? 0.78 : 0.64,
-      emissive: "#9fd4ee",
-      emissiveIntensity: active ? 0.22 : 0.1,
+      roughness: 0.22,
+      metalness: 0.08,
+      transparent: false,
+      emissive: active ? "#4fa8d0" : "#1c384a",
+      emissiveIntensity: active ? 0.14 : 0.04,
     });
   }
   return new THREE.MeshPhysicalMaterial({
-    color: "#f4fbff",
-    roughness: 0.3,
-    metalness: 0,
-    transmission: active ? 0.78 : 0.68,
-    thickness: 0.48,
-    ior: 1.46,
-    dispersion: 0.22,
-    attenuationColor: new THREE.Color("#d7f3ff"),
-    attenuationDistance: 1.1,
-    clearcoat: 0.85,
-    clearcoatRoughness: 0.12,
-    emissive: "#9fd8f0",
-    emissiveIntensity: active ? 0.08 : 0.04,
-    envMapIntensity: 1.35,
+    color: active ? "#ffffff" : "#e2f2fa",
+    roughness: active ? 0.14 : 0.2,
+    metalness: 0.06,
+    transmission: active ? 0.12 : 0.18,
+    thickness: 0.28,
+    ior: 1.42,
+    dispersion: 0.12,
+    attenuationColor: new THREE.Color("#cceaff"),
+    attenuationDistance: 1.8,
+    clearcoat: 1,
+    clearcoatRoughness: 0.09,
+    emissive: active ? "#5eb2d6" : "#1d3d52",
+    emissiveIntensity: active ? 0.11 : 0.03,
+    envMapIntensity: 0.88,
     transparent: false,
-    depthWrite: false,
+    depthWrite: true,
   });
 }
 

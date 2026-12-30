@@ -2,8 +2,8 @@
 """Build Isle of Aegis first-person tactical arms from the CC0 Godot XR Tools gloves.
 
 The source mesh is a real rigged, skinned MakeHuman glove (CC0), not a capsule kit.
-This script adds a forearm bone, a slim Cordura cuff, dorsal knuckle pads, and
-tactical PBR maps, then exports Draco-compressed GLBs.
+This script adds a forearm bone, a fitted tapered Cordura sleeve, a slim cuff,
+dorsal knuckle pads, and tactical PBR maps, then exports Draco-compressed GLBs.
 
 Headless:
   blender --background --factory-startup -P games/aegis-island/scripts/build_fps_arms.py
@@ -49,6 +49,16 @@ def make_pbr(name: str, stem: str, roughness: float, metallic: float, nstr: floa
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
     bsdf.inputs["Roughness"].default_value = roughness
     bsdf.inputs["Metallic"].default_value = metallic
+    if "Alpha" in bsdf.inputs:
+        bsdf.inputs["Alpha"].default_value = 1.0
+    if "Transmission Weight" in bsdf.inputs:
+        bsdf.inputs["Transmission Weight"].default_value = 0.0
+    elif "Transmission" in bsdf.inputs:
+        bsdf.inputs["Transmission"].default_value = 0.0
+    mat.blend_method = "OPAQUE"
+    if hasattr(mat, "shadow_method"):
+        mat.shadow_method = "OPAQUE"
+    mat.use_backface_culling = True
 
     albedo = nt.nodes.new("ShaderNodeTexImage")
     albedo.image = load_image(TEX / f"{stem}_albedo.png", False)
@@ -108,14 +118,22 @@ def bone_world(arm: bpy.types.Object, name: str) -> tuple[Vector, Vector]:
 
 
 def add_forearm_bone(arm: bpy.types.Object, side: str) -> None:
+    """Build a two-bone FPS arm so runtime IK can plant the wrist on a grip socket."""
     bpy.context.view_layer.objects.active = arm
     bpy.ops.object.mode_set(mode="EDIT")
     wrist = arm.data.edit_bones[f"Wrist_{side}"]
     direction = (wrist.tail - wrist.head).normalized()
+    elbow = wrist.head - direction * 0.275
+    shoulder = elbow - direction * 0.295
+    upper = arm.data.edit_bones.new(f"UpperArm_{side}")
+    upper.head = shoulder
+    upper.tail = elbow.copy()
+    upper.parent = None
     forearm = arm.data.edit_bones.new(f"ForeArm_{side}")
-    forearm.head = wrist.head - direction * 0.048
+    forearm.head = elbow.copy()
     forearm.tail = wrist.head.copy()
-    forearm.parent = None
+    forearm.parent = upper
+    forearm.use_connect = True
     wrist.parent = forearm
     wrist.use_connect = True
     bpy.ops.object.mode_set(mode="OBJECT")
@@ -320,19 +338,20 @@ def add_wrist_cap(arm: bpy.types.Object, side: str, mat: bpy.types.Material) -> 
     return cap
 
 
-def add_sleeve(arm: bpy.types.Object, side: str, mat: bpy.types.Material) -> bpy.types.Object:
-    """Closed Cordura forearm so the FPS camera never sees a hollow wrist tube."""
+def add_sleeve(arm: bpy.types.Object, side: str, mat: bpy.types.Material, lod: bool) -> bpy.types.Object:
+    """Fitted Cordura sleeve that tapers from the elbow to a snug cuff."""
     wrist_head, _ = bone_world(arm, f"Wrist_{side}")
     forearm_head, _ = bone_world(arm, f"ForeArm_{side}")
     axis = (wrist_head - forearm_head).normalized()
     mesh = next(o for o in bpy.data.objects if o.type == "MESH" and o.name == f"Hand_{side}")
     wrist_r = wrist_radius(mesh, wrist_head, axis)
-    depth = 0.128
-    mid = wrist_head - axis * (depth * 0.46)
+    depth = 0.268
+    # Sit the cuff just behind the wrist so the glove and cuff close the opening.
+    mid = wrist_head - axis * (depth * 0.50 + 0.004)
     bpy.ops.mesh.primitive_cone_add(
-        vertices=28,
-        radius1=wrist_r * 1.22,
-        radius2=wrist_r * 0.96,
+        vertices=32 if lod else 48,
+        radius1=wrist_r * 1.12,
+        radius2=wrist_r * 1.02,
         depth=depth,
         location=mid,
         end_fill_type="NGON",
@@ -342,15 +361,54 @@ def add_sleeve(arm: bpy.types.Object, side: str, mat: bpy.types.Material) -> bpy
     sleeve.rotation_mode = "QUATERNION"
     sleeve.rotation_quaternion = axis.to_track_quat("Z", "Y")
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.subdivide(number_cuts=2 if lod else 3)
+    bpy.ops.object.mode_set(mode="OBJECT")
     sleeve.data.materials.append(mat)
     bpy.ops.object.select_all(action="DESELECT")
     sleeve.select_set(True)
     bpy.context.view_layer.objects.active = sleeve
     bpy.ops.object.shade_smooth()
-    skin_to_bones(sleeve, arm, [f"ForeArm_{side}", f"Wrist_{side}"])
+    if hasattr(sleeve.data, "use_auto_smooth"):
+        sleeve.data.use_auto_smooth = True
+        sleeve.data.auto_smooth_angle = math.radians(80)
+    # Keep the tube on the forearm so the elbow bend cannot balloon the cloth.
+    skin_sleeve_to_forearm(sleeve, arm, side)
     sleeve.data.name = f"Sleeve_{side}"
-    print(f"[SLEEVE] {side} wrist_r={wrist_r:.4f} depth={depth:.3f}")
+    print(
+        f"[SLEEVE] {side} wrist_r={wrist_r:.4f} cuff_r={wrist_r * 1.02:.4f} "
+        f"elbow_r={wrist_r * 1.12:.4f} depth={depth:.3f} lod={lod}"
+    )
     return sleeve
+
+
+def skin_sleeve_to_forearm(mesh: bpy.types.Object, arm: bpy.types.Object, side: str) -> None:
+    """Weight the sleeve to ForeArm, with a short blend into Wrist and UpperArm."""
+    mesh.vertex_groups.clear()
+    wrist_name = f"Wrist_{side}"
+    fore_name = f"ForeArm_{side}"
+    upper_name = f"UpperArm_{side}"
+    for name in (wrist_name, fore_name, upper_name):
+        mesh.vertex_groups.new(name=name)
+    wrist_head, _ = bone_world(arm, wrist_name)
+    elbow, _ = bone_world(arm, fore_name)
+    axis = (wrist_head - elbow).normalized()
+    length = max((wrist_head - elbow).length, 1e-5)
+    for vert in mesh.data.vertices:
+        p = mesh.matrix_world @ vert.co
+        t = (p - elbow).dot(axis) / length
+        if t >= 0.88:
+            wrist_w = min(1.0, (t - 0.88) / 0.12)
+            mesh.vertex_groups[wrist_name].add([vert.index], wrist_w, "REPLACE")
+            mesh.vertex_groups[fore_name].add([vert.index], 1.0 - wrist_w, "REPLACE")
+        elif t <= 0.12:
+            upper_w = min(1.0, (0.12 - t) / 0.12)
+            mesh.vertex_groups[upper_name].add([vert.index], upper_w * 0.35, "REPLACE")
+            mesh.vertex_groups[fore_name].add([vert.index], 1.0 - upper_w * 0.35, "REPLACE")
+        else:
+            mesh.vertex_groups[fore_name].add([vert.index], 1.0, "REPLACE")
+    ensure_armature_mod(mesh, arm)
 
 
 def add_cuff(arm: bpy.types.Object, side: str, mat: bpy.types.Material) -> bpy.types.Object:
@@ -407,7 +465,7 @@ def export_glb(path: Path) -> None:
         export_normals=True,
         export_materials="EXPORT",
         export_image_format="JPEG",
-        export_jpeg_quality=92,
+        export_jpeg_quality=90,
         export_draco_mesh_compression_enable=True,
         export_draco_mesh_compression_level=6,
         export_draco_position_quantization=14,
@@ -422,7 +480,7 @@ def build_pair(lod: bool) -> None:
     leather = make_pbr("GloveLeather", "glove_leather", 0.78, 0.0, 0.55)
     fabric = make_pbr("GloveFabric", "glove_fabric", 0.88, 0.0, 0.45)
     knuckle = make_pbr("GloveCarbon", "glove_knuckle", 0.62, 0.06, 0.35)
-    sleeve = make_pbr("SleeveCordura", "sleeve_cordura", 0.92, 0.0, 0.8)
+    sleeve = make_pbr("SleeveCordura", "sleeve_cordura", 0.92, 0.0, 0.55)
     for side in ("L", "R"):
         arm, mesh = import_glove(side)
         add_forearm_bone(arm, side)
@@ -431,7 +489,7 @@ def build_pair(lod: bool) -> None:
         mesh.data.name = f"Hand_{side}"
         ensure_armature_mod(mesh, arm)
         add_wrist_cap(arm, side, leather)
-        add_sleeve(arm, side, sleeve)
+        add_sleeve(arm, side, sleeve, lod)
         if not lod:
             add_cuff(arm, side, sleeve)
         print("[MESH]", mesh.name, "verts", len(mesh.data.vertices), "mats", [s.material.name if s.material else None for s in mesh.material_slots])

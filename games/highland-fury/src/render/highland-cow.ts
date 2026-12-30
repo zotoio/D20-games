@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { coatGradeOf, type CowDef, type HornStyle } from "../content/cows.ts";
+import { glamourTierOf, type GlamourTier } from "../content/glamour.ts";
 import { PALETTE } from "../content/palette.ts";
 import { MUTATIONS, type MutationKind } from "../content/weird.ts";
 import { terrainHeight } from "../world/terrain.ts";
@@ -82,6 +83,12 @@ export interface HighlandCowRig {
   readonly cloudPuffs: readonly THREE.Mesh[];
   readonly peakFluffOrbitGroup: THREE.Group;
   readonly peakOrbitItems: readonly THREE.Group[];
+  readonly shadesGroup: THREE.Group;
+  readonly crownGroup: THREE.Group;
+  readonly runwayRing: THREE.Mesh;
+  readonly runwayRingMat: THREE.MeshBasicMaterial;
+  readonly bandana: THREE.Mesh;
+  crownBaseY: number;
   readonly mooRing: THREE.Mesh;
   readonly mooRingMat: THREE.MeshBasicMaterial;
   readonly sheenHex: number;
@@ -120,6 +127,9 @@ export interface CowRenderState {
   readonly staticChargeTimer?: number;
   readonly mooChorusTimer?: number;
   readonly hoverY?: number;
+  readonly puffScale?: number;
+  readonly glamourTier?: GlamourTier;
+  readonly generation?: 1 | 2 | 3;
 }
 
 /** Builds a curved natural banded ivory-to-charcoal Highland horn TubeGeometry (`org1.jpg`). */
@@ -1091,6 +1101,55 @@ export function buildHighlandCowRig(
   mooRing.visible = false;
   scaleGroup.add(mooRing);
 
+  const feltTrimMat = keep(
+    new THREE.MeshPhysicalMaterial({ color: 0x2f6f78, roughness: 0.88, sheen: 0.7, sheenColor: new THREE.Color(0xf0d48a) }),
+  );
+  const shadesGroup = new THREE.Group();
+  shadesGroup.position.set(0, 0.08, 0.46);
+  const lensGeo = keep(new THREE.SphereGeometry(0.092, 10, 8));
+  for (const side of [-1, 1] as const) {
+    const lens = new THREE.Mesh(lensGeo, feltTrimMat);
+    lens.position.set(side * 0.12, 0.02, 0.04);
+    lens.scale.set(1.22, 0.78, 0.48);
+    shadesGroup.add(lens);
+  }
+  const bridge = new THREE.Mesh(keep(new THREE.BoxGeometry(0.08, 0.018, 0.018)), feltTrimMat);
+  shadesGroup.add(bridge);
+  shadesGroup.visible = false;
+  headGroup.add(shadesGroup);
+
+  const crownFeltMat = keep(
+    new THREE.MeshPhysicalMaterial({ color: 0xe8c56a, roughness: 0.82, sheen: 0.74, sheenColor: new THREE.Color(0xfff1c2) }),
+  );
+  const crownGroup = new THREE.Group();
+  crownGroup.position.set(0, 0.42, 0.08);
+  const crownBand = new THREE.Mesh(keep(new THREE.TorusGeometry(0.18, 0.038, 8, 18)), crownFeltMat);
+  crownBand.rotation.x = Math.PI * 0.5;
+  crownGroup.add(crownBand);
+  for (let i = 0; i < 5; i++) {
+    const spike = new THREE.Mesh(keep(new THREE.ConeGeometry(0.038, 0.14, 6)), crownFeltMat);
+    const ang = (i / 5) * Math.PI * 2;
+    spike.position.set(Math.cos(ang) * 0.15, 0.09, Math.sin(ang) * 0.15);
+    crownGroup.add(spike);
+  }
+  crownGroup.visible = false;
+  headGroup.add(crownGroup);
+
+  const runwayRingMat = keep(
+    new THREE.MeshBasicMaterial({ color: 0xf0c45a, transparent: true, opacity: 0.78, depthWrite: false }),
+  );
+  const runwayRing = new THREE.Mesh(keep(new THREE.RingGeometry(1.02, 1.38, 32)), runwayRingMat);
+  runwayRing.rotation.x = -Math.PI * 0.5;
+  runwayRing.position.y = 0.04;
+  runwayRing.visible = false;
+  root.add(runwayRing);
+
+  const bandana = new THREE.Mesh(keep(new THREE.TorusGeometry(0.2, 0.035, 8, 16)), feltTrimMat);
+  bandana.rotation.x = Math.PI * 0.55;
+  bandana.position.set(0, -0.18, 0.12);
+  bandana.visible = false;
+  headGroup.add(bandana);
+
   return {
     root,
     scaleGroup,
@@ -1130,6 +1189,12 @@ export function buildHighlandCowRig(
     cloudPuffs,
     peakFluffOrbitGroup,
     peakOrbitItems,
+    shadesGroup,
+    crownGroup,
+    runwayRing,
+    runwayRingMat,
+    bandana,
+    crownBaseY: 0.42,
     mooRing,
     mooRingMat,
     sheenHex,
@@ -1191,6 +1256,17 @@ export function attachOptionalCowGlb(
   rig.scaleGroup.add(pivot);
   rig.glbPivot = pivot;
   rig.glbInstance = instance;
+  // Procedural body (and its head-mounted fair kit) hides under the GLB; remount glamour on scaleGroup.
+  rig.scaleGroup.add(rig.shadesGroup);
+  rig.shadesGroup.position.set(0, 1.1, 0.98);
+  rig.shadesGroup.scale.setScalar(1.18);
+  rig.scaleGroup.add(rig.crownGroup);
+  rig.crownBaseY = 1.38;
+  rig.crownGroup.position.set(0, rig.crownBaseY, 0.38);
+  rig.crownGroup.scale.setScalar(1.35);
+  rig.scaleGroup.add(rig.bandana);
+  rig.bandana.position.set(0, 0.9, 0.5);
+  rig.bandana.scale.setScalar(1.15);
 }
 
 /**
@@ -1199,6 +1275,33 @@ export function attachOptionalCowGlb(
  * - Locked silky 60 fps spring-damped wool-fringe parting (`Cow_Fringe_Brushable` + 13 locks)
  *   with bristle impulse ripples & sunlit warm wool sheen glint!
  */
+/** Body scale after fluff, moo squash, and Anger puff. */
+export function composeHighlandCowBodyScale(opts: {
+  readonly defScale: number;
+  readonly puff: number;
+  readonly fluffPuff: number;
+  readonly fluffBouncePos: number;
+  readonly steppedMoo: number;
+  readonly mooWave: number;
+}): { x: number; y: number; z: number } {
+  const puff = opts.puff;
+  if (opts.steppedMoo > 0) {
+    return {
+      x: opts.defScale * puff * (0.9 + opts.fluffPuff - opts.mooWave * 0.55),
+      y: opts.defScale * puff * (1.18 + opts.fluffPuff * 0.6 + opts.mooWave * 1.15),
+      z:
+        opts.defScale *
+        puff *
+        (1.22 + opts.fluffPuff * 0.7 + Math.min(1, opts.steppedMoo * 1.4) * 0.16 + opts.mooWave),
+    };
+  }
+  return {
+    x: opts.defScale * puff * (1 + opts.fluffPuff + opts.fluffBouncePos * 0.14),
+    y: opts.defScale * puff * (1 + opts.fluffPuff * 0.55 - opts.fluffBouncePos * 0.12),
+    z: opts.defScale * puff * (1 + opts.fluffPuff * 0.75 + opts.fluffBouncePos * 0.12),
+  };
+}
+
 export function updateHighlandCowRig(
   rig: HighlandCowRig,
   def: CowDef,
@@ -1212,6 +1315,19 @@ export function updateHighlandCowRig(
   const visible = state.state !== "lost" && state.state !== "departed";
   rig.root.visible = visible;
   if (!visible) return;
+
+  const puff = state.puffScale ?? 1;
+  const glamour = state.glamourTier ?? glamourTierOf(state.groomed);
+  rig.shadesGroup.visible = glamour === "shades" || glamour === "crown";
+  rig.crownGroup.visible = glamour === "crown";
+  rig.runwayRing.visible = glamour === "crown";
+  if (rig.crownGroup.visible) {
+    rig.crownGroup.rotation.y = renderTime * 1.6;
+    rig.crownGroup.position.y = rig.crownBaseY + Math.sin(renderTime * 3.1) * 0.03;
+    rig.runwayRing.rotation.z = renderTime * 0.9;
+    rig.runwayRingMat.opacity = 0.62 + Math.sin(renderTime * 3.0) * 0.16;
+  }
+  rig.bandana.visible = (state.generation ?? def.generation) >= 2;
 
   const dt = Math.max(0, Math.min(0.1, renderTime - rig.lastElapsed));
   const movedDist = Math.hypot(state.x - rig.lastX, state.z - rig.lastZ);
@@ -1284,20 +1400,19 @@ export function updateHighlandCowRig(
   const mooTimer = state.mooChorusTimer ?? 0;
   const steppedMoo = quantizeStopMotion(mooTimer, STOP_MOTION.cowHz, 0);
   const fluffPuff = state.groomed * 0.13 + rig.fluffBouncePos * 0.22;
+  const mooWave = steppedMoo > 0 ? Math.sin(steppedMoo * 14) * 0.08 * motionScale : 0;
+  const bodyScale = composeHighlandCowBodyScale({
+    defScale: def.scale,
+    puff,
+    fluffPuff,
+    fluffBouncePos: rig.fluffBouncePos,
+    steppedMoo,
+    mooWave,
+  });
+  rig.scaleGroup.scale.set(bodyScale.x, bodyScale.y, bodyScale.z);
   if (steppedMoo > 0) {
-    const mooWave = Math.sin(steppedMoo * 14) * 0.08 * motionScale;
-    rig.scaleGroup.scale.set(
-      def.scale * (0.9 + fluffPuff - mooWave * 0.55),
-      def.scale * (1.18 + fluffPuff * 0.6 + mooWave * 1.15),
-      def.scale * (1.22 + fluffPuff * 0.7 + Math.min(1, steppedMoo * 1.4) * 0.16 + mooWave),
-    );
     rig.scaleGroup.rotation.x = -0.24 * Math.min(1, steppedMoo * 1.4);
   } else {
-    rig.scaleGroup.scale.set(
-      def.scale * (1 + fluffPuff + rig.fluffBouncePos * 0.14),
-      def.scale * (1 + fluffPuff * 0.55 - rig.fluffBouncePos * 0.12),
-      def.scale * (1 + fluffPuff * 0.75 + rig.fluffBouncePos * 0.12),
-    );
     rig.scaleGroup.rotation.x = 0;
   }
 

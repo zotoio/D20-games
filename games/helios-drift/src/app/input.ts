@@ -90,7 +90,7 @@ export class Input {
   }
 
   setTouchStick(x: number, y: number): void {
-    this.enableTouch();
+    if (x !== 0 || y !== 0) this.enableTouch();
     this.controls?.setStick(x, y);
   }
 
@@ -104,13 +104,13 @@ export class Input {
   }
 
   setTouchFire(on: boolean): void {
-    this.enableTouch();
+    if (on) this.enableTouch();
     if (!this.controls) return;
     this.controls.fire = on && this.engaged;
   }
 
   setTouchAction(a: Action, on: boolean): void {
-    this.enableTouch();
+    if (on) this.enableTouch();
     if (!this.controls) return;
     if (on && this.engaged) this.controls.press(a);
     else this.controls.lift(a);

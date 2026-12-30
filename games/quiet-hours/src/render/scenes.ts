@@ -1485,25 +1485,63 @@ const paintLocalGravityGarden: ScenePainter = (e) => {
   }
 };
 
-/** Exhaustive registry mapping every one of the 19 chapters to its cohesive animated Saltmere scene. */
+const paintNightRoom: ScenePainter = (e) => {
+  const { ctx, snap } = e;
+  ctx.save();
+  ctx.fillStyle = "rgba(242,236,225,0.18)";
+  ctx.fillRect(e.box.x, e.box.y, e.box.w, e.box.h);
+  for (const p of snap.primitives) {
+    if (p.kind === "rect") {
+      ctx.strokeStyle = p.active ? "#c9843a" : "#2a2e34";
+      ctx.lineWidth = p.active ? 2.4 : 1.4;
+      ctx.strokeRect(sx(e, p.x), sy(e, p.y), p.w * e.box.w, p.h * e.box.h);
+    } else if (p.kind === "circle") {
+      ctx.beginPath();
+      ctx.arc(sx(e, p.x), sy(e, p.y), p.r * smin(e), 0, Math.PI * 2);
+      ctx.strokeStyle = p.fill === "accent" ? "#c9843a" : "#2a2e34";
+      ctx.stroke();
+    } else if (p.kind === "line") {
+      ctx.beginPath();
+      ctx.moveTo(sx(e, p.x1), sy(e, p.y1));
+      ctx.lineTo(sx(e, p.x2), sy(e, p.y2));
+      ctx.strokeStyle = "rgba(70,86,104,0.55)";
+      ctx.stroke();
+    }
+  }
+  if (snap.goalTarget) {
+    drawDiegeticGoalPips(ctx, sx(e, 0.5), sy(e, 0.08), snap.goalCurrent ?? 0, snap.goalTarget, e.time, e.atm, Boolean(snap.chapterComplete));
+  }
+  ctx.restore();
+};
+
+/** Exhaustive registry mapping every night-house stage to its ink overlay. */
 export const SCENE_PAINTERS: Readonly<Record<MechanicId, ScenePainter>> = {
-  booked_floor: paintBookedFloor,
-  split_shift: paintSplitShift,
-  drifting_stop: paintDriftingStop,
-  choir_of_machines: paintChoirOfMachines,
-  misheard_street: paintMisheardStreet,
-  wrong_lyric_weather: paintWrongLyricWeather,
-  peeled_number: paintPeeledNumber,
-  one_digit: paintOneDigit,
-  missing_stair: paintMissingStair,
-  switchboard_city: paintSwitchboardCity,
-  you_are_the_smell: paintYouAreTheSmell,
-  ink_ground: paintInkGround,
-  symmetry_thief: paintSymmetryThief,
-  salt_and_silence: paintSaltAndSilence,
-  echo_cartographer: paintEchoCartographer,
-  tide_ledger: paintTideLedger,
-  unreliable_lighthouse: paintUnreliableLighthouse,
-  borrowed_hours: paintBorrowedHours,
-  local_gravity_garden: paintLocalGravityGarden,
+  unquiet_bed: paintNightRoom,
+  crowded_table: paintNightRoom,
+  dark_hall: paintNightRoom,
+  storm_pane: paintNightRoom,
+  open_door: paintNightRoom,
+};
+
+/** Retained v1 ink painters. Quiet Hours v2 uses paintNightRoom. */
+export const LEGACY_SCENE_PAINTERS = {
+  paintBookedFloor,
+  paintSplitShift,
+  paintDriftingStop,
+  paintChoirOfMachines,
+  paintMisheardStreet,
+  paintWrongLyricWeather,
+  paintPeeledNumber,
+  paintOneDigit,
+  paintMissingStair,
+  paintSwitchboardCity,
+  paintYouAreTheSmell,
+  paintInkGround,
+  paintSymmetryThief,
+  paintSaltAndSilence,
+  paintEchoCartographer,
+  paintTideLedger,
+  paintUnreliableLighthouse,
+  paintBorrowedHours,
+  paintLocalGravityGarden,
 };

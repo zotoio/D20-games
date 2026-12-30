@@ -29,6 +29,10 @@ export function installHooks(app: App): void {
         geometries: stage.renderer.info.memory.geometries,
         textures: stage.renderer.info.memory.textures,
         settled: view?.settled ?? false,
+        quality: app.stage.quality,
+        override: app.settings.quality,
+        pixelRatio: stage.pixelRatio,
+        drawingPixels: stage.renderer.domElement.width * stage.renderer.domElement.height,
         game: g && {
           seed: g.state.seed,
           day: round(g.state.time / 86400),

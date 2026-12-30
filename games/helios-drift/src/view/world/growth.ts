@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { QUALITY } from "../../content/settings.ts";
 import type { ScatterKind } from "../../content/biomes/index.ts";
 import type { Place } from "../../game/place.ts";
 import { growthShapes } from "../../render/models/scatter/index.ts";
@@ -64,7 +63,7 @@ export class Growths {
       const ripeRoom = d.forage ? Math.ceil(room * Math.min(1, d.forage.chance * 1.4 + 0.08)) : 0;
       const seed = place.planet!.seed + i;
       const casts = (d.scale[1] ?? 1) > 0.5;
-      const lite = LITE[d.kind] !== undefined ? LITE[d.kind]! * QUALITY[stage.quality].lodBias * stage.adaptiveLodBias : undefined;
+      const lite = LITE[d.kind];
       const light = lite ? growthShapes(d, seed, true) : null;
       const ripeLight = d.forage && lite ? growthShapes(d, seed, true, true) : null;
       const mesh = (g: THREE.BufferGeometry, shadow: boolean, slots: number) => {

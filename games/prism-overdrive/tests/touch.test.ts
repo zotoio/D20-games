@@ -88,16 +88,17 @@ describe("Prism Overdrive touch controls", () => {
     }
   });
 
-  it("does not enable touch auto-throttle when a race release clears unused holds", () => {
+  it("does not enable auto-throttle when leaving a race only clears touch holds", () => {
     const { win, nav } = fakeEnv();
     vi.stubGlobal("window", win);
-    vi.stubGlobal("navigator", nav);
+    vi.stubGlobal("navigator", { ...nav, maxTouchPoints: 0 });
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
     try {
       const hand = { on: false, steer: 0, drift: false, overdrive: false } as unknown as Hand;
       const input = new Input(hand);
       input.driving = true;
-      input.setTouchSteer(0);
       input.setTouchBrake(false);
+      input.setTouchSteer(0);
       input.setTouchDrift(false);
       input.setTouchFire(false);
       const out = emptyControls();

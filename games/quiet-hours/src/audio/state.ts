@@ -117,58 +117,7 @@ export const ACT_HARMONIC_PALETTES: Readonly<Record<ActId, HarmonicPalette>> = {
 };
 
 export const ENDING_HARMONIC_PALETTES: Readonly<Record<EndingId, HarmonicPalette>> = {
-  shared_harbour: ACT_HARMONIC_PALETTES.act5,
-  honest_morning: {
-    id: "ending_g_morning",
-    rootHz: 196.0,
-    warmth: 0.96,
-    melodyScale: [293.66, 329.63, 369.99, 392.0, 440.0, 493.88, 587.33, 659.25],
-    celloRoots: [98.0, 82.41, 65.41, 73.42],
-    chords: [
-      [196.0, 246.94, 293.66, 369.99, 440.0], // Gmaj9
-      [164.81, 196.0, 246.94, 293.66, 369.99], // Em9
-      [130.81, 164.81, 196.0, 246.94, 293.66], // Cmaj9
-      [146.83, 220.0, 261.63, 293.66, 369.99], // D9sus
-    ],
-    susChord: [392.0, 440.0, 587.33, 739.99],
-    releaseChord: [196.0, 293.66, 369.99, 440.0, 493.88],
-    glassNotes: [587.33, 783.99, 987.77, 1174.66],
-    choirFreqs: [196.0, 246.94, 293.66],
-  },
-  borrowed_loop: {
-    id: "ending_bm_porchlight",
-    rootHz: 123.47,
-    warmth: 0.62,
-    melodyScale: [246.94, 293.66, 329.63, 369.99, 440.0, 493.88, 554.37, 587.33],
-    celloRoots: [61.74, 73.42, 98.0, 82.41],
-    chords: [
-      [123.47, 146.83, 185.0, 220.0, 277.18], // Bm9
-      [146.83, 185.0, 220.0, 277.18, 329.63], // Dmaj9
-      [196.0, 246.94, 293.66, 369.99, 440.0], // Gmaj9
-      [164.81, 220.0, 246.94, 329.63, 369.99], // Em9/A
-    ],
-    susChord: [246.94, 277.18, 369.99, 493.88],
-    releaseChord: [146.83, 220.0, 277.18, 329.63, 369.99],
-    glassNotes: [493.88, 587.33, 739.99, 880.0],
-    choirFreqs: [123.47, 185.0, 220.0],
-  },
-  quiet_fracture: {
-    id: "ending_em_open_door",
-    rootHz: 164.81,
-    warmth: 0.56,
-    melodyScale: [246.94, 293.66, 329.63, 369.99, 392.0, 493.88, 587.33, 659.25],
-    celloRoots: [82.41, 65.41, 98.0, 73.42],
-    chords: [
-      [164.81, 196.0, 246.94, 293.66, 369.99], // Em9
-      [130.81, 164.81, 196.0, 246.94, 329.63], // Cmaj7
-      [196.0, 246.94, 293.66, 369.99, 440.0], // Gmaj9
-      [146.83, 196.0, 220.0, 293.66, 329.63], // Dsus
-    ],
-    susChord: [329.63, 369.99, 493.88, 587.33],
-    releaseChord: [196.0, 246.94, 293.66, 369.99, 493.88],
-    glassNotes: [493.88, 659.25, 783.99, 987.77],
-    choirFreqs: [164.81, 246.94, 293.66],
-  },
+  dawn: ACT_HARMONIC_PALETTES.act5,
 };
 
 export function resolveHarmonicPalette(actId: ActId, endingId: EndingId | null): HarmonicPalette {
@@ -328,7 +277,7 @@ export function stepStemWeights(
 
 export function createDefaultSceneContext(emotion: EmotionalState = "overbooked"): AudioSceneContext {
   return {
-    sceneId: "booked_floor",
+    sceneId: "unquiet_bed",
     actId: "act1",
     endingId: null,
     emotion,
@@ -371,7 +320,7 @@ export function extractAudioSceneContext(
     truthsSpoken: Math.max(state.truthsSpoken, isEnding ? 4 : 0),
     rewindCount: isEnding
       ? 0
-      : Math.max(hints?.rewindCount ?? 0, snapshot.id === "borrowed_hours" ? noraRewinds : 0),
+      : Math.max(hints?.rewindCount ?? 0, noraRewinds),
     strayVoices: isEnding ? 0 : clamp(hints?.strayVoices ?? 0, 0, 8),
     voiceScarcity: isEnding ? 0 : clamp(hints?.voiceScarcity ?? 0, 0, 1),
     caveDepth: isEnding ? 0 : clamp(hints?.caveDepth ?? 0, 0, 1),
@@ -483,7 +432,7 @@ export function computeStemTargets(
       );
 
   // Switchboard City ghostly filtered radio-static harmonics when lines are cross-patched
-  const isSwitchboard = ctx.sceneId === "switchboard_city";
+  const isSwitchboard = ctx.sceneId === "dark_hall";
   const radioStaticGain =
     !silent && isSwitchboard && ctx.crossPatchedCount > 0
       ? clamp((0.02 + (ctx.crossPatchedCount / 4) * 0.052 + vel * 0.022) * intensity, 0, 0.12)
@@ -491,7 +440,7 @@ export function computeStemTargets(
   const radioFilterHz = clamp(520 + ctx.pointer.x * 1680 + ctx.crossPatchedCount * 170 + vel * 480, 360, 3200);
 
   // Echo Cartographer / Salt & Silence cave presence hum reacting to noise-well scarcity & movement
-  const isEchoScene = ctx.sceneId === "echo_cartographer" || ctx.sceneId === "salt_and_silence";
+  const isEchoScene = ctx.sceneId === "storm_pane";
   const cavePresenceGain =
     !silent && isEchoScene
       ? clamp((0.016 + ctx.voiceScarcity * 0.042 + vel * 0.02) * intensity, 0, 0.1)

@@ -4,8 +4,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const VEHICLES = path.resolve(import.meta.dirname, "../public/audio/vehicles");
-const ENGINE_BANK = /^(skiff_rpm_\d_(on|off)|skiff_idle|skiff_hover|skiff_turbine|skiff_hull|skiff_burble|skiff_boost)\.ogg$/;
-const LOOP_BANK = /^(skiff_rpm_\d_(on|off)|skiff_idle|skiff_hover|skiff_turbine|skiff_hull|skiff_burble|skiff_boost|skiff_cavitation)\.ogg$/;
+const ENGINE_BANK = /^(skiff_rpm_\d_(on|off)|skiff_idle|skiff_hover|skiff_turbine|skiff_hull|skiff_burble|skiff_boost|skiff_whoosh)\.ogg$/;
+const LOOP_BANK = /^(skiff_rpm_\d_(on|off)|skiff_idle|skiff_hover|skiff_turbine|skiff_hull|skiff_burble|skiff_boost|skiff_whoosh|skiff_cavitation)\.ogg$/;
 const SR = 48000;
 
 function decodeMono(file: string): Float32Array {
@@ -94,7 +94,7 @@ describe("skiff recorded engine assets", () => {
   const files = fs.readdirSync(VEHICLES).filter((f) => f.startsWith("skiff_") && f.endsWith(".ogg")).sort();
 
   it("ships the full skiff bank", () => {
-    expect(files.length).toBeGreaterThanOrEqual(21);
+    expect(files.length).toBeGreaterThanOrEqual(22);
   });
 
   it("rejects white-noise engine loops by spectral flatness and centroid", () => {
@@ -118,7 +118,7 @@ describe("skiff recorded engine assets", () => {
     expect(report.some((r) => r.flatness > 0.2)).toBe(false);
   });
 
-  it("cuts adjacent skiff bands from one recording and keeps concurrent layers distinct", () => {
+  it("uses a distinct recording for each adjacent band and keeps concurrent layers distinct", () => {
     const provPath = path.resolve(import.meta.dirname, "../docs/qa/skiff-provenance.json");
     const prov = JSON.parse(fs.readFileSync(provPath, "utf8")) as {
       assets: Array<{ asset: string; sourceId: number }>;
@@ -128,22 +128,28 @@ describe("skiff recorded engine assets", () => {
       expect(row, asset).toBeTruthy();
       return row!.sourceId;
     };
-    const onIds = new Set(Array.from({ length: 7 }, (_, i) => idOf(`skiff_rpm_${i}_on.ogg`)));
-    const offIds = new Set(Array.from({ length: 7 }, (_, i) => idOf(`skiff_rpm_${i}_off.ogg`)));
-    expect(onIds.size).toBe(1);
-    expect(offIds.size).toBe(1);
-    expect([...onIds][0]).not.toBe([...offIds][0]);
+    const onIds = Array.from({ length: 7 }, (_, i) => idOf(`skiff_rpm_${i}_on.ogg`));
+    const offIds = Array.from({ length: 7 }, (_, i) => idOf(`skiff_rpm_${i}_off.ogg`));
+    expect(new Set(onIds).size).toBe(7);
+    for (let i = 0; i < 6; i++) {
+      expect(onIds[i], `on ${i} vs ${i + 1}`).not.toBe(onIds[i + 1]);
+      expect(offIds[i], `off ${i} vs ${i + 1}`).not.toBe(offIds[i + 1]);
+      expect(onIds[i], `on ${i} vs off ${i}`).not.toBe(offIds[i]);
+      expect(onIds[i], `on ${i} vs off ${i + 1}`).not.toBe(offIds[i + 1]);
+      expect(onIds[i + 1], `on ${i + 1} vs off ${i}`).not.toBe(offIds[i]);
+    }
+    expect(onIds[6]).not.toBe(offIds[6]);
     const boost = idOf("skiff_boost.ogg");
+    const whoosh = idOf("skiff_whoosh.ogg");
     const water = idOf("skiff_cavitation.ogg");
-    const burble = idOf("skiff_burble.ogg");
     const hull = idOf("skiff_hull.ogg");
     expect(boost).not.toBe(water);
-    expect(boost).not.toBe([...onIds][0]);
-    expect(burble).not.toBe([...offIds][0]);
+    expect(boost).not.toBe(whoosh);
     expect(hull).not.toBe(boost);
-    for (const asset of ["skiff_rpm_5_on.ogg", "skiff_rpm_5_off.ogg", "skiff_rpm_6_on.ogg", "skiff_rpm_6_off.ogg"]) {
-      expect(idOf(asset), `${asset} vs boost`).not.toBe(boost);
-      expect(idOf(asset), `${asset} vs water`).not.toBe(water);
+    for (const id of [...onIds, ...offIds]) {
+      expect(id, "band vs boost").not.toBe(boost);
+      expect(id, "band vs whoosh").not.toBe(whoosh);
+      expect(id, "band vs water").not.toBe(water);
     }
   });
 
@@ -154,7 +160,7 @@ describe("skiff recorded engine assets", () => {
       assets: Array<{ asset: string; sourceUrl: string; sourceSha256: string; sourceOffsetSec: number; correlation: number; durationSec: number }>;
     };
     expect(prov.minCorrelation).toBe(0.8);
-    const required = files.filter((f) => /skiff_(rpm_\d_(on|off)|boost|cavitation|hull|burble|idle|hover|turbine)\.ogg$/.test(f));
+    const required = files.filter((f) => /skiff_(rpm_\d_(on|off)|boost|whoosh|cavitation|hull|burble|idle|hover|turbine)\.ogg$/.test(f));
     for (const file of required) {
       const row = prov.assets.find((a) => a.asset === file);
       expect(row, `${file} provenance`).toBeTruthy();

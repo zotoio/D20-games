@@ -1,0 +1,46 @@
+{
+  "capturedAt": "2026-12-30T00:03:15.958Z",
+  "durationMs": 180000,
+  "desktop": {
+    "profile": "desktop-1080p",
+    "durationSec": 180,
+    "running": true,
+    "diag": {
+      "createOscillator": 11,
+      "createGain": 19,
+      "createBufferSource": 1,
+      "starts": 11,
+      "lateStarts": 0,
+      "nonMonotonicStarts": 0,
+      "gainValueWrites": 40
+    },
+    "playback": {
+      "underrunEvents": 0,
+      "underrunDuration": 0,
+      "totalDuration": 179.4458
+    },
+    "scene": "unquiet_bed",
+    "underrunEvents": 0
+  },
+  "mobile": {
+    "profile": "mobile-throttled-4x",
+    "durationSec": 180,
+    "running": true,
+    "diag": {
+      "createOscillator": 11,
+      "createGain": 19,
+      "createBufferSource": 1,
+      "starts": 11,
+      "lateStarts": 0,
+      "nonMonotonicStarts": 0,
+      "gainValueWrites": 40
+    },
+    "playback": {
+      "underrunEvents": 0,
+      "underrunDuration": 0,
+      "totalDuration": 179.4564
+    },
+    "scene": "unquiet_bed",
+    "underrunEvents": 0
+  }
+}

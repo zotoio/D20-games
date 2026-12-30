@@ -1,5 +1,5 @@
-import { QUALITY_OVERRIDE_LABELS, QUALITY_OVERRIDES, type QualityOverride } from "@demos/quality";
 import { coatGradeOf, COWS } from "../content/cows.ts";
+import { glamourLabel } from "../content/glamour.ts";
 import { FOODS } from "../content/foods.ts";
 import { RULES } from "../content/rules.ts";
 import { CHAPTER_COPY } from "../content/story.ts";
@@ -75,7 +75,6 @@ export interface HudCallbacks {
   readonly onToggleMute: () => void;
   readonly onToggleReducedMotion: () => void;
   readonly onSetLookSensitivity: (value: number) => void;
-  readonly onSetQualityOverride?: (override: QualityOverride) => void;
   readonly onToggleLineage: () => void;
   readonly onCloseLineage: () => void;
   readonly onSetIntroVideo: (open: boolean) => void;
@@ -84,6 +83,7 @@ export interface HudCallbacks {
   readonly onDismissToast: () => void;
   readonly onSelectBrush: (kind: BrushKind) => void;
   readonly onTriggerMooShockwave: () => void;
+  readonly onSetQuality: (value: string) => void;
 }
 
 export interface HudState {
@@ -97,7 +97,6 @@ export interface HudState {
   readonly muted: boolean;
   readonly reducedMotion: boolean;
   readonly lookSensitivity: number;
-  readonly qualityOverride?: QualityOverride;
   readonly showLineage: boolean;
   readonly watchingIntroVideo: boolean;
   readonly chapterBannerDismissed: boolean;
@@ -108,6 +107,7 @@ export interface HudState {
   readonly toastText: string;
   /** Optional zoto-rendered intro MP4 URL when declared in `public/assets/manifest.json`. */
   readonly introVideoUrl: string | null;
+  readonly qualityOverride: string;
 }
 
 const LOSE_COPY: Readonly<Record<LoseReason, { title: string; body: string }>> = {
@@ -207,6 +207,7 @@ export class HighlandHud {
   private readonly muteBtn: HTMLButtonElement;
   private readonly motionBtn: HTMLButtonElement;
   private readonly skipIntroBtn: HTMLButtonElement;
+  private readonly glamourStamp: HTMLElement;
 
   private readonly carryStrip: HTMLElement;
   private readonly promptPill: HTMLElement;
@@ -291,7 +292,9 @@ export class HighlandHud {
     this.muteBtn.addEventListener("click", callbacks.onToggleMute);
 
     controlsRow.append(this.lineageBtn, this.skipIntroBtn, this.motionBtn, this.muteBtn);
-    this.topBar.append(leftGroup, rightGroup, controlsRow);
+    this.glamourStamp = el("div", "glamour-stamp");
+    this.glamourStamp.hidden = true;
+    this.topBar.append(leftGroup, rightGroup, controlsRow, this.glamourStamp);
 
     // Chapter / Seaside Fair objectives banner (tap or × to dismiss until next chapter)
     this.chapterBanner = el("section", "chapter-banner");
@@ -438,6 +441,12 @@ export class HighlandHud {
     this.motionBtn.textContent = state.reducedMotion ? "Motion: Calm" : "Motion: Full";
     this.lineageBtn.textContent = state.showLineage ? "Lineage [L] ▲" : "Lineage [L] ▼";
 
+    const crowned = sim.cows.filter((c) => c.state !== "lost" && c.glamourTier === "crown").length;
+    const shaded = sim.cows.filter((c) => c.state !== "lost" && (c.glamourTier === "shades" || c.glamourTier === "crown")).length;
+    this.glamourStamp.hidden = !playing || shaded === 0;
+    this.glamourStamp.textContent =
+      crowned > 0 ? `${crowned} Show-Ring Crown${crowned === 1 ? "" : "s"}` : `${shaded} Coastal Shades`;
+
     // Chapter banner
     const copy = CHAPTER_COPY[sim.chapter];
     this.chapterTitle.textContent = `${stageDef.numberLabel}: ${stageDef.name} — ${copy.banner}`;
@@ -502,7 +511,7 @@ export class HighlandHud {
     this.toastTextEl.textContent = state.toastText;
 
     // Modal overlay rendering (rebuilt only when key changes so buttons stay responsive)
-    const overlayKey = `${state.screen}:${sim.stageId}:${state.selectedStageId}:${state.unlockedStageIndex}:${state.clearedStages.join(",")}:${state.hallOfFame.length}:${sim.over ?? ""}:${sim.loseReason ?? ""}:${sim.endlessWave}:${state.bestFairValue}:${state.bestScore}:${state.reducedMotion}:${state.qualityOverride}:${state.muted}:${state.touchMode}:${state.introVideoUrl ?? ""}:${state.watchingIntroVideo}`;
+    const overlayKey = `${state.screen}:${sim.stageId}:${state.selectedStageId}:${state.unlockedStageIndex}:${state.clearedStages.join(",")}:${state.hallOfFame.length}:${sim.over ?? ""}:${sim.loseReason ?? ""}:${sim.endlessWave}:${state.bestFairValue}:${state.bestScore}:${state.reducedMotion}:${state.muted}:${state.touchMode}:${state.introVideoUrl ?? ""}:${state.watchingIntroVideo}:${state.qualityOverride}`;
     this.overlay.hidden = playing;
     if (playing) {
       if (this.lastOverlayKey !== "") {
@@ -552,7 +561,7 @@ export class HighlandHud {
         "cow-meta",
         c.state === "lost"
           ? "Wandered into the sea-mist"
-          : `${grade} ${Math.round(c.groomed * 100)}% · Friendly ${Math.round(Math.min(100, c.friendliness + c.inheritedBonus))}% · Hunger ${Math.round(c.hunger)}%`,
+          : `${grade} ${Math.round(c.groomed * 100)}%${glamourLabel(c.glamourTier) ? ` · ${glamourLabel(c.glamourTier)}` : ""} · Friendly ${Math.round(Math.min(100, c.friendliness + c.inheritedBonus))}% · Hunger ${Math.round(c.hunger)}%`,
       );
       row.append(meta);
 
@@ -777,6 +786,23 @@ export class HighlandHud {
       }
 
       footer.append(row);
+
+      const titleQuality = el("label", "sensitivity-control");
+      const titleQualityHeader = el("span", "sensitivity-header");
+      titleQualityHeader.append(el("span", "", "Graphics Quality"), el("strong", "sensitivity-val", state.qualityOverride.toUpperCase()));
+      const titleQualitySelect = document.createElement("select");
+      titleQualitySelect.className = "quality-select";
+      titleQualitySelect.setAttribute("aria-label", "Graphics quality override");
+      for (const value of ["auto", "mobile", "low", "medium", "high", "ultra"]) {
+        const opt = document.createElement("option");
+        opt.value = value;
+        opt.textContent = value === "auto" ? "Auto" : value[0]!.toUpperCase() + value.slice(1);
+        if (value === state.qualityOverride) opt.selected = true;
+        titleQualitySelect.append(opt);
+      }
+      titleQualitySelect.addEventListener("change", () => this.callbacks.onSetQuality(titleQualitySelect.value));
+      titleQuality.append(titleQualityHeader, titleQualitySelect);
+      body.append(titleQuality);
       return;
     }
 
@@ -793,15 +819,6 @@ export class HighlandHud {
       motionToggle.type = "button";
       motionToggle.addEventListener("click", this.callbacks.onToggleReducedMotion);
       prefsRow.append(muteToggle, motionToggle);
-
-      const qualRow = el("div", "prefs-row");
-      const currentQ = state.qualityOverride ?? "auto";
-      for (const opt of QUALITY_OVERRIDES) {
-        const btn = el("button", opt === currentQ ? "chip-btn active" : "chip-btn", QUALITY_OVERRIDE_LABELS[opt]);
-        btn.type = "button";
-        btn.addEventListener("click", () => this.callbacks.onSetQualityOverride?.(opt));
-        qualRow.append(btn);
-      }
 
       const sensWrap = el("label", "sensitivity-control");
       const sensHeader = el("span", "sensitivity-header");
@@ -824,7 +841,24 @@ export class HighlandHud {
         }
       });
       sensWrap.append(sensHeader, sensSlider);
-      body.append(prefsRow, qualRow, sensWrap);
+      body.append(prefsRow, sensWrap);
+
+      const qualityWrap = el("label", "sensitivity-control");
+      const qualityHeader = el("span", "sensitivity-header");
+      qualityHeader.append(el("span", "", "Graphics Quality"), el("strong", "sensitivity-val", state.qualityOverride.toUpperCase()));
+      const qualitySelect = document.createElement("select");
+      qualitySelect.className = "quality-select";
+      qualitySelect.setAttribute("aria-label", "Graphics quality override");
+      for (const value of ["auto", "mobile", "low", "medium", "high", "ultra"]) {
+        const opt = document.createElement("option");
+        opt.value = value;
+        opt.textContent = value === "auto" ? "Auto" : value[0]!.toUpperCase() + value.slice(1);
+        if (value === state.qualityOverride) opt.selected = true;
+        qualitySelect.append(opt);
+      }
+      qualitySelect.addEventListener("change", () => this.callbacks.onSetQuality(qualitySelect.value));
+      qualityWrap.append(qualityHeader, qualitySelect);
+      body.append(qualityWrap);
 
       const row = el("div", "btn-row");
       const resumeBtn = el("button", "btn-primary", state.touchMode ? "Resume" : "Resume [P / Esc]");
@@ -903,6 +937,7 @@ export class HighlandHud {
         "card-lead",
         `Your wonderfully weird Highland lineage marched into the Fair Truck with £${sim.herdFairValue} judged worth (beating rivals' £${sim.rivalScore}), ${mutCount} weird mutations, ${sim.mooShockwavesFired} Synchronized Moo Shockwaves, and ${sim.mowersBonked} contraptions smashed!`,
       ),
+      el("p", "card-lead judge-verdict", sim.judgeVerdict),
     );
 
     const stats = el("div", "end-stats end-stats-three");
@@ -943,7 +978,7 @@ export class HighlandHud {
         "ceremony-grade",
         c.state === "lost"
           ? "Missed Ferry"
-          : `${coatGradeOf(c.groomed)} (${Math.round(c.groomed * 100)}%) · Pedigree x${c.lineageMultiplier.toFixed(2)}`,
+          : `${coatGradeOf(c.groomed)} (${Math.round(c.groomed * 100)}%)${glamourLabel(c.glamourTier) ? ` · ${glamourLabel(c.glamourTier)}` : ""} · Pedigree x${c.lineageMultiplier.toFixed(2)}`,
       );
       const right = el("strong", "cow-val", c.state === "lost" ? "£0" : `£${c.fairValue}`);
       row.append(left, mid, right);

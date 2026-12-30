@@ -11,6 +11,7 @@
     "test": "vitest run",
     "bots": "node scripts/bots.mjs",
     "qa": "node scripts/qa.mjs",
+    "qa:mobile": "node scripts/mobile-touch.mjs",
     "listen": "node scripts/listen.mjs",
     "stills": "node scripts/film.mjs stills",
     "film": "node scripts/film.mjs && node scripts/cut.mjs"

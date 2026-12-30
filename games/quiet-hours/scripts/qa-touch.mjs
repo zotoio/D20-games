@@ -5,10 +5,9 @@
  *  1. Persistent `.help-glyph` visible on play screens across desktop, portrait 390x844, and landscape 844x390.
  *  2. First-entry non-blocking mechanic auto-intro (after draw-on, minimal text density, dismisses on tap, persisted).
  *  3. Help overlay text-collision guard (`body.help-open` fades `.bottom-mist` / `.top-whisper`; meaning shown once).
- *  4. You Are the Smell touch drag (pointer capture moves scent instead of look camera; sky drag still looks).
- *  5. Unreliable Lighthouse touch drag (pointer capture sweeps beam instead of look camera).
- *  6. Ink Ground 10x6 touch reachability & bridge completion by real `touchscreen.tap` alone (390x844 & 844x390).
- *  7. Hidden narrative choice raycast + commit readiness guard.
+ *  4. Night-house stages complete by real touch taps.
+ *  5. Sky drag still looks.
+ *  6. Commit readiness guard before a stage is complete.
  */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -184,174 +183,84 @@ async function run() {
       window.__GAME_TEST_HOOKS__.manual(false);
     });
 
-    // 2a. Hidden narrative choices excluded from raycast & commit gated before readyToResolve
     await tpage.evaluate(() => {
-      window.__GAME_TEST_HOOKS__.jumpToScene("you_are_the_smell");
+      window.__GAME_TEST_HOOKS__.jumpToScene("unquiet_bed");
       window.__GAME_TEST_HOOKS__.setDrawProgress(1.0);
       window.__GAME_TEST_HOOKS__.app.engine.dismissHelpIntro();
     });
     await tpage.waitForTimeout(200);
     const hiddenCheck = await tpage.evaluate(() => {
-      const pt = window.__GAME_TEST_HOOKS__.app.renderer.getInteractableClientPoint("choice", 0);
-      const committed = window.__GAME_TEST_HOOKS__.app.engine.commitChoice("enter_kitchen_seen");
-      return { pt, committed, scene: window.__GAME_TEST_HOOKS__.getDiagnostics().sceneId };
+      const committed = window.__GAME_TEST_HOOKS__.app.engine.commitChoice("continue");
+      return { committed, scene: window.__GAME_TEST_HOOKS__.getDiagnostics().sceneId };
     });
-    assert.equal(hiddenCheck.pt, null, "Hidden choice plinth must not be raycast-hittable");
     assert.equal(hiddenCheck.committed, false, "commitChoice must refuse before readyToResolve");
-    assert.equal(hiddenCheck.scene, "you_are_the_smell");
+    assert.equal(hiddenCheck.scene, "unquiet_bed");
     console.log("[qa-touch] hiddenChoiceBlocked: PASS");
 
-    // 2b. You Are the Smell touch drag moves scent without rotating look camera
-    const scentStart = await tpage.evaluate(() => {
-      const scentPt = window.__GAME_TEST_HOOKS__.app.renderer.getInteractableClientPoint("target", 2);
-      const kitchenPt = window.__GAME_TEST_HOOKS__.app.renderer.getInteractableClientPoint("target", 0);
-      const scentX = window.__GAME_TEST_HOOKS__.app.engine.snapshot().playerPos?.[0] ?? 0;
-      const yaw = window.__GAME_TEST_HOOKS__.app.renderer.cameraRig.yaw;
-      return { scentPt, kitchenPt, scentX, yaw };
-    });
-    assert.ok(scentStart.scentPt && scentStart.kitchenPt, "Expected visible You Are the Smell scent & kitchen drag targets");
-    await dispatchTouchDrag(
-      cdp,
-      scentStart.scentPt.x,
-      scentStart.scentPt.y,
-      Math.min(370, scentStart.kitchenPt.x),
-      scentStart.kitchenPt.y,
-      20,
-      30,
-    );
-    const scentEnd = await tpage.evaluate(() => {
-      const scentX = window.__GAME_TEST_HOOKS__.app.engine.snapshot().playerPos?.[0] ?? 0;
-      const yaw = window.__GAME_TEST_HOOKS__.app.renderer.cameraRig.yaw;
-      return { scentX, yaw };
-    });
-    assert.ok(scentEnd.scentX > scentStart.scentX + 0.15, `Scent must move on touch drag: ${scentStart.scentX} -> ${scentEnd.scentX}`);
-    assert.ok(Math.abs(scentEnd.yaw - scentStart.yaw) < 0.08, `Touch drag on scent must not spin camera: delta=${Math.abs(scentEnd.yaw - scentStart.yaw)}`);
-    console.log(`[qa-touch] youAreTheSmellDrag: PASS (scentX ${scentStart.scentX.toFixed(2)} -> ${scentEnd.scentX.toFixed(2)}, yawDelta ${Math.abs(scentEnd.yaw - scentStart.yaw).toFixed(4)})`);
+    const tapAction = async (actionId) => {
+      const pt = await tpage.evaluate(
+        (aid) => window.__GAME_TEST_HOOKS__.app.renderer.getInteractableClientPoint("action", undefined, aid),
+        actionId,
+      );
+      assert.ok(pt, `Expected visible action ${actionId}`);
+      await tpage.touchscreen.tap(pt.x, pt.y);
+      await tpage.evaluate(() => window.__GAME_TEST_HOOKS__.step(0.16, true));
+    };
 
-    // 2c. Unreliable Lighthouse portrait: Ferry 2 unoccluded by Lens wheel + tower-center touch drag sweeps beam
     await tpage.evaluate(() => {
-      window.__GAME_TEST_HOOKS__.jumpToScene("unreliable_lighthouse");
+      window.__GAME_TEST_HOOKS__.manual(true);
+      window.__GAME_TEST_HOOKS__.jumpToScene("unquiet_bed");
       window.__GAME_TEST_HOOKS__.setDrawProgress(1.0);
+      window.__GAME_TEST_HOOKS__.step(1.2, true);
       window.__GAME_TEST_HOOKS__.app.engine.dismissHelpIntro();
     });
-    await tpage.waitForTimeout(250);
-    const lhHitCheck = await tpage.evaluate(() => {
-      const r = window.__GAME_TEST_HOOKS__.app.renderer;
-      const ferry2Pt = r.getInteractableClientPoint("target", 1);
-      const towerPt = r.getInteractableClientPoint("target", 11);
+    await tapAction("arrive_window");
+    await tapAction("breathe");
+    await tapAction("breathe");
+    await tapAction("breathe");
+    assert.equal(await tpage.evaluate(() => window.__GAME_TEST_HOOKS__.app.engine.snapshot().chapterComplete), true);
+    console.log("[qa-touch] unquietBedTouch: PASS");
+
+    await tpage.evaluate(() => {
+      window.__GAME_TEST_HOOKS__.jumpToScene("dark_hall");
+      window.__GAME_TEST_HOOKS__.setDrawProgress(1.0);
+      window.__GAME_TEST_HOOKS__.step(1.2, true);
+    });
+    await tapAction("light_0");
+    await tapAction("light_1");
+    await tapAction("light_2");
+    assert.equal(await tpage.evaluate(() => window.__GAME_TEST_HOOKS__.app.engine.snapshot().chapterComplete), true);
+    console.log("[qa-touch] darkHallTouch: PASS");
+
+    await tpage.evaluate(() => {
+      window.__GAME_TEST_HOOKS__.jumpToScene("crowded_table");
+      window.__GAME_TEST_HOOKS__.setDrawProgress(1.0);
+      window.__GAME_TEST_HOOKS__.step(1.2, true);
+    });
+    const titleCheck = await tpage.evaluate(() => {
+      const title = document.querySelector(".scene-whisper-title");
+      const help = document.querySelector(".help-glyph");
+      if (!title || !help) return null;
+      const tr = title.getBoundingClientRect();
+      const hr = help.getBoundingClientRect();
       return {
-        ferry2Pt,
-        ferry2Hit: ferry2Pt ? r.raycastClient(ferry2Pt.x, ferry2Pt.y) : null,
-        towerPt,
-        towerHit: towerPt ? r.raycastClient(towerPt.x, towerPt.y) : null,
+        text: title.textContent?.trim() ?? "",
+        scrollW: title.scrollWidth,
+        clientW: title.clientWidth,
+        right: tr.right,
+        helpLeft: hr.left,
       };
     });
-    assert.ok(lhHitCheck.ferry2Pt && lhHitCheck.ferry2Hit?.kind === "target" && lhHitCheck.ferry2Hit?.index === 1, `Ferry 2 occluded on portrait: ${JSON.stringify(lhHitCheck)}`);
-    assert.ok(lhHitCheck.towerPt && lhHitCheck.towerHit?.kind === "target" && lhHitCheck.towerHit?.dragMode === "beam", `Tower center raycast must return dragMode=beam: ${JSON.stringify(lhHitCheck)}`);
-    console.log("[qa-touch] lighthouseFerry2Unoccluded: PASS");
-
-    const lhTowerStart = await tpage.evaluate(() => {
-      const beam = window.__GAME_TEST_HOOKS__.app.engine.snapshot().primitives.find((p) => p.kind === "beam");
-      return { angle: beam?.angle ?? 0, yaw: window.__GAME_TEST_HOOKS__.app.renderer.cameraRig.yaw };
-    });
-    await dispatchTouchDrag(cdp, lhHitCheck.towerPt.x, lhHitCheck.towerPt.y, 40, lhHitCheck.towerPt.y, 16, 28);
-    const lhTowerEnd = await tpage.evaluate(() => {
-      const beam = window.__GAME_TEST_HOOKS__.app.engine.snapshot().primitives.find((p) => p.kind === "beam");
-      return { angle: beam?.angle ?? 0, yaw: window.__GAME_TEST_HOOKS__.app.renderer.cameraRig.yaw };
-    });
-    assert.ok(Math.abs(lhTowerEnd.angle - lhTowerStart.angle) > 0.15, `Tower drag must sweep beam: ${lhTowerStart.angle} -> ${lhTowerEnd.angle}`);
-    assert.ok(Math.abs(lhTowerEnd.yaw - lhTowerStart.yaw) < 0.08, `Tower drag must not spin camera: delta=${Math.abs(lhTowerEnd.yaw - lhTowerStart.yaw)}`);
-    console.log(`[qa-touch] lighthouseTowerDrag: PASS (angle ${lhTowerStart.angle.toFixed(3)} -> ${lhTowerEnd.angle.toFixed(3)}, yawDelta ${Math.abs(lhTowerEnd.yaw - lhTowerStart.yaw).toFixed(4)})`);
-
-    // 2c-ii. Ferry drag sweeps beam without rotating look camera
-    const lhStart = await tpage.evaluate(() => {
-      const pt = window.__GAME_TEST_HOOKS__.app.renderer.getInteractableClientPoint("target", 0);
-      const beam = window.__GAME_TEST_HOOKS__.app.engine.snapshot().primitives.find((p) => p.kind === "beam");
-      const yaw = window.__GAME_TEST_HOOKS__.app.renderer.cameraRig.yaw;
-      return { pt, angle: beam?.angle ?? 0, yaw };
-    });
-    assert.ok(lhStart.pt, "Expected visible Lighthouse ferry drag target");
-    await dispatchTouchDrag(cdp, lhStart.pt.x, lhStart.pt.y, 340, lhStart.pt.y, 16, 28);
-    const lhEnd = await tpage.evaluate(() => {
-      const beam = window.__GAME_TEST_HOOKS__.app.engine.snapshot().primitives.find((p) => p.kind === "beam");
-      const yaw = window.__GAME_TEST_HOOKS__.app.renderer.cameraRig.yaw;
-      return { angle: beam?.angle ?? 0, yaw };
-    });
-    assert.ok(Math.abs(lhEnd.angle - lhStart.angle) > 0.15, `Lighthouse ferry drag must sweep beam: ${lhStart.angle} -> ${lhEnd.angle}`);
-    assert.ok(Math.abs(lhEnd.yaw - lhStart.yaw) < 0.08, `Lighthouse drag must not spin camera: delta=${Math.abs(lhEnd.yaw - lhStart.yaw)}`);
-    console.log(`[qa-touch] lighthouseDrag: PASS (angle ${lhStart.angle.toFixed(3)} -> ${lhEnd.angle.toFixed(3)}, yawDelta ${Math.abs(lhEnd.yaw - lhStart.yaw).toFixed(4)})`);
-
-    // 2d. Ink Ground: complete bridge to Study (cols 8 & 9) by real touchscreen.tap alone in portrait & landscape
-    await tpage.evaluate(() => window.__GAME_TEST_HOOKS__.manual(true));
-    for (const vp of [
-      { label: "portrait", width: 390, height: 844 },
-      { label: "landscape", width: 844, height: 390 },
-    ]) {
-      await tpage.setViewportSize({ width: vp.width, height: vp.height });
-      await tpage.evaluate(() => {
-        window.__GAME_TEST_HOOKS__.app.resize();
-        window.__GAME_TEST_HOOKS__.jumpToScene("ink_ground");
-        window.__GAME_TEST_HOOKS__.step(1.3, true);
-      });
-      await tpage.waitForTimeout(320);
-      // Assert chapter title renders completely without clipping or overlapping help glyph
-      const titleCheck = await tpage.evaluate(() => {
-        const title = document.querySelector(".scene-whisper-title");
-        const help = document.querySelector(".help-glyph");
-        if (!title || !help) return null;
-        const tr = title.getBoundingClientRect();
-        const hr = help.getBoundingClientRect();
-        return {
-          text: title.textContent?.trim() ?? "",
-          scrollW: title.scrollWidth,
-          clientW: title.clientWidth,
-          right: tr.right,
-          helpLeft: hr.left,
-        };
-      });
-      assert.ok(
-        titleCheck && titleCheck.text === "Ink Ground" && titleCheck.scrollW <= titleCheck.clientW + 1 && titleCheck.right <= titleCheck.helpLeft + 1,
-        `Ink Ground ${vp.label} title truncated or colliding: ${JSON.stringify(titleCheck)}`,
-      );
-      // Every Study column tile (cols 8 & 9, rows 0..5) must project inside viewport bounds
-      const tileBounds = await tpage.evaluate(
-        ({ w, h }) => {
-          const missing = [];
-          for (let col = 0; col < 10; col++) {
-            for (let row = 0; row < 6; row++) {
-              const pt = window.__GAME_TEST_HOOKS__.app.renderer.getInteractableClientPoint("target", row * 10 + col);
-              if (!pt || pt.x < 0 || pt.x > w || pt.y < 0 || pt.y > h) missing.push({ col, row, pt });
-            }
-          }
-          return missing;
-        },
-        { w: vp.width, h: vp.height },
-      );
-      assert.deepEqual(tileBounds, [], `Ink Ground ${vp.label} has unreachable tiles: ${JSON.stringify(tileBounds.slice(0, 5))}`);
-
-      // Toggle Erase mode via touch tap and erase the wall at (4, 3), then toggle back and draw to Study (cols 8 & 9)
-      const eraserPt = await tpage.evaluate(() => window.__GAME_TEST_HOOKS__.app.renderer.getInteractableClientPoint("action", undefined, "toggle_erase"));
-      assert.ok(eraserPt, `Ink Ground ${vp.label}: eraser block not hittable`);
-      await tpage.touchscreen.tap(eraserPt.x, eraserPt.y);
-      await tpage.evaluate(() => window.__GAME_TEST_HOOKS__.step(0.15, true));
-      for (const idx of [2 * 10 + 4, 2 * 10 + 7]) {
-        const pt = await tpage.evaluate((i) => window.__GAME_TEST_HOOKS__.app.renderer.getInteractableClientPoint("target", i), idx);
-        assert.ok(pt, `Ink Ground ${vp.label}: tile ${idx} not hittable`);
-        await tpage.touchscreen.tap(pt.x, pt.y);
-        await tpage.evaluate(() => window.__GAME_TEST_HOOKS__.step(0.12, true));
-      }
-      await tpage.touchscreen.tap(eraserPt.x, eraserPt.y);
-      await tpage.evaluate(() => window.__GAME_TEST_HOOKS__.step(0.15, true));
-      for (const idx of [2 * 10 + 8, 2 * 10 + 9]) {
-        const pt = await tpage.evaluate((i) => window.__GAME_TEST_HOOKS__.app.renderer.getInteractableClientPoint("target", i), idx);
-        assert.ok(pt, `Ink Ground ${vp.label}: Study tile ${idx} not hittable`);
-        await tpage.touchscreen.tap(pt.x, pt.y);
-        await tpage.evaluate(() => window.__GAME_TEST_HOOKS__.step(0.12, true));
-      }
-      const inkDone = await tpage.evaluate(() => window.__GAME_TEST_HOOKS__.app.engine.snapshot().chapterComplete);
-      assert.equal(inkDone, true, `Ink Ground ${vp.label} must be completable by touch alone`);
-      console.log(`[qa-touch] inkGround_${vp.label}: PASS`);
-    }
+    assert.ok(
+      titleCheck && titleCheck.text === "The Crowded Table" && titleCheck.scrollW <= titleCheck.clientW + 1 && titleCheck.right <= titleCheck.helpLeft + 1,
+      `Crowded Table title truncated or colliding: ${JSON.stringify(titleCheck)}`,
+    );
+    await tapAction("place_0");
+    await tapAction("place_1");
+    await tapAction("place_2");
+    await tapAction("place_3");
+    assert.equal(await tpage.evaluate(() => window.__GAME_TEST_HOOKS__.app.engine.snapshot().chapterComplete), true);
+    console.log("[qa-touch] crowdedTableTouch: PASS");
 
     // 2e. Dragging empty sky away from interactive targets still turns look camera
     await tpage.evaluate(() => window.__GAME_TEST_HOOKS__.manual(false));
@@ -362,7 +271,7 @@ async function run() {
     console.log(`[qa-touch] skyDragRotatesCamera: PASS (yaw ${skyYaw0.toFixed(3)} -> ${skyYaw1.toFixed(3)})`);
 
     // 2f. Bottom HUD stack DOM overlap & duplicate-meaning check across 5 chapters × 3 text levels × 3 viewports
-    const stackChapters = ["booked_floor", "misheard_street", "ink_ground", "unreliable_lighthouse", "borrowed_hours"];
+    const stackChapters = ["unquiet_bed", "crowded_table", "dark_hall", "storm_pane", "open_door"];
     const stackDensities = ["minimal", "balanced", "full"];
     const stackViewports = [
       { label: "desktop", width: 1280, height: 720 },

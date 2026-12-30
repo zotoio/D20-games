@@ -1,3 +1,4 @@
+import { formatAdaptiveHud, FramePacer, type AdaptiveSession } from "@demos/quality";
 import * as THREE from "three";
 import { Audio } from "../audio/audio.ts";
 import { RELAYS } from "../content/relays.ts";
@@ -9,8 +10,7 @@ import type { RelayProp } from "../game/props/relay.ts";
 import { MAX_IMPORT_BYTES, parseSave, readSave, writeSave, type SaveData } from "../game/save.ts";
 import { effective, hasSettings, parseSettings, readSettings, writeSettings } from "../game/settings.ts";
 import { NetClient, type ServerMessage, type Welcome } from "../net/client.ts";
-import { AdaptiveSession, extractGpuRenderer } from "@demos/quality";
-import { Stage, resolveAegisQuality, type Quality } from "../render/stage.ts";
+import { Stage } from "../render/stage.ts";
 import { download } from "../ui/dom.ts";
 import { Hud } from "../ui/hud.ts";
 import { TouchControls } from "../ui/touch.ts";
@@ -22,6 +22,8 @@ import type { Actions, Context, MultiplayerForm } from "../ui/screens/view.ts";
 import { randomSeed } from "../ui/widgets.ts";
 import { generateWorld, parseSeed } from "../world/worldgen.ts";
 import { FrameCounter } from "./frames.ts";
+import { Pacer } from "./pacer.ts";
+import { aegisDrawQuality, aegisGovernorDt, aegisOverrideFromSetting, createAegisQuality, readAegisGpu } from "./quality.ts";
 import { Screens, type ScreensHost } from "./screens.ts";
 import { TitleCamera } from "./title-camera.ts";
 
@@ -57,17 +59,30 @@ export class App implements Actions, ScreensHost {
   /** Whether this island has been played on, and so needs building again for a new run. */
   private used = false;
   private rebuild = false;
-  private built: Quality = "ultra";
+  private built: Settings["quality"] = "ultra";
   private notice = "";
   private last = 0;
-  private governor = new AdaptiveSession({ storageKey: "aegis-island/quality", override: "auto" });
+  private readonly pacer = new Pacer();
   private readonly counter = new FrameCounter();
   private readonly titleCamera = new TitleCamera();
+  private readonly quality: AdaptiveSession;
+  private readonly frames = new FramePacer();
+  private gpuRenderer = "";
+  private fpsNow = 60;
+  private paceAcc = 0;
+  private appliedRatio = 0;
+  private readonly perf = document.createElement("p");
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.renderer.info.autoReset = false;
     this.options = this.firstSettings();
+    this.gpuRenderer = readAegisGpu(this.renderer.getContext());
+    this.quality = createAegisQuality(this.gpuRenderer, aegisOverrideFromSetting(this.options.quality));
+    this.applyQuality();
+    this.perf.className = "perf";
+    this.perf.dataset.perf = "";
+    ui.append(this.perf);
     this.input = new Input(canvas);
     this.hud = new Hud(
       this.options,
@@ -98,7 +113,8 @@ export class App implements Actions, ScreensHost {
 
   private listen(canvas: HTMLCanvasElement): void {
     window.addEventListener("resize", () => {
-      this.stage?.resize();
+      this.applyQuality();
+      this.stage?.apply(this.graphics());
       this.screens.view?.resize?.();
     });
     window.addEventListener("pointerdown", () => this.audio.start());
@@ -118,16 +134,14 @@ export class App implements Actions, ScreensHost {
     });
   }
 
-  /** Machines without a real GPU start on Low, phones start on Auto -> Mobile, desktop stays Auto -> Ultra. */
+  /** Machines without a real GPU start on Low instead of a slideshow. */
   private firstSettings(): Settings {
     const s = readSettings();
     if (hasSettings()) return s;
-    const resolved = resolveAegisQuality(s.quality, this.renderer);
-    if (resolved === "low") return { ...s, quality: "auto", shadows: false };
-    if (resolved === "mobile") {
-      return { ...s, quality: "auto", shadowDetail: "auto", shadowRange: 0.5, grass: 0.35, particles: 0.45, viewRange: 0.75, groundDetail: 0.7, treeRange: 0.55, bloom: 0, grain: 0, edgeDark: 0.6, fringe: 0 };
-    }
-    return s;
+    const gl = this.renderer.getContext();
+    const ext = gl.getExtension("WEBGL_debug_renderer_info");
+    const name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : "";
+    return /swiftshader|llvmpipe|software|basic render/i.test(name) ? { ...s, quality: "low", shadows: false } : { ...s, quality: "auto" };
   }
 
   async boot(): Promise<void> {
@@ -193,16 +207,11 @@ export class App implements Actions, ScreensHost {
     this.screens.show(view, "loading");
     this.seed = seed;
     const world = await generateWorld(seed, view.stage(0, 0.35));
-    this.built = resolveAegisQuality(this.options.quality, this.renderer);
-    this.governor = new AdaptiveSession({
-      storageKey: "aegis-island/quality",
-      gpuRenderer: extractGpuRenderer(this.renderer.getContext()),
-      override: this.options.quality,
-    });
-    this.stage = await Stage.create(this.renderer, world, this.graphics(), view.stage(0.35, 0.95), this.built);
+    this.built = aegisDrawQuality(this.quality.preset);
+    this.stage = await Stage.create(this.renderer, world, this.graphics(), view.stage(0.35, 0.95));
     this.map = paintIsland(world);
     this.used = false;
-    this.governor.reset();
+    this.pacer.reset();
     this.rebuild = false;
     this.titleCamera.update(this.stage, 0);
     this.stage.update(0.016, 0);
@@ -217,11 +226,28 @@ export class App implements Actions, ScreensHost {
   }
 
   private graphics(): Settings {
-    return { ...this.rules(), renderScale: this.options.renderScale * this.governor.scale };
+    const quality = aegisDrawQuality(this.quality.preset);
+    const maxRatio = quality === "mobile" || quality === "low" ? 1 : quality === "medium" ? 1.35 : quality === "high" ? 1.75 : 2;
+    const dpr = Math.min(window.devicePixelRatio || 1, maxRatio);
+    const governed = dpr > 0 ? this.quality.pixelRatio / dpr : 1;
+    return { ...this.rules(), quality, renderScale: this.options.renderScale * this.pacer.scale * governed };
+  }
+
+  private applyQuality(): void {
+    this.quality.setViewport(window.innerWidth || 1, window.innerHeight || 1);
+    this.quality.setBasePixelRatio(window.devicePixelRatio || 1);
+    this.appliedRatio = this.quality.pixelRatio;
+    this.quality.publish();
+    this.perf.textContent = formatAdaptiveHud({
+      preset: this.quality.preset,
+      override: this.quality.override,
+      fps: this.fpsNow,
+      targetFps: this.quality.targetFps,
+    });
   }
 
   /** Rebuilds the current island at a new quality level without losing the run. */
-  private async regrade(): Promise<void> {
+  private async regrade(pause = true): Promise<void> {
     const g = this.game;
     const save = g ? g.snapshot() : null;
     const chaos = g?.chaos ?? false;
@@ -229,7 +255,8 @@ export class App implements Actions, ScreensHost {
     if (save) {
       this.start({ mode: save.mode, chaos, save });
       this.screens.hide();
-      this.open("pause");
+      if (pause) this.open("pause");
+      else this.resume();
     } else this.title();
   }
 
@@ -403,11 +430,11 @@ export class App implements Actions, ScreensHost {
   change(s: Settings, commit: boolean): void {
     const old = this.options;
     this.options = s;
-    if (!s.autoScale) this.governor.reset();
+    if (!s.autoScale) this.pacer.reset();
     if (old.quality !== s.quality) {
-      this.governor.setOverride(s.quality, extractGpuRenderer(this.renderer.getContext()));
-      const target = resolveAegisQuality(s.quality, this.renderer);
-      this.rebuild = !!this.stage && target !== this.built;
+      this.quality.setOverride(aegisOverrideFromSetting(s.quality), this.gpuRenderer);
+      this.applyQuality();
+      this.rebuild = !!this.stage && aegisDrawQuality(this.quality.preset) !== this.built;
     }
     this.configure();
     if (!commit) return;
@@ -434,16 +461,27 @@ export class App implements Actions, ScreensHost {
     const dt = Math.min(0.1, Math.max(0.001, (now - this.last) / 1000));
     this.last = now;
     if (this.manual) return;
+    const stepped = this.quality.step(aegisGovernorDt(dt, cap));
+    if (stepped.changed || Math.abs(stepped.pixelRatio - this.appliedRatio) > 0.001) {
+      this.applyQuality();
+      if (this.stage && aegisDrawQuality(this.quality.preset) !== this.built) {
+        this.rebuild = true;
+        if (this.game && !this.game.net && !this.busy) void this.regrade(false);
+      } else this.stage?.apply(this.graphics());
+    } else this.perf.textContent = formatAdaptiveHud({
+      preset: this.quality.preset,
+      override: this.quality.override,
+      fps: this.fpsNow,
+      targetFps: this.quality.targetFps,
+    });
+    this.paceAcc += dt;
+    if (!this.frames.step(dt, this.quality.targetFps)) return;
+    const stepDt = Math.min(0.1, this.paceAcc);
+    this.paceAcc = 0;
+    this.fpsNow = this.fpsNow * 0.9 + (1 / Math.max(stepDt, 1 / 240)) * 0.1;
+    this.frame(stepDt);
     // A low frame rate limit must not read as a slow machine.
-    if (!document.hidden && this.options.autoScale && this.stage && !this.busy && cap !== "30") {
-      const adaptive = this.governor.step(dt);
-      if (this.governor.preset !== this.built) {
-        this.built = this.governor.preset;
-        this.stage.setRuntimeQuality(this.built);
-      }
-      this.stage.applyAdaptive(adaptive.view, adaptive.pixelRatio * this.options.renderScale);
-    }
-    this.frame(dt);
+    if (!document.hidden && this.options.autoScale && this.stage && !this.busy && this.pacer.step(dt, cap === "30" ? 30 : 60)) this.stage.apply(this.graphics());
     const fps = this.counter.count(now);
     if (fps !== null && this.options.showFps) this.hud.fps(`${fps} fps`);
   }

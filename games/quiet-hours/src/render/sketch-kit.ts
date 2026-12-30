@@ -526,6 +526,90 @@ export function makeCafeChair3D(shared: CharcoalSharedUniforms): THREE.Group {
   return g;
 }
 
+/** Windsor rocking chair with joined legs, stretchers, and continuous curved rockers. */
+export function makeRockingChair3D(shared: CharcoalSharedUniforms): THREE.Group {
+  const g = new THREE.Group();
+  const wood = { color: "#7a5f48", wash: 0.9 };
+  const dark = { color: "#5b4636", wash: 0.92 };
+  const rockerWood = { color: "#3a2a1e", wash: 0.94 };
+  const seat = makeSketchPart(shared, new THREE.BoxGeometry(0.62, 0.07, 0.56), wood);
+  seat.position.set(0, 0.48, 0);
+  g.add(seat);
+
+  for (const sx of [-0.24, 0.24]) {
+    const post = makeSketchPart(shared, new THREE.CylinderGeometry(0.022, 0.024, 0.78, 8), dark);
+    post.position.set(sx, 0.88, -0.24);
+    post.rotation.x = -0.12;
+    g.add(post);
+  }
+  const crest = makeSketchPart(shared, new THREE.BoxGeometry(0.56, 0.08, 0.05), wood);
+  crest.position.set(0, 1.24, -0.29);
+  crest.rotation.x = -0.12;
+  g.add(crest);
+  for (const sy of [0.72, 0.92, 1.1]) {
+    const slat = makeSketchPart(shared, new THREE.BoxGeometry(0.5, 0.045, 0.03), wood);
+    slat.position.set(0, sy, -0.25 - (sy - 0.72) * 0.08);
+    slat.rotation.x = -0.12;
+    g.add(slat);
+  }
+
+  const legZs = [-0.2, 0.2] as const;
+  const rockerRadius = 0.82;
+  const rockerTube = 0.038;
+  const rockerArc = Math.PI * 0.74;
+  const rockerYAt = (z: number) => {
+    const half = rockerRadius * Math.sin(rockerArc * 0.5);
+    const clamped = Math.max(-half, Math.min(half, z));
+    return rockerTube + rockerRadius - Math.sqrt(Math.max(0, rockerRadius * rockerRadius - clamped * clamped));
+  };
+  const rockerPoints: THREE.Vector3[] = [];
+  for (let i = 0; i <= 28; i++) {
+    const t = -rockerArc * 0.5 + (i / 28) * rockerArc;
+    rockerPoints.push(new THREE.Vector3(0, rockerYAt(rockerRadius * Math.sin(t)), rockerRadius * Math.sin(t)));
+  }
+  const rockerCurve = new THREE.CatmullRomCurve3(rockerPoints);
+  for (const lx of [-0.24, 0.24]) {
+    for (const lz of legZs) {
+      const rockerY = rockerYAt(lz);
+      const legH = 0.46 - rockerY;
+      const leg = makeSketchPart(shared, new THREE.CylinderGeometry(0.02, 0.018, legH, 7), dark);
+      leg.position.set(lx, rockerY + legH * 0.5, lz);
+      g.add(leg);
+    }
+    const stretcher = makeSketchPart(shared, new THREE.CylinderGeometry(0.014, 0.014, 0.4, 6), dark);
+    stretcher.position.set(lx, 0.16, 0);
+    stretcher.rotation.x = Math.PI / 2;
+    g.add(stretcher);
+
+    const rocker = makeSketchPart(shared, new THREE.TubeGeometry(rockerCurve, 28, rockerTube, 8, false), {
+      ...rockerWood,
+      edgeThreshold: 42,
+    });
+    rocker.position.x = lx;
+    g.add(rocker);
+  }
+  const rockerStretcher = makeSketchPart(shared, new THREE.CylinderGeometry(0.016, 0.016, 0.48, 7), rockerWood);
+  rockerStretcher.position.set(0, rockerYAt(0) + rockerTube, 0);
+  rockerStretcher.rotation.z = Math.PI / 2;
+  g.add(rockerStretcher);
+  const frontStretcher = makeSketchPart(shared, new THREE.CylinderGeometry(0.014, 0.014, 0.48, 6), dark);
+  frontStretcher.position.set(0, 0.16, 0.2);
+  frontStretcher.rotation.z = Math.PI / 2;
+  g.add(frontStretcher);
+  const rearStretcher = makeSketchPart(shared, new THREE.CylinderGeometry(0.014, 0.014, 0.48, 6), dark);
+  rearStretcher.position.set(0, 0.16, -0.2);
+  rearStretcher.rotation.z = Math.PI / 2;
+  g.add(rearStretcher);
+
+  const cushion = makeSketchPart(shared, new THREE.BoxGeometry(0.46, 0.07, 0.38), {
+    color: "#b5624f",
+    wash: 0.85,
+  });
+  cushion.position.set(-0.04, 0.55, 0.02);
+  g.add(cushion);
+  return g;
+}
+
 export function makeTeaCup3D(shared: CharcoalSharedUniforms, scale = 1): THREE.Group {
   const g = new THREE.Group();
   const saucer = makeSketchPart(shared, new THREE.CylinderGeometry(0.15 * scale, 0.1 * scale, 0.028 * scale, 12), {

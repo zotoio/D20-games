@@ -86,4 +86,26 @@ describe("Helios Drift touch controls", () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it("does not enter touch mode when menus only clear touch holds", () => {
+    const { win, doc, canvas, requestPointerLock } = fakeEnv();
+    vi.stubGlobal("window", win);
+    vi.stubGlobal("document", doc);
+    vi.stubGlobal("navigator", { maxTouchPoints: 0 });
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    try {
+      const controls = new Controls();
+      const input = new Input(canvas);
+      input.attach(controls);
+      input.setTouchFire(false);
+      input.setTouchAction("boost", false);
+      input.setTouchStick(0, 0);
+      expect(input.touchMode).toBe(false);
+      input.engage();
+      expect(requestPointerLock).toHaveBeenCalled();
+      input.dispose();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

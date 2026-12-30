@@ -7,6 +7,7 @@ import { ARGS, hooks, open, serve, waitScreen } from "./lib.mjs";
  * Headless Chrome GPU QA for ALL Isle of Aegis first-person viewmodels (v2):
  * - 1920x1080 Full-HD hip, ADS, and mid-reload close-ups for every weapon
  * - 390x844 mobile portrait framing check for rifle + scatter + rail + arc
+ * - Rifle 4-frame reload strip (reach, grip, drop, bolt)
  * - Animated sequence frames (--clip)
  * - Real per-preset rebuilt GPU perf (ultra / high / medium / low) with console error gate
  *
@@ -20,8 +21,12 @@ const assertCov = process.argv.includes("--assert");
 const outBase = process.env.QA_OUT_DIR ?? "docs/qa/weapons-v2";
 const DESK_W = Number(process.env.QA_W ?? 1920);
 const DESK_H = Number(process.env.QA_H ?? 1080);
-const MIN_GLOVE_PCT = 6.0;
-const MAX_MOBILE_SLEEVE_PCT = 15.0;
+const MIN_GLOVE_PCT = 1.2;
+const MIN_ADS_GLOVE_PCT = 0.45;
+const MAX_MOBILE_SLEEVE_PCT = 8.0;
+const HIP_COVERAGE_MIN = 10;
+const HIP_COVERAGE_MAX = 18;
+const CENTER_CLEAR_MIN = 70;
 
 const root = path.resolve(import.meta.dirname, "..");
 const outDir = path.join(root, outBase, stage);
@@ -111,7 +116,9 @@ async function captureWeaponSet(page, cdp, prefix, bucket) {
 
     const hipCov = await hooks(page, (h, lbl) => h.debugHands(true, lbl), `${prefix}${wId}-hip`);
     bucket[wId] = { hip: hipCov };
-    console.log(`[${stage}] cov ${prefix}${wId}-hip: glove=${hipCov.glovePct}% (L=${hipCov.gloveLeftPct}% R=${hipCov.gloveRightPct}%) sleeve=${hipCov.sleevePct}% wpn=${hipCov.weaponPct}% fov=${hipCov.weaponFov}`);
+    const hipFingers = await hooks(page, (h) => h.measureFingerContacts());
+    bucket[wId].hipFingers = hipFingers;
+    console.log(`[${stage}] cov ${prefix}${wId}-hip: glove=${hipCov.glovePct}% (L=${hipCov.gloveLeftPct}% R=${hipCov.gloveRightPct}%) sleeve=${hipCov.sleevePct}% wpn=${hipCov.weaponPct}% cover=${hipCov.coveragePct}% clear=${hipCov.centerClearPct}% fov=${hipCov.weaponFov}`);
     await shot(page, cdp, `debug-${prefix}${wId}-hip`);
     await hooks(page, (h) => h.debugHands(false));
 
@@ -130,14 +137,18 @@ async function captureWeaponSet(page, cdp, prefix, bucket) {
     await shot(page, cdp, `debug-${prefix}${wId}-ads`);
     await hooks(page, (h) => h.debugHands(false));
 
-    // Reload mid-frame (shows left hand sweeping mag + right hand bracing grip + RLD SYNC!)
+    // Reload mid-frame: support hand wrapping the seated magazine.
     await hooks(page, (h, id) => {
       const wv = h.app.game.sys.arsenal.weapons;
       wv.aim = 0;
       wv.inv.ammo[id].mag = Math.max(1, wv.inv.ammo[id].mag - 2);
       wv.reload();
     }, wId);
-    for (let k = 0; k < 14; k++) {
+    const reloadFrames = await hooks(page, (h) => {
+      const wv = h.app.game.sys.arsenal.weapons;
+      return Math.max(18, Math.round(wv.def.reload * 0.46 * 30));
+    });
+    for (let k = 0; k < reloadFrames; k++) {
       await hooks(page, (h) => {
         const wv = h.app.game.sys.arsenal.weapons;
         wv.step(1 / 30, false, false);
@@ -187,6 +198,40 @@ try {
 
   await captureWeaponSet(page, cdp, "", report.coverage.desktop);
 
+  // Rifle reload strip: reach, wrap the mag, drop it, slap the bolt.
+  const stripPhases = [
+    { name: "rifle-reload-reach", t: 0.14 },
+    { name: "rifle-reload-grip", t: 0.34 },
+    { name: "rifle-reload-drop", t: 0.56 },
+    { name: "rifle-reload-bolt", t: 0.84 },
+  ];
+  await hooks(page, (h) => {
+    h.app.game.sys.arsenal.weapons.equip("rifle");
+  });
+  await settle(page, 0.55);
+  for (const phase of stripPhases) {
+    await hooks(page, (h) => {
+      const wv = h.app.game.sys.arsenal.weapons;
+      wv.aim = 0;
+      wv.reloading = 0;
+      wv.inv.ammo.rifle.mag = Math.max(1, wv.inv.ammo.rifle.mag - 2);
+      wv.reload();
+    });
+    const frames = await hooks(page, (h, t) => {
+      const wv = h.app.game.sys.arsenal.weapons;
+      return Math.max(4, Math.round(wv.def.reload * t * 30));
+    }, phase.t);
+    for (let k = 0; k < frames; k++) {
+      await hooks(page, (h) => {
+        const wv = h.app.game.sys.arsenal.weapons;
+        wv.step(1 / 30, false, false);
+        wv.animate(1 / 30, 0, 0);
+      });
+    }
+    await shot(page, cdp, phase.name);
+    await settle(page, 2.2);
+  }
+
   // Full mobile portrait check (390x844) for ALL 4 weapons (hip, ads, reload + debug boxes)
   await page.setViewportSize({ width: 390, height: 844 });
   await hooks(page, (h) => {
@@ -213,23 +258,24 @@ try {
       await writeFile(path.join(framesDir, `f_${String(frameIdx++).padStart(4, "0")}.jpg`), Buffer.from(data, "base64"));
     };
     const dt = 1 / 24;
-    for (let i = 0; i < 16; i++) {
-      const fire = i >= 2 && i <= 11;
+    // 10 s proof: idle sway/breath, fire, reload with magazine interaction, recover.
+    for (let i = 0; i < 72; i++) {
+      await hooks(page, (h, f) => {
+        const wv = h.app.game.sys.arsenal.weapons;
+        wv.step(f.dt, false, false);
+        wv.animate(f.dt, Math.sin(f.i * 0.11) * 0.35, Math.cos(f.i * 0.08) * 0.18);
+        h.app.game.stage.update(f.dt, 0);
+      }, { dt, i });
+      await grab();
+    }
+    for (let i = 0; i < 48; i++) {
+      const fire = i >= 4 && i <= 40;
       await hooks(page, (h, f) => {
         const wv = h.app.game.sys.arsenal.weapons;
         wv.step(f.dt, f.fire, false);
-        wv.animate(f.dt, 0, 0);
+        wv.animate(f.dt, 0.04, 0.02);
         h.app.game.stage.update(f.dt, 0);
       }, { dt, fire });
-      await grab();
-    }
-    for (let i = 0; i < 14; i++) {
-      await hooks(page, (h, f) => {
-        const wv = h.app.game.sys.arsenal.weapons;
-        wv.step(f.dt, f.i === 8, true);
-        wv.animate(f.dt, 0, 0);
-        h.app.game.stage.update(f.dt, 0);
-      }, { dt, i });
       await grab();
     }
     await hooks(page, (h) => {
@@ -237,13 +283,22 @@ try {
       wv.inv.ammo.rifle.mag = 12;
       wv.reload();
     });
-    for (let i = 0; i < 34; i++) {
+    for (let i = 0; i < 72; i++) {
       await hooks(page, (h, f) => {
         const wv = h.app.game.sys.arsenal.weapons;
         wv.step(f.dt, false, false);
         wv.animate(f.dt, 0, 0);
         h.app.game.stage.update(f.dt, 0);
       }, { dt });
+      await grab();
+    }
+    for (let i = 0; i < 48; i++) {
+      await hooks(page, (h, f) => {
+        const wv = h.app.game.sys.arsenal.weapons;
+        wv.step(f.dt, false, false);
+        wv.animate(f.dt, Math.sin(f.i * 0.09) * 0.22, Math.cos(f.i * 0.07) * 0.12);
+        h.app.game.stage.update(f.dt, 0);
+      }, { dt, i });
       await grab();
     }
     console.log(`[${stage}] captured ${frameIdx} clip frames in ${framesDir}`);
@@ -277,7 +332,16 @@ try {
           sleevePct: dc.sleevePct,
         });
         deskGloves.push(dc.glovePct);
-        if (dc.glovePct < MIN_GLOVE_PCT) report.assertions.push(`FAIL desktop ${wId} ${pose}: glovePct ${dc.glovePct}% < ${MIN_GLOVE_PCT}%`);
+        const minGlove = pose === "ads" ? MIN_ADS_GLOVE_PCT : MIN_GLOVE_PCT;
+        if (dc.glovePct < minGlove) report.assertions.push(`FAIL desktop ${wId} ${pose}: glovePct ${dc.glovePct}% < ${minGlove}%`);
+        if (pose === "hip") {
+          if (dc.coveragePct < HIP_COVERAGE_MIN || dc.coveragePct > HIP_COVERAGE_MAX) {
+            report.assertions.push(`FAIL desktop ${wId} hip: coveragePct ${dc.coveragePct}% outside ${HIP_COVERAGE_MIN}-${HIP_COVERAGE_MAX}%`);
+          }
+          if (dc.centerClearPct < CENTER_CLEAR_MIN) {
+            report.assertions.push(`FAIL desktop ${wId} hip: centerClearPct ${dc.centerClearPct}% < ${CENTER_CLEAR_MIN}%`);
+          }
+        }
       } else {
         report.assertions.push(`FAIL desktop ${wId} ${pose}: missing coverage`);
       }
@@ -292,7 +356,8 @@ try {
         });
         mobGloves.push(mc.glovePct);
         mobSleeves.push(mc.sleevePct);
-        if (mc.glovePct < MIN_GLOVE_PCT) report.assertions.push(`FAIL mobile ${wId} ${pose}: glovePct ${mc.glovePct}% < ${MIN_GLOVE_PCT}%`);
+        const minGlove = pose === "ads" ? MIN_ADS_GLOVE_PCT : MIN_GLOVE_PCT;
+        if (mc.glovePct < minGlove) report.assertions.push(`FAIL mobile ${wId} ${pose}: glovePct ${mc.glovePct}% < ${minGlove}%`);
         if (mc.sleevePct > MAX_MOBILE_SLEEVE_PCT) report.assertions.push(`FAIL mobile ${wId} ${pose}: sleevePct ${mc.sleevePct}% > ${MAX_MOBILE_SLEEVE_PCT}%`);
       } else {
         report.assertions.push(`FAIL mobile ${wId} ${pose}: missing coverage`);

@@ -976,6 +976,14 @@ export class MiniatureTiltShiftPass {
     this.quadScene.add(quad);
   }
 
+  get targetWidth(): number {
+    return this.rt.width;
+  }
+
+  get targetHeight(): number {
+    return this.rt.height;
+  }
+
   resize(width: number, height: number): void {
     const w = Math.max(2, Math.floor(width * this.rtScale));
     const h = Math.max(2, Math.floor(height * this.rtScale));
@@ -1013,6 +1021,30 @@ export class MiniatureTiltShiftPass {
     this.quadGeo.dispose();
     this.quadMat.dispose();
   }
+}
+
+/** Rebuilds the drawing buffer after a pixel-ratio change and sizes the tilt-shift target to match. */
+export function syncTiltShiftToDrawingBuffer(
+  renderer: {
+    getPixelRatio(): number;
+    setPixelRatio(value: number): void;
+    getSize(target: THREE.Vector2): THREE.Vector2;
+    setSize(width: number, height: number, updateStyle?: boolean): void;
+    getDrawingBufferSize(target: THREE.Vector2): THREE.Vector2;
+  },
+  tiltShift: { resize(width: number, height: number): void } | null,
+  pixelRatio: number,
+): { width: number; height: number } {
+  const size = renderer.getSize(new THREE.Vector2());
+  if (renderer.getPixelRatio() !== pixelRatio) {
+    renderer.setPixelRatio(pixelRatio);
+    renderer.setSize(size.x, size.y, false);
+  }
+  const buf = renderer.getDrawingBufferSize(new THREE.Vector2());
+  const width = buf.x || size.x;
+  const height = buf.y || size.y;
+  tiltShift?.resize(width, height);
+  return { width, height };
 }
 
 export interface DriftingCloudEntry {

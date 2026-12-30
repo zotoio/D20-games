@@ -1,6 +1,23 @@
 import * as THREE from "three";
 
-export interface CharcoalSharedUniforms {
+/** Number of soft light pools (warm lamps, cool moonlit windows) that light the charcoal surfaces. */
+export const LIGHT_POOL_COUNT = 4;
+
+export interface LightPoolUniforms {
+  /** xyz = world centre, w = radius. */
+  uPoolPos: { value: THREE.Vector4[] };
+  /** rgb = colour, a = strength. */
+  uPoolCol: { value: THREE.Vector4[] };
+}
+
+export function createLightPoolUniforms(): LightPoolUniforms {
+  return {
+    uPoolPos: { value: Array.from({ length: LIGHT_POOL_COUNT }, () => new THREE.Vector4()) },
+    uPoolCol: { value: Array.from({ length: LIGHT_POOL_COUNT }, () => new THREE.Vector4()) },
+  };
+}
+
+export interface CharcoalSharedUniforms extends LightPoolUniforms {
   uTime: { value: number };
   uPaperColor: { value: THREE.Color };
   uInkColor: { value: THREE.Color };
@@ -33,6 +50,7 @@ export function createSharedUniforms(): CharcoalSharedUniforms {
     uWalkRevealFar: { value: 28.0 },
     uReducedMotion: { value: 0.0 },
     uHighContrast: { value: 0.0 },
+    ...createLightPoolUniforms(),
   };
 }
 
@@ -180,6 +198,8 @@ export function createCharcoalMeshMaterial(
       uHover: { value: 0.0 },
       uBloom: { value: 0.0 },
       uAlwaysDrawn: { value: opts.alwaysDrawn ? 1.0 : 0.0 },
+      uPoolPos: shared.uPoolPos,
+      uPoolCol: shared.uPoolCol,
     },
     vertexShader: /* glsl */ `
       varying vec3 vWorldPos;
@@ -223,6 +243,8 @@ export function createCharcoalMeshMaterial(
       uniform float uHover;
       uniform float uBloom;
       uniform float uAlwaysDrawn;
+      uniform vec4 uPoolPos[${LIGHT_POOL_COUNT}];
+      uniform vec4 uPoolCol[${LIGHT_POOL_COUNT}];
 
       varying vec3 vWorldPos;
       varying vec3 vWorldNormal;
@@ -280,7 +302,19 @@ export function createCharcoalMeshMaterial(
         float lAtten = uLanternPower / (1.0 + lDist * lDist * 0.08);
         float lanternLight = lAtten * (max(0.0, dot(n, lDir)) * 0.72 + 0.28);
 
-        float lum = clamp(sculpted * 0.78 + lanternLight * 0.52, 0.0, 1.25);
+        // Soft room light pools: warm lamps and cool moonlit windows pull value and tint into the sketch
+        float poolAmt = 0.0;
+        vec3 poolTint = vec3(0.0);
+        for (int i = 0; i < ${LIGHT_POOL_COUNT}; i++) {
+          float pr = max(uPoolPos[i].w, 0.001);
+          float pd = length((vWorldPos - uPoolPos[i].xyz) * vec3(1.0, 1.8, 1.0));
+          float pa = (1.0 - smoothstep(pr * 0.2, pr, pd)) * uPoolCol[i].a;
+          poolAmt += pa;
+          poolTint += uPoolCol[i].rgb * pa;
+        }
+        poolAmt = clamp(poolAmt, 0.0, 1.0);
+
+        float lum = clamp(sculpted * 0.78 + lanternLight * 0.52 + poolAmt * 0.42, 0.0, 1.25);
 
         // Crisp straight diagonal willow-charcoal hatching broken by paper tooth amplitude (ZERO moire ripples!)
         vec2 hPx = gl_FragCoord.xy / max(uHatchScale * 0.34, 7.0);
@@ -299,6 +333,7 @@ export function createCharcoalMeshMaterial(
         vec3 shaded = mix(mix(basePaper, uInkColor, 0.32 * stageHatch + 0.02), basePaper, clamp(lum, 0.0, 1.0));
         // Subtle warm golden light from Mara's lantern
         shaded += uLanternColor * lanternLight * (0.34 * stageWash + 0.08 * stageHatch);
+        shaded += poolTint * (0.36 * stageWash + 0.1 * stageHatch);
         // Apply charcoal hatch strokes cleanly
         vec3 col = mix(shaded, uInkColor, hAmt * 0.74);
 

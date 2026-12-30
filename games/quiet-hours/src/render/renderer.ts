@@ -10,7 +10,6 @@ import {
   PALETTES,
   blendAtmosphere,
 } from "../content/index.ts";
-import { AdaptiveSession, extractGpuRenderer, probeQualityPreset, type QualityPresetId } from "@demos/quality";
 import type { GameSettings, GraphicsQuality, SceneSnapshot } from "../world/index.ts";
 import * as THREE from "three";
 import { type CameraRig, createCameraRig } from "./camera-rig.ts";
@@ -19,9 +18,13 @@ import { type CharcoalPostProcessor, createCharcoalPostProcessor } from "./charc
 import { CHAPTER_ENVIRONMENT, type EnvironmentId, type EnvironmentRig, buildEnvironment } from "./environments.ts";
 import { type FirstPersonRig, createFirstPersonRig } from "./fp-rig.ts";
 import { GuidanceEnvelope } from "./guidance.ts";
+import { STAGE_TEMPERATURE } from "./night-rooms.ts";
 import { type ParticleGuidanceSystem, createParticleGuidanceSystem } from "./particles.ts";
 import { type CharcoalSharedUniforms, createSharedUniforms } from "./shaders.ts";
 import { type SketchObjectMeta, setDrawProgressRecursive } from "./sketch-kit.ts";
+
+const NIGHT_STAGE_TINT = new THREE.Color("#5f7596");
+const DAWN_STAGE_TINT = new THREE.Color("#f5d9a6");
 
 /** Returns true only when `obj` and every ancestor in its scene graph chain are visible. */
 export function isEffectivelyVisible(obj: THREE.Object3D): boolean {
@@ -79,7 +82,7 @@ export class QuietHoursRenderer {
   private readonly glCanvas: HTMLCanvasElement;
   private readonly overlayCanvas: HTMLCanvasElement;
   private readonly overlayCtx: CanvasRenderingContext2D | null;
-  private readonly gl: THREE.WebGLRenderer;
+  readonly gl: THREE.WebGLRenderer;
   private readonly scene: THREE.Scene;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly cameraRig: CameraRig;
@@ -97,6 +100,7 @@ export class QuietHoursRenderer {
   private readonly projTmp = new THREE.Vector3();
   private readonly toTargetTmp = new THREE.Vector3();
   private readonly rightTmp = new THREE.Vector3();
+  private readonly stageTintTmp = new THREE.Color();
 
   private activeEnv: EnvironmentRig | null = null;
   private activeEnvId: EnvironmentId | null = null;
@@ -116,10 +120,7 @@ export class QuietHoursRenderer {
   private width = 1280;
   private height = 720;
   private lastQuality: GraphicsQuality = "ultra";
-  private lastMapped: GraphicsQuality | "" = "";
-  private activePreset: QualityPresetId = "ultra";
-  private governor = new AdaptiveSession({ storageKey: "quiet-hours/quality", override: "auto" });
-  private adaptiveFarScale = 1;
+  private lastPixelRatio = 0;
   private pointerX = 0.5;
   private pointerY = 0.5;
   private moveX = 0;
@@ -166,60 +167,18 @@ export class QuietHoursRenderer {
     this.resize(window.innerWidth || 1280, window.innerHeight || 720, "ultra");
   }
 
-  get resolvedQuality(): QualityPresetId {
-    return this.activePreset;
-  }
-
-  stepGovernor(dtSec: number): void {
-    const adaptive = this.governor.step(dtSec);
-    if (this.governor.override === "auto" && this.governor.preset !== this.activePreset) {
-      this.activePreset = this.governor.preset;
-    }
-    this.adaptiveFarScale = adaptive.view.farScale;
-    const dpr = adaptive.pixelRatio;
-    const isLite = this.activePreset === "mobile" || this.activePreset === "low" || adaptive.view.postScale < 0.5;
-    this.post.setMobileMode(isLite);
-    this.gl.shadowMap.enabled = adaptive.view.shadowScale >= 0.75;
-    const far =
-      (this.activePreset === "mobile" || this.activePreset === "low" ? 98 : this.activePreset === "medium" ? 140 : 180) *
-      this.adaptiveFarScale *
-      Math.max(0.55, adaptive.view.lodBias);
-    if (Math.abs(this.camera.far - far) > 0.5) {
-      this.camera.far = far;
-      this.camera.updateProjectionMatrix();
-    }
-    if (Math.abs(this.gl.getPixelRatio() - dpr) > 0.01) {
-      this.gl.setPixelRatio(dpr);
-      this.gl.setSize(this.width, this.height, false);
-      this.post.resize(this.width, this.height, dpr);
-      this.overlayCanvas.width = Math.max(1, Math.round(this.width * dpr));
-      this.overlayCanvas.height = Math.max(1, Math.round(this.height * dpr));
-      if (this.overlayCtx) this.overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-  }
-
-  resize(width: number, height: number, quality: GraphicsQuality): void {
+  resize(width: number, height: number, quality: GraphicsQuality, pixelRatio?: number): void {
     this.width = Math.max(1, width);
     this.height = Math.max(1, height);
-    const mapped = quality === "standard" ? "medium" : quality;
-    if (mapped !== this.lastMapped) {
-      this.governor = new AdaptiveSession({
-        storageKey: "quiet-hours/quality",
-        gpuRenderer: extractGpuRenderer(this.gl.getContext()),
-        override: mapped,
-      });
-      this.lastMapped = mapped;
-    }
     this.lastQuality = quality;
-    this.activePreset = mapped === "auto" ? this.governor.preset : probeQualityPreset(mapped, extractGpuRenderer(this.gl.getContext()), "ultra").preset;
-    const isLite = this.activePreset === "mobile" || this.activePreset === "low";
-    const dpr = this.governor.pixelRatio;
+    const rawDpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
+    const cap = quality === "ultra" ? 2.0 : quality === "high" ? 1.5 : 1.0;
+    const dpr = pixelRatio && pixelRatio > 0 ? pixelRatio : this.lastPixelRatio > 0 ? this.lastPixelRatio : Math.min(cap, rawDpr);
+    this.lastPixelRatio = dpr;
 
     this.gl.setPixelRatio(dpr);
     this.gl.setSize(this.width, this.height, false);
-    this.post.setMobileMode(isLite);
     this.post.resize(this.width, this.height, dpr);
-    this.camera.far = (isLite ? 98 : this.activePreset === "medium" ? 140 : 180) * this.adaptiveFarScale;
     this.camera.aspect = this.width / Math.max(1, this.height);
     this.camera.fov = this.camera.aspect < 0.8 ? 78 : this.camera.aspect < 1.2 ? 68 : 62;
     this.camera.updateProjectionMatrix();
@@ -520,7 +479,11 @@ export class QuietHoursRenderer {
     if (this.lockedDrawProgress !== null) {
       this.chapterDrawProgress = this.lockedDrawProgress;
     } else if (isNowPlay) {
-      this.chapterDrawProgress = Math.min(1, this.chapterDrawProgress + clampedDt * (settings.reducedMotion ? 1.8 : 0.72));
+      // Line work draws in on entry and as the goal advances; the wash settles only when the sketch completes.
+      const drawTarget = snapshot.chapterComplete ? 1 : 0.4 + 0.3 * THREE.MathUtils.clamp(snapshot.progress, 0, 1);
+      const delta = drawTarget - this.chapterDrawProgress;
+      const step = clampedDt * (settings.reducedMotion ? 1.8 : 0.5);
+      this.chapterDrawProgress += Math.sign(delta) * Math.min(Math.abs(delta), step);
     } else {
       this.chapterDrawProgress = 1.0;
     }
@@ -540,10 +503,13 @@ export class QuietHoursRenderer {
     this.shared.uWashColor.value.set(atm.washPrimaryHex);
     this.shared.uAccentColor.value.set(atm.accentHex);
     this.shared.uFogColor.value.set(atm.paperHex);
-    const isLite = this.activePreset === "mobile" || this.activePreset === "low";
-    this.shared.uFogDensity.value = 0.014 + atm.fogDensity * 0.018 + (isLite ? 0.008 : 0);
-    const farReveal = envId === "sea_headland_lighthouse" || envId === "title_jetty" || envId === "salt_flat" ? 46.0 : 28.0;
-    this.shared.uWalkRevealFar.value = isLite ? farReveal * 0.76 : farReveal;
+    const stageTemperature = isNowPlay ? STAGE_TEMPERATURE[snapshot.id] : 1;
+    const stageTint = this.stageTintTmp.copy(NIGHT_STAGE_TINT).lerp(DAWN_STAGE_TINT, stageTemperature);
+    this.shared.uPaperColor.value.lerp(stageTint, 0.16);
+    this.shared.uFogColor.value.copy(this.shared.uPaperColor.value);
+    this.shared.uWashColor.value.lerp(stageTint, 0.22);
+    this.shared.uFogDensity.value = 0.014 + atm.fogDensity * 0.018;
+    this.shared.uWalkRevealFar.value = envId === "sea_headland_lighthouse" || envId === "title_jetty" || envId === "salt_flat" ? 46.0 : 28.0;
     this.shared.uReducedMotion.value = settings.reducedMotion ? 1 : 0;
     this.shared.uHighContrast.value = settings.highContrastInk ? 1 : 0;
 
@@ -553,20 +519,26 @@ export class QuietHoursRenderer {
     const profile = CAMERA_PROFILES[profileKey];
     const isPortrait = this.camera.aspect < 0.8;
     const isSquare = this.camera.aspect < 1.2;
-    const fov = isPortrait ? profile.fovPortrait : isSquare ? (profile.fovDesktop + profile.fovPortrait) * 0.5 : profile.fovDesktop;
-    const off = isNowPlay ? arc.posOffset : undefined;
+    const fov = isPortrait
+      ? isNowPlay
+        ? (arc.portraitFov ?? profile.fovPortrait)
+        : profile.fovPortrait
+      : isSquare
+        ? (profile.fovDesktop + profile.fovPortrait) * 0.5
+        : profile.fovDesktop;
+    const off = isNowPlay ? (isPortrait ? (arc.portraitPosOffset ?? arc.posOffset) : arc.posOffset) : undefined;
     const targetPos: readonly [number, number, number] = isNowPlay
       ? off
         ? [profile.basePos[0] + off[0], profile.basePos[1] + off[1], profile.basePos[2] + off[2]]
         : profile.basePos
       : [0, 1.65, 2.2];
     const targetPitch = isNowPlay
-      ? profile.basePitch + (arc.pitchOffset ?? 0)
+      ? profile.basePitch + (arc.pitchOffset ?? 0) + (isPortrait ? (arc.portraitPitchOffset ?? 0) : 0)
       : page === "ending"
         ? 0.03
         : -0.02;
     const targetYaw = isNowPlay
-      ? profile.baseYaw
+      ? profile.baseYaw + (isPortrait ? (arc.portraitYaw ?? 0) : 0)
       : Math.sin(this.elapsed * 0.16) * (settings.reducedMotion ? 0.02 : 0.08);
 
     const profileChanged = profileKey !== this.activeCameraProfile || snapshot.id !== this.lastCameraChapterId;

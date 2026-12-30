@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   AdaptiveGovernor,
+  AdaptiveSession,
+  capPixelRatio,
   classifyDevice,
   collectCapabilitySignals,
   DEFAULT_BUDGETS,
   deviceFingerprint,
+  drawingPixelCount,
   effectivePixelRatio,
+  FramePacer,
+  igpuPixelBudget,
   loadQualityOverride,
   loadSettledLevel,
   mapCapabilityToPreset,
@@ -106,6 +111,19 @@ describe("@demos/quality detection & preset selection", () => {
     expect(effectivePixelRatio(3, MOBILE_PRESET)).toBe(1.5);
     expect(effectivePixelRatio(3, MOBILE_PRESET, 0.7)).toBe(1.05);
     expect(effectivePixelRatio(3, DEFAULT_BUDGETS.ultra)).toBe(2.0);
+  });
+
+  it("keeps an RTX 4090 on Ultra at 4K", () => {
+    const profile = classifyDevice(
+      desktopSignals({
+        viewportWidth: 3840,
+        viewportHeight: 2160,
+        screenWidth: 3840,
+        screenHeight: 2160,
+        devicePixelRatio: 1,
+      }),
+    );
+    expect(profile.recommendedPreset).toBe("ultra");
   });
 });
 
@@ -234,15 +252,18 @@ describe("AdaptiveGovernor hysteresis", () => {
       basePixelRatio: 1,
       storage: { getItem: () => null, setItem: () => {} },
     });
-    const host = globalThis as typeof globalThis & { window?: { __ADAPTIVE_QUALITY__?: { frameCount?: number; frameTrace?: number[] } } };
+    const host = globalThis as typeof globalThis & {
+      window?: { __ADAPTIVE_QUALITY__?: { frameCount?: number; frameTrace?: number[] } };
+    };
     const previous = host.window;
-    host.window = {};
+    const stub: { __ADAPTIVE_QUALITY__?: { frameCount?: number; frameTrace?: number[] } } = {};
+    host.window = stub as typeof host.window;
     try {
       session.step(1 / 60);
       session.step(1 / 30);
       expect(session.preset).toBe("ultra");
-      expect(host.window.__ADAPTIVE_QUALITY__?.frameCount).toBe(2);
-      expect(host.window.__ADAPTIVE_QUALITY__?.frameTrace).toEqual([16.67, 33.33]);
+      expect(stub.__ADAPTIVE_QUALITY__?.frameCount).toBe(2);
+      expect(stub.__ADAPTIVE_QUALITY__?.frameTrace).toEqual([16.67, 33.33]);
     } finally {
       host.window = previous;
     }
@@ -277,6 +298,25 @@ describe("AdaptiveGovernor hysteresis", () => {
       warmupSec: 0,
     });
     for (let i = 0; i < 180; i++) gov.step(0.034);
+    expect(gov.currentStep).toBe(0);
+    expect(gov.targetFps).toBe(30);
+  });
+
+  it("paces mobile from 60 to 40 to 30 before any quality step", () => {
+    const gov = new AdaptiveGovernor({
+      preset: "mobile",
+      override: "auto",
+      basePixelRatio: 1,
+      targetFps: 60,
+      floorFps: 30,
+      fpsPolicy: "pace",
+      cooldownSec: 0,
+      warmupSec: 0,
+    });
+    for (let i = 0; i < 180; i++) gov.step(0.022);
+    expect(gov.currentStep).toBe(0);
+    expect(gov.targetFps).toBe(40);
+    for (let i = 0; i < 180; i++) gov.step(0.03);
     expect(gov.currentStep).toBe(0);
     expect(gov.targetFps).toBe(30);
   });
@@ -363,5 +403,56 @@ describe("ResolutionGovernor", () => {
     // Steady vsynced 60fps (16.67ms) recovers back up to ceiling instead of ratcheting down forever
     for (let i = 0; i < 500; i++) gov.step(1 / 60);
     expect(gov.pixelRatio).toBe(1);
+  });
+});
+
+describe("integrated GPU pixel budget", () => {
+  it("caps UHD 630 at 4K to 1.0–1.5 megapixels and leaves an RTX 4090 uncapped", () => {
+    const uhd = {
+      gpuRenderer: "Intel UHD Graphics 630",
+      viewportWidth: 3840,
+      viewportHeight: 2160,
+      devicePixelRatio: 1,
+      screenWidth: 3840,
+      screenHeight: 2160,
+    };
+    const budget = igpuPixelBudget(uhd);
+    expect(budget).toBeGreaterThanOrEqual(1_000_000);
+    expect(budget).toBeLessThanOrEqual(1_500_000);
+    const ratio = capPixelRatio(3840, 2160, 1, budget);
+    const pixels = drawingPixelCount(3840, 2160, ratio);
+    expect(pixels).toBeGreaterThanOrEqual(1_000_000);
+    expect(pixels).toBeLessThanOrEqual(1_500_000);
+    expect(
+      igpuPixelBudget({
+        gpuRenderer: "ANGLE (NVIDIA, NVIDIA GeForce RTX 4090)",
+        viewportWidth: 3840,
+        viewportHeight: 2160,
+        devicePixelRatio: 1,
+      }),
+    ).toBeNull();
+  });
+
+  it("starts a paced mobile session at 60 fps", () => {
+    const session = new AdaptiveSession({
+      storageKey: "test.mobile-pace",
+      override: "mobile",
+      gpuRenderer: "Apple GPU",
+      basePixelRatio: 3,
+      storage: { getItem: () => null, setItem: () => {} },
+      fpsPolicy: "pace",
+    });
+    expect(session.preset).toBe("mobile");
+    expect(session.fpsPolicy).toBe("pace");
+    expect(session.targetFps).toBe(60);
+  });
+
+  it("paces 40 fps frames without dropping presents on a 60 fps target", () => {
+    const pacer = new FramePacer();
+    expect(pacer.step(1 / 60, 60)).toBe(true);
+    let drawn = 0;
+    for (let i = 0; i < 60; i++) if (pacer.step(1 / 60, 40)) drawn++;
+    expect(drawn).toBeGreaterThan(35);
+    expect(drawn).toBeLessThan(45);
   });
 });

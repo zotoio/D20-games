@@ -1,3 +1,4 @@
+import { capPixelRatio } from "./pixel.ts";
 import { DEFAULT_BUDGETS } from "./preset.ts";
 import type { QualityOverride, QualityPresetId } from "./types.ts";
 
@@ -46,6 +47,10 @@ export interface AdaptiveGovernorOptions {
   warmupSec?: number;
   /** Resume a previously settled governor step. */
   initialStep?: number;
+  /** Optional drawing-buffer pixel cap. Integrated GPUs at 4K use 1.0–1.5 MP. */
+  pixelBudget?: number | null;
+  viewportWidth?: number;
+  viewportHeight?: number;
 }
 
 export interface AdaptiveFrame {
@@ -82,6 +87,9 @@ export class AdaptiveGovernor {
   private readonly windowSec: number;
   private readonly warmupSec: number;
   private basePixelRatio: number;
+  private pixelBudget: number | null;
+  private viewportWidth: number;
+  private viewportHeight: number;
   private readonly samples: number[] = [];
   private sampleAge = 0;
   private elapsed = 0;
@@ -98,6 +106,9 @@ export class AdaptiveGovernor {
     this.governorEnabled = (options.override ?? "auto") === "auto";
     this.fpsPolicy = options.fpsPolicy ?? "quality";
     this.basePixelRatio = options.basePixelRatio > 0 ? options.basePixelRatio : 1;
+    this.pixelBudget = options.pixelBudget ?? null;
+    this.viewportWidth = options.viewportWidth && options.viewportWidth > 0 ? options.viewportWidth : 1280;
+    this.viewportHeight = options.viewportHeight && options.viewportHeight > 0 ? options.viewportHeight : 720;
     this.preferredFps = options.targetFps ?? DEFAULT_BUDGETS[options.preset].targetFps;
     this.floorFps = Math.min(this.preferredFps, options.floorFps ?? DEFAULT_BUDGETS[options.preset].floorFps);
     this.targetFpsValue = this.preferredFps;
@@ -125,11 +136,24 @@ export class AdaptiveGovernor {
   }
 
   get pixelRatio(): number {
-    return pixelRatioFor(this.view, this.basePixelRatio);
+    return capPixelRatio(this.viewportWidth, this.viewportHeight, pixelRatioFor(this.view, this.basePixelRatio), this.pixelBudget);
+  }
+
+  get budgetPixels(): number | null {
+    return this.pixelBudget;
   }
 
   setBasePixelRatio(basePixelRatio: number): void {
     this.basePixelRatio = basePixelRatio > 0 ? basePixelRatio : 1;
+  }
+
+  setViewport(width: number, height: number): void {
+    this.viewportWidth = width > 0 ? width : 1;
+    this.viewportHeight = height > 0 ? height : 1;
+  }
+
+  setPixelBudget(pixelBudget: number | null): void {
+    this.pixelBudget = pixelBudget;
   }
 
   reset(): void {

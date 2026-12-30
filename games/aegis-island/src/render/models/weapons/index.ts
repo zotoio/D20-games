@@ -23,6 +23,16 @@ interface WeaponBinding {
   displayAccent: string;
   leftGrip: readonly [number, number, number];
   rightGrip: readonly [number, number, number];
+  magGrip: readonly [number, number, number];
+  boltGrip: readonly [number, number, number];
+  leftPalm: readonly [number, number, number];
+  leftFinger: readonly [number, number, number];
+  rightPalm: readonly [number, number, number];
+  rightFinger: readonly [number, number, number];
+  magPalm: readonly [number, number, number];
+  magFinger: readonly [number, number, number];
+  boltPalm: readonly [number, number, number];
+  boltFinger: readonly [number, number, number];
   leftRot: readonly [number, number, number];
   rightRot: readonly [number, number, number];
 }
@@ -35,8 +45,18 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.22, 0, 0],
     displaySize: [0.036, 0.019],
     displayAccent: "#5df2e0",
-    leftGrip: [-0.062, -0.038, -0.155],
-    rightGrip: [0.018, -0.088, 0.052],
+    leftGrip: [-0.026, -0.042, -0.204],
+    rightGrip: [-0.020, -0.088, 0.050],
+    magGrip: [-0.028, -0.092, -0.032],
+    boltGrip: [-0.030, 0.024, 0.016],
+    leftPalm: [0.86, 0.34, 0.18],
+    leftFinger: [0.10, -0.22, -0.97],
+    rightPalm: [-0.96, 0.04, 0.22],
+    rightFinger: [-0.18, -0.08, -0.98],
+    magPalm: [0.86, 0.10, 0.48],
+    magFinger: [0.12, 0.18, 0.98],
+    boltPalm: [0.90, 0.06, 0.42],
+    boltFinger: [0.10, 0.16, 0.98],
     leftRot: [1.57, -0.18, -0.55],
     rightRot: [-0.3, 1.57, 0],
   },
@@ -47,8 +67,18 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.24, 0, 0],
     displaySize: [0.034, 0.018],
     displayAccent: "#f0c35a",
-    leftGrip: [-0.055, -0.032, -0.300],
-    rightGrip: [0.018, -0.088, 0.050],
+    leftGrip: [-0.024, -0.044, -0.328],
+    rightGrip: [-0.020, -0.088, 0.048],
+    magGrip: [-0.026, -0.046, -0.030],
+    boltGrip: [-0.034, 0.014, 0.046],
+    leftPalm: [0.86, 0.34, 0.18],
+    leftFinger: [0.10, -0.22, -0.97],
+    rightPalm: [-0.96, 0.04, 0.22],
+    rightFinger: [-0.18, -0.08, -0.98],
+    magPalm: [0.86, 0.10, 0.48],
+    magFinger: [0.12, 0.18, 0.98],
+    boltPalm: [0.90, 0.06, 0.42],
+    boltFinger: [0.10, 0.16, 0.98],
     leftRot: [1.57, -0.18, -0.55],
     rightRot: [-0.3, 1.57, 0],
   },
@@ -59,8 +89,18 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.18, 0, 0],
     displaySize: [0.035, 0.018],
     displayAccent: "#64f8ff",
-    leftGrip: [-0.058, -0.036, -0.210],
-    rightGrip: [0.018, -0.088, 0.064],
+    leftGrip: [-0.026, -0.044, -0.220],
+    rightGrip: [-0.020, -0.088, 0.062],
+    magGrip: [-0.028, -0.080, -0.110],
+    boltGrip: [-0.036, 0.018, 0.054],
+    leftPalm: [0.86, 0.34, 0.18],
+    leftFinger: [0.10, -0.22, -0.97],
+    rightPalm: [-0.96, 0.04, 0.22],
+    rightFinger: [-0.18, -0.08, -0.98],
+    magPalm: [0.86, 0.10, 0.48],
+    magFinger: [0.12, 0.18, 0.98],
+    boltPalm: [0.90, 0.06, 0.42],
+    boltFinger: [0.10, 0.16, 0.98],
     leftRot: [1.57, -0.18, -0.55],
     rightRot: [-0.3, 1.57, 0],
   },
@@ -71,12 +111,33 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.22, 0, 0],
     displaySize: [0.034, 0.018],
     displayAccent: "#f0c35a",
-    leftGrip: [-0.058, -0.040, -0.300],
-    rightGrip: [0.018, -0.088, 0.056],
+    leftGrip: [-0.018, -0.046, -0.334],
+    rightGrip: [-0.020, -0.088, 0.048],
+    magGrip: [-0.026, -0.038, -0.066],
+    boltGrip: [-0.032, 0.014, 0.042],
+    leftPalm: [0.82, 0.38, 0.22],
+    leftFinger: [0.12, -0.18, -0.97],
+    rightPalm: [-0.96, 0.04, 0.22],
+    rightFinger: [-0.18, -0.08, -0.98],
+    magPalm: [0.86, 0.10, 0.48],
+    magFinger: [0.12, 0.18, 0.98],
+    boltPalm: [0.90, 0.06, 0.42],
+    boltFinger: [0.10, 0.16, 0.98],
     leftRot: [1.57, -0.18, -0.55],
     rightRot: [-0.3, 1.57, 0],
   },
 };
+
+function markSocket(
+  joint: THREE.Object3D,
+  name: string,
+  palm: readonly [number, number, number],
+  finger: readonly [number, number, number],
+): void {
+  joint.name = name;
+  joint.userData.palmNormal = new THREE.Vector3(...palm).normalize();
+  joint.userData.fingerDir = new THREE.Vector3(...finger).normalize();
+}
 
 function tuneMaterial(m: THREE.Material): void {
   if (!(m instanceof THREE.MeshStandardMaterial)) return;
@@ -222,7 +283,9 @@ export function weaponRig(w: Workshop, id: WeaponId): Rig {
   const def = MODELS[id];
   const bind = BINDINGS[id];
   const root = new THREE.Group();
+  root.name = `weapon-${id}`;
   const muzzle = w.joint(root, ...def.muzzle);
+  muzzle.name = "Muzzle";
   const mag = w.joint(root, 0, 0, 0);
   const slide = w.joint(root, 0, 0, 0);
   const ads = w.joint(root, ...def.sight);
@@ -252,12 +315,26 @@ export function weaponRig(w: Workshop, id: WeaponId): Rig {
 
   const left = w.joint(root, ...bind.leftGrip);
   const right = w.joint(root, ...bind.rightGrip);
-  left.rotation.set(...bind.leftRot);
-  right.rotation.set(...bind.rightRot);
+  const magGrip = w.joint(root, ...bind.magGrip);
+  const boltGrip = w.joint(slide, ...bind.boltGrip);
+  markSocket(left, "GripSocket_L", bind.leftPalm, bind.leftFinger);
+  markSocket(right, "GripSocket_R", bind.rightPalm, bind.rightFinger);
+  markSocket(magGrip, "MagSocket", bind.magPalm, bind.magFinger);
+  markSocket(boltGrip, "BoltSocket", bind.boltPalm, bind.boltFinger);
+  // Palm/finger axes are authored in weapon space, so the sockets stay unrotated
+  // and the wrist IK maps the rest glove basis onto those axes.
+  left.rotation.set(0, 0, 0);
+  right.rotation.set(0, 0, 0);
+  magGrip.rotation.set(0, 0, 0);
+  boltGrip.rotation.set(0, 0, 0);
+  left.userData.useSocketRotation = false;
+  right.userData.useSocketRotation = false;
+  magGrip.userData.useSocketRotation = false;
+  boltGrip.userData.useSocketRotation = false;
   const hGlb = handsGlb(id);
   const skinned = Boolean(hGlb?.scene.getObjectByName("Armature_L") && hGlb.scene.getObjectByName("Armature_R"));
   if (hGlb && skinned) {
-    attachSkinnedHands(hGlb, left, right, id);
+    attachSkinnedHands(hGlb, left, right, id, "tactical", 0.94);
   } else if (hGlb) {
     const clonedHands = cloneStaticGlb(hGlb, { castShadow: false, receiveShadow: true, envMapIntensity: 0.42 });
     tuneHierarchy(clonedHands);
@@ -280,7 +357,7 @@ export function weaponRig(w: Workshop, id: WeaponId): Rig {
     right.add(rh);
   }
 
-  const joints: Rig["joints"] = { muzzle, mag, slide, ads, left };
+  const joints: Rig["joints"] = { muzzle, mag, slide, ads, left, right, magGrip, boltGrip };
   if (display) joints.display = display;
   return { root, joints, skin: [], eyes: [] };
 }

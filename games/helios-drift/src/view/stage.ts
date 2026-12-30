@@ -1,7 +1,8 @@
 import { clamp01, damp, lerp, smoothstep } from "@demos/core";
-import { extractGpuRenderer, probeQualityPreset, type AdaptiveView, type QualityPresetId } from "@demos/quality";
+import type { AdaptiveView, QualityPresetId } from "@demos/quality";
 import * as THREE from "three";
-import { QUALITY, type Settings } from "../content/settings.ts";
+import { heliosQualityDef } from "./quality.ts";
+import { QUALITY, type QualityDef, type Settings } from "../content/settings.ts";
 import type { Game } from "../game/game.ts";
 import { setAir, shared, sunAtHeight } from "../render/air.ts";
 import { Library } from "../render/materials.ts";
@@ -25,6 +26,7 @@ export class Stage {
   private readonly vmSun = new THREE.DirectionalLight(0xffffff, 2.2);
   private readonly vmSky = new THREE.HemisphereLight(0xaac8e8, 0x2a2f3a, 0.85);
   private readonly vmRim = new THREE.DirectionalLight(0x7ad4ff, 0.75);
+  private readonly vmFill = new THREE.DirectionalLight(0xf2f6f8, 1.25);
   readonly lib: Library;
   readonly surroundings: Surroundings;
   readonly sun = new THREE.DirectionalLight(0xffffff, 0);
@@ -33,16 +35,16 @@ export class Stage {
   private readonly sparks: { light: THREE.PointLight; power: number; fade: number }[] = [];
   private spark = 0;
   private post: Post;
-  quality: QualityPresetId;
+  quality: QualityPresetId = "ultra";
+  live: QualityDef = QUALITY.ultra;
   private width = 1;
   private height = 1;
   private ratio = 1;
+  /** Pixel ratio chosen by the adaptive governor, already budget-capped. */
+  governedRatio = 1;
+  private bloom = 1;
   /** Scales the resolution when frames take too long. */
   scale = 1;
-  /** Governor pixel ratio. When set, resize uses this instead of the quality cap. */
-  drawRatio = 0;
-  adaptiveFarScale = 1;
-  adaptiveLodBias = 1;
   private envAge = 1e9;
   private readonly envWas = { up: new THREE.Vector3(), sun: new THREE.Vector3(), day: -1, space: -1 };
   private exposure = 1;
@@ -58,9 +60,9 @@ export class Stage {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     // The post chain draws several times a frame, and the counts should cover all of it.
     this.renderer.info.autoReset = false;
-    this.quality = probeQualityPreset(settings.quality, extractGpuRenderer(this.renderer.getContext()), "ultra").preset;
+    this.quality = settings.quality === "auto" ? "ultra" : settings.quality;
+    this.live = QUALITY[this.quality];
     this.lib = new Library(this.quality === "low" || this.quality === "mobile" ? 256 : 512);
-    this.syncAirAndAniso();
     this.surroundings = new Surroundings(this.renderer);
     for (const m of [this.lib.wall, this.lib.fitting, this.lib.suit, this.lib.glass, this.lib.mfdGlass]) {
       m.envMap = this.surroundings.cabin;
@@ -75,7 +77,8 @@ export class Stage {
     this.clear();
     this.vmSun.position.set(1.8, 2.2, 1.4);
     this.vmRim.position.set(-2.0, 1.2, -1.6);
-    this.vmScene.add(this.vmSun, this.vmSky, this.vmRim);
+    this.vmFill.position.set(0.15, 0.55, 0.85);
+    this.vmScene.add(this.vmSun, this.vmSky, this.vmRim, this.vmFill);
     this.post = this.makePost();
     this.shadows();
   }
@@ -86,26 +89,12 @@ export class Stage {
     this.scene.add(this.sun, this.sun.target, this.sky, this.lamp, this.lamp.target, ...this.sparks.map((s) => s.light));
   }
 
-  private syncAirAndAniso(): void {
-    const q = QUALITY[this.quality];
-    shared.uAirSteps.value = this.quality === "mobile" ? 5 : q.postLite ? 7 : 14;
-    const cap = q.postLite ? 2 : Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
-    const clampTex = (t: THREE.Texture | null | undefined) => {
-      if (!t || t.anisotropy <= cap) return;
-      t.anisotropy = cap;
-      t.needsUpdate = true;
-    };
-    clampTex(this.lib.noise);
-    for (const t of Object.values(this.lib.surfaces)) clampTex(t);
-  }
-
   private makePost(): Post {
-    const q = QUALITY[this.quality];
-    return new Post(this.renderer, this.scene, this.camera, q.samples, this.vmScene, this.vmCamera, q.postLite);
+    return new Post(this.renderer, this.scene, this.camera, this.live.samples, this.vmScene, this.vmCamera);
   }
 
   private shadows(): void {
-    const size = QUALITY[this.quality].shadow;
+    const size = this.live.shadow;
     this.renderer.shadowMap.enabled = size > 0;
     this.sun.castShadow = size > 0;
     if (size > 0 && this.sun.shadow.mapSize.x !== size) {
@@ -116,47 +105,40 @@ export class Stage {
   }
 
   apply(s: Settings): void {
-    const nextQ = probeQualityPreset(s.quality, extractGpuRenderer(this.renderer.getContext()), "ultra").preset;
-    if (nextQ !== this.quality) {
-      this.quality = nextQ;
-      this.syncAirAndAniso();
+    this.bloom = s.bloom;
+    this.post.glow = this.live.postLite ? 0 : s.bloom;
+  }
+
+  applyAdaptive(preset: QualityPresetId, view: AdaptiveView, pixelRatio: number): void {
+    const next = heliosQualityDef(preset, view);
+    const rebuild = preset !== this.quality || next.samples !== this.live.samples || next.shadow !== this.live.shadow;
+    this.quality = preset;
+    this.live = next;
+    this.governedRatio = pixelRatio;
+    if (rebuild) {
       this.shadows();
       this.post.dispose();
       this.post = this.makePost();
-      this.resize(this.width, this.height, this.ratio);
+      this.post.glow = this.live.postLite ? 0 : this.bloom;
       this.scene.traverse((o) => {
         if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) (m as THREE.Material).needsUpdate = true;
       });
     }
-    this.post.glow = QUALITY[this.quality].postLite ? 0 : s.bloom;
-  }
-
-  applyAdaptive(view: AdaptiveView, pixelRatio?: number): void {
-    this.adaptiveFarScale = view.farScale;
-    this.adaptiveLodBias = view.lodBias;
-    this.scale = view.resolutionScale;
-    if (pixelRatio !== undefined && pixelRatio > 0) this.drawRatio = pixelRatio;
-    this.post.glow = QUALITY[this.quality].postLite || view.postScale < 0.5 ? 0 : this.post.glow;
-    const shadowsOn = QUALITY[this.quality].shadow > 0 && view.shadowScale >= 0.75;
-    this.renderer.shadowMap.enabled = shadowsOn;
-    this.sun.castShadow = shadowsOn;
+    this.resize(this.width, this.height, this.ratio);
   }
 
   resize(w: number, h: number, device: number): void {
     this.width = w;
     this.height = h;
     this.ratio = device;
-    const r =
-      this.drawRatio > 0
-        ? this.drawRatio
-        : Math.min(QUALITY[this.quality].ratio, Math.min(device, QUALITY[this.quality].ratio) * this.scale);
+    const r = Math.max(0.2, this.governedRatio || Math.min(device, this.live.ratio) * this.scale);
     this.renderer.setPixelRatio(r);
     this.renderer.setSize(w, h, false);
     this.post.setSize(w, h, r);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.vmCamera.aspect = w / h;
-    this.vmCamera.fov = w / Math.max(1, h) < 0.85 ? 74 : w / Math.max(1, h) < 1.2 ? 68 : 62;
+    this.vmCamera.fov = w / Math.max(1, h) < 0.85 ? 70 : w / Math.max(1, h) < 1.2 ? 62 : 58;
     this.vmCamera.updateProjectionMatrix();
   }
 
@@ -248,19 +230,18 @@ export class Stage {
     this.renderer.toneMappingExposure = this.exposure;
 
     // Sync viewmodel lighting direction & color to world sun/sky so the EVA suit & tools stay grounded in-place
-    this.vmSun.color.copy(this.sun.color);
-    this.vmSun.intensity = Math.max(1.2, Math.min(3.2, this.sun.intensity * 0.82));
+    this.vmSun.color.copy(this.sun.color).lerp(SUN, 0.16);
+    this.vmSun.intensity = Math.max(1.45, Math.min(2.6, this.sun.intensity * 0.68));
     const camInvQ = v.copy(sun).applyQuaternion(invCamQ.copy(this.camera.quaternion).invert());
     this.vmSun.position.set(camInvQ.x * 2.5 + 0.6, Math.max(0.6, camInvQ.y * 2.5 + 0.8), camInvQ.z * 2.5 + 0.5);
-    this.vmSky.color.copy(this.sky.color);
+    this.vmSky.color.copy(this.sky.color).lerp(SUN, 0.10);
     this.vmSky.groundColor.copy(this.sky.groundColor);
-    this.vmSky.intensity = Math.max(0.65, this.sky.intensity * 1.15);
+    this.vmSky.intensity = Math.max(0.85, this.sky.intensity * 1.05);
     this.vmScene.environment = this.scene.environment;
 
     this.envAge += dt;
     const w = this.envWas;
-    const envHold = QUALITY[this.quality].postLite ? 2.4 : 0.8;
-    if (this.envAge > envHold && (this.envAge > 1e8 || w.up.dot(up) < 0.995 || w.sun.dot(sun) < 0.997 || Math.abs(w.day - this.day) > 0.05 || Math.abs(w.space - this.space) > 0.12)) {
+    if (this.envAge > 0.8 && (this.envAge > 1e8 || w.up.dot(up) < 0.995 || w.sun.dot(sun) < 0.997 || Math.abs(w.day - this.day) > 0.05 || Math.abs(w.space - this.space) > 0.12)) {
       this.envAge = 0;
       w.up.copy(up);
       w.sun.copy(sun);

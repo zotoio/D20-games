@@ -1,0 +1,38 @@
+[
+  {
+    "game": "quiet-hours",
+    "profile": "desktop-gpu",
+    "fps": 60,
+    "startPreset": "ultra",
+    "settledPreset": "ultra",
+    "pixelBudget": null,
+    "drawingPixels": 2073600,
+    "targetFps": 60,
+    "pixelRatio": 1,
+    "screenshot": "/home/andrewv/git/D20-games-adaptive-quality-e7fe/games/quiet-hours/artifacts/qa/adaptive/desktop-gpu.jpg"
+  },
+  {
+    "game": "quiet-hours",
+    "profile": "igpu-uhd630-4k",
+    "fps": 13.5,
+    "startPreset": "low",
+    "settledPreset": "low",
+    "pixelBudget": 1250000,
+    "drawingPixels": 1248620,
+    "targetFps": 60,
+    "pixelRatio": 0.388,
+    "screenshot": "/home/andrewv/git/D20-games-adaptive-quality-e7fe/games/quiet-hours/artifacts/qa/adaptive/igpu-uhd630-4k.jpg"
+  },
+  {
+    "game": "quiet-hours",
+    "profile": "mobile-390x844",
+    "fps": 60,
+    "startPreset": "mobile",
+    "settledPreset": "mobile",
+    "pixelBudget": null,
+    "drawingPixels": 740610,
+    "targetFps": 60,
+    "pixelRatio": 1.5,
+    "screenshot": "/home/andrewv/git/D20-games-adaptive-quality-e7fe/games/quiet-hours/artifacts/qa/adaptive/mobile-390x844.jpg"
+  }
+]

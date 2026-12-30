@@ -103,6 +103,27 @@ export const QUALITY_PARTICLE_BUDGETS: Readonly<Record<GraphicsQuality, QualityP
     showInkRibbon: true,
     restLanternEmbers: 4,
   },
+  mobile: {
+    maxStreamMotes: 54,
+    maxOrbiters: 10,
+    maxAmbientMotes: 64,
+    showInkRibbon: false,
+    restLanternEmbers: 2,
+  },
+  low: {
+    maxStreamMotes: 54,
+    maxOrbiters: 10,
+    maxAmbientMotes: 64,
+    showInkRibbon: false,
+    restLanternEmbers: 2,
+  },
+  medium: {
+    maxStreamMotes: 96,
+    maxOrbiters: 18,
+    maxAmbientMotes: 110,
+    showInkRibbon: true,
+    restLanternEmbers: 3,
+  },
   ultra: {
     maxStreamMotes: 140,
     maxOrbiters: 28,
@@ -117,33 +138,12 @@ export const QUALITY_PARTICLE_BUDGETS: Readonly<Record<GraphicsQuality, QualityP
     showInkRibbon: true,
     restLanternEmbers: 3,
   },
-  medium: {
-    maxStreamMotes: 54,
-    maxOrbiters: 10,
-    maxAmbientMotes: 64,
-    showInkRibbon: false,
-    restLanternEmbers: 2,
-  },
   standard: {
     maxStreamMotes: 54,
     maxOrbiters: 10,
     maxAmbientMotes: 64,
     showInkRibbon: false,
     restLanternEmbers: 2,
-  },
-  mobile: {
-    maxStreamMotes: 36,
-    maxOrbiters: 6,
-    maxAmbientMotes: 36,
-    showInkRibbon: false,
-    restLanternEmbers: 2,
-  },
-  low: {
-    maxStreamMotes: 32,
-    maxOrbiters: 5,
-    maxAmbientMotes: 32,
-    showInkRibbon: false,
-    restLanternEmbers: 1,
   },
 };
 
@@ -243,7 +243,7 @@ export class GuidanceEnvelope {
     }
 
     // Arm the ~4s intro guidance window right when the self-drawing charcoal reveal settles
-    if (this.introArmed && input.drawProgress >= 0.9) {
+    if (this.introArmed && input.drawProgress >= 0.36) {
       this.introArmed = false;
       this.introRemaining = this.cfg.introHoldSeconds;
     } else if (this.introRemaining > 0) {

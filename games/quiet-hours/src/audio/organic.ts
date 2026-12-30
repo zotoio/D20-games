@@ -237,16 +237,16 @@ export function computeInteractionFoleyProfile(
     if (cue === "plug") return "switch_plug";
     if (cue === "press") return "print_block";
     if (cue === "brass") {
-      if (interactionKind === "dial" || sceneId === "drifting_stop" || sceneId === "one_digit" || sceneId === "tide_ledger") {
+      if (interactionKind === "dial" || sceneId === "dark_hall") {
         return "brass_detent";
       }
-      if (sceneId === "unreliable_lighthouse" || sceneId === "local_gravity_garden") {
+      if (sceneId === "open_door") {
         return "glass_brass";
       }
       return "paper_wood";
     }
     if (cue === "brush") {
-      if (sceneId === "local_gravity_garden") return "sea_pebble";
+      if (sceneId === "open_door") return "sea_pebble";
       return "paper_wood";
     }
     if (cue === "foghorn") return "felt_bloom";
@@ -260,7 +260,7 @@ export function computeInteractionFoleyProfile(
     case "paper_wood":
       return {
         layer,
-        woodFreqHz: clamp((sceneId === "booked_floor" ? 310 : sceneId === "peeled_number" ? 285 : 355) * variation.pitchRatio, 260, 520),
+        woodFreqHz: clamp((sceneId === "unquiet_bed" ? 310 : sceneId === "crowded_table" ? 285 : 355) * variation.pitchRatio, 260, 520),
         harmonicHz: baseScaleHz * variation.pitchRatio,
         overtoneRatio: 2,
         transientHz: clamp((interactionKind === "trace" ? 1320 : 980) * variation.filterScale, 480, 2200),

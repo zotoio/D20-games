@@ -20,6 +20,18 @@ export {
   type PowerSignals,
 } from "./capability.ts";
 export { classifyDevice, collectDeviceSignals, extractGpuRenderer, probeQualityPreset, resolveQualityPreset } from "./detect.ts";
+export { formatAdaptiveHud, type AdaptiveHudState } from "./hud.ts";
+export { FramePacer, fpsLadderForRefresh } from "./pacer.ts";
+export {
+  capPixelRatio,
+  drawingPixelCount,
+  igpuPixelBudget,
+  IGPU_PIXEL_BUDGET,
+  IGPU_PIXEL_BUDGET_MAX,
+  IGPU_PIXEL_BUDGET_MIN,
+  isIntegratedGpu,
+  viewportPixelLoad,
+} from "./pixel.ts";
 export {
   benchmarkWebGl,
   GPU_TIER_TABLE,

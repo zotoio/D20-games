@@ -29,6 +29,13 @@ import {
   tagInteractable,
   updatePaperSignMesh,
 } from "./sketch-kit.ts";
+import {
+  buildCrowdedTable,
+  buildDarkHall,
+  buildOpenDoor,
+  buildStormPane,
+  buildUnquietBed,
+} from "./night-rooms.ts";
 
 export interface ChapterSyncContext {
   dt: number;
@@ -46,7 +53,7 @@ export interface ChapterSyncResult {
 }
 
 export interface Chapter3DRig {
-  readonly id: MechanicId;
+  readonly id: MechanicId | string;
   readonly root: THREE.Group;
   readonly interactables: THREE.Object3D[];
   sync(ctx: ChapterSyncContext): ChapterSyncResult;
@@ -74,7 +81,7 @@ function isSameMeta(a: SketchObjectMeta | null, b: SketchObjectMeta | undefined)
 
 /** Shared wrapper creating diegetic 3D Choice Plinths right beside/ahead of every chapter's goal. */
 function wrapWithChoices(
-  id: MechanicId,
+  id: MechanicId | string,
   shared: CharcoalSharedUniforms,
   stageRoot: THREE.Group,
   stageInteractables: THREE.Object3D[],
@@ -83,16 +90,16 @@ function wrapWithChoices(
   const root = new THREE.Group();
   root.add(stageRoot);
 
-  const meta = MECHANICS[id];
-  const vis = CHAPTER_VISUALS[id];
+  const meta = MECHANICS[id as MechanicId];
+  const vis = CHAPTER_VISUALS[id as MechanicId];
   const choiceGroup = new THREE.Group();
   const choicePlinths: THREE.Group[] = [];
-  const effects = meta.effects;
+  const effects = meta?.effects ?? [];
   const spread = effects.length >= 3 ? 2.4 : 2.1;
 
   for (let i = 0; i < effects.length; i++) {
     const eff = effects[i]!;
-    const cv = vis.choices[eff.id];
+    const cv = vis?.choices[eff.id];
     const x = (i - (effects.length - 1) * 0.5) * spread;
     const z = -2.2 - Math.abs(x) * 0.14;
     const accent = eff.stance === "honest" || eff.stance === "reconciled" ? "#d9a24e" : "#6f8091";
@@ -1359,23 +1366,32 @@ const buildLocalGravityGarden: BuilderFn = (shared) => {
 };
 
 export const CHAPTER_3D_BUILDERS: Readonly<Record<MechanicId, BuilderFn>> = {
-  booked_floor: buildBookedFloor,
-  split_shift: buildSplitShift,
-  drifting_stop: buildDriftingStop,
-  choir_of_machines: buildChoirOfMachines,
-  misheard_street: buildMisheardStreet,
-  wrong_lyric_weather: buildWrongLyricWeather,
-  peeled_number: buildPeeledNumber,
-  one_digit: buildOneDigit,
-  missing_stair: buildMissingStair,
-  switchboard_city: buildSwitchboardCity,
-  you_are_the_smell: buildYouAreTheSmell,
-  ink_ground: buildInkGround,
-  symmetry_thief: buildSymmetryThief,
-  salt_and_silence: buildSaltAndSilence,
-  echo_cartographer: buildEchoCartographer,
-  tide_ledger: buildTideLedger,
-  unreliable_lighthouse: buildUnreliableLighthouse,
-  borrowed_hours: buildBorrowedHours,
-  local_gravity_garden: buildLocalGravityGarden,
+  unquiet_bed: buildUnquietBed,
+  crowded_table: buildCrowdedTable,
+  dark_hall: buildDarkHall,
+  storm_pane: buildStormPane,
+  open_door: buildOpenDoor,
+};
+
+/** Retained v1 chapter builders. Quiet Hours v2 uses the night-house rooms above. */
+export const LEGACY_CHAPTER_3D_BUILDERS = {
+  buildBookedFloor,
+  buildSplitShift,
+  buildDriftingStop,
+  buildChoirOfMachines,
+  buildMisheardStreet,
+  buildWrongLyricWeather,
+  buildPeeledNumber,
+  buildOneDigit,
+  buildMissingStair,
+  buildSwitchboardCity,
+  buildYouAreTheSmell,
+  buildInkGround,
+  buildSymmetryThief,
+  buildSaltAndSilence,
+  buildEchoCartographer,
+  buildTideLedger,
+  buildUnreliableLighthouse,
+  buildBorrowedHours,
+  buildLocalGravityGarden,
 };

@@ -1,6 +1,5 @@
 import { clamp01, smoothstep } from "@demos/core";
 import * as THREE from "three";
-import { QUALITY } from "../../content/settings.ts";
 import type { Game } from "../../game/game.ts";
 import type { Place } from "../../game/place.ts";
 import { skyShell } from "../../render/air.ts";
@@ -54,28 +53,27 @@ export class WorldView {
   }
 
   private enter(): void {
-    const { place, settings } = this.game;
+    const { place } = this.game;
     this.leave();
     this.place = place;
-    this.detail = settings.quality;
+    this.detail = this.stage.quality;
     this.settled = false;
     const { scene, lib } = this.stage;
-    const q = QUALITY[this.stage.quality];
+    const q = this.stage.live;
     const { planet, biome } = place;
     this.shell.visible = planet !== null;
     if (planet && biome) {
       this.shell.scale.setScalar(planet.radius + biome.air.scale * 7);
-      this.terrain = new Terrain(planet, lib, q.split * this.stage.adaptiveFarScale);
+      this.terrain = new Terrain(planet, lib, q.split);
       place.grove!.density = q.scatter;
       place.grove!.clear();
       this.growths = new Growths(place, this.stage);
-      // Wildlife still attacks on Mobile and Low, so the animals stay drawn. Lite presets switch to the cheaper mesh sooner.
-      this.fauna = new Fauna(place, this.stage, this.game.sys.fauna.list, q.postLite ? 22 : 52);
+      this.fauna = new Fauna(place, this.stage, this.game.sys.fauna.list);
       scene.add(this.terrain.group, this.growths.group, this.fauna.group);
       cloudUniforms.uCloud.value.set(biome.clouds?.cover ?? 0, biome.clouds?.height ?? 3000, 0, 0);
       if (biome.clouds) {
         cloudUniforms.uCloudColor.value.set(biome.clouds.color);
-        this.clouds = cloudDeck(lib, planet.radius, biome, q.postLite);
+        this.clouds = cloudDeck(lib, planet.radius, biome);
         scene.add(this.clouds);
       }
     }
@@ -111,12 +109,11 @@ export class WorldView {
   /** `ms` is the time that may go on new ground. */
   update(dt: number, ms: number): void {
     const { game, stage } = this;
-    if (game.place !== this.place || game.settings.quality !== this.detail) this.enter();
+    if (game.place !== this.place || this.stage.quality !== this.detail) this.enter();
     const { place, sys, state } = game;
     const cam = stage.camera.position;
     this.heavens.update();
     if (this.terrain && place.planet) {
-      this.terrain.split = QUALITY[this.stage.quality].split * this.stage.adaptiveFarScale;
       this.terrain.update(cam, ms);
       const altitude = cam.length() - place.planet.radius;
       if (this.forageAt !== sys.forage.version) {

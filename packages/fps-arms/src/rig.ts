@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { cloneSkinnedGlb } from "@demos/render";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
-import { ARM_SCALE, FINGER_CURL_MAX, THUMB_CURL_MAX, WRIST_FLEX_MAX_DEG, WRIST_TWIST_MAX_DEG, clampCurl } from "./limits.ts";
+import { ARM_SCALE, FINGER_CURL_MAX, THUMB_CURL_MAX, clampCurl } from "./limits.ts";
 import { LOOK_LIFT, LOOKS, type ArmsLook } from "./looks.ts";
 import type { FingerCurl, HandPose, ThumbCurl } from "./poses.ts";
 
@@ -25,13 +25,12 @@ interface PalmAxes {
 }
 
 /**
- * After the Blender glTF export the left chain still flexes on −X, but the
- * mirrored right chain flexes on +Z. Thumb opposition uses the palm-closing axis.
+ * After the Blender glTF export the left chain flexes on +X. The mirrored right
+ * chain flexes on −Z: that rotation moves the fingertips toward the palm.
+ * Right-hand +X barely closes the wrap, so it cannot seat a pistol grip.
  */
 const FINGER_AXIS: Record<"L" | "R", "x" | "z"> = { L: "x", R: "z" };
-// Left curl must close toward the palm. The exported −X sign opened the fingers
-// away from the handguard, so the support wrap hung under the rail.
-const FLEX: Record<"L" | "R", number> = { L: 1, R: 1 };
+const FLEX: Record<"L" | "R", number> = { L: 1, R: -1 };
 const THUMB_META_AXIS: Record<"L" | "R", "x" | "z"> = { L: "z", R: "x" };
 const THUMB_FLEX_AXIS: Record<"L" | "R", "x" | "z"> = { L: "x", R: "x" };
 const THUMB_FLEX: Record<"L" | "R", number> = { L: -1, R: -1 };
@@ -41,13 +40,14 @@ const RIFLE: WeaponPoses = {
     hip: { Index: [62, 74, 46], Middle: [72, 84, 52], Ring: [76, 88, 54], Little: [70, 82, 50], Thumb: [50, 60, 36] },
     ads: { Index: [56, 68, 42], Middle: [66, 78, 50], Ring: [70, 82, 52], Little: [64, 76, 48], Thumb: [46, 56, 34] },
     travel: { Index: [18, 22, 12], Middle: [22, 26, 14], Ring: [24, 28, 16], Little: [20, 24, 14], Thumb: [16, 20, 12] },
-    reload: { Index: [62, 76, 46], Middle: [70, 84, 52], Ring: [74, 88, 54], Little: [68, 82, 50], Thumb: [50, 62, 36] },
+    reload: { Index: [52, 64, 38], Middle: [58, 72, 42], Ring: [62, 76, 44], Little: [56, 70, 40], Thumb: [48, 58, 34] },
     bolt: { Index: [22, 14, 8], Middle: [54, 66, 38], Ring: [60, 72, 42], Little: [56, 68, 40], Thumb: [28, 36, 18] },
   },
   R: {
-    hip: { Index: [78, 92, 62], Middle: [68, 80, 50], Ring: [74, 86, 52], Little: [70, 82, 50], Thumb: [52, 64, 40] },
-    ads: { Index: [72, 86, 56], Middle: [60, 72, 44], Ring: [66, 78, 48], Little: [62, 74, 44], Thumb: [50, 60, 36] },
-    reload: { Index: [74, 88, 58], Middle: [66, 80, 48], Ring: [72, 86, 52], Little: [68, 82, 48], Thumb: [50, 60, 36] },
+    // Index sits on the trigger; the other three wrap the grip and the thumb crosses over.
+    hip: { Index: [18, 22, 12], Middle: [72, 86, 54], Ring: [78, 90, 58], Little: [74, 86, 54], Thumb: [48, 58, 36] },
+    ads: { Index: [16, 20, 12], Middle: [68, 82, 52], Ring: [74, 86, 56], Little: [70, 82, 52], Thumb: [46, 56, 34] },
+    reload: { Index: [18, 22, 12], Middle: [70, 84, 52], Ring: [76, 88, 56], Little: [72, 84, 52], Thumb: [48, 58, 36] },
   },
 };
 
@@ -151,21 +151,53 @@ function lerpPose(a: HandPose, b: HandPose, t: number): HandPose {
   };
 }
 
-/** Drop the firing index into the trigger well. Curl alone leaves it parked on the receiver. */
-function tuckTriggerFinger(root: THREE.Object3D): void {
-  const meta = boneOf(root, "Index_Metacarpal_R");
-  const prox = boneOf(root, "Index_Proximal_R");
-  if (meta) {
-    meta.rotateX(THREE.MathUtils.degToRad(-28));
-    meta.rotateY(THREE.MathUtils.degToRad(-40));
+/** Seat the firing index on the trigger after the palm is locked to the grip. */
+function aimIndexAtTrigger(root: THREE.Object3D): void {
+  const trigger = root.getObjectByName("TriggerSocket");
+  const tip = root.getObjectByName("Index_Tip_R") ?? boneOf(root, "Index_Distal_R");
+  if (!trigger || !tip) return;
+  const bones = ["Index_Metacarpal_R", "Index_Proximal_R", "Index_Intermediate_R"]
+    .map((name) => boneOf(root, name))
+    .filter((bone): bone is THREE.Bone => Boolean(bone));
+  if (!bones.length) return;
+  const target = trigger.getWorldPosition(new THREE.Vector3());
+  const tipW = new THREE.Vector3();
+  const boneW = new THREE.Vector3();
+  const toTip = new THREE.Vector3();
+  const toTarget = new THREE.Vector3();
+  const step = new THREE.Quaternion();
+  const world = new THREE.Quaternion();
+  for (let iter = 0; iter < 10; iter++) {
+    for (const bone of bones) {
+      bone.getWorldPosition(boneW);
+      tip.getWorldPosition(tipW);
+      toTip.copy(tipW).sub(boneW);
+      toTarget.copy(target).sub(boneW);
+      if (toTip.lengthSq() < 1e-8 || toTarget.lengthSq() < 1e-8) continue;
+      toTip.normalize();
+      toTarget.normalize();
+      step.setFromUnitVectors(toTip, toTarget);
+      const angle = 2 * Math.acos(THREE.MathUtils.clamp(Math.abs(step.w), 0, 1));
+      const maxStep = bone.name.startsWith("Index_Metacarpal") ? 0.28 : 0.22;
+      if (angle > maxStep) {
+        const axis = new THREE.Vector3(step.x, step.y, step.z);
+        if (axis.lengthSq() < 1e-8) continue;
+        step.setFromAxisAngle(axis.normalize(), maxStep);
+      }
+      bone.getWorldQuaternion(world);
+      world.premultiply(step);
+      setBoneWorldQuaternion(bone, world);
+      bone.updateWorldMatrix(true, true);
+    }
   }
-  if (prox) prox.rotateY(THREE.MathUtils.degToRad(36));
 }
 
 function applyHandPose(root: THREE.Object3D, side: "L" | "R", pose: HandPose): void {
   const sign = FLEX[side];
   const axis = FINGER_AXIS[side];
   for (const finger of ["Index", "Middle", "Ring", "Little"] as const) {
+    const meta = boneOf(root, `${finger}_Metacarpal_${side}`);
+    if (meta) meta.quaternion.copy(restOf(meta));
     const [prox, inter, dist] = pose[finger];
     applyCurl(boneOf(root, `${finger}_Proximal_${side}`), axis, prox, sign, FINGER_CURL_MAX.proximal);
     applyCurl(boneOf(root, `${finger}_Intermediate_${side}`), axis, inter, sign, FINGER_CURL_MAX.intermediate);
@@ -227,7 +259,9 @@ function capturePalmAxes(arm: THREE.Object3D, side: "L" | "R"): PalmAxes {
   const palmN = new THREE.Vector3().crossVectors(finger, across).normalize();
   if (thumb && palm) {
     const toThumb = worldPos(thumb, scratch.c).sub(worldPos(palm, scratch.d));
-    if (toThumb.dot(palmN) > 0) palmN.negate();
+    // Thumb sits on the palmar side. Keep palmN pointing out of the palm so
+    // the socket palm normal seats the grip, not the back of the hand.
+    if (toThumb.dot(palmN) < 0) palmN.negate();
   }
   across.crossVectors(palmN, finger).normalize();
   const inv = wrist.getWorldQuaternion(new THREE.Quaternion()).invert();
@@ -355,19 +389,23 @@ function plantShoulder(arm: THREE.Object3D, _root: THREE.Object3D, side: "L" | "
   if (!upper) return;
   // Shoulder offsets live in view-camera space so Beach Cows, whose camera sits
   // in the world, still keeps the arms beside the lens. Follow the grip, stay
-  // just in front of the lens, and sit low so the upper arm stays out of frame
-  // and only a short cuff of forearm is visible.
+  // just in front of the lens, and sit low so the sleeve continues off the
+  // bottom-right of the frame instead of ending in a visible cut.
   const view = viewSpace(arm);
   view.updateWorldMatrix(true, false);
   const local = SHOULDER[side].clone();
   if (socket) {
     const gripLocal = view.worldToLocal(socket.getWorldPosition(new THREE.Vector3()));
     local.copy(gripLocal).add(SHOULDER_FROM_GRIP[side]);
-    // Keep the shoulder reachable, parked low and just in front of the lens so
-    // the upper arm stays out of frame and only a short cuff of forearm shows.
-    local.z = Math.min(local.z, -0.04);
-    local.z = Math.max(local.z, gripLocal.z + 0.20);
-    local.y = Math.min(local.y, -0.24);
+    // Keep the shoulder reachable so the palm can seat. The skinned sleeve
+    // continues past the wrist and leaves the frame instead of ending in a cut.
+    // Keep the shoulder off the lens. A shoulder 4 cm in front of the camera
+    // ballooned the sleeve across the receiver and left the wrist as a cut.
+    local.z = Math.min(local.z, -0.18);
+    local.z = Math.max(local.z, gripLocal.z + 0.10);
+    local.y = Math.min(local.y, -0.30);
+    if (side === "R") local.x = Math.max(local.x, gripLocal.x + 0.14);
+    else local.x = Math.min(local.x, gripLocal.x - 0.14);
   }
   const world = local.applyMatrix4(view.matrixWorld);
   const parent = upper.parent;
@@ -377,19 +415,6 @@ function plantShoulder(arm: THREE.Object3D, _root: THREE.Object3D, side: "L" | "
   }
   parent.updateWorldMatrix(true, false);
   upper.position.copy(parent.worldToLocal(world.clone()));
-}
-
-function clampWristToForearm(fore: THREE.Bone, wrist: THREE.Bone): void {
-  const foreQ = fore.getWorldQuaternion(new THREE.Quaternion());
-  const wristQ = wrist.getWorldQuaternion(new THREE.Quaternion());
-  const rel = foreQ.clone().invert().multiply(wristQ);
-  const euler = new THREE.Euler().setFromQuaternion(rel, "XYZ");
-  const flex = THREE.MathUtils.degToRad(WRIST_FLEX_MAX_DEG);
-  const twist = THREE.MathUtils.degToRad(WRIST_TWIST_MAX_DEG);
-  euler.x = THREE.MathUtils.clamp(euler.x, -flex, flex);
-  euler.y = THREE.MathUtils.clamp(euler.y, -twist, twist);
-  euler.z = THREE.MathUtils.clamp(euler.z, -flex, flex);
-  setBoneWorldQuaternion(wrist, foreQ.multiply(new THREE.Quaternion().setFromEuler(euler)));
 }
 
 function solveArmIk(root: THREE.Object3D, arm: THREE.Object3D, socket: THREE.Object3D, side: "L" | "R"): void {
@@ -419,14 +444,55 @@ function solveArmIk(root: THREE.Object3D, arm: THREE.Object3D, socket: THREE.Obj
     orientWristToSocket(wrist, axes, socket, arm);
     wrist.updateWorldMatrix(true, true);
   }
-  clampWristToForearm(fore, wrist);
+  // Keep the authored grip orientation. Clamping the wrist back onto the
+  // forearm twisted the palm off the socket and pointed the fingertips at the lens.
   wrist.updateWorldMatrix(true, true);
   const palmW = worldPos(palm, scratch.a);
   const wristW = worldPos(wrist, scratch.b);
   const wristTarget = socketW.clone().sub(palmW).add(wristW);
   solveTwoBoneIk(upper, fore, wrist, wristTarget, pole);
   orientWristToSocket(wrist, axes, socket, arm);
-  clampWristToForearm(fore, wrist);
+  wrist.updateWorldMatrix(true, true);
+  continueSleeveOffFrame(arm, upper, fore, wrist, palm, socket, axes, side);
+}
+
+/** Send the forearm down and out so the sleeve leaves the frame instead of ending at the wrist. */
+function continueSleeveOffFrame(
+  arm: THREE.Object3D,
+  upper: THREE.Bone,
+  fore: THREE.Bone,
+  wrist: THREE.Bone,
+  palm: THREE.Bone,
+  socket: THREE.Object3D,
+  axes: PalmAxes,
+  side: "L" | "R",
+): void {
+  const view = viewSpace(arm);
+  view.updateWorldMatrix(true, false);
+  const wristW = worldPos(wrist, new THREE.Vector3());
+  const palmW = worldPos(palm, new THREE.Vector3());
+  const socketW = worldPos(socket, new THREE.Vector3());
+  const lenFore = Math.max(0.04, worldPos(fore, scratch.a).distanceTo(wristW));
+  const lenUpper = Math.max(0.04, worldPos(upper, scratch.b).distanceTo(worldPos(fore, scratch.c)));
+  // View-space exit: right (or left) and down, with only a little lean toward
+  // the lens. A steep camera-facing forearm opened the wrist into a visible cut.
+  const exit = new THREE.Vector3(side === "R" ? 0.22 : -0.22, -0.96, 0.04)
+    .transformDirection(view.matrixWorld)
+    .normalize();
+  const elbow = wristW.clone().addScaledVector(exit, lenFore);
+  const shoulder = elbow.clone().addScaledVector(exit, lenUpper);
+  const parent = upper.parent;
+  if (parent) {
+    parent.updateWorldMatrix(true, false);
+    upper.position.copy(parent.worldToLocal(shoulder.clone()));
+  } else {
+    upper.position.copy(shoulder);
+  }
+  arm.updateWorldMatrix(true, true);
+  const pole = elbow.clone().add(exit.clone().multiplyScalar(0.08));
+  const wristTarget = socketW.clone().sub(palmW).add(wristW);
+  solveTwoBoneIk(upper, fore, wrist, wristTarget, pole);
+  orientWristToSocket(wrist, axes, socket, arm);
   wrist.updateWorldMatrix(true, true);
 }
 
@@ -441,11 +507,15 @@ function forceOpaque(m: THREE.MeshStandardMaterial): void {
   m.premultipliedAlpha = false;
 }
 
-function hideLongSleeves(root: THREE.Object3D): void {
+function hideLongSleeves(root: THREE.Object3D, look: ArmsLook): void {
   root.traverse((obj) => {
-    // Long skinned sleeves read as shells. Keep the short cuff so the glove
-    // ends at the wrist. Wrist caps read as floating rings, so hide them.
-    if (obj.name === "Sleeve_L" || obj.name === "Sleeve_R" || obj.name.startsWith("WristCap_")) {
+    // Aegis keeps the skinned sleeve so the opened wrist continues off-frame.
+    // Other looks hide the sleeve and keep the wrist cap so the glove stays closed.
+    if (obj.name.startsWith("WristCap_") || (look === "aegis" && obj.name.startsWith("Cuff_"))) {
+      // The sleeve is extruded from the opened wrist and leaves the frame.
+      // A cap or cuff ring reads as a flat cut at the join.
+      obj.visible = look !== "aegis";
+    } else if ((obj.name === "Sleeve_L" || obj.name === "Sleeve_R") && look !== "aegis") {
       obj.visible = false;
     }
   });
@@ -465,33 +535,46 @@ function tuneGloveMaterials(root: THREE.Object3D, look: ArmsLook): THREE.Materia
       const m = raw.clone();
       cloned.push(m);
       forceOpaque(m);
-      m.envMapIntensity = 0.34;
-      m.metalness = Math.min(m.metalness, 0.04);
+      m.envMapIntensity = 0;
+      m.metalness = 0;
+      m.metalnessMap = null;
+      // Drop the ORM roughness map. Multiplied through, its darkest texels
+      // still threw a tight highlight under the sunny viewmodel key.
+      m.roughnessMap = null;
+      m.roughness = Math.max(0.86, palette.roughness);
       const lift = LOOK_LIFT[look];
       m.color.setHex(palette.glove).multiplyScalar((lift[0] + lift[1] + lift[2]) / 3);
       m.polygonOffset = true;
       m.polygonOffsetFactor = obj.name.startsWith("Cuff_") || obj.name.startsWith("WristCap_") ? -1 : 0;
       m.polygonOffsetUnits = obj.name.startsWith("Cuff_") || obj.name.startsWith("WristCap_") ? -1 : 0;
       const liftAvg = (lift[0] + lift[1] + lift[2]) / 3;
+      if (obj.name.startsWith("Sleeve_") || m.name.includes("SleeveCordura")) {
+        // The open tube can face the camera at the wrist. Draw both sides so a
+        // bent join reads as cloth instead of a black cut.
+        m.side = THREE.DoubleSide;
+      }
       if (obj.name.startsWith("WristCap_") || obj.name.startsWith("Cuff_")) {
-        const cuffLift = look === "aegis" ? 0.52 : liftAvg;
+        const cuffLift = look === "aegis" ? 1.16 : liftAvg;
         m.color.setHex(obj.name.startsWith("Cuff_") ? palette.cuff : palette.glove).multiplyScalar(cuffLift);
-        m.roughness = look === "aegis" ? 0.92 : palette.roughness;
-        m.metalness = 0.02;
-        m.envMapIntensity = look === "aegis" ? 0.08 : m.envMapIntensity;
+        m.roughness = 0.92;
+        m.metalness = 0;
+        m.envMapIntensity = 0;
       } else if (m.name.includes("GloveLeather") || m.name.includes("GloveFabric")) {
-        m.color.setHex(palette.glove).multiplyScalar(liftAvg);
-        m.roughness = palette.roughness;
-        m.normalScale.set(1.15, 1.15);
+        m.color.setHex(palette.glove).multiplyScalar(look === "aegis" ? 1.18 : liftAvg);
+        m.roughness = Math.max(0.86, palette.roughness);
+        m.metalness = 0;
+        m.normalScale.set(0.45, 0.45);
       } else if (m.name.includes("GloveCarbon")) {
-        m.color.setHex(palette.carbon).multiplyScalar(Math.max(1.6, liftAvg * 0.72));
-        m.roughness = 0.58;
-        m.metalness = 0.08;
-        m.normalScale.set(1.05, 1.05);
+        m.color.setHex(palette.carbon).multiplyScalar(look === "aegis" ? 1.35 : Math.max(1.6, liftAvg * 0.72));
+        m.roughness = 0.88;
+        m.metalness = 0;
+        m.normalScale.set(0.4, 0.4);
       } else if (m.name.includes("SleeveCordura")) {
-        m.color.setHex(palette.cuff).multiplyScalar(liftAvg);
-        m.roughness = 0.90;
-        m.normalScale.set(1.05, 1.05);
+        m.color.setHex(palette.cuff).multiplyScalar(look === "aegis" ? 1.22 : liftAvg);
+        m.roughness = 0.92;
+        m.metalness = 0;
+        m.envMapIntensity = 0;
+        m.normalScale.set(0.4, 0.4);
       }
       return m;
     });
@@ -572,7 +655,6 @@ export function poseSkinnedHands(root: THREE.Object3D, id: WeaponId, aim: number
     const hip = lerpPose(poses[side].hip, poses[side].ads, adsT);
     if (side === "R") {
       applyHandPose(root, side, lerpPose(hip, poses.R.reload, relT * 0.35));
-      tuckTriggerFinger(root);
       continue;
     }
     const reached = lerpPose(poses.L.travel, poses.L.reload, motion.wrap);
@@ -598,6 +680,7 @@ export function poseSkinnedHands(root: THREE.Object3D, id: WeaponId, aim: number
     }
   }
   if (armR && gripR) solveArmIk(root, armR, gripR, "R");
+  aimIndexAtTrigger(root);
 }
 
 function attachArm(arm: THREE.Object3D, root: THREE.Object3D, side: "L" | "R", scale = ARM_SCALE): void {
@@ -625,13 +708,19 @@ export function attachSkinnedHands(
 ): THREE.Object3D {
   const cloned = cloneSkinnedGlb(gltf);
   captureRest(cloned.root);
-  hideLongSleeves(cloned.root);
+  hideLongSleeves(cloned.root, look);
   const materials = tuneGloveMaterials(cloned.root, look);
   const host = left.parent ?? cloned.root;
   const armL = cloned.root.getObjectByName("Armature_L");
   const armR = cloned.root.getObjectByName("Armature_R");
-  if (armL) attachArm(armL, host, "L", scale);
-  if (armR) attachArm(armR, host, "R", scale);
+  if (armL) {
+    armL.userData.armsLook = look;
+    attachArm(armL, host, "L", scale);
+  }
+  if (armR) {
+    armR.userData.armsLook = look;
+    attachArm(armR, host, "R", scale);
+  }
   poseSkinnedHands(host, id, 0, 0);
   left.userData.skinnedRoot = host;
   right.userData.skinnedRoot = host;
@@ -647,12 +736,18 @@ export function attachHeldArms(
 ): THREE.Object3D {
   const cloned = cloneSkinnedGlb(gltf);
   captureRest(cloned.root);
-  hideLongSleeves(cloned.root);
+  hideLongSleeves(cloned.root, look);
   const materials = tuneGloveMaterials(cloned.root, look);
   const armL = cloned.root.getObjectByName("Armature_L");
   const armR = cloned.root.getObjectByName("Armature_R");
-  if (armL) attachArm(armL, host, "L", scale);
-  if (armR) attachArm(armR, host, "R", scale);
+  if (armL) {
+    armL.userData.armsLook = look;
+    attachArm(armL, host, "L", scale);
+  }
+  if (armR) {
+    armR.userData.armsLook = look;
+    attachArm(armR, host, "R", scale);
+  }
   bindArmsDispose(host, cloned, materials);
   return host;
 }

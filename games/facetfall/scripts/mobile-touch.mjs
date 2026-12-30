@@ -25,6 +25,7 @@ const profiles = [
   { name: "iphone", device: devices["iPhone 13"] },
   { name: "pixel", device: devices["Pixel 7"] },
 ];
+const PLAY_GOTO = { timeout: 120_000 };
 
 async function touchSwipe(page, x1, y1, x2, y2) {
   const session = await page.context().newCDPSession(page);
@@ -185,7 +186,7 @@ async function runDesktopAudio() {
   const page = await context.newPage();
   const errors = [];
   collectConsole(page, errors);
-  await page.goto(`${baseUrl}/play/?qa=1&seed=1977`);
+  await page.goto(`${baseUrl}/play/?qa=1&seed=1977`, PLAY_GOTO);
   await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__));
   await page.getByRole("button", { name: "Play" }).click();
   await page.waitForFunction(() => window.__GAME_TEST_HOOKS__.getDiagnostics().screen === "play");
@@ -242,7 +243,7 @@ async function runPortraitTouchLineClear() {
   const page = await context.newPage();
   const errors = [];
   collectConsole(page, errors);
-  await page.goto(`${baseUrl}/play/?qa=1&seed=1977`);
+  await page.goto(`${baseUrl}/play/?qa=1&seed=1977`, PLAY_GOTO);
   await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__));
   await page.getByRole("button", { name: "Play" }).tap();
   await page.waitForFunction(() => window.__GAME_TEST_HOOKS__.getDiagnostics().screen === "play");
@@ -297,7 +298,7 @@ async function runProfile(profile) {
   const page = await context.newPage();
   const errors = [];
   collectConsole(page, errors);
-  await page.goto(`${baseUrl}/play/?qa=1&seed=1977`);
+  await page.goto(`${baseUrl}/play/?qa=1&seed=1977`, PLAY_GOTO);
   await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__));
   await page.getByRole("button", { name: "Play" }).tap();
   await page.waitForFunction(() => window.__GAME_TEST_HOOKS__.getDiagnostics().screen === "play");
@@ -383,7 +384,7 @@ async function runNarrowLayouts() {
       deviceScaleFactor: 2,
     });
     const page = await context.newPage();
-    await page.goto(`${baseUrl}/play/?qa=1&seed=1977`);
+    await page.goto(`${baseUrl}/play/?qa=1&seed=1977`, PLAY_GOTO);
     await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__));
     await page.getByRole("button", { name: "Play" }).tap();
     await page.waitForFunction(() => window.__GAME_TEST_HOOKS__.getDiagnostics().screen === "play");

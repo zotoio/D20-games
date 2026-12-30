@@ -1275,6 +1275,33 @@ export function attachOptionalCowGlb(
  * - Locked silky 60 fps spring-damped wool-fringe parting (`Cow_Fringe_Brushable` + 13 locks)
  *   with bristle impulse ripples & sunlit warm wool sheen glint!
  */
+/** Body scale after fluff, moo squash, and Anger puff. */
+export function composeHighlandCowBodyScale(opts: {
+  readonly defScale: number;
+  readonly puff: number;
+  readonly fluffPuff: number;
+  readonly fluffBouncePos: number;
+  readonly steppedMoo: number;
+  readonly mooWave: number;
+}): { x: number; y: number; z: number } {
+  const puff = opts.puff;
+  if (opts.steppedMoo > 0) {
+    return {
+      x: opts.defScale * puff * (0.9 + opts.fluffPuff - opts.mooWave * 0.55),
+      y: opts.defScale * puff * (1.18 + opts.fluffPuff * 0.6 + opts.mooWave * 1.15),
+      z:
+        opts.defScale *
+        puff *
+        (1.22 + opts.fluffPuff * 0.7 + Math.min(1, opts.steppedMoo * 1.4) * 0.16 + opts.mooWave),
+    };
+  }
+  return {
+    x: opts.defScale * puff * (1 + opts.fluffPuff + opts.fluffBouncePos * 0.14),
+    y: opts.defScale * puff * (1 + opts.fluffPuff * 0.55 - opts.fluffBouncePos * 0.12),
+    z: opts.defScale * puff * (1 + opts.fluffPuff * 0.75 + opts.fluffBouncePos * 0.12),
+  };
+}
+
 export function updateHighlandCowRig(
   rig: HighlandCowRig,
   def: CowDef,
@@ -1290,7 +1317,6 @@ export function updateHighlandCowRig(
   if (!visible) return;
 
   const puff = state.puffScale ?? 1;
-  rig.scaleGroup.scale.setScalar(puff);
   const glamour = state.glamourTier ?? glamourTierOf(state.groomed);
   rig.shadesGroup.visible = glamour === "shades" || glamour === "crown";
   rig.crownGroup.visible = glamour === "crown";
@@ -1374,20 +1400,19 @@ export function updateHighlandCowRig(
   const mooTimer = state.mooChorusTimer ?? 0;
   const steppedMoo = quantizeStopMotion(mooTimer, STOP_MOTION.cowHz, 0);
   const fluffPuff = state.groomed * 0.13 + rig.fluffBouncePos * 0.22;
+  const mooWave = steppedMoo > 0 ? Math.sin(steppedMoo * 14) * 0.08 * motionScale : 0;
+  const bodyScale = composeHighlandCowBodyScale({
+    defScale: def.scale,
+    puff,
+    fluffPuff,
+    fluffBouncePos: rig.fluffBouncePos,
+    steppedMoo,
+    mooWave,
+  });
+  rig.scaleGroup.scale.set(bodyScale.x, bodyScale.y, bodyScale.z);
   if (steppedMoo > 0) {
-    const mooWave = Math.sin(steppedMoo * 14) * 0.08 * motionScale;
-    rig.scaleGroup.scale.set(
-      def.scale * (0.9 + fluffPuff - mooWave * 0.55),
-      def.scale * (1.18 + fluffPuff * 0.6 + mooWave * 1.15),
-      def.scale * (1.22 + fluffPuff * 0.7 + Math.min(1, steppedMoo * 1.4) * 0.16 + mooWave),
-    );
     rig.scaleGroup.rotation.x = -0.24 * Math.min(1, steppedMoo * 1.4);
   } else {
-    rig.scaleGroup.scale.set(
-      def.scale * (1 + fluffPuff + rig.fluffBouncePos * 0.14),
-      def.scale * (1 + fluffPuff * 0.55 - rig.fluffBouncePos * 0.12),
-      def.scale * (1 + fluffPuff * 0.75 + rig.fluffBouncePos * 0.12),
-    );
     rig.scaleGroup.rotation.x = 0;
   }
 

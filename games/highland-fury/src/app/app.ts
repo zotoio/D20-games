@@ -42,6 +42,11 @@ import {
 } from "../ui/hud.ts";
 import { HighlandTouchControls } from "../ui/touch.ts";
 import { LookControls } from "./look.ts";
+import {
+  appliedQualityFromGovernor,
+  type AppliedQualityView,
+  qualityValuesMoved,
+} from "./quality-apply.ts";
 import { loadSave, persistLineage, recordRunInSave, type SaveData, writeSave } from "./storage.ts";
 
 function createNudgeCowBadge(): SVGSVGElement {
@@ -107,6 +112,7 @@ export class HighlandFuryApp {
   private overrideInput: SimInput | null = null;
   private toastText = "";
   private toastTimer = 0;
+  private lastAppliedQuality: AppliedQualityView | null = null;
   private seedCounter: number;
   private hitStopTimer = 0;
   private slowMoTimer = 0;
@@ -846,6 +852,7 @@ export class HighlandFuryApp {
       particleScale: view.particleScale,
       shadowMapSize: budget.shadowMapSize,
     });
+    this.lastAppliedQuality = appliedQualityFromGovernor(this.governor.pixelRatio, view);
   }
 
   setQuality(value: string): void {
@@ -872,7 +879,8 @@ export class HighlandFuryApp {
       this.lastRafMs = nowMs;
       this.realElapsed += dt;
       const qualityFrame = this.governor.step(dt);
-      if (qualityFrame.changed) this.applyQuality();
+      const nextQuality = appliedQualityFromGovernor(qualityFrame.pixelRatio, qualityFrame.view);
+      if (qualityValuesMoved(this.lastAppliedQuality, nextQuality)) this.applyQuality();
 
       if (this.screen === "play") {
         // Brief tactile hit-stop on heavy impacts (suppressed when reducedMotion is enabled).

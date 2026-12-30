@@ -461,7 +461,6 @@ export class App implements Actions, ScreensHost {
     const dt = Math.min(0.1, Math.max(0.001, (now - this.last) / 1000));
     this.last = now;
     if (this.manual) return;
-    this.fpsNow = this.fpsNow * 0.9 + (1 / Math.max(dt, 1 / 240)) * 0.1;
     const stepped = this.quality.step(aegisGovernorDt(dt, cap));
     if (stepped.changed || Math.abs(stepped.pixelRatio - this.appliedRatio) > 0.001) {
       this.applyQuality();
@@ -479,6 +478,7 @@ export class App implements Actions, ScreensHost {
     if (!this.frames.step(dt, this.quality.targetFps)) return;
     const stepDt = Math.min(0.1, this.paceAcc);
     this.paceAcc = 0;
+    this.fpsNow = this.fpsNow * 0.9 + (1 / Math.max(stepDt, 1 / 240)) * 0.1;
     this.frame(stepDt);
     // A low frame rate limit must not read as a slow machine.
     if (!document.hidden && this.options.autoScale && this.stage && !this.busy && this.pacer.step(dt, cap === "30" ? 30 : 60)) this.stage.apply(this.graphics());

@@ -305,5 +305,12 @@ export class CityFires {
 
   dispose(): void {
     for (const d of this.disposables) d.dispose();
+    for (const slot of this.lightSlots) {
+      slot.light.shadow.map?.dispose();
+      slot.light.shadow.map = null;
+      slot.light.dispose();
+      slot.light.removeFromParent();
+    }
+    this.lightSlots.length = 0;
   }
 }

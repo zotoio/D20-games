@@ -519,20 +519,26 @@ export class QuietHoursRenderer {
     const profile = CAMERA_PROFILES[profileKey];
     const isPortrait = this.camera.aspect < 0.8;
     const isSquare = this.camera.aspect < 1.2;
-    const fov = isPortrait ? profile.fovPortrait : isSquare ? (profile.fovDesktop + profile.fovPortrait) * 0.5 : profile.fovDesktop;
-    const off = isNowPlay ? arc.posOffset : undefined;
+    const fov = isPortrait
+      ? isNowPlay
+        ? (arc.portraitFov ?? profile.fovPortrait)
+        : profile.fovPortrait
+      : isSquare
+        ? (profile.fovDesktop + profile.fovPortrait) * 0.5
+        : profile.fovDesktop;
+    const off = isNowPlay ? (isPortrait ? (arc.portraitPosOffset ?? arc.posOffset) : arc.posOffset) : undefined;
     const targetPos: readonly [number, number, number] = isNowPlay
       ? off
         ? [profile.basePos[0] + off[0], profile.basePos[1] + off[1], profile.basePos[2] + off[2]]
         : profile.basePos
       : [0, 1.65, 2.2];
     const targetPitch = isNowPlay
-      ? profile.basePitch + (arc.pitchOffset ?? 0)
+      ? profile.basePitch + (arc.pitchOffset ?? 0) + (isPortrait ? (arc.portraitPitchOffset ?? 0) : 0)
       : page === "ending"
         ? 0.03
         : -0.02;
     const targetYaw = isNowPlay
-      ? profile.baseYaw
+      ? profile.baseYaw + (isPortrait ? (arc.portraitYaw ?? 0) : 0)
       : Math.sin(this.elapsed * 0.16) * (settings.reducedMotion ? 0.02 : 0.08);
 
     const profileChanged = profileKey !== this.activeCameraProfile || snapshot.id !== this.lastCameraChapterId;

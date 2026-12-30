@@ -152,4 +152,20 @@ describe("Touch-only Minimal mode accessibility", () => {
     expect(usedProfiles.size).toBeGreaterThanOrEqual(5);
     expect(CHAPTER_VISUALS.unquiet_bed.goalShort.length).toBeGreaterThan(4);
   });
+
+  it("widens portrait framing on stages whose furniture sits on the side walls", () => {
+    for (const id of ["unquiet_bed", "dark_hall", "open_door"] as const) {
+      const arc = CHAPTER_CAMERA_ARC[id];
+      const profile = CAMERA_PROFILES[arc.profile];
+      expect(arc.portraitFov, `${id} portrait FOV`).toBeGreaterThan(profile.fovPortrait);
+      expect(arc.portraitPosOffset?.[2], `${id} portrait pullback`).toBeGreaterThan(arc.posOffset?.[2] ?? 0);
+    }
+    expect(CHAPTER_CAMERA_ARC.dark_hall.portraitFov).toBeGreaterThanOrEqual(100);
+    expect(CHAPTER_CAMERA_ARC.dark_hall.portraitPosOffset?.[2]).toBeGreaterThanOrEqual(2.4);
+    expect(CHAPTER_CAMERA_ARC.unquiet_bed.portraitYaw).toBeGreaterThan(0.3);
+    expect(CHAPTER_CAMERA_ARC.dark_hall.portraitYaw).toBeGreaterThan(0);
+    expect(CHAPTER_CAMERA_ARC.open_door.portraitYaw).toBeLessThan(0);
+    expect(CHAPTER_CAMERA_ARC.crowded_table.portraitFov).toBeUndefined();
+    expect(CHAPTER_CAMERA_ARC.storm_pane.portraitPosOffset).toBeUndefined();
+  });
 });

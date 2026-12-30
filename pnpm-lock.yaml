@@ -273,6 +273,9 @@ importers:
       '@demos/fps-arms':
         specifier: workspace:*
         version: link:../../packages/fps-arms
+      '@demos/quality':
+        specifier: workspace:*
+        version: link:../../packages/quality
       '@demos/render':
         specifier: workspace:*
         version: link:../../packages/render
@@ -401,6 +404,9 @@ importers:
       '@demos/fractal':
         specifier: workspace:*
         version: link:../../packages/fractal
+      '@demos/quality':
+        specifier: workspace:*
+        version: link:../../packages/quality
       '@demos/showcase-ui':
         specifier: workspace:*
         version: link:../../packages/showcase-ui

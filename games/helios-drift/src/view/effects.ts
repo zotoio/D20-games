@@ -1,7 +1,6 @@
 import { clamp01, SeededRng } from "@demos/core";
 import * as THREE from "three";
 import { SIGNAL } from "../content/palette.ts";
-import { QUALITY } from "../content/settings.ts";
 import type { BurstKind, GameEvents } from "../game/events.ts";
 import type { Game } from "../game/game.ts";
 import { Particles, SPRITE } from "../render/fx/particles.ts";
@@ -64,8 +63,8 @@ export class Effects {
     this.game = game;
     this.stage = stage;
     this.rig = rig;
-    this.quality = game.settings.quality;
-    this.particles = new Particles(QUALITY[game.settings.quality].particles, stage.lib.atlas);
+    this.quality = stage.quality;
+    this.particles = new Particles(stage.live.particles, stage.lib.atlas);
     stage.scene.add(this.particles.points, this.streaks.mesh);
     this.offs.push(
       game.bus.on("burst", (b) => this.burst(b)),
@@ -192,11 +191,11 @@ export class Effects {
   update(dt: number): void {
     const { game, stage, streaks } = this;
     const { camera } = stage;
-    if (this.quality !== game.settings.quality) {
-      this.quality = game.settings.quality;
+    if (this.quality !== stage.quality) {
+      this.quality = stage.quality;
       stage.scene.remove(this.particles.points);
       this.particles.dispose();
-      this.particles = new Particles(QUALITY[game.settings.quality].particles, stage.lib.atlas);
+      this.particles = new Particles(stage.live.particles, stage.lib.atlas);
       stage.scene.add(this.particles.points);
     }
     this.flash = Math.max(0, this.flash - dt * 3.2);

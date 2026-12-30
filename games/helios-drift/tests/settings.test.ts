@@ -11,6 +11,6 @@ describe("stored settings", () => {
     expect(parseSettings(JSON.stringify({ fov: 80 }))).toEqual({ ...DEFAULTS, fov: 80 });
   });
   it("are refused when anything in them is wrong", () => {
-    for (const bad of ["", "null", "[]", '{"fov":500}', '{"quality":"ultra"}', '{"hints":1}', '{"extra":1}', '{"__proto__x":{}}']) expect(parseSettings(bad)).toBeNull();
+    for (const bad of ["", "null", "[]", '{"fov":500}', '{"quality":"bogus"}', '{"hints":1}', '{"extra":1}', '{"__proto__x":{}}']) expect(parseSettings(bad)).toBeNull();
   });
 });

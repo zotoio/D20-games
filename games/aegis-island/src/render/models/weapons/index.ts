@@ -1,10 +1,9 @@
 import * as THREE from "three";
 import { cloneStaticGlb } from "@demos/render";
 import type { WeaponId } from "../../../content/weapons.ts";
-import { handsGlb, weaponGlb } from "../heroes.ts";
+import { weaponGlb } from "../heroes.ts";
 import type { Rig, Workshop } from "../workshop.ts";
 import { arc } from "./arc.ts";
-import { attachSkinnedHands } from "./fps-arms.ts";
 import { leftHand, rightHand } from "./hands.ts";
 import type { WeaponModel } from "./model.ts";
 import { attachAmmoDisplay } from "./optic.ts";
@@ -68,7 +67,7 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displaySize: [0.034, 0.018],
     displayAccent: "#f0c35a",
     leftGrip: [-0.024, -0.044, -0.328],
-    rightGrip: [-0.020, -0.088, 0.048],
+    rightGrip: [-0.020, -0.096, -0.042],
     magGrip: [-0.026, -0.046, -0.030],
     boltGrip: [-0.034, 0.014, 0.046],
     leftPalm: [0.86, 0.34, 0.18],
@@ -90,7 +89,7 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displaySize: [0.035, 0.018],
     displayAccent: "#64f8ff",
     leftGrip: [-0.026, -0.044, -0.220],
-    rightGrip: [-0.020, -0.088, 0.062],
+    rightGrip: [-0.020, -0.090, 0.044],
     magGrip: [-0.028, -0.080, -0.110],
     boltGrip: [-0.036, 0.018, 0.054],
     leftPalm: [0.86, 0.34, 0.18],
@@ -112,7 +111,7 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displaySize: [0.034, 0.018],
     displayAccent: "#f0c35a",
     leftGrip: [-0.018, -0.046, -0.334],
-    rightGrip: [-0.020, -0.088, 0.048],
+    rightGrip: [-0.020, -0.098, -0.050],
     magGrip: [-0.026, -0.038, -0.066],
     boltGrip: [-0.032, 0.014, 0.042],
     leftPalm: [0.82, 0.38, 0.22],
@@ -331,31 +330,12 @@ export function weaponRig(w: Workshop, id: WeaponId): Rig {
   right.userData.useSocketRotation = false;
   magGrip.userData.useSocketRotation = false;
   boltGrip.userData.useSocketRotation = false;
-  const hGlb = handsGlb(id);
-  const skinned = Boolean(hGlb?.scene.getObjectByName("Armature_L") && hGlb.scene.getObjectByName("Armature_R"));
-  if (hGlb && skinned) {
-    attachSkinnedHands(hGlb, left, right, id, "tactical", 0.94);
-  } else if (hGlb) {
-    const clonedHands = cloneStaticGlb(hGlb, { castShadow: false, receiveShadow: true, envMapIntensity: 0.42 });
-    tuneHierarchy(clonedHands);
-    const foundL = clonedHands.getObjectByName("Hand_L");
-    const foundR = clonedHands.getObjectByName("Hand_R");
-    if (foundL) {
-      foundL.scale.setScalar(1.18);
-      left.add(foundL);
-    } else left.add(leftHand(w));
-    if (foundR) {
-      foundR.scale.setScalar(1.22);
-      right.add(foundR);
-    } else right.add(rightHand(w));
-  } else {
-    const lh = leftHand(w);
-    const rh = rightHand(w);
-    lh.scale.setScalar(1.18);
-    rh.scale.setScalar(1.22);
-    left.add(lh);
-    right.add(rh);
-  }
+  // The shared fps-arms rig could not close a firing grip: the wrist clamp left
+  // the palm facing out, so one digit stuck out and the rest splayed. A static
+  // pre-posed glove keeps the hip anatomy readable.
+  left.add(leftHand(w));
+  const firing = rightHand(w);
+  right.add(firing);
 
   const joints: Rig["joints"] = { muzzle, mag, slide, ads, left, right, magGrip, boltGrip };
   if (display) joints.display = display;

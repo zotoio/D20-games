@@ -3,7 +3,7 @@ import { clamp, damp, lerp } from "@demos/core";
 import { WeaponMotionSpring } from "@demos/render";
 import { WEAPONS, WEAPON_IDS, damageScale, type LobShot, type Weapon, type WeaponId } from "../content/weapons.ts";
 import type { Rig } from "../render/models/index.ts";
-import { disposeSkinnedArms, poseSkinnedHands, reloadMotion } from "../render/models/weapons/fps-arms.ts";
+import { disposeSkinnedArms, reloadMotion } from "../render/models/weapons/fps-arms.ts";
 import type { Stage } from "../render/stage.ts";
 import type { Combat, P3, Target } from "./combat.ts";
 import type { Player } from "./player.ts";
@@ -283,16 +283,10 @@ export class WeaponView {
       const ammo = this.inv.ammo[this.current];
       updateDisplay(ammo.mag, this.def.mag, this.reloading > 0);
     }
-    if (rig.root.getObjectByName("Armature_L")) {
-      poseSkinnedHands(rig.root, this.current, this.aim, r);
-      // Hip keeps the support hand out of frame so a floating wrap cannot read as broken anatomy.
-      const showSupport = this.aim > 0.2 || this.reloading > 0 || this.swap > 0.05;
-      rig.root.traverse((obj) => {
-        if (obj.name === "Armature_L" || obj.name === "Cuff_L" || obj.name === "Hand_L" || obj.name.startsWith("Hand_L")) {
-          obj.visible = showSupport;
-        }
-      });
-    }
+    // Hip keeps the support hand out of frame so the firing grip stays the readable hand.
+    const showSupport = this.aim > 0.2 || this.reloading > 0 || this.swap > 0.05;
+    const support = rig.root.getObjectByName("Hand_L");
+    if (support) support.visible = showSupport;
   }
 
   get zoom(): number {

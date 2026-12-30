@@ -64,7 +64,7 @@ b { font-weight: 600; }
 .quick .q { margin-right: 10px; font-family: "IBM Plex Mono", monospace; font-size: 16px; }
 .quick .dim { white-space: nowrap; color: var(--gold); font-family: inherit; font-size: 17px; margin: 0; }
 .key { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border: 1px solid rgba(236, 231, 218, 0.55); border-radius: 3px; background: rgba(13, 19, 21, 0.6); font-size: 15px; font-weight: 600; line-height: 1; text-shadow: none; }
-.arms { position: absolute; right: max(26px, env(safe-area-inset-right)); bottom: max(26px, env(safe-area-inset-bottom)); text-align: right; display: none; }
+.arms { position: absolute; right: max(26px, env(safe-area-inset-right)); bottom: max(360px, calc(env(safe-area-inset-bottom) + 340px)); text-align: right; display: none; }
 .arms.on { display: block; }
 .ammo { display: flex; justify-content: flex-end; align-items: baseline; gap: 10px; }
 .mag { font: 500 48px/0.9 "IBM Plex Mono", monospace; }

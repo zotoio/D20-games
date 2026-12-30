@@ -10,10 +10,8 @@ REPO = Path(__file__).resolve().parents[1]
 
 PAIRS = [
     ("aegis-island", "docs/qa/fp-hands", ["rifle-hip", "rifle-ads", "rifle-reload", "scatter-hip", "rail-hip", "arc-hip", "mobile-rifle-hip"]),
-    ("quiet-hours", "docs/qa/fp-hands", ["desk-lantern-hip", "desk-lantern-idle", "desk-pencil-use", "mobile-lantern-hip"]),
     ("highland-fury", "docs/qa/fp-hands", ["desk-boar-hip", "desk-amber-hip", "desk-kelp-hip", "desk-boar-use", "mobile-boar-hip"]),
     ("helios-drift", "docs/qa/fp-hands", ["desk-cutter-hip", "desk-pulse-hip", "desk-cutter-use", "mobile-cutter-hip"]),
-    ("beach-cows", "docs/qa/fp-hands", ["desk-brush-hip", "desk-brush-use", "mobile-brush-hip"]),
 ]
 
 

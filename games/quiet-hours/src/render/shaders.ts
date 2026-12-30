@@ -202,8 +202,6 @@ export function createCharcoalMeshMaterial(
       uPoolCol: shared.uPoolCol,
     },
     vertexShader: /* glsl */ `
-      #include <common>
-      #include <skinning_pars_vertex>
       varying vec3 vWorldPos;
       varying vec3 vWorldNormal;
       varying vec2 vUv;
@@ -211,16 +209,11 @@ export function createCharcoalMeshMaterial(
       varying float vLocalY;
 
       void main() {
-        #include <skinbase_vertex>
-        #include <begin_vertex>
-        #include <skinning_vertex>
         vUv = uv;
-        vLocalY = transformed.y;
-        vec4 wp = modelMatrix * vec4(transformed, 1.0);
+        vLocalY = position.y;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
         vWorldPos = wp.xyz;
-        vec3 objectNormal = normal;
-        #include <skinnormal_vertex>
-        vWorldNormal = normalize(mat3(modelMatrix) * objectNormal);
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
         vec4 mv = viewMatrix * wp;
         vFogDist = -mv.z;
         gl_Position = projectionMatrix * mv;

@@ -421,12 +421,12 @@ export class Things {
     const step = crew.mode === "foot" && crew.grounded ? Math.sin(crew.stride * 2.1) * 0.006 : 0;
     const equipDip = this.equip * this.equip * 0.08;
     const isPortrait = vmCamera.aspect < 0.85;
-    const zPull = crew.tool === "pulse" ? (isPortrait ? -0.62 : -0.56) : (isPortrait ? -0.64 : -0.58);
+    const zPull = crew.tool === "pulse" ? (isPortrait ? -0.42 : -0.40) : (isPortrait ? -0.40 : -0.36);
     const baseX = isPortrait ? 0.16 : 0.22;
-    const baseY = isPortrait ? -0.16 : -0.20;
+    const baseY = isPortrait ? -0.17 : -0.18;
 
     if (useFpLayer) {
-      this.fpRoot.scale.setScalar(isPortrait ? 0.70 : 0.82);
+      this.fpRoot.scale.setScalar(isPortrait ? 1.06 : crew.tool === "pulse" ? 1.10 : 1.14);
       this.fpRoot.position.set(
         baseX + w.posX,
         baseY + step - equipDip + w.posY,
@@ -436,7 +436,12 @@ export class Things {
       this.fpRoot.quaternion.multiply(q.setFromAxisAngle(v.set(1, 0, 0), this.recoil * 1.05 - equipDip * 2.5 + w.rotX));
       this.fpRoot.quaternion.multiply(q.setFromAxisAngle(v.set(0, 0, 1), w.rotZ));
       this.fpRoot.updateMatrixWorld();
-      if (this.fpArmsReady) poseHeldArms(this.fpRoot, WRAP_POSE, TRIGGER_POSE);
+      if (this.fpArmsReady) {
+        const armScale = isPortrait ? 0.86 : 0.84;
+        this.fpRoot.getObjectByName("Armature_L")?.scale.setScalar(armScale);
+        this.fpRoot.getObjectByName("Armature_R")?.scale.setScalar(armScale);
+        poseHeldArms(this.fpRoot, WRAP_POSE, TRIGGER_POSE);
+      }
       const muzzleZ = crew.tool === "pulse" ? 0.715 : 0.506;
       this.fpMuzzleLocal.set(0, 0.01, -muzzleZ).applyMatrix4(this.fpRoot.matrixWorld);
       // Map viewmodel-local muzzle into world space so beams & plasma bolts fire from the tool nozzle

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * GPU captures of first-person hands for Helios Drift, Highland Fury, Quiet Hours, and Beach Cows.
+ * GPU captures of first-person hands for Helios Drift and Highland Fury.
  * Usage: QA_GPU=1 node scripts/capture-fp-hands.mjs before|after
  */
 import { spawn, spawnSync } from "node:child_process";
@@ -10,6 +10,7 @@ import { chromium } from "../games/aegis-island/node_modules/playwright/index.mj
 
 const stage = process.argv[2] === "after" ? "after" : "before";
 const coverageOnly = process.argv.includes("--coverage-only");
+const makeClip = !process.argv.includes("--no-clip");
 const repo = path.resolve(import.meta.dirname, "..");
 const ARGS = [
   "--enable-gpu",
@@ -119,141 +120,31 @@ async function captureHighland(browser, metrics) {
       metrics.games.highland = metrics.games.highland || {};
       metrics.games.highland[tag] = { hip: highlandCov };
       console.log("highland", tag, JSON.stringify(highlandCov));
-      await page.evaluate(() => {
-        window.__GAME_TEST_HOOKS__.selectBrush("amberStatic");
-        window.__GAME_TEST_HOOKS__.step(0.4, true);
-      });
-      await shot(page, path.join(out, `${tag}-amber-hip.jpg`));
-      await page.evaluate(() => {
-        window.__GAME_TEST_HOOKS__.selectBrush("driftwoodKelp");
-        window.__GAME_TEST_HOOKS__.step(0.4, true);
-      });
-      await shot(page, path.join(out, `${tag}-kelp-hip.jpg`));
-      await page.evaluate(() => {
-        window.__GAME_TEST_HOOKS__.selectBrush("oakBoar");
-        window.__GAME_TEST_HOOKS__.setInput({ brush: true });
-        window.__GAME_TEST_HOOKS__.step(0.2, true);
-      });
-      await shot(page, path.join(out, `${tag}-boar-use.jpg`));
-      if (tag === "desk") {
-        await recordClip(page, out, ({ i }) => {
-          const h = window.__GAME_TEST_HOOKS__;
-          if (i === 36) h.setInput({ brush: true });
-          if (i === 84) h.setInput({ brush: false });
-          h.step(1 / 12, true);
+      if (!coverageOnly) {
+        await page.evaluate(() => {
+          window.__GAME_TEST_HOOKS__.selectBrush("amberStatic");
+          window.__GAME_TEST_HOOKS__.step(0.4, true);
         });
-      }
-      await ctx.close();
-    }
-  } finally {
-    server.stop();
-  }
-}
-
-async function captureQuiet(browser, metrics) {
-  const root = path.join(repo, "games/quiet-hours");
-  const out = path.join(root, "docs/qa/fp-hands", stage);
-  await mkdir(out, { recursive: true });
-  const server = await preview(root, 5607);
-  try {
-    for (const [tag, w, h] of [["desk", 1920, 1080], ["mobile", 390, 844]]) {
-      const ctx = await browser.newContext({ viewport: { width: w, height: h } });
-      const page = await ctx.newPage();
-      await page.goto(`${server.base}/play/?qa=1`, { waitUntil: "domcontentloaded", timeout: 120000 });
-      await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__), null, { timeout: 120000 });
-      await page.evaluate(() => {
-        const h = window.__GAME_TEST_HOOKS__;
-        h.manual(true);
-        h.app.engine.startNewJourney();
-        h.setDrawProgress(null);
-        h.step(1.4, true);
-      });
-      await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__.app.renderer.fpRig.vmScene.getObjectByName("Palm_R")), null, { timeout: 30000 });
-      await page.evaluate(() => window.__GAME_TEST_HOOKS__.step(0.6, true));
-      metrics.gpu = metrics.gpu || (await gpuName(page));
-      await shot(page, path.join(out, `${tag}-lantern-hip.jpg`));
-      const quietCov = await measureCoverage(page, {
-        hide: () => {
-          window.__GAME_TEST_HOOKS__.app.renderer.fpRig.vmScene.visible = false;
-        },
-        show: () => {
-          window.__GAME_TEST_HOOKS__.app.renderer.fpRig.vmScene.visible = true;
-        },
-      }, out, `${tag}-lantern`);
-      metrics.games.quiet = metrics.games.quiet || {};
-      metrics.games.quiet[tag] = { hip: quietCov };
-      console.log("quiet", tag, JSON.stringify(quietCov));
-      await page.evaluate(() => {
-        window.__GAME_TEST_HOOKS__.step(0.8, true);
-      });
-      await shot(page, path.join(out, `${tag}-lantern-idle.jpg`));
-      await page.evaluate(() => {
-        window.__GAME_TEST_HOOKS__.app.renderer.fpRig.triggerReach();
-        window.__GAME_TEST_HOOKS__.step(0.25, true);
-      });
-      await shot(page, path.join(out, `${tag}-pencil-use.jpg`));
-      if (tag === "desk") {
-        await recordClip(page, out, ({ i }) => {
-          const h = window.__GAME_TEST_HOOKS__;
-          if (i === 40 || i === 80) h.app.renderer.fpRig.triggerReach();
-          h.step(1 / 12, true);
+        await shot(page, path.join(out, `${tag}-amber-hip.jpg`));
+        await page.evaluate(() => {
+          window.__GAME_TEST_HOOKS__.selectBrush("driftwoodKelp");
+          window.__GAME_TEST_HOOKS__.step(0.4, true);
         });
-      }
-      await ctx.close();
-    }
-  } finally {
-    server.stop();
-  }
-}
-
-async function captureBeach(browser, metrics) {
-  const root = path.join(repo, "games/beach-cows");
-  const out = path.join(root, "docs/qa/fp-hands", stage);
-  await mkdir(out, { recursive: true });
-  const server = await preview(root, 5612);
-  try {
-    for (const [tag, w, h] of [["desk", 1920, 1080], ["mobile", 390, 844]]) {
-      const ctx = await browser.newContext({ viewport: { width: w, height: h } });
-      const page = await ctx.newPage();
-      await page.goto(`${server.base}/play/?qa=1&seed=7`, { waitUntil: "domcontentloaded", timeout: 120000 });
-      await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__), null, { timeout: 120000 });
-      await page.evaluate(() => {
-        const h = window.__GAME_TEST_HOOKS__;
-        h.manual(true);
-        h.skipToBeach();
-        h.step(0.5, true);
-      });
-      await page.waitForFunction(() => {
-        const stage = window.__GAME_TEST_HOOKS__.app?.stage ?? window.__GAME_TEST_HOOKS__.stage;
-        return Boolean(stage?.vmCamera?.getObjectByName("Palm_R") || stage?.scene?.getObjectByName("Palm_R") || stage?.camera?.getObjectByName("Palm_R"));
-      }, null, { timeout: 30000 });
-      await page.evaluate(() => window.__GAME_TEST_HOOKS__.step(0.4, true));
-      metrics.gpu = metrics.gpu || (await gpuName(page));
-      await shot(page, path.join(out, `${tag}-brush-hip.jpg`));
-      const beachCov = await measureCoverage(page, {
-        hide: () => {
-          const stage = window.__GAME_TEST_HOOKS__.app?.stage ?? window.__GAME_TEST_HOOKS__.stage;
-          if (stage?.vmScene) stage.vmScene.visible = false;
-        },
-        show: () => {
-          const stage = window.__GAME_TEST_HOOKS__.app?.stage ?? window.__GAME_TEST_HOOKS__.stage;
-          if (stage?.vmScene) stage.vmScene.visible = true;
-        },
-      }, out, `${tag}-brush`);
-      metrics.games.beach = metrics.games.beach || {};
-      metrics.games.beach[tag] = { hip: beachCov };
-      console.log("beach", tag, JSON.stringify(beachCov));
-      await page.evaluate(() => {
-        window.__GAME_TEST_HOOKS__.brush();
-        window.__GAME_TEST_HOOKS__.step(0.15, true);
-      });
-      await shot(page, path.join(out, `${tag}-brush-use.jpg`));
-      if (tag === "desk") {
-        await recordClip(page, out, ({ i }) => {
-          const h = window.__GAME_TEST_HOOKS__;
-          if (i === 36 || i === 72) h.brush();
-          h.step(1 / 12, true);
+        await shot(page, path.join(out, `${tag}-kelp-hip.jpg`));
+        await page.evaluate(() => {
+          window.__GAME_TEST_HOOKS__.selectBrush("oakBoar");
+          window.__GAME_TEST_HOOKS__.setInput({ brush: true });
+          window.__GAME_TEST_HOOKS__.step(0.2, true);
         });
+        await shot(page, path.join(out, `${tag}-boar-use.jpg`));
+        if (tag === "desk" && makeClip) {
+          await recordClip(page, out, ({ i }) => {
+            const h = window.__GAME_TEST_HOOKS__;
+            if (i === 36) h.setInput({ brush: true });
+            if (i === 84) h.setInput({ brush: false });
+            h.step(1 / 12, true);
+          });
+        }
       }
       await ctx.close();
     }
@@ -316,7 +207,7 @@ async function captureHelios(browser, metrics) {
       await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__.app.stage.vmScene.getObjectByName("Palm_R")), null, { timeout: 30000 });
       await page.evaluate(() => window.__GAME_TEST_HOOKS__.step(0.4, true));
       metrics.gpu = metrics.gpu || (await gpuName(page));
-      await shot(page, path.join(out, `${tag}-cutter-hip.jpg`));
+      if (!coverageOnly) await shot(page, path.join(out, `${tag}-cutter-hip.jpg`));
       const heliosCov = await measureCoverage(page, {
         hide: () => {
           window.__GAME_TEST_HOOKS__.app.stage.vmScene.visible = false;
@@ -332,20 +223,32 @@ async function captureHelios(browser, metrics) {
         window.__GAME_TEST_HOOKS__.app.game.crew.tool = "pulse";
         window.__GAME_TEST_HOOKS__.step(0.4);
       });
-      await shot(page, path.join(out, `${tag}-pulse-hip.jpg`));
-      await page.evaluate(() => {
-        window.__GAME_TEST_HOOKS__.app.game.crew.tool = "cutter";
-        window.__GAME_TEST_HOOKS__.app.game.controls.fire = true;
-        window.__GAME_TEST_HOOKS__.step(0.25);
-      });
-      await shot(page, path.join(out, `${tag}-cutter-use.jpg`));
-      if (tag === "desk") {
-        await recordClip(page, out, ({ i }) => {
-          const h = window.__GAME_TEST_HOOKS__;
-          h.app.game.controls.fire = i >= 36 && i < 84;
-          if (i === 90) h.app.game.crew.tool = "pulse";
-          h.step(1 / 12, false);
+      if (!coverageOnly) await shot(page, path.join(out, `${tag}-pulse-hip.jpg`));
+      const pulseCov = await measureCoverage(page, {
+        hide: () => {
+          window.__GAME_TEST_HOOKS__.app.stage.vmScene.visible = false;
+        },
+        show: () => {
+          window.__GAME_TEST_HOOKS__.app.stage.vmScene.visible = true;
+        },
+      }, out, `${tag}-pulse`);
+      metrics.games.helios[tag].pulse = pulseCov;
+      console.log("helios pulse", tag, JSON.stringify(pulseCov));
+      if (!coverageOnly) {
+        await page.evaluate(() => {
+          window.__GAME_TEST_HOOKS__.app.game.crew.tool = "cutter";
+          window.__GAME_TEST_HOOKS__.app.game.controls.fire = true;
+          window.__GAME_TEST_HOOKS__.step(0.25);
         });
+        await shot(page, path.join(out, `${tag}-cutter-use.jpg`));
+        if (tag === "desk" && makeClip) {
+          await recordClip(page, out, ({ i }) => {
+            const h = window.__GAME_TEST_HOOKS__;
+            h.app.game.controls.fire = i >= 36 && i < 84;
+            if (i === 90) h.app.game.crew.tool = "pulse";
+            h.step(1 / 12, false);
+          });
+        }
       }
       await ctx.close();
     }
@@ -358,8 +261,6 @@ const browser = await chromium.launch({ headless: true, args: ARGS });
 const metrics = { stage, gpu: "", games: {} };
 try {
   await captureHighland(browser, metrics);
-  await captureQuiet(browser, metrics);
-  await captureBeach(browser, metrics);
   await captureHelios(browser, metrics);
 } finally {
   await browser.close();

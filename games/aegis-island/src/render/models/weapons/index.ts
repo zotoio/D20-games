@@ -333,7 +333,7 @@ export function weaponRig(w: Workshop, id: WeaponId): Rig {
   const hGlb = handsGlb(id);
   const skinned = Boolean(hGlb?.scene.getObjectByName("Armature_L") && hGlb.scene.getObjectByName("Armature_R"));
   if (hGlb && skinned) {
-    attachSkinnedHands(hGlb, left, right, id);
+    attachSkinnedHands(hGlb, left, right, id, "tactical", 0.94);
   } else if (hGlb) {
     const clonedHands = cloneStaticGlb(hGlb, { castShadow: false, receiveShadow: true, envMapIntensity: 0.42 });
     tuneHierarchy(clonedHands);

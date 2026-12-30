@@ -81,12 +81,12 @@ const POSES: Record<WeaponId, WeaponPoses> = {
   arc: ARC,
 };
 const SHOULDER: Record<"L" | "R", THREE.Vector3> = {
-  L: new THREE.Vector3(-0.18, -0.34, -0.22),
-  R: new THREE.Vector3(0.24, -0.34, -0.18),
+  L: new THREE.Vector3(-0.16, -0.36, -0.10),
+  R: new THREE.Vector3(0.20, -0.36, -0.10),
 };
 const SHOULDER_FROM_GRIP: Record<"L" | "R", THREE.Vector3> = {
-  L: new THREE.Vector3(-0.16, -0.18, 0.30),
-  R: new THREE.Vector3(0.20, -0.16, 0.26),
+  L: new THREE.Vector3(-0.11, -0.28, 0.34),
+  R: new THREE.Vector3(0.11, -0.28, 0.34),
 };
 const POLE_FROM_GRIP: Record<"L" | "R", THREE.Vector3> = {
   L: new THREE.Vector3(-0.20, -0.28, 0.18),
@@ -343,17 +343,20 @@ function plantShoulder(arm: THREE.Object3D, _root: THREE.Object3D, side: "L" | "
   const upper = boneOf(arm, `UpperArm_${side}`);
   if (!upper) return;
   // Shoulder offsets live in view-camera space so Beach Cows, whose camera sits
-  // in the world, still keeps the arms beside the lens. Human-scale arms cannot
-  // reach a hip weapon from a shoulder parked on the near plane, so the plant
-  // follows the grip and stays just in front of the lens.
+  // in the world, still keeps the arms beside the lens. Follow the grip, stay
+  // just in front of the lens, and sit low so the upper arm stays out of frame
+  // and only a short cuff of forearm is visible.
   const view = viewSpace(arm);
   view.updateWorldMatrix(true, false);
   const local = SHOULDER[side].clone();
   if (socket) {
     const gripLocal = view.worldToLocal(socket.getWorldPosition(new THREE.Vector3()));
     local.copy(gripLocal).add(SHOULDER_FROM_GRIP[side]);
-    local.z = Math.min(local.z, -0.12);
-    local.y = Math.min(local.y, -0.14);
+    // Keep the shoulder reachable, parked low and just in front of the lens so
+    // the upper arm stays out of frame and only a short cuff of forearm shows.
+    local.z = Math.min(local.z, -0.04);
+    local.z = Math.max(local.z, gripLocal.z + 0.20);
+    local.y = Math.min(local.y, -0.24);
   }
   const world = local.applyMatrix4(view.matrixWorld);
   const parent = upper.parent;
@@ -581,6 +584,7 @@ export function attachSkinnedHands(
   right: THREE.Object3D,
   id: WeaponId,
   look: ArmsLook = "tactical",
+  scale = ARM_SCALE,
 ): THREE.Object3D {
   const cloned = cloneSkinnedGlb(gltf);
   captureRest(cloned.root);
@@ -589,8 +593,8 @@ export function attachSkinnedHands(
   const host = left.parent ?? cloned.root;
   const armL = cloned.root.getObjectByName("Armature_L");
   const armR = cloned.root.getObjectByName("Armature_R");
-  if (armL) attachArm(armL, host, "L");
-  if (armR) attachArm(armR, host, "R");
+  if (armL) attachArm(armL, host, "L", scale);
+  if (armR) attachArm(armR, host, "R", scale);
   poseSkinnedHands(host, id, 0, 0);
   left.userData.skinnedRoot = host;
   right.userData.skinnedRoot = host;

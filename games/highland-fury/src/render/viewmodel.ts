@@ -570,16 +570,16 @@ export class FirstPersonViewModel {
     const isPortrait = aspect < 0.85;
     const isNarrow = aspect < 1.25;
     const carryLift = input.carryingFood.length > 0 || input.carryingSeeds > 0 ? 0.036 : 0.0;
-    const handScale = isPortrait ? 0.56 : isNarrow ? 0.66 : 0.72;
-    const armScale = isPortrait ? 0.66 : isNarrow ? 0.74 : 0.82;
+    const handScale = isPortrait ? 1.90 : isNarrow ? 1.50 : 1.50;
+    const armScale = isPortrait ? 0.62 : isNarrow ? 0.78 : 0.78;
 
-    const leftX = isPortrait ? -0.14 : -0.24;
-    const leftY = (isPortrait ? -0.34 : -0.32) + carryLift;
-    const leftZ = isPortrait ? -0.58 : -0.54;
+    const leftX = isPortrait ? -0.14 : -0.22;
+    const leftY = (isPortrait ? -0.22 : -0.20) + carryLift;
+    const leftZ = isPortrait ? -0.34 : -0.30;
 
-    const rightX = isPortrait ? 0.16 : 0.25;
-    const rightY = isPortrait ? -0.32 : -0.30;
-    const rightZ = isPortrait ? -0.56 : -0.52;
+    const rightX = isPortrait ? 0.13 : 0.21;
+    const rightY = isPortrait ? -0.205 : -0.165;
+    const rightZ = isPortrait ? -0.31 : -0.27;
 
     this.leftPivot.scale.setScalar(handScale);
     this.leftPivot.position.set(
@@ -633,7 +633,11 @@ export class FirstPersonViewModel {
       this.gripL.position.copy(this.rigRoot.worldToLocal(leftWorld.clone()));
       this.gripR.position.copy(this.rigRoot.worldToLocal(rightWorld.clone()));
       const carrying = input.carryingFood.length > 0 || input.carryingSeeds > 0;
-      this.rigRoot.getObjectByName("Armature_L")?.scale.setScalar(armScale);
+      const leftArm = this.rigRoot.getObjectByName("Armature_L");
+      if (leftArm) {
+        leftArm.scale.setScalar(armScale);
+        leftArm.visible = carrying;
+      }
       this.rigRoot.getObjectByName("Armature_R")?.scale.setScalar(armScale);
       poseHeldArms(this.rigRoot, carrying ? WRAP_POSE : CARRY_POSE, WRAP_POSE);
     }

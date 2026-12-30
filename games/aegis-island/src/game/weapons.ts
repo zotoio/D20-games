@@ -245,9 +245,9 @@ export class WeaponView {
     const adsY = lerp(hip[1], adsYTarget, adsBlend);
     const adsZ = lerp(hip[2], adsZTarget, adsBlend);
     const strideBob = p.sprinting ? 1.7 : 1;
-    const x = xBase * lerp(1, 0.50, narrow) + spr.posX + breathX + idleSwayX + Math.sin(lag) * 0.008 * this.bob * free * strideBob;
-    const y = adsY + narrow * 0.042 + spr.posY + breathY + idleSwayY - plant * 0.022 * this.bob * free * strideBob - p.land * 0.02;
-    const z = adsZ - narrow * 0.070 + spr.posZ;
+    const x = xBase * lerp(1, 0.48, narrow) + spr.posX + breathX + idleSwayX + Math.sin(lag) * 0.008 * this.bob * free * strideBob;
+    const y = adsY - narrow * 0.018 + spr.posY + breathY + idleSwayY - plant * 0.022 * this.bob * free * strideBob - p.land * 0.02;
+    const z = adsZ + narrow * 0.036 + spr.posZ;
     // Reload: roll the weapon in so the support hand can leave the handguard and work the magazine.
     const total = this.def.reload;
     const r = this.reloading > 0 ? 1 - this.reloading / total : 0;

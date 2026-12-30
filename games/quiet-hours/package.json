@@ -15,8 +15,6 @@
   },
   "dependencies": {
     "@demos/core": "workspace:*",
-    "@demos/fps-arms": "workspace:*",
-    "@demos/render": "workspace:*",
     "@demos/showcase-ui": "workspace:*",
     "@fontsource/barlow-condensed": "catalog:",
     "@fontsource/ibm-plex-mono": "catalog:",

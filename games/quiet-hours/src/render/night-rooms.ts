@@ -7,6 +7,7 @@ import {
   disposeObjectTree,
   makeCafeChair3D,
   makeKettle3D,
+  makeRockingChair3D,
   makeLantern3D,
   makeSketchPart,
   makeTeaCup3D,
@@ -503,7 +504,7 @@ export function buildUnquietBed(shared: CharcoalSharedUniforms): Chapter3DRig {
 
 export function buildCrowdedTable(shared: CharcoalSharedUniforms): Chapter3DRig {
   const root = new THREE.Group();
-  addHomeShell(shared, root, { floor: "#8a6e55", wall: "#d6c7a8", dado: "#6b5340", ceiling: "#9b8d78" });
+  addHomeShell(shared, root, { floor: "#5c5850", wall: "#868e9e", dado: "#3c4456", ceiling: "#6a6e7c" });
   const interactables: THREE.Object3D[] = [];
 
   const sideWindow = makeWindow(shared, 1.2, 1.4, paneTexture("dark"));
@@ -566,7 +567,7 @@ export function buildCrowdedTable(shared: CharcoalSharedUniforms): Chapter3DRig 
 
   const dust = makeDust([-1.2, 1.0, -2.2], [1.2, 2.4, -0.6], 26, "#ffe2a6", 23);
   root.add(dust.root);
-  root.add(makeGlowPlane(LAMP_LIGHT, 3.2, 3.2, 0.22, 0.02, true).translateZ(-1.4));
+  root.add(makeGlowPlane(LAMP_LIGHT, 1.15, 1.15, 0.26, 0.02, true).translateZ(-1.4));
 
   return wrapRoom("crowded_table", root, interactables, dust, (ctx) => {
     const done = new Set(ctx.snapshot.completedGoalIds ?? []);
@@ -577,9 +578,9 @@ export function buildCrowdedTable(shared: CharcoalSharedUniforms): Chapter3DRig 
     }
     const next = cups.findIndex((_, i) => !done.has(i));
     writeLightPools(shared, [
-      { x: 0, y: 1.1, z: -1.4, radius: 2.6, color: LAMP_LIGHT, strength: 0.7 },
-      { x: 3.2, y: 1.5, z: -2.4, radius: 2.2, color: windowLightHex(STAGE_TEMPERATURE.crowded_table), strength: 0.26 },
-      { x: 2.4, y: 1.7, z: -4.7, radius: 1.4, color: DAWN_LIGHT, strength: 0.25 + n * 0.18 },
+      { x: 0, y: 1.1, z: -1.4, radius: 1.55, color: LAMP_LIGHT, strength: 0.78 },
+      { x: 3.2, y: 1.5, z: -2.4, radius: 1.6, color: windowLightHex(STAGE_TEMPERATURE.crowded_table), strength: 0.18 },
+      { x: 2.4, y: 1.7, z: -4.7, radius: 1.1, color: DAWN_LIGHT, strength: 0.12 + n * 0.1 },
     ]);
     return {
       focusWorldPos: new THREE.Vector3(0, 1.1, -1.4),
@@ -766,12 +767,10 @@ export function buildOpenDoor(shared: CharcoalSharedUniforms): Chapter3DRig {
   sideWindow.group.rotation.y = Math.PI / 2;
   root.add(sideWindow.group);
 
-  root.add(part(shared, new THREE.BoxGeometry(0.7, 0.1, 0.7), "#7a5f48", 2.6, 0.5, -2.6));
-  root.add(part(shared, new THREE.BoxGeometry(0.7, 0.8, 0.08), "#7a5f48", 2.6, 0.95, -2.9));
-  for (const rx of [-0.3, 0.3]) {
-    root.add(part(shared, new THREE.BoxGeometry(0.06, 0.06, 0.9), "#5b4636", 2.6 + rx, 0.12, -2.6));
-  }
-  root.add(part(shared, new THREE.BoxGeometry(0.5, 0.08, 0.4), "#b5624f", 2.45, 0.6, -2.6, { wash: 0.85 }));
+  const rockingChair = makeRockingChair3D(shared);
+  rockingChair.position.set(2.6, 0, -2.6);
+  rockingChair.rotation.y = -1.12;
+  root.add(rockingChair);
   root.add(part(shared, new THREE.CylinderGeometry(0.18, 0.14, 0.36, 10), "#a86b4c", -3.1, 0.18, -4.4, { wash: 0.88 }));
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2;

@@ -651,25 +651,23 @@ nav { display: flex; flex-direction: column; gap: 6px; }
   .touch-knob { width: 44px; height: 44px; }
   .touch-actions {
     right: auto;
-    left: max(148px, calc(env(safe-area-inset-left) + 140px));
-    bottom: max(78px, calc(env(safe-area-inset-bottom) + 70px));
-    grid-template-columns: repeat(3, 40px);
-    grid-template-rows: repeat(3, 34px) 34px;
-    gap: 3px;
-    transform: scale(0.86);
-    transform-origin: bottom left;
+    left: max(172px, calc(env(safe-area-inset-left) + 164px));
+    bottom: max(10px, env(safe-area-inset-bottom));
+    grid-template-columns: repeat(3, 50px);
+    grid-template-rows: repeat(3, 44px) 44px;
+    gap: 5px;
   }
-  .touch-act { width: 40px; height: 34px; }
-  .touch-fire { width: 68px; height: 68px; }
+  .touch-act { width: 48px; height: 42px; }
+  .touch-fire { width: 80px; height: 80px; }
   .touch-pedal-gas { width: 76px; height: 84px; }
 
   .hud.touch-on .goal { top: max(8px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); max-width: 196px; }
   .hud.touch-on .top { top: max(40px, calc(env(safe-area-inset-top) + 34px)); left: 50%; width: 250px; transform: translateX(-50%); }
   .hud.touch-on .corner { top: max(8px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); width: 84px; }
   .hud.touch-on .mini { width: 84px; height: 84px; }
-  .hud.touch-on .vitals { left: max(154px, calc(env(safe-area-inset-left) + 146px)); bottom: max(12px, env(safe-area-inset-bottom)); width: 158px; }
-  .hud.touch-on .arms { left: max(148px, calc(env(safe-area-inset-left) + 140px)); right: auto; top: max(86px, calc(env(safe-area-inset-top) + 78px)); bottom: auto; text-align: left; }
+  .hud.touch-on .vitals { left: max(14px, env(safe-area-inset-left)); bottom: max(132px, calc(env(safe-area-inset-bottom) + 124px)); width: 148px; }
+  .hud.touch-on .arms { left: max(14px, env(safe-area-inset-left)); right: auto; top: max(62px, calc(env(safe-area-inset-top) + 54px)); bottom: auto; text-align: left; }
   .hud.touch-on .ride { width: 156px; }
-  .hud.touch-on .toasts { left: max(14px, env(safe-area-inset-left)); bottom: max(144px, calc(env(safe-area-inset-bottom) + 136px)); }
-  .hud.touch-on .radio { top: max(76px, calc(env(safe-area-inset-top) + 68px)); bottom: auto; width: min(440px, 56vw); font-size: 15px; }
+  .hud.touch-on .toasts { left: max(172px, calc(env(safe-area-inset-left) + 164px)); bottom: max(208px, calc(env(safe-area-inset-bottom) + 200px)); }
+  .hud.touch-on .radio { top: max(78px, calc(env(safe-area-inset-top) + 70px)); bottom: auto; width: min(400px, 48vw); font-size: 15px; }
 }

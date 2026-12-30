@@ -12,7 +12,7 @@
     {
       "name": "portrait (390x844) on-foot: HUD panels do not overlap",
       "pass": true,
-      "detail": "{\"fire\":{\"left\":288,\"top\":738,\"right\":378,\"bottom\":828,\"width\":90,\"height\":90},\"arms\":{\"left\":283,\"top\":514,\"right\":378,\"bottom\":590,\"width\":95,\"height\":76},\"actions\":{\"left\":196,\"top\":593,\"right\":378,\"bottom\":828,\"width\":182,\"height\":235},\"corner\":{\"left\":286,\"top\":48,\"right\":378,\"bottom\":198,\"width\":92,\"height\":150}}"
+      "detail": "{\"fire\":{\"left\":288,\"top\":738,\"right\":378,\"bottom\":828,\"width\":90,\"height\":90},\"arms\":{\"left\":12,\"top\":12,\"right\":107,\"bottom\":88,\"width\":95,\"height\":76},\"actions\":{\"left\":196,\"top\":593,\"right\":378,\"bottom\":828,\"width\":182,\"height\":235},\"corner\":{\"left\":286,\"top\":48,\"right\":378,\"bottom\":198,\"width\":92,\"height\":150}}"
     },
     {
       "name": "portrait (390x844): FIRE button >= 72x72px",
@@ -22,7 +22,7 @@
     {
       "name": "portrait (390x844): floating stick moves & forward push triggers sprint",
       "pass": true,
-      "detail": "{\"walked\":4.46,\"autoSprint\":true,\"sprinting\":true}"
+      "detail": "{\"walked\":4.43,\"autoSprint\":true,\"sprinting\":true}"
     },
     {
       "name": "portrait (390x844): right drag changes yaw and pitch",
@@ -32,7 +32,7 @@
     {
       "name": "portrait (390x844): simultaneous move + look + fire works",
       "pass": true,
-      "detail": "{\"moved\":1.99,\"dYaw\":0.7,\"shots\":5}"
+      "detail": "{\"moved\":1.97,\"dYaw\":0.7,\"shots\":5}"
     },
     {
       "name": "portrait (390x844): ADS toggle aims weapon",
@@ -67,12 +67,12 @@
     {
       "name": "portrait (390x844) vehicle: HUD panels do not overlap",
       "pass": true,
-      "detail": "{\"fire\":{\"left\":294,\"top\":732,\"right\":378,\"bottom\":828,\"width\":84,\"height\":96},\"arms\":{\"left\":216,\"top\":479,\"right\":378,\"bottom\":590,\"width\":162,\"height\":111},\"actions\":{\"left\":196,\"top\":593,\"right\":378,\"bottom\":828,\"width\":182,\"height\":235},\"corner\":{\"left\":286,\"top\":48,\"right\":378,\"bottom\":198,\"width\":92,\"height\":150}}"
+      "detail": "{\"fire\":{\"left\":294,\"top\":732,\"right\":378,\"bottom\":828,\"width\":84,\"height\":96},\"arms\":{\"left\":12,\"top\":12,\"right\":174,\"bottom\":123,\"width\":162,\"height\":111},\"actions\":{\"left\":196,\"top\":593,\"right\":378,\"bottom\":828,\"width\":182,\"height\":235},\"corner\":{\"left\":286,\"top\":48,\"right\":378,\"bottom\":198,\"width\":92,\"height\":150}}"
     },
     {
       "name": "portrait (390x844): vehicle GAS pedal drives forward",
       "pass": true,
-      "detail": "{\"metres\":5.11,\"speed\":7.83}"
+      "detail": "{\"metres\":8.1,\"speed\":12.35}"
     },
     {
       "name": "portrait (390x844): vehicle EXIT button leaves vehicle",
@@ -87,7 +87,7 @@
     {
       "name": "portrait (390x844): fixed-step simulation overhead < 8ms/frame",
       "pass": true,
-      "detail": "{\"simMs\":0.62}"
+      "detail": "{\"simMs\":4.87}"
     },
     {
       "name": "portrait (390x844): zero console errors",
@@ -102,17 +102,17 @@
     {
       "name": "landscape (844x390) on-foot: HUD panels do not overlap",
       "pass": true,
-      "detail": "{\"fire\":{\"left\":752,\"top\":300,\"right\":832,\"bottom\":380,\"width\":80,\"height\":80},\"arms\":{\"left\":561,\"top\":304,\"right\":656,\"bottom\":380,\"width\":95,\"height\":76},\"actions\":{\"left\":672,\"top\":189,\"right\":832,\"bottom\":380,\"width\":160,\"height\":191},\"corner\":{\"left\":746,\"top\":8,\"right\":830,\"bottom\":150,\"width\":84,\"height\":142}}"
+      "detail": "{\"fire\":{\"left\":252,\"top\":300,\"right\":332,\"bottom\":380,\"width\":80,\"height\":80},\"arms\":{\"left\":14,\"top\":62,\"right\":109,\"bottom\":138,\"width\":95,\"height\":76},\"actions\":{\"left\":172,\"top\":189,\"right\":332,\"bottom\":380,\"width\":160,\"height\":191},\"corner\":{\"left\":746,\"top\":8,\"right\":830,\"bottom\":150,\"width\":84,\"height\":142}}"
     },
     {
       "name": "landscape (844x390): FIRE button >= 72x72px",
       "pass": true,
-      "detail": "{\"left\":752,\"top\":300,\"right\":832,\"bottom\":380,\"width\":80,\"height\":80}"
+      "detail": "{\"left\":252,\"top\":300,\"right\":332,\"bottom\":380,\"width\":80,\"height\":80}"
     },
     {
       "name": "landscape (844x390): floating stick moves & forward push triggers sprint",
       "pass": true,
-      "detail": "{\"walked\":4.46,\"autoSprint\":true,\"sprinting\":true}"
+      "detail": "{\"walked\":4.43,\"autoSprint\":true,\"sprinting\":true}"
     },
     {
       "name": "landscape (844x390): right drag changes yaw and pitch",
@@ -122,7 +122,7 @@
     {
       "name": "landscape (844x390): simultaneous move + look + fire works",
       "pass": true,
-      "detail": "{\"moved\":1.99,\"dYaw\":0.7,\"shots\":5}"
+      "detail": "{\"moved\":1.97,\"dYaw\":0.7,\"shots\":5}"
     },
     {
       "name": "landscape (844x390): ADS toggle aims weapon",
@@ -152,12 +152,12 @@
     {
       "name": "landscape (844x390) vehicle: HUD panels do not overlap",
       "pass": true,
-      "detail": "{\"fire\":{\"left\":756,\"top\":296,\"right\":832,\"bottom\":380,\"width\":76,\"height\":84},\"arms\":{\"left\":500,\"top\":269,\"right\":656,\"bottom\":380,\"width\":156,\"height\":111},\"actions\":{\"left\":672,\"top\":189,\"right\":832,\"bottom\":380,\"width\":160,\"height\":191},\"corner\":{\"left\":746,\"top\":8,\"right\":830,\"bottom\":150,\"width\":84,\"height\":142}}"
+      "detail": "{\"fire\":{\"left\":256,\"top\":296,\"right\":332,\"bottom\":380,\"width\":76,\"height\":84},\"arms\":{\"left\":14,\"top\":62,\"right\":170,\"bottom\":173,\"width\":156,\"height\":111},\"actions\":{\"left\":172,\"top\":189,\"right\":332,\"bottom\":380,\"width\":160,\"height\":191},\"corner\":{\"left\":746,\"top\":8,\"right\":830,\"bottom\":150,\"width\":84,\"height\":142}}"
     },
     {
       "name": "landscape (844x390): vehicle GAS pedal drives forward",
       "pass": true,
-      "detail": "{\"metres\":5.11,\"speed\":7.83}"
+      "detail": "{\"metres\":8.1,\"speed\":12.35}"
     },
     {
       "name": "landscape (844x390): vehicle EXIT button leaves vehicle",
@@ -172,7 +172,7 @@
     {
       "name": "landscape (844x390): fixed-step simulation overhead < 8ms/frame",
       "pass": true,
-      "detail": "{\"simMs\":0.65}"
+      "detail": "{\"simMs\":3.58}"
     },
     {
       "name": "landscape (844x390): zero console errors",

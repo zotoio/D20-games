@@ -60,6 +60,9 @@ async function captureSize(browser, size) {
   for (const [id, goal] of STAGES) {
     await page.evaluate(() => window.__GAME_TEST_HOOKS__.setDrawProgress(null));
     await jumpToStage(page, id);
+    await page.waitForFunction(() => window.__GAME_TEST_HOOKS__.app.renderer.fpRig?.usingGlb?.() === true, null, {
+      timeout: 15_000,
+    });
     await page.waitForTimeout(1500);
     const shown = await page.evaluate(() => document.querySelector(".stage-goal-line")?.textContent ?? "");
     if (shown !== goal) throw new Error(`Stage ${id} goal line was "${shown}" at ${size.name}`);

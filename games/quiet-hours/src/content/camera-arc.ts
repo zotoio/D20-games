@@ -76,12 +76,40 @@ export interface ChapterCameraArc {
   readonly profile: CameraArcProfile;
   readonly posOffset?: readonly [number, number, number];
   readonly pitchOffset?: number;
+  /** Portrait-only FOV. Wider vertical FOV restores horizontal coverage on tall phones. */
+  readonly portraitFov?: number;
+  /** Portrait-only camera offset, used in place of `posOffset` when the viewport is tall. */
+  readonly portraitPosOffset?: readonly [number, number, number];
+  readonly portraitPitchOffset?: number;
+  readonly portraitYaw?: number;
 }
 
 export const CHAPTER_CAMERA_ARC = table<MechanicId, ChapterCameraArc>({
-  unquiet_bed: { profile: "fp_seated", posOffset: [0, 0.08, 0.4] },
+  unquiet_bed: {
+    profile: "fp_seated",
+    posOffset: [0, 0.08, 0.4],
+    portraitFov: 108,
+    portraitPosOffset: [-0.42, -0.1, 2.72],
+    portraitPitchOffset: -0.22,
+    portraitYaw: 0.42,
+  },
   crowded_table: { profile: "fp_intimate", posOffset: [0, 0.1, 0.45] },
-  dark_hall: { profile: "fp_standing", posOffset: [0, 0.06, 0.7] },
+  dark_hall: {
+    profile: "fp_standing",
+    posOffset: [0, 0.06, 0.7],
+    portraitFov: 112,
+    portraitPosOffset: [0, -0.06, 2.45],
+    portraitPitchOffset: -0.1,
+    portraitYaw: 0.06,
+  },
   storm_pane: { profile: "fp_lookup", posOffset: [0, 0.08, 0.55], pitchOffset: 0.02 },
-  open_door: { profile: "fp_overlook", posOffset: [0, 0.1, 0.7], pitchOffset: 0.04 },
+  open_door: {
+    profile: "fp_overlook",
+    posOffset: [0, 0.1, 0.7],
+    pitchOffset: 0.04,
+    portraitFov: 100,
+    portraitPosOffset: [0.12, 0.0, 1.55],
+    portraitPitchOffset: -0.05,
+    portraitYaw: -0.1,
+  },
 });

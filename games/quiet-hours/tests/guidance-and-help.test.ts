@@ -574,5 +574,11 @@ describe("Follow-up HUD stack, Lighthouse tower raycast, and portrait title fixe
     expect(rooms).toContain("buildDarkHall");
     expect(rooms).toContain("buildStormPane");
     expect(rooms).toContain("buildOpenDoor");
+    expect(rooms).toContain('wall: "#868e9e"');
+    expect(rooms).not.toContain('wall: "#d6c7a8"');
+    expect(rooms).toContain("makeRockingChair3D");
+    const kit = fs.readFileSync(path.resolve(import.meta.dirname, "../src/render/sketch-kit.ts"), "utf8");
+    expect(kit).toContain("TubeGeometry(rockerCurve, 28, rockerTube");
+    expect(kit).toContain("rockerTube = 0.038");
   });
 });

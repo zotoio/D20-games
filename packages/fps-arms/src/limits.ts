@@ -12,7 +12,7 @@ export const THUMB_CURL_MAX = {
 } as const;
 
 export const WRIST_TWIST_MAX_DEG = 35;
-export const WRIST_FLEX_MAX_DEG = 70;
+export const WRIST_FLEX_MAX_DEG = 95;
 
 export const VIEWMODEL_FOV = 58;
 export const HIP_COVERAGE_MIN = 10;

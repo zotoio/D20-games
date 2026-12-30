@@ -45,9 +45,9 @@ const RIFLE: WeaponPoses = {
     bolt: { Index: [22, 14, 8], Middle: [54, 66, 38], Ring: [60, 72, 42], Little: [56, 68, 40], Thumb: [28, 36, 18] },
   },
   R: {
-    hip: { Index: [12, 16, 8], Middle: [68, 80, 50], Ring: [74, 86, 52], Little: [70, 82, 50], Thumb: [42, 52, 32] },
-    ads: { Index: [10, 12, 6], Middle: [60, 72, 44], Ring: [66, 78, 48], Little: [62, 74, 44], Thumb: [38, 48, 30] },
-    reload: { Index: [8, 10, 6], Middle: [66, 80, 48], Ring: [72, 86, 52], Little: [68, 82, 48], Thumb: [40, 52, 30] },
+    hip: { Index: [78, 92, 62], Middle: [68, 80, 50], Ring: [74, 86, 52], Little: [70, 82, 50], Thumb: [52, 64, 40] },
+    ads: { Index: [72, 86, 56], Middle: [60, 72, 44], Ring: [66, 78, 48], Little: [62, 74, 44], Thumb: [50, 60, 36] },
+    reload: { Index: [74, 88, 58], Middle: [66, 80, 48], Ring: [72, 86, 52], Little: [68, 82, 48], Thumb: [50, 60, 36] },
   },
 };
 
@@ -149,6 +149,17 @@ function lerpPose(a: HandPose, b: HandPose, t: number): HandPose {
     Little: mix(a.Little, b.Little),
     Thumb: mix(a.Thumb, b.Thumb) as ThumbCurl,
   };
+}
+
+/** Drop the firing index into the trigger well. Curl alone leaves it parked on the receiver. */
+function tuckTriggerFinger(root: THREE.Object3D): void {
+  const meta = boneOf(root, "Index_Metacarpal_R");
+  const prox = boneOf(root, "Index_Proximal_R");
+  if (meta) {
+    meta.rotateX(THREE.MathUtils.degToRad(-28));
+    meta.rotateY(THREE.MathUtils.degToRad(-40));
+  }
+  if (prox) prox.rotateY(THREE.MathUtils.degToRad(36));
 }
 
 function applyHandPose(root: THREE.Object3D, side: "L" | "R", pose: HandPose): void {
@@ -463,9 +474,11 @@ function tuneGloveMaterials(root: THREE.Object3D, look: ArmsLook): THREE.Materia
       m.polygonOffsetUnits = obj.name.startsWith("Cuff_") || obj.name.startsWith("WristCap_") ? -1 : 0;
       const liftAvg = (lift[0] + lift[1] + lift[2]) / 3;
       if (obj.name.startsWith("WristCap_") || obj.name.startsWith("Cuff_")) {
-        m.color.setHex(obj.name.startsWith("Cuff_") ? palette.cuff : palette.glove).multiplyScalar(liftAvg);
-        m.roughness = palette.roughness;
+        const cuffLift = look === "aegis" ? 0.52 : liftAvg;
+        m.color.setHex(obj.name.startsWith("Cuff_") ? palette.cuff : palette.glove).multiplyScalar(cuffLift);
+        m.roughness = look === "aegis" ? 0.92 : palette.roughness;
         m.metalness = 0.02;
+        m.envMapIntensity = look === "aegis" ? 0.08 : m.envMapIntensity;
       } else if (m.name.includes("GloveLeather") || m.name.includes("GloveFabric")) {
         m.color.setHex(palette.glove).multiplyScalar(liftAvg);
         m.roughness = palette.roughness;
@@ -559,6 +572,7 @@ export function poseSkinnedHands(root: THREE.Object3D, id: WeaponId, aim: number
     const hip = lerpPose(poses[side].hip, poses[side].ads, adsT);
     if (side === "R") {
       applyHandPose(root, side, lerpPose(hip, poses.R.reload, relT * 0.35));
+      tuckTriggerFinger(root);
       continue;
     }
     const reached = lerpPose(poses.L.travel, poses.L.reload, motion.wrap);

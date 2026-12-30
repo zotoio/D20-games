@@ -73,7 +73,7 @@ export class WorldView {
       cloudUniforms.uCloud.value.set(biome.clouds?.cover ?? 0, biome.clouds?.height ?? 3000, 0, 0);
       if (biome.clouds) {
         cloudUniforms.uCloudColor.value.set(biome.clouds.color);
-        this.clouds = cloudDeck(lib, planet.radius, biome);
+        this.clouds = cloudDeck(lib, planet.radius, biome, this.stage.live.postLite);
         scene.add(this.clouds);
       }
     }

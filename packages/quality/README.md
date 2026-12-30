@@ -63,8 +63,8 @@ The result is `mobile`, `low`, `medium`, `high`, or `ultra`. If the game canvas 
 - Step order: resolution scale, DPR cap, post-FX, particles, shadows, draw distance/fog, then LOD bias
 - If every knob is already cut and p90 is still below target, Auto demotes Ultra → High → Medium → Low
 - Values ramp, so fog, far plane, resolution, and LOD bias do not pop
-- Any override other than `auto` disables the governor
-- Optional `fpsPolicy: "pace"` applies only while the resolved preset is Mobile. It locks 40 fps, then 30 fps, before quality steps drop. Desktop and manual presets stay on the quality policy and the budget frame rate.
+- Any override other than `auto` disables quality stepping. A manual tier still wins.
+- Optional `fpsPolicy: "pace"` applies on a mobile device, including when the player picks Low or another manual tier. It locks 40 fps, then 30 fps, before quality steps drop. Desktop stays on the quality policy and 60 fps.
 
 `AdaptiveView` fields the game should apply:
 

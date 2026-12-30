@@ -2610,7 +2610,9 @@ export class HighlandStage {
     readonly postScale: number;
     readonly particleScale: number;
     readonly shadowMapSize: number;
+    readonly lite?: boolean;
   }): void {
+    this.tiltShift?.setLite(opts.lite === true);
     syncTiltShiftToDrawingBuffer(this.renderer, this.tiltShift, opts.pixelRatio);
     this.qualityFogScale = opts.fogScale;
     this.qualityPostScale = opts.postScale;

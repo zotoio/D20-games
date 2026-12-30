@@ -862,6 +862,7 @@ export class HighlandFuryApp {
       postScale: view.postScale,
       particleScale: view.particleScale,
       shadowMapSize: budget.shadowMapSize,
+      lite: this.governor.preset === "mobile",
     });
     this.lastAppliedQuality = appliedQualityFromGovernor(this.governor.pixelRatio, view);
     this.governor.publish();

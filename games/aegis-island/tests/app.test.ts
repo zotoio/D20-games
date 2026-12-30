@@ -1,23 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { Pacer } from "../src/app/pacer.ts";
+import { aegisGovernedRenderScale } from "../src/app/quality.ts";
 
-describe("pacer", () => {
-  const run = (p: Pacer, fps: number, seconds: number) => {
-    for (let t = 0; t < seconds; t += 1 / fps) p.step(1 / fps, 60);
-  };
-
-  it("lowers the resolution when frames run long, but not past sixty percent", () => {
-    const p = new Pacer();
-    run(p, 20, 3);
-    expect(p.scale).toBeCloseTo(0.9);
-    run(p, 20, 60);
-    expect(p.scale).toBeCloseTo(0.6);
-  });
-
-  it("raises it again once there is time to spare", () => {
-    const p = new Pacer();
-    run(p, 20, 60);
-    run(p, 120, 200);
-    expect(p.scale).toBeCloseTo(1);
+describe("Aegis resolution", () => {
+  it("scales canvas resolution from the user slider and AdaptiveSession only", () => {
+    expect(aegisGovernedRenderScale(1, 1, 1, 2)).toBe(1);
+    expect(aegisGovernedRenderScale(0.8, 1.5, 2, 2)).toBeCloseTo(0.6);
+    expect(aegisGovernedRenderScale(1, 1, 3, 1)).toBe(1);
   });
 });

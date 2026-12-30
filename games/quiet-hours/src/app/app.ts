@@ -442,6 +442,7 @@ export class QuietHoursApp {
     this.quality.setBasePixelRatio(window.devicePixelRatio || 1);
     const ratio = this.quality.pixelRatio;
     this.renderer.resize(window.innerWidth || 1, window.innerHeight || 1, quietDrawQuality(this.quality.preset), ratio);
+    this.renderer.setCharcoalMobile(this.quality.preset === "mobile");
     this.appliedRatio = ratio;
     this.quality.publish();
     this.perf.textContent = formatAdaptiveHud({

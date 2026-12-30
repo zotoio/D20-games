@@ -90,7 +90,7 @@ export class Stage {
   }
 
   private makePost(): Post {
-    return new Post(this.renderer, this.scene, this.camera, this.live.samples, this.vmScene, this.vmCamera);
+    return new Post(this.renderer, this.scene, this.camera, this.live.samples, this.vmScene, this.vmCamera, this.live.postLite);
   }
 
   private shadows(): void {
@@ -115,6 +115,7 @@ export class Stage {
     this.quality = preset;
     this.live = next;
     this.governedRatio = pixelRatio;
+    shared.uAirSteps.value = next.postLite ? 7 : 14;
     if (rebuild) {
       this.shadows();
       this.post.dispose();
@@ -123,7 +124,7 @@ export class Stage {
       this.scene.traverse((o) => {
         if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) (m as THREE.Material).needsUpdate = true;
       });
-    }
+    } else this.post.setLite(this.live.postLite);
     this.resize(this.width, this.height, this.ratio);
   }
 

@@ -28,7 +28,7 @@ const H = (fn, arg) => hooks(page, fn, arg);
 const cdp = await page.context().newCDPSession(page);
 await waitScreen(page, "title");
 await H((h, quality) => {
-  h.settings({ quality, shadows: true, autoScale: false, startKit: "all", infiniteAmmo: true, autosave: 300, pursuit: 0, damageTaken: 0.3, enemyHealth: 0.5, healthRegen: 10, grain: 0, fringe: 0.5, showClock: false });
+  h.settings({ quality, shadows: true, startKit: "all", infiniteAmmo: true, autosave: 300, pursuit: 0, damageTaken: 0.3, enemyHealth: 0.5, healthRegen: 10, grain: 0, fringe: 0.5, showClock: false });
   h.setSeed(1977);
 }, draft ? "low" : "ultra");
 await page.waitForTimeout(500);

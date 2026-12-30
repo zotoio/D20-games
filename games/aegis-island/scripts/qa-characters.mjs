@@ -72,7 +72,7 @@ async function rawShot(page, cdp, name) {
 }
 
 async function measurePerf(page, quality) {
-  await hooks(page, (h, q) => h.settings({ quality: q, autoScale: false }), quality);
+  await hooks(page, (h, q) => h.settings({ quality: q }), quality);
   await settle(page, 0.8);
   const res = await hooks(page, (h) => {
     const gl = h.app.renderer.getContext();
@@ -113,7 +113,7 @@ try {
   const cdp = await page.context().newCDPSession(page);
   await waitScreen(page, "title", 180_000);
   await hooks(page, (h) => {
-    h.settings({ quality: "ultra", autoScale: false, weather: "clear", shadows: true, startKit: "all", infiniteAmmo: true, grain: 0, fringe: 0, showClock: false });
+    h.settings({ quality: "ultra", weather: "clear", shadows: true, startKit: "all", infiniteAmmo: true, grain: 0, fringe: 0, showClock: false });
     h.setSeed(1977);
   });
   await page.waitForTimeout(400);

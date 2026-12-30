@@ -71,7 +71,7 @@ const STEP_COUNT = ADAPTIVE_STEPS.length;
 /**
  * Runtime quality governor. Watches p90 frame time over about 2 seconds and
  * walks resolution, DPR, post, particles, shadows, draw distance, then LOD.
- * Manual overrides other than Auto disable the governor.
+ * Manual overrides other than Auto disable quality stepping. Pace can still lock fps.
  */
 export class AdaptiveGovernor {
   readonly preset: QualityPresetId;
@@ -181,7 +181,6 @@ export class AdaptiveGovernor {
     const p90 = percentile(this.samples, 0.9);
     this.ramp(dtSec);
 
-    if (!this.governorEnabled) return this.snapshot(false, "hold", p90);
     if (this.elapsed < this.warmupSec) return this.snapshot(false, "hold", p90);
 
     if (this.cooldown > 0) {
@@ -202,7 +201,7 @@ export class AdaptiveGovernor {
         this.lockFps(this.targetFpsValue > 40 ? 40 : this.floorFps);
         direction = "down";
         changed = true;
-      } else if (this.dropHold >= this.dropHoldSec && this.stepIndex < STEP_COUNT) {
+      } else if (this.governorEnabled && this.dropHold >= this.dropHoldSec && this.stepIndex < STEP_COUNT) {
         this.stepIndex += 1;
         this.targetView = viewForStep(this.preset, this.stepIndex, this.basePixelRatio);
         this.dropHold = 0;
@@ -226,7 +225,12 @@ export class AdaptiveGovernor {
         this.lockFps(higher);
         direction = "up";
         changed = true;
-      } else if (this.raiseHold >= this.raiseHoldSec && this.stepIndex > 0 && this.targetFpsValue >= this.preferredFps) {
+      } else if (
+        this.governorEnabled &&
+        this.raiseHold >= this.raiseHoldSec &&
+        this.stepIndex > 0 &&
+        this.targetFpsValue >= this.preferredFps
+      ) {
         this.stepIndex -= 1;
         this.targetView = viewForStep(this.preset, this.stepIndex, this.basePixelRatio);
         this.raiseHold = 0;

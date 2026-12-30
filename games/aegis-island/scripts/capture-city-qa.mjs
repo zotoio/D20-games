@@ -102,7 +102,7 @@ async function measurePreset(page, quality, def) {
   await hooks(
     page,
     (h, q) => {
-      h.settings({ quality: q, autoScale: false });
+      h.settings({ quality: q });
     },
     quality,
   );
@@ -183,7 +183,7 @@ try {
   const cdp = await page.context().newCDPSession(page);
   await waitScreen(page, "title", 180_000);
   await hooks(page, (h) => {
-    h.settings({ quality: "ultra", autoScale: false, weather: "clear", shadows: true, startKit: "all", infiniteAmmo: true, grain: 0, fringe: 0.15, showClock: false, timeFlows: false });
+    h.settings({ quality: "ultra", weather: "clear", shadows: true, startKit: "all", infiniteAmmo: true, grain: 0, fringe: 0.15, showClock: false, timeFlows: false });
     h.setSeed(1977);
   });
   await page.waitForTimeout(500);
@@ -244,7 +244,7 @@ try {
     await mPage.goto(`${server.base}/play/?qa=1&seed=1977`);
     await waitScreen(mPage, "title", 180_000);
     await hooks(mPage, (h) => {
-      h.settings({ quality: "medium", autoScale: false, weather: "clear", timeFlows: false });
+      h.settings({ quality: "medium", weather: "clear", timeFlows: false });
       h.setSeed(1977);
     });
     await mPage.waitForTimeout(400);
@@ -276,7 +276,7 @@ try {
     await rPage.goto(`${server.base}/play/?qa=1&seed=1977`);
     await waitScreen(rPage, "title", 180_000);
     await hooks(rPage, (h) => {
-      h.settings({ quality: "ultra", autoScale: false, weather: "clear", shadows: true, grain: 0, fringe: 0.1, showClock: false, timeFlows: false });
+      h.settings({ quality: "ultra", weather: "clear", shadows: true, grain: 0, fringe: 0.1, showClock: false, timeFlows: false });
       h.setSeed(1977);
     });
     await rPage.waitForTimeout(400);

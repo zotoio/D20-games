@@ -25,6 +25,7 @@ const profiles = [
   { name: "iphone", device: devices["iPhone 13"] },
   { name: "pixel", device: devices["Pixel 7"] },
 ];
+const PLAY_GOTO = { timeout: 120_000 };
 
 async function touchSwipe(page, x1, y1, x2, y2) {
   const session = await page.context().newCDPSession(page);
@@ -110,19 +111,15 @@ async function assertLayout(page, label) {
 }
 
 function assertGovernorPolicy(label, play) {
-  if (play.override !== "auto") return;
   const presets = new Set(["low", "mobile", "medium", "high", "ultra"]);
-  if (!presets.has(play.quality) || play.quality !== play.startQuality) {
+  if (!presets.has(play.quality)) {
+    throw new Error(`${label}: governor preset ${play.quality} is not a known tier`);
+  }
+  if (play.override === "auto" && play.quality !== play.startQuality) {
     throw new Error(`${label}: governor preset ${play.quality} does not match boot policy ${play.startQuality}`);
   }
-  if (play.quality === "mobile") {
-    if (play.fpsPolicy !== "pace" || (play.targetFps !== 30 && play.targetFps !== 40)) {
-      throw new Error(`${label}: mobile policy expected pace at 30 or 40 fps, got ${play.fpsPolicy} ${play.targetFps}`);
-    }
-    return;
-  }
-  if (play.fpsPolicy !== "quality") {
-    throw new Error(`${label}: ${play.quality} policy expected quality pacing, got ${play.fpsPolicy}`);
+  if (play.fpsPolicy !== "pace" || (play.targetFps !== 30 && play.targetFps !== 40 && play.targetFps !== 60)) {
+    throw new Error(`${label}: mobile device expected pace at 60, 40, or 30 fps, got ${play.fpsPolicy} ${play.targetFps}`);
   }
 }
 
@@ -189,7 +186,7 @@ async function runDesktopAudio() {
   const page = await context.newPage();
   const errors = [];
   collectConsole(page, errors);
-  await page.goto(`${baseUrl}/play/?qa=1&seed=1977`);
+  await page.goto(`${baseUrl}/play/?qa=1&seed=1977`, PLAY_GOTO);
   await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__));
   await page.getByRole("button", { name: "Play" }).click();
   await page.waitForFunction(() => window.__GAME_TEST_HOOKS__.getDiagnostics().screen === "play");
@@ -246,7 +243,7 @@ async function runPortraitTouchLineClear() {
   const page = await context.newPage();
   const errors = [];
   collectConsole(page, errors);
-  await page.goto(`${baseUrl}/play/?qa=1&seed=1977`);
+  await page.goto(`${baseUrl}/play/?qa=1&seed=1977`, PLAY_GOTO);
   await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__));
   await page.getByRole("button", { name: "Play" }).tap();
   await page.waitForFunction(() => window.__GAME_TEST_HOOKS__.getDiagnostics().screen === "play");
@@ -301,7 +298,7 @@ async function runProfile(profile) {
   const page = await context.newPage();
   const errors = [];
   collectConsole(page, errors);
-  await page.goto(`${baseUrl}/play/?qa=1&seed=1977`);
+  await page.goto(`${baseUrl}/play/?qa=1&seed=1977`, PLAY_GOTO);
   await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__));
   await page.getByRole("button", { name: "Play" }).tap();
   await page.waitForFunction(() => window.__GAME_TEST_HOOKS__.getDiagnostics().screen === "play");
@@ -387,7 +384,7 @@ async function runNarrowLayouts() {
       deviceScaleFactor: 2,
     });
     const page = await context.newPage();
-    await page.goto(`${baseUrl}/play/?qa=1&seed=1977`);
+    await page.goto(`${baseUrl}/play/?qa=1&seed=1977`, PLAY_GOTO);
     await page.waitForFunction(() => Boolean(window.__GAME_TEST_HOOKS__));
     await page.getByRole("button", { name: "Play" }).tap();
     await page.waitForFunction(() => window.__GAME_TEST_HOOKS__.getDiagnostics().screen === "play");

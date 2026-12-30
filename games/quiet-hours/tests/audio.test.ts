@@ -49,6 +49,7 @@ class MockAudioParam {
   linearRampToValueAtTime(v: number, _t: number) {
     this.value = v;
   }
+  cancelScheduledValues(_t: number) {}
   exponentialRampToValueAtTime(v: number, _t: number) {
     this.value = v;
   }
@@ -73,12 +74,14 @@ class MockAudioBuffer {
   readonly numberOfChannels: number;
   readonly length: number;
   readonly sampleRate: number;
+  readonly duration: number;
   private readonly channels: Float32Array[];
 
   constructor(channels: number, length: number, sampleRate: number) {
     this.numberOfChannels = channels;
     this.length = length;
     this.sampleRate = sampleRate;
+    this.duration = length / sampleRate;
     this.channels = Array.from({ length: channels }, () => new Float32Array(length));
   }
 
@@ -249,21 +252,14 @@ describe("adaptive ambient audio state & DSP math", () => {
     expect(scarceJar.caveSend).toBeGreaterThan(fullJar.caveSend);
   });
 
-  it("drives Switchboard City radio-static harmonics when cross-patched and clears when wired straight", () => {
+  it("raises rain level on the Storm Pane and thins it as breaths land", () => {
     const state = createInitialNarrativeState(1984);
-    const sim = MECHANIC_REGISTRY.switchboard_city(new SeededRng(1), state);
-    const crossSnap = sim.snapshot();
-    const crossCtx = extractAudioSceneContext(crossSnap, state);
-    const crossPlan = computeStemTargets(createStemWeights("dissociated"), 0.8, crossCtx);
-    expect(crossCtx.crossPatchedCount).toBe(4);
-    expect(crossPlan.radioStaticGain).toBeGreaterThan(0);
-
-    sim.invokeAction("wire_honest", () => {});
-    const straightSnap = sim.snapshot();
-    const straightCtx = extractAudioSceneContext(straightSnap, state);
-    const straightPlan = computeStemTargets(createStemWeights("grounded"), 0.8, straightCtx);
-    expect(straightCtx.crossPatchedCount).toBe(0);
-    expect(straightPlan.radioStaticGain).toBe(0);
+    const sim = MECHANIC_REGISTRY.storm_pane(new SeededRng(1), state);
+    const stormCtx = extractAudioSceneContext(sim.snapshot(), state);
+    expect(stormCtx.rainLevel).toBeGreaterThan(0.5);
+    sim.driveForStance("honest", () => {});
+    const clearCtx = extractAudioSceneContext(sim.snapshot(), state);
+    expect(clearCtx.rainLevel).toBeLessThan(stormCtx.rainLevel);
   });
 
   it("computes mirrored interval chords for Symmetry Thief and orbiting harmonic partials for Local Gravity Garden", () => {
@@ -291,9 +287,9 @@ describe("adaptive ambient audio state & DSP math", () => {
     const state = {
       ...createInitialNarrativeState(1984),
       emotionalState: "unspoken_storm" as const,
-      activeEnding: "quiet_fracture" as const,
+      activeEnding: "dawn" as const,
     };
-    const stormSim = MECHANIC_REGISTRY.borrowed_hours(new SeededRng(9), state);
+    const stormSim = MECHANIC_REGISTRY.open_door(new SeededRng(9), state);
     const ctx = extractAudioSceneContext(stormSim.snapshot(), state, undefined, true);
     expect(ctx.isEnding).toBe(true);
     expect(ctx.emotion).toBe("grounded");
@@ -347,15 +343,7 @@ describe("QuietHoursAudio WebAudio lifecycle integration", () => {
     expect(audio.running).toBe(true);
 
     const state = createInitialNarrativeState(1984);
-    const weirdScenes = [
-      "borrowed_hours",
-      "choir_of_machines",
-      "echo_cartographer",
-      "salt_and_silence",
-      "switchboard_city",
-      "symmetry_thief",
-      "local_gravity_garden",
-    ] as const;
+    const weirdScenes = ["unquiet_bed", "crowded_table", "dark_hall", "storm_pane", "open_door"] as const;
 
     for (const id of weirdScenes) {
       const sim = MECHANIC_REGISTRY[id](new SeededRng(42), state);
@@ -398,7 +386,7 @@ describe("QuietHoursAudio WebAudio lifecycle integration", () => {
     const summary = audio.getStateSummary();
     expect(summary.running).toBe(true);
     expect(summary.ambientIntensity).toBe(settings.ambientIntensity);
-    expect(summary.activeOrbitVoices).toBe(3);
+    expect(summary.activeOrbitVoices).toBe(0);
 
     audio.applySettings({ ...settings, muted: true, ambientIntensity: 0.35 });
     expect(audio.getStateSummary().muted).toBe(true);
@@ -440,7 +428,7 @@ describe("QuietHoursAudio WebAudio lifecycle integration", () => {
   it("resolves distinct harmonic palettes across Acts I-V and endings", () => {
     const p1 = resolveHarmonicPalette("act1", null);
     const p5 = resolveHarmonicPalette("act5", null);
-    const pEnd = resolveHarmonicPalette("act5", "shared_harbour");
+    const pEnd = resolveHarmonicPalette("act5", "dawn");
     expect(p1.id).not.toBe(p5.id);
     expect(pEnd.id).toBeTruthy();
   });
@@ -516,7 +504,7 @@ describe("organic interaction foley palette & true silence guarantees", () => {
     expect(fastTrace.pan).toBeGreaterThan(0);
   });
 
-  it("maps every single one of the 19 mechanics to an organic wood/paper/felt/glass/pebble profile", () => {
+  it("maps every night-house stage to an organic wood/paper/felt/glass/pebble profile", () => {
     const state = createInitialNarrativeState(1984);
     const v = computeOrganicVariation(12345);
     const seenLayers = new Set<string>();

@@ -9,7 +9,9 @@ export interface QuietHoursTestHooks {
   jumpToScene(id: MechanicId, emotion?: EmotionalState): void;
   invokeAction(actionId: string): void;
   commitChoice(choiceId: string): void;
-  playFullBranch(branch: "shared_harbour" | "honest_morning" | "borrowed_loop" | "quiet_fracture"): void;
+  playFullBranch(branch?: string): void;
+  completeCurrentStage(): void;
+  captureAudio(seconds: number): Promise<string>;
   recreateRenderer(): void;
   look(): { mean: number; spread: number; colour: number; black: number; white: number } | null;
   getDiagnostics(): {
@@ -37,6 +39,8 @@ export interface QuietHoursTestHooks {
     reducedMotion: boolean;
     highContrastInk: boolean;
     dyslexiaFont: boolean;
+    chapterComplete: boolean;
+    objective: string;
   };
 }
 
@@ -57,58 +61,46 @@ export function attachTestHooks(app: QuietHoursApp): void {
     commitChoice: (choiceId) => app.engine.commitChoice(choiceId, { allowEarly: true }),
     recreateRenderer: () => app.recreateRenderer(),
     look: () => app.renderer.sampleFrame(),
-    playFullBranch: (branch) => {
+    completeCurrentStage: () => {
+      app.engine.session.scene.driveForStance("honest", () => {});
+      app.stepSeconds(0.2, true);
+    },
+    captureAudio: (seconds) =>
+      new Promise((resolve, reject) => {
+        const stream = app.audio.getCaptureStream();
+        if (!stream) {
+          reject(new Error("audio capture stream unavailable"));
+          return;
+        }
+        const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+          ? "audio/webm;codecs=opus"
+          : "audio/webm";
+        const rec = new MediaRecorder(stream, { mimeType: mime });
+        const chunks: Blob[] = [];
+        rec.ondataavailable = (ev) => {
+          if (ev.data.size > 0) chunks.push(ev.data);
+        };
+        rec.onerror = () => reject(new Error("MediaRecorder failed"));
+        rec.onstop = () => {
+          const blob = new Blob(chunks, { type: mime });
+          void blob.arrayBuffer().then((ab) => {
+            const buf = new Uint8Array(ab);
+            let binary = "";
+            const step = 0x8000;
+            for (let i = 0; i < buf.length; i += step) {
+              binary += String.fromCharCode(...buf.subarray(i, i + step));
+            }
+            resolve(btoa(binary));
+          }, () => reject(new Error("audio capture read failed")));
+        };
+        rec.start(250);
+        window.setTimeout(() => rec.stop(), Math.max(1, seconds) * 1000);
+      }),
+    playFullBranch: () => {
       app.engine.startNewJourney();
       for (const id of SCENE_ORDER) {
-        const meta = MECHANICS[id];
-        const stance = branch === "shared_harbour" || branch === "honest_morning" ? "honest" : "avoidant";
-        if (branch === "quiet_fracture" && id === "borrowed_hours") {
-          app.engine.invokeSceneAction("answer_guarded");
-          app.engine.invokeSceneAction("answer_guarded");
-          app.engine.invokeSceneAction("answer_guarded");
-        } else {
-          app.engine.session.scene.driveForStance(stance, () => {});
-        }
-        let choice = meta.effects[0]!.id;
-        if (branch === "honest_morning") {
-          // Honest & reunited without clearing every room/account (yields Honest Morning)
-          choice =
-            id === "booked_floor" ||
-            id === "split_shift" ||
-            id === "drifting_stop" ||
-            id === "choir_of_machines" ||
-            id === "misheard_street" ||
-            id === "borrowed_hours" ||
-            id === "local_gravity_garden"
-              ? meta.effects[0]!.id
-              : (meta.effects[1]?.id ?? meta.effects[0]!.id);
-          if (id === "peeled_number" || id === "salt_and_silence" || id === "tide_ledger" || id === "unreliable_lighthouse") {
-            choice = meta.effects[0]!.id;
-          }
-          if (id === "wrong_lyric_weather") choice = "clear_the_squall";
-          if (id === "missing_stair") choice = "only_strangers_fall";
-          if (id === "you_are_the_smell") choice = "fade_in_rain";
-          if (id === "ink_ground") choice = "erase_around_it";
-          if (id === "symmetry_thief") choice = "protect_the_mirror";
-        } else if (branch === "borrowed_loop") {
-          if (id === "borrowed_hours") {
-            app.engine.invokeSceneAction("rewind_15m");
-            app.engine.invokeSceneAction("rewind_15m");
-            app.engine.invokeSceneAction("rewind_15m");
-            choice = "rewind_until_safe";
-          } else {
-            choice = meta.effects[1]?.id ?? meta.effects[0]!.id;
-          }
-        } else if (branch === "quiet_fracture") {
-          if (id === "split_shift") choice = "keep_split";
-          else if (id === "borrowed_hours") choice = "leave_words_unfinished";
-          else if (id === "booked_floor" || id === "drifting_stop" || id === "peeled_number" || id === "salt_and_silence" || id === "tide_ledger" || id === "unreliable_lighthouse") {
-            choice = meta.effects[0]!.id;
-          } else {
-            choice = meta.effects[1]?.id ?? meta.effects[0]!.id;
-          }
-        }
-        app.engine.commitChoice(choice);
+        app.engine.session.scene.driveForStance("honest", () => {});
+        app.engine.commitChoice(MECHANICS[id].effects[0]!.id, { allowEarly: true });
       }
       app.stepSeconds(0.25, true);
     },
@@ -140,6 +132,8 @@ export function attachTestHooks(app: QuietHoursApp): void {
         reducedMotion: app.engine.settings.reducedMotion,
         highContrastInk: app.engine.settings.highContrastInk,
         dyslexiaFont: app.engine.settings.dyslexiaFont,
+        chapterComplete: Boolean(snap.chapterComplete),
+        objective: snap.statusLine,
       };
     },
   };

@@ -229,7 +229,7 @@ export function applySceneChoice(
     journalEntries: nextJournal,
   };
 
-  if (sceneId === "local_gravity_garden") {
+  if (sceneId === "open_door") {
     const ending = resolveEnding(nextState);
     const unlocked = nextState.unlockedEndings.includes(ending)
       ? nextState.unlockedEndings
@@ -249,31 +249,9 @@ export function applySceneChoice(
   };
 }
 
-/**
- * Resolves one of the four genuinely distinct endings from accumulated persistent flags:
- * - borrowed_loop: heavy reliance on borrowed hours / rewinds (>= 4 hours borrowed or >= 3 Nora rewinds)
- * - shared_harbour: high candour (>= 7), balanced accounts (>= 5), reunited halves, <= 2 borrowed hours, >= 2 rooms remembered
- * - honest_morning: grounded honesty (>= 5 truths, reunited halves, <= 3 borrowed hours) without requiring perfection
- * - quiet_fracture: unreunited split shift OR avoidant path (< 5 truths)
- */
-export function resolveEnding(state: NarrativeState): EndingId {
-  const noraRewinds = state.npcMemories.nora?.rewindsWitnessed ?? 0;
-  if (state.hoursBorrowed >= 4 || noraRewinds >= 3) {
-    return "borrowed_loop";
-  }
-  if (
-    state.halvesReunited &&
-    state.truthsSpoken >= 7 &&
-    state.debtsSettled >= 5 &&
-    state.hoursBorrowed <= 2 &&
-    state.roomsRemembered.length >= 2
-  ) {
-    return "shared_harbour";
-  }
-  if (state.halvesReunited && state.truthsSpoken >= 5 && state.hoursBorrowed <= 3) {
-    return "honest_morning";
-  }
-  return "quiet_fracture";
+/** The night always resolves into dawn. There is no fail state. */
+export function resolveEnding(_state: NarrativeState): EndingId {
+  return "dawn";
 }
 
 export function getNextSceneId(sceneId: MechanicId): MechanicId | null {

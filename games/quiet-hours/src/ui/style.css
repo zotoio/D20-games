@@ -617,6 +617,24 @@ body.high-contrast .help-overlay {
   color: var(--qh-muted);
 }
 
+.stage-goal-line {
+  margin: 0.35rem 0 0;
+  font-size: clamp(13px, 3.2vw, 16px);
+  color: var(--qh-ink);
+  letter-spacing: 0.01em;
+  animation: stage-goal-fade 5.2s ease forwards;
+}
+
+@keyframes stage-goal-fade {
+  0%,
+  62% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 .scene-whisper-title {
   font-family: var(--qh-font-display);
   font-size: clamp(13px, 3.4vw, 17px);

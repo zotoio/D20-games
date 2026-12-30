@@ -49,7 +49,7 @@ export class QuietHoursApp {
     targetY: number;
   } | null = null;
   private lastActIndex = 0;
-  private lastSceneId: MechanicId = "booked_floor";
+  private lastSceneId: MechanicId = "unquiet_bed";
   private lastChapterComplete = false;
   private lastGoalProgress = 0;
   private readonly isTouchCapable: boolean;

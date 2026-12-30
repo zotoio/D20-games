@@ -22,25 +22,11 @@ export type EnvironmentId =
   | "rooftop_garden";
 
 export const CHAPTER_ENVIRONMENT: Readonly<Record<MechanicId, EnvironmentId>> = {
-  booked_floor: "harbour_cafe",
-  split_shift: "harbour_cafe",
-  drifting_stop: "bus_kerb",
-  choir_of_machines: "printworks_hall",
-  misheard_street: "rainy_terrace",
-  wrong_lyric_weather: "rainy_terrace",
-  peeled_number: "rainy_terrace",
-  one_digit: "rainy_terrace",
-  missing_stair: "stairwell_hall",
-  switchboard_city: "switchboard_office",
-  you_are_the_smell: "wet_alley",
-  ink_ground: "ink_archive",
-  symmetry_thief: "mirror_quay",
-  salt_and_silence: "salt_flat",
-  echo_cartographer: "sea_cave",
-  tide_ledger: "warehouse_jetty",
-  unreliable_lighthouse: "sea_headland_lighthouse",
-  borrowed_hours: "kitchen_interior",
-  local_gravity_garden: "rooftop_garden",
+  unquiet_bed: "harbour_cafe",
+  crowded_table: "kitchen_interior",
+  dark_hall: "stairwell_hall",
+  storm_pane: "harbour_cafe",
+  open_door: "rooftop_garden",
 };
 
 export interface EnvironmentRig {

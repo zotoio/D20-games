@@ -2,7 +2,7 @@ export const SIM_DT = 1 / 60;
 export const DEFAULT_SEED = 1984;
 
 export const STORAGE_KEYS = {
-  save: "quiet-hours/save-v1",
+  save: "quiet-hours/save-v2",
   settings: "quiet-hours/settings-v1",
   seenHelp: "quiet-hours/help-seen-v1",
 } as const;

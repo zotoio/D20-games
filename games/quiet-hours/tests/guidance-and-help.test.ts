@@ -261,9 +261,9 @@ describe("Event-driven lantern guidance envelope", () => {
   });
 });
 
-describe("Per-chapter help content (all 19 chapters)", () => {
-  it("defines unique, non-empty, chapter-specific help entries matching all 19 MECHANIC_IDS", () => {
-    expect(MECHANIC_IDS.length).toBe(19);
+describe("Per-chapter help content (all five stages)", () => {
+  it("defines unique, non-empty, chapter-specific help entries matching all MECHANIC_IDS", () => {
+    expect(MECHANIC_IDS.length).toBe(5);
     const seenObjectGlyphs = new Set<string>();
     const seenGoalGlyphs = new Set<string>();
     const seenShortLines = new Set<string>();
@@ -283,9 +283,9 @@ describe("Per-chapter help content (all 19 chapters)", () => {
       seenShortLines.add(h.shortLine);
     }
 
-    expect(seenObjectGlyphs.size).toBe(19);
-    expect(seenGoalGlyphs.size).toBe(19);
-    expect(seenShortLines.size).toBe(19);
+    expect(seenObjectGlyphs.size).toBe(5);
+    expect(seenGoalGlyphs.size).toBe(5);
+    expect(seenShortLines.size).toBe(5);
   });
 
   it("gates help overlay prose strictly by textDensity and pauses gameplay input while open", () => {
@@ -422,7 +422,7 @@ describe("First-entry auto mechanic intro (non-blocking & persisted)", () => {
       expect(engine.helpIntroActive).toBe(true);
       expect(engine.helpIntroReason).toBe("first_entry");
       expect(engine.modal).toBe("none");
-      expect(engine.seenHelpChapters.has("booked_floor")).toBe(true);
+      expect(engine.seenHelpChapters.has("unquiet_bed")).toBe(true);
 
       // Dismisses when player performs a tap or gesture
       expect(engine.dismissHelpIntro()).toBe(true);
@@ -447,15 +447,15 @@ describe("First-entry auto mechanic intro (non-blocking & persisted)", () => {
 
       // Persisted across a fresh engine instance (revisit does NOT auto-play first-entry intro)
       const revisited = new QuietHoursEngine(false);
-      expect(revisited.seenHelpChapters.has("booked_floor")).toBe(true);
-      revisited.jumpToScene("booked_floor");
+      expect(revisited.seenHelpChapters.has("unquiet_bed")).toBe(true);
+      revisited.jumpToScene("unquiet_bed");
       expect(
         revisited.updateHelpIntro(0.2, { drawProgress: 1, idleSeconds: 0, chapterComplete: false, progressed: false }),
       ).toBe(false);
       expect(revisited.helpIntroActive).toBe(false);
 
       // Unseen chapter still auto-plays on first entry
-      revisited.jumpToScene("misheard_street");
+      revisited.jumpToScene("crowded_table");
       expect(
         revisited.updateHelpIntro(0.2, { drawProgress: 1, idleSeconds: 0, chapterComplete: false, progressed: false }),
       ).toBe(true);
@@ -502,25 +502,28 @@ describe("Touch drag, Ink Ground study columns, and hidden choice raycast/commit
 
   it("gates engine.commitChoice on chapter readiness unless explicitly allowed", () => {
     const engine = new QuietHoursEngine(false);
-    engine.jumpToScene("you_are_the_smell");
+    engine.jumpToScene("unquiet_bed");
     expect(engine.snapshot().readyToResolve).toBe(false);
-    expect(engine.commitChoice("enter_kitchen_seen")).toBe(false);
-    expect(engine.state.currentSceneId).toBe("you_are_the_smell");
+    expect(engine.commitChoice("continue")).toBe(false);
+    expect(engine.state.currentSceneId).toBe("unquiet_bed");
 
-    // Once completed/ready, commitChoice succeeds and advances chapter
-    engine.invokeSceneAction("ride_dog_inside");
+    engine.invokeSceneAction("arrive_window");
+    engine.invokeSceneAction("breathe");
+    engine.invokeSceneAction("breathe");
+    engine.invokeSceneAction("breathe");
     expect(engine.snapshot().readyToResolve).toBe(true);
-    expect(engine.commitChoice("enter_kitchen_seen")).toBe(true);
-    expect(engine.state.currentSceneId).toBe("ink_ground");
+    expect(engine.commitChoice("continue")).toBe(true);
+    expect(engine.state.currentSceneId).toBe("crowded_table");
   });
 
-  it("wires dragMode for You Are the Smell & Lighthouse and builds full 10x6 Ink Ground grid including Study cols 8-9", () => {
-    const chPath = path.resolve(import.meta.dirname, "../src/render/chapters3d.ts");
-    const ch = fs.readFileSync(chPath, "utf8");
-    expect(ch).toContain('dragMode: "scent"');
-    expect(ch).toContain('dragMode: "beam"');
-    expect(ch).toMatch(/const buildInkGround[\s\S]*?const cols = 10;\s*const rows = 6;/);
-    expect(ch).toContain('choiceGroup.userData.drawProgress = choiceDraw;');
+  it("builds night-house interactables for each stage and keeps pointer capture wiring", () => {
+    const roomsPath = path.resolve(import.meta.dirname, "../src/render/night-rooms.ts");
+    const rooms = fs.readFileSync(roomsPath, "utf8");
+    expect(rooms).toContain('actionId: "arrive_window"');
+    expect(rooms).toContain('actionId: "breathe"');
+    expect(rooms).toContain("place_");
+    expect(rooms).toContain("light_");
+    expect(rooms).toContain('actionId: "walk_out"');
 
     const appPath = path.resolve(import.meta.dirname, "../src/app/app.ts");
     const appSrc = fs.readFileSync(appPath, "utf8");
@@ -563,10 +566,13 @@ describe("Follow-up HUD stack, Lighthouse tower raycast, and portrait title fixe
     expect(css).toMatch(/\.scene-whisper-title\s*\{[\s\S]*?white-space:\s*normal/);
   });
 
-  it("adds towerProxy to Unreliable Lighthouse and moves Lens wheel off Ferry 2 sightline", () => {
-    const chPath = path.resolve(import.meta.dirname, "../src/render/chapters3d.ts");
-    const ch = fs.readFileSync(chPath, "utf8");
-    expect(ch).toContain("const towerProxy = new THREE.Mesh(");
-    expect(ch).toMatch(/lever\.position\.set\(0\.0,\s*-0\.42,\s*-2\.55\)/);
+  it("maps the five night stages onto distinct first-person rooms", () => {
+    const roomsPath = path.resolve(import.meta.dirname, "../src/render/night-rooms.ts");
+    const rooms = fs.readFileSync(roomsPath, "utf8");
+    expect(rooms).toContain("buildUnquietBed");
+    expect(rooms).toContain("buildCrowdedTable");
+    expect(rooms).toContain("buildDarkHall");
+    expect(rooms).toContain("buildStormPane");
+    expect(rooms).toContain("buildOpenDoor");
   });
 });

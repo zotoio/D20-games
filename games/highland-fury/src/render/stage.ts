@@ -1,3 +1,4 @@
+import { warmupRenderer } from "@demos/render";
 import * as THREE from "three";
 import { COW_KINDS, COWS, type CowKind } from "../content/cows.ts";
 import { FOODS, type FoodKind } from "../content/foods.ts";
@@ -2218,6 +2219,30 @@ export class HighlandStage {
       tiltShift = null;
     }
     this.tiltShift = tiltShift;
+  }
+
+  async warmup(): Promise<void> {
+    const hidden: THREE.Object3D[] = [];
+    this.scene.traverse((object) => {
+      if (!object.visible) {
+        hidden.push(object);
+        object.visible = true;
+      }
+    });
+    await warmupRenderer(this.renderer, this.scene, this.camera);
+    for (const object of hidden) object.visible = false;
+  }
+
+  compileNow(): void {
+    const hidden: THREE.Object3D[] = [];
+    this.scene.traverse((object) => {
+      if (!object.visible) {
+        hidden.push(object);
+        object.visible = true;
+      }
+    });
+    this.renderer.compile(this.scene, this.camera);
+    for (const object of hidden) object.visible = false;
   }
 
   /**

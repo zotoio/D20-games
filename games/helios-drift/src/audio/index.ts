@@ -1,8 +1,53 @@
+import { audioWhen, createGameAudioContext } from "@demos/audio/web";
 import type { V3 } from "../world/vec.ts";
 import { LOOP_IDS, LOOPS, renderLoop, type LoopId } from "./loops.ts";
 import { Score, type Mood } from "./score.ts";
 import { SOUNDS } from "./sounds.ts";
 import { RATE } from "./voice.ts";
+
+const pcmLoops = new Map<LoopId, Float32Array<ArrayBuffer>>();
+const pcmTakes = new Map<string, Float32Array<ArrayBuffer>[]>();
+const pcmWaiting: (() => void)[] = [];
+let pcmDraining = false;
+
+function renderTakesPcm(name: string): Float32Array<ArrayBuffer>[] | null {
+  const have = pcmTakes.get(name);
+  if (have) return have;
+  const def = SOUNDS[name];
+  if (!def) return null;
+  const made = Array.from({ length: def[1] }, (_, i) => def[0](i * 7 + name.length));
+  pcmTakes.set(name, made);
+  return made;
+}
+
+function drainPcm(): void {
+  if (pcmDraining) return;
+  pcmDraining = true;
+  const step = () => {
+    const job = pcmWaiting.shift();
+    job?.();
+    if (pcmWaiting.length) setTimeout(step, 0);
+    else pcmDraining = false;
+  };
+  setTimeout(step, 0);
+}
+
+/** Renders loop and effect PCM on idle turns during load, before a gesture creates the AudioContext. */
+export function preloadHeliosAudio(): void {
+  if (pcmLoops.size + pcmTakes.size + pcmWaiting.length > 0) return;
+  for (const id of LOOP_IDS) {
+    pcmWaiting.push(() => {
+      if (!pcmLoops.has(id)) pcmLoops.set(id, renderLoop(id));
+    });
+  }
+  for (const id of Object.keys(SOUNDS)) pcmWaiting.push(() => void renderTakesPcm(id));
+  drainPcm();
+}
+
+/** True once every loop and effect take has been rendered to PCM. */
+export function heliosAudioReady(): boolean {
+  return !pcmDraining && pcmWaiting.length === 0 && pcmLoops.size === LOOP_IDS.length && pcmTakes.size === Object.keys(SOUNDS).length;
+}
 
 /** Where the ears are, and what is between them and the world. */
 export interface Ears {
@@ -49,7 +94,7 @@ export class Audio {
     }
     let ctx: AudioContext;
     try {
-      ctx = new AudioContext({ latencyHint: "interactive" });
+      ctx = createGameAudioContext();
     } catch {
       return;
     }
@@ -65,10 +110,25 @@ export class Audio {
     this.music = new GainNode(ctx, { gain: this.tunes });
     this.music.connect(this.master);
     this.score = new Score(ctx, this.music);
-    // Rendering everything at once would drop frames, so it is spread out. A sound needed early is made on the spot.
+    preloadHeliosAudio();
+    // Wrap pre-rendered PCM on idle turns so the first play frames do not synthesise buffers.
     for (const id of LOOP_IDS) this.waiting.push(() => this.loop(id));
     for (const id of Object.keys(SOUNDS)) this.waiting.push(() => this.takes(id));
+    this.drainWaiting();
     this.level();
+  }
+
+  private drainWaiting(): void {
+    const step = () => {
+      if (pcmWaiting.length) {
+        setTimeout(step, 0);
+        return;
+      }
+      const t0 = performance.now();
+      while (this.waiting.length && performance.now() - t0 < 4) this.waiting.shift()?.();
+      if (this.waiting.length) setTimeout(step, 0);
+    };
+    step();
   }
 
   setLevels(master: number, music: number): void {
@@ -95,19 +155,21 @@ export class Audio {
   private takes(name: string): AudioBuffer[] | null {
     const have = this.buffers.get(name);
     if (have) return have;
-    const def = SOUNDS[name];
-    if (!def) return null;
-    const made = Array.from({ length: def[1] }, (_, i) => this.buffer(def[0](i * 7 + name.length)));
+    const pcm = renderTakesPcm(name);
+    if (!pcm) return null;
+    const made = pcm.map((data) => this.buffer(data));
     this.buffers.set(name, made);
     return made;
   }
 
   private loop(id: LoopId): void {
     const ctx = this.ctx!;
-    const source = new AudioBufferSourceNode(ctx, { buffer: this.buffer(renderLoop(id)), loop: true });
+    const pcm = pcmLoops.get(id) ?? renderLoop(id);
+    pcmLoops.set(id, pcm);
+    const source = new AudioBufferSourceNode(ctx, { buffer: this.buffer(pcm), loop: true });
     const gain = new GainNode(ctx, { gain: 0 });
     source.connect(gain).connect(this.inner);
-    source.start(0, Math.random() * LOOPS[id].seconds);
+    source.start(audioWhen(ctx), Math.random() * LOOPS[id].seconds);
     this.loops.set(id, { source, gain });
   }
 
@@ -117,7 +179,7 @@ export class Audio {
     if (ctx?.state !== "running" || this.live >= VOICES) return;
     // Two of the same thing on one frame only sound louder, not better.
     if (ctx.currentTime - (this.recent.get(name) ?? -1) < 0.03) return;
-    const takes = this.takes(name);
+    const takes = this.buffers.get(name);
     if (!takes) return;
     this.recent.set(name, ctx.currentTime);
     let loud = SOUNDS[name]![2] * gain;
@@ -138,7 +200,7 @@ export class Audio {
     const g = new GainNode(ctx, { gain: loud });
     const p = new StereoPannerNode(ctx, { pan });
     source.connect(g).connect(p).connect(out);
-    source.start();
+    source.start(audioWhen(ctx));
     this.live++;
     source.onended = () => {
       this.live--;
@@ -150,7 +212,6 @@ export class Audio {
     const { ctx } = this;
     if (!ctx) return;
     this.ears = ears;
-    this.waiting.shift()?.();
     if (ctx.state !== "running") return;
     const now = ctx.currentTime;
     // No air: high notes go first, and what is left arrives through the frame.

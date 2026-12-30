@@ -1,3 +1,4 @@
+import { createGameAudioContext } from "@demos/audio/web";
 import { FACE_BY_ID, type FaceId } from "../content/index.ts";
 import { AudioClock } from "./schedule.ts";
 import {
@@ -37,7 +38,7 @@ const FACE_PAN: Record<FaceId, number> = {
 };
 
 const LOOKAHEAD_MS = 25;
-const SCHEDULE_AHEAD_SEC = 0.14;
+const SCHEDULE_AHEAD_SEC = 0.2;
 
 /** Adaptive native-WebAudio driving techno score with bar-boundary layers, -6 dB SFX, and clean game-over stinger. */
 export class FacetfallScore {
@@ -108,10 +109,11 @@ export class FacetfallScore {
 
   private ensureContext(): AudioContext | null {
     if (this.ctx) return this.ctx;
-    const AudioCtor =
-      window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtor) return null;
-    this.ctx = new AudioCtor({ latencyHint: "interactive" });
+    try {
+      this.ctx = createGameAudioContext();
+    } catch {
+      return null;
+    }
     return this.ctx;
   }
 

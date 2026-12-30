@@ -37,3 +37,4 @@ export {
   type PackedPbrSurface,
   type PbrTier,
 } from "./pbr-surfaces.ts";
+export { warmupRenderer } from "./warmup.ts";

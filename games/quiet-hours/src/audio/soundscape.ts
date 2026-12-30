@@ -1,3 +1,4 @@
+import { audioWhen, createGameAudioContext } from "@demos/audio/web";
 import { clamp } from "@demos/core";
 import { AUDIO_DEFAULTS, type EmotionalState, type MechanicId } from "../content/index.ts";
 import type { FoleyCue, GameSettings, InteractionKind, NarrativeState, SceneSnapshot } from "../world/index.ts";
@@ -147,13 +148,9 @@ export class QuietHoursAudio {
       if (this.ctx?.state === "suspended") void this.ctx.resume().catch(() => {});
       return;
     }
-    const Ctor =
-      typeof window !== "undefined"
-        ? (window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)
-        : undefined;
-    if (!Ctor) return;
+    if (typeof window === "undefined") return;
     try {
-      const ctx = new Ctor();
+      const ctx = createGameAudioContext();
       this.buildGraph(ctx);
       this.started = true;
       this.applyGraphTargets(0.08);
@@ -213,7 +210,7 @@ export class QuietHoursAudio {
       osc.connect(filter);
       filter.connect(gain);
       gain.connect(this.musicGain);
-      osc.start();
+      osc.start(audioWhen(ctx));
       this.voices.push({ osc, gain, filter, busyUntil: 0 });
       this.persistentSources.push(osc);
     }
@@ -235,7 +232,7 @@ export class QuietHoursAudio {
       g.gain.value = i === 0 ? 0.18 : 0.08;
       osc.connect(g);
       g.connect(this.fallbackGain!);
-      osc.start();
+      osc.start(audioWhen(ctx));
       this.persistentSources.push(osc);
       return osc;
     });
@@ -252,7 +249,7 @@ export class QuietHoursAudio {
     filt.Q.value = 0.7;
     src.connect(filt);
     filt.connect(this.rainGain);
-    src.start();
+    src.start(audioWhen(ctx));
     this.rainSrc = src;
     this.persistentSources.push(src);
   }

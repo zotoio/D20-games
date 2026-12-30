@@ -1,3 +1,4 @@
+import { audioWhen, createGameAudioContext } from "@demos/audio/web";
 import type { World } from "../world/types.ts";
 
 /**
@@ -35,11 +36,9 @@ export class CityAudio {
 
   private unlock(): void {
     if (this.unlocked || typeof window === "undefined") return;
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
     this.unlocked = true;
     try {
-      const ctx = new AudioCtx();
+      const ctx = createGameAudioContext();
       this.ctx = ctx;
       const master = ctx.createGain();
       master.gain.value = 0;
@@ -58,7 +57,7 @@ export class CityAudio {
       const fireGain = ctx.createGain();
       fireGain.gain.value = 0;
       fireSrc.connect(fireLp).connect(fireGain).connect(master);
-      fireSrc.start();
+      fireSrc.start(audioWhen(ctx));
       this.fireGain = fireGain;
 
       // 2) Market chatter walla (dual formant-filtered non-verbal murmur)
@@ -78,7 +77,7 @@ export class CityAudio {
       wallaSrc.connect(bp1).connect(wallaGain);
       wallaSrc.connect(bp2).connect(wallaGain);
       wallaGain.connect(master);
-      wallaSrc.start();
+      wallaSrc.start(audioWhen(ctx));
       this.wallaGain = wallaGain;
 
       // 3) Generator hum (60 Hz + 120 Hz subtle industrial buzz)
@@ -91,7 +90,7 @@ export class CityAudio {
       const genGain = ctx.createGain();
       genGain.gain.value = 0;
       genOsc.connect(genLp).connect(genGain).connect(master);
-      genOsc.start();
+      genOsc.start(audioWhen(ctx));
       this.genGain = genGain;
 
       // 4) Radio static bed near Shortwave Repair
@@ -105,7 +104,7 @@ export class CityAudio {
       const radioGain = ctx.createGain();
       radioGain.gain.value = 0;
       radioSrc.connect(radioBp).connect(radioGain).connect(master);
-      radioSrc.start();
+      radioSrc.start(audioWhen(ctx));
       this.radioGain = radioGain;
 
       // 5) Wind whistling in overhead cables
@@ -119,7 +118,7 @@ export class CityAudio {
       const wireGain = ctx.createGain();
       wireGain.gain.value = 0;
       wireSrc.connect(wireBp).connect(wireGain).connect(master);
-      wireSrc.start();
+      wireSrc.start(audioWhen(ctx));
       this.wireGain = wireGain;
     } catch {
       // Ignore WebAudio restrictions in headless environments.

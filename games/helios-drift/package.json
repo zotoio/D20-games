@@ -18,6 +18,7 @@
     "pace": "node scripts/pace.mjs"
   },
   "dependencies": {
+    "@demos/audio": "workspace:*",
     "@demos/core": "workspace:*",
     "@demos/fps-arms": "workspace:*",
     "@demos/quality": "workspace:*",

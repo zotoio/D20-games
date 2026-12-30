@@ -1,5 +1,6 @@
 import { clamp01, damp, smoothstep } from "@demos/core";
 import { Vector3 } from "three";
+import { heliosAudioReady } from "../audio/index.ts";
 import type { Game } from "../game/game.ts";
 import { Effects } from "./effects.ts";
 import { Foes } from "./actors/foes.ts";
@@ -47,7 +48,7 @@ export class View {
 
   /** True when the ground is in and the curtain is up. */
   get ready(): boolean {
-    return this.cover < 0.05;
+    return this.cover < 0.05 && heliosAudioReady();
   }
   get settled(): boolean {
     return this.world.settled;

@@ -1,3 +1,4 @@
+import { LookaheadScheduler } from "@demos/audio/web";
 import { clamp01 } from "@demos/core";
 import { BIOMES, type BiomeId } from "../content/biomes.ts";
 
@@ -30,6 +31,7 @@ export class Score {
   private step = 0;
   private state: ScoreState = { biome: "coast", heat: 0, alert: 0, won: false, night: 0 };
   private heat = 0;
+  private readonly scheduler: LookaheadScheduler;
   /** Drums and bass during fights. */
   drums = true;
 
@@ -51,6 +53,8 @@ export class Score {
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.next = ctx.currentTime + 0.2;
+    this.scheduler = new LookaheadScheduler(ctx, () => this.schedule());
+    this.scheduler.start();
   }
 
   setLevel(k: number): void {
@@ -68,8 +72,19 @@ export class Score {
     this.heat += (s.heat - this.heat) * (s.heat > this.heat ? 0.03 : 0.004);
     this.fight.gain.setTargetAtTime(this.drums ? clamp01(this.heat * 1.25) * 0.85 : 0, t, 0.3);
     this.calm.gain.setTargetAtTime(0.55 - this.heat * 0.25, t, 0.6);
+    this.schedule();
+  }
+
+  dispose(): void {
+    this.scheduler.stop();
+  }
+
+  /** Fills the lookahead window from the audio clock so a hitch in the render loop does not gap the score. */
+  private schedule(): void {
+    const t = this.ctx.currentTime;
     // After a background tab wakes up, skip ahead instead of playing the backlog at once.
     if (this.next < t - 0.3) this.next = t + 0.05;
+    if (this.next < t + 0.02) this.next = t + 0.02;
     while (this.next < t + 0.18) {
       this.play(this.step, this.next);
       this.step = (this.step + 1) % 256;

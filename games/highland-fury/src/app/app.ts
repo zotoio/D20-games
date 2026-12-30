@@ -168,6 +168,7 @@ export class HighlandFuryApp {
 
     this.sim = new HighlandFurySim(initialSeed, undefined, this.save.lineage);
     this.stage = new HighlandStage(this.renderer, this.sim.layout);
+    void this.stage.warmup();
     this.perf.className = "perf";
     this.perf.dataset.perf = "";
     uiRoot.append(this.perf);
@@ -371,6 +372,8 @@ export class HighlandFuryApp {
   /** Resolves once optional diorama GLB models and textures have been applied to the active stage. */
   async waitForOptionalAssets(): Promise<void> {
     await this.hydrateOptionalAssets();
+    await this.stage.warmup();
+    this.renderFrame();
   }
 
   startPlay(): void {
@@ -536,6 +539,8 @@ export class HighlandFuryApp {
     } else {
       void this.hydrateOptionalAssets();
     }
+    if (!this.manualMode) this.renderFrame();
+    this.stage.compileNow();
     if (!this.manualMode) this.renderFrame();
     this.syncHud();
   }

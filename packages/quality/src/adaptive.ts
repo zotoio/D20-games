@@ -179,6 +179,7 @@ export class AdaptiveGovernor {
       this.sampleAge -= (dropped ?? 0) / 1000;
     }
     const p90 = percentile(this.samples, 0.9);
+    const p99 = percentile(this.samples, 0.99);
     this.ramp(dtSec);
 
     if (this.elapsed < this.warmupSec) return this.snapshot(false, "hold", p90);
@@ -194,8 +195,11 @@ export class AdaptiveGovernor {
 
     let direction: AdaptiveFrame["direction"] = "hold";
     let changed = false;
-    if (p90 > this.targetMs * 1.08) {
-      this.dropHold += dtSec;
+    const hitch = p99 > Math.max(48, this.targetMs * 2.4);
+    // Isolated compile spikes lift p99 while p90 stays on target. Count a hitch only
+    // once p90 is also off the target, so one stall does not lock a lower frame rate.
+    if (p90 > this.targetMs * 1.08 || (hitch && p90 > this.targetMs * 1.02)) {
+      this.dropHold += hitch ? dtSec * 1.8 : dtSec;
       this.raiseHold = 0;
       if (this.dropHold >= this.dropHoldSec && this.fpsPolicy === "pace" && this.targetFpsValue > this.floorFps) {
         this.lockFps(this.targetFpsValue > 40 ? 40 : this.floorFps);
@@ -212,7 +216,7 @@ export class AdaptiveGovernor {
         direction = "down";
         changed = true;
       }
-    } else if (p90 <= this.targetMs * 1.02) {
+    } else if (p90 <= this.targetMs * 1.02 && p99 <= this.targetMs * 1.35) {
       this.raiseHold += dtSec;
       this.dropHold = 0;
       const higher = this.targetFpsValue < 40 && this.preferredFps >= 40 ? 40 : this.preferredFps;

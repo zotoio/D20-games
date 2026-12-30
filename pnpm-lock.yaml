@@ -215,6 +215,9 @@ importers:
 
   games/facetfall:
     dependencies:
+      '@demos/audio':
+        specifier: workspace:*
+        version: link:../../packages/audio
       '@demos/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -270,6 +273,9 @@ importers:
 
   games/helios-drift:
     dependencies:
+      '@demos/audio':
+        specifier: workspace:*
+        version: link:../../packages/audio
       '@demos/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -477,6 +483,9 @@ importers:
 
   games/quiet-hours:
     dependencies:
+      '@demos/audio':
+        specifier: workspace:*
+        version: link:../../packages/audio
       '@demos/core':
         specifier: workspace:*
         version: link:../../packages/core

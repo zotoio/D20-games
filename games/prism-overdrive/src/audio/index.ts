@@ -42,6 +42,7 @@ export class Audio {
   async start(): Promise<void> {
     try {
       const kit = await this.preload();
+      kit.configureTonePlayback();
       if (!this.live) {
         const desk = new kit.Desk();
         this.live = { kit, desk, foley: new kit.Foley(desk.input) };

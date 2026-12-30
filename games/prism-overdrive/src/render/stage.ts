@@ -65,6 +65,42 @@ export class Stage {
     this.reflections = new Reflections(this.renderer, scenery.shared, this.scene, prismLite(this.quality));
   }
 
+  async warmup(): Promise<void> {
+    const hidden = this.revealHidden();
+    this.reflections?.bake();
+    const renderer = this.renderer as THREE.WebGLRenderer & {
+      compileAsync?: (scene: THREE.Scene, camera: THREE.Camera) => Promise<unknown>;
+    };
+    if (typeof renderer.compileAsync === "function") await renderer.compileAsync(this.scene, this.camera);
+    else renderer.compile(this.scene, this.camera);
+    this.post.draw(0);
+    this.restoreHidden(hidden);
+  }
+
+  compileNow(): void {
+    const hidden = this.revealHidden();
+    this.reflections?.bake();
+    this.renderer.compile(this.scene, this.camera);
+    this.post.draw(0);
+    this.restoreHidden(hidden);
+  }
+
+  /** Hidden rift, echo and portal meshes still need their programs before the first time they draw. */
+  private revealHidden(): THREE.Object3D[] {
+    const hidden: THREE.Object3D[] = [];
+    this.scene.traverse((object) => {
+      if (!object.visible) {
+        hidden.push(object);
+        object.visible = true;
+      }
+    });
+    return hidden;
+  }
+
+  private restoreHidden(hidden: THREE.Object3D[]): void {
+    for (const object of hidden) object.visible = false;
+  }
+
   private sweep(): void {
     this.old?.scenery.dispose();
     this.old?.reflections?.dispose();

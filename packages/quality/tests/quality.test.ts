@@ -320,6 +320,34 @@ describe("AdaptiveGovernor hysteresis", () => {
     expect(gov.targetFps).toBe(30);
   });
 
+  it("drops sooner when p99 shows repeated hitches even if p90 is only slightly slow", () => {
+    const gov = new AdaptiveGovernor({
+      preset: "ultra",
+      override: "auto",
+      basePixelRatio: 1,
+      cooldownSec: 0,
+      warmupSec: 0,
+    });
+    for (let i = 0; i < 80; i++) gov.step(i % 10 === 0 ? 0.09 : 0.018);
+    expect(gov.currentStep).toBeGreaterThanOrEqual(1);
+  });
+
+  it("holds the frame rate through isolated p99 hitches while p90 stays on target", () => {
+    const gov = new AdaptiveGovernor({
+      preset: "mobile",
+      override: "auto",
+      basePixelRatio: 1,
+      cooldownSec: 0,
+      warmupSec: 0,
+      fpsPolicy: "pace",
+      targetFps: 60,
+      floorFps: 30,
+    });
+    for (let i = 0; i < 180; i++) gov.step(i % 30 === 0 ? 0.1 : 1 / 60);
+    expect(gov.targetFps).toBe(60);
+    expect(gov.currentStep).toBe(0);
+  });
+
   it("disables stepping when the player picks a manual override", () => {
     const gov = new AdaptiveGovernor({ preset: "low", override: "low", basePixelRatio: 1 });
     for (let i = 0; i < 240; i++) gov.step(0.04);

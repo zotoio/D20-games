@@ -1,4 +1,5 @@
 import { formatAdaptiveHud, FramePacer, type AdaptiveSession } from "@demos/quality";
+import { warmupRenderer } from "@demos/render";
 import * as THREE from "three";
 import { Audio } from "../audio/audio.ts";
 import { RELAYS } from "../content/relays.ts";
@@ -215,6 +216,7 @@ export class App implements Actions, ScreensHost {
     this.stage.showView = false;
     await view.stage(0.95, 1)(0.6, "Lighting the crater");
     this.stage.render();
+    await warmupRenderer(this.renderer, this.stage.scene, this.stage.camera);
     this.busy = false;
   }
 

@@ -104,6 +104,7 @@ export class FacetfallApp {
     this.renderer.info.autoReset = false;
     this.stage = new FacetfallStage(budget, this.renderer);
     this.stage.resize(window.innerWidth, window.innerHeight);
+    this.renderer.compile(this.stage.scene, this.stage.camera);
     this.sim = createSim(seed, 1);
     this.score = new FacetfallScore();
     ui.replaceChildren();
@@ -143,6 +144,7 @@ export class FacetfallApp {
 
   start(): void {
     void this.unlockAudio();
+    this.renderer.compile(this.stage.scene, this.stage.camera);
     this.screen = "play";
     this.hud.setTitleVisible(false);
     document.body.classList.remove("title-screen");

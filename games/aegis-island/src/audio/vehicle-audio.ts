@@ -307,6 +307,16 @@ async function fetchDecode(ctx: BaseAudioContext, file: string): Promise<AudioBu
   return ctx.decodeAudioData(await res.arrayBuffer());
 }
 
+/** Decode one clip at a time and yield so a burst of decodeAudioData cannot stall a play frame. */
+async function decodeFiles(ctx: BaseAudioContext, files: readonly string[]): Promise<AudioBuffer[]> {
+  const out: AudioBuffer[] = [];
+  for (const file of files) {
+    out.push(await fetchDecode(ctx, file));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  return out;
+}
+
 interface LoopPair {
   readonly file: string;
   readonly src: AudioBufferSourceNode;
@@ -426,7 +436,7 @@ class SampleVehicleVoice {
       const src = new AudioBufferSourceNode(ctx, { buffer, loop: true });
       const gain = new GainNode(ctx, { gain: 0 });
       src.connect(gain).connect(dest);
-      src.start(ctx.currentTime, offset % Math.max(0.1, buffer.duration));
+      src.start(ctx.currentTime + 0.02, offset % Math.max(0.1, buffer.duration));
       this.loops.push(src);
       this.nodes.push(gain);
       return { file, src, gain, lastGain: 0, lastRate: 1 };
@@ -829,10 +839,10 @@ export class VehicleAudioBank {
           "crash_thump.ogg",
           "blowoff.ogg",
         ] as const;
-        const wgOn = await Promise.all(wgOnFiles.map((f) => fetchDecode(this.ctx, f)));
-        const wgOff = await Promise.all(wgOffFiles.map((f) => fetchDecode(this.ctx, f)));
-        const skiffOn = await Promise.all(skiffOnFiles.map((f) => fetchDecode(this.ctx, f)));
-        const skiffOff = await Promise.all(skiffOffFiles.map((f) => fetchDecode(this.ctx, f)));
+        const wgOn = await decodeFiles(this.ctx, wgOnFiles);
+        const wgOff = await decodeFiles(this.ctx, wgOffFiles);
+        const skiffOn = await decodeFiles(this.ctx, skiffOnFiles);
+        const skiffOff = await decodeFiles(this.ctx, skiffOffFiles);
         const [
           roverIdleReal,
           roverLowReal,
@@ -856,7 +866,7 @@ export class VehicleAudioBank {
           crashMetal,
           crashThump,
           blowoff,
-        ] = await Promise.all(otherFiles.map((f) => fetchDecode(this.ctx, f)));
+        ] = await decodeFiles(this.ctx, otherFiles);
         if (this.disposed) return;
         this.loadedFilesList.splice(
           0,
@@ -925,7 +935,7 @@ export class VehicleAudioBank {
       src.connect(g).connect(p);
       p.connect(this.dest);
       p.connect(send).connect(this.wetBus);
-      src.start(t + delay);
+      src.start(Math.max(t + delay, this.ctx.currentTime + 0.02));
       if (stopAfter > 0) src.stop(t + delay + stopAfter);
       this.recordOneShot(file, level * gain * bus, delay);
       src.onended = () => {
@@ -968,7 +978,7 @@ export class VehicleAudioBank {
     src.connect(g).connect(p);
     p.connect(this.dest);
     p.connect(send).connect(this.wetBus);
-    src.start(now);
+    src.start(now + 0.02);
     this.recordOneShot("blowoff.ogg", level, 0);
     src.onended = () => {
       src.disconnect();

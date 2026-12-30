@@ -265,7 +265,7 @@ export class WeaponView {
       lerp(0.08, 0.10, adsBlend) - narrow * 0.02 + spr.rotY + this.sprint * 0.42 + tilt * 0.20,
       tilt * 0.36 + lerp(-0.04, 0.0, adsBlend) + spr.rotZ + Math.sin(lag) * 0.028 * this.bob * free * strideBob + this.sprint * 0.08,
     );
-    const { mag, left, slide, display, magGrip } = rig.joints;
+    const { mag, left, slide, display, magGrip, boltGrip } = rig.joints;
     mag!.position.set(-drop * 0.018, -drop * 0.142, drop * 0.040);
     const base = (left!.userData.base ??= left!.position.clone()) as THREE.Vector3;
     const magBase = magGrip ? ((magGrip.userData.base ??= magGrip.position.clone()) as THREE.Vector3) : null;
@@ -273,9 +273,29 @@ export class WeaponView {
       magGrip.position.set(magBase.x + mag!.position.x, magBase.y + mag!.position.y, magBase.z + mag!.position.z);
     }
     const slidePull = Math.max(this.slide, rack);
-    // Skinned IK walks GripSocket_L to MagSocket, then BoltSocket; keep the handguard socket planted.
-    left!.position.set(base.x, base.y + rack * 0.012, base.z + slidePull * feel.slide.hand);
     slide!.position.z = slidePull * feel.slide.travel;
+    // Static Hand_L rides GripSocket_L: walk that socket to MagSocket, then BoltSocket.
+    const plantedX = base.x;
+    const plantedY = base.y + rack * 0.012;
+    const plantedZ = base.z + slidePull * feel.slide.hand;
+    left!.position.set(plantedX, plantedY, plantedZ);
+    if (this.reloading > 0 && magGrip) {
+      if (boltGrip && motion.bolt > 0.001) {
+        const fromX = motion.mag > 0.2 ? magGrip.position.x : plantedX;
+        const fromY = motion.mag > 0.2 ? magGrip.position.y : plantedY;
+        const fromZ = motion.mag > 0.2 ? magGrip.position.z : plantedZ;
+        const boltX = slide!.position.x + boltGrip.position.x;
+        const boltY = slide!.position.y + boltGrip.position.y;
+        const boltZ = slide!.position.z + boltGrip.position.z;
+        left!.position.set(lerp(fromX, boltX, motion.bolt), lerp(fromY, boltY, motion.bolt), lerp(fromZ, boltZ, motion.bolt));
+      } else if (motion.mag > 0.001) {
+        left!.position.set(
+          lerp(plantedX, magGrip.position.x, motion.mag),
+          lerp(plantedY, magGrip.position.y, motion.mag),
+          lerp(plantedZ, magGrip.position.z, motion.mag),
+        );
+      }
+    }
     if (feel.drum) mag!.rotation.z = damp(mag!.rotation.z, (this.inv.ammo[this.current].mag * Math.PI * 2) / feel.drum, 12, dt);
     // Live diegetic ammo readout on the weapon receiver/optic.
     const updateDisplay = display?.userData.update as ((cur: number, max: number, rel: boolean) => void) | undefined;

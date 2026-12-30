@@ -38,9 +38,9 @@ function marker(parent: THREE.Object3D, name: string, pos: V3): void {
 }
 
 function gloveMats(w: Workshop) {
-  const leather = w.leather.clone();
-  const carbon = w.carbon.clone();
-  const cloth = w.cloth.clone();
+  const leather = w.track(w.leather.clone());
+  const carbon = w.track(w.carbon.clone());
+  const cloth = w.track(w.cloth.clone());
   leather.name = "GloveLeather";
   carbon.name = "GloveCarbon";
   cloth.name = "GloveFabric";

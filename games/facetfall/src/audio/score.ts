@@ -89,7 +89,7 @@ export class FacetfallScore {
       return;
     }
     if (this.unlocking) return this.unlocking;
-    this.unlocking = this.begin();
+    this.unlocking = this.initOnGesture();
     try {
       await this.unlocking;
     } finally {
@@ -97,12 +97,28 @@ export class FacetfallScore {
     }
   }
 
-  private async begin(): Promise<void> {
+  /** A failed init leaves `started` false, so the next user gesture retries it. */
+  private async initOnGesture(): Promise<void> {
+    try {
+      await this.begin();
+    } catch {
+      this.started = false;
+    }
+  }
+
+  private ensureContext(): AudioContext | null {
+    if (this.ctx) return this.ctx;
     const AudioCtor =
-      window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtor) return;
-    const ctx = new AudioCtor({ latencyHint: "interactive" });
-    this.ctx = ctx;
+      window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtor) return null;
+    this.ctx = new AudioCtor({ latencyHint: "interactive" });
+    return this.ctx;
+  }
+
+  private async begin(): Promise<void> {
+    if (this.started) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
 
     const master = ctx.createGain();
     master.gain.setValueAtTime(this.muted ? 0 : 0.9, ctx.currentTime);
@@ -209,17 +225,10 @@ export class FacetfallScore {
   }
 
   captureStream(): MediaStream {
-    if (!this.ctx) {
-      // Fallback before unlock: ensure context gets created on first user gesture.
-      const AudioCtor =
-        window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const ctx = new AudioCtor();
-      this.ctx = ctx;
-      this.tap = ctx.createMediaStreamDestination();
-      return this.tap.stream;
-    }
+    const ctx = this.ensureContext();
+    if (!ctx) return new MediaStream();
     if (!this.tap) {
-      this.tap = this.ctx.createMediaStreamDestination();
+      this.tap = ctx.createMediaStreamDestination();
       this.master?.connect(this.tap);
     }
     return this.tap.stream;
@@ -342,6 +351,8 @@ export class FacetfallScore {
     this.running = false;
     void this.ctx?.close();
     this.ctx = null;
+    this.tap = null;
+    this.started = false;
     this.master = null;
     this.musicBus = null;
     this.sidechain = null;

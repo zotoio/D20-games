@@ -265,17 +265,26 @@ function tryRotate(face: FaceState, dir: number): boolean {
   return false;
 }
 
-function giftHelpful(sim: FacetfallSim, face: FaceState): void {
-  if (!face.active) return;
+/**
+ * Vertical Beam gift aimed at the least-filled column. The origin is offset by the piece's local column,
+ * so the occupied column (not the origin) is what lands on the target, including columns 0 and 1.
+ */
+export function giftLanding(grid: Grid): ActiveShard {
   const filledCounts: number[] = [];
   for (let x = 0; x < RULES.cols; x++) {
     let filled = 0;
-    for (let y = 0; y < RULES.rows; y++) if (face.grid[y]![x]) filled++;
+    for (let y = 0; y < RULES.rows; y++) if (grid[y]![x]) filled++;
     filledCounts.push(filled);
   }
   let best = 0;
   for (let x = 1; x < RULES.cols; x++) if (filledCounts[x]! < filledCounts[best]!) best = x;
-  const candidate: ActiveShard = { id: "i", rot: 1, x: Math.max(0, Math.min(RULES.cols - 3, best - 2)), y: 0 };
+  const localCol = shardCells("i", 1)[0]![0];
+  return { id: "i", rot: 1, x: best - localCol, y: 0 };
+}
+
+function giftHelpful(sim: FacetfallSim, face: FaceState): void {
+  if (!face.active) return;
+  const candidate = giftLanding(face.grid);
   if (fits(face.grid, candidate)) {
     face.active = candidate;
     sim.stats.affinityGifts++;

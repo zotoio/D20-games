@@ -160,6 +160,13 @@ export function installHooks(app: App): void {
       idTarget.dispose();
 
       let gL = 0, gR = 0, sL = 0, sR = 0, wp = 0;
+      let occupied = 0;
+      let centerOccupied = 0;
+      const cx0 = Math.floor(rw * 0.175);
+      const cx1 = Math.ceil(rw * 0.825);
+      const cy0 = Math.floor(rh * 0.175);
+      const cy1 = Math.ceil(rh * 0.825);
+      const centerTotal = Math.max(1, (cx1 - cx0) * (cy1 - cy0));
       const boxes = {
         L: { minX: rw, minY: rh, maxX: -1, maxY: -1, pixels: 0 },
         R: { minX: rw, minY: rh, maxX: -1, maxY: -1, pixels: 0 },
@@ -170,6 +177,8 @@ export function installHooks(app: App): void {
           const i = (py * rw + px) * 4;
           const r = pixels[i], gr = pixels[i + 1], b = pixels[i + 2];
           if (r === 0 && gr === 0 && b === 0) continue;
+          occupied++;
+          if (px >= cx0 && px < cx1 && sy >= cy0 && sy < cy1) centerOccupied++;
           if (r > 180 && b < 100) {
             wp++;
           } else if (gr > 180 && b < 100) {
@@ -220,8 +229,90 @@ export function installHooks(app: App): void {
         sleeveLeftPct: pct(sL),
         sleeveRightPct: pct(sR),
         weaponPct: pct(wp),
+        coveragePct: pct(occupied),
+        centerClearPct: Number((100 - (centerOccupied * 100) / centerTotal).toFixed(2)),
         boxL: normBox(boxes.L),
         boxR: normBox(boxes.R),
+      };
+    },
+    measureFingerContacts() {
+      const g = game();
+      const rig = g.sys.arsenal.weapons;
+      const root =
+        g.stage.viewScene.getObjectByName(`weapon-${rig.current}`) ??
+        g.stage.viewCamera.getObjectByName(`weapon-${rig.current}`) ??
+        g.stage.viewScene;
+      const names = [
+        ["L", "Index", "GripSocket_L"],
+        ["L", "Middle", "GripSocket_L"],
+        ["L", "Ring", "GripSocket_L"],
+        ["L", "Little", "GripSocket_L"],
+        ["L", "Thumb", "GripSocket_L"],
+        ["R", "Index", "GripSocket_R"],
+        ["R", "Middle", "GripSocket_R"],
+        ["R", "Ring", "GripSocket_R"],
+        ["R", "Little", "GripSocket_R"],
+        ["R", "Thumb", "GripSocket_R"],
+      ] as const;
+      root.updateMatrixWorld(true);
+      const weaponMeshes: THREE.Mesh[] = [];
+      root.traverse((obj) => {
+        if (!(obj instanceof THREE.Mesh) || !obj.visible) return;
+        let cur: THREE.Object3D | null = obj;
+        let hand = false;
+        while (cur) {
+          if (cur.name === "Hand_L" || cur.name === "Hand_R" || cur.name === "Armature_L" || cur.name === "Armature_R") {
+            hand = true;
+            break;
+          }
+          cur = cur.parent;
+        }
+        if (!hand) weaponMeshes.push(obj);
+      });
+      const nearestWeapon = (point: THREE.Vector3): number => {
+        let best = 99;
+        const vertex = new THREE.Vector3();
+        for (const mesh of weaponMeshes) {
+          const pos = mesh.geometry.getAttribute("position");
+          if (!pos) continue;
+          const step = Math.max(1, Math.floor(pos.count / 80));
+          for (let i = 0; i < pos.count; i += step) {
+            vertex.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+            const d = vertex.distanceTo(point);
+            if (d < best) best = d;
+          }
+        }
+        return best;
+      };
+      const fingers: Record<string, { dist: number; contact: boolean; penetrating: boolean }> = {};
+      for (const [side, finger, socketName] of names) {
+        const tipName = finger === "Thumb" ? `Thumb_Tip_${side}` : `${finger}_Tip_${side}`;
+        const tip = root.getObjectByName(tipName);
+        const socket = root.getObjectByName(socketName);
+        if (!tip || !socket) {
+          fingers[`${side}_${finger}`] = { dist: 99, contact: false, penetrating: false };
+          continue;
+        }
+        const tipW = tip.getWorldPosition(new THREE.Vector3());
+        const dist = nearestWeapon(tipW);
+        const indexed = side === "R" && finger === "Index";
+        fingers[`${side}_${finger}`] = {
+          dist: Number(dist.toFixed(4)),
+          contact: indexed ? dist < 0.12 : dist < 0.045,
+          penetrating: dist < 0.006,
+        };
+      }
+      const palmSeat = (side: "L" | "R", socketName: string) => {
+        const palm = root.getObjectByName(`Palm_${side}`);
+        const socket = root.getObjectByName(socketName);
+        if (!palm || !socket) return { dist: 99, seated: false };
+        const dist = palm.getWorldPosition(new THREE.Vector3()).distanceTo(socket.getWorldPosition(new THREE.Vector3()));
+        return { dist: Number(dist.toFixed(4)), seated: dist < 0.035 };
+      };
+      return {
+        weapon: rig.current,
+        fingers,
+        palms: { L: palmSeat("L", "GripSocket_L"), R: palmSeat("R", "GripSocket_R") },
       };
     },
     /** Draws/hides 2D screen-space debug bounding boxes per hand + live coverage % badge. */

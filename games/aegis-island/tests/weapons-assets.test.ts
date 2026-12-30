@@ -5,10 +5,10 @@ import { describe, expect, it } from "vitest";
 const MODELS = path.resolve(__dirname, "../public/assets/models");
 
 const HERO_WEAPONS = [
-  { id: "rifle", hero: "vk9-rifle-hero.glb", lod1: "vk9-rifle-lod1.glb", hands: "fp-hands-rifle.glb", handsLod1: "fp-hands-rifle-lod1.glb", mag: "VK9_Mag", slide: "VK9_Slide" },
-  { id: "scatter", hero: "breaker-scatter-hero.glb", lod1: "breaker-scatter-lod1.glb", hands: "fp-hands-scatter.glb", handsLod1: "fp-hands-scatter-lod1.glb", mag: "Scatter_Mag", slide: "Scatter_Slide" },
-  { id: "rail", hero: "longshore-rail-hero.glb", lod1: "longshore-rail-lod1.glb", hands: "fp-hands-rail.glb", handsLod1: "fp-hands-rail-lod1.glb", mag: "Rail_Mag", slide: "Rail_Slide" },
-  { id: "arc", hero: "kiln-arc-hero.glb", lod1: "kiln-arc-lod1.glb", hands: "fp-hands-arc.glb", handsLod1: "fp-hands-arc-lod1.glb", mag: "Arc_Mag", slide: "Arc_Slide" },
+  { id: "rifle", hero: "vk9-rifle-hero.glb", lod1: "vk9-rifle-lod1.glb", hands: "fp-arms.glb", handsLod1: "fp-arms-lod.glb", mag: "VK9_Mag", slide: "VK9_Slide" },
+  { id: "scatter", hero: "breaker-scatter-hero.glb", lod1: "breaker-scatter-lod1.glb", hands: "fp-arms.glb", handsLod1: "fp-arms-lod.glb", mag: "Scatter_Mag", slide: "Scatter_Slide" },
+  { id: "rail", hero: "longshore-rail-hero.glb", lod1: "longshore-rail-lod1.glb", hands: "fp-arms.glb", handsLod1: "fp-arms-lod.glb", mag: "Rail_Mag", slide: "Rail_Slide" },
+  { id: "arc", hero: "kiln-arc-hero.glb", lod1: "kiln-arc-lod1.glb", hands: "fp-arms.glb", handsLod1: "fp-arms-lod.glb", mag: "Arc_Mag", slide: "Arc_Slide" },
 ] as const;
 
 interface GlbInfo {

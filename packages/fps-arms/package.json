@@ -1,0 +1,29 @@
+{
+  "name": "@demos/fps-arms",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "src",
+    "assets"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./assets/fp-arms.glb": "./assets/fp-arms.glb",
+    "./assets/fp-arms-lod.glb": "./assets/fp-arms-lod.glb"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "scan": "python3 scripts/scan_glb.py"
+  },
+  "dependencies": {
+    "@demos/render": "workspace:*",
+    "three": "catalog:"
+  },
+  "devDependencies": {
+    "@types/three": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

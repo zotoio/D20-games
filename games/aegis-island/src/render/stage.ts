@@ -187,7 +187,7 @@ export class Stage {
     );
     this.buildPylons();
     this.viewRim.position.set(-2.4, 1.8, -1.2);
-    this.viewFill.position.set(-2.1, 0.65, 2.2);
+    this.viewFill.position.set(1.35, 0.42, 1.55);
     this.viewScene.add(this.viewCamera, this.viewSun, this.viewSun.target, this.viewHemi, this.viewRim, this.viewRim.target, this.viewFill, this.viewFill.target, this.viewFlash);
     this.viewFlash.position.set(0.1, -0.05, -0.9);
     if (this.preset.post) this.post = new Post(renderer, this.scene, this.camera, this.viewScene, this.viewCamera, this.preset.samples);
@@ -302,8 +302,8 @@ export class Stage {
     this.camera.aspect = this.viewCamera.aspect = aspect;
     // Aspect-aware viewmodel FOV: widen on narrow portrait phones while preserving supported 40-80 settings on landscape.
     const baseFov = this.options.weaponFov;
-    const portraitBoost = aspect < 1 ? Math.min(26, (1 / Math.max(aspect, 0.42) - 1) * 20) : 0;
-    this.viewCamera.fov = Math.min(92, baseFov + portraitBoost);
+    const portraitBoost = aspect < 1 ? Math.min(14, (1 / Math.max(aspect, 0.42) - 1) * 12) : 0;
+    this.viewCamera.fov = Math.min(72, baseFov + portraitBoost);
     this.camera.updateProjectionMatrix();
     this.viewCamera.updateProjectionMatrix();
     this.post?.setSize(w, h, ratio);
@@ -413,11 +413,11 @@ export class Stage {
     this.viewSun.position.set(1.85, 1.55, 1.15).lerp(VIEW_SUN_DIR_TMP, 0.32);
     this.viewHemi.color.copy(this.sky.hemi.color);
     this.viewHemi.groundColor.copy(this.sky.hemi.groundColor).multiplyScalar(0.65);
-    this.viewHemi.intensity = Math.max(0.22, this.sky.hemi.intensity * 0.48);
+    this.viewHemi.intensity = Math.max(0.42, this.sky.hemi.intensity * 0.72);
     this.viewRim.color.copy(this.sky.hemi.color).lerp(VIEW_RIM_TINT, 0.55);
     this.viewRim.intensity = (1.15 + 0.55 * (1 - this.sky.night)) * (1 - this.under * 0.35);
     this.viewFill.color.copy(this.sky.hemi.color).lerp(VIEW_FILL_TINT, 0.45);
-    this.viewFill.intensity = (0.72 + 0.35 * (1 - this.sky.night)) * (1 - this.under * 0.35);
+    this.viewFill.intensity = (1.18 + 0.42 * (1 - this.sky.night)) * (1 - this.under * 0.35);
     this.viewScene.environment = this.scene.environment;
     this.viewScene.environmentIntensity = Math.max(0.28, this.sky.envIntensity * 1.48);
     // Offset env rotation obliquely so specular horizon bands trace receiver chamfers & knuckle shells.

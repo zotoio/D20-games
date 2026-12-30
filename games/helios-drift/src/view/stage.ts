@@ -26,6 +26,7 @@ export class Stage {
   private readonly vmSun = new THREE.DirectionalLight(0xffffff, 2.2);
   private readonly vmSky = new THREE.HemisphereLight(0xaac8e8, 0x2a2f3a, 0.85);
   private readonly vmRim = new THREE.DirectionalLight(0x7ad4ff, 0.75);
+  private readonly vmFill = new THREE.DirectionalLight(0xf2f6f8, 1.25);
   readonly lib: Library;
   readonly surroundings: Surroundings;
   readonly sun = new THREE.DirectionalLight(0xffffff, 0);
@@ -76,7 +77,8 @@ export class Stage {
     this.clear();
     this.vmSun.position.set(1.8, 2.2, 1.4);
     this.vmRim.position.set(-2.0, 1.2, -1.6);
-    this.vmScene.add(this.vmSun, this.vmSky, this.vmRim);
+    this.vmFill.position.set(0.15, 0.55, 0.85);
+    this.vmScene.add(this.vmSun, this.vmSky, this.vmRim, this.vmFill);
     this.post = this.makePost();
     this.shadows();
   }
@@ -136,7 +138,7 @@ export class Stage {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.vmCamera.aspect = w / h;
-    this.vmCamera.fov = w / Math.max(1, h) < 0.85 ? 74 : w / Math.max(1, h) < 1.2 ? 68 : 62;
+    this.vmCamera.fov = w / Math.max(1, h) < 0.85 ? 70 : w / Math.max(1, h) < 1.2 ? 62 : 58;
     this.vmCamera.updateProjectionMatrix();
   }
 
@@ -228,13 +230,13 @@ export class Stage {
     this.renderer.toneMappingExposure = this.exposure;
 
     // Sync viewmodel lighting direction & color to world sun/sky so the EVA suit & tools stay grounded in-place
-    this.vmSun.color.copy(this.sun.color);
-    this.vmSun.intensity = Math.max(1.2, Math.min(3.2, this.sun.intensity * 0.82));
+    this.vmSun.color.copy(this.sun.color).lerp(SUN, 0.16);
+    this.vmSun.intensity = Math.max(1.45, Math.min(2.6, this.sun.intensity * 0.68));
     const camInvQ = v.copy(sun).applyQuaternion(invCamQ.copy(this.camera.quaternion).invert());
     this.vmSun.position.set(camInvQ.x * 2.5 + 0.6, Math.max(0.6, camInvQ.y * 2.5 + 0.8), camInvQ.z * 2.5 + 0.5);
-    this.vmSky.color.copy(this.sky.color);
+    this.vmSky.color.copy(this.sky.color).lerp(SUN, 0.10);
     this.vmSky.groundColor.copy(this.sky.groundColor);
-    this.vmSky.intensity = Math.max(0.65, this.sky.intensity * 1.15);
+    this.vmSky.intensity = Math.max(0.85, this.sky.intensity * 1.05);
     this.vmScene.environment = this.scene.environment;
 
     this.envAge += dt;

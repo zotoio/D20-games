@@ -300,18 +300,49 @@ interface SampleLibrary {
 }
 
 const SAMPLE_BASE = "../audio/vehicles/";
+/** Encoded clips survive a bank dispose so a later bank can reuse a load that is still needed. */
+const encodedClips = new Map<string, ArrayBuffer>();
+const inflightClips = new Map<string, Promise<ArrayBuffer>>();
 
-async function fetchDecode(ctx: BaseAudioContext, file: string): Promise<AudioBuffer> {
-  const res = await fetch(`${SAMPLE_BASE}${file}`);
-  if (!res.ok) throw new Error(`Failed to fetch vehicle audio ${file}: ${res.status}`);
-  return ctx.decodeAudioData(await res.arrayBuffer());
+function isAbortError(err: unknown): boolean {
+  return typeof err === "object" && err !== null && "name" in err && (err as { name: unknown }).name === "AbortError";
 }
 
-/** Decode one clip at a time and yield so a burst of decodeAudioData cannot stall a play frame. */
+async function fetchVehicleBytes(file: string): Promise<ArrayBuffer> {
+  const cached = encodedClips.get(file);
+  if (cached) return cached.slice(0);
+  const existing = inflightClips.get(file);
+  if (existing) return (await existing).slice(0);
+
+  const pending = (async () => {
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch(`${SAMPLE_BASE}${file}`);
+        if (!res.ok) throw new Error(`Failed to fetch vehicle audio ${file}: ${res.status}`);
+        const bytes = await res.arrayBuffer();
+        encodedClips.set(file, bytes);
+        return bytes;
+      } catch (err) {
+        lastError = err;
+        // Navigation can abort a fetch. Retry once while the clip is still needed; never treat AbortError as a clip failure.
+        if (!isAbortError(err) || attempt === 1) throw err;
+      }
+    }
+    throw lastError;
+  })().finally(() => {
+    inflightClips.delete(file);
+  });
+  inflightClips.set(file, pending);
+  return (await pending).slice(0);
+}
+
+/** Fetch the batch together, then decode one clip at a time so decodeAudioData cannot stall a play frame. */
 async function decodeFiles(ctx: BaseAudioContext, files: readonly string[]): Promise<AudioBuffer[]> {
+  const encoded = await Promise.all(files.map((file) => fetchVehicleBytes(file)));
   const out: AudioBuffer[] = [];
-  for (const file of files) {
-    out.push(await fetchDecode(ctx, file));
+  for (const bytes of encoded) {
+    out.push(await ctx.decodeAudioData(bytes.slice(0)));
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
   return out;
@@ -906,7 +937,7 @@ export class VehicleAudioBank {
           blowoff,
         };
       } catch {
-        // Retry allowed on next interaction if offline or interrupted.
+        // AbortError is a cancelled navigation. Other failures retry on the next interaction.
         this.loading = null;
       }
     })();
@@ -1042,6 +1073,7 @@ export class VehicleAudioBank {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    // Leave in-flight clip fetches running. Encoded bytes stay cached for the next bank.
     for (const v of this.voices.values()) v.dispose();
     this.voices.clear();
     this.reverbOutdoor.disconnect();

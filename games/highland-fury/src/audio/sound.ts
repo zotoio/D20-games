@@ -102,6 +102,20 @@ function mooPitchCurve(prof: MooFormantProfile, pitchJitter: number): Float32Arr
   return curve;
 }
 
+/** Release held voices before a new attack so Tone never drops a note with a polyphony warning. */
+function playPoly(
+  synth: Tone.PolySynth<Tone.Synth> | null,
+  notes: Tone.Unit.Frequency | readonly Tone.Unit.Frequency[],
+  duration: Tone.Unit.Time,
+  time: Tone.Unit.Time,
+  velocity: number,
+): void {
+  if (!synth) return;
+  const needed = Array.isArray(notes) ? notes.length : 1;
+  if (synth.activeVoices + needed > synth.maxPolyphony) synth.releaseAll(time);
+  synth.triggerAttackRelease(notes as Tone.Unit.Frequency | Tone.Unit.Frequency[], duration, time, velocity);
+}
+
 const INITIAL_MOOD: HighlandMood = {
   scene: "title",
   danger: 0,
@@ -552,7 +566,7 @@ export class HighlandAudio {
         if (lift >= 1 && this.sfx) {
           const pent = [0, 2, 4, 7, 9, 12];
           const step = pent[Math.min(pent.length - 1, Math.round(lift))]!;
-          this.sfx.triggerAttackRelease(hz(this.score.tune.root + 12 + step), "16n", t + 0.03, 0.24);
+          playPoly(this.sfx, hz(this.score.tune.root + 12 + step), "16n", t + 0.03, 0.24);
         }
       }
 
@@ -591,7 +605,7 @@ export class HighlandAudio {
 
       const dur = id === "win" || id === "gateOpen" ? "4n" : id === "shotgunWarn" ? "16n" : "8n";
       for (const [idx, midi] of plan.notes.entries()) {
-        this.sfx.triggerAttackRelease(hz(midi), dur, now + idx * 0.032, 0.42 * plan.strength);
+        playPoly(this.sfx, hz(midi), dur, now + idx * 0.032, 0.42 * plan.strength);
       }
     } catch {
       // Never allow audio scheduling jitter to disrupt simulation.
@@ -620,7 +634,7 @@ export class HighlandAudio {
       }
       if (this.fanfareVoice) {
         const root = this.score.tune.root + 12;
-        this.fanfareVoice.triggerAttackRelease([hz(root), hz(root + 7), hz(root + 12)], "4n", now + 0.04, 0.45);
+        playPoly(this.fanfareVoice, [hz(root), hz(root + 7), hz(root + 12)], "4n", now + 0.04, 0.45);
       }
     } catch {
       // Ignore Web Audio jitter.
@@ -639,8 +653,8 @@ export class HighlandAudio {
       }
       if (this.sfx) {
         const r = this.score.tune.root + 24;
-        this.sfx.triggerAttackRelease(hz(r), "32n", now, 0.36);
-        this.sfx.triggerAttackRelease(hz(r + 7), "32n", now + 0.03, 0.32);
+        playPoly(this.sfx, hz(r), "32n", now, 0.36);
+        playPoly(this.sfx, hz(r + 7), "32n", now + 0.03, 0.32);
       }
     } catch {
       // Ignore Web Audio jitter.
@@ -653,8 +667,8 @@ export class HighlandAudio {
     try {
       const now = Tone.immediate() + 0.01;
       const root = this.score.tune.root + 5;
-      this.fanfareVoice.triggerAttackRelease([hz(root), hz(root + 4)], "16n", now, 0.34);
-      this.fanfareVoice.triggerAttackRelease([hz(root + 7), hz(root + 11)], "8n", now + 0.14, 0.4);
+      playPoly(this.fanfareVoice, [hz(root), hz(root + 4)], "16n", now, 0.34);
+      playPoly(this.fanfareVoice, [hz(root + 7), hz(root + 11)], "8n", now + 0.14, 0.4);
     } catch {
       // Ignore Web Audio jitter.
     }
@@ -668,7 +682,7 @@ export class HighlandAudio {
       const r = this.score.tune.root + 12;
       const notes = [r, r + 4, r + 7, r + 14];
       for (let i = 0; i < notes.length; i++) {
-        this.pluck.triggerAttackRelease(hz(notes[i]!), "8n", now + i * 0.055, 0.55);
+        playPoly(this.pluck, hz(notes[i]!), "8n", now + i * 0.055, 0.55);
       }
     } catch {
       // Ignore Web Audio jitter.
@@ -692,8 +706,8 @@ export class HighlandAudio {
       }
       if (this.sfx) {
         const r = this.score.tune.root + 7;
-        this.sfx.triggerAttackRelease(hz(r), "16n", now, 0.55);
-        this.sfx.triggerAttackRelease(hz(r + 12), "8n", now + 0.05, 0.52);
+        playPoly(this.sfx, hz(r), "16n", now, 0.55);
+        playPoly(this.sfx, hz(r + 12), "8n", now + 0.05, 0.52);
       }
     } catch {
       // Ignore Web Audio jitter.
@@ -821,7 +835,7 @@ export class HighlandAudio {
     this.pluck = keep(
       new Tone.PolySynth({
         voice: Tone.Synth,
-        maxPolyphony: 8,
+        maxPolyphony: 12,
         options: {
           oscillator: { type: "triangle8" },
           envelope: { attack: 0.006, decay: 0.18, sustain: 0.06, release: 0.24 },
@@ -834,7 +848,7 @@ export class HighlandAudio {
     this.fanfareVoice = keep(
       new Tone.PolySynth({
         voice: Tone.Synth,
-        maxPolyphony: 6,
+        maxPolyphony: 12,
         options: {
           oscillator: { type: "sawtooth4" },
           envelope: { attack: 0.012, decay: 0.24, sustain: 0.22, release: 0.36 },
@@ -847,7 +861,7 @@ export class HighlandAudio {
     this.drone = keep(
       new Tone.PolySynth({
         voice: Tone.Synth,
-        maxPolyphony: 6,
+        maxPolyphony: 12,
         options: {
           oscillator: { type: "sine" },
           envelope: { attack: 0.45, decay: 0.6, sustain: 0.52, release: 1.3 },
@@ -859,7 +873,7 @@ export class HighlandAudio {
     this.sfx = keep(
       new Tone.PolySynth({
         voice: Tone.Synth,
-        maxPolyphony: 8,
+        maxPolyphony: 16,
         options: {
           oscillator: { type: "triangle" },
           envelope: { attack: 0.004, decay: 0.15, sustain: 0.05, release: 0.18 },
@@ -991,13 +1005,13 @@ export class HighlandAudio {
       this.bass.triggerAttackRelease(hz(s.bass.midi), beat * 0.36, time, s.bass.strength);
     }
     if (s.pluck && this.pluck) {
-      this.pluck.triggerAttackRelease(hz(s.pluck.midi), beat * 0.26, time, s.pluck.strength);
+      playPoly(this.pluck, hz(s.pluck.midi), beat * 0.26, time, s.pluck.strength);
     }
     if (s.fanfare && this.fanfareVoice) {
-      this.fanfareVoice.triggerAttackRelease(hz(s.fanfare.midi), beat * 0.42, time, s.fanfare.strength);
+      playPoly(this.fanfareVoice, hz(s.fanfare.midi), beat * 0.42, time, s.fanfare.strength);
     }
     if (s.drone && this.drone) {
-      this.drone.triggerAttackRelease(s.drone.map(hz), beat * 3.6, time, 0.52);
+      playPoly(this.drone, s.drone.map(hz), beat * 3.6, time, 0.52);
     }
     if (s.engine && this.engineVoice) {
       this.engineVoice.play(s.engine, time, sixteenth);

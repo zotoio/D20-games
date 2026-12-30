@@ -16,6 +16,7 @@
   "dependencies": {
     "@demos/audio": "workspace:*",
     "@demos/core": "workspace:*",
+    "@demos/fps-arms": "workspace:*",
     "@demos/guidance": "workspace:*",
     "@demos/render": "workspace:*",
     "@demos/showcase-ui": "workspace:*",

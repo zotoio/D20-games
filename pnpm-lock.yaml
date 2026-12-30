@@ -148,6 +148,9 @@ importers:
       '@demos/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@demos/fps-arms':
+        specifier: workspace:*
+        version: link:../../packages/fps-arms
       '@demos/guidance':
         specifier: workspace:*
         version: link:../../packages/guidance
@@ -267,6 +270,9 @@ importers:
       '@demos/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@demos/fps-arms':
+        specifier: workspace:*
+        version: link:../../packages/fps-arms
       '@demos/render':
         specifier: workspace:*
         version: link:../../packages/render
@@ -325,12 +331,18 @@ importers:
       '@demos/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@demos/fps-arms':
+        specifier: workspace:*
+        version: link:../../packages/fps-arms
       '@demos/guidance':
         specifier: workspace:*
         version: link:../../packages/guidance
       '@demos/quality':
         specifier: workspace:*
         version: link:../../packages/quality
+      '@demos/render':
+        specifier: workspace:*
+        version: link:../../packages/render
       '@demos/showcase-ui':
         specifier: workspace:*
         version: link:../../packages/showcase-ui
@@ -459,6 +471,12 @@ importers:
       '@demos/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@demos/fps-arms':
+        specifier: workspace:*
+        version: link:../../packages/fps-arms
+      '@demos/render':
+        specifier: workspace:*
+        version: link:../../packages/render
       '@demos/showcase-ui':
         specifier: workspace:*
         version: link:../../packages/showcase-ui
@@ -543,6 +561,25 @@ importers:
 
   packages/core:
     devDependencies:
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.12)(vite@8.4.5(@types/node@26.6.12))
+
+  packages/fps-arms:
+    dependencies:
+      '@demos/render':
+        specifier: workspace:*
+        version: link:../render
+      three:
+        specifier: 'catalog:'
+        version: 0.188.0
+    devDependencies:
+      '@types/three':
+        specifier: 'catalog:'
+        version: 0.188.0
       typescript:
         specifier: 'catalog:'
         version: 7.1.2

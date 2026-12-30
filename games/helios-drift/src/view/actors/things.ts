@@ -1,4 +1,11 @@
-import { ChassisSpring, createContactShadowMaterial, createContactShadowMesh, WeaponMotionSpring } from "@demos/render";
+import {
+  TRIGGER_POSE,
+  WRAP_POSE,
+  attachHeldArms,
+  markGripSocket,
+  poseHeldArms,
+} from "@demos/fps-arms";
+import { ChassisSpring, configureGlbDecoders, createContactShadowMaterial, createContactShadowMesh, loadGlb, publicAssetUrl, WeaponMotionSpring } from "@demos/render";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { COMMODITIES, type CommodityId } from "../../content/commodities.ts";
@@ -51,6 +58,9 @@ export class Things {
   private fpCutterSlide: THREE.Object3D | null = null;
   private fpPulseSlide: THREE.Object3D | null = null;
   private fpReady = false;
+  private fpArmsReady = false;
+  private readonly fpGripL = new THREE.Object3D();
+  private readonly fpGripR = new THREE.Object3D();
   private disposed = false;
   private readonly fpMuzzleLocal = new THREE.Vector3();
   private readonly fpOwnedGeo = new Set<THREE.BufferGeometry>();
@@ -98,7 +108,13 @@ export class Things {
     this.fpRoot.visible = false;
     this.fpPulseMount.visible = false;
     this.fpRoot.add(this.fpHandMount, this.fpCutterMount, this.fpPulseMount);
+    markGripSocket(this.fpGripL, "GripSocket_L", [0.16, 0.96, 0.22], [0.28, 0.54, -0.79]);
+    markGripSocket(this.fpGripR, "GripSocket_R", [-0.98, 0.04, 0.18], [0.04, -0.26, -0.96]);
+    this.fpRoot.add(this.fpGripL, this.fpGripR);
+    this.fpGripL.position.set(-0.01, -0.03, -0.18);
+    this.fpGripR.position.set(0.00, -0.118, 0.105);
     this.stage.vmScene.add(this.fpRoot);
+    configureGlbDecoders({ dracoDecoderPath: publicAssetUrl("assets/draco/") });
     void this.loadFpViewModels();
   }
 
@@ -115,8 +131,9 @@ export class Things {
         return null;
       }
     };
-    const [handObj, cutterObj, pulseObj] = await Promise.all([
-      loadOne("fp-eva-hand"),
+    const armsName = useLod ? "fp-arms-lod.glb" : "fp-arms.glb";
+    const [armsGltf, cutterObj, pulseObj] = await Promise.all([
+      loadGlb(`${base}${armsName}`).catch(() => null),
       loadOne("fp-cutter"),
       loadOne("fp-pulse"),
     ]);
@@ -148,10 +165,10 @@ export class Things {
       });
     };
 
-    if (handObj) {
-      prep(handObj);
-      handObj.position.set(0.008, -0.028, 0.088);
-      this.fpHandMount.add(handObj);
+    if (armsGltf) {
+      attachHeldArms(armsGltf, this.fpRoot, "eva", 1.0);
+      this.fpArmsReady = true;
+      this.fpHandMount.visible = false;
     }
     if (cutterObj) {
       prep(cutterObj);
@@ -163,7 +180,7 @@ export class Things {
       this.fpPulseSlide = pulseObj.getObjectByName("BarrelSlide") ?? null;
       this.fpPulseMount.add(pulseObj);
     }
-    this.fpReady = Boolean(handObj && (cutterObj || pulseObj));
+    this.fpReady = Boolean(this.fpArmsReady && (cutterObj || pulseObj));
   }
 
   private shape(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeometry {
@@ -363,8 +380,15 @@ export class Things {
     this.pulseWeapon.group.visible = crew.tool === "pulse";
     this.fpCutterMount.visible = crew.tool === "cutter";
     this.fpPulseMount.visible = crew.tool === "pulse";
+    if (crew.tool === "pulse") {
+      this.fpGripL.position.set(-0.018, -0.062, -0.208);
+      this.fpGripR.position.set(0.022, -0.108, 0.102);
+    } else {
+      this.fpGripL.position.set(-0.016, -0.058, -0.150);
+      this.fpGripR.position.set(0.020, -0.108, 0.102);
+    }
     // Show first-person pressurized gloved forearm ONLY in first-person; in 3rd-person the pilot rig's own hand holds the grip.
-    this.sleeve.group.visible = hand === null;
+    this.sleeve.group.visible = hand === null && !this.fpArmsReady;
 
     // 6-DOF spring-damped recoil, inertia, and figure-8 breathing for lifelike first-person tool weight.
     const firing = controls.fire;
@@ -397,21 +421,22 @@ export class Things {
     const step = crew.mode === "foot" && crew.grounded ? Math.sin(crew.stride * 2.1) * 0.006 : 0;
     const equipDip = this.equip * this.equip * 0.08;
     const isPortrait = vmCamera.aspect < 0.85;
-    const zPull = crew.tool === "pulse" ? (isPortrait ? -0.56 : -0.44) : (isPortrait ? -0.58 : -0.48);
-    const baseX = isPortrait ? 0.13 : 0.22;
-    const baseY = isPortrait ? -0.175 : -0.21;
+    const zPull = crew.tool === "pulse" ? (isPortrait ? -0.62 : -0.56) : (isPortrait ? -0.64 : -0.58);
+    const baseX = isPortrait ? 0.16 : 0.22;
+    const baseY = isPortrait ? -0.16 : -0.20;
 
     if (useFpLayer) {
-      this.fpRoot.scale.setScalar(isPortrait ? 0.84 : 1.0);
+      this.fpRoot.scale.setScalar(isPortrait ? 0.70 : 0.82);
       this.fpRoot.position.set(
         baseX + w.posX,
         baseY + step - equipDip + w.posY,
         zPull + this.recoil * 0.65 + w.posZ,
       );
-      this.fpRoot.quaternion.setFromAxisAngle(Y, 0.055 + w.rotY);
+      this.fpRoot.quaternion.setFromAxisAngle(Y, 0.11 + w.rotY);
       this.fpRoot.quaternion.multiply(q.setFromAxisAngle(v.set(1, 0, 0), this.recoil * 1.05 - equipDip * 2.5 + w.rotX));
       this.fpRoot.quaternion.multiply(q.setFromAxisAngle(v.set(0, 0, 1), w.rotZ));
       this.fpRoot.updateMatrixWorld();
+      if (this.fpArmsReady) poseHeldArms(this.fpRoot, WRAP_POSE, TRIGGER_POSE);
       const muzzleZ = crew.tool === "pulse" ? 0.715 : 0.506;
       this.fpMuzzleLocal.set(0, 0.01, -muzzleZ).applyMatrix4(this.fpRoot.matrixWorld);
       // Map viewmodel-local muzzle into world space so beams & plasma bolts fire from the tool nozzle

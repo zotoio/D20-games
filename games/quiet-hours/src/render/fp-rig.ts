@@ -1,3 +1,12 @@
+import {
+  PINCH_POSE,
+  WRAP_POSE,
+  attachHeldArms,
+  markGripSocket,
+  poseHeldArms,
+  viewmodelFov,
+} from "@demos/fps-arms";
+import { configureGlbDecoders, loadGlb, publicAssetUrl } from "@demos/render";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { GraphicsQuality } from "../world/narrative.ts";
@@ -112,29 +121,7 @@ function applyCharcoalMaterials(
   });
 }
 
-/** The sculpted hand sits at negative Z; the forearm shell runs toward +Z. Keep the hand. */
-function trimForearm(root: THREE.Object3D, keepBelowZ: number): void {
-  root.traverse((child) => {
-    if (!(child instanceof THREE.Mesh)) return;
-    const geo = child.geometry;
-    const pos = geo.getAttribute("position");
-    const index = geo.getIndex();
-    if (!pos || !index) return;
-    const kept: number[] = [];
-    for (let i = 0; i < index.count; i += 3) {
-      const a = index.getX(i);
-      const b = index.getX(i + 1);
-      const c = index.getX(i + 2);
-      if (pos.getZ(a) <= keepBelowZ && pos.getZ(b) <= keepBelowZ && pos.getZ(c) <= keepBelowZ) {
-        kept.push(a, b, c);
-      }
-    }
-    geo.setIndex(kept);
-    geo.computeBoundingSphere();
-  });
-}
-
-/** Procedural fallback hand used only until the hero Blender GLB finishes loading. */
+/** Procedural fallback hand used only until the shared FPS arms finish loading. */
 function makeFallbackHand(shared: CharcoalSharedUniforms): THREE.Group {
   const hand = new THREE.Group();
   const palm = makeSketchPart(shared, new THREE.CapsuleGeometry(0.032, 0.04, 6, 10), {
@@ -161,6 +148,15 @@ export function createFirstPersonRig(shared: CharcoalSharedUniforms): FirstPerso
   const vmCamera = new THREE.PerspectiveCamera(60, 16 / 9, 0.02, 8);
   const root = new THREE.Group();
   vmScene.add(root);
+  // PBR gloves need lights; the charcoal props stay on their own shader.
+  const vmSky = new THREE.HemisphereLight(0xffe4c4, 0x3a2c24, 1.45);
+  const vmKey = new THREE.DirectionalLight(0xfff1d8, 2.85);
+  vmKey.position.set(0.35, 0.85, 0.55);
+  const vmFill = new THREE.DirectionalLight(0xc9d6e8, 0.72);
+  vmFill.position.set(-0.55, 0.25, 0.35);
+  const vmLantern = new THREE.PointLight(0xffc878, 1.35, 2.4, 1.6);
+  vmLantern.position.set(-0.34, -0.18, -0.72);
+  vmScene.add(vmSky, vmKey, vmFill, vmLantern);
 
   // Clone shared uniforms so the viewmodel keeps world atmosphere/boil while lighting from its own lantern coords
   const vmShared: CharcoalSharedUniforms = {
@@ -245,6 +241,13 @@ export function createFirstPersonRig(shared: CharcoalSharedUniforms): FirstPerso
 
   const lanternWorldPos = new THREE.Vector3();
   const lanternLocalTmp = new THREE.Vector3();
+  const gripL = new THREE.Object3D();
+  const gripR = new THREE.Object3D();
+  markGripSocket(gripL, "GripSocket_L", [0.12, 0.86, 0.50], [0.92, -0.18, -0.34]);
+  markGripSocket(gripR, "GripSocket_R", [-0.78, 0.22, 0.58], [0.10, 0.18, -0.98]);
+  root.add(gripL, gripR);
+  configureGlbDecoders({ dracoDecoderPath: publicAssetUrl("assets/draco/") });
+  let armsReady = false;
   let flameObj: THREE.Object3D | null = fallbackLantern.getObjectByName("flameCore") ?? null;
   let glbLoaded = false;
   let currentQuality: GraphicsQuality = "ultra";
@@ -271,39 +274,27 @@ export function createFirstPersonRig(shared: CharcoalSharedUniforms): FirstPerso
         return null;
       }
     };
-    const [handsScene, lanternScene, pencilScene] = await Promise.all([
-      loadOne("fp-mara-hands"),
+    const armsName = useLod ? "fp-arms-lod.glb" : "fp-arms.glb";
+    const [armsGltf, lanternScene, pencilScene] = await Promise.all([
+      loadGlb(`${base}${armsName}`).catch(() => null),
       loadOne("fp-brass-lantern"),
       loadOne("fp-charcoal-pencil"),
     ]);
     if (disposed || seq !== loadSeq) {
-      if (handsScene) disposeObjectTree(handsScene);
       if (lanternScene) disposeObjectTree(lanternScene);
       if (pencilScene) disposeObjectTree(pencilScene);
       return;
     }
 
     let ok = false;
-    if (handsScene) {
-      applyCharcoalMaterials(handsScene, vmShared);
-      const l = handsScene.getObjectByName("Hand_Left");
-      const r = handsScene.getObjectByName("Hand_Right");
-      if (l) {
-        clearMount(leftHandMount);
-        trimForearm(l, -0.045);
-        l.position.set(0, -0.02, 0.01);
-        l.rotation.set(0.42, 0.18, -0.08);
-        leftHandMount.add(l);
-        ok = true;
-      }
-      if (r) {
-        clearMount(rightHandMount);
-        trimForearm(r, -0.045);
-        r.position.set(0, 0, 0);
-        r.rotation.set(-0.14, -0.22, 0.26);
-        rightHandMount.add(r);
-        ok = true;
-      }
+    if (armsGltf) {
+      clearMount(leftHandMount);
+      clearMount(rightHandMount);
+      attachHeldArms(armsGltf, root, "charcoal", 0.98);
+      // Keep the shared opaque PBR gloves. The charcoal wash shader left the
+      // skinned hands looking like translucent stains over the lantern.
+      armsReady = true;
+      ok = true;
     }
     if (lanternScene) {
       applyCharcoalMaterials(lanternScene, vmShared);
@@ -360,7 +351,7 @@ export function createFirstPersonRig(shared: CharcoalSharedUniforms): FirstPerso
     resize(width, height) {
       const aspect = Math.max(1, width) / Math.max(1, height);
       vmCamera.aspect = aspect;
-      vmCamera.fov = aspect < 0.85 ? 74 : aspect < 1.2 ? 66 : 60;
+      vmCamera.fov = viewmodelFov(aspect, 58);
       vmCamera.updateProjectionMatrix();
     },
     update(dt, time, moveSpeed, yawVel, pitchVel, reducedMotion, aspect = 16 / 9, fovDeg = 60, worldCamera) {
@@ -380,13 +371,13 @@ export function createFirstPersonRig(shared: CharcoalSharedUniforms): FirstPerso
       const halfH = rigZ * Math.tan(THREE.MathUtils.degToRad(effFov * 0.5));
       const halfW = halfH * aspect;
       const isPortrait = aspect < 0.85;
-      const scaleL = isPortrait ? 0.28 : aspect > 1.85 ? 0.34 : 0.32;
-      const scaleR = isPortrait ? 0.3 : aspect > 1.85 ? 0.34 : 0.32;
+      const scaleL = isPortrait ? 0.50 : aspect > 1.85 ? 0.62 : 0.66;
+      const scaleR = isPortrait ? 0.52 : aspect > 1.85 ? 0.64 : 0.68;
 
-      const leftX = -Math.min(halfW * (isPortrait ? 0.58 : 0.68), 0.48);
-      const leftY = -halfH * (isPortrait ? 0.36 : 0.44);
-      const rightX = Math.min(halfW * (isPortrait ? 0.62 : 0.7), 0.48);
-      const rightY = -halfH * (isPortrait ? 0.46 : 0.54);
+      const leftX = -Math.min(halfW * (isPortrait ? 0.62 : 0.68), 0.48);
+      const leftY = -halfH * (isPortrait ? 0.52 : 0.58);
+      const rightX = Math.min(halfW * (isPortrait ? 0.58 : 0.66), 0.46);
+      const rightY = -halfH * (isPortrait ? 0.62 : 0.70);
 
       // Physical pendulum lantern sway reacting to turns, pitch, and walking stride
       const targetSwingZ = THREE.MathUtils.clamp(yawVel * 0.3 + Math.sin(time * 1.45) * 0.052, -0.32, 0.32) * motion;
@@ -425,6 +416,8 @@ export function createFirstPersonRig(shared: CharcoalSharedUniforms): FirstPerso
       lanternLocalTmp.set(0, -0.25, 0);
       lanternSwing.localToWorld(lanternLocalTmp);
       vmShared.uLanternPos.value.copy(lanternLocalTmp);
+      vmLantern.position.copy(lanternLocalTmp);
+      vmLantern.intensity = 1.15 + presence * 0.35;
 
       // Map lantern position into world space so the room walls catch warm flickering lantern light
       if (vmScene.visible && worldCamera) {
@@ -435,6 +428,19 @@ export function createFirstPersonRig(shared: CharcoalSharedUniforms): FirstPerso
         lanternWorldPos.set(-1.1, 1.35, 1.0);
       }
       shared.uLanternPos.value.copy(lanternWorldPos);
+
+      if (armsReady) {
+        root.updateMatrixWorld(true);
+        const armScale = isPortrait ? 0.72 : 0.86;
+        root.getObjectByName("Armature_L")?.scale.setScalar(armScale);
+        root.getObjectByName("Armature_R")?.scale.setScalar(armScale);
+        lanternSwing.updateMatrixWorld(true);
+        pencilMount.updateMatrixWorld(true);
+        // Seat the left palm on the lantern bail, not the empty swing origin above it.
+        gripL.position.copy(root.worldToLocal(lanternSwing.localToWorld(new THREE.Vector3(0.0, -0.006, 0.0))));
+        gripR.position.copy(root.worldToLocal(pencilMount.localToWorld(new THREE.Vector3(-0.016, 0.008, -0.036))));
+        poseHeldArms(root, WRAP_POSE, PINCH_POSE);
+      }
     },
     dispose() {
       disposed = true;

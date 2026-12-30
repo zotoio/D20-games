@@ -626,6 +626,15 @@ export class QuietHoursRenderer {
       scene: this.fpRig.vmScene,
       camera: this.fpRig.vmCamera,
     });
+    // Charcoal hatch crushes the opaque PBR gloves to a black silhouette.
+    // Redraw the viewmodel after the wash so fingers, lantern, and pencil stay readable.
+    if (this.fpRig.vmScene.visible) {
+      const prevAutoClear = this.gl.autoClear;
+      this.gl.autoClear = false;
+      this.gl.clearDepth();
+      this.gl.render(this.fpRig.vmScene, this.fpRig.vmCamera);
+      this.gl.autoClear = prevAutoClear;
+    }
     this.drawOverlay(atm, page);
 
     if (t0 > 0) {

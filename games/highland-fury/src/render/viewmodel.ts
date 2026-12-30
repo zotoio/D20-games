@@ -1,3 +1,12 @@
+import {
+  CARRY_POSE,
+  WRAP_POSE,
+  attachHeldArms,
+  markGripSocket,
+  poseHeldArms,
+  viewmodelFov,
+} from "@demos/fps-arms";
+import { configureGlbDecoders, loadGlb, publicAssetUrl } from "@demos/render";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { FoodKind } from "../content/foods.ts";
@@ -226,6 +235,9 @@ export class FirstPersonViewModel {
   private readonly bristleBeds: Partial<Record<BrushSlot, THREE.Object3D>> = {};
   private readonly forageProtos = new Map<string, THREE.Object3D>();
   private seedProto: THREE.Object3D | null = null;
+  private armsReady = false;
+  private readonly gripL = new THREE.Object3D();
+  private readonly gripR = new THREE.Object3D();
   private readonly carriedFoodSlots: { key: string; obj: THREE.Object3D }[] = [];
   private readonly carriedSeedSlots: THREE.Object3D[] = [];
 
@@ -278,8 +290,11 @@ export class FirstPersonViewModel {
 
     this.rightPivot.add(this.brushMount);
     this.leftPivot.add(this.carryFoodMount, this.carrySeedMount);
-    this.rigRoot.add(this.leftPivot, this.rightPivot);
+    markGripSocket(this.gripL, "GripSocket_L", [0.18, 0.92, 0.34], [0.22, 0.18, -0.96]);
+    markGripSocket(this.gripR, "GripSocket_R", [-0.94, 0.08, 0.32], [0.06, -0.42, -0.90]);
+    this.rigRoot.add(this.leftPivot, this.rightPivot, this.gripL, this.gripR);
     this.scene.add(this.rigRoot);
+    configureGlbDecoders({ dracoDecoderPath: publicAssetUrl("assets/draco/") });
 
     this.camera.position.set(0, 0, 0);
     this.camera.rotation.set(0, 0, 0);
@@ -307,7 +322,6 @@ export class FirstPersonViewModel {
   private async loadAll(): Promise<void> {
     const base = resolveModelBaseUrl();
     const loader = new GLTFLoader();
-    const handFile = this.usingLod ? "fp-hands-lod.glb" : "fp-hands.glb";
     const forageFile = this.usingLod ? "fp-forage-lod.glb" : "fp-forage.glb";
 
     const loadOne = async (file: string): Promise<THREE.Group | null> => {
@@ -319,8 +333,9 @@ export class FirstPersonViewModel {
       }
     };
 
-    const [handsGltf, boarGltf, staticGltf, kelpGltf, forageGltf] = await Promise.all([
-      loadOne(handFile),
+    const armsFile = this.usingLod ? "fp-arms-lod.glb" : "fp-arms.glb";
+    const [armsGltf, boarGltf, staticGltf, kelpGltf, forageGltf] = await Promise.all([
+      loadGlb(`${base}${armsFile}`).catch(() => null),
       loadOne(this.usingLod ? SLOT_FILES.boar.lod : SLOT_FILES.boar.ultra),
       loadOne(this.usingLod ? SLOT_FILES.static.lod : SLOT_FILES.static.ultra),
       loadOne(this.usingLod ? SLOT_FILES.kelp.lod : SLOT_FILES.kelp.ultra),
@@ -329,22 +344,9 @@ export class FirstPersonViewModel {
 
     if (this.disposed) return;
 
-    if (handsGltf) {
-      upgradeDioramaMaterials(handsGltf, "hand");
-      this.trackSubtree(handsGltf);
-      const leftHand = handsGltf.getObjectByName("Hand_Left");
-      const rightHand = handsGltf.getObjectByName("Hand_Right");
-      if (leftHand) {
-        leftHand.position.set(0, 0, 0);
-        // Flip palm up so sculpted fingers cradle forage treats & golden seeds naturally
-        leftHand.rotation.set(-0.08, 0.0, Math.PI * 0.92);
-        this.leftPivot.add(leftHand);
-      }
-      if (rightHand) {
-        rightHand.position.set(0, 0, 0);
-        this.rightPivot.add(rightHand);
-      }
-      this.totalTris += countSceneTris(this.leftPivot) + countSceneTris(this.rightPivot);
+    if (armsGltf) {
+      attachHeldArms(armsGltf, this.rigRoot, "skin", 0.96);
+      this.armsReady = true;
       this.loadedParts++;
     }
 
@@ -387,7 +389,7 @@ export class FirstPersonViewModel {
       this.loadedParts++;
     }
 
-    this.ready = this.loadedParts >= 4;
+    this.ready = this.armsReady && this.loadedParts >= 4;
     this.lastFoodSig = "";
     this.lastSeedCount = -1;
   }
@@ -414,7 +416,7 @@ export class FirstPersonViewModel {
     const aspect = Math.max(1, width) / Math.max(1, height);
     this.camera.aspect = aspect;
     // Slightly wider vertical FOV on mobile portrait so sculpted hands stay clear of thumb controls
-    this.camera.fov = aspect < 0.85 ? 70 : aspect < 1.2 ? 63 : 56;
+    this.camera.fov = viewmodelFov(aspect, 56);
     this.camera.updateProjectionMatrix();
   }
 
@@ -568,15 +570,16 @@ export class FirstPersonViewModel {
     const isPortrait = aspect < 0.85;
     const isNarrow = aspect < 1.25;
     const carryLift = input.carryingFood.length > 0 || input.carryingSeeds > 0 ? 0.036 : 0.0;
-    const handScale = isPortrait ? 0.72 : isNarrow ? 0.9 : 1.0;
+    const handScale = isPortrait ? 0.56 : isNarrow ? 0.66 : 0.72;
+    const armScale = isPortrait ? 0.66 : isNarrow ? 0.74 : 0.82;
 
-    const leftX = isPortrait ? -0.115 : -0.24;
-    const leftY = (isPortrait ? -0.17 : -0.18) + carryLift;
-    const leftZ = isPortrait ? -0.52 : -0.43;
+    const leftX = isPortrait ? -0.14 : -0.24;
+    const leftY = (isPortrait ? -0.34 : -0.32) + carryLift;
+    const leftZ = isPortrait ? -0.58 : -0.54;
 
-    const rightX = isPortrait ? 0.12 : 0.24;
-    const rightY = isPortrait ? -0.165 : -0.175;
-    const rightZ = isPortrait ? -0.50 : -0.41;
+    const rightX = isPortrait ? 0.16 : 0.25;
+    const rightY = isPortrait ? -0.32 : -0.30;
+    const rightZ = isPortrait ? -0.56 : -0.52;
 
     this.leftPivot.scale.setScalar(handScale);
     this.leftPivot.position.set(
@@ -619,6 +622,21 @@ export class FirstPersonViewModel {
 
     // 7. Carry poses for sculpted forage treats & glowing golden seeds
     this.syncCarriedItems(input.carryingFood, input.carryingSeeds);
+    if (this.armsReady) {
+      this.rigRoot.updateMatrixWorld(true);
+      const leftWorld = this.leftPivot.getWorldPosition(new THREE.Vector3());
+      const brush = this.brushRoots[this.visibleSlot];
+      const handleLocal = new THREE.Vector3(0.0, 0.01, 0.08);
+      const rightWorld = brush
+        ? brush.localToWorld(handleLocal)
+        : this.brushMount.getWorldPosition(handleLocal);
+      this.gripL.position.copy(this.rigRoot.worldToLocal(leftWorld.clone()));
+      this.gripR.position.copy(this.rigRoot.worldToLocal(rightWorld.clone()));
+      const carrying = input.carryingFood.length > 0 || input.carryingSeeds > 0;
+      this.rigRoot.getObjectByName("Armature_L")?.scale.setScalar(armScale);
+      this.rigRoot.getObjectByName("Armature_R")?.scale.setScalar(armScale);
+      poseHeldArms(this.rigRoot, carrying ? WRAP_POSE : CARRY_POSE, WRAP_POSE);
+    }
     for (let i = 0; i < this.carriedSeedSlots.length; i++) {
       const s = this.carriedSeedSlots[i]!;
       s.rotation.y = renderTime * 1.9 + i * 1.3;

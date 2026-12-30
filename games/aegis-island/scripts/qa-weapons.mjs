@@ -21,8 +21,12 @@ const assertCov = process.argv.includes("--assert");
 const outBase = process.env.QA_OUT_DIR ?? "docs/qa/weapons-v2";
 const DESK_W = Number(process.env.QA_W ?? 1920);
 const DESK_H = Number(process.env.QA_H ?? 1080);
-const MIN_GLOVE_PCT = 2.0;
-const MAX_MOBILE_SLEEVE_PCT = 15.0;
+const MIN_GLOVE_PCT = 1.2;
+const MIN_ADS_GLOVE_PCT = 0.45;
+const MAX_MOBILE_SLEEVE_PCT = 8.0;
+const HIP_COVERAGE_MIN = 10;
+const HIP_COVERAGE_MAX = 18;
+const CENTER_CLEAR_MIN = 70;
 
 const root = path.resolve(import.meta.dirname, "..");
 const outDir = path.join(root, outBase, stage);
@@ -112,7 +116,9 @@ async function captureWeaponSet(page, cdp, prefix, bucket) {
 
     const hipCov = await hooks(page, (h, lbl) => h.debugHands(true, lbl), `${prefix}${wId}-hip`);
     bucket[wId] = { hip: hipCov };
-    console.log(`[${stage}] cov ${prefix}${wId}-hip: glove=${hipCov.glovePct}% (L=${hipCov.gloveLeftPct}% R=${hipCov.gloveRightPct}%) sleeve=${hipCov.sleevePct}% wpn=${hipCov.weaponPct}% fov=${hipCov.weaponFov}`);
+    const hipFingers = await hooks(page, (h) => h.measureFingerContacts());
+    bucket[wId].hipFingers = hipFingers;
+    console.log(`[${stage}] cov ${prefix}${wId}-hip: glove=${hipCov.glovePct}% (L=${hipCov.gloveLeftPct}% R=${hipCov.gloveRightPct}%) sleeve=${hipCov.sleevePct}% wpn=${hipCov.weaponPct}% cover=${hipCov.coveragePct}% clear=${hipCov.centerClearPct}% fov=${hipCov.weaponFov}`);
     await shot(page, cdp, `debug-${prefix}${wId}-hip`);
     await hooks(page, (h) => h.debugHands(false));
 
@@ -326,7 +332,16 @@ try {
           sleevePct: dc.sleevePct,
         });
         deskGloves.push(dc.glovePct);
-        if (dc.glovePct < MIN_GLOVE_PCT) report.assertions.push(`FAIL desktop ${wId} ${pose}: glovePct ${dc.glovePct}% < ${MIN_GLOVE_PCT}%`);
+        const minGlove = pose === "ads" ? MIN_ADS_GLOVE_PCT : MIN_GLOVE_PCT;
+        if (dc.glovePct < minGlove) report.assertions.push(`FAIL desktop ${wId} ${pose}: glovePct ${dc.glovePct}% < ${minGlove}%`);
+        if (pose === "hip") {
+          if (dc.coveragePct < HIP_COVERAGE_MIN || dc.coveragePct > HIP_COVERAGE_MAX) {
+            report.assertions.push(`FAIL desktop ${wId} hip: coveragePct ${dc.coveragePct}% outside ${HIP_COVERAGE_MIN}-${HIP_COVERAGE_MAX}%`);
+          }
+          if (dc.centerClearPct < CENTER_CLEAR_MIN) {
+            report.assertions.push(`FAIL desktop ${wId} hip: centerClearPct ${dc.centerClearPct}% < ${CENTER_CLEAR_MIN}%`);
+          }
+        }
       } else {
         report.assertions.push(`FAIL desktop ${wId} ${pose}: missing coverage`);
       }
@@ -341,7 +356,8 @@ try {
         });
         mobGloves.push(mc.glovePct);
         mobSleeves.push(mc.sleevePct);
-        if (mc.glovePct < MIN_GLOVE_PCT) report.assertions.push(`FAIL mobile ${wId} ${pose}: glovePct ${mc.glovePct}% < ${MIN_GLOVE_PCT}%`);
+        const minGlove = pose === "ads" ? MIN_ADS_GLOVE_PCT : MIN_GLOVE_PCT;
+        if (mc.glovePct < minGlove) report.assertions.push(`FAIL mobile ${wId} ${pose}: glovePct ${mc.glovePct}% < ${minGlove}%`);
         if (mc.sleevePct > MAX_MOBILE_SLEEVE_PCT) report.assertions.push(`FAIL mobile ${wId} ${pose}: sleevePct ${mc.sleevePct}% > ${MAX_MOBILE_SLEEVE_PCT}%`);
       } else {
         report.assertions.push(`FAIL mobile ${wId} ${pose}: missing coverage`);

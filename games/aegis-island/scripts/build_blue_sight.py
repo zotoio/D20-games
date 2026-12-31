@@ -92,19 +92,18 @@ def make_reticle_image(path: str, size: int = 512):
             dy = y - cy
             r = math.hypot(dx, dy)
             i = (y * size + x) * 4
-            # Dark coated glass with a faint blue cast.
-            px[i] = 18
-            px[i + 1] = 28
-            px[i + 2] = 38
-            px[i + 3] = 255
-            ring = abs(r - 78) < 1.6 or abs(r - 118) < 1.1
-            tick = (abs(dx) < 1.15 and 86 < abs(dy) < 132) or (abs(dy) < 1.15 and 86 < abs(dx) < 132)
-            inner = abs(r - 18) < 1.2
-            dot = r < 3.2
-            gap_cross = (abs(dx) < 1.05 and 8 < abs(dy) < 52) or (abs(dy) < 1.05 and 8 < abs(dx) < 52)
-            if ring or tick or inner or dot or gap_cross:
-                px[i] = 46
-                px[i + 1] = 168
+            # Clear glass; the runtime shader draws the small crosshair.
+            px[i] = 176
+            px[i + 1] = 214
+            px[i + 2] = 230
+            px[i + 3] = 28
+            s = size / 512
+            arm = 8 * s < abs(dx) < 42 * s and abs(dy) < 1.15 * s
+            rise = 8 * s < abs(dy) < 42 * s and abs(dx) < 1.15 * s
+            pip = r < 2.4 * s
+            if arm or rise or pip:
+                px[i] = 70
+                px[i + 1] = 196
                 px[i + 2] = 255
                 px[i + 3] = 255
     write_png(path, size, size, bytes(px))
@@ -321,7 +320,7 @@ def build_sight(mats, lod: bool):
     front_lens = add_cyl("Sight_Lens", 0.0101, 0.0014, (0.0, 0.116, -0.018), lens, axis="z", segs=csegs, bevel=0.0002, bsegs=1)
     project_disk_uv(front_lens)
     parts_glass.append(front_lens)
-    rear_lens = add_cyl("Sight_RearLens", 0.0095, 0.0012, (0.0, 0.116, 0.024), lens, axis="z", segs=csegs, bevel=0.0002, bsegs=1)
+    rear_lens = add_cyl("Sight_RearLens", 0.0095, 0.0012, (0.0, 0.116, 0.024), glass, axis="z", segs=csegs, bevel=0.0002, bsegs=1)
     project_disk_uv(rear_lens)
     parts_glass.append(rear_lens)
     # Inner hood lip so the opening reads as a real optic, not a solid brick.
@@ -406,7 +405,7 @@ def build_laser(mats, lod: bool):
     # Dual aperture: laser + illuminator, proud of the housing so the front reads as a real module.
     parts_body.append(add_cyl("Laser_Bezel", 0.0058, 0.008, (0.037, 0.0225, -0.146), steel, axis="z", segs=csegs, bevel=0.0003))
     parts_body.append(add_cyl("Laser_IllumBezel", 0.0066, 0.008, (0.037, 0.0122, -0.146), steel, axis="z", segs=csegs, bevel=0.0003))
-    parts_glass.append(add_cyl("Laser_Lens", 0.0044, 0.0016, (0.037, 0.0225, -0.1504), lens, axis="z", segs=csegs, bevel=0.00015, bsegs=1))
+    parts_glass.append(add_cyl("Laser_Lens", 0.0044, 0.0016, (0.037, 0.0225, -0.1504), glass, axis="z", segs=csegs, bevel=0.00015, bsegs=1))
     parts_glass.append(add_cyl("Laser_IllumLens", 0.0052, 0.0016, (0.037, 0.0122, -0.1504), glass, axis="z", segs=csegs, bevel=0.00015, bsegs=1))
     parts_misc.append(add_cyl("Laser_Diode", 0.0020, 0.004, (0.037, 0.0225, -0.145), emit, axis="z", segs=10 if lod else 14, bevel=0.0))
     parts_misc.append(add_cyl("Laser_IllumDiode", 0.0026, 0.004, (0.037, 0.0122, -0.145), emit, axis="z", segs=10 if lod else 14, bevel=0.0))
@@ -532,10 +531,10 @@ def build(lod: bool):
     mats = (
         principled("AnodisedGunmetal", (0.055, 0.058, 0.062), 0.90, 0.48),
         principled("SightRubber", (0.035, 0.036, 0.038), 0.0, 0.74),
-        principled("CoatedGlass", (0.22, 0.32, 0.40), 0.0, 0.06, transmission=0.86, alpha=0.38, ior=1.52, coat=0.4, coat_rough=0.04),
+        principled("CoatedGlass", (0.72, 0.86, 0.94), 0.0, 0.04, transmission=0.96, alpha=0.10, ior=1.52, coat=0.25, coat_rough=0.04),
         principled("SightSteel", (0.28, 0.30, 0.32), 0.95, 0.34),
         principled("ElectricBlueEmit", (0.04, 0.14, 0.26), 0.1, 0.28, emission=(0.18, 0.62, 1.0), emission_strength=2.4),
-        principled("ReticleLens", (0.06, 0.12, 0.18), 0.0, 0.04, transmission=0.38, alpha=0.62, ior=1.5, coat=0.45, coat_rough=0.04, image=reticle, reticle_emit=True, emission_strength=4.6),
+        principled("ReticleLens", (0.70, 0.84, 0.92), 0.0, 0.03, transmission=0.94, alpha=0.12, ior=1.5, coat=0.2, coat_rough=0.03, image=reticle, reticle_emit=True, emission_strength=3.2),
     )
     build_sight(mats, lod)
     build_laser(mats, lod)

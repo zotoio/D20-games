@@ -56,6 +56,17 @@ try {
     });
     await page.screenshot({ path: path.join(outDir, "hip-1920-laser-on.png") });
     metrics.frames.push("docs/qa/aegis-blue-sight/hip-1920-laser-on.png");
+    await H((h) => {
+      h.app.input.setTouchAim(true);
+      h.step(1.2);
+    });
+    await page.waitForTimeout(180);
+    await page.screenshot({ path: path.join(outDir, "ads-1920.png") });
+    metrics.frames.push("docs/qa/aegis-blue-sight/ads-1920.png");
+    await H((h) => {
+      h.app.input.setTouchAim(false);
+      h.step(0.4);
+    });
     await page.screenshot({
       path: path.join(outDir, "laser-on-muzzle-crop.png"),
       clip: { x: 1100, y: 500, width: 680, height: 420 },
@@ -99,6 +110,13 @@ try {
     });
     await page.screenshot({ path: path.join(outDir, "landscape-844x390.png") });
     metrics.frames.push("docs/qa/aegis-blue-sight/landscape-844x390.png");
+    await H((h) => {
+      h.app.input.setTouchAim(true);
+      h.step(1.2);
+    });
+    await page.waitForTimeout(180);
+    await page.screenshot({ path: path.join(outDir, "ads-844x390.png") });
+    metrics.frames.push("docs/qa/aegis-blue-sight/ads-844x390.png");
     if (errors.length) metrics.mobileErrors = errors;
     await page.context().close();
   }

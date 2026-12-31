@@ -24,19 +24,21 @@ const RETICLE_FRAG = /* glsl */ `
   void main() {
     vec2 p = vUv - 0.5;
     float r = length(p);
-    float ring = smoothstep(0.018, 0.0, abs(r - 0.22)) + smoothstep(0.014, 0.0, abs(r - 0.34));
-    float ticks = (smoothstep(0.012, 0.0, abs(p.x)) * step(0.24, abs(p.y)) * step(abs(p.y), 0.40))
-                + (smoothstep(0.012, 0.0, abs(p.y)) * step(0.24, abs(p.x)) * step(abs(p.x), 0.40));
-    float cross = (smoothstep(0.010, 0.0, abs(p.x)) * step(0.04, abs(p.y)) * step(abs(p.y), 0.16))
-                + (smoothstep(0.010, 0.0, abs(p.y)) * step(0.04, abs(p.x)) * step(abs(p.x), 0.16));
-    float pip = smoothstep(0.028, 0.0, r);
-    float mark = clamp(ring + ticks + cross + pip, 0.0, 1.0);
-    float fres = pow(1.0 - max(dot(normalize(vN), normalize(vV)), 0.0), 2.4);
-    vec3 glass = vec3(0.10, 0.16, 0.22) + fres * vec3(0.18, 0.28, 0.38);
-    vec3 blue = vec3(0.22, 0.72, 1.0);
+    if (r > 0.495) discard;
+    float facing = step(0.0, dot(normalize(vN), normalize(vV)));
+    float lw = max(fwidth(p.x) * 1.05, 0.0042);
+    float gap = 0.024;
+    float arm = 0.132;
+    float hx = (1.0 - smoothstep(lw, lw * 1.55, abs(p.y))) * step(gap, abs(p.x)) * (1.0 - step(arm, abs(p.x)));
+    float vy = (1.0 - smoothstep(lw, lw * 1.55, abs(p.x))) * step(gap, abs(p.y)) * (1.0 - step(arm, abs(p.y)));
+    float pip = 1.0 - smoothstep(0.008, 0.014, r);
+    float mark = clamp(hx + vy + pip, 0.0, 1.0) * facing;
+    float fres = pow(1.0 - max(dot(normalize(vN), normalize(vV)), 0.0), 3.2);
+    vec3 glass = vec3(0.78, 0.90, 0.96);
+    vec3 blue = vec3(0.34, 0.86, 1.0);
     vec3 col = mix(glass, blue, mark);
-    float alpha = mix(0.38, 0.92, mark) + fres * 0.12;
-    gl_FragColor = vec4(col * (1.0 + mark * 0.55), alpha);
+    float alpha = mix(0.025 + fres * 0.05, 0.98, mark);
+    gl_FragColor = vec4(col, alpha);
   }
 `;
 
@@ -81,19 +83,21 @@ function reticleMaterial(): THREE.ShaderMaterial {
     fragmentShader: RETICLE_FRAG,
     transparent: true,
     depthWrite: false,
-    side: THREE.DoubleSide,
+    depthTest: true,
+    side: THREE.FrontSide,
+    fog: false,
   });
 }
 
-function glassMaterial(): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({
-    color: 0x8eb4c8,
-    metalness: 0.04,
-    roughness: 0.08,
+function glassMaterial(): THREE.MeshBasicMaterial {
+  return new THREE.MeshBasicMaterial({
+    color: 0xd7eef8,
     transparent: true,
-    opacity: 0.38,
-    envMapIntensity: 1.2,
+    opacity: 0.035,
     depthWrite: false,
+    depthTest: true,
+    fog: false,
+    side: THREE.FrontSide,
   });
 }
 
@@ -130,6 +134,12 @@ export function attachBlueSight(root: THREE.Object3D, quality: SightQuality): Bl
       return m;
     });
     obj.material = next.length === 1 ? next[0]! : next;
+    const glassMesh = next.some((m) => m === reticle || m === glass);
+    if (glassMesh) {
+      obj.castShadow = false;
+      obj.receiveShadow = false;
+      obj.renderOrder = next.includes(reticle) ? 3 : 2;
+    }
   });
   root.add(rig);
   const emitter = rig.getObjectByName("Laser_Emitter") ?? rig;

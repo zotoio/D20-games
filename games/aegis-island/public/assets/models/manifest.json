@@ -146,12 +146,12 @@
       "vk9-blue-sight-lod.glb": 6320
     },
     "builtSha256": {
-      "vk9-blue-sight.glb": "b2a803669e6c5d6029432ed33cbb7133ab39b4193904a774d591595331315cd2",
-      "vk9-blue-sight-lod.glb": "b3d0c5229df07c6d6a550482417aee00337d3494ae30393ff821192665dcb95b"
+      "vk9-blue-sight.glb": "193c92c34b408d134feb5d9c489ca15be227be1b10f35f1156733886e5ef6281",
+      "vk9-blue-sight-lod.glb": "1970ac6e2d854bc857fb32c1040f4782b2b9fc6ac9805d2848ce65339fbd0374"
     },
     "securityScan": {
       "date": "2026-12-31",
-      "built": "glTF 2.0 GLB, Draco, embedded PNG reticle, no external URIs, no scripts"
+      "built": "glTF 2.0 GLB, Draco, clear coated glass with a small emissive crosshair, no external URIs, no scripts"
     },
     "retrieved": "2026-12-31"
   }

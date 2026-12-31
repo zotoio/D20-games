@@ -22,8 +22,8 @@ export class ModelFactory extends Workshop {
     return VEHICLE_RIGS[kind](this);
   }
 
-  weapon(id: WeaponId): Rig {
-    return weaponRig(this, id);
+  weapon(id: WeaponId, quality: "mobile" | "low" | "medium" | "high" | "ultra" = "ultra"): Rig {
+    return weaponRig(this, id, quality);
   }
 
   human(id: string, suit: number, armor: number, accent: THREE.Material, look?: Look): Rig {

@@ -1,3 +1,4 @@
+import type { Settings } from "../content/settings/index.ts";
 import type { RelayId } from "../content/relays.ts";
 import type { RadioLine } from "../content/story/index.ts";
 import type { BlastKind, DamageKind, WeaponId } from "../content/weapons.ts";
@@ -51,4 +52,6 @@ export interface GameUi {
   won(): void;
   /** Asks for an autosave. */
   save(): void;
+  /** Writes a settings patch the same way the settings screen does. */
+  patchSettings(patch: Partial<Settings>): void;
 }

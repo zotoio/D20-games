@@ -1,7 +1,7 @@
 import { WEAPONS, WEAPON_IDS, type WeaponSlot } from "./weapons.ts";
 
 const BASE_ACTIONS = [
-  "forward", "back", "left", "right", "jump", "sprint", "crouch", "reload", "interact", "vehicle", "camera", "lights",
+  "forward", "back", "left", "right", "jump", "sprint", "crouch", "reload", "interact", "vehicle", "camera", "lights", "laser",
   "emp", "med", "inventory", "map", "guide", "pause",
 ] as const;
 type BaseAction = (typeof BASE_ACTIONS)[number];
@@ -16,14 +16,14 @@ const perSlot = <T>(pick: (w: (typeof WEAPONS)[keyof typeof WEAPONS]) => T) => O
 export const ACTION_NAMES: Record<Action, string> = {
   forward: "Forward, accelerate", back: "Back, reverse", left: "Left", right: "Right", jump: "Jump, handbrake", sprint: "Sprint, boost", crouch: "Crouch",
   reload: "Reload", interact: "Talk, hack, open", vehicle: "Enter or leave vehicle", camera: "Vehicle view", lights: "Lights", emp: "Throw EMP", med: "Med-stim, horn",
-  inventory: "Inventory", map: "Map", guide: "Field guide", pause: "Pause",
+  inventory: "Inventory", map: "Map", guide: "Field guide", pause: "Pause", laser: "Weapon laser",
   ...perSlot((w) => w.label),
 };
 
 export const DEFAULT_KEYS: KeyMap = {
   forward: ["KeyW", "ArrowUp"], back: ["KeyS", "ArrowDown"], left: ["KeyA", "ArrowLeft"], right: ["KeyD", "ArrowRight"],
   jump: ["Space", null], sprint: ["ShiftLeft", "ShiftRight"], crouch: ["KeyC", "ControlLeft"], reload: ["KeyR", null],
-  interact: ["KeyE", null], vehicle: ["KeyF", null], camera: ["KeyV", null], lights: ["KeyL", null], emp: ["KeyG", null], med: ["KeyH", null],
+  interact: ["KeyE", null], vehicle: ["KeyF", null], camera: ["KeyV", null], lights: ["KeyL", null], laser: ["KeyT", null], emp: ["KeyG", null], med: ["KeyH", null],
   inventory: ["KeyI", "Tab"], map: ["KeyM", null], guide: ["KeyB", null], pause: ["Escape", "KeyP"],
   ...perSlot((w): KeyPair => [w.key, null]),
 };

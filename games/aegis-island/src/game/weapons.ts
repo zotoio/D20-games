@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { clamp, damp, lerp } from "@demos/core";
 import { WEAPONS, WEAPON_IDS, damageScale, type LobShot, type Weapon, type WeaponId } from "../content/weapons.ts";
 import type { Rig } from "../render/models/index.ts";
+import { LaserFx, viewToWorld } from "../render/models/weapons/blue-sight.ts";
 import type { Stage } from "../render/stage.ts";
 import type { Combat, P3, Target } from "./combat.ts";
 import type { Player } from "./player.ts";
@@ -21,6 +22,7 @@ export interface WeaponEvents {
   shot(w: WeaponId, o: P3, e: P3): void;
   empty(): void;
   shake(k: number): void;
+  patchSettings(patch: { weaponLaser: boolean }): void;
 }
 
 /** The start of a lobbed round's flight. Other players' rounds use it too, so both screens agree. */
@@ -57,6 +59,10 @@ export class WeaponView {
   private slide = 0;
   private time = 0;
   private sprint = 0;
+  private readonly laserFx: LaserFx;
+  private readonly laserFrom = new THREE.Vector3();
+  private readonly laserTo = new THREE.Vector3();
+  private readonly laserDir = new THREE.Vector3();
 
   constructor(stage: Stage, combat: Combat, player: Player, inv: Inventory, ev: WeaponEvents) {
     this.stage = stage;
@@ -65,13 +71,24 @@ export class WeaponView {
     this.inv = inv;
     this.ev = ev;
     this.current = inv.equipped;
+    this.laserFx = new LaserFx(stage.scene);
     stage.viewCamera.add(this.holder);
     for (const id of WEAPON_IDS) {
-      const rig = stage.models.weapon(id);
+      const rig = stage.models.weapon(id, stage.drawn);
       rig.root.visible = id === this.current;
       this.holder.add(rig.root);
       this.rigs.set(id, rig);
     }
+  }
+
+  get laserOn(): boolean {
+    return this.combat.rules.weaponLaser;
+  }
+
+  toggleLaser(): void {
+    const next = !this.combat.rules.weaponLaser;
+    this.combat.rules.weaponLaser = next;
+    this.ev.patchSettings({ weaponLaser: next });
   }
 
   get def(): Weapon {
@@ -249,6 +266,24 @@ export class WeaponView {
     left!.position.set(base.x - drop * 0.06, base.y - drop * 0.3, base.z + drop * 0.2 + (this.current === "scatter" ? this.slide * 0.1 : 0));
     slide!.position.z = this.slide * (this.current === "scatter" ? 0.1 : 0.045);
     if (this.current === "arc") mag!.rotation.z = damp(mag!.rotation.z, (this.inv.ammo.arc.mag * Math.PI) / 3, 12, dt);
+    this.updateLaser();
+  }
+
+  private updateLaser(): void {
+    const rig = this.rigs.get(this.current);
+    const emitter = rig?.joints.laser;
+    if (!this.laserOn || this.current !== "rifle" || !emitter || !this.stage.showView) {
+      this.laserFx.hide();
+      return;
+    }
+    this.holder.updateWorldMatrix(true, true);
+    emitter.getWorldPosition(this.laserFrom);
+    viewToWorld(this.stage, this.laserFrom, this.laserFrom);
+    this.stage.camera.getWorldDirection(this.laserDir);
+    const hit = this.combat.trace(this.stage.camera.position, this.laserDir, 180, (t) => t === (this.player as Target));
+    this.laserTo.set(hit.x, hit.y, hit.z);
+    const mobile = this.stage.drawn === "mobile";
+    this.laserFx.show(this.laserFrom, this.laserTo, !mobile);
   }
 
   get zoom(): number {
@@ -256,6 +291,11 @@ export class WeaponView {
   }
 
   dispose(): void {
+    this.holder.traverse((obj) => {
+      const disposeSight = obj.userData.disposeSight as (() => void) | undefined;
+      disposeSight?.();
+    });
     this.holder.removeFromParent();
+    this.laserFx.dispose();
   }
 }

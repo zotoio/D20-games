@@ -96,6 +96,7 @@ export class Stage {
   glitch = 0;
   submerged = 0;
   showView = true;
+  readonly drawn: Quality;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly preset: Preset;
   private readonly tex: WorldTextures;
@@ -130,7 +131,8 @@ export class Stage {
     this.world = world;
     this.collision = collision;
     this.options = options;
-    this.preset = PRESETS[drawQuality(options.quality)];
+    this.drawn = drawQuality(options.quality);
+    this.preset = PRESETS[this.drawn];
     this.lib = parts.lib;
     this.tex = parts.tex;
     this.foliage = parts.foliage;

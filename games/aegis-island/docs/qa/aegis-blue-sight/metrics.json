@@ -1,0 +1,13 @@
+{
+  "gpu": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
+  "ultraFps": {
+    "median": 59.88023952095874,
+    "min": 59.52380952380888,
+    "n": 90
+  },
+  "frames": [
+    "docs/qa/aegis-blue-sight/hip-1920-laser-off.png",
+    "docs/qa/aegis-blue-sight/hip-1920-laser-on.png",
+    "docs/qa/aegis-blue-sight/landscape-844x390.png"
+  ]
+}

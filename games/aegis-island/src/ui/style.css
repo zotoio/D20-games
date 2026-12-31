@@ -456,6 +456,8 @@ nav { display: flex; flex-direction: column; gap: 6px; }
   white-space: nowrap;
 }
 .touch-tune { border-color: rgba(63, 208, 192, 0.5); }
+.touch-laser { border-color: rgba(90, 190, 255, 0.55); }
+.touch-laser.hot, .touch-laser.down { border-color: #5abeff; }
 
 .touch-actions {
   position: absolute;

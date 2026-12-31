@@ -135,5 +135,24 @@
       "built": "glTF 2.0 GLB, Draco, embedded WebP images, no external URIs, no scripts"
     },
     "retrieved": "2026-12-31"
+  },
+  "vk9-blue-sight": {
+    "files": ["vk9-blue-sight.glb", "vk9-blue-sight-lod.glb"],
+    "role": "Compact sci-fi electronic holographic sight and side laser/illuminator module for the day-1 VK-9 rifle. Mounts on the top rail in place of the iron-sight rings.",
+    "licence": "Original hard-surface mesh authored in Blender 5.2.1 for Isle of Aegis.",
+    "builder": "games/aegis-island/scripts/build_blue_sight.py",
+    "triangles": {
+      "vk9-blue-sight.glb": 15400,
+      "vk9-blue-sight-lod.glb": 6244
+    },
+    "builtSha256": {
+      "vk9-blue-sight.glb": "117f3457595b3b99e2c0878cd7152d199379c4db710e267d2fcb2a26392ed15b",
+      "vk9-blue-sight-lod.glb": "99efca7f37fe16e44f676a9d8df520fcb0d266b384179719306324200fb0b706"
+    },
+    "securityScan": {
+      "date": "2026-12-31",
+      "built": "glTF 2.0 GLB, Draco, embedded PNG reticle, no external URIs, no scripts"
+    },
+    "retrieved": "2026-12-31"
   }
 }

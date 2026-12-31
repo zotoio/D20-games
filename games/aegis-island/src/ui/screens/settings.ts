@@ -12,7 +12,7 @@ let lastTab: TabId = "difficulty";
 
 const GROUPS: readonly (readonly [string, readonly Action[]])[] = [
   ["Moving", ["forward", "back", "left", "right", "jump", "sprint", "crouch"]],
-  ["Acting", ["interact", "vehicle", "camera", "lights", "reload", "emp", "med"]],
+  ["Acting", ["interact", "vehicle", "camera", "lights", "laser", "reload", "emp", "med"]],
   ["Weapons", WEAPON_IDS.map((w) => WEAPONS[w].slot)],
   ["Screens", ["inventory", "map", "guide", "pause"]],
 ];

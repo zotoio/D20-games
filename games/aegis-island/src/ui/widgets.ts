@@ -7,7 +7,7 @@ export const button = (label: string, act: () => void, cls = "", note = "") => e
 
 export const randomSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0]!;
 
-const LISTED: readonly Action[] = ["jump", "sprint", "crouch", "reload", "interact", "vehicle", "camera", "lights", "emp", "med", "inventory", "map", "guide", "pause"];
+const LISTED: readonly Action[] = ["jump", "sprint", "crouch", "reload", "interact", "vehicle", "camera", "lights", "laser", "emp", "med", "inventory", "map", "guide", "pause"];
 
 export function controlsList(s: Settings): HTMLElement {
   const keys = (a: Action) => s.keys[a].filter(Boolean).map(keyName).join(" or ") || "Not set";

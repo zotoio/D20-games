@@ -1,7 +1,7 @@
 {
   "game": "aegis-island",
   "renderer": "SwiftShader (software)",
-  "passed": 35,
+  "passed": 38,
   "failed": 0,
   "checks": [
     {
@@ -20,6 +20,11 @@
       "detail": "{\"left\":288,\"top\":738,\"right\":378,\"bottom\":828,\"width\":90,\"height\":90}"
     },
     {
+      "name": "portrait (390x844): portrait keeps the stick on the left and actions on the right",
+      "pass": true,
+      "detail": "{\"stick\":{\"left\":22,\"top\":702,\"right\":140,\"bottom\":820,\"width\":118,\"height\":118,\"cx\":81,\"cy\":761},\"fire\":{\"left\":288,\"top\":738,\"right\":378,\"bottom\":828,\"width\":90,\"height\":90,\"cx\":333,\"cy\":783},\"actions\":{\"left\":196,\"top\":593,\"right\":378,\"bottom\":828,\"width\":182,\"height\":235},\"lookHit\":{\"tag\":\"touch-look-zone\",\"btn\":null}}"
+    },
+    {
       "name": "portrait (390x844): floating stick moves & forward push triggers sprint",
       "pass": true,
       "detail": "{\"walked\":4.43,\"autoSprint\":true,\"sprinting\":true}"
@@ -32,7 +37,7 @@
     {
       "name": "portrait (390x844): simultaneous move + look + fire works",
       "pass": true,
-      "detail": "{\"moved\":1.97,\"dYaw\":0.7,\"shots\":5}"
+      "detail": "{\"moved\":1.97,\"dYaw\":0.698,\"shots\":5}"
     },
     {
       "name": "portrait (390x844): ADS toggle aims weapon",
@@ -87,7 +92,7 @@
     {
       "name": "portrait (390x844): fixed-step simulation overhead < 8ms/frame",
       "pass": true,
-      "detail": "{\"simMs\":4.87}"
+      "detail": "{\"simMs\":2.88}"
     },
     {
       "name": "portrait (390x844): zero console errors",
@@ -102,12 +107,17 @@
     {
       "name": "landscape (844x390) on-foot: HUD panels do not overlap",
       "pass": true,
-      "detail": "{\"fire\":{\"left\":252,\"top\":300,\"right\":332,\"bottom\":380,\"width\":80,\"height\":80},\"arms\":{\"left\":14,\"top\":62,\"right\":109,\"bottom\":138,\"width\":95,\"height\":76},\"actions\":{\"left\":172,\"top\":189,\"right\":332,\"bottom\":380,\"width\":160,\"height\":191},\"corner\":{\"left\":746,\"top\":8,\"right\":830,\"bottom\":150,\"width\":84,\"height\":142}}"
+      "detail": "{\"fire\":{\"left\":752,\"top\":300,\"right\":832,\"bottom\":380,\"width\":80,\"height\":80},\"arms\":{\"left\":14,\"top\":62,\"right\":109,\"bottom\":138,\"width\":95,\"height\":76},\"actions\":{\"left\":584,\"top\":160,\"right\":832,\"bottom\":380,\"width\":248,\"height\":220},\"corner\":{\"left\":746,\"top\":8,\"right\":830,\"bottom\":150,\"width\":84,\"height\":142}}"
     },
     {
       "name": "landscape (844x390): FIRE button >= 72x72px",
       "pass": true,
-      "detail": "{\"left\":252,\"top\":300,\"right\":332,\"bottom\":380,\"width\":80,\"height\":80}"
+      "detail": "{\"left\":752,\"top\":300,\"right\":832,\"bottom\":380,\"width\":80,\"height\":80}"
+    },
+    {
+      "name": "landscape (844x390): RLD ADS CRCH JMP form a right-thumb arc around FIRE",
+      "pass": true,
+      "detail": "{\"stick\":{\"left\":20,\"top\":266,\"right\":128,\"bottom\":374,\"width\":108,\"height\":108,\"cx\":74,\"cy\":320},\"fire\":{\"left\":752,\"top\":300,\"right\":832,\"bottom\":380,\"width\":80,\"height\":80,\"cx\":792,\"cy\":340},\"actions\":{\"left\":584,\"top\":160,\"right\":832,\"bottom\":380,\"width\":248,\"height\":220},\"buttons\":{\"reload\":{\"left\":706,\"top\":216,\"right\":754,\"bottom\":262,\"width\":48,\"height\":46,\"cx\":730,\"cy\":239},\"aim\":{\"left\":768,\"top\":238,\"right\":816,\"bottom\":284,\"width\":48,\"height\":46,\"cx\":792,\"cy\":261},\"crouch\":{\"left\":672,\"top\":280,\"right\":720,\"bottom\":326,\"width\":48,\"height\":46,\"cx\":696,\"cy\":303},\"jump\":{\"left\":684,\"top\":334,\"right\":732,\"bottom\":380,\"width\":48,\"height\":46,\"cx\":708,\"cy\":357},\"swap\":{\"left\":628,\"top\":222,\"right\":676,\"bottom\":268,\"width\":48,\"height\":46,\"cx\":652,\"cy\":245}},\"selfHits\":[],\"lookHit\":{\"tag\":\"touch-look-zone\",\"btn\":null}}"
     },
     {
       "name": "landscape (844x390): floating stick moves & forward push triggers sprint",
@@ -122,7 +132,7 @@
     {
       "name": "landscape (844x390): simultaneous move + look + fire works",
       "pass": true,
-      "detail": "{\"moved\":1.97,\"dYaw\":0.7,\"shots\":5}"
+      "detail": "{\"moved\":1.97,\"dYaw\":0.702,\"shots\":5}"
     },
     {
       "name": "landscape (844x390): ADS toggle aims weapon",
@@ -152,12 +162,17 @@
     {
       "name": "landscape (844x390) vehicle: HUD panels do not overlap",
       "pass": true,
-      "detail": "{\"fire\":{\"left\":256,\"top\":296,\"right\":332,\"bottom\":380,\"width\":76,\"height\":84},\"arms\":{\"left\":14,\"top\":62,\"right\":170,\"bottom\":173,\"width\":156,\"height\":111},\"actions\":{\"left\":172,\"top\":189,\"right\":332,\"bottom\":380,\"width\":160,\"height\":191},\"corner\":{\"left\":746,\"top\":8,\"right\":830,\"bottom\":150,\"width\":84,\"height\":142}}"
+      "detail": "{\"fire\":{\"left\":756,\"top\":296,\"right\":832,\"bottom\":380,\"width\":76,\"height\":84},\"arms\":{\"left\":14,\"top\":62,\"right\":170,\"bottom\":173,\"width\":156,\"height\":111},\"actions\":{\"left\":672,\"top\":181,\"right\":832,\"bottom\":380,\"width\":160,\"height\":199},\"corner\":{\"left\":746,\"top\":8,\"right\":830,\"bottom\":150,\"width\":84,\"height\":142}}"
+    },
+    {
+      "name": "landscape (844x390): vehicle controls stay on the right and the left stays the stick",
+      "pass": true,
+      "detail": "{\"actions\":{\"left\":672,\"top\":181,\"right\":832,\"bottom\":380,\"width\":160,\"height\":199},\"stick\":{\"left\":20,\"top\":266,\"right\":128,\"bottom\":374,\"width\":108,\"height\":108}}"
     },
     {
       "name": "landscape (844x390): vehicle GAS pedal drives forward",
       "pass": true,
-      "detail": "{\"metres\":8.1,\"speed\":12.35}"
+      "detail": "{\"metres\":8.2,\"speed\":12.35}"
     },
     {
       "name": "landscape (844x390): vehicle EXIT button leaves vehicle",
@@ -172,7 +187,7 @@
     {
       "name": "landscape (844x390): fixed-step simulation overhead < 8ms/frame",
       "pass": true,
-      "detail": "{\"simMs\":3.58}"
+      "detail": "{\"simMs\":0.28}"
     },
     {
       "name": "landscape (844x390): zero console errors",

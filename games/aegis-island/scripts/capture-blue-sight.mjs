@@ -56,6 +56,11 @@ try {
     });
     await page.screenshot({ path: path.join(outDir, "hip-1920-laser-on.png") });
     metrics.frames.push("docs/qa/aegis-blue-sight/hip-1920-laser-on.png");
+    await page.screenshot({
+      path: path.join(outDir, "laser-on-muzzle-crop.png"),
+      clip: { x: 1100, y: 500, width: 680, height: 420 },
+    });
+    metrics.frames.push("docs/qa/aegis-blue-sight/laser-on-muzzle-crop.png");
 
     const fps = await page.evaluate(async () => {
       const h = window.__GAME_TEST_HOOKS__;

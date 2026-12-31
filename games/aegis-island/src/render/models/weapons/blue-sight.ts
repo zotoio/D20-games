@@ -57,12 +57,13 @@ const BEAM_FRAG = /* glsl */ `
   varying vec3 vWPos;
   varying vec3 vWNorm;
   void main() {
-    float fade = pow(1.0 - vUv.y, 1.35);
+    float fade = pow(1.0 - vUv.y, 1.15);
     vec3 viewDir = normalize(cameraPosition - vWPos);
-    float core = pow(abs(dot(normalize(vWNorm), viewDir)), 1.4);
-    float a = fade * (0.18 + 0.55 * core);
+    float core = pow(abs(dot(normalize(vWNorm), viewDir)), 1.15);
+    float a = fade * (0.46 + 0.50 * core);
     if (a < 0.01) discard;
-    gl_FragColor = vec4(vec3(0.28, 0.74, 1.0) * a, a);
+    // Stay under the Ultra bloom threshold (1.12) so the beam stays a thin line.
+    gl_FragColor = vec4(vec3(0.38, 0.86, 1.0) * min(a, 0.92), a);
   }
 `;
 
@@ -143,10 +144,28 @@ export function attachBlueSight(root: THREE.Object3D, quality: SightQuality): Bl
   };
 }
 
+function laserDotTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 64;
+  const g = canvas.getContext("2d")!;
+  const grd = g.createRadialGradient(32, 32, 0, 32, 32, 30);
+  grd.addColorStop(0, "rgba(220, 250, 255, 1)");
+  grd.addColorStop(0.22, "rgba(90, 210, 255, 0.98)");
+  grd.addColorStop(0.55, "rgba(40, 150, 230, 0.42)");
+  grd.addColorStop(1, "rgba(20, 70, 140, 0)");
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export class LaserFx {
   readonly beam: THREE.Mesh;
-  readonly dot: THREE.Mesh;
+  readonly dot: THREE.Sprite;
   private readonly beamMat: THREE.ShaderMaterial;
+  private readonly dotMap: THREE.CanvasTexture;
   private readonly from = new THREE.Vector3();
   private readonly to = new THREE.Vector3();
   private readonly dir = new THREE.Vector3();
@@ -162,13 +181,21 @@ export class LaserFx {
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
     });
-    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0016, 1, 8, 1, true), this.beamMat);
+    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0014, 1, 8, 1, true), this.beamMat);
     this.beam.frustumCulled = false;
     this.beam.visible = false;
     this.beam.renderOrder = 3;
-    this.dot = new THREE.Mesh(
-      new THREE.SphereGeometry(0.018, 10, 8),
-      new THREE.MeshBasicMaterial({ color: 0x6ad0ff, transparent: true, opacity: 0.9, depthWrite: false }),
+    this.dotMap = laserDotTexture();
+    this.dot = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: this.dotMap,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 1,
+        depthWrite: false,
+        depthTest: false,
+        blending: THREE.NormalBlending,
+      }),
     );
     this.dot.visible = false;
     this.dot.renderOrder = 4;
@@ -180,13 +207,20 @@ export class LaserFx {
     this.dot.visible = false;
   }
 
-  show(from: THREE.Vector3, to: THREE.Vector3, beam: boolean): void {
+  show(from: THREE.Vector3, to: THREE.Vector3, beam: boolean, camera?: THREE.PerspectiveCamera, viewHeight = 1080): void {
     this.from.copy(from);
     this.to.copy(to);
     this.dir.copy(this.to).sub(this.from);
     const len = Math.max(0.05, this.dir.length());
     this.dir.multiplyScalar(1 / len);
-    this.dot.position.copy(this.to);
+    // Keep the surface dot about nine pixels in radius so it stays readable in
+    // daylight on both the desktop and landscape views, without a bloom halo.
+    const dist = camera ? Math.max(0.5, camera.position.distanceTo(this.to)) : len;
+    const fov = camera ? THREE.MathUtils.degToRad(camera.fov) : 1.22;
+    const worldPerPx = (2 * dist * Math.tan(fov * 0.5)) / Math.max(1, viewHeight);
+    const radius = Math.max(0.012, worldPerPx * 9);
+    this.dot.scale.set(radius * 2, radius * 2, 1);
+    this.dot.position.copy(this.to).addScaledVector(this.dir, -Math.max(0.02, radius * 0.35));
     this.dot.visible = true;
     if (!beam) {
       this.beam.visible = false;
@@ -203,8 +237,8 @@ export class LaserFx {
     this.beam.removeFromParent();
     this.dot.removeFromParent();
     this.beam.geometry.dispose();
-    this.dot.geometry.dispose();
     this.beamMat.dispose();
+    this.dotMap.dispose();
     (this.dot.material as THREE.Material).dispose();
   }
 }

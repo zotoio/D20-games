@@ -275,105 +275,111 @@ def build_sight(mats, lod: bool):
     parts_glass = []
     parts_misc = []
 
+    # Compact low-profile optic. Optical axis stays at the day-1 ADS height y=0.116.
+    # Envelope is about 20% smaller than the first pass, with a shorter riser so the
+    # housing sits closer to the rail and reads sleeker rather than tall and boxy.
     # Picatinny clamp sitting on the day-1 top rail (rail top ~ y=0.066).
-    parts_body.append(add_box("Sight_Clamp", (0.024, 0.010, 0.046), (0.0, 0.071, 0.004), g, bevel=0.0008, segs=segs))
-    parts_body.append(add_box("Sight_ClampJawL", (0.004, 0.008, 0.044), (-0.013, 0.066, 0.004), g, bevel=0.0005, segs=max(1, segs - 1)))
-    parts_body.append(add_box("Sight_ClampJawR", (0.004, 0.008, 0.044), (0.013, 0.066, 0.004), g, bevel=0.0005, segs=max(1, segs - 1)))
+    parts_body.append(add_box("Sight_Clamp", (0.020, 0.008, 0.038), (0.0, 0.070, 0.004), g, bevel=0.0007, segs=segs))
+    parts_body.append(add_box("Sight_ClampJawL", (0.0034, 0.007, 0.036), (-0.0112, 0.0655, 0.004), g, bevel=0.0004, segs=max(1, segs - 1)))
+    parts_body.append(add_box("Sight_ClampJawR", (0.0034, 0.007, 0.036), (0.0112, 0.0655, 0.004), g, bevel=0.0004, segs=max(1, segs - 1)))
     teeth = 4 if lod else 8
     for i in range(teeth):
-        z = -0.016 + i * (0.040 / max(1, teeth - 1))
-        parts_body.append(add_box(f"Sight_RailToothL{i}", (0.0032, 0.0024, 0.0034), (-0.0112, 0.0636, z), steel, bevel=0.0002, segs=1))
-        parts_body.append(add_box(f"Sight_RailToothR{i}", (0.0032, 0.0024, 0.0034), (0.0112, 0.0636, z), steel, bevel=0.0002, segs=1))
+        z = -0.013 + i * (0.032 / max(1, teeth - 1))
+        parts_body.append(add_box(f"Sight_RailToothL{i}", (0.0028, 0.0022, 0.0030), (-0.0096, 0.0634, z), steel, bevel=0.0002, segs=1))
+        parts_body.append(add_box(f"Sight_RailToothR{i}", (0.0028, 0.0022, 0.0030), (0.0096, 0.0634, z), steel, bevel=0.0002, segs=1))
 
     # Cross-bolt and clamp screws
-    parts_misc.append(add_cyl("Sight_CrossBolt", 0.0024, 0.030, (0.0, 0.068, 0.004), steel, axis="x", segs=csegs, bevel=0.0003))
-    parts_misc.extend(add_screw("Sight_ClampScrewL", (-0.0152, 0.068, 0.004), steel, axis="x", lod=lod))
-    parts_misc.extend(add_screw("Sight_ClampScrewR", (0.0152, 0.068, 0.004), steel, axis="x", lod=lod))
+    parts_misc.append(add_cyl("Sight_CrossBolt", 0.0021, 0.026, (0.0, 0.0675, 0.004), steel, axis="x", segs=csegs, bevel=0.0003))
+    parts_misc.extend(add_screw("Sight_ClampScrewL", (-0.0132, 0.0675, 0.004), steel, axis="x", lod=lod))
+    parts_misc.extend(add_screw("Sight_ClampScrewR", (0.0132, 0.0675, 0.004), steel, axis="x", lod=lod))
     if not lod:
-        parts_misc.append(add_cyl("Sight_TorqueNut", 0.0034, 0.003, (0.0168, 0.068, 0.004), steel, axis="x", segs=6, bevel=0.0002, bsegs=1))
+        parts_misc.append(add_cyl("Sight_TorqueNut", 0.0029, 0.0026, (0.0146, 0.0675, 0.004), steel, axis="x", segs=6, bevel=0.0002, bsegs=1))
 
-    # Riser bridges the clamp to the housing so the optic sits on the rail as one assembly.
-    parts_body.append(add_box("Sight_Riser", (0.022, 0.016, 0.040), (0.0, 0.081, 0.004), g, bevel=0.0008, segs=segs))
-    # Hollow holographic housing: four walls around an open window at y=0.116.
-    parts_body.append(add_box("Sight_WallL", (0.005, 0.040, 0.058), (-0.0165, 0.108, 0.004), g, bevel=0.0011, segs=segs))
-    parts_body.append(add_box("Sight_WallR", (0.005, 0.040, 0.058), (0.0165, 0.108, 0.004), g, bevel=0.0011, segs=segs))
-    parts_body.append(add_box("Sight_WallT", (0.028, 0.006, 0.058), (0.0, 0.127, 0.004), g, bevel=0.0011, segs=segs))
-    parts_body.append(add_box("Sight_WallB", (0.028, 0.008, 0.058), (0.0, 0.090, 0.004), g, bevel=0.0010, segs=segs))
-    parts_body.append(add_box("Sight_HoodL", (0.006, 0.042, 0.010), (-0.016, 0.116, -0.030), g, bevel=0.0008, segs=segs))
-    parts_body.append(add_box("Sight_HoodR", (0.006, 0.042, 0.010), (0.016, 0.116, -0.030), g, bevel=0.0008, segs=segs))
-    parts_body.append(add_box("Sight_HoodT", (0.026, 0.006, 0.010), (0.0, 0.134, -0.030), g, bevel=0.0008, segs=segs))
-    parts_body.append(add_box("Sight_HoodB", (0.026, 0.006, 0.010), (0.0, 0.098, -0.030), g, bevel=0.0008, segs=segs))
-    parts_body.append(add_box("Sight_RearHoodL", (0.005, 0.038, 0.008), (-0.0155, 0.115, 0.034), g, bevel=0.0007, segs=segs))
-    parts_body.append(add_box("Sight_RearHoodR", (0.005, 0.038, 0.008), (0.0155, 0.115, 0.034), g, bevel=0.0007, segs=segs))
-    parts_body.append(add_box("Sight_RearHoodT", (0.026, 0.005, 0.008), (0.0, 0.132, 0.034), g, bevel=0.0007, segs=segs))
-    parts_body.append(add_box("Sight_RearHoodB", (0.026, 0.005, 0.008), (0.0, 0.098, 0.034), g, bevel=0.0007, segs=segs))
+    # Short saddle on the clamp. The optical axis stays at y=0.116 for ADS.
+    parts_body.append(add_box("Sight_Riser", (0.018, 0.012, 0.032), (0.0, 0.080, 0.004), g, bevel=0.0006, segs=segs))
+    # Solid lower body fills the span under the window so the optic sits on the
+    # rail as one compact piece, rather than a small box on a tall stalk.
+    parts_body.append(add_box("Sight_LowerBody", (0.020, 0.016, 0.040), (0.0, 0.092, 0.004), g, bevel=0.0007, segs=segs))
+    # Hollow housing around the ADS window at y=0.116.
+    parts_body.append(add_box("Sight_WallL", (0.0042, 0.032, 0.046), (-0.0132, 0.114, 0.004), g, bevel=0.0009, segs=segs))
+    parts_body.append(add_box("Sight_WallR", (0.0042, 0.032, 0.046), (0.0132, 0.114, 0.004), g, bevel=0.0009, segs=segs))
+    parts_body.append(add_box("Sight_WallT", (0.0224, 0.0046, 0.046), (0.0, 0.1282, 0.004), g, bevel=0.0009, segs=segs))
+    parts_body.append(add_box("Sight_WallB", (0.0224, 0.0062, 0.046), (0.0, 0.0992, 0.004), g, bevel=0.0008, segs=segs))
+    parts_body.append(add_box("Sight_HoodL", (0.0048, 0.033, 0.008), (-0.0128, 0.116, -0.024), g, bevel=0.0007, segs=segs))
+    parts_body.append(add_box("Sight_HoodR", (0.0048, 0.033, 0.008), (0.0128, 0.116, -0.024), g, bevel=0.0007, segs=segs))
+    parts_body.append(add_box("Sight_HoodT", (0.021, 0.0046, 0.008), (0.0, 0.1304, -0.024), g, bevel=0.0007, segs=segs))
+    parts_body.append(add_box("Sight_HoodB", (0.021, 0.0046, 0.008), (0.0, 0.1016, -0.024), g, bevel=0.0007, segs=segs))
+    parts_body.append(add_box("Sight_RearHoodL", (0.0042, 0.030, 0.0065), (-0.0124, 0.1155, 0.027), g, bevel=0.0006, segs=segs))
+    parts_body.append(add_box("Sight_RearHoodR", (0.0042, 0.030, 0.0065), (0.0124, 0.1155, 0.027), g, bevel=0.0006, segs=segs))
+    parts_body.append(add_box("Sight_RearHoodT", (0.021, 0.0042, 0.0065), (0.0, 0.1288, 0.027), g, bevel=0.0006, segs=segs))
+    parts_body.append(add_box("Sight_RearHoodB", (0.021, 0.0042, 0.0065), (0.0, 0.1022, 0.027), g, bevel=0.0006, segs=segs))
     # Recessed emitter window frame
-    parts_body.append(add_box("Sight_WindowFrameL", (0.003, 0.028, 0.0035), (-0.0135, 0.116, -0.024), steel, bevel=0.0003, segs=1))
-    parts_body.append(add_box("Sight_WindowFrameR", (0.003, 0.028, 0.0035), (0.0135, 0.116, -0.024), steel, bevel=0.0003, segs=1))
-    parts_body.append(add_box("Sight_WindowFrameT", (0.024, 0.003, 0.0035), (0.0, 0.1285, -0.024), steel, bevel=0.0003, segs=1))
-    parts_body.append(add_box("Sight_WindowFrameB", (0.024, 0.003, 0.0035), (0.0, 0.1035, -0.024), steel, bevel=0.0003, segs=1))
-    front_lens = add_cyl("Sight_Lens", 0.0126, 0.0016, (0.0, 0.116, -0.0225), lens, axis="z", segs=csegs, bevel=0.0002, bsegs=1)
+    parts_body.append(add_box("Sight_WindowFrameL", (0.0024, 0.022, 0.003), (-0.0108, 0.116, -0.019), steel, bevel=0.00025, segs=1))
+    parts_body.append(add_box("Sight_WindowFrameR", (0.0024, 0.022, 0.003), (0.0108, 0.116, -0.019), steel, bevel=0.00025, segs=1))
+    parts_body.append(add_box("Sight_WindowFrameT", (0.0192, 0.0024, 0.003), (0.0, 0.126, -0.019), steel, bevel=0.00025, segs=1))
+    parts_body.append(add_box("Sight_WindowFrameB", (0.0192, 0.0024, 0.003), (0.0, 0.106, -0.019), steel, bevel=0.00025, segs=1))
+    front_lens = add_cyl("Sight_Lens", 0.0101, 0.0014, (0.0, 0.116, -0.018), lens, axis="z", segs=csegs, bevel=0.0002, bsegs=1)
     project_disk_uv(front_lens)
     parts_glass.append(front_lens)
-    rear_lens = add_cyl("Sight_RearLens", 0.0118, 0.0014, (0.0, 0.116, 0.030), lens, axis="z", segs=csegs, bevel=0.0002, bsegs=1)
+    rear_lens = add_cyl("Sight_RearLens", 0.0095, 0.0012, (0.0, 0.116, 0.024), lens, axis="z", segs=csegs, bevel=0.0002, bsegs=1)
     project_disk_uv(rear_lens)
     parts_glass.append(rear_lens)
     # Inner hood lip so the opening reads as a real optic, not a solid brick.
-    parts_body.append(add_box("Sight_HoodLipT", (0.026, 0.003, 0.006), (0.0, 0.132, -0.030), steel, bevel=0.0003, segs=1))
-    parts_body.append(add_box("Sight_HoodLipB", (0.026, 0.003, 0.006), (0.0, 0.100, -0.030), steel, bevel=0.0003, segs=1))
+    parts_body.append(add_box("Sight_HoodLipT", (0.021, 0.0024, 0.005), (0.0, 0.1286, -0.024), steel, bevel=0.00025, segs=1))
+    parts_body.append(add_box("Sight_HoodLipB", (0.021, 0.0024, 0.005), (0.0, 0.1034, -0.024), steel, bevel=0.00025, segs=1))
     # Inner emitter
-    parts_misc.append(add_box("Sight_Emitter", (0.006, 0.004, 0.008), (0.0, 0.096, 0.010), emit, bevel=0.0004, segs=1))
-    parts_misc.append(add_cyl("Sight_EmitterLed", 0.0016, 0.003, (0.0, 0.099, 0.004), emit, axis="y", segs=10 if lod else 16, bevel=0.0))
+    parts_misc.append(add_box("Sight_Emitter", (0.005, 0.0032, 0.0065), (0.0, 0.103, 0.008), emit, bevel=0.0003, segs=1))
+    parts_misc.append(add_cyl("Sight_EmitterLed", 0.0013, 0.0024, (0.0, 0.1054, 0.003), emit, axis="y", segs=10 if lod else 16, bevel=0.0))
 
     # Battery cap on the left, rubber gasket, coin slot
-    parts_body.append(add_cyl("Sight_BatteryCap", 0.0072, 0.0042, (-0.0196, 0.104, 0.010), g, axis="x", segs=csegs, bevel=0.0004))
-    parts_misc.append(add_torus("Sight_BatteryGasket", 0.0064, 0.0007, (-0.0176, 0.104, 0.010), rubber, axis="x", segs=csegs, rsegs=6 if lod else 10))
-    parts_misc.append(add_box("Sight_BatterySlot", (0.0006, 0.0011, 0.008), (-0.0218, 0.104, 0.010), steel, bevel=0.0, segs=1))
+    parts_body.append(add_cyl("Sight_BatteryCap", 0.0058, 0.0034, (-0.0158, 0.110, 0.008), g, axis="x", segs=csegs, bevel=0.00035))
+    parts_misc.append(add_torus("Sight_BatteryGasket", 0.0051, 0.0006, (-0.0142, 0.110, 0.008), rubber, axis="x", segs=csegs, rsegs=6 if lod else 10))
+    parts_misc.append(add_box("Sight_BatterySlot", (0.0005, 0.0009, 0.0064), (-0.0176, 0.110, 0.008), steel, bevel=0.0, segs=1))
     if not lod:
         for i in range(12):
             a = i * math.tau / 12
             parts_misc.append(
                 add_box(
                     f"Sight_Knurl{i}",
-                    (0.0012, 0.0016, 0.0016),
-                    (-0.0214, 0.104 + math.sin(a) * 0.0066, 0.010 + math.cos(a) * 0.0066),
+                    (0.0010, 0.0013, 0.0013),
+                    (-0.0172, 0.110 + math.sin(a) * 0.0053, 0.008 + math.cos(a) * 0.0053),
                     g,
-                    bevel=0.00015,
+                    bevel=0.00012,
                     segs=1,
                 )
             )
 
-    # Elevation / windage turrets
-    parts_body.append(add_cyl("Sight_ElevTurret", 0.0054, 0.006, (0.0, 0.130, 0.006), g, axis="y", segs=csegs, bevel=0.0004))
-    parts_body.append(add_cyl("Sight_WindTurret", 0.0050, 0.006, (0.020, 0.112, 0.006), g, axis="x", segs=csegs, bevel=0.0004))
-    parts_misc.append(add_cyl("Sight_ElevCap", 0.0044, 0.0016, (0.0, 0.1336, 0.006), rubber, axis="y", segs=csegs, bevel=0.0002, bsegs=1))
-    parts_misc.append(add_cyl("Sight_WindCap", 0.0040, 0.0016, (0.0234, 0.112, 0.006), rubber, axis="x", segs=csegs, bevel=0.0002, bsegs=1))
+    # Low elevation / windage turrets that stay inside the sleeker silhouette
+    parts_body.append(add_cyl("Sight_ElevTurret", 0.0043, 0.0046, (0.0, 0.1294, 0.005), g, axis="y", segs=csegs, bevel=0.00035))
+    parts_body.append(add_cyl("Sight_WindTurret", 0.0040, 0.0046, (0.0162, 0.114, 0.005), g, axis="x", segs=csegs, bevel=0.00035))
+    parts_misc.append(add_cyl("Sight_ElevCap", 0.0035, 0.0013, (0.0, 0.1322, 0.005), rubber, axis="y", segs=csegs, bevel=0.0002, bsegs=1))
+    parts_misc.append(add_cyl("Sight_WindCap", 0.0032, 0.0013, (0.0188, 0.114, 0.005), rubber, axis="x", segs=csegs, bevel=0.0002, bsegs=1))
     if not lod:
         for i in range(24):
             a = i * math.tau / 24
-            parts_misc.append(add_box(f"Sight_ElevKnurl{i}", (0.0011, 0.0044, 0.0011), (math.cos(a) * 0.0052, 0.130, 0.006 + math.sin(a) * 0.0052), steel, bevel=0.0, segs=1))
+            parts_misc.append(add_box(f"Sight_ElevKnurl{i}", (0.0009, 0.0034, 0.0009), (math.cos(a) * 0.0042, 0.1294, 0.005 + math.sin(a) * 0.0042), steel, bevel=0.0, segs=1))
         for i in range(18):
             a = i * math.tau / 18
-            parts_misc.append(add_box(f"Sight_WindKnurl{i}", (0.0042, 0.0011, 0.0011), (0.020, 0.112 + math.sin(a) * 0.0048, 0.006 + math.cos(a) * 0.0048), steel, bevel=0.0, segs=1))
-        for i in range(6):
-            parts_body.append(add_box(f"Sight_SideGrooveL{i}", (0.0012, 0.0014, 0.046), (-0.0192, 0.096 + i * 0.0044, 0.004), steel, bevel=0.0, segs=1))
-            parts_body.append(add_box(f"Sight_SideGrooveR{i}", (0.0012, 0.0014, 0.046), (0.0192, 0.096 + i * 0.0044, 0.004), steel, bevel=0.0, segs=1))
+            parts_misc.append(add_box(f"Sight_WindKnurl{i}", (0.0034, 0.0009, 0.0009), (0.0162, 0.114 + math.sin(a) * 0.0038, 0.005 + math.cos(a) * 0.0038), steel, bevel=0.0, segs=1))
+        for i in range(5):
+            parts_body.append(add_box(f"Sight_SideGrooveL{i}", (0.0010, 0.0011, 0.036), (-0.0154, 0.104 + i * 0.0042, 0.004), steel, bevel=0.0, segs=1))
+            parts_body.append(add_box(f"Sight_SideGrooveR{i}", (0.0010, 0.0011, 0.036), (0.0154, 0.104 + i * 0.0042, 0.004), steel, bevel=0.0, segs=1))
 
     # Brightness buttons, rubber
-    parts_misc.append(add_cyl("Sight_BtnPlus", 0.0026, 0.0022, (0.012, 0.128, 0.018), rubber, axis="y", segs=12 if lod else 18, bevel=0.0003, bsegs=1))
-    parts_misc.append(add_cyl("Sight_BtnMinus", 0.0026, 0.0022, (-0.012, 0.128, 0.018), rubber, axis="y", segs=12 if lod else 18, bevel=0.0003, bsegs=1))
+    parts_misc.append(add_cyl("Sight_BtnPlus", 0.0021, 0.0018, (0.0096, 0.1284, 0.014), rubber, axis="y", segs=12 if lod else 18, bevel=0.00025, bsegs=1))
+    parts_misc.append(add_cyl("Sight_BtnMinus", 0.0021, 0.0018, (-0.0096, 0.1284, 0.014), rubber, axis="y", segs=12 if lod else 18, bevel=0.00025, bsegs=1))
 
     # Housing screws
-    for i, z in enumerate((-0.018, 0.022)):
-        parts_misc.extend(add_screw(f"Sight_BodyScrewL{i}", (-0.0176, 0.100, z), steel, axis="x", lod=lod))
-        parts_misc.extend(add_screw(f"Sight_BodyScrewR{i}", (0.0176, 0.100, z), steel, axis="x", lod=lod))
+    for i, z in enumerate((-0.014, 0.018)):
+        parts_misc.extend(add_screw(f"Sight_BodyScrewL{i}", (-0.0142, 0.106, z), steel, axis="x", lod=lod))
+        parts_misc.extend(add_screw(f"Sight_BodyScrewR{i}", (0.0142, 0.106, z), steel, axis="x", lod=lod))
 
     # Killflash / honeycomb suggestion in the hood (LOD skips)
     if not lod:
-        parts_body.append(add_torus("Sight_HoodRing", 0.0132, 0.0008, (0.0, 0.116, -0.0345), steel, axis="z", segs=32, rsegs=8))
+        parts_body.append(add_torus("Sight_HoodRing", 0.0106, 0.0007, (0.0, 0.116, -0.0275), steel, axis="z", segs=32, rsegs=8))
         for i in range(6):
             a = i * math.tau / 6
-            parts_misc.append(add_cyl(f"Sight_HoodVent{i}", 0.0011, 0.003, (math.cos(a) * 0.015, 0.116 + math.sin(a) * 0.015, -0.030), steel, axis="z", segs=8, bevel=0.0))
+            parts_misc.append(add_cyl(f"Sight_HoodVent{i}", 0.0009, 0.0024, (math.cos(a) * 0.012, 0.116 + math.sin(a) * 0.012, -0.024), steel, axis="z", segs=8, bevel=0.0))
 
     body = join_named("Sight_Body", parts_body)
     glass_j = join_named("Sight_Glass", parts_glass)
@@ -428,7 +434,7 @@ def build_laser(mats, lod: bool):
     link(empty)
     sight_empty = bpy.data.objects.new("Sight_Window", None)
     sight_empty.empty_display_size = 0.01
-    sight_empty.location = t3(0.0, 0.116, -0.022)
+    sight_empty.location = t3(0.0, 0.116, -0.018)
     link(sight_empty)
     return [body, glass_j, misc, empty, sight_empty]
 
@@ -460,10 +466,10 @@ def setup_closeup():
     cam_data.lens = 42
     cam = bpy.data.objects.new("CloseupCam", cam_data)
     # 3/4 from the front-right so the housing, viewing glass, clamp, and laser body read together.
-    cam.location = (0.188, 0.348, 0.112)
+    cam.location = (0.168, 0.318, 0.104)
     link(cam)
     bpy.context.scene.camera = cam
-    direction = Vector((0.016, 0.062, 0.058)) - cam.location
+    direction = Vector((0.016, 0.058, 0.056)) - cam.location
     cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
     bpy.context.view_layer.update()
 

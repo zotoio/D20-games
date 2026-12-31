@@ -283,7 +283,8 @@ export class WeaponView {
     const hit = this.combat.trace(this.stage.camera.position, this.laserDir, 180, (t) => t === (this.player as Target));
     this.laserTo.set(hit.x, hit.y, hit.z);
     const mobile = this.stage.drawn === "mobile";
-    this.laserFx.show(this.laserFrom, this.laserTo, !mobile);
+    const viewHeight = typeof window !== "undefined" ? window.innerHeight : 1080;
+    this.laserFx.show(this.laserFrom, this.laserTo, !mobile, this.stage.camera, viewHeight);
   }
 
   get zoom(): number {

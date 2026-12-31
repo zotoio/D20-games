@@ -28,7 +28,7 @@ export const CONTROLS = {
   ...put("controls", "Camera", {
     fov: range("Field of view", 78, 60, 115, 1, whole),
     fovKick: range("Speed widens the view", 1, 0, 2, 0.1, orOff(pct)),
-    weaponFov: range("Weapon field of view", 58, 40, 80, 1, whole),
+    weaponFov: range("Weapon field of view", 52, 40, 80, 1, whole),
     aimZoom: range("Aim zoom", 1, 0.5, 1.6, 0.05, pct),
     recoil: range("Weapon recoil", 1, 0.2, 1.5, 0.05, pct),
     chaseDistance: range("Vehicle camera distance", 1, 0.6, 2, 0.05, pct),

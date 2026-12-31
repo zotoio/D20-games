@@ -1,14 +1,20 @@
 import * as THREE from "three";
 import { clamp, damp, lerp } from "@demos/core";
-import { WeaponMotionSpring } from "@demos/render";
 import { WEAPONS, WEAPON_IDS, damageScale, type LobShot, type Weapon, type WeaponId } from "../content/weapons.ts";
 import type { Rig } from "../render/models/index.ts";
-import { disposeSkinnedArms, poseSkinnedHands, reloadMotion } from "../render/models/weapons/fps-arms.ts";
 import type { Stage } from "../render/stage.ts";
 import type { Combat, P3, Target } from "./combat.ts";
 import type { Player } from "./player.ts";
 import type { Inventory } from "./save.ts";
 import { motionGain } from "./settings.ts";
+
+/** Day-1 hip placement from 9ac504a4. */
+const HIP: Record<WeaponId, readonly [number, number, number]> = {
+  rifle: [0.135, -0.135, -0.36],
+  scatter: [0.14, -0.14, -0.33],
+  rail: [0.15, -0.15, -0.36],
+  arc: [0.155, -0.15, -0.36],
+};
 
 export interface WeaponEvents {
   sound(name: string, p: P3 | null, gain?: number): void;
@@ -38,23 +44,18 @@ export class WeaponView {
   private readonly ev: WeaponEvents;
   private readonly rigs = new Map<WeaponId, Rig>();
   private readonly holder = new THREE.Group();
-  private readonly boreSight = new THREE.Vector3();
-  private readonly boreMuzzle = new THREE.Vector3();
-  private readonly boreDir = new THREE.Vector3();
-  private readonly boreFwd = new THREE.Vector3(0, 0, -1);
-  private readonly boreAxis = new THREE.Vector3();
-  private readonly boreQ = new THREE.Quaternion();
-  private readonly boreHolderQ = new THREE.Quaternion();
-  private readonly boreRootQ = new THREE.Quaternion();
-  private readonly boreIdent = new THREE.Quaternion();
   private cooldown = 0;
   private triggerHeld = false;
   private swap = 0;
   private pending: WeaponId | null = null;
+  private kick = 0;
+  private kickRot = 0;
   private bloom = 0;
-  private readonly motion = new WeaponMotionSpring();
+  private swayX = 0;
+  private swayY = 0;
   private bob = 0;
   private slide = 0;
+  private time = 0;
   private sprint = 0;
 
   constructor(stage: Stage, combat: Combat, player: Player, inv: Inventory, ev: WeaponEvents) {
@@ -100,7 +101,7 @@ export class WeaponView {
   /** Muzzle position in the world, approximated from the camera so tracers start at the barrel. */
   muzzle(): THREE.Vector3 {
     const cam = this.stage.camera;
-    const v = new THREE.Vector3(lerp(0.14, 0, this.aim), lerp(-0.22, -0.10, this.aim), -1.22);
+    const v = new THREE.Vector3(lerp(0.17, 0, this.aim), lerp(-0.13, -0.07, this.aim), -0.85);
     return v.applyQuaternion(cam.quaternion).add(cam.position);
   }
 
@@ -202,7 +203,8 @@ export class WeaponView {
     this.recoilPitch += k;
     this.recoilYaw += (Math.random() - 0.5) * k * 0.8;
     this.bloom = Math.min(0.03, this.bloom + d.recoil * 0.35);
-    this.motion.impulse(feel.kick * 0.085, feel.kickTurn * 0.14, (Math.random() - 0.5) * feel.kick * 0.16);
+    this.kick = Math.min(1.4, this.kick + (d.id === "rifle" ? 0.34 : 1));
+    this.kickRot = Math.min(1.4, this.kickRot + (d.id === "rifle" ? 0.22 : 1));
     this.slide = 1;
     this.ev.sound(`fire-${d.id}`, null);
     this.ev.shake(feel.shake);
@@ -210,152 +212,43 @@ export class WeaponView {
     this.combat.noise(this.player, d.noise, this.player.team);
   }
 
-  /** Visual motion only, once per rendered frame. */
+  /** Visual motion only, once per rendered frame. Day-1 hip placement and reload. */
   animate(dt: number, lookX: number, lookY: number): void {
+    this.time += dt;
     const p = this.player;
     const rig = this.rigs.get(this.current)!;
-    const { feel } = this.def;
-    this.slide = damp(this.slide, 0, feel.slide.close, dt);
+    this.kick = damp(this.kick, 0, 13, dt);
+    this.kickRot = damp(this.kickRot, 0, 10, dt);
+    this.slide = damp(this.slide, 0, this.current === "scatter" ? 5 : 22, dt);
+    this.swayX = damp(this.swayX, clamp(-lookX * 0.0011, -0.05, 0.05), 9, dt);
+    this.swayY = damp(this.swayY, clamp(lookY * 0.0011, -0.045, 0.045), 9, dt);
     this.bob = damp(this.bob, p.grounded ? clamp(p.speed / 6, 0, 1.4) : 0, 8, dt);
     this.sprint = damp(this.sprint, p.sprinting && p.speed > 5 && this.reloading <= 0 ? 1 : 0, 9, dt);
     const a = this.aim;
     const free = (1 - a * 0.88) * motionGain(this.combat.rules.weaponSway);
     const phase = p.stride * Math.PI;
-    // Weapon dip lags the camera plant so the rifle follows the head instead of locking to it.
-    const lag = phase - 1.15;
-    const plant = 0.5 + 0.5 * Math.cos(lag * 2);
-    const { hip } = feel;
-    const spr = this.motion.step({
-      dt,
-      lookX,
-      lookY,
-      aim: a,
-      speed: p.speed,
-      grounded: p.grounded,
-      vy: p.vy,
-      sprinting: this.sprint > 0.5,
-      swayScale: this.combat.rules.weaponSway,
-    });
-    // ADS seats the optic on the camera axis; hip stays lower-right and subtle.
-    const adsBlend = a;
-    // Aspect-aware placement: landscape stays lower-right; portrait FOV is too narrow for the same hip x.
-    const aspect = this.stage.viewCamera.aspect || 1.77;
-    const narrow = clamp(1 - aspect, 0, 0.58) * (1 - adsBlend);
-    const portrait = clamp((1 - aspect) / 0.54, 0, 1) * (1 - adsBlend);
-    const hipScale = this.current === "rail" ? 0.54 : this.current === "arc" ? 0.55 : this.current === "scatter" ? 0.60 : 0.605;
-    const holdScale = lerp(hipScale, this.current === "rail" ? 0.50 : 0.56, portrait);
-    const sight = rig.joints.ads;
-    const adsX = sight ? -sight.position.x * holdScale : 0;
-    const adsYTarget = sight ? -sight.position.y * holdScale : hip[1] + 0.046;
-    const adsZTarget = sight ? hip[2] - 0.032 : hip[2] - 0.012;
-    const xBase = lerp(hip[0], adsX, adsBlend);
-    const breathT = performance.now() * 0.0014;
-    const breathX = Math.sin(breathT * 0.85) * 0.0036 * free;
-    const breathY = Math.sin(breathT * 1.7) * 0.0048 * free;
-    const idleSwayX = Math.sin(breathT * 0.47) * 0.0032 * free;
-    const idleSwayY = Math.cos(breathT * 0.39) * 0.0028 * free;
-    const adsY = lerp(hip[1], adsYTarget, adsBlend);
-    const adsZ = lerp(hip[2], adsZTarget, adsBlend);
-    const strideBob = p.sprinting ? 1.7 : 1;
-    const portraitDrop = this.current === "rail" ? 0.086 : this.current === "rifle" ? 0.052 : this.current === "scatter" ? 0.064 : 0.072;
-    const portraitX = this.current === "rail" ? 0.168 : 0.154;
-    const x = lerp(xBase, portraitX, portrait) + spr.posX + breathX + idleSwayX + Math.sin(lag) * 0.008 * this.bob * free * strideBob;
-    const y = adsY - portrait * portraitDrop + spr.posY + breathY + idleSwayY - plant * 0.022 * this.bob * free * strideBob - p.land * 0.02;
-    const z = adsZ + narrow * 0.036 + spr.posZ;
-    // Reload: roll the weapon in so the support hand can leave the handguard and work the magazine.
+    const hip = HIP[this.current];
+    const ads = rig.joints.ads!.position;
+    const x = lerp(hip[0], 0, a) + this.swayX * free + Math.cos(phase) * 0.012 * this.bob * free;
+    const y = lerp(hip[1], -ads.y, a) + this.swayY * free - Math.abs(Math.sin(phase)) * 0.014 * this.bob * free + Math.sin(this.time * 1.4) * 0.0018 * free - p.land * 0.05 - (p.grounded ? 0 : clamp(-p.vy * 0.003, -0.02, 0.03));
+    const z = lerp(hip[2], -ads.z - 0.14, a) + this.kick * lerp(0.055, 0.03, a);
+    // Reload: tilt in, drop the magazine with the left hand, bring it back, settle.
     const total = this.def.reload;
     const r = this.reloading > 0 ? 1 - this.reloading / total : 0;
-    const motion = reloadMotion(r);
-    const tilt = this.reloading > 0 ? Math.sin(Math.min(1, r * 3.2) * Math.PI * 0.5) * (r > 0.88 ? (1 - r) / 0.12 : 1) : 0;
-    const drop = this.reloading > 0 ? motion.drop : 0;
-    const rack = this.reloading > 0 ? motion.rack : 0;
-    this.holder.scale.setScalar(holdScale);
-    this.holder.position.set(x - tilt * 0.016, y - this.swap * 0.34 + tilt * 0.034 - this.sprint * 0.032, z + this.sprint * 0.05 + tilt * 0.014 + rack * 0.010);
+    const tilt = this.reloading > 0 ? Math.sin(Math.min(1, r * 3.2) * Math.PI * 0.5) * (r > 0.8 ? (1 - r) / 0.2 : 1) : 0;
+    const drop = this.reloading > 0 ? Math.sin(clamp((r - 0.12) / 0.6, 0, 1) * Math.PI) : 0;
+    this.holder.position.set(x + tilt * 0.02, y - this.swap * 0.34 - tilt * 0.035 - this.sprint * 0.03, z + this.sprint * 0.05);
     this.holder.rotation.set(
-      spr.rotX - this.swap * 0.9 + tilt * 0.14 - this.sprint * 0.28 + rack * 0.04 + narrow * 0.02 * (1 - a) + lerp(-0.185, 0, adsBlend),
-      lerp(0.145, 0.04, adsBlend) - narrow * 0.02 + spr.rotY + this.sprint * 0.42 + tilt * 0.18,
-      tilt * 0.30 + lerp(-0.022, 0.0, adsBlend) + spr.rotZ + Math.sin(lag) * 0.028 * this.bob * free * strideBob + this.sprint * 0.08,
+      this.kickRot * lerp(0.09, 0.022, a) - this.swap * 0.9 + tilt * 0.34 + this.swayY * 1.6 * free - this.sprint * 0.28,
+      lerp(0.02, 0, a) + this.swayX * 1.8 * free + this.sprint * 0.62 + tilt * 0.12,
+      tilt * 0.42 + this.swayX * 1.4 * free + Math.cos(phase) * 0.012 * this.bob * free + this.sprint * 0.12,
     );
-    for (const other of this.rigs.values()) {
-      if (other !== rig) other.root.quaternion.identity();
-    }
-    this.alignHipBore(rig, adsBlend);
-    const { mag, left, slide, display, magGrip, boltGrip } = rig.joints;
-    mag!.position.set(-drop * 0.018, -drop * 0.142, drop * 0.040);
+    const { mag, left, slide } = rig.joints;
+    mag!.position.set(-drop * 0.05, -drop * 0.26, drop * 0.08);
     const base = (left!.userData.base ??= left!.position.clone()) as THREE.Vector3;
-    const magBase = magGrip ? ((magGrip.userData.base ??= magGrip.position.clone()) as THREE.Vector3) : null;
-    if (magGrip && magBase) {
-      magGrip.position.set(magBase.x + mag!.position.x, magBase.y + mag!.position.y, magBase.z + mag!.position.z);
-    }
-    const slidePull = Math.max(this.slide, rack);
-    slide!.position.z = slidePull * feel.slide.travel;
-    const plantedX = base.x;
-    const plantedY = base.y + rack * 0.012;
-    const plantedZ = base.z + slidePull * feel.slide.hand;
-    left!.position.set(plantedX, plantedY, plantedZ);
-    const skinned = Boolean(rig.root.getObjectByName("Armature_L"));
-    // Static Hand_L rides GripSocket_L. Skinned IK walks the palm itself.
-    if (!skinned && this.reloading > 0 && magGrip) {
-      if (boltGrip && motion.bolt > 0.001) {
-        const fromX = motion.mag > 0.2 ? magGrip.position.x : plantedX;
-        const fromY = motion.mag > 0.2 ? magGrip.position.y : plantedY;
-        const fromZ = motion.mag > 0.2 ? magGrip.position.z : plantedZ;
-        const boltX = slide!.position.x + boltGrip.position.x;
-        const boltY = slide!.position.y + boltGrip.position.y;
-        const boltZ = slide!.position.z + boltGrip.position.z;
-        left!.position.set(lerp(fromX, boltX, motion.bolt), lerp(fromY, boltY, motion.bolt), lerp(fromZ, boltZ, motion.bolt));
-      } else if (motion.mag > 0.001) {
-        left!.position.set(
-          lerp(plantedX, magGrip.position.x, motion.mag),
-          lerp(plantedY, magGrip.position.y, motion.mag),
-          lerp(plantedZ, magGrip.position.z, motion.mag),
-        );
-      }
-    }
-    if (feel.drum) mag!.rotation.z = damp(mag!.rotation.z, (this.inv.ammo[this.current].mag * Math.PI * 2) / feel.drum, 12, dt);
-    // Live diegetic ammo readout on the weapon receiver/optic.
-    const updateDisplay = display?.userData.update as ((cur: number, max: number, rel: boolean) => void) | undefined;
-    if (updateDisplay) {
-      const ammo = this.inv.ammo[this.current];
-      updateDisplay(ammo.mag, this.def.mag, this.reloading > 0);
-    }
-    if (skinned) {
-      poseSkinnedHands(rig.root, this.current, this.aim, r);
-    } else {
-      const support = rig.root.getObjectByName("Hand_L");
-      if (support) support.visible = true;
-    }
-  }
-
-  /**
-   * Holder keeps hip placement. The weapon root takes the pitch/yaw that puts
-   * the sight-to-muzzle bore about 12.5° off the view at hip, and eases to the
-   * optic line as ADS seats.
-   */
-  private alignHipBore(rig: Rig, adsBlend: number): void {
-    const root = rig.root;
-    root.quaternion.identity();
-    const sight = root.getObjectByName("Asset_SightSocket") ?? rig.joints.ads;
-    const muzzle = root.getObjectByName("Asset_MuzzleSocket") ?? rig.joints.muzzle;
-    if (!sight || !muzzle) return;
-    this.holder.updateWorldMatrix(true, true);
-    sight.getWorldPosition(this.boreSight);
-    muzzle.getWorldPosition(this.boreMuzzle);
-    this.boreDir.copy(this.boreMuzzle).sub(this.boreSight);
-    if (this.boreDir.lengthSq() < 1e-8) return;
-    this.boreDir.normalize();
-    const angle = this.boreDir.angleTo(this.boreFwd);
-    const target = THREE.MathUtils.degToRad(12.5);
-    if (angle <= target + 0.002) return;
-    this.boreAxis.crossVectors(this.boreDir, this.boreFwd);
-    if (this.boreAxis.lengthSq() < 1e-10) return;
-    this.boreAxis.normalize();
-    this.boreQ.setFromAxisAngle(this.boreAxis, angle - target);
-    this.holder.getWorldQuaternion(this.boreHolderQ);
-    this.boreRootQ.copy(this.boreHolderQ).invert().multiply(this.boreQ).multiply(this.boreHolderQ);
-    root.quaternion.copy(this.boreRootQ);
-    // ADS still seats the optic from the unrotated socket, so the hip correction eases out.
-    if (adsBlend > 0) root.quaternion.slerp(this.boreIdent, adsBlend);
+    left!.position.set(base.x - drop * 0.06, base.y - drop * 0.3, base.z + drop * 0.2 + (this.current === "scatter" ? this.slide * 0.1 : 0));
+    slide!.position.z = this.slide * (this.current === "scatter" ? 0.1 : 0.045);
+    if (this.current === "arc") mag!.rotation.z = damp(mag!.rotation.z, (this.inv.ammo.arc.mag * Math.PI) / 3, 12, dt);
   }
 
   get zoom(): number {
@@ -363,7 +256,6 @@ export class WeaponView {
   }
 
   dispose(): void {
-    for (const rig of this.rigs.values()) disposeSkinnedArms(rig.root);
     this.holder.removeFromParent();
   }
 }

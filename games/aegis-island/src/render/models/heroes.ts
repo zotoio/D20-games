@@ -83,7 +83,7 @@ const cache: HeroAssets = {
 
 let pending: Promise<void> | null = null;
 
-/** Preloads ComfyUI + TRELLIS.2 + Blender hero GLBs (characters, NPC LOD1s, weapons, hands, props) once on startup. */
+/** Preloads ComfyUI + TRELLIS.2 + Blender hero GLBs (characters, NPC LOD1s, props) once on startup. Weapon and fp-arms GLBs stay on disk; Aegis no longer loads them for the first-person viewmodel. */
 export function preloadHeroAssets(): Promise<void> {
   if (pending) return pending;
   const load = async (key: keyof HeroAssets, rel: string) => {
@@ -111,19 +111,7 @@ export function preloadHeroAssets(): Promise<void> {
     load("npcSableLod1", "assets/models/npc-sable-lod1.glb"),
     load("trooper", "assets/models/resistance-trooper.glb"),
     load("trooperLod1", "assets/models/resistance-trooper-lod1.glb"),
-    load("vk9Rifle", "assets/models/vk9-rifle-hero.glb"),
-    load("vk9RifleLod1", "assets/models/vk9-rifle-lod1.glb"),
-    load("breakerScatter", "assets/models/breaker-scatter-hero.glb"),
-    load("breakerScatterLod1", "assets/models/breaker-scatter-lod1.glb"),
-    load("longshoreRail", "assets/models/longshore-rail-hero.glb"),
-    load("longshoreRailLod1", "assets/models/longshore-rail-lod1.glb"),
-    load("kilnArc", "assets/models/kiln-arc-hero.glb"),
-    load("kilnArcLod1", "assets/models/kiln-arc-lod1.glb"),
     load("empGrenade", "assets/models/emp-grenade-hero.glb"),
-    load("handsRifle", "assets/models/fp-arms.glb"),
-    load("handsScatter", "assets/models/fp-arms.glb"),
-    load("handsRail", "assets/models/fp-arms.glb"),
-    load("handsArc", "assets/models/fp-arms.glb"),
     load("muleRover", "assets/models/mule-rover-hero.glb"),
     load("campShelter", "assets/models/camp-shelter-hero.glb"),
     load("campContainer", "assets/models/camp-container-hero.glb"),

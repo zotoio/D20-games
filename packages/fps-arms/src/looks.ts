@@ -12,7 +12,7 @@ export const LOOKS: Record<ArmsLook, ArmsPalette> = {
   eva: { glove: 0xe4edf2, carbon: 0xb7c6d2, cuff: 0x8aa0b4, roughness: 0.58 },
   skin: { glove: 0xe2b48c, carbon: 0xc49a78, cuff: 0xd8c4ae, roughness: 0.66 },
   charcoal: { glove: 0xe8c8a4, carbon: 0xd8c4ae, cuff: 0x3d4652, roughness: 0.74 },
-  aegis: { glove: 0xcbb89a, carbon: 0x8a8174, cuff: 0x8b9278, roughness: 0.9 },
+  aegis: { glove: 0x2a2e32, carbon: 0x1a1d20, cuff: 0x343a34, roughness: 0.92 },
 };
 
 /**
@@ -25,5 +25,5 @@ export const LOOK_LIFT: Record<ArmsLook, readonly [number, number, number]> = {
   eva: [2.85, 2.92, 3.00],
   skin: [2.72, 2.48, 2.22],
   charcoal: [2.35, 2.18, 1.98],
-  aegis: [2.72, 2.58, 2.36],
+  aegis: [1.12, 1.10, 1.06],
 };

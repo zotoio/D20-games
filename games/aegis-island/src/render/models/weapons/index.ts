@@ -46,15 +46,15 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.22, 0, 0],
     displaySize: [0.036, 0.019],
     displayAccent: "#5df2e0",
-    leftGrip: [-0.026, -0.042, -0.204],
-    rightGrip: [0.034, -0.086, 0.078],
-    magGrip: [-0.028, -0.110, -0.020],
-    boltGrip: [-0.030, 0.024, 0.016],
-    trigger: [0.0, -0.044, 0.018],
+    leftGrip: [-0.026, -0.042, -0.210],
+    rightGrip: [0.018, -0.086, 0.054],
+    magGrip: [-0.012, -0.130, -0.138],
+    boltGrip: [-0.030, 0.024, 0.150],
+    trigger: [0.0, -0.050, 0.020],
     leftPalm: [0.86, 0.34, 0.18],
     leftFinger: [0.10, -0.22, -0.97],
-    rightPalm: [-0.98, 0.02, 0.08],
-    rightFinger: [-0.62, -0.05, -0.78],
+    rightPalm: [-0.90, 0.02, 0.42],
+    rightFinger: [-0.22, -0.08, -0.97],
     magPalm: [0.92, 0.08, 0.38],
     magFinger: [0.15, -0.35, -0.92],
     boltPalm: [0.90, 0.06, 0.42],
@@ -69,15 +69,15 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.24, 0, 0],
     displaySize: [0.034, 0.018],
     displayAccent: "#f0c35a",
-    leftGrip: [-0.024, -0.044, -0.328],
-    rightGrip: [0.034, -0.086, 0.074],
-    magGrip: [-0.028, -0.048, -0.036],
-    boltGrip: [-0.034, 0.014, 0.046],
-    trigger: [0.0, -0.045, 0.018],
+    leftGrip: [-0.024, -0.042, -0.220],
+    rightGrip: [0.018, -0.084, 0.072],
+    magGrip: [-0.012, -0.115, -0.122],
+    boltGrip: [-0.034, 0.014, 0.166],
+    trigger: [0.0, -0.048, 0.024],
     leftPalm: [0.86, 0.34, 0.18],
     leftFinger: [0.10, -0.22, -0.97],
-    rightPalm: [-0.98, 0.02, 0.08],
-    rightFinger: [-0.62, -0.05, -0.78],
+    rightPalm: [-0.90, 0.02, 0.42],
+    rightFinger: [-0.22, -0.08, -0.97],
     magPalm: [0.94, 0.06, 0.32],
     magFinger: [0.08, -0.96, 0.22],
     boltPalm: [0.90, 0.06, 0.42],
@@ -92,15 +92,15 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.18, 0, 0],
     displaySize: [0.035, 0.018],
     displayAccent: "#64f8ff",
-    leftGrip: [-0.026, -0.044, -0.220],
-    rightGrip: [0.034, -0.086, 0.082],
-    magGrip: [-0.038, -0.072, -0.124],
-    boltGrip: [-0.036, 0.018, 0.054],
-    trigger: [0.0, -0.048, 0.032],
+    leftGrip: [-0.026, -0.040, -0.200],
+    rightGrip: [0.020, -0.092, 0.108],
+    magGrip: [-0.012, -0.120, 0.111],
+    boltGrip: [-0.036, 0.018, 0.334],
+    trigger: [0.0, -0.050, 0.018],
     leftPalm: [0.86, 0.34, 0.18],
     leftFinger: [0.10, -0.22, -0.97],
-    rightPalm: [-0.98, 0.02, 0.08],
-    rightFinger: [-0.62, -0.05, -0.78],
+    rightPalm: [-0.90, 0.02, 0.42],
+    rightFinger: [-0.22, -0.08, -0.97],
     magPalm: [0.94, 0.06, 0.32],
     magFinger: [0.08, -0.96, 0.22],
     boltPalm: [0.90, 0.06, 0.42],
@@ -115,15 +115,15 @@ const BINDINGS: Readonly<Record<WeaponId, WeaponBinding>> = {
     displayRot: [-0.22, 0, 0],
     displaySize: [0.034, 0.018],
     displayAccent: "#f0c35a",
-    leftGrip: [0.024, -0.100, -0.340],
-    rightGrip: [0.034, -0.090, 0.074],
-    magGrip: [-0.042, -0.020, -0.080],
-    boltGrip: [-0.032, 0.014, 0.042],
-    trigger: [0.0, -0.054, 0.018],
+    leftGrip: [-0.024, -0.048, -0.180],
+    rightGrip: [0.018, -0.086, 0.058],
+    magGrip: [-0.012, -0.110, -0.146],
+    boltGrip: [-0.032, 0.014, 0.114],
+    trigger: [0.0, -0.050, 0.022],
     leftPalm: [-0.92, 0.12, 0.28],
     leftFinger: [0.08, -0.18, -0.98],
-    rightPalm: [-0.98, 0.02, 0.08],
-    rightFinger: [-0.62, -0.05, -0.78],
+    rightPalm: [-0.90, 0.02, 0.42],
+    rightFinger: [-0.22, -0.08, -0.97],
     magPalm: [0.94, 0.06, 0.32],
     magFinger: [0.08, -0.96, 0.22],
     boltPalm: [0.90, 0.06, 0.42],
@@ -147,6 +147,14 @@ function markSocket(
 function tuneMaterial(m: THREE.Material): void {
   if (!(m instanceof THREE.MeshStandardMaterial)) return;
   const n = m.name;
+  // ORM roughness sits near 0.34, so a 0.62 scalar still multiplies down to chrome.
+  // Drive satin polymer / anodised metal from the scalar and keep emissive accents small.
+  if (!/Glass|Glow|LED/i.test(n)) {
+    m.roughnessMap = null;
+    m.metalnessMap = null;
+    // Stock cuts and Comfy shells are not always closed; keep the rear solid.
+    m.side = THREE.DoubleSide;
+  }
   if (n.includes("OpticGlass")) {
     m.transparent = true;
     m.opacity = 0.16;
@@ -171,45 +179,45 @@ function tuneMaterial(m: THREE.Material): void {
     m.emissive.setHex(0x32f6e6);
     m.emissiveIntensity = 1.45;
   } else if (n.includes("Titanium")) {
-    m.color.setHex(0x98a4b0);
-    m.metalness = 0.88;
-    m.roughness = 0.25;
+    m.color.setHex(0x8b949c);
+    m.metalness = 0.42;
+    m.roughness = 0.52;
     m.normalScale.set(0.38, 0.38);
-    m.envMapIntensity = 1.08;
+    m.envMapIntensity = 0.48;
   } else if (n.includes("EdgeHighlight")) {
-    m.color.setHex(0xb8c2cc);
-    m.metalness = 0.94;
-    m.roughness = 0.22;
+    m.color.setHex(0x9aa3ab);
+    m.metalness = 0.38;
+    m.roughness = 0.50;
     m.normalScale.set(0.28, 0.28);
-    m.envMapIntensity = 1.25;
+    m.envMapIntensity = 0.46;
   } else if (n.includes("Gunmetal")) {
-    // Preserve custom 2048x2048 stencil decal albedo & chipped edge wear.
+    // Satin painted polymer / anodised metal. Keep the stencil albedo, kill the mirror.
     m.color.setHex(0xffffff);
-    m.metalness = 0.66;
-    m.roughness = 0.36;
-    m.normalScale.set(0.66, 0.66);
-    m.envMapIntensity = 1.05;
+    m.metalness = 0.24;
+    m.roughness = 0.64;
+    m.normalScale.set(0.58, 0.58);
+    m.envMapIntensity = 0.28;
   } else if (n.includes("GunDark")) {
-    m.color.setHex(0x28303b);
-    m.metalness = 0.72;
-    m.roughness = 0.38;
-    m.normalScale.set(0.42, 0.42);
-    m.envMapIntensity = 0.96;
+    m.color.setHex(0x2a3138);
+    m.metalness = 0.18;
+    m.roughness = 0.66;
+    m.normalScale.set(0.38, 0.38);
+    m.envMapIntensity = 0.30;
   } else if (n.includes("Copper")) {
-    m.color.setHex(0xdc7c3e);
-    m.metalness = 0.94;
-    m.roughness = 0.24;
-    m.envMapIntensity = 0.95;
+    m.color.setHex(0xb86a38);
+    m.metalness = 0.46;
+    m.roughness = 0.54;
+    m.envMapIntensity = 0.42;
   } else if (n.includes("Brass")) {
-    m.color.setHex(0xe6b848);
-    m.metalness = 0.92;
-    m.roughness = 0.26;
-    m.envMapIntensity = 0.92;
+    m.color.setHex(0xc4a04a);
+    m.metalness = 0.44;
+    m.roughness = 0.52;
+    m.envMapIntensity = 0.40;
   } else if (n.includes("CrimsonShell")) {
     m.color.setHex(0xb82c1c);
     m.metalness = 0.05;
-    m.roughness = 0.30;
-    m.envMapIntensity = 0.70;
+    m.roughness = 0.48;
+    m.envMapIntensity = 0.42;
   } else if (n.includes("Walnut")) {
     m.color.setHex(0x462d1c);
     m.metalness = 0.0;
@@ -234,10 +242,10 @@ function tuneMaterial(m: THREE.Material): void {
     m.envMapIntensity = 0.28;
   } else if (n.includes("Carbon")) {
     m.color.setHex(0xffffff);
-    m.metalness = 0.28;
-    m.roughness = 0.28;
+    m.metalness = 0.18;
+    m.roughness = 0.56;
     m.normalScale.set(0.84, 0.84);
-    m.envMapIntensity = 0.94;
+    m.envMapIntensity = 0.40;
   } else if (n.includes("Rubber")) {
     m.color.setHex(0xffffff);
     m.metalness = 0.0;
@@ -269,10 +277,26 @@ function tuneMaterial(m: THREE.Material): void {
     m.envMapIntensity = 0.22;
   } else if (n.includes("GloveChrome")) {
     m.color.setHex(0x8a949c);
-    m.metalness = 0.72;
-    m.roughness = 0.38;
-    m.envMapIntensity = 0.55;
+    m.metalness = 0.36;
+    m.roughness = 0.52;
+    m.envMapIntensity = 0.32;
   }
+}
+
+/** Lift the charcoal Aegis gloves so knuckles and the firing wrap read against the receiver. */
+function liftAegisGloves(root: THREE.Object3D): void {
+  root.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const raw of mats) {
+      if (!(raw instanceof THREE.MeshStandardMaterial)) continue;
+      const n = `${obj.name} ${raw.name}`;
+      if (!/Glove|Sleeve|Hand_|Cuff_|Wrist/i.test(n)) continue;
+      raw.color.multiplyScalar(2.55);
+      raw.roughness = Math.max(raw.roughness, 0.78);
+      raw.envMapIntensity = 0.42;
+    }
+  });
 }
 
 function tuneHierarchy(obj: THREE.Object3D): void {
@@ -299,6 +323,12 @@ export function weaponRig(w: Workshop, id: WeaponId): Rig {
   const glb = weaponGlb(id);
   if (glb) {
     const cloned = cloneStaticGlb(glb, { castShadow: false, receiveShadow: true, envMapIntensity: 0.82 });
+    // The exported GLB carries sockets for authoring. Runtime grip joints below
+    // own the GripSocket_* names, so rename the asset copies before lookup.
+    for (const socketName of ["GripSocket_L", "GripSocket_R", "MagSocket", "MuzzleSocket", "SightSocket"]) {
+      const assetSocket = cloned.getObjectByName(socketName);
+      if (assetSocket) assetSocket.name = `Asset_${socketName}`;
+    }
     const magNode = cloned.getObjectByName(bind.magKey);
     const slideNode = cloned.getObjectByName(bind.slideKey);
     tuneHierarchy(cloned);
@@ -342,6 +372,7 @@ export function weaponRig(w: Workshop, id: WeaponId): Rig {
   const skinned = Boolean(hGlb?.scene.getObjectByName("Armature_L") && hGlb.scene.getObjectByName("Armature_R"));
   if (hGlb && skinned) {
     attachSkinnedHands(hGlb, left, right, id, "aegis", 0.94);
+    liftAegisGloves(root);
   } else {
     left.add(leftHand(w));
     right.add(rightHand(w));

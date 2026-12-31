@@ -143,7 +143,7 @@ export class Stage {
     this.tex = parts.tex;
     this.foliage = parts.foliage;
     this.camera = new THREE.PerspectiveCamera(75, 1, 0.12, this.preset.view);
-    this.viewCamera = new THREE.PerspectiveCamera(options.weaponFov, 1, 0.01, 6);
+    this.viewCamera = new THREE.PerspectiveCamera(options.weaponFov, 1, 0.11, 6);
     this.models = new ModelFactory(this.lib);
     this.creatures = new CreatureMeshes(this.lib, options.shadows);
     this.sky = new Sky(renderer, this.lib.noise);
@@ -413,13 +413,13 @@ export class Stage {
     this.viewSun.position.set(1.85, 1.55, 1.15).lerp(VIEW_SUN_DIR_TMP, 0.32);
     this.viewHemi.color.copy(this.sky.hemi.color);
     this.viewHemi.groundColor.copy(this.sky.hemi.groundColor).multiplyScalar(0.65);
-    this.viewHemi.intensity = Math.max(0.42, this.sky.hemi.intensity * 0.72);
+    this.viewHemi.intensity = Math.max(0.62, this.sky.hemi.intensity * 0.92);
     this.viewRim.color.copy(this.sky.hemi.color).lerp(VIEW_RIM_TINT, 0.55);
     this.viewRim.intensity = (1.15 + 0.55 * (1 - this.sky.night)) * (1 - this.under * 0.35);
     this.viewFill.color.copy(this.sky.hemi.color).lerp(VIEW_FILL_TINT, 0.45);
-    this.viewFill.intensity = (1.18 + 0.42 * (1 - this.sky.night)) * (1 - this.under * 0.35);
+    this.viewFill.intensity = (1.42 + 0.40 * (1 - this.sky.night)) * (1 - this.under * 0.35);
     this.viewScene.environment = this.scene.environment;
-    this.viewScene.environmentIntensity = Math.max(0.28, this.sky.envIntensity * 1.48);
+    this.viewScene.environmentIntensity = Math.max(0.22, this.sky.envIntensity * 0.92);
     // Offset env rotation obliquely so specular horizon bands trace receiver chamfers & knuckle shells.
     this.viewScene.environmentRotation.setFromQuaternion(this.camera.quaternion.clone().invert().multiply(VIEW_ENV_BIAS));
     this.viewFlash.intensity *= Math.exp(-dt * 26);

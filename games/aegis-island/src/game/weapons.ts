@@ -38,6 +38,15 @@ export class WeaponView {
   private readonly ev: WeaponEvents;
   private readonly rigs = new Map<WeaponId, Rig>();
   private readonly holder = new THREE.Group();
+  private readonly boreSight = new THREE.Vector3();
+  private readonly boreMuzzle = new THREE.Vector3();
+  private readonly boreDir = new THREE.Vector3();
+  private readonly boreFwd = new THREE.Vector3(0, 0, -1);
+  private readonly boreAxis = new THREE.Vector3();
+  private readonly boreQ = new THREE.Quaternion();
+  private readonly boreHolderQ = new THREE.Quaternion();
+  private readonly boreRootQ = new THREE.Quaternion();
+  private readonly boreIdent = new THREE.Quaternion();
   private cooldown = 0;
   private triggerHeld = false;
   private swap = 0;
@@ -91,7 +100,7 @@ export class WeaponView {
   /** Muzzle position in the world, approximated from the camera so tracers start at the barrel. */
   muzzle(): THREE.Vector3 {
     const cam = this.stage.camera;
-    const v = new THREE.Vector3(lerp(0.20, 0, this.aim), lerp(-0.16, -0.08, this.aim), -0.92);
+    const v = new THREE.Vector3(lerp(0.14, 0, this.aim), lerp(-0.22, -0.10, this.aim), -1.22);
     return v.applyQuaternion(cam.quaternion).add(cam.position);
   }
 
@@ -229,15 +238,17 @@ export class WeaponView {
     });
     // ADS seats the optic on the camera axis; hip stays lower-right and subtle.
     const adsBlend = a;
-    const sight = rig.joints.ads;
-    const adsX = sight ? -sight.position.x : 0;
-    const adsYTarget = sight ? -sight.position.y : hip[1] + 0.046;
-    const adsZTarget = sight ? hip[2] - 0.032 : hip[2] - 0.012;
-    const xBase = lerp(hip[0], adsX, adsBlend);
     // Aspect-aware placement: landscape stays lower-right; portrait FOV is too narrow for the same hip x.
     const aspect = this.stage.viewCamera.aspect || 1.77;
     const narrow = clamp(1 - aspect, 0, 0.58) * (1 - adsBlend);
     const portrait = clamp((1 - aspect) / 0.54, 0, 1) * (1 - adsBlend);
+    const hipScale = this.current === "rail" ? 0.54 : this.current === "arc" ? 0.55 : this.current === "scatter" ? 0.60 : 0.605;
+    const holdScale = lerp(hipScale, this.current === "rail" ? 0.50 : 0.56, portrait);
+    const sight = rig.joints.ads;
+    const adsX = sight ? -sight.position.x * holdScale : 0;
+    const adsYTarget = sight ? -sight.position.y * holdScale : hip[1] + 0.046;
+    const adsZTarget = sight ? hip[2] - 0.032 : hip[2] - 0.012;
+    const xBase = lerp(hip[0], adsX, adsBlend);
     const breathT = performance.now() * 0.0014;
     const breathX = Math.sin(breathT * 0.85) * 0.0036 * free;
     const breathY = Math.sin(breathT * 1.7) * 0.0048 * free;
@@ -246,8 +257,8 @@ export class WeaponView {
     const adsY = lerp(hip[1], adsYTarget, adsBlend);
     const adsZ = lerp(hip[2], adsZTarget, adsBlend);
     const strideBob = p.sprinting ? 1.7 : 1;
-    const portraitDrop = this.current === "rail" ? 0.198 : this.current === "rifle" ? 0.108 : this.current === "scatter" ? 0.150 : 0.170;
-    const portraitX = this.current === "rail" ? 0.214 : 0.164;
+    const portraitDrop = this.current === "rail" ? 0.086 : this.current === "rifle" ? 0.052 : this.current === "scatter" ? 0.064 : 0.072;
+    const portraitX = this.current === "rail" ? 0.168 : 0.154;
     const x = lerp(xBase, portraitX, portrait) + spr.posX + breathX + idleSwayX + Math.sin(lag) * 0.008 * this.bob * free * strideBob;
     const y = adsY - portrait * portraitDrop + spr.posY + breathY + idleSwayY - plant * 0.022 * this.bob * free * strideBob - p.land * 0.02;
     const z = adsZ + narrow * 0.036 + spr.posZ;
@@ -258,13 +269,17 @@ export class WeaponView {
     const tilt = this.reloading > 0 ? Math.sin(Math.min(1, r * 3.2) * Math.PI * 0.5) * (r > 0.88 ? (1 - r) / 0.12 : 1) : 0;
     const drop = this.reloading > 0 ? motion.drop : 0;
     const rack = this.reloading > 0 ? motion.rack : 0;
-    this.holder.scale.setScalar(lerp(1, this.current === "rail" ? 0.72 : 0.80, portrait));
-    this.holder.position.set(x - tilt * 0.028, y - this.swap * 0.34 + tilt * 0.058 - this.sprint * 0.032, z + this.sprint * 0.05 + tilt * 0.036 + rack * 0.010);
+    this.holder.scale.setScalar(holdScale);
+    this.holder.position.set(x - tilt * 0.016, y - this.swap * 0.34 + tilt * 0.034 - this.sprint * 0.032, z + this.sprint * 0.05 + tilt * 0.014 + rack * 0.010);
     this.holder.rotation.set(
-      spr.rotX - this.swap * 0.9 + tilt * 0.22 - this.sprint * 0.28 + rack * 0.04 + narrow * 0.02 * (1 - a) + lerp(-0.48, 0, adsBlend),
-      lerp(0.08, 0.10, adsBlend) - narrow * 0.02 + spr.rotY + this.sprint * 0.42 + tilt * 0.20,
-      tilt * 0.36 + lerp(-0.04, 0.0, adsBlend) + spr.rotZ + Math.sin(lag) * 0.028 * this.bob * free * strideBob + this.sprint * 0.08,
+      spr.rotX - this.swap * 0.9 + tilt * 0.14 - this.sprint * 0.28 + rack * 0.04 + narrow * 0.02 * (1 - a) + lerp(-0.185, 0, adsBlend),
+      lerp(0.145, 0.04, adsBlend) - narrow * 0.02 + spr.rotY + this.sprint * 0.42 + tilt * 0.18,
+      tilt * 0.30 + lerp(-0.022, 0.0, adsBlend) + spr.rotZ + Math.sin(lag) * 0.028 * this.bob * free * strideBob + this.sprint * 0.08,
     );
+    for (const other of this.rigs.values()) {
+      if (other !== rig) other.root.quaternion.identity();
+    }
+    this.alignHipBore(rig, adsBlend);
     const { mag, left, slide, display, magGrip, boltGrip } = rig.joints;
     mag!.position.set(-drop * 0.018, -drop * 0.142, drop * 0.040);
     const base = (left!.userData.base ??= left!.position.clone()) as THREE.Vector3;
@@ -304,26 +319,43 @@ export class WeaponView {
       const ammo = this.inv.ammo[this.current];
       updateDisplay(ammo.mag, this.def.mag, this.reloading > 0);
     }
-    // Hip keeps the support hand out of frame so the firing grip stays the readable hand.
-    const showSupport = this.aim > 0.2 || this.reloading > 0 || this.swap > 0.05;
     if (skinned) {
       poseSkinnedHands(rig.root, this.current, this.aim, r);
-      rig.root.traverse((obj) => {
-        if (
-          obj.name === "Armature_L" ||
-          obj.name === "Cuff_L" ||
-          obj.name === "Sleeve_L" ||
-          obj.name === "WristCap_L" ||
-          obj.name === "Hand_L" ||
-          obj.name.startsWith("Hand_L")
-        ) {
-          obj.visible = showSupport;
-        }
-      });
     } else {
       const support = rig.root.getObjectByName("Hand_L");
-      if (support) support.visible = showSupport;
+      if (support) support.visible = true;
     }
+  }
+
+  /**
+   * Holder keeps hip placement. The weapon root takes the pitch/yaw that puts
+   * the sight-to-muzzle bore about 12.5° off the view at hip, and eases to the
+   * optic line as ADS seats.
+   */
+  private alignHipBore(rig: Rig, adsBlend: number): void {
+    const root = rig.root;
+    root.quaternion.identity();
+    const sight = root.getObjectByName("Asset_SightSocket") ?? rig.joints.ads;
+    const muzzle = root.getObjectByName("Asset_MuzzleSocket") ?? rig.joints.muzzle;
+    if (!sight || !muzzle) return;
+    this.holder.updateWorldMatrix(true, true);
+    sight.getWorldPosition(this.boreSight);
+    muzzle.getWorldPosition(this.boreMuzzle);
+    this.boreDir.copy(this.boreMuzzle).sub(this.boreSight);
+    if (this.boreDir.lengthSq() < 1e-8) return;
+    this.boreDir.normalize();
+    const angle = this.boreDir.angleTo(this.boreFwd);
+    const target = THREE.MathUtils.degToRad(12.5);
+    if (angle <= target + 0.002) return;
+    this.boreAxis.crossVectors(this.boreDir, this.boreFwd);
+    if (this.boreAxis.lengthSq() < 1e-10) return;
+    this.boreAxis.normalize();
+    this.boreQ.setFromAxisAngle(this.boreAxis, angle - target);
+    this.holder.getWorldQuaternion(this.boreHolderQ);
+    this.boreRootQ.copy(this.boreHolderQ).invert().multiply(this.boreQ).multiply(this.boreHolderQ);
+    root.quaternion.copy(this.boreRootQ);
+    // ADS still seats the optic from the unrotated socket, so the hip correction eases out.
+    if (adsBlend > 0) root.quaternion.slerp(this.boreIdent, adsBlend);
   }
 
   get zoom(): number {

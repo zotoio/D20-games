@@ -9,8 +9,8 @@ const CU = 0xd97d42;
 const C = 0x262b30;
 
 export const rail: WeaponModel = {
-  muzzle: [0, 0.019, -0.86],
-  sight: [0, 0.104, 0.24],
+  muzzle: [0, 0.014, -0.775],
+  sight: [0, 0.126, 0.02],
   support: [0, -0.05, -0.2],
   grip: 0.075,
   build(w, { add, display, mag, slide, turn }) {

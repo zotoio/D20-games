@@ -78,28 +78,28 @@ const ROWS = {
     damage: 15, pellets: 1, rate: 10.5, auto: true, mag: 36, startReserve: 144, maxReserve: 252, reload: 1.7, spread: [0.013, 0.0032], recoil: 0.0085, range: 380, falloff: 130, zoom: 1.35, noise: 85,
     shot: { kind: "ray", targets: 1, trail: "tracer", impact: 1 },
     flash: { size: 0.7, color: POWDER },
-    feel: { hip: [0.200, -0.010, -0.420], kick: 0.22, kickTurn: 0.14, glare: 2.2, shake: 0.04, slide: { travel: 0.045, close: 22, hand: 0 } },
+    feel: { hip: [0.122, -0.046, -0.250], kick: 0.22, kickTurn: 0.14, glare: 2.2, shake: 0.04, slide: { travel: 0.045, close: 22, hand: 0 } },
   },
   scatter: {
     name: "Breaker Scattergun", blurb: "Nine slugs at once. Ends arguments inside fifteen metres.", slot: "w2", label: "Scattergun", key: "Digit2", hint: "In the camp crates",
     damage: 12, pellets: 9, rate: 1.35, auto: false, mag: 6, startReserve: 18, maxReserve: 42, reload: 2.1, spread: [0.05, 0.034], recoil: 0.05, range: 75, falloff: 16, zoom: 1.2, aimCrosshair: true, noise: 95,
     shot: { kind: "ray", targets: 1, trail: "tracer", impact: 1 },
     flash: { size: 1.2, color: POWDER },
-    feel: { hip: [0.196, -0.012, -0.400], kick: 0.72, kickTurn: 0.7, glare: 5, shake: 0.18, slide: { travel: 0.1, close: 5, hand: 0.1 } },
+    feel: { hip: [0.124, -0.046, -0.248], kick: 0.72, kickTurn: 0.7, glare: 5, shake: 0.18, slide: { travel: 0.1, close: 5, hand: 0.1 } },
   },
   rail: {
     name: "Longshore Rail Lance", blurb: "Punches through one machine and into the next.", slot: "w3", label: "Rail lance", key: "Digit3", hint: "Sable trades for it at the Slag Gate",
     damage: 125, pellets: 1, rate: 0.95, auto: false, mag: 4, startReserve: 8, maxReserve: 24, reload: 2.4, spread: [0.02, 0.0004], recoil: 0.06, range: 850, falloff: 900, zoom: 3.4, noise: 140,
     shot: { kind: "ray", targets: 3, trail: "rail", impact: 2.4 },
     flash: { size: 1.2, color: 0x8ff5ee },
-    feel: { hip: [0.200, -0.020, -0.500], kick: 0.78, kickTurn: 0.72, glare: 5, shake: 0.18, slide: { travel: 0.045, close: 22, hand: 0 } },
+    feel: { hip: [0.128, -0.012, -0.246], kick: 0.78, kickTurn: 0.72, glare: 5, shake: 0.18, slide: { travel: 0.045, close: 22, hand: 0 } },
   },
   arc: {
     name: "Kiln Arc Launcher", blurb: "Lobs a bursting charge. Mind the blast.", slot: "w4", label: "Arc launcher", key: "Digit4", hint: "Rourke has one, on the city edge",
     damage: 95, pellets: 1, rate: 1.4, auto: false, mag: 5, startReserve: 10, maxReserve: 25, reload: 2.6, spread: [0.006, 0.003], recoil: 0.045, range: 300, falloff: 999, zoom: 1.2, noise: 110,
     shot: { kind: "lob", speed: 46, lift: 2.6, gravity: 16, size: 0.16, color: POWDER, splash: 5.5 },
     flash: { size: 1.2, color: POWDER },
-    feel: { hip: [0.206, -0.028, -0.470], kick: 0.7, kickTurn: 0.68, glare: 5, shake: 0.16, slide: { travel: 0.045, close: 22, hand: 0 }, drum: 6 },
+    feel: { hip: [0.126, -0.046, -0.248], kick: 0.7, kickTurn: 0.68, glare: 5, shake: 0.16, slide: { travel: 0.045, close: 22, hand: 0 }, drum: 6 },
   },
 } satisfies Record<string, WeaponDef>;
 

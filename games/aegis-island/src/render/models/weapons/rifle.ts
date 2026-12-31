@@ -9,12 +9,12 @@ const T = PAL.humanDeep;
 const C = 0x262b30;
 
 /** Local Y of the holographic reticle and the ADS eye joint — keep these equal. */
-export const RIFLE_ADS_Y = 0.105;
+export const RIFLE_ADS_Y = 0.132;
 
 export const rifle: WeaponModel = {
-  muzzle: [0, 0.014, -0.55],
+  muzzle: [0, 0.014, -0.539],
   // Must match the holographic reticle local Y so ADS lifts the optic onto the camera firing axis.
-  sight: [0, RIFLE_ADS_Y, 0.16],
+  sight: [0, RIFLE_ADS_Y, 0.02],
   support: [0, -0.035, -0.2],
   grip: 0.058,
   build(w, { add, display, mag, slide, turn }) {

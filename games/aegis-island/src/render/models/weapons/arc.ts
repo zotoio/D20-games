@@ -8,8 +8,8 @@ const O = PAL.olive;
 const C = 0x262b30;
 
 export const arc: WeaponModel = {
-  muzzle: [0, 0.02, -0.55],
-  sight: [0, 0.108, 0.2],
+  muzzle: [0, 0.014, -0.528],
+  sight: [0, 0.140, 0.02],
   support: [0, -0.09, -0.34],
   grip: 0.058,
   build(w, { add, display, mag, slide, turn }) {

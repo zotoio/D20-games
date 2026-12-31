@@ -63,6 +63,11 @@ try {
     await page.waitForTimeout(180);
     await page.screenshot({ path: path.join(outDir, "ads-1920.png") });
     metrics.frames.push("docs/qa/aegis-blue-sight/ads-1920.png");
+    await page.screenshot({
+      path: path.join(outDir, "ads-1920-window-crop.png"),
+      clip: { x: 860, y: 400, width: 220, height: 280 },
+    });
+    metrics.frames.push("docs/qa/aegis-blue-sight/ads-1920-window-crop.png");
     await H((h) => {
       h.app.input.setTouchAim(false);
       h.step(0.4);

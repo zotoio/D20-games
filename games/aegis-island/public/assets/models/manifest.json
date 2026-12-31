@@ -142,12 +142,12 @@
     "licence": "Original hard-surface mesh authored in Blender 5.2.1 for Isle of Aegis.",
     "builder": "games/aegis-island/scripts/build_blue_sight.py",
     "triangles": {
-      "vk9-blue-sight.glb": 15676,
-      "vk9-blue-sight-lod.glb": 6320
+      "vk9-blue-sight.glb": 16852,
+      "vk9-blue-sight-lod.glb": 6056
     },
     "builtSha256": {
-      "vk9-blue-sight.glb": "193c92c34b408d134feb5d9c489ca15be227be1b10f35f1156733886e5ef6281",
-      "vk9-blue-sight-lod.glb": "1970ac6e2d854bc857fb32c1040f4782b2b9fc6ac9805d2848ce65339fbd0374"
+      "vk9-blue-sight.glb": "22486ad92bca9d911d72e457cbec6e73688683d6aa63f5b717ec4b3d86c8516a",
+      "vk9-blue-sight-lod.glb": "a7e518ed6748d3898952decdc3c81fa755099138fa4b16e3819385719faa743f"
     },
     "securityScan": {
       "date": "2026-12-31",

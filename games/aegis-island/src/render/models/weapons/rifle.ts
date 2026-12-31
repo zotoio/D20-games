@@ -19,11 +19,11 @@ export const rifle: WeaponModel = {
       for (let i = 0; i < 5; i++) k.box(0.06, 0.006, 0.014, D, [0, 0.024, -0.235 + i * 0.03], undefined, 0.002);
       k.box(0.022, 0.012, 0.3, G, [0, 0.06, -0.1], undefined, 0.003);
       for (let i = 0; i < 12; i++) k.box(0.026, 0.006, 0.01, D, [0, 0.068, -0.235 + i * 0.024], undefined, 0.001);
-      k.box(0.036, 0.03, 0.055, D, [0, 0.086, 0.0], undefined, 0.006).torus(0.02, 0.0045, D, [0, 0.116, -0.012]).torus(0.02, 0.0045, D, [0, 0.116, 0.022]);
+      // Iron-sight rings and their mount are swapped for the Blender electronic sight.
       for (const s of [-1, 1]) k.cyl(0.004, 0.004, 0.008, S, [s * 0.026, -0.005, 0.08], [0, 0, Math.PI / 2], 6).cyl(0.004, 0.004, 0.008, S, [s * 0.026, 0.0, -0.05], [0, 0, Math.PI / 2], 6).box(0.004, 0.012, 0.06, PAL.humanDeep, [s * 0.028, 0.03, -0.08], undefined, 0.001);
     });
     add(w.day1Gun, "mag", (k) => k.box(0.03, 0.12, 0.056, PAL.steel, [0, -0.1, -0.035], [0.12, 0, 0], 0.006).box(0.034, 0.014, 0.06, D, [0, -0.162, -0.028], [0.12, 0, 0], 0.004), mag);
     add(w.day1Gun, "slide", (k) => k.box(0.012, 0.012, 0.05, S, [0.032, 0.036, 0.05], undefined, 0.003), slide);
-    add(w.glow.human, "lit", (k) => k.box(0.002, 0.004, 0.11, 0xffffff, [0.0285, 0.012, -0.15]).box(0.002, 0.004, 0.11, 0xffffff, [-0.0285, 0.012, -0.15]).box(0.003, 0.003, 0.002, 0xffffff, [0, 0.116, -0.012]));
+    add(w.glow.human, "lit", (k) => k.box(0.002, 0.004, 0.11, 0xffffff, [0.0285, 0.012, -0.15]).box(0.002, 0.004, 0.11, 0xffffff, [-0.0285, 0.012, -0.15]));
   },
 };

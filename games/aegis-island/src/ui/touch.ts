@@ -222,6 +222,7 @@ export class TouchControls {
       mkBtn("inv", "BAG", "touch-pill", "Inventory"),
       mkBtn("med", "MED", "touch-pill touch-med", "Use med-stim or horn"),
       mkBtn("tune", "TOUCH", "touch-pill touch-tune", "Touch settings", ICONS.tune, 14),
+      mkBtn("laser", "LASER", "touch-pill touch-laser", "Toggle weapon laser"),
     );
 
     // On-foot gun cluster
@@ -626,6 +627,10 @@ export class TouchControls {
     this.bindTap(this.btns.tune!, () => {
       this.haptic(HAPTIC_PATTERNS.tap);
       this.setDrawer(!this.drawerOpen);
+    });
+    this.bindTap(this.btns.laser!, () => {
+      this.haptic(HAPTIC_PATTERNS.tap);
+      this.input.tapTouchAction("laser");
     });
   }
 

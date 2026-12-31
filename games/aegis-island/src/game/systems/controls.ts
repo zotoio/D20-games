@@ -21,6 +21,7 @@ const PRESSES: readonly Press[] = [
   { action: "interact", run: (g) => g.sys.interaction.prompt?.use() },
   { action: "vehicle", run: (g) => (g.sys.garage.riding ? g.sys.garage.leave() : g.sys.garage.enterNearest()) },
   { action: "lights", run: (g) => g.sys.lamp.toggle() },
+  { action: "laser", onFoot: true, run: (g) => g.sys.arsenal.weapons.toggleLaser() },
   { action: "camera", run: (g) => g.sys.garage.toggleCockpit() },
   { action: "med", run: (g) => (g.sys.garage.riding ? g.sys.garage.horn() : g.sys.pack.use("med")) },
   { action: "emp", run: (g) => g.sys.pack.use("emp") },

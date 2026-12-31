@@ -40,6 +40,8 @@ export interface HeroAssets {
   aegisTower: GLTF | null;
   sandbagWall: GLTF | null;
   crateHero: GLTF | null;
+  blueSight: GLTF | null;
+  blueSightLod: GLTF | null;
 }
 
 const cache: HeroAssets = {
@@ -79,6 +81,8 @@ const cache: HeroAssets = {
   aegisTower: null,
   sandbagWall: null,
   crateHero: null,
+  blueSight: null,
+  blueSightLod: null,
 };
 
 let pending: Promise<void> | null = null;
@@ -118,6 +122,8 @@ export function preloadHeroAssets(): Promise<void> {
     load("aegisTower", "assets/models/aegis-tower-hero.glb"),
     load("sandbagWall", "assets/models/sandbag-wall-hero.glb"),
     load("crateHero", "assets/models/aegis-crate-hero.glb"),
+    load("blueSight", "assets/models/vk9-blue-sight.glb"),
+    load("blueSightLod", "assets/models/vk9-blue-sight-lod.glb"),
   ]).then(() => undefined);
   return pending;
 }

@@ -17,6 +17,7 @@ export const CONTROLS = {
     toggleSprint: toggle("Press to sprint, press again to stop", false),
     toggleCrouch: toggle("Press to crouch, press again to stand", false),
     autoReload: toggle("Reload when the magazine is empty", true),
+    weaponLaser: toggle("Weapon laser", false, "Projects a blue aiming laser from the rifle module. Off by default. L is already the lamp key, so the default bind is T"),
   }),
   ...put("controls", "Touch", {
     touchSensitivity: range("Touch look sensitivity", 1.6, 0.4, 4, 0.1, times),

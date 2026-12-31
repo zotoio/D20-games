@@ -451,13 +451,10 @@ try {
   await H((h) => h.step(0.1));
   check("E starts the breach", (await diag()).screen === "hack");
   await shot("hack");
-  await H((h) => {
-    for (let i = 0; i < 400 && h.hack(); i++) {
-      h.hack().solve();
-      h.step(0.05, false);
-    }
-    h.step(0.4);
-  });
+  await H((h) => h.hack()?.solve());
+  // HackPanel closes 420 ms after the last ring. The solve call runs inside one
+  // evaluate, so wait until the breach actually ends before reading the relay.
+  await page.waitForFunction(() => window.__GAME_TEST_HOOKS__.app.screen !== "hack", null, { timeout: 5000 });
   d = await diag();
   check("the relay goes down and the alert rises", d.game.relays.includes("city") && d.game.alert > 1, { relays: d.game.relays, alert: d.game.alert });
 

@@ -6,3 +6,4 @@ describe("rifle ADS alignment", () => {
     expect(rifle.sight[1]).toBe(0.116);
   });
 });
+

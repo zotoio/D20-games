@@ -323,6 +323,7 @@ export class App implements Actions, ScreensHost {
       },
       won: () => setTimeout(() => this.game?.won && !this.screen && this.open("victory"), VICTORY_DELAY),
       save: () => this.save(false),
+      patchSettings: (patch) => this.change({ ...this.options, ...patch }, true),
     };
   }
 

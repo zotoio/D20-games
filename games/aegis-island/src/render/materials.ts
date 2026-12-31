@@ -270,6 +270,18 @@ export class MaterialLibrary {
     return surfaceArray(names.map((n) => this.surface(n)), this.aniso);
   }
 
+  /** Day-1 first-person gun metal from 9ac504a4. Later world hardSurface stays on the current titanium set. */
+  day1GunSurface(name: string, tile: number, params: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
+    return triplanar(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, ...params }), `hard-${name}`, {
+      pair: this.pair("metal"),
+      tile,
+      bump: 0.8,
+      color: "diffuseColor.rgb *= 1.35;",
+      metal: "float lum = dot(vColor.rgb, vec3(0.33)); metalnessFactor *= smoothstep(0.03, 0.4, lum) * 0.8;",
+      rough: "roughnessFactor = clamp(roughnessFactor * 1.15 + 0.06, 0.08, 1.0);",
+    });
+  }
+
   /** Brushed aerospace titanium / industrial alloy for robots, heavy frames and props. */
   hardSurface(name: string, tile: number, params: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
     return triplanar(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, envMapIntensity: 1.4, ...params }), `hard-${name}`, {

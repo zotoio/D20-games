@@ -112,6 +112,10 @@ function holoScreenMaterial(color: number, intensity: number): THREE.ShaderMater
 export class Workshop {
   readonly hard: THREE.MeshStandardMaterial;
   readonly gun: THREE.MeshPhysicalMaterial;
+  /** Day-1 first-person gun and glove materials. World guns keep the later PBR set. */
+  readonly day1Gun: THREE.MeshStandardMaterial;
+  readonly day1Cloth: THREE.MeshStandardMaterial;
+  readonly day1Glass: THREE.MeshStandardMaterial;
   readonly chrome: THREE.MeshPhysicalMaterial;
   readonly paint: THREE.MeshPhysicalMaterial;
   readonly armor: THREE.MeshPhysicalMaterial;
@@ -241,6 +245,9 @@ export class Workshop {
   constructor(lib: MaterialLibrary) {
     this.hard = lib.hardSurface("body", 0.9);
     this.gun = lib.gunSurface("gun", 3.6);
+    this.day1Gun = lib.day1GunSurface("gun-day1", 3.2);
+    this.day1Cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0 });
+    this.day1Glass = new THREE.MeshStandardMaterial({ color: 0x0c1518, roughness: 0.06, metalness: 0.6 });
     this.chrome = lib.chromeSurface("chrome", 2.8);
     this.paint = lib.paintSurface("paint", 0.72);
     this.armor = lib.armorSurface("armor", 1.8);
@@ -297,6 +304,9 @@ export class Workshop {
     for (const m of [
       this.hard,
       this.gun,
+      this.day1Gun,
+      this.day1Cloth,
+      this.day1Glass,
       this.chrome,
       this.paint,
       this.armor,

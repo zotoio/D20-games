@@ -3,7 +3,7 @@ import { z } from "zod";
 import { RADIO, RELAY_RADIO, type RadioLine } from "../content/story/index.ts";
 
 const finite = z.number().finite();
-const clipFile = z.string().regex(/^(?:npc|radio)\/[A-Za-z0-9._-]+\.mp3$/);
+const clipFile = z.string().regex(/^(?:npc|radio|bark)\/[A-Za-z0-9._-]+\.mp3$/);
 
 const voiceSpeakerSchema = z.strictObject({
   speakerId: z.string().min(1).max(64),
@@ -16,7 +16,7 @@ const voiceClipSchema = z.strictObject({
   file: clipFile,
   character: z.string().min(1).max(32),
   speakerId: z.string().min(1).max(64),
-  kind: z.enum(["dialogue", "radio"]),
+  kind: z.enum(["dialogue", "radio", "bark"]),
   radioBaked: z.boolean().optional(),
   duration: finite.positive().max(120),
   bytes: z.number().int().positive().max(2_000_000),
@@ -42,8 +42,8 @@ export const voiceManifestSchema = z
     sampleRate: z.literal(24000),
     targetLufs: finite.min(-40).max(0),
     truePeakLimitDbfs: finite.min(-12).max(0),
-    totalClips: z.number().int().positive().max(400),
-    totalBytes: z.number().int().positive().max(20_000_000),
+    totalClips: z.number().int().positive().max(800),
+    totalBytes: z.number().int().positive().max(24_000_000),
     totalDuration: finite.positive().max(3600),
     speakers: z.record(z.string().min(1).max(32), voiceSpeakerSchema),
     clips: z.record(z.string().min(1).max(80), voiceClipSchema),
@@ -64,6 +64,9 @@ export interface VoicePlayOptions {
   channel: "dialogue" | "radio";
   /** Apply radio bandpass shaping on playback (human comms vs clinical AI). */
   radio?: "human" | "aegis";
+  /** Stereo pan −1..1 for spatial barks. */
+  pan?: number;
+  gain?: number;
 }
 
 const MANIFEST_REL_PATH = "assets/audio/voices/manifest.json";
@@ -239,9 +242,15 @@ export class Voices {
       }
     }
 
-    const gain = new GainNode(ctx, { gain: 1 });
+    const gain = new GainNode(ctx, { gain: opts.gain ?? 1 });
     nodes.push(gain);
-    tail.connect(gain).connect(dest);
+    tail = tail.connect(gain);
+    if (opts.pan !== undefined && Number.isFinite(opts.pan)) {
+      const panner = new StereoPannerNode(ctx, { pan: Math.max(-1, Math.min(1, opts.pan)) });
+      nodes.push(panner);
+      tail = tail.connect(panner);
+    }
+    tail.connect(dest);
 
     let cleaned = false;
     const cleanup = () => {

@@ -22,8 +22,11 @@ export class Bot implements Target {
   readonly name: string;
   readonly label: string;
   readonly kind = "bot";
-  readonly team: BotTeam;
+  readonly homeTeam: BotTeam;
+  team: BotTeam;
   readonly metal = false;
+  /** Turned on the player after friendly fire. Gore and maps treat this as a hostile. */
+  betrayed = false;
   readonly headY = 1.45;
   readonly r = 0.42;
   h = 1.8;
@@ -46,7 +49,7 @@ export class Bot implements Target {
   puppet: ((dmg: number) => void) | null = null;
   private readonly mirror = { x: 0, y: 0, z: 0, yaw: 0 };
   private readonly view: HumanView;
-  private readonly tag: THREE.Sprite;
+  private tag: THREE.Sprite;
   private readonly rng: SeededRng;
   private readonly arm: BotArm;
   private target: Target | null = null;
@@ -63,6 +66,10 @@ export class Bot implements Target {
   private roadDir = 1;
   private crouch = false;
   private rideFor = 0;
+  /** Seconds left of the last-warning aim at the player. */
+  warnAim = 0;
+  lastKnown: P3 | null = null;
+  huntLost = 0;
   private readonly stage: Stage;
   private readonly combat: Combat;
   private readonly ev: BotEvents;
@@ -71,7 +78,7 @@ export class Bot implements Target {
   constructor(i: number, team: BotTeam, stage: Stage, combat: Combat, ev: BotEvents) {
     const crew = CREWS[team];
     this.id = `bot-${i}`;
-    this.team = team;
+    this.homeTeam = this.team = team;
     this.name = crew.names[i % crew.names.length]!;
     this.label = this.name;
     this.rng = new SeededRng(stage.world.seed ^ (i * 7919 + 13));
@@ -89,8 +96,41 @@ export class Bot implements Target {
 
   spawn(x: number, z: number): void {
     const y = this.stage.collision.groundAt(x, z, 1e4, 0);
-    Object.assign(this, { x, y, z, vx: 0, vy: 0, vz: 0, hp: 100, alive: true, target: null, goal: null, state: "roam", vehicle: null, wanted: null });
+    Object.assign(this, { x, y, z, vx: 0, vy: 0, vz: 0, hp: 100, alive: true, target: null, goal: null, state: "roam", vehicle: null, wanted: null, betrayed: false, warnAim: 0, lastKnown: null, huntLost: 0 });
+    this.team = this.homeTeam;
+    this.retag(CREWS[this.homeTeam].tag, this.name);
     this.view.rig.root.visible = true;
+  }
+
+  /** Face the player without firing: the last warning before a betrayal. */
+  holdAim(seconds: number): void {
+    this.warnAim = Math.max(this.warnAim, seconds);
+  }
+
+  turnHostile(): void {
+    if (this.homeTeam !== "resistance") return;
+    this.betrayed = true;
+    this.team = "corsair";
+    this.warnAim = 0;
+    this.state = "fight";
+    this.retag("#ff5a3c", this.name);
+  }
+
+  standDown(): void {
+    if (!this.betrayed) return;
+    this.betrayed = false;
+    this.team = this.homeTeam;
+    this.target = null;
+    this.lastKnown = null;
+    this.huntLost = 0;
+    this.retag(CREWS[this.homeTeam].tag, this.name);
+  }
+
+  private retag(color: string, text: string): void {
+    disposeTag(this.tag);
+    this.view.rig.root.remove(this.tag);
+    this.tag = nameTag(text, color);
+    this.view.rig.root.add(this.tag);
   }
 
   hit(dmg: number, by: Target | null, kind: DamageKind): void {
@@ -102,7 +142,7 @@ export class Bot implements Target {
     }
     this.hp -= dmg * (by?.kind === "player" || by?.kind === "vehicle" ? 1 : 0.6);
     this.view.hit();
-    if (by && by.team !== this.team && this.rng.chance(0.7)) {
+    if (by && (by.team !== this.team || this.betrayed || by.betrayed) && this.rng.chance(0.7)) {
       this.target = by;
       this.seen = true;
     }
@@ -117,7 +157,11 @@ export class Bot implements Target {
     this.ev.killed(this, by, kind);
   }
 
-  follow(x: number, y: number, z: number, yaw: number, hp: number): void {
+  follow(x: number, y: number, z: number, yaw: number, hp: number, betrayed = false): void {
+    if (betrayed !== this.betrayed) {
+      if (betrayed) this.turnHostile();
+      else this.standDown();
+    }
     if (hp <= 0) {
       if (this.alive) this.stage.fx.burst({ x: this.x, y: this.y + 1, z: this.z }, 5, [0x4f5a45, 0x25282a], 4);
       this.alive = this.view.rig.root.visible = false;
@@ -154,6 +198,7 @@ export class Bot implements Target {
     else {
       this.think -= dt;
       this.cool -= dt;
+      this.warnAim = Math.max(0, this.warnAim - dt);
       if (this.think <= 0) {
         this.think = 0.25 + this.rng.next() * 0.1;
         this.decide(vehicles);
@@ -166,24 +211,43 @@ export class Bot implements Target {
 
   private decide(vehicles: readonly Vehicle[]): void {
     let best: Target | null = null;
-    let score = 75;
+    let score = this.betrayed ? 240 : 75;
+    const player = this.combat.targets.find((t) => t.kind === "player" && t.alive) ?? null;
+    if (this.warnAim > 0 && player) {
+      this.target = player;
+      this.seen = this.stage.collision.lineOfSight(this.x, this.y + 1.6, this.z, player.x, player.y + player.h * 0.7, player.z);
+      this.yaw = Math.atan2(-(player.x - this.x), -(player.z - this.z));
+      this.state = "fight";
+      return;
+    }
     for (const t of this.combat.targets) {
-      if (!t.alive || t.kind === "canister" || !this.combat.hostile(this.team, t)) continue;
-      const d = Math.hypot(t.x - this.x, t.z - this.z) * (t === this.target ? 0.7 : 1);
+      if (!t.alive || t.kind === "canister") continue;
+      const prey = this.betrayed ? t.kind === "player" || t.kind === "remote" || this.combat.hostile(this.team, t) : this.combat.hostile(this.team, t);
+      if (!prey) continue;
+      const prefer = this.betrayed && t.kind === "player" ? 0.35 : t === this.target ? 0.7 : 1;
+      const d = Math.hypot(t.x - this.x, t.z - this.z) * prefer;
       if (d >= score) continue;
       if (!this.stage.collision.lineOfSight(this.x, this.y + 1.6, this.z, t.x, t.y + t.h * 0.7, t.z)) continue;
       score = d;
       best = t;
     }
     this.seen = !!best;
-    if (best) this.target = best;
-    else if (this.target && (!this.target.alive || this.rng.chance(0.1))) this.target = null;
+    if (best) {
+      this.target = best;
+      this.lastKnown = { x: best.x, y: best.y, z: best.z };
+      this.huntLost = 0;
+    } else if (this.betrayed && player) {
+      this.target = player;
+      this.lastKnown ??= { x: player.x, y: player.y, z: player.z };
+      this.huntLost += 0.3;
+    } else if (this.target && (!this.target.alive || this.rng.chance(0.1))) this.target = null;
     if (this.vehicle) {
       this.state = "drive";
       if (!this.vehicle.alive || this.vehicle.hp < 80 || (this.rideFor -= 0.3) < 0) this.leave();
       return;
     }
     if (this.seen) this.state = this.hp < 35 ? "cover" : "fight";
+    else if (this.betrayed) this.state = this.hp < 35 ? "cover" : "fight";
     else if (this.wanted) this.state = this.wanted.driver || !this.wanted.alive ? "roam" : "board";
     else this.state = "roam";
     if (this.state === "roam") {
@@ -200,8 +264,10 @@ export class Bot implements Target {
     this.crouch = false;
     const t = this.target;
     if ((this.state === "fight" || this.state === "cover") && t) {
-      const ex = t.x - this.x;
-      const ez = t.z - this.z;
+      const hunt = !this.seen && this.betrayed ? (this.lastKnown ?? t) : t;
+      const flank = !this.seen && this.betrayed ? 7 * this.strafe : 0;
+      const ex = hunt.x - this.x + (-(hunt.z - this.z) / (Math.hypot(hunt.x - this.x, hunt.z - this.z) || 1)) * flank;
+      const ez = hunt.z - this.z + ((hunt.x - this.x) / (Math.hypot(hunt.x - this.x, hunt.z - this.z) || 1)) * flank;
       const d = Math.hypot(ex, ez) || 1;
       this.strafeFor -= dt;
       if (this.strafeFor <= 0) {
@@ -214,7 +280,9 @@ export class Bot implements Target {
       dz = (ez / d) * close + (ex / d) * this.strafe * 0.8;
       this.yaw = dampAngle(this.yaw, Math.atan2(-ex, -ez), 9, dt);
       this.pitch = damp(this.pitch, Math.atan2(t.y + t.h * 0.6 - this.y - 1.5, d), 9, dt);
-      if (this.seen) this.shoot(t, d);
+      if (this.warnAim > 0) {
+        this.yaw = dampAngle(this.yaw, Math.atan2(-(t.x - this.x), -(t.z - this.z)), 12, dt);
+      } else if (this.seen) this.shoot(t, Math.hypot(t.x - this.x, t.z - this.z) || 1);
     } else {
       if (this.state === "board" && this.wanted) {
         this.goal = { x: this.wanted.x, y: 0, z: this.wanted.z };
@@ -304,7 +372,7 @@ export class Bot implements Target {
       d.y += (Math.random() - 0.5) * err * 2;
       d.z += (Math.random() - 0.5) * err * 2;
       d.normalize();
-      const h = this.combat.trace(m, d, 220, (o) => o === (this as Target) || o.team === this.team || o === this.vehicle);
+      const h = this.combat.trace(m, d, 220, (o) => o === (this as Target) || o === this.vehicle || (o.team === this.team && !o.betrayed && !(this.betrayed && (o.kind === "player" || o.kind === "remote"))));
       this.combat.impactFx(h);
       this.combat.strike({ ...h, head: false }, dmg, this, this.arm.weapon);
       this.stage.fx.tracer(m, h, "human");

@@ -191,9 +191,30 @@ export class Audio {
       this.voicePlayer.stop("radio");
       return Promise.resolve(null);
     }
+    if (line.clip) return this.playBark(line.clip, line.at ?? null);
     const id = radioClipId(line);
     if (!id) return Promise.resolve(null);
     return this.voicePlayer.play(id, { channel: "radio", radio: line.hostile ? "aegis" : "human" });
+  }
+
+  /** Spatial pre-rendered bark on the voice bus, with music and ocean already ducked by Voices. */
+  playBark(clipId: string, p: { x: number; y: number; z: number } | null): Promise<number | null> {
+    if (this.muted || this.levels.voiceVolume <= 0 || this.levels.master <= 0) {
+      this.voicePlayer.stop("radio");
+      return Promise.resolve(null);
+    }
+    let pan = 0;
+    let gain = 1;
+    if (p) {
+      const dx = p.x - this.ear.x;
+      const dz = p.z - this.ear.z;
+      const d = Math.hypot(dx, p.y - this.ear.y, dz);
+      if (d > 90) return Promise.resolve(null);
+      gain = (1 - d / 90) / (1 + d * 0.045);
+      const right = dx * Math.cos(this.ear.yaw) - dz * Math.sin(this.ear.yaw);
+      pan = Math.max(-1, Math.min(1, (right / Math.max(4, d)) * 0.85));
+    }
+    return this.voicePlayer.play(clipId, { channel: "radio", pan, gain: Math.max(0.15, gain) });
   }
 
   stopRadioLine(): void {

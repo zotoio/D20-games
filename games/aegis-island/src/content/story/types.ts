@@ -5,6 +5,10 @@ export interface RadioLine {
   from: string;
   text: string;
   hostile?: boolean;
+  /** Pre-rendered bark clip. When set, playback uses this id instead of the radio table. */
+  clip?: string;
+  /** World position for spatial bark playback. */
+  at?: { x: number; y: number; z: number };
 }
 
 export interface TerminalLog {

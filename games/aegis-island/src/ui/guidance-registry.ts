@@ -132,6 +132,26 @@ export const AEGIS_TOUCH_MECHANICS: readonly MechanicDef<AegisTouchGuidanceCtx>[
       },
     ],
   }),
+  defineMechanic<AegisTouchGuidanceCtx>({
+    id: "ally-friendly-fire",
+    title: "Allies Remember Friendly Fire",
+    verb: "Watch fire",
+    category: "combat",
+    summary: "Allied Chaos Bots remember being shot. One hit draws a warning, a second a threat, a third turns them hostile.",
+    controls: {
+      keyboard: "Watch your fire",
+      touch: "Watch your fire",
+      gamepad: "Watch your fire",
+    },
+    unlockedWhen: () => true,
+    triggerWhen: () => false,
+    steps: [
+      {
+        glyph: { keyboard: "FIRE", touch: "FIRE", gamepad: "RT" },
+        line: "Allies remember friendly fire. Warn once, threaten twice, then they hunt you if you keep shooting.",
+      },
+    ],
+  }),
 ];
 
 /** Builds a Help Codex instance scoped to Aegis touch controls without hijacking Aegis's `H` med-stim key. */

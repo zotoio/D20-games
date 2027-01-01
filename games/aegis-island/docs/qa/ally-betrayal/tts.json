@@ -1,0 +1,14 @@
+{
+  "engine": "qwen-tts",
+  "model": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+  "license": "Apache-2.0",
+  "speakers": [
+    "halloran",
+    "imre",
+    "quist",
+    "tolu",
+    "vesna",
+    "sefton"
+  ],
+  "barkClips": 378
+}

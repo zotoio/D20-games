@@ -35,6 +35,8 @@ export interface Target extends P3 {
   alive: boolean;
   /** Machines and vehicles spark; people do not. */
   metal: boolean;
+  /** Allied Chaos Bot that turned on the player after friendly fire. Gore and AI treat this as a hostile. */
+  betrayed?: boolean;
   hit(dmg: number, by: Target | null, kind: DamageKind, at: P3): void;
 }
 
@@ -71,7 +73,7 @@ interface Shot extends P3 {
 export interface CombatEvents {
   explosion(p: P3, r: number, kind: BlastKind, local: boolean): void;
   sound(name: string, p: P3, gain?: number): void;
-  landed(target: Target, dmg: number, head: boolean, by: Target | null): void;
+  landed(target: Target, dmg: number, head: boolean, by: Target | null, kind: DamageKind): void;
 }
 
 /** Ray, projectile and blast resolution shared by the player, bots, machines and vehicles. */
@@ -100,7 +102,13 @@ export class Combat {
   }
 
   hostile(a: Team, b: Target): boolean {
+    if (b.betrayed) return a === "resistance" || a === "aegis";
     return b.team !== "neutral" && b.team !== a;
+  }
+
+  /** True when gore, aim assist, and hunt AI should treat `b` as an enemy of the player. */
+  hostileToPlayer(b: Target): boolean {
+    return !!b.betrayed || this.hostile("resistance", b);
   }
 
   trace(o: P3, d: P3, max: number, ignore: (t: Target) => boolean): TraceHit {
@@ -154,7 +162,7 @@ export class Combat {
     if (!h.target) return;
     const amount = h.head ? dmg * 1.8 : dmg;
     h.target.hit(amount, by, kind, h);
-    this.ev.landed(h.target, amount, h.head, by);
+    this.ev.landed(h.target, amount, h.head, by, kind);
   }
 
   launch(s: Omit<Shot, "life" | "trail" | "ghost" | "bounce" | "fuse"> & Partial<Shot>): void {
@@ -176,11 +184,13 @@ export class Combat {
       if (d > r) continue;
       if (!this.col.lineOfSight(p.x, p.y + 0.4, p.z, c.x, cy, c.z)) continue;
       const k = kind === "emp" ? 1 : 1 - clamp01((d - r * 0.25) / (r * 0.75)) * 0.75;
-      // Friendly blasts still hurt whoever set them off, but allies are spared.
-      const scale = by && c === by ? 0.45 : by && c.team === by.team ? 0 : 1;
+      // Friendly blasts still hurt whoever set them off. Allies ignore light splash, but a heavy blast counts.
+      const raw = dmg * k;
+      const ally = !!(by && c !== by && c.team === by.team && !c.betrayed);
+      const scale = by && c === by ? 0.45 : ally && raw <= 8 ? 0 : 1;
       if (scale === 0) continue;
       c.hit(dmg * k * scale, by, kind === "emp" ? "emp" : "blast", { x: p.x, y: p.y, z: p.z });
-      this.ev.landed(c, dmg * k * scale, false, by);
+      this.ev.landed(c, dmg * k * scale, false, by, kind === "emp" ? "emp" : "blast");
     }
   }
 

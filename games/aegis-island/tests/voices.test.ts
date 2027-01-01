@@ -6,7 +6,7 @@ import { NPCS, RADIO, RELAY_RADIO } from "../src/content/story/index.ts";
 
 const VOICES_DIR = path.resolve(__dirname, "../public/assets/audio/voices");
 const MANIFEST_PATH = path.join(VOICES_DIR, "manifest.json");
-const MAX_TOTAL_BYTES = 5 * 1024 * 1024; // Keep repo footprint compact (< 5 MB)
+const MAX_TOTAL_BYTES = 14 * 1024 * 1024; // Dialogue plus ally betrayal barks
 const MAX_CLIP_BYTES = 350 * 1024;
 
 function loadManifest(): VoiceManifest {

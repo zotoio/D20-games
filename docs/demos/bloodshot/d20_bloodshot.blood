@@ -1,111 +1,199 @@
-/// D20 by Bloodshot. A grown sapling, an SDF boolean, a smoke plume and a title card.
+/// D20 by Bloodshot. A grove grows on a sculpted island, then the title.
 namespace bloodshot.d20_bloodshot
 
-priv const DUR_NS: u64 = 12500000000
-priv const STAGES: u64 = 6
+priv const DUR_NS: u64 = 14000000000
+priv const STAGES: u64 = 5
+priv const SPLASH: u64 = 6
 
 priv fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
 
 priv struct Rig {
     stages: Vec<bloodshot.MeshId>
-    sculpt: bloodshot.MeshId
-    ground: bloodshot.MeshId
+    island: bloodshot.MeshId
+    water: bloodshot.MeshId
+    splash: Vec<bloodshot.MeshId>
+    log: bloodshot.MeshId
     panel: bloodshot.MeshId
+    sky: bloodshot.Map3D
     title: bloodshot.TypeBox
+    subtitle: bloodshot.TypeBox
 }
 
-priv fn sites() -> Vec<bloodshot.V3> {
-    let out = Vec.with_capacity<bloodshot.V3>(48)
-    for i in 0..48 {
-        let a = i.to_f32() * 2.399963
-        let y = 0.7 + (i.to_f32() / 47.0) * 1.7
-        let r = 0.28 + 0.55 * (1.0 - (i.to_f32() / 47.0))
+priv fn sites(seed: f32) -> Vec<bloodshot.V3> {
+    let out = Vec.with_capacity<bloodshot.V3>(36)
+    for i in 0..36 {
+        let a = seed + i.to_f32() * 2.399963
+        let y = 0.55 + (i.to_f32() / 35.0) * 1.55
+        let r = 0.22 + 0.48 * (1.0 - i.to_f32() / 35.0)
         out.push(v(std.f32.cos(a) * r, y, std.f32.sin(a) * r))
     }
     out
 }
 
-priv fn sapling(keep: u64) -> bloodshot.Mesh3D {
+priv fn tree(keep: u64, seed: u64, tall: f32) -> bloodshot.Mesh3D {
     let mesh = bloodshot.Mesh3D {}
     let scars: [bloodshot.Burl3D] = []
     mesh.trunk([
-        bloodshot.BranchKnot3D { center: v(0.0, 0.0, 0.0), radius: 0.11 },
-        bloodshot.BranchKnot3D { center: v(0.03, 0.85, 0.0), radius: 0.07 },
-        bloodshot.BranchKnot3D { center: v(-0.02, 1.7, 0.03), radius: 0.03 }
-    ], bloodshot.RootFlare3D { height: 0.22, spread: 0.12 }, scars, 19, 12)
+        bloodshot.BranchKnot3D { center: v(0.0, 0.0, 0.0), radius: 0.16 * tall },
+        bloodshot.BranchKnot3D { center: v(0.04, 0.7 * tall, 0.02), radius: 0.11 * tall },
+        bloodshot.BranchKnot3D { center: v(-0.03, 1.35 * tall, -0.02), radius: 0.06 * tall },
+        bloodshot.BranchKnot3D { center: v(0.02, 1.9 * tall, 0.03), radius: 0.028 * tall }
+    ], bloodshot.RootFlare3D { height: 0.28, spread: 0.2 }, scars, 23, 14)
     let rule = bloodshot.Growth3D {
-        step: 0.16, reach: 0.7, capture: 0.12, bias: v(0.0, 0.05, 0.0)
-        wander: 0.14, seed: 27, flushes: 22, budget: 280
+        step: 0.15, reach: 0.85, capture: 0.14, bias: v(0.0, 0.04, 0.0)
+        wander: 0.16, seed: seed, flushes: 28, budget: 320
     }
-    let buds = rule.colonize([v(0.0, 0.55, 0.0)], sites().view_of())
+    let buds = rule.colonize([v(0.0, 0.48 * tall, 0.0)], sites(seed.to_f32()).view_of())
     let limit = if keep < buds.len() { keep } else { buds.len() }
     for i in 1..limit {
         let bud = buds[i]
         let parent = buds[bud.parent]
-        mesh.shoot(parent.center, bud.center, 0.028, 0.014, 0.4, 7)
-        let dir = bud.center.sub(parent.center)
-        mesh.leaf_ovate(bud.center, dir, 0.22, i, 0.75)
+        mesh.shoot(parent.center, bud.center, 0.034, 0.016, 0.42, 7)
+        mesh.leaf_ovate(bud.center, bud.center.sub(parent.center), 0.26, i + seed, 0.82)
     }
-    // Colonize can stall on this pin. These shoots are the visible growth.
-    let grown = if keep > 4 { keep - 4 } else { 0 }
-    let shown = if grown > 40 { 40 } else { grown }
+    let grown = if keep > 3 { keep - 3 } else { 0 }
+    let shown = if grown > 52 { 52 } else { grown }
     for i in 0..shown {
-        let a = i.to_f32() * 2.399963
-        let y = 0.42 + (i.to_f32() / 39.0) * 1.15
-        let reach = 0.16 + 0.42 * (i.to_f32() / 39.0)
-        let tip = v(std.f32.cos(a) * reach, y + 0.12, std.f32.sin(a) * reach)
+        let a = seed.to_f32() * 0.7 + i.to_f32() * 2.399963
+        let y = (0.38 + (i.to_f32() / 51.0) * 1.35) * tall
+        let reach = 0.18 + 0.5 * (i.to_f32() / 51.0)
+        let tip = v(std.f32.cos(a) * reach, y + 0.16, std.f32.sin(a) * reach)
         let root = v(0.0, y, 0.0)
-        mesh.shoot(root, tip, 0.024, 0.01, 0.45, 6)
-        mesh.leaf_ovate(tip, tip.sub(root), 0.2, i + 3, 0.8)
+        mesh.shoot(root, tip, 0.03, 0.012, 0.4, 6)
+        mesh.leaf_ovate(tip, tip.sub(root), 0.24, i + seed + 5, 0.86)
+        if i % 2 == 0 {
+            mesh.leaf_ovate(tip, v(-std.f32.sin(a), 0.2, std.f32.cos(a)), 0.18, i + seed + 9, 0.7)
+        }
     }
     mesh
 }
 
-priv fn sculpt() -> bloodshot.Mesh3D fails { bloodshot.Error } {
+priv fn island() -> bloodshot.Mesh3D fails { bloodshot.Error } {
     let ops: Vec<bloodshot.SdfOp3D> = [
-        .Box { center: v(0.0, 0.0, 0.0), half: v(0.42, 0.28, 0.42), radius: 0.06 },
-        .Sphere { center: v(0.0, 0.08, 0.0), radius: 0.30 },
+        .Sphere { center: v(0.0, -0.72, 0.0), radius: 1.62 },
+        .Sphere { center: v(0.78, -0.42, 0.28), radius: 0.78 },
+        .SmoothUnion { k: 0.26 },
+        .Sphere { center: v(-0.82, -0.48, 0.38), radius: 0.7 },
+        .SmoothUnion { k: 0.22 },
+        .Sphere { center: v(0.12, -0.38, -0.78), radius: 0.64 },
+        .SmoothUnion { k: 0.2 },
+        .Capsule { a: v(-0.35, 0.08, 0.15), b: v(0.48, 0.22, -0.12), radius: 0.32 },
+        .SmoothUnion { k: 0.14 },
+        .Sphere { center: v(1.12, -0.08, -0.42), radius: 0.32 },
+        .SmoothUnion { k: 0.1 },
+        .Sphere { center: v(-1.08, -0.12, -0.35), radius: 0.28 },
+        .SmoothUnion { k: 0.1 },
+        .Sphere { center: v(1.28, 0.02, 0.62), radius: 0.36 },
         .SmoothUnion { k: 0.08 },
-        .Cylinder { a: v(0.0, 0.02, -0.7), b: v(0.0, 0.02, 0.7), radius: 0.16 },
-        .Subtract
+        .Sphere { center: v(-1.22, 0.0, 0.72), radius: 0.32 },
+        .SmoothUnion { k: 0.08 },
+        .Sphere { center: v(0.35, 0.32, 0.95), radius: 0.24 },
+        .SmoothUnion { k: 0.07 },
+        .Plane { point: v(0.0, -0.08, 0.0), normal: v(0.0, 1.0, 0.0) },
+        .Subtract,
+        .Capsule { a: v(0.15, 0.18, 0.62), b: v(0.42, 0.02, 0.98), radius: 0.14 },
+        .SmoothSubtract { k: 0.05 }
     ]
     bloodshot.sdf_mesh(ops.view_of(), bloodshot.SdfGrid3D {
-        min: v(-0.7, -0.5, -0.7), max: v(0.7, 0.5, 0.7)
-        nx: 56u32, ny: 40u32, nz: 56u32
+        min: v(-2.2, -0.35, -2.0), max: v(2.2, 1.05, 2.0)
+        nx: 70u32, ny: 36u32, nz: 66u32
     })?
 }
 
-priv fn camera(t: f32) -> bloodshot.Camera3D {
-    let eye = if t < 4.0 {
-        let u = ui.clamp01(t / 4.0)
-        v(2.15 - 0.12 * u, 1.42, 3.35 - 0.12 * u)
-    } else if t < 8.0 {
-        let u = ui.clamp01((t - 4.0) / 4.0)
-        v(0.15, 0.55, 1.55 - 0.1 * u)
-    } else {
-        let u = ui.clamp01((t - 8.0) / 4.5)
-        v(1.9, 1.35, 3.1 - 0.1 * u)
+priv fn water_disc() -> bloodshot.Mesh3D {
+    bloodshot.Mesh3D.lathe([
+        bloodshot.profile3d(0.0, 0.0),
+        bloodshot.profile3d(48.0, 0.0),
+        bloodshot.profile3d(48.0, -0.04),
+        bloodshot.profile3d(0.0, -0.04)
+    ], 64)
+}
+
+priv fn splash_mesh(age: f32) -> bloodshot.Mesh3D fails { bloodshot.Error } {
+    let plate = bloodshot.WetPlate3D.new(48u64, 0.016)?
+    let drops: [bloodshot.Landing3D] = [
+        bloodshot.Landing3D { contact: v(0.02, 0.0, -0.01), velocity: v(0.04, 0.0, 0.02), radius: 0.07, time: 0.0 },
+        bloodshot.Landing3D { contact: v(-0.08, 0.0, 0.06), velocity: v(-0.02, 0.0, 0.03), radius: 0.05, time: 0.12 }
+    ]
+    plate.deposit(drops, if age > 0.05 { age } else { 0.05 })
+    plate.mesh()
+}
+
+priv fn log_mesh() -> bloodshot.Mesh3D {
+    let mesh = bloodshot.Mesh3D {}
+    mesh.shoot(v(-0.22, 0.05, 0.0), v(0.24, 0.06, 0.04), 0.055, 0.048, 0.2, 8)
+    mesh.shoot(v(-0.05, 0.05, -0.16), v(0.08, 0.07, 0.18), 0.04, 0.034, 0.2, 7)
+    mesh
+}
+
+priv fn golden_sky() -> bloodshot.Color2D {
+    let sky = bloodshot.Color2D.fill(192u32, 96u32, bloodshot.Rgba2D { r: 0.2, g: 0.28, b: 0.55, a: 1.0 })
+    for y in 0u32..96u32 {
+        let vv = y.to_f32() / 95.0
+        for x in 0u32..192u32 {
+            let uu = x.to_f32() / 191.0
+            let horizon = ui.clamp01(1.0 - std.f32.abs(vv - 0.52) * 3.4)
+            let zenith = ui.clamp01((0.52 - vv) * 2.2)
+            let sun_u = uu - 0.62
+            let sun_v = vv - 0.50
+            let sun = std.f32.exp(-(sun_u * sun_u * 90.0 + sun_v * sun_v * 140.0))
+            let r = 0.08 + 0.72 * horizon + 0.04 * zenith + 8.0 * sun
+            let gch = 0.1 + 0.32 * horizon + 0.1 * zenith + 3.6 * sun
+            let b = 0.22 + 0.04 * horizon + 0.42 * zenith + 0.8 * sun
+            sky.set(x, y, bloodshot.Rgba2D { r: r, g: gch, b: b, a: 1.0 })
+        }
     }
-    let aim = if t < 4.0 { v(0.0, 0.95, 0.0) } else if t < 8.0 { v(0.0, 0.44, 0.0) } else { v(0.45, 1.05, 0.0) }
+    sky
+}
+
+priv fn lerp(a: f32, b: f32, u: f32) -> f32 { a + (b - a) * ui.clamp01(u) }
+
+priv fn camera(t: f32) -> bloodshot.Camera3D {
+    let eye = if t < 5.0 {
+        let u = t / 5.0
+        v(lerp(3.4, 2.15, u), lerp(0.72, 1.15, u), lerp(4.6, 3.15, u))
+    } else if t < 9.2 {
+        let u = (t - 5.0) / 4.2
+        v(lerp(2.15, -2.35, u), lerp(1.15, 0.85, u), lerp(3.15, 4.15, u))
+    } else if t < 11.4 {
+        let u = (t - 9.2) / 2.2
+        v(lerp(-1.55, 0.35, u), lerp(0.62, 1.55, u), lerp(3.35, 4.4, u))
+    } else {
+        let u = (t - 11.4) / 2.6
+        v(lerp(0.35, 0.15, u), lerp(1.55, 1.72, u), lerp(4.4, 4.85, u))
+    }
+    let aim = if t < 5.0 {
+        v(0.05, lerp(0.35, 1.15, t / 5.0), 0.1)
+    } else if t < 9.2 {
+        v(lerp(0.05, 1.15, (t - 5.0) / 4.2), 0.28, lerp(0.1, 1.15, (t - 5.0) / 4.2))
+    } else {
+        v(0.1, 0.85, 0.05)
+    }
     let dx = eye.x - aim.x
     let dy = eye.y - aim.y
     let dz = eye.z - aim.z
     let focus = std.f32.sqrt(dx * dx + dy * dy + dz * dz)
-    bloodshot.Camera3D.photograph(eye, aim, focus, 0.024, 0.035, 0.0)
+    bloodshot.Camera3D.photograph(eye, aim, focus, 0.024, 0.04, 2.8)
 }
 
 priv fn soundtrack() -> str needs { std.sys.Fs } fails { bloodshot.Error } {
-    let groove = audio.Groove.straight(108.0)
+    let groove = audio.Groove.straight(96.0)
     let score = audio.Score.new(groove, audio.Key.d_minor(), DUR_NS)
     score.master_target(-16.5, -1.6)
     let kit = audio.Rack.braun_kit()
-    score.drums(kit, audio.PadRole.Kick, 1u32, 6u32, "x...x...x...x...", "9...7...8...7...")
-    score.drums(kit, audio.PadRole.ClosedHat, 1u32, 6u32, "x.x.x.x.x.x.x.x.", "5.4.5.4.5.4.5.4.")
-    score.bass(audio.Rack.warm_analog_sub(), 1u32, 6u32, "1...1...5...4...", "8...7...7...6...", 2, 40.0)
-    score.pluck(audio.Rack.glass_fm_pluck(), 1u32, 6u32, "1.3.5.3.1.3.5.8.", "6.5.6.5.6.5.7.6.", 4)
+    score.drums(kit, audio.PadRole.Kick, 1u32, 6u32, "x.......x.......", "7.......6.......")
+    score.drums(kit, audio.PadRole.ClosedHat, 1u32, 6u32, "..x...x...x...x.", "..4...3...4...3.")
+    score.bass(audio.Rack.warm_analog_sub(), 1u32, 6u32, "1.......5.......", "7.......6.......", 2, 36.0)
+    score.pluck(audio.Rack.glass_fm_pluck(), 1u32, 6u32, "1...5...3...8...", "5...4...5...6...", 4)
     let path = "target/d20_bloodshot.wav"
     bloodshot.audio_to_wav(move score.bounce(audio.KitBank.empty()), path)?
     path
+}
+
+priv fn stage_index(t: f32, delay: f32) -> u64 {
+    let u = ui.clamp01((t - delay) / 4.2)
+    let idx = (u * (STAGES - 1).to_f32()).to_u64()
+    if idx >= STAGES { STAGES - 1 } else { idx }
 }
 
 impl bloodshot.Painter for Rig {
@@ -115,82 +203,122 @@ impl bloodshot.Painter for Rig {
         let open = camera(t)
         let close = camera(t + stage.shutter_s)
         stage.scene3d.begin_shutter(open, close, bloodshot.Trace3D {
-            spp: 8u32, bounces: 3u32, sample_key: .Some(41u64)
-            environment: v(0.03, 0.034, 0.04), exposure: 1.05
-            air: bloodshot.Air3D { bounds: .Some(bloodshot.AirBox3D { center: v(0.7, 1.1, 0.0), half_size: v(1.6, 1.6, 1.6) }) }
+            spp: 10u32, bounces: 4u32, sample_key: .Some(17u64)
+            environment: v(0.04, 0.03, 0.025), exposure: 0.92
+            hdri: bloodshot.Environment3D { image: r.sky, strength: 1.0, rotation: 0.2 }
+            air: bloodshot.Air3D { bounds: .Some(bloodshot.AirBox3D { center: v(-1.15, 0.62, 0.85), half_size: v(0.28, 0.42, 0.28) }) }
         })
-        stage.scene3d.instance(r.ground, bloodshot.Transform3D {}, bloodshot.Material3D {
-            albedo: v(0.08, 0.09, 0.07), roughness: 0.82
+        stage.scene3d.set_environment(bloodshot.Environment3D { image: r.sky, strength: 1.0, rotation: 0.2 })
+        stage.scene3d.instance(r.water, bloodshot.Transform3D.at(v(0.0, -0.02, 0.0)), bloodshot.Material3D {
+            albedo: v(0.03, 0.07, 0.08), roughness: 0.06, metallic: 0.0, clearcoat: 0.7, coat_roughness: 0.04
         })
-        if t < 4.2 {
-            let u = ui.clamp01(t / 3.6)
-            let idx = (u * (STAGES - 1).to_f32()).to_u64()
-            stage.scene3d.instance(r.stages[idx], bloodshot.Transform3D {}, bloodshot.Material3D {
-                albedo: v(0.34, 0.48, 0.16), roughness: 0.55, diffuse_transmission: 0.45
+        stage.scene3d.instance(r.island, bloodshot.Transform3D {}, bloodshot.Material3D {
+            albedo: v(0.2, 0.14, 0.09), roughness: 0.86, grain: .Bark, texture_strength: 0.55
+        })
+        let trees: [bloodshot.V3] = [v(0.02, 0.22, 0.05), v(-0.72, 0.16, 0.42), v(0.78, 0.14, -0.38)]
+        let delays: [f32] = [0.15, 0.85, 1.35]
+        let tall: [f32] = [1.0, 0.78, 0.86]
+        for i in 0..3 {
+            if t + 0.001 < delays[i] { continue }
+            let idx = stage_index(t, delays[i])
+            let mesh = r.stages[i * STAGES + idx]
+            stage.scene3d.instance(mesh, bloodshot.Transform3D.at(trees[i]), bloodshot.Material3D {
+                albedo: v(0.22, 0.38, 0.12), roughness: 0.48, diffuse_transmission: 0.55
             })
         }
-        if t >= 3.6 && t < 8.2 {
-            stage.scene3d.instance(r.sculpt, bloodshot.Transform3D.at(v(0.0, 0.42, 0.0)), bloodshot.Material3D {
-                albedo: v(0.72, 0.55, 0.28), metallic: 0.85, roughness: 0.28
+        let splash_t = t - 6.4
+        if splash_t > 0.0 {
+            let s = ui.clamp01(splash_t / 1.6)
+            let idx = (s * (SPLASH - 1).to_f32()).to_u64()
+            let pick = if idx >= SPLASH { SPLASH - 1 } else { idx }
+            stage.scene3d.instance(r.splash[pick], bloodshot.Transform3D.at(v(1.35, 0.012, 1.15)), bloodshot.Material3D {
+                albedo: v(0.08, 0.16, 0.18), roughness: 0.04, clearcoat: 0.9, coat_roughness: 0.02
             })
         }
-        if t >= 7.4 {
-            let age = t - 7.4
+        if t > 7.2 {
+            stage.scene3d.instance(r.log, bloodshot.Transform3D.at(v(-1.15, 0.2, 0.85)), bloodshot.Material3D {
+                albedo: v(0.16, 0.08, 0.04), roughness: 0.7, fire: .Timber
+            })
+            let age = t - 7.2
             stage.scene3d.plume(r.panel, bloodshot.Plume3D {
-                base: v(0.45, 0.12, 0.0), radius: 0.28, height: 1.55, age_s: age
-                resolution: 48u32, radiance: v(0.4, 0.36, 0.3), soot: 1.1
-                albedo: v(0.9, 0.88, 0.84), velocity: v(0.0, 1.5, 0.0), seed: 9
+                base: v(-1.15, 0.34, 0.85), radius: 0.08, height: 0.55, age_s: age
+                resolution: 40u32, radiance: v(12.0, 4.2, 0.7), soot: 0.22
+                albedo: v(0.55, 0.32, 0.16), velocity: v(0.02, 1.1, 0.0), seed: 4
             })
         }
-        stage.scene3d.directional(r.panel, v(-0.4, -1.0, -0.35), 1.2, v(4.2, 3.8, 3.2))
-        if t >= 9.4 {
-            let ink = ui.Color.srgb(244, 232, 206, 1.0)
-            let hot = ui.Color.srgb(232, 168, 74, 1.0)
+        stage.scene3d.directional(r.panel, v(0.86, -0.16, 0.28), 3.2, v(7.4, 3.4, 1.05))
+        stage.scene3d.contact_shadows(r.panel, 0.45, 0.55)
+        if t >= 11.5 {
+            let ink = ui.Color.srgb(255, 244, 226, 1.0)
+            let hot = ui.Color.srgb(255, 186, 92, 1.0)
             stage.text(
                 mut view, "title", "D20 × Bloodshot",
-                bloodshot.AlignX.Center(480.0), bloodshot.AlignY.CapCenter(430.0),
+                bloodshot.AlignX.Center(480.0), bloodshot.AlignY.CapCenter(392.0),
                 r.title, ink,
-                bloodshot.TextReveal.KerningSnap { at_ns: 9400000000, dur_ns: 700000000, spread_em: 0.18, hot: hot },
+                bloodshot.TextReveal.KerningSnap { at_ns: 11500000000, dur_ns: 640000000, spread_em: 0.16, hot: hot },
+                bloodshot.RevealAccent.none(), sample.t_ns
+            )
+            stage.text(
+                mut view, "subtitle", "code → film",
+                bloodshot.AlignX.Center(480.0), bloodshot.AlignY.CapCenter(448.0),
+                r.subtitle, ui.Color.srgb(232, 214, 186, 1.0),
+                bloodshot.TextReveal.KerningSnap { at_ns: 12000000000, dur_ns: 520000000, spread_em: 0.12, hot: hot },
                 bloodshot.RevealAccent.none(), sample.t_ns
             )
         }
-        stage.set_cinema_grade(bloodshot.gpu.CinemaGrade {
-            log_contrast: 1.04, bloom_threshold: 1.3, bloom_intensity: 0.05
-            bloom_radius_px: 16.0, vignette: 0.18
-        })
+        stage.set_cinema_grade(bloodshot.gpu.CinemaGrade.film_35mm())
         view.end(move root)
     }
 }
 
 priv fn film() -> bloodshot.Scene<Rig> needs { std.sys.Fs } fails { bloodshot.Error } {
     let g = bloodshot.Geometry3D {}
-    let stages = Vec.with_capacity<bloodshot.MeshId>(STAGES)
-    for i in 0..STAGES {
-        let keep = 4 + i * 8
-        stages.push(g.add(sapling(keep)))
+    let stages = Vec.with_capacity<bloodshot.MeshId>(STAGES * 3)
+    let seeds: [u64] = [11, 29, 47]
+    let tall: [f32] = [1.0, 0.78, 0.86]
+    for tree_i in 0..3 {
+        for i in 0..STAGES {
+            let keep = 3 + i * 12
+            stages.push(g.add(tree(keep, seeds[tree_i], tall[tree_i])))
+        }
+    }
+    let splash = Vec.with_capacity<bloodshot.MeshId>(SPLASH)
+    for i in 0..SPLASH {
+        let age = 0.05 + i.to_f32() * 0.28
+        splash.push(g.add(splash_mesh(age)?))
     }
     let title_metrics = bloodshot.FontMetrics {
-        ascent: 42.0 * 0.95, descent: 42.0 * 0.24, leading: 0.0
-        cap_height: 42.0 * 0.705, x_height: 42.0 * 0.525
+        ascent: 46.0 * 0.95, descent: 46.0 * 0.24, leading: 0.0
+        cap_height: 46.0 * 0.705, x_height: 46.0 * 0.525
+    }
+    let sub_metrics = bloodshot.FontMetrics {
+        ascent: 22.0 * 0.95, descent: 22.0 * 0.24, leading: 0.0
+        cap_height: 22.0 * 0.705, x_height: 22.0 * 0.525
     }
     let rig = Rig {
         stages: move stages
-        sculpt: g.add(sculpt()?)
-        ground: g.add(bloodshot.Mesh3D.cyclorama(18.0, 6.0, -4.0, 2.2, 8.0))
+        island: g.add(island()?)
+        water: g.add(water_disc())
+        splash: move splash
+        log: g.add(log_mesh())
         panel: g.add(bloodshot.Mesh3D.panel())
-        title: bloodshot.TypeBox.from_metrics(42.0, ui.FACE_SEMIBOLD, title_metrics)
+        sky: bloodshot.Color2D.upload_env_hdr(golden_sky(), mut g)?
+        title: bloodshot.TypeBox.from_metrics(46.0, ui.FACE_SEMIBOLD, title_metrics)
+        subtitle: bloodshot.TypeBox.from_metrics(22.0, ui.FACE_SEMIBOLD, sub_metrics)
     }
     let seq = bloodshot.Seq.new()
     let _ = seq.beat("Grow")
-    seq.seek(4000000000)
-    let _ = seq.beat("Sculpt")
-    seq.seek(8000000000)
-    let _ = seq.beat("Smoke")
+    seq.seek(5000000000)
+    let _ = seq.beat("Shore")
+    seq.seek(9200000000)
+    let _ = seq.beat("Fire")
+    seq.seek(11500000000)
+    let _ = seq.beat("Title")
     seq.seek(DUR_NS)
     let wav = soundtrack()?
     bloodshot.Scene<Rig> {
         title: "D20 Bloodshot", duration_ns: DUR_NS, rig: move rig, geometry: move g
-        spec: bloodshot.CanvasSpec { fps: bloodshot.Fps(24u32), shutter_samples: bloodshot.SubSamples(2u8), ..bloodshot.CanvasSpec.hd1080p60() }
+        spec: bloodshot.CanvasSpec { fps: bloodshot.Fps(24u32), shutter_samples: bloodshot.SubSamples(3u8), ..bloodshot.CanvasSpec.hd1080p60() }
         tl: seq.compile_timeline()?, audio: [bloodshot.AudioClip.single(wav)]
     }
 }

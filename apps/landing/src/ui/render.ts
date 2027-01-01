@@ -792,9 +792,9 @@ function buildToolMashupSection(openToolModal: OpenToolModal): HTMLElement {
         el(
           "p",
           { class: "bloodshot-stats", "data-bloodshot-stats": "" },
-          "This reel: 300 frames at 1920×1080 in 70.2 s, about 0.23 s/frame. Earlier intro comparison on the same machine: Blender about 8.2 s/frame, Bloodshot about 0.26 s/frame. Soundtrack mastered to −16.6 LUFS.",
+          "This reel: 336 frames at 1920×1080 in 302.9 s, about 0.90 s/frame. Earlier intro comparison on the same machine: Blender about 8.2 s/frame, Bloodshot about 0.26 s/frame. Soundtrack mastered to −16.3 LUFS.",
         ),
-        el("p", { class: "sub-desc" }, "Code to film. This is the sculpt and the title from the reel source."),
+        el("p", { class: "sub-desc" }, "Code to film. This is the island sculpt, the campfire plume and the title from the reel source."),
         el(
           "pre",
           { class: "install-code bloodshot-code" },
@@ -802,20 +802,22 @@ function buildToolMashupSection(openToolModal: OpenToolModal): HTMLElement {
             "code",
             {},
             `let ops: Vec<bloodshot.SdfOp3D> = [
-    .Box { center: v(0.0, 0.0, 0.0), half: v(0.42, 0.28, 0.42), radius: 0.06 },
-    .Sphere { center: v(0.0, 0.08, 0.0), radius: 0.30 },
-    .SmoothUnion { k: 0.08 },
-    .Cylinder { a: v(0.0, 0.02, -0.7), b: v(0.0, 0.02, 0.7), radius: 0.16 },
+    .Sphere { center: v(0.0, -0.72, 0.0), radius: 1.62 },
+    .Sphere { center: v(0.78, -0.42, 0.28), radius: 0.78 },
+    .SmoothUnion { k: 0.26 },
+    .Plane { point: v(0.0, -0.08, 0.0), normal: v(0.0, 1.0, 0.0) },
     .Subtract
 ]
 stage.scene3d.plume(r.panel, bloodshot.Plume3D {
-    base: v(0.45, 0.12, 0.0), radius: 0.28, height: 1.55, age_s: age
-    resolution: 48u32, radiance: v(0.4, 0.36, 0.3), soot: 1.1
-    albedo: v(0.9, 0.88, 0.84), velocity: v(0.0, 1.5, 0.0), seed: 9
+    base: v(-1.15, 0.34, 0.85), radius: 0.08, height: 0.55, age_s: age
+    resolution: 40u32, radiance: v(12.0, 4.2, 0.7), soot: 0.22
 })
 stage.text(
     mut view, "title", "D20 × Bloodshot",
-    bloodshot.AlignX.Center(480.0), bloodshot.AlignY.CapCenter(430.0),`,
+    bloodshot.AlignX.Center(480.0), bloodshot.AlignY.CapCenter(392.0),
+stage.text(
+    mut view, "subtitle", "code → film",
+    bloodshot.AlignX.Center(480.0), bloodshot.AlignY.CapCenter(448.0),`,
           ),
         ),
       ),

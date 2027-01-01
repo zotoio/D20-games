@@ -3,6 +3,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
+import { Sky } from "three/addons/objects/Sky.js";
 
 export interface TreeGenSpecies {
   id: string;
@@ -30,6 +31,66 @@ const SPECIES: readonly TreeGenSpecies[] = [
 
 function assetUrl(path: string): string {
   return new URL(path, document.baseURI).href;
+}
+
+function canvasTexture(draw: (ctx: CanvasRenderingContext2D, size: number) => void): THREE.CanvasTexture {
+  const size = 512;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  draw(ctx, size);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+function groundMap(): THREE.CanvasTexture {
+  return canvasTexture((ctx, size) => {
+    ctx.fillStyle = "#6d7a45";
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 4200; i++) {
+      const x = Math.random() * size;
+      const y = Math.random() * size;
+      const blade = 4 + Math.random() * 10;
+      ctx.strokeStyle = Math.random() > 0.45 ? "rgba(92, 112, 48, 0.55)" : "rgba(168, 150, 86, 0.4)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (Math.random() - 0.5) * 3, y - blade);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 1800; i++) {
+      ctx.fillStyle = Math.random() > 0.5 ? "rgba(196, 168, 104, 0.28)" : "rgba(74, 86, 42, 0.3)";
+      ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+    }
+  });
+}
+
+function groundFade(): THREE.CanvasTexture {
+  const texture = canvasTexture((ctx, size) => {
+    const gradient = ctx.createRadialGradient(size / 2, size / 2, size * 0.18, size / 2, size / 2, size * 0.5);
+    gradient.addColorStop(0, "#ffffff");
+    gradient.addColorStop(0.72, "#c8c8c8");
+    gradient.addColorStop(1, "#000000");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, size, size);
+  });
+  texture.colorSpace = THREE.NoColorSpace;
+  return texture;
+}
+
+function contactShadow(): THREE.CanvasTexture {
+  const texture = canvasTexture((ctx, size) => {
+    const gradient = ctx.createRadialGradient(size / 2, size / 2, 4, size / 2, size / 2, size * 0.48);
+    gradient.addColorStop(0, "rgba(18, 22, 12, 0.85)");
+    gradient.addColorStop(0.45, "rgba(18, 22, 12, 0.28)");
+    gradient.addColorStop(1, "rgba(18, 22, 12, 0)");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, size, size);
+  });
+  return texture;
 }
 
 function windAttribute(geometry: THREE.BufferGeometry): string | null {
@@ -100,11 +161,30 @@ export async function createTreeGenViewer(
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.28;
+  renderer.toneMappingExposure = 1.02;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x141820);
-  const fog = new THREE.Fog(0x141820, 18, 42);
+  const sky = new Sky();
+  sky.scale.setScalar(450);
+  const sun = new THREE.Vector3().setFromSphericalCoords(
+    1,
+    THREE.MathUtils.degToRad(78),
+    THREE.MathUtils.degToRad(148),
+  );
+  sky.material.uniforms.sunPosition.value.copy(sun);
+  sky.material.uniforms.turbidity.value = 7.5;
+  sky.material.uniforms.rayleigh.value = 1.6;
+  sky.material.uniforms.mieCoefficient.value = 0.004;
+  sky.material.uniforms.mieDirectionalG.value = 0.82;
+  const skyScene = new THREE.Scene();
+  skyScene.add(sky);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(skyScene).texture;
+  scene.environmentIntensity = 0.85;
+  scene.add(sky);
+  const fog = new THREE.Fog(0xd7c4a4, 22, 58);
   scene.fog = fog;
 
   const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 80);
@@ -115,21 +195,55 @@ export async function createTreeGenViewer(
   controls.minDistance = 0.4;
   controls.maxDistance = 28;
   controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+  controls.autoRotate = !reduced;
+  controls.autoRotateSpeed = 0.75;
+  controls.addEventListener("start", () => {
+    controls.autoRotate = false;
+  });
 
-  scene.add(new THREE.HemisphereLight(0xe7f0ff, 0x4a4034, 1.45));
-  const key = new THREE.DirectionalLight(0xfff1d6, 2.8);
-  key.position.set(4.5, 8, 3.2);
+  scene.add(new THREE.HemisphereLight(0xffe2b8, 0x3d4a28, 0.55));
+  const key = new THREE.DirectionalLight(0xffd7a1, 3.4);
+  key.position.copy(sun).multiplyScalar(12);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.camera.near = 1;
+  key.shadow.camera.far = 40;
+  key.shadow.camera.left = -8;
+  key.shadow.camera.right = 8;
+  key.shadow.camera.top = 8;
+  key.shadow.camera.bottom = -8;
+  key.shadow.bias = -0.0008;
+  key.shadow.radius = 3;
   scene.add(key);
-  const fill = new THREE.DirectionalLight(0xc5d7e4, 1.05);
-  fill.position.set(-5, 3.2, 2.4);
+  const fill = new THREE.DirectionalLight(0xb9d4ea, 0.55);
+  fill.position.set(-6, 4, -2);
   scene.add(fill);
 
   const ground = new THREE.Mesh(
-    new THREE.CircleGeometry(8, 48),
-    new THREE.MeshStandardMaterial({ color: 0x1c211c, roughness: 0.95, metalness: 0 }),
+    new THREE.CircleGeometry(9, 72),
+    new THREE.MeshStandardMaterial({
+      map: groundMap(),
+      alphaMap: groundFade(),
+      transparent: true,
+      roughness: 0.92,
+      metalness: 0,
+    }),
   );
   ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
   scene.add(ground);
+  const contact = new THREE.Mesh(
+    new THREE.CircleGeometry(1.15, 48),
+    new THREE.MeshBasicMaterial({
+      map: contactShadow(),
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.72,
+    }),
+  );
+  contact.rotation.x = -Math.PI / 2;
+  contact.position.y = 0.012;
+  scene.add(contact);
 
   const draco = new DRACOLoader();
   draco.setDecoderPath(assetUrl("./demos/decoders/draco/"));
@@ -170,8 +284,11 @@ export async function createTreeGenViewer(
     camera.updateProjectionMatrix();
     controls.minDistance = distance * 0.45;
     controls.maxDistance = distance * 2.8;
-    ground.scale.setScalar(Math.max(1, radius * 0.7));
+    const span = Math.max(1.4, radius * 1.15);
+    ground.scale.setScalar(span);
     ground.position.y = box.min.y;
+    contact.scale.setScalar(Math.max(0.55, radius * 0.28));
+    contact.position.y = box.min.y + 0.015;
     fog.near = distance * 1.8;
     fog.far = distance * 3.6;
     controls.update();
@@ -202,15 +319,35 @@ export async function createTreeGenViewer(
       root.traverse((node) => {
         const mesh = node as THREE.Mesh;
         if (!mesh.isMesh) return;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
         const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
         const attribute = windAttribute(mesh.geometry);
-        for (const material of materials) {
-          if (!material) continue;
+        const next = materials.map((material) => {
+          if (!material) return material;
           const std = material as THREE.MeshStandardMaterial;
           if (std.map) std.map.colorSpace = THREE.SRGBColorSpace;
-          if (species.wind && attribute && !reduced) attachWind(std, attribute, height, clock);
-          std.side = THREE.DoubleSide;
-        }
+          const leaf = species.wind && Boolean(std.map);
+          const lit = leaf
+            ? new THREE.MeshPhysicalMaterial({
+                map: std.map,
+                normalMap: std.normalMap,
+                color: std.color,
+                roughness: 0.48,
+                metalness: 0.02,
+                transmission: 0.28,
+                thickness: 0.35,
+                ior: 1.35,
+                attenuationColor: new THREE.Color(0x6f9a3a),
+                attenuationDistance: 0.8,
+                side: THREE.DoubleSide,
+              })
+            : std;
+          lit.side = THREE.DoubleSide;
+          if (species.wind && attribute && !reduced) attachWind(lit, attribute, height, clock);
+          return lit;
+        });
+        mesh.material = Array.isArray(mesh.material) ? next : next[0]!;
       });
       cache.set(keyName, root);
     }
@@ -263,6 +400,7 @@ export async function createTreeGenViewer(
       controls.dispose();
       draco.dispose();
       ktx2.dispose();
+      pmrem.dispose();
       renderer.dispose();
     },
   };

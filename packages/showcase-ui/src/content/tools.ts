@@ -955,7 +955,7 @@ export const TOOL_CATALOG = {
     license: "MIT",
     hardware: "Clang · Free",
     description:
-      "Pre-alpha systems language that compiles to native code and WebAssembly. D20 uses it only for measured hot paths.",
+      "Pre-alpha systems language that compiles to native code and WebAssembly. D20 uses it only for measured hot paths. Early release, pinned at Blood v0.0.30 in late December 2026. Speedups are modest and kernel-dependent, and TypeScript still ties or wins on some kernels.",
     howUsed:
       "Experimental player opt-in, default off. Blood 0.0.30 WASM speeds batched terrain noise, pink-noise beds and particle steps where Chrome beat TypeScript. Any load failure keeps TypeScript.",
     note: "Experimental, pre-alpha, opt-in. Not enabled unless the player turns it on.",
@@ -972,7 +972,7 @@ export const TOOL_CATALOG = {
     license: "MIT",
     hardware: "Local GPU or CPU path tracer · Free",
     description:
-      "Code-first film studio for mesh modelling, GLB import, path-traced stills, short shots and foley. A Blender alternative for procedural props.",
+      "Code-first film studio for mesh modelling, GLB import, path-traced stills, short shots and foley. A Blender alternative for procedural props. Early release, pinned at Bloodshot 0.1.0 in late December 2026. No alpha-blend or glass. Linux path tracing is CPU or WGSL. Geometry and foliage look stylised next to Blender, so Blender stays the tool for hero close-ups.",
     howUsed:
       "Used beside Blender for studio props, GLB checks, intro-style shots and foley. Shipped game assets stay on the existing Blender pipeline until a comparison says otherwise.",
     note: "Experimental and pre-alpha. Bloodshot 0.1.0 pins Blood 0.0.23.",

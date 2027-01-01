@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "units": "percent-screen-height",
+  "collision": "collision.json",
+  "format": "glb",
+  "bounds": [
+    -4.01602029800415,
+    0,
+    -5.051401615142822,
+    5.78525972366333,
+    13.391834259033203,
+    5.52120304107666
+  ],
+  "count": 3,
+  "profile": "game",
+  "system": "none",
+  "hysteresis": 8,
+  "thresholds": [
+    45,
+    9
+  ],
+  "levels": [
+    {
+      "level": 0,
+      "factor": 0.12,
+      "triangles": 9468,
+      "leaves": 3184,
+      "file": "LOD0.glb"
+    },
+    {
+      "level": 1,
+      "below": 45,
+      "factor": 0.03794733192202055,
+      "triangles": 6004,
+      "leaves": 2334,
+      "file": "LOD1.glb"
+    },
+    {
+      "level": 2,
+      "below": 9,
+      "factor": 0.012,
+      "triangles": 3832,
+      "leaves": 1710,
+      "file": "LOD2.glb"
+    }
+  ]
+}

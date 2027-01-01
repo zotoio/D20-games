@@ -783,6 +783,21 @@ a:hover {
   max-width: 74ch;
 }
 
+.blood-results {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  display: block;
+  overflow-x: auto;
+}
+
+.blood-results th,
+.blood-results td {
+  border-bottom: 1px solid color-mix(in srgb, var(--ink-secondary) 35%, transparent);
+  padding: 8px 10px;
+  text-align: left;
+}
+
 /* Workflow Primers & 8 Stages */
 .workflow-primers {
   display: grid;
@@ -2551,6 +2566,180 @@ a:hover {
 
 .showcase-prompts-sub {
   margin: 0;
+}
+
+.treegen-stage,
+.bloodshot-reel {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-strong);
+  background: #141820;
+  box-shadow: var(--shadow-card);
+}
+
+.treegen-stage {
+  aspect-ratio: 16 / 10;
+  min-height: 280px;
+}
+
+.treegen-poster,
+.treegen-canvas,
+.bloodshot-poster,
+.bloodshot-video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.treegen-canvas {
+  touch-action: none;
+  opacity: 0;
+}
+
+.treegen-stage.is-live .treegen-canvas {
+  opacity: 1;
+}
+
+.treegen-stage.is-live .treegen-poster,
+.bloodshot-reel.is-playing .bloodshot-poster {
+  opacity: 0;
+}
+
+.treegen-start,
+.bloodshot-play {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-gold);
+  color: var(--accent-gold-ink);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.treegen-status {
+  position: absolute;
+  left: 14px;
+  top: 12px;
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(20, 24, 32, 0.72);
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+.treegen-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  margin-top: 16px;
+}
+
+.treegen-species-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.treegen-species {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.treegen-species.is-active {
+  background: var(--accent-gold);
+  color: var(--accent-gold-ink);
+  border-color: var(--accent-gold);
+}
+
+.treegen-lod,
+.treegen-wire {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink-secondary);
+  font-size: 0.95rem;
+}
+
+.treegen-lod input {
+  width: min(180px, 100%);
+  accent-color: var(--accent-gold);
+}
+
+.treegen-tris {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--accent-teal);
+  white-space: nowrap;
+}
+
+.treegen-caption,
+.bloodshot-stats {
+  margin: 14px 0 0;
+  max-width: 74ch;
+  color: var(--ink-secondary);
+  font-size: 0.94rem;
+}
+
+.bloodshot-reel {
+  aspect-ratio: 16 / 9;
+  margin-top: 18px;
+}
+
+.bloodshot-video[hidden],
+.treegen-start[hidden],
+.bloodshot-play[hidden] {
+  display: none;
+}
+
+.bloodshot-code {
+  margin-top: 12px;
+  white-space: pre;
+}
+
+@media (max-width: 760px) {
+  .treegen-stage {
+    aspect-ratio: 4 / 5;
+  }
+
+  .treegen-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .treegen-lod {
+    flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .treegen-canvas,
+  .treegen-poster,
+  .bloodshot-poster {
+    transition: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

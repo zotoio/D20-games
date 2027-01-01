@@ -9,7 +9,9 @@ import "@demos/showcase-ui/styles/showcase.css";
 
 import { SiteCatalogSchema } from "@demos/hosting/browser";
 import { applyMunsellPalette, el } from "@demos/showcase-ui";
+import { mountBloodshotReel } from "./ui/bloodshot-reel.ts";
 import { renderLandingPage } from "./ui/render.ts";
+import { mountTreeGenDemo } from "./ui/treegen-demo.ts";
 
 async function boot(): Promise<void> {
   applyMunsellPalette(document.documentElement);
@@ -22,6 +24,8 @@ async function boot(): Promise<void> {
     const raw: unknown = await response.json();
     const catalog = SiteCatalogSchema.parse(raw);
     renderLandingPage(root, catalog);
+    mountTreeGenDemo(root);
+    mountBloodshotReel(root);
     if (window.location.hash.length > 1) {
       const target = document.getElementById(window.location.hash.slice(1));
       target?.scrollIntoView();

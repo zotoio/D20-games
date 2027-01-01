@@ -32,6 +32,7 @@ import {
   type SkillCategory,
 } from "../content/studio.ts";
 import { buildLibraryShowcaseSection } from "./showcase.ts";
+import { buildTreeGenSection } from "./treegen-demo.ts";
 
 interface LightboxState {
   shots: readonly PublicScreenshot[];
@@ -255,6 +256,7 @@ function buildHeader(catalog: SiteCatalog): HTMLElement {
         el("a", { href: "#workflow" }, "Workflow"),
         el("a", { href: "#showcase" }, "Library Showcase"),
         el("a", { href: "#tools" }, "Tool Mashup"),
+        el("a", { href: "#treegen" }, "TreeGen"),
         el("a", { href: "#examples" }, "Early Examples"),
         el("a", { href: "#guardrails" }, "Guardrails"),
       ),
@@ -767,6 +769,55 @@ function buildToolMashupSection(openToolModal: OpenToolModal): HTMLElement {
             el("tr", {}, el("td", {}, "VK-9 still"), el("td", {}, "Blender Cycles 14.0 s"), el("td", {}, "Bloodshot 0.91 s"), el("td", {}, "Comparison only")),
           ),
         ),
+        el(
+          "div",
+          { class: "bloodshot-reel", "data-bloodshot-reel": "" },
+          el("img", {
+            class: "bloodshot-poster",
+            src: "./demos/bloodshot/poster.jpg",
+            alt: "A frame from the D20 by Bloodshot reel",
+            width: "1280",
+            height: "720",
+          }),
+          el("video", {
+            class: "bloodshot-video",
+            playsinline: true,
+            controls: true,
+            preload: "none",
+            hidden: true,
+            poster: "./demos/bloodshot/poster.jpg",
+          }),
+          el("button", { type: "button", class: "bloodshot-play" }, "Play the reel"),
+        ),
+        el(
+          "p",
+          { class: "bloodshot-stats", "data-bloodshot-stats": "" },
+          "This reel: 300 frames at 1920×1080 in 70.2 s, about 0.23 s/frame. Earlier intro comparison on the same machine: Blender about 8.2 s/frame, Bloodshot about 0.26 s/frame. Soundtrack mastered to −16.6 LUFS.",
+        ),
+        el("p", { class: "sub-desc" }, "Code to film. This is the sculpt and the title from the reel source."),
+        el(
+          "pre",
+          { class: "install-code bloodshot-code" },
+          el(
+            "code",
+            {},
+            `let ops: Vec<bloodshot.SdfOp3D> = [
+    .Box { center: v(0.0, 0.0, 0.0), half: v(0.42, 0.28, 0.42), radius: 0.06 },
+    .Sphere { center: v(0.0, 0.08, 0.0), radius: 0.30 },
+    .SmoothUnion { k: 0.08 },
+    .Cylinder { a: v(0.0, 0.02, -0.7), b: v(0.0, 0.02, 0.7), radius: 0.16 },
+    .Subtract
+]
+stage.scene3d.plume(r.panel, bloodshot.Plume3D {
+    base: v(0.45, 0.12, 0.0), radius: 0.28, height: 1.55, age_s: age
+    resolution: 48u32, radiance: v(0.4, 0.36, 0.3), soot: 1.1
+    albedo: v(0.9, 0.88, 0.84), velocity: v(0.0, 1.5, 0.0), seed: 9
+})
+stage.text(
+    mut view, "title", "D20 × Bloodshot",
+    bloodshot.AlignX.Center(480.0), bloodshot.AlignY.CapCenter(430.0),`,
+          ),
+        ),
       ),
       el(
         "div",
@@ -1206,6 +1257,7 @@ function buildFooter(catalog: SiteCatalog): HTMLElement {
     el("li", {}, el("a", { href: "#workflow" }, "Example 8-Stage Workflow")),
     el("li", {}, el("a", { href: "#showcase" }, "3rd-Party Library Showcase")),
     el("li", {}, el("a", { href: "#tools" }, "20 Skills & 47 OSS Tools")),
+    el("li", {}, el("a", { href: "#treegen" }, "TreeGen samples")),
     el("li", {}, el("a", { href: "#examples" }, "Early Game Examples")),
     el("li", {}, el("a", { href: "#guardrails" }, "Studio Rules & Security Hooks")),
     el(
@@ -1260,6 +1312,7 @@ export function renderLandingPage(root: HTMLElement, catalog: SiteCatalog): void
       buildWorkflowSection(toolModal.open),
       buildLibraryShowcaseSection(toolModal.open),
       buildToolMashupSection(toolModal.open),
+      buildTreeGenSection(),
       buildExamplesSection(catalog, lightbox.open, videos),
       buildGuardrailsSection(),
     ),

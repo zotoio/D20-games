@@ -1,28 +1,73 @@
 {
-  "engine": "qwen-tts",
-  "model": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
-  "license": "Apache-2.0",
-  "speakers": [
-    "halloran",
-    "imre",
-    "quist",
-    "tolu",
-    "vesna",
-    "sefton"
-  ],
+  "engine": "indextts2",
+  "dialogueModel": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+  "dialogueLicense": "Apache-2.0",
+  "barkModel": "IndexTeam/IndexTTS-2",
+  "barkModelVersion": "IndexTTS-2@740dcaff396282ffb241903d150ac011cd4b1ede",
+  "barkLicense": "bilibili-model-use",
+  "barkCodeLicense": "bilibili Model Use License Agreement",
+  "speakers": ["halloran", "imre", "quist", "tolu", "vesna", "sefton"],
   "barkClips": 378,
-  "emotion": "VoiceDesign rage/scream/taunt instructs plus breath onset, light saturation, and radio-range colour",
-  "evaluated": [
+  "emotion": "Per-NPC seed clone plus angry emotion vector; pre-scream breath, peak fry, peak limit 0.86",
+  "chosenBecause": "On the same three Halloran lines, IndexTTS2 stayed intelligible, kept bastard, and showed stronger shout and pain energy than Chatterbox after the same loudness target. Higgs TTS 2 clone takes were less consistent on the turn line and hit full scale before limiting.",
+  "rejected": [
+    {
+      "model": "ResembleAI/chatterbox",
+      "version": "chatterbox-tts==0.1.7",
+      "revision": "5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18",
+      "license": "MIT",
+      "reason": "Angry-reference takes were intelligible, but delivery stayed closer to the previous calm Qwen bake than IndexTTS2."
+    },
+    {
+      "model": "bosonai/higgs-tts-2-3b-base",
+      "version": "d80c511612b3040ff2877ce3d408747df1739f11",
+      "license": "Boson Higgs Audio 2 Community License",
+      "reason": "Emotive clone samples were uneven: warning was loud, turn stayed quieter, and raw peaks reached 1.0."
+    },
     {
       "model": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
       "license": "Apache-2.0",
-      "result": "kept; intelligible rage after dropping pitch-shift"
-    },
-    {
-      "model": "unsloth/orpheus-3b-0.1-ft",
-      "license": "Apache-2.0 weights; Llama 3.2 Community License upstream; SNAC MIT",
-      "security": "OSV query for snac 1.2.1 and einops 0.8.2 returned no advisories",
-      "result": "tested with gasp/groan tags; weaker traitor/muzzle intelligibility than Qwen"
+      "reason": "Previous bark bake. Review found the delivery flat, calm, and synthetic."
     }
-  ]
+  ],
+  "securityScan": {
+    "tool": "pip-audit",
+    "snyk": "unavailable",
+    "scope": "authoring venvs only; game runtime dependencies unchanged",
+    "chatterboxVenv": {
+      "knownVulnerabilities": 81,
+      "packages": {
+        "diffusers": "0.29.0",
+        "gradio": "6.8.0",
+        "orjson": "3.13.0",
+        "pillow": "12.3.0",
+        "setuptools": "80.10.2",
+        "starlette": "0.52.1",
+        "transformers": "5.2.0"
+      }
+    },
+    "indextts2Venv": {
+      "knownVulnerabilities": 293,
+      "packages": {
+        "accelerate": "1.8.1",
+        "certifi": "2025.8.3",
+        "filelock": "3.19.1",
+        "fonttools": "4.60.0",
+        "fsspec": "2025.9.0",
+        "idna": "3.10",
+        "keras": "2.9.0",
+        "msgpack": "1.1.1",
+        "nltk": "3.9.1",
+        "pillow": "11.3.0",
+        "protobuf": "3.19.6",
+        "pygments": "2.19.2",
+        "requests": "2.32.5",
+        "setuptools": "80.9.0",
+        "transformers": "4.52.1",
+        "urllib3": "2.5.0",
+        "werkzeug": "3.1.3"
+      },
+      "note": "IndexTTS2 weights include pickle .pth files. Authoring only; not shipped in the game."
+    }
+  }
 }

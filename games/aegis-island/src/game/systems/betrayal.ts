@@ -1,6 +1,6 @@
 import { barkLine, barkLines } from "../../content/ally-barks.ts";
 import { GRUDGE, speakerOfAlly, barkClipId, type BarkCategory } from "../../content/betrayal.ts";
-import { BARK_SEVERITY, BarkGate } from "../barks.ts";
+import { BARK_SEVERITY, BarkArbiter, BarkGate } from "../barks.ts";
 import type { Bot } from "../bots.ts";
 import type { Target } from "../combat.ts";
 import type { Game } from "../game.ts";
@@ -21,10 +21,10 @@ export class Betrayal extends System {
   readonly minds = new Map<string, AllyMind>();
   taught = false;
   readonly gates = new Map<string, BarkGate>();
+  readonly arbiter = new BarkArbiter();
   lastBarkAt = 0;
   lastTriggerAt = 0;
   private barkSerial = 0;
-  private shockWait = 0;
   private shockBot: Bot | null = null;
 
   gateFor(bot: Bot): BarkGate {
@@ -117,7 +117,7 @@ export class Betrayal extends System {
       if (other === traitor || !other.alive || other.homeTeam !== "resistance" || other.betrayed) continue;
       if (Math.hypot(other.x - traitor.x, other.z - traitor.z) > GRUDGE.witnessRange) continue;
       this.shockBot = other;
-      this.shockWait = 1.15;
+      this.arbiter.scheduleWitness(other.name, this.game.time);
       break;
     }
   }
@@ -128,9 +128,11 @@ export class Betrayal extends System {
     const text = barkLine(speaker, category, index);
     const clip = barkClipId(speaker, category, index);
     const severity = BARK_SEVERITY[category];
-    const duration = 2.4;
+    const duration = this.game.audio.barkDuration(clip) ?? 2.4;
+    const witness = category === "shock";
     this.lastTriggerAt = this.game.time;
     if (this.gateFor(bot).offer(severity, this.game.time, duration) === "drop") return;
+    if (this.arbiter.offer(bot.name, severity, this.game.time, duration, witness) === "drop") return;
     this.lastBarkAt = this.game.time;
     this.game.ui.bark({ from: bot.name, text, hostile: category !== "shock", clip, at: { x: bot.x, y: bot.y + 1.5, z: bot.z }, severity });
   }
@@ -138,10 +140,9 @@ export class Betrayal extends System {
   override tick(dt: number): void {
     const host = this.game.net?.host ?? true;
     if (!host) return;
-    if (this.shockBot && (this.shockWait -= dt) <= 0) {
-      if (this.shockBot.alive) this.speak(this.shockBot, "shock");
-      this.shockBot = null;
-    }
+    const witnessName = this.arbiter.takeWitness(this.game.time);
+    if (witnessName && this.shockBot?.alive && this.shockBot.name === witnessName) this.speak(this.shockBot, "shock");
+    if (witnessName) this.shockBot = null;
     for (const bot of this.game.sys.skirmish.bots) {
       if (bot.homeTeam !== "resistance") continue;
       if (!bot.alive) {

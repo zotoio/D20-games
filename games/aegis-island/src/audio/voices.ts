@@ -34,6 +34,9 @@ export const voiceManifestSchema = z
     model: z.string().min(1).max(160),
     license: z.string().min(1).max(80),
     baseModelLicenseNote: z.string().min(1).max(600).optional(),
+    barkModel: z.string().min(1).max(160).optional(),
+    barkLicense: z.string().min(1).max(80).optional(),
+    barkModelVersion: z.string().min(1).max(80).optional(),
     instructSupported: z.boolean(),
     expressiveTagsSupported: z.boolean().optional(),
     fallbackModel: z.string().min(1).max(160).optional(),
@@ -67,7 +70,13 @@ export interface VoicePlayOptions {
   /** Stereo pan −1..1 for spatial barks. */
   pan?: number;
   gain?: number;
+  /** World position. When set, the clip is HRTF-panned from the speaker. */
+  spatial?: { x: number; y: number; z: number };
+  /** Short environment send for spatial barks. */
+  reverb?: BarkSpace;
 }
+
+export type BarkSpace = "open" | "jungle" | "city";
 
 const MANIFEST_REL_PATH = "assets/audio/voices/manifest.json";
 const VOICE_BASE_PATH = "assets/audio/voices/";
@@ -131,6 +140,8 @@ export class Voices {
   private manifestPromise: Promise<VoiceManifest | null> | null = null;
   private manifest: VoiceManifest | null = null;
   private warmCurve: Float32Array<ArrayBuffer> | null = null;
+  private barkSpace: BarkSpace = "open";
+  private reverb: Partial<Record<BarkSpace, { input: GainNode; wet: GainNode }>> = {};
 
   constructor(getCtx: () => AudioContext | null, getDest: () => AudioNode | null, onDuck: (active: boolean) => void) {
     this.getCtx = getCtx;
@@ -150,6 +161,19 @@ export class Voices {
         .catch(() => null);
     }
     return this.manifestPromise;
+  }
+
+  setBarkSpace(space: BarkSpace): void {
+    this.barkSpace = space;
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    for (const key of ["open", "jungle", "city"] as const) {
+      const bus = this.reverb[key];
+      if (!bus) continue;
+      const wet = key === "jungle" ? 0.28 : key === "city" ? 0.34 : 0.16;
+      bus.wet.gain.setTargetAtTime(key === space ? wet : 0, t, 0.08);
+    }
   }
 
   /** Known clip duration in seconds if the manifest has already loaded. */
@@ -263,7 +287,26 @@ export class Voices {
     const gain = new GainNode(ctx, { gain: opts.gain ?? 1 });
     nodes.push(gain);
     tail = tail.connect(gain);
-    if (opts.pan !== undefined && Number.isFinite(opts.pan)) {
+    if (opts.spatial) {
+      const panner = new PannerNode(ctx, {
+        panningModel: "HRTF",
+        distanceModel: "inverse",
+        refDistance: 2.4,
+        maxDistance: 90,
+        rolloffFactor: 1.05,
+        coneInnerAngle: 360,
+        coneOuterAngle: 360,
+      });
+      panner.positionX.value = opts.spatial.x;
+      panner.positionY.value = opts.spatial.y;
+      panner.positionZ.value = opts.spatial.z;
+      nodes.push(panner);
+      tail = tail.connect(panner);
+      const send = new GainNode(ctx, { gain: 0.22 });
+      nodes.push(send);
+      tail.connect(send);
+      send.connect(this.reverbBus(ctx, dest, opts.reverb ?? this.barkSpace).input);
+    } else if (opts.pan !== undefined && Number.isFinite(opts.pan)) {
       const panner = new StereoPannerNode(ctx, { pan: Math.max(-1, Math.min(1, opts.pan)) });
       nodes.push(panner);
       tail = tail.connect(panner);
@@ -324,5 +367,24 @@ export class Voices {
     this.stop();
     this.buffers.clear();
     this.pending.clear();
+  }
+
+  private reverbBus(ctx: AudioContext, dest: AudioNode, space: BarkSpace): { input: GainNode; wet: GainNode } {
+    const existing = this.reverb[space];
+    if (existing) return existing;
+    const spec = space === "jungle" ? { seconds: 0.72, decay: 2.1, wet: 0.28 } : space === "city" ? { seconds: 0.95, decay: 1.7, wet: 0.34 } : { seconds: 0.38, decay: 3.1, wet: 0.16 };
+    const length = Math.max(1, Math.floor(ctx.sampleRate * spec.seconds));
+    const impulse = ctx.createBuffer(2, length, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const data = impulse.getChannelData(c);
+      for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** spec.decay;
+    }
+    const input = new GainNode(ctx, { gain: 1 });
+    const convolver = new ConvolverNode(ctx, { buffer: impulse, disableNormalization: false });
+    const wet = new GainNode(ctx, { gain: space === this.barkSpace ? spec.wet : 0 });
+    input.connect(convolver).connect(wet).connect(dest);
+    const bus = { input, wet };
+    this.reverb[space] = bus;
+    return bus;
   }
 }

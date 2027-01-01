@@ -33,6 +33,10 @@ describe("NPC and radio pre-rendered voices", () => {
     const m = loadManifest();
     expect(m.version).toBe(1);
     expect(m.license.toLowerCase()).toBe("apache-2.0");
+    if (m.barkModel) {
+      expect(m.barkLicense).toBeTruthy();
+      expect(m.barkModelVersion).toBeTruthy();
+    }
     expect(m.format).toBe("mp3");
     expect(m.sampleRate).toBe(24000);
 

@@ -126,7 +126,14 @@ export class HumanView {
     if (on && !this.rim) {
       this.rim = new THREE.Mesh(
         new THREE.CapsuleGeometry(0.34, 1.12, 4, 12),
-        new THREE.MeshBasicMaterial({ color: 0xff2a1c, side: THREE.BackSide, transparent: true, opacity: 0.72, depthWrite: false }),
+        new THREE.MeshBasicMaterial({
+          color: 0xff2a1c,
+          side: THREE.BackSide,
+          transparent: true,
+          opacity: 0.72,
+          depthTest: true,
+          depthWrite: false,
+        }),
       );
       this.rim.scale.setScalar(1.07);
       this.rim.position.y = 0.98;

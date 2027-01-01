@@ -79,6 +79,7 @@ export class Audio {
   private readonly voicePlayer: Voices;
   private levels: AudioLevels = { master: 0.8, sfx: 0.9, music: 0.7, ambience: 0.9, weatherVolume: 0.9, wildlifeVolume: 0.9, engineVolume: 0.9, uiVolume: 0.9, voiceVolume: 1, dynamics: "normal", mono: false, heartbeat: true, combatMusic: true };
   private ear = { x: 0, y: 0, z: 0, yaw: 0 };
+  private barkSpace: "open" | "jungle" | "city" = "open";
   private voices = 0;
   private heartbeat = 0;
   private transientDuck = 0;
@@ -184,6 +185,10 @@ export class Audio {
     return this.voicePlayer.ready(clipId);
   }
 
+  barkDuration(clipId: string): number | null {
+    return this.voicePlayer.durationOf(clipId);
+  }
+
   /** Full mix after the limiter, for QA capture. */
   captureStream(): MediaStream | null {
     if (!this.ctx || !this.ceiling) return null;
@@ -224,18 +229,11 @@ export class Audio {
       this.voicePlayer.stop("radio");
       return Promise.resolve(null);
     }
-    let pan = 0;
-    let gain = 1;
     if (p) {
-      const dx = p.x - this.ear.x;
-      const dz = p.z - this.ear.z;
-      const d = Math.hypot(dx, p.y - this.ear.y, dz);
+      const d = Math.hypot(p.x - this.ear.x, p.y - this.ear.y, p.z - this.ear.z);
       if (d > 90) return Promise.resolve(null);
-      gain = (1 - d / 90) / (1 + d * 0.045);
-      const right = dx * Math.cos(this.ear.yaw) - dz * Math.sin(this.ear.yaw);
-      pan = Math.max(-1, Math.min(1, (right / Math.max(4, d)) * 0.85));
     }
-    return this.voicePlayer.play(clipId, { channel: "radio", pan, gain: Math.max(0.15, gain) });
+    return this.voicePlayer.play(clipId, { channel: "radio", spatial: p ?? undefined, reverb: this.barkSpace });
   }
 
   stopRadioLine(): void {
@@ -350,11 +348,33 @@ export class Audio {
 
   listener(p: { x: number; y: number; z: number }, yaw: number): void {
     this.ear = { x: p.x, y: p.y, z: p.z, yaw };
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const listener = ctx.listener;
+    const t = ctx.currentTime;
+    const fx = -Math.sin(yaw);
+    const fz = -Math.cos(yaw);
+    if (listener.positionX) {
+      listener.positionX.setTargetAtTime(p.x, t, 0.02);
+      listener.positionY.setTargetAtTime(p.y, t, 0.02);
+      listener.positionZ.setTargetAtTime(p.z, t, 0.02);
+      listener.forwardX.setTargetAtTime(fx, t, 0.02);
+      listener.forwardY.setTargetAtTime(0, t, 0.02);
+      listener.forwardZ.setTargetAtTime(fz, t, 0.02);
+      listener.upX.setTargetAtTime(0, t, 0.02);
+      listener.upY.setTargetAtTime(1, t, 0.02);
+      listener.upZ.setTargetAtTime(0, t, 0.02);
+    } else {
+      listener.setPosition(p.x, p.y, p.z);
+      listener.setOrientation(fx, 0, fz, 0, 1, 0);
+    }
   }
 
   update(dt: number, s: AudioScene): void {
     const ctx = this.ctx;
     if (ctx?.state !== "running") return;
+    this.barkSpace = s.under > 0.45 || s.biome === "city" ? "city" : s.biome === "rainforest" ? "jungle" : "open";
+    this.voicePlayer.setBarkSpace(this.barkSpace);
     const t = ctx.currentTime;
     const out = 1 - s.under;
     const here = BIOMES[s.biome].sound;

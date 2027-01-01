@@ -33,6 +33,8 @@ export function city({ world, rng, ground, crate, canister, garrison, terminal, 
   terminal("log-citadel", t1.x, t1.z, city.y, city.yaw + Math.PI);
   const t2 = b.at(-88, 29.6);
   terminal("log-transit", t2.x, t2.z, city.y, city.yaw + Math.PI);
+  const plaque = b.at(-160, 28);
+  terminal("log-plaque", plaque.x, plaque.z, ground(plaque.x, plaque.z), city.yaw);
   const r = b.at(-168, 34);
   const ry = ground(r.x, r.z);
   world.npcs.push({ id: "rourke", x: r.x, y: ry, z: r.z, yaw: city.yaw + Math.PI / 2 });

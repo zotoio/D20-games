@@ -16,7 +16,7 @@ export const MOSS: NpcDef = {
       options: [{ label: "Anything for the road?", next: "gift", if: ["!moss-gift"] }, BYE],
     },
     why: {
-      text: "Because every civilisation that lived here left something worth reading, and AEGIS left terminals. Read those too. You should know what you are switching off.",
+      text: "Because every civilisation that lived here left something worth reading, and AEGIS left terminals. Read those too. Okafor will tell you the island was emptied. The stones disagree.",
       options: [{ label: "What guards the relay?", next: "guards" }, { label: "Anything for the road?", next: "gift", if: ["!moss-gift"] }, BYE],
     },
     gift: { text: "Stims, and shield cells from a drone that fell in my trench. Both are out of date. So am I.", options: [{ label: "Take them.", next: null, if: ["!moss-gift"], give: { med: 2, cell: 2 }, set: ["moss-gift"] }] },

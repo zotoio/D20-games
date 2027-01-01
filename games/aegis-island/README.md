@@ -1,6 +1,6 @@
 # Isle of Aegis
 
-An open-world sci-fi FPS on a procedural volcanic island that an AI has taken over. Cross a city, a rainforest, a cave system and a volcano on foot, by rover or by skiff, cut the four relays that AEGIS runs the island through, and save and resume whenever you like. Play alone or share a room online.
+An open-world sci-fi FPS on a procedural volcanic island that an AI has taken over. Cross a city, a rainforest, a cave system and a volcano on foot, by rover or by skiff. The resistance wants the four relays cut. The island keeps other records: empty trams, civic notices, a vault of voices. Save and resume whenever you like. Play alone or share a room online.
 
 ## Intro
 

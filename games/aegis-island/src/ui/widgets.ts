@@ -18,6 +18,8 @@ export function controlsList(s: Settings): HTMLElement {
     [s.swapButtons ? "Right / left click" : "Left / right click", "Fire / aim"],
     [`${first(...WEAPON_IDS.map((w) => WEAPONS[w].slot))}, wheel`, "Weapons"],
     ...LISTED.map((a): [string, string] => [keys(a), ACTION_NAMES[a]]),
+    ["Inventory", "Field kit, recovered logs, and the field journal of local jobs"],
+    ["Help", "Controls, touch, and mechanics only. The island is not explained here."],
   ];
   return el("dl", { class: "controls" }, ...rows.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
 }

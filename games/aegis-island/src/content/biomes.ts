@@ -40,7 +40,7 @@ const ROWS = {
     motes: "sparks",
     map: [104, 112, 116],
     footstep: "step-metal",
-    sound: { chords: [[50, 56, 62, 65], [49, 56, 61, 64], [50, 56, 62, 65], [46, 53, 61, 65]], wind: 0.2, night: 0.16, jungle: 0, city: 0.28, sea: 1 },
+    sound: { chords: [[50, 56, 62, 65], [49, 56, 61, 64], [50, 56, 62, 65], [46, 53, 61, 65]], wind: 0.2, night: 0.16, jungle: 0, city: 0.28, sea: 0.04 },
   },
   volcano: {
     name: "Ashfall Slopes",
@@ -54,7 +54,7 @@ const ROWS = {
     motes: null,
     map: [92, 68, 58],
     footstep: "step-soil",
-    sound: { chords: [[38, 50, 57, 58], [39, 51, 58, 62], [38, 50, 57, 58], [36, 48, 55, 58]], wind: 0.55, night: 0.06, jungle: 0, city: 0, sea: 0.4 },
+    sound: { chords: [[38, 50, 57, 58], [39, 51, 58, 62], [38, 50, 57, 58], [36, 48, 55, 58]], wind: 0.55, night: 0.06, jungle: 0, city: 0, sea: 0.04 },
   },
   rainforest: {
     name: "The Drowned Canopy",
@@ -64,7 +64,7 @@ const ROWS = {
     motes: "pollen",
     map: [58, 84, 60],
     footstep: "step-soil",
-    sound: { chords: [[50, 57, 60, 65], [55, 58, 62, 65], [50, 57, 60, 65], [48, 58, 62, 67]], wind: 0.2, night: 0.6, jungle: 0.9, city: 0, sea: 0.4 },
+    sound: { chords: [[50, 57, 60, 65], [55, 58, 62, 65], [50, 57, 60, 65], [48, 58, 62, 67]], wind: 0.2, night: 0.6, jungle: 0.9, city: 0, sea: 0.05 },
   },
   caves: {
     name: "Kestrel Caverns",
@@ -74,7 +74,7 @@ const ROWS = {
     motes: null,
     map: [112, 106, 84],
     footstep: "step-soil",
-    sound: { chords: [[50, 57, 64, 69], [47, 57, 62, 66], [50, 57, 64, 69], [45, 57, 60, 64]], wind: 0.2, night: 0.16, jungle: 0, city: 0, sea: 0.4 },
+    sound: { chords: [[50, 57, 64, 69], [47, 57, 62, 66], [50, 57, 64, 69], [45, 57, 60, 64]], wind: 0.2, night: 0.16, jungle: 0, city: 0, sea: 0.03 },
   },
   coast: {
     name: "Landfall Coast",

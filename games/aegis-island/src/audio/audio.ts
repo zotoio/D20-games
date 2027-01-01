@@ -5,6 +5,7 @@ import { BIOMES, UNDERGROUND, type BiomeId } from "../content/biomes.ts";
 import type { Settings } from "../content/settings/index.ts";
 import type { RadioLine } from "../content/story/index.ts";
 import type { VehicleKind } from "../content/vehicles.ts";
+import { oceanMix } from "./ocean-mix.ts";
 import { Score } from "./score.ts";
 import { RATE, SOUNDS, renderBed, type Bed } from "./synth.ts";
 import { VehicleAudioBank, makeTruePeakCurve, type VehicleBankSnapshot, type VehicleVoiceInput } from "./vehicle-audio.ts";
@@ -70,6 +71,7 @@ export class Audio {
   private duck!: GainNode;
   private echo!: GainNode;
   private beds = new Map<Bed, GainNode>();
+  private seaFilter: BiquadFilterNode | null = null;
   private readonly cache = new Map<string, AudioBuffer[]>();
   private readonly last = new Map<string, number>();
   private vehicleBank: VehicleAudioBank | null = null;
@@ -146,7 +148,12 @@ export class Audio {
       buf.getChannelData(0).set(data);
       const src = new AudioBufferSourceNode(ctx, { buffer: buf, loop: true });
       const g = new GainNode(ctx, { gain: 0 });
-      src.connect(g).connect(this.bus[b === "rain" || b === "wind" ? "weather" : b === "night" ? "wild" : "place"]);
+      if (b === "sea") {
+        this.seaFilter = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 7200, Q: 0.45 });
+        src.connect(g).connect(this.seaFilter).connect(this.bus.place);
+      } else {
+        src.connect(g).connect(this.bus[b === "rain" || b === "wind" ? "weather" : b === "night" ? "wild" : "place"]);
+      }
       src.start(0, Math.random() * buf.duration);
       this.beds.set(b, g);
     }
@@ -281,8 +288,8 @@ export class Audio {
     // Trigger adaptive score ducking on high-impact transients.
     if (name === "explosion" || name === "emp" || name === "crash-heavy" || name === "relay-down") {
       this.transientDuck = Math.max(this.transientDuck, clamp01(g * 1.1));
-    } else if (name === "crash" || name === "radio" || name === "suspension-bottom") {
-      this.transientDuck = Math.max(this.transientDuck, clamp01(g * 0.7));
+    } else if (name.startsWith("fire-") || name === "crash" || name === "radio" || name === "suspension-bottom") {
+      this.transientDuck = Math.max(this.transientDuck, clamp01(g * (name.startsWith("fire-") ? 0.85 : 0.7)));
     }
 
     const src = new AudioBufferSourceNode(ctx, { buffer: list[Math.floor(Math.random() * list.length)]!, playbackRate: name.startsWith("reload") ? 1 : rate * (0.95 + Math.random() * 0.1) });
@@ -313,13 +320,13 @@ export class Audio {
       wind: out * here.wind * (0.45 + s.wind * 0.55),
       rain: Math.max(out * Math.min(1.2, s.rain) ** 0.7 * 0.75, s.under > 0.05 && s.under < 0.95 ? s.rain * 0.12 : 0),
       night: out * s.night * (1 - Math.min(1, s.rain * 1.6)) * here.night,
-      sea: out * s.sea * 0.5,
+      sea: 0,
       jungle: out * (1 - s.night * 0.55) * here.jungle,
       city: out * (s.won ? 0 : here.city),
       lava: Math.max(out * s.lava, s.under * 0.12) * 0.9,
       cave: s.under * 0.8,
     };
-    for (const b of BEDS) this.beds.get(b)!.gain.setTargetAtTime(level[b], t, 0.9);
+    for (const b of BEDS) if (b !== "sea") this.beds.get(b)!.gain.setTargetAtTime(level[b], t, 0.9);
     this.world.frequency.setTargetAtTime(s.submerged ? 420 : s.low ? 3200 : 18000, t, 0.12);
     this.echo.gain.setTargetAtTime(s.under * 0.5, t, 0.3);
     this.vehicleBank?.setCave(s.under > 0.45);
@@ -362,6 +369,15 @@ export class Audio {
 
     // Smoothly decay transient ducking and duck the adaptive score beneath loud engines/impacts/voices.
     this.transientDuck = Math.max(0, this.transientDuck - dt * 0.9);
+    const ocean = oceanMix({
+      sea: s.sea,
+      under: s.under,
+      engineEnergy: engineEnergy * this.levels.engineVolume,
+      transientDuck: this.transientDuck,
+      voiceActive: this.voiceDuck < 1,
+    });
+    this.beds.get("sea")!.gain.setTargetAtTime(ocean.gain, t, ocean.gain < 0.02 ? 0.18 : 0.45);
+    this.seaFilter?.frequency.setTargetAtTime(ocean.cutoffHz, t, 0.28);
     const duckEnergy = Math.max(this.transientDuck, engineEnergy * 0.55 * this.levels.engineVolume);
     const vehicleDuck = computeDuckingFactor(duckEnergy, 7.5);
     const scoreDuck = Math.min(vehicleDuck, this.voiceDuck);

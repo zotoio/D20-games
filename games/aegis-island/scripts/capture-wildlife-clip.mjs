@@ -3,7 +3,7 @@ import path from "node:path";
 import { bootFilm, encodeMp4, filmShots, FPS } from "./film-kit.mjs";
 
 /**
- * 12–15 s wildlife clip: idle calls, alarm and flee, then pain reactions.
+ * Wildlife evidence clip, 20 s or less: close walking, alarm and flee, then a rifle kill.
  *   pnpm build && QA_GPU=1 node scripts/capture-wildlife-clip.mjs
  */
 const root = path.resolve(import.meta.dirname, "..");
@@ -16,163 +16,193 @@ const port = Number(process.env.CAPTURE_PORT ?? 5296);
 const film = await bootFilm({ port, width: 1920, height: 1080, quality: "ultra" });
 console.log(`[clip] GPU: ${film.gpu}`);
 
-const stageHerd = `(h, temper) => {
-  h.settings({ temper, weather: "clear", creatureNames: false, grain: 0, showClock: false, creatures: 0 });
+const stagePack = `(h, ids, temper) => {
+  h.settings({ temper, weather: "clear", creatureNames: false, grain: 0, showClock: false, creatures: 0, startKit: "all", infiniteAmmo: true, pursuit: 0 });
   const g = h.app.game;
   const w = g.stage.world;
   g.sys.garage.leave();
   g.sys.fauna.wildlife.clear();
-  const x = w.forest.x;
-  const z = w.forest.z;
-  h.setState({ x, z, yaw: 0.15, time: 0.38, god: true });
-  h.spawn("moss-tapir", x + 3.4, z + 1.2, 6, 0);
-  const list = g.sys.fauna.wildlife.list.filter((c) => c.species.id === "moss-tapir");
+  g.sys.arsenal.weapons.equip("rifle");
+  const x = w.city.x + 18;
+  const z = w.city.z + 22;
+  h.setState({ x, z, yaw: 0.2, time: 0.52, god: true });
+  ids.forEach((id, i) => h.spawn(id, x + 2.4, z - 1.2 + i * 1.2, 1, 0));
+  const list = g.sys.fauna.wildlife.list.filter((c) => ids.includes(c.species.id));
   list.forEach((c, i) => {
-    const a = -0.7 + i * 0.28;
-    c.x = g.player.x + Math.sin(a) * (4.2 + (i % 3) * 0.7);
-    c.z = g.player.z + Math.cos(a) * (4.2 + (i % 3) * 0.7);
+    c.x = g.player.x + 0.4 + i * 1.55;
+    c.z = g.player.z + 5.2;
     c.y = g.stage.collision.groundAt(c.x, c.z, g.player.y + 2, 0);
-    c.yaw = Math.atan2(g.player.x - c.x, g.player.z - c.z) + (i - 2.5) * 0.18;
+    c.yaw = Math.PI * 0.5;
+    c.pitch = 0;
+    c.roll = 0;
     c.visual.x = c.x;
     c.visual.y = c.y;
     c.visual.z = c.z;
     c.callClock = 0.15 + i * 0.35;
   });
-  const a = list[0];
-  if (a) {
-    g.player.yaw = Math.atan2(-(a.x - g.player.x), -(a.z - g.player.z));
-    g.player.pitch = -0.06;
-  }
+  g.player.yaw = Math.atan2(-(list[0].x - g.player.x), -(list[0].z - g.player.z));
+  g.player.pitch = -0.12;
   return list.length;
 }`;
 
+const follow = `(a, back, side) => {
+  const g = window.__GAME_TEST_HOOKS__.app.game;
+  g.player.x = a.x - side;
+  g.player.z = a.z - back;
+  g.player.y = g.stage.collision.groundAt(g.player.x, g.player.z, g.player.y + 2, 0);
+  g.player.yaw = Math.atan2(-(a.x - g.player.x), -(a.z - g.player.z));
+  const aimY = a.alive ? a.y + a.h * 0.42 : a.y + 0.28;
+  g.player.pitch = Math.atan2(aimY - (g.player.y + 1.42), Math.hypot(a.x - g.player.x, a.z - g.player.z));
+}`;
+
+const sideLens = `(film, list, back, lift) => {
+  film.lens = () => {
+    const live = list.filter((c) => c.alive !== false);
+    const pack = live.length ? live : list;
+    let x = 0, y = 0, z = 0;
+    for (const c of pack) { x += c.visual?.x ?? c.x; y += c.visual?.y ?? c.y; z += c.visual?.z ?? c.z; }
+    x /= pack.length; y /= pack.length; z /= pack.length;
+    const g = window.__GAME_TEST_HOOKS__.app.game;
+    g.player.time = 0.48;
+    const ground = g.stage.collision.groundAt(x - 0.2, z - back, y + 2, 0);
+    const camY = Math.max(ground + 0.55, y + lift);
+    return { at: [x - 0.15, camY, z - back], to: [x + 0.15, y + 0.38, z], fov: 36 };
+  };
+}`;
+
+const clearStage = `(g) => {
+  for (const e of g.sys.machines.list) {
+    e.x = g.player.x + 260;
+    e.z = g.player.z + 260;
+  }
+}`;
+
+const keepLane = `(list, lane, x0, x1) => {
+  for (const c of list) {
+    if (c.alive === false) continue;
+    c.z += (lane - c.z) * 0.22;
+    if (c.x < x0) { c.x = x0; c.vx = Math.abs(c.vx); }
+    if (c.x > x1) { c.x = x1; c.vx = -Math.abs(c.vx); }
+    c.visual.x = c.x;
+    c.visual.z = c.z;
+  }
+}`;
+
 await film.H((h) => {
-  h.settings({ temper: "tame", weather: "clear", creatureNames: false, grain: 0 });
+  h.settings({ temper: "tame", weather: "clear", creatureNames: false, grain: 0, startKit: "all", infiniteAmmo: true, pursuit: 0 });
 });
-await film.page.evaluate(`(${stageHerd})(window.__GAME_TEST_HOOKS__, "tame")`);
-for (let i = 0; i < 40; i++) {
+await film.page.evaluate(`(${stagePack})(window.__GAME_TEST_HOOKS__, ["moss-tapir", "basalt-ox", "alley-hound", "stilt-fox"], "tame")`);
+for (let i = 0; i < 50; i++) {
   const ready = await film.H((h) => {
     h.step(0.05, true);
     return h.app.game.stage.wildlifeHeroes.group.children.some((child) => child.visible && child.type !== "Sprite");
   });
   if (ready) break;
 }
-await film.H((h) => h.step(0.6, true));
+await film.page.evaluate(async () => {
+  const audio = window.__GAME_TEST_HOOKS__.app.audio;
+  audio.start();
+  await audio.wildlifeReady;
+});
 
 const shots = {
-  idle: [
-    4.2,
+  walk: [
+    6.4,
     `(h, film) => {
       film.hud(false);
-      film.caption("Idle calls", 1);
-      (${stageHerd})(h, "tame");
+      film.caption("Walking, feet planted", 1);
+      (${stagePack})(h, ["moss-tapir", "basalt-ox", "alley-hound", "stilt-fox"], "tame");
+      const wild = h.app.game.sys.fauna.wildlife;
+      if (!wild.__step) wild.__step = wild.step.bind(wild);
+      wild.step = () => {};
       film.each = (t) => {
         film.hud(false);
         const g = h.app.game;
-        for (const e of [...g.sys.machines.list]) g.sys.machines.drop(e);
         const list = g.sys.fauna.wildlife.list.filter((c) => c.alive);
-        if (t > 0.4 && Math.abs(t % 1.3) < 0.02) list[Math.floor(t) % Math.max(1, list.length)]?.vocal("idle", 0.8);
-        const a = list[0];
-        if (!a) return;
-        const dx = a.x - g.player.x;
-        const dz = a.z - g.player.z;
-        const d = Math.hypot(dx, dz) || 1;
-        if (d > 6.2) {
-          g.player.x = a.x - (dx / d) * 5.4;
-          g.player.z = a.z - (dz / d) * 5.4;
+        for (const c of list) {
+          c.vx = 0.72;
+          c.vz = 0;
+          c.speed = 0.72;
+          c.x += c.vx / 60;
+          c.z += c.vz / 60;
+          c.y = g.stage.collision.groundAt(c.x, c.z, c.y + 2, 0);
+          c.yaw = Math.PI * 0.5;
+          c.pitch = 0;
+          c.roll = 0;
+          c.mood = "roam";
+          if (t > 0.25 && Math.abs((t * 1.6) % 1) < 0.02) c.vocal("idle", 0.9);
         }
-        g.player.yaw = Math.atan2(-(a.x - g.player.x), -(a.z - g.player.z));
-        g.player.pitch = Math.atan2(a.y + a.h * 0.45 - (g.player.y + 1.55), Math.hypot(a.x - g.player.x, a.z - g.player.z));
+        g.player.time = 0.48;
+        (${clearStage})(g);
+        (${sideLens})(film, list, 2.6, 0.62);
       };
     }`,
   ],
   flee: [
-    4.4,
+    5.2,
     `(h, film) => {
       film.hud(false);
       film.caption("Alarm and flee", 1);
-      (${stageHerd})(h, "natural");
+      (${stagePack})(h, ["moss-tapir", "basalt-ox", "alley-hound", "stilt-fox"], "natural");
       const g = h.app.game;
+      if (g.sys.fauna.wildlife.__step) g.sys.fauna.wildlife.step = g.sys.fauna.wildlife.__step;
       g.sys.fauna.wildlife.startle({ x: g.player.x, y: g.player.y, z: g.player.z }, 40);
       for (const c of g.sys.fauna.wildlife.list) {
-        c.vocal("alert", 0.95);
+        c.vocal("alert", 1);
         c.flee({ x: g.player.x, y: g.player.y, z: g.player.z }, 6);
-        c.vocal("flee", 0.9);
+        c.vocal("flee", 0.95);
       }
       film.each = () => {
         film.hud(false);
         const g = h.app.game;
-        for (const e of [...g.sys.machines.list]) g.sys.machines.drop(e);
-        const a = g.sys.fauna.wildlife.list.find((c) => c.alive);
-        if (!a) return;
-        const dx = a.x - g.player.x;
-        const dz = a.z - g.player.z;
-        const d = Math.hypot(dx, dz) || 1;
-        if (d > 6.2) {
-          g.player.x = a.x - (dx / d) * 5.4;
-          g.player.z = a.z - (dz / d) * 5.4;
-        }
-        g.player.yaw = Math.atan2(-(a.x - g.player.x), -(a.z - g.player.z));
-        g.player.pitch = Math.atan2(a.y + a.h * 0.4 - (g.player.y + 1.55), Math.hypot(a.x - g.player.x, a.z - g.player.z));
+        const pack = g.sys.fauna.wildlife.list.filter((c) => c.alive);
+        if (!pack.length) return;
+        g.player.time = 0.48;
+        (${clearStage})(g);
+        (${keepLane})(pack, g.player.z + 4.4, g.player.x - 1.2, g.player.x + 12);
+        (${sideLens})(film, pack, 3.1, 0.7);
       };
     }`,
   ],
-  pain: [
-    5.2,
+  kill: [
+    7.2,
     `(h, film) => {
       film.hud(false);
-      film.caption("Pain and herd answer", 1);
-      (${stageHerd})(h, "natural");
-      h.step(1.15, true);
+      film.caption("Shot, yelp, flee, death", 1);
+      (${stagePack})(h, ["moss-tapir"], "natural");
       const g = h.app.game;
-      g.sys.fauna.wildlife.voices = 0;
-      const list = g.sys.fauna.wildlife.list.filter((c) => c.alive && c.species.id === "moss-tapir");
-      const at = { x: g.player.x, y: g.player.y + 1.4, z: g.player.z };
-      if (list[0]) {
-        list[0].hit(6, g.player, "rifle", at);
-        list[0].vocal("painLight", 1.1);
-      }
-      if (list[1]) {
-        list[1].hit(28, g.player, "rifle", at);
-        list[1].vocal("painHeavy", 1.15);
-      }
-      if (list[2]) {
-        list[2].hp = Math.min(list[2].hp, list[2].genome.hp * 0.28);
-        list[2].hit(4, g.player, "rifle", at);
-        list[2].vocal("distress", 1);
-      }
-      for (const c of list.slice(3, 6)) c.vocal("herd", 0.8);
+      if (g.sys.fauna.wildlife.__step) g.sys.fauna.wildlife.step = g.sys.fauna.wildlife.__step;
+      const lane = g.player.z + 5.2;
       film.each = (t) => {
         film.hud(false);
         const g = h.app.game;
-        for (const e of [...g.sys.machines.list]) g.sys.machines.drop(e);
-        if ((t > 1.4 && t < 1.44) || (t > 3.1 && t < 3.14)) {
-          g.sys.fauna.wildlife.voices = 0;
-          const hurt = g.sys.fauna.wildlife.list.find((c) => c.alive && c.species.id === "moss-tapir");
-          hurt?.vocal("distress", 1);
-        }
-        const a = g.sys.fauna.wildlife.list.find((c) => c.alive);
+        const a = g.sys.fauna.wildlife.list.find((c) => c.species.id === "moss-tapir") ?? g.sys.fauna.wildlife.list[0];
         if (!a) return;
-        const dx = a.x - g.player.x;
-        const dz = a.z - g.player.z;
-        const d = Math.hypot(dx, dz) || 1;
-        if (d > 6.2) {
-          g.player.x = a.x - (dx / d) * 5.4;
-          g.player.z = a.z - (dz / d) * 5.4;
+        g.player.time = 0.48;
+        (${clearStage})(g);
+        (${follow})(a, 2.8, 1.8);
+        if (a.alive) (${keepLane})([a], lane, g.player.x - 2, g.player.x + 12);
+        g.input.aim = a.alive;
+        // Short burst, then the wounded animal flees, then a finishing shot.
+        const burst = (t > 0.45 && t < 0.95) || (t > 2.8 && t < 4.6);
+        g.input.fire = burst && a.alive;
+        if (!a.alive) {
+          g.input.fire = false;
+          g.input.aim = false;
         }
-        g.player.yaw = Math.atan2(-(a.x - g.player.x), -(a.z - g.player.z));
-        g.player.pitch = Math.atan2(a.y + a.h * 0.4 - (g.player.y + 1.55), Math.hypot(a.x - g.player.x, a.z - g.player.z));
+        (${sideLens})(film, [a], a.alive ? 2.7 : 2.5, a.alive ? 0.58 : 0.42);
       };
     }`,
   ],
 };
 
 try {
-  await filmShots({ page: film.page, tmp, shots, names: ["idle", "flee", "pain"], jpegQuality: 86 });
-  await encodeMp4({ tmp, shotNames: ["idle", "flee", "pain"], mp4Path: out, wavName: "wildlife.wav", maxMb: 9.5, audioPort: port + 2 });
+  await filmShots({ page: film.page, tmp, shots, names: ["walk", "flee", "kill"], jpegQuality: 86 });
+  await encodeMp4({ tmp, shotNames: ["walk", "flee", "kill"], mp4Path: out, wavName: "wildlife.wav", maxMb: 9.5, audioPort: port + 2 });
   const info = await stat(out);
-  const seconds = 4.2 + 4.4 + 5.2;
+  const seconds = 6.4 + 5.2 + 7.2;
   console.log(`[clip] ${out} ${(info.size / 1e6).toFixed(2)} MB, ${seconds.toFixed(1)} s at ${FPS} fps`);
+  if (seconds > 20) throw new Error("clip exceeds 20 s");
   if (info.size > 10 * 1024 * 1024) throw new Error("clip exceeds 10 MB");
 } finally {
   await film.browser.close();

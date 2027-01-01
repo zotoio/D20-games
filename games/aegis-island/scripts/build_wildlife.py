@@ -75,61 +75,86 @@ def hsl_rgb(h, s, l):
     return (hue(p, q, h + 1 / 3), hue(p, q, h), hue(p, q, h - 1 / 3))
 
 
+def fbm(u, v, seed: float):
+    """Smooth multi-octave field. No per-pixel grain."""
+    acc = np.zeros_like(u)
+    amp = 0.55
+    freq = 1.0
+    for i in range(5):
+        acc += amp * np.sin(u * freq * 6.2832 + seed + i * 1.7) * np.cos(v * freq * 5.1 - seed * 0.6 + i)
+        acc += amp * 0.45 * np.sin((u + v) * freq * 4.4 + seed * 1.3 + i)
+        freq *= 2.03
+        amp *= 0.5
+    return acc
+
+
 def make_pbr(sid: str, hide, mark, coat: str, glow: bool) -> dict:
     TEX.mkdir(parents=True, exist_ok=True)
     n = 512
-    rng = np.random.default_rng(abs(hash(sid)) % (2**32))
+    seed = (sum(ord(c) for c in sid) % 97) * 0.17
     yy, xx = np.mgrid[0:n, 0:n]
     u = xx / n
     v = yy / n
-    noise = rng.random((n, n))
-    blot = 0.5 + 0.5 * np.sin(u * 18 + noise * 4) * np.cos(v * 14)
-    hide_a = np.clip(np.array(hide, dtype=np.float32) * 1.05, 0, 1)
-    mark_a = np.clip(np.array(mark, dtype=np.float32) * 1.05, 0, 1)
-    mix = blot[..., None]
-    albedo = hide_a * (1 - mix * 0.55) + mark_a * (mix * 0.55)
-    strand = barb = sc = noise
+    hide_a = np.clip(np.array(hide, dtype=np.float32), 0, 1)
+    mark_a = np.clip(np.array(mark, dtype=np.float32), 0, 1)
+    broad = 0.5 + 0.5 * np.tanh(fbm(u * 1.4, v * 1.4, seed) * 1.4)
+    patch = 0.5 + 0.5 * np.sin(u * 5.5 + seed) * np.cos(v * 4.2 - seed)
+    mix = np.clip(broad * 0.65 + patch * 0.35, 0, 1)[..., None]
+    albedo = hide_a * (1 - mix * 0.42) + mark_a * (mix * 0.42)
+    # Belly and back read as large value shifts, not speckles.
+    belly = np.clip(1.0 - np.abs(v - 0.5) * 1.6, 0, 1)
+    albedo *= (0.78 + 0.28 * belly)[..., None]
     if coat == "fur":
-        strand = 0.5 + 0.5 * np.sin(v * 140 + noise * 10)
-        guard = 0.5 + 0.5 * np.sin(u * 36 + v * 8)
-        albedo *= (0.62 + 0.28 * strand + 0.16 * guard)[..., None]
-        rough = 0.68 + 0.22 * strand
+        clump = 0.5 + 0.5 * np.sin(v * 22 + 1.8 * np.sin(u * 7 + seed))
+        guard = 0.5 + 0.5 * np.sin(v * 48 + u * 2.4 + seed)
+        albedo *= (0.84 + 0.12 * clump + 0.06 * guard)[..., None]
+        rough = 0.62 + 0.18 * clump + 0.08 * (1 - guard)
+        height = clump * 0.55 + guard * 0.25 + broad * 0.2
     elif coat == "feather":
-        barb = 0.5 + 0.5 * np.sin((u * 70 + v * 22))
-        rachis = (np.abs((u * 18) % 1 - 0.5) < 0.04).astype(np.float32)
-        albedo *= (0.72 + 0.22 * barb)[..., None]
-        albedo *= (1 - 0.18 * rachis)[..., None]
-        rough = 0.42 + 0.22 * (1 - barb)
+        barb = 0.5 + 0.5 * np.sin(u * 28 + v * 6)
+        rachis = np.clip(1.0 - np.abs(((u * 8) % 1) - 0.5) * 8, 0, 1)
+        albedo *= (0.86 + 0.1 * barb)[..., None]
+        albedo *= (1 - 0.08 * rachis)[..., None]
+        rough = 0.38 + 0.16 * (1 - barb)
+        height = barb * 0.45 + rachis * 0.35 + broad * 0.2
     elif coat == "scale":
-        sc = 0.5 + 0.5 * np.sin(u * 90) * np.sin(v * 90)
-        edge = (np.abs(np.sin(u * 90)) * np.abs(np.sin(v * 90)) < 0.18).astype(np.float32)
-        albedo *= (0.7 + 0.32 * sc)[..., None]
-        albedo *= (1 - 0.22 * edge)[..., None]
-        rough = 0.22 + 0.28 * (1 - sc)
+        row = np.floor(v * 18)
+        su = (u * 16 + (row % 2) * 0.5) % 1
+        sv = (v * 18) % 1
+        plate = np.clip(1.0 - ((su - 0.5) ** 2 + (sv - 0.45) ** 2) * 5.5, 0, 1)
+        seam = (plate < 0.18).astype(np.float32)
+        albedo *= (0.78 + 0.28 * plate)[..., None]
+        albedo *= 1 - 0.16 * seam[..., None]
+        rough = 0.28 + 0.22 * (1 - plate)
+        height = plate
     elif coat == "chitin":
-        pits = (noise > 0.78).astype(np.float32)
-        plate = 0.5 + 0.5 * np.sin(u * 28) * np.cos(v * 22)
-        albedo *= (0.7 + 0.22 * noise + 0.12 * plate)[..., None]
-        albedo *= (1 - 0.28 * pits)[..., None]
-        rough = 0.18 + 0.24 * pits
+        plate = 0.5 + 0.5 * np.sin(u * 10) * np.cos(v * 8 + seed)
+        seam = (np.abs(np.sin(u * 10)) * np.abs(np.cos(v * 8)) < 0.12).astype(np.float32)
+        albedo *= (0.8 + 0.22 * plate)[..., None]
+        albedo *= 1 - 0.18 * seam[..., None]
+        rough = 0.22 + 0.2 * (1 - plate) + 0.1 * seam
+        height = plate * 0.7 + (1 - seam) * 0.3
     elif coat == "wet":
-        albedo *= 0.92
-        rough = np.full((n, n), 0.18, dtype=np.float32)
+        albedo *= 0.9 + 0.12 * broad[..., None]
+        rough = 0.16 + 0.1 * (1 - broad)
+        height = broad * 0.35
     elif coat == "jelly":
-        albedo = hide_a * 0.7 + mark_a * 0.3
-        rough = np.full((n, n), 0.12, dtype=np.float32)
+        albedo = np.broadcast_to(hide_a * 0.62 + mark_a * 0.38, (n, n, 3)).copy()
+        albedo *= (0.85 + 0.2 * broad)[..., None]
+        rough = 0.1 + 0.06 * broad
+        height = broad * 0.25
     else:
-        rough = 0.55 + 0.2 * noise
-    ao = 0.72 + 0.28 * (1 - np.abs(v - 0.5) * 1.4)
-    ao = np.clip(ao, 0.35, 1)
-    albedo = np.clip(albedo * (0.72 + 0.28 * ao[..., None]) * 1.35, 0, 1)
-    coat_h = strand if coat == "fur" else barb if coat == "feather" else sc if coat == "scale" else noise
-    h = blot * 0.25 + coat_h * 0.55 + noise * 0.12
-    dx = np.roll(h, -1, 1) - np.roll(h, 1, 1)
-    dy = np.roll(h, -1, 0) - np.roll(h, 1, 0)
-    nx = -dx * 4.2
-    ny = -dy * 4.2
-    nz = np.ones_like(h)
+        albedo *= (0.86 + 0.16 * broad)[..., None]
+        rough = 0.55 + 0.16 * broad
+        height = broad
+    ao = np.clip(0.62 + 0.38 * belly * (0.75 + 0.25 * broad), 0.4, 1)
+    albedo = np.clip(albedo * (0.82 + 0.18 * ao[..., None]), 0, 1)
+    dx = np.roll(height, -1, 1) - np.roll(height, 1, 1)
+    dy = np.roll(height, -1, 0) - np.roll(height, 1, 0)
+    strength = 1.35 if coat in ("fur", "feather") else 1.8
+    nx = -dx * strength * n / 64
+    ny = -dy * strength * n / 64
+    nz = np.ones_like(height)
     inv = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz)
     normal = np.stack([nx * inv * 0.5 + 0.5, ny * inv * 0.5 + 0.5, nz * inv * 0.5 + 0.5], axis=-1)
 
@@ -218,6 +243,10 @@ def mesh_from_src(data: dict):
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.02)
     bpy.ops.object.mode_set(mode="OBJECT")
+    # Smart project fills 0-1 once. Scale so plates and hide tile at coat scale.
+    if mesh.uv_layers.active:
+        for loop in mesh.uv_layers.active.data:
+            loop.uv *= 2.6
     return obj
 
 
@@ -484,41 +513,55 @@ def animate(arm) -> None:
 
     def gait(phase, amp=0.45):
         poses = {}
+        swing = math.sin(phase)
         for n in names:
-            if n.startswith("thigh.FL") or n.startswith("thigh.BR") or n.startswith("leg0") or n.startswith("leg2"):
-                poses[n] = (math.sin(phase) * amp, 0, 0)
-            elif n.startswith("thigh.") or n.startswith("leg"):
-                poses[n] = (math.sin(phase + math.pi) * amp, 0, 0)
-            elif n.startswith("shin"):
-                poses[n] = (abs(math.sin(phase)) * amp * 0.6, 0, 0)
+            lead = n.startswith("thigh.FL") or n.startswith("thigh.BR") or n.startswith("leg0") or n.startswith("leg2") or n.endswith(".L")
+            if n.startswith("thigh") or n.startswith("leg") or n.startswith("arm"):
+                poses[n] = (swing * amp if lead else -swing * amp, 0, 0)
+            elif n.startswith("shin") or n.startswith("foot"):
+                bend = max(0.0, math.sin(phase + (0 if lead else math.pi)))
+                poses[n] = (bend * amp * 0.85, 0, 0)
             elif n.startswith("wing"):
-                poses[n] = (0, 0, math.sin(phase) * 0.7)
-            elif n.startswith("spine"):
-                poses[n] = (math.sin(phase) * 0.06, 0, 0)
+                poses[n] = (0, 0, swing * 0.95)
+            elif n.startswith("spine") or n == "chest":
+                poses[n] = (swing * 0.08, 0, math.cos(phase) * 0.05)
+            elif n == "tail":
+                poses[n] = (0, swing * 0.25, 0)
+        poses["root"] = (0, 0, 0)
         return poses
 
     specs = {
-        "idle": (24, lambda f: {"spine": (math.sin(f / 24 * math.tau) * 0.03, 0, 0), "head": (math.sin(f / 24 * math.tau) * 0.04, 0, 0)}),
-        "idle2": (32, lambda f: {"head": (0, math.sin(f / 32 * math.tau) * 0.25, 0), "neck": (0.05, 0, 0)}),
-        "graze": (28, lambda f: {"neck": (0.45 + math.sin(f / 8) * 0.08, 0, 0), "head": (0.25, 0, 0)}),
-        "alert": (16, lambda f: {"neck": (-0.25, 0, 0), "head": (-0.15, math.sin(f / 16 * math.tau) * 0.2, 0)}),
-        "walk": (20, lambda f: gait(f / 20 * math.tau, 0.35)),
-        "trot": (14, lambda f: gait(f / 14 * math.tau, 0.5)),
-        "run": (10, lambda f: gait(f / 10 * math.tau, 0.7)),
-        "flee": (10, lambda f: {**gait(f / 10 * math.tau, 0.75), "head": (-0.1, 0, 0)}),
-        "threat": (18, lambda f: {"neck": (-0.2, 0, 0), "head": (0.1, 0, 0), "jaw": (0.35, 0, 0)}),
-        "attack": (12, lambda f: {"head": (0.4 if f > 6 else -0.1, 0, 0), "jaw": (0.5 if f > 6 else 0.1, 0, 0), "spine": (0.15, 0, 0)}),
-        "hurtL": (10, lambda f: {"spine": (0, 0, 0.35 * math.sin(f / 10 * math.pi)), "head": (0, 0, 0.2)}),
-        "hurtR": (10, lambda f: {"spine": (0, 0, -0.35 * math.sin(f / 10 * math.pi)), "head": (0, 0, -0.2)}),
-        "hurtF": (10, lambda f: {"spine": (-0.3 * math.sin(f / 10 * math.pi), 0, 0), "head": (-0.25, 0, 0)}),
-        "death": (20, lambda f: {"spine": (0, 0, min(1.4, f / 12)), "head": (0.4, 0, 0.3), "thigh.FL": (0.8, 0, 0), "thigh.FR": (0.8, 0, 0)}),
+        "idle": (24, lambda f: {"spine": (math.sin(f / 24 * math.tau) * 0.04, 0, 0), "head": (math.sin(f / 24 * math.tau) * 0.06, 0, 0), "chest": (math.sin(f / 24 * math.tau) * 0.03, 0, 0)}),
+        "idle2": (32, lambda f: {"head": (0, math.sin(f / 32 * math.tau) * 0.35, 0), "neck": (0.08, 0, 0)}),
+        "graze": (28, lambda f: {"neck": (0.55 + math.sin(f / 8) * 0.1, 0, 0), "head": (0.32, 0, 0)}),
+        "alert": (16, lambda f: {"neck": (-0.35, 0, 0), "head": (-0.2, math.sin(f / 16 * math.tau) * 0.28, 0)}),
+        "walk": (24, lambda f: gait(f / 24 * math.tau, 0.72)),
+        "trot": (16, lambda f: gait(f / 16 * math.tau, 0.95)),
+        "run": (12, lambda f: gait(f / 12 * math.tau, 1.15)),
+        "flee": (12, lambda f: {**gait(f / 12 * math.tau, 1.2), "head": (-0.18, 0, 0), "neck": (-0.12, 0, 0)}),
+        "threat": (18, lambda f: {"neck": (-0.28, 0, 0), "head": (0.16, 0, 0), "jaw": (0.45, 0, 0)}),
+        "attack": (12, lambda f: {"head": (0.55 if f > 6 else -0.15, 0, 0), "jaw": (0.7 if f > 6 else 0.12, 0, 0), "spine": (0.22, 0, 0)}),
+        "hurtL": (12, lambda f: {"spine": (0, 0, 0.55 * math.sin(f / 12 * math.pi)), "head": (0.1, 0, 0.35), "chest": (0, 0, 0.25 * math.sin(f / 12 * math.pi))}),
+        "hurtR": (12, lambda f: {"spine": (0, 0, -0.55 * math.sin(f / 12 * math.pi)), "head": (0.1, 0, -0.35), "chest": (0, 0, -0.25 * math.sin(f / 12 * math.pi))}),
+        "hurtF": (12, lambda f: {"spine": (-0.45 * math.sin(f / 12 * math.pi), 0, 0), "head": (-0.4, 0, 0), "neck": (-0.25, 0, 0)}),
+        "death": (24, lambda f: {"spine": (0.15, 0, min(1.55, f / 10)), "chest": (0.2, 0, min(0.8, f / 14)), "head": (0.55, 0, 0.4), "neck": (0.3, 0, 0), "thigh.FL": (1.0, 0, 0), "thigh.FR": (1.0, 0, 0), "thigh.BL": (-0.4, 0, 0), "thigh.BR": (-0.4, 0, 0)}),
     }
     actions = {}
     for clip, (length, fn) in specs.items():
         action = bpy.data.actions.new(clip)
         arm.animation_data.action = action
-        for f in range(0, length + 1, max(1, length // 4)):
+        for f in range(0, length + 1):
             key_pose(arm, f, fn(f))
+        # Body bob so a walk reads even when the legs are short.
+        if clip in ("walk", "trot", "run", "flee"):
+            bpy.context.view_layer.objects.active = arm
+            bpy.ops.object.mode_set(mode="POSE")
+            root = arm.pose.bones.get("root")
+            if root:
+                for f in range(0, length + 1):
+                    root.location = (0, 0, abs(math.sin(f / length * math.tau)) * (0.035 if clip == "walk" else 0.06))
+                    root.keyframe_insert("location", frame=f)
+            bpy.ops.object.mode_set(mode="OBJECT")
         action.use_fake_user = True
         actions[clip] = action
         track = arm.animation_data.nla_tracks.new()
@@ -634,6 +677,104 @@ def render_turntable(cam, mesh, sid: str, dest: Path) -> list:
     return paths
 
 
+def _mat(name: str, color, rough: float, emit=0.0):
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = (*color, 1)
+    bsdf.inputs["Roughness"].default_value = rough
+    if "Emission Color" in bsdf.inputs:
+        bsdf.inputs["Emission Color"].default_value = (*color, 1)
+        bsdf.inputs["Emission Strength"].default_value = emit
+    return mat
+
+
+def _attach(obj, arm, bone: str) -> None:
+    world = obj.matrix_world.copy()
+    obj.parent = arm
+    obj.parent_type = "BONE"
+    obj.parent_bone = bone
+    obj.matrix_world = world
+
+
+def dress(mesh, arm, data: dict) -> list:
+    """Eyes, ears, and feet placed on the sculpt, then parented to the matching bone."""
+    plan = data["plan"]
+    hide = hex_rgb(data["hide"])
+    bone = "head" if "head" in arm.pose.bones else "bell" if "bell" in arm.pose.bones else "root"
+    bone_name = bone
+    head_bone = arm.pose.bones.get(bone_name)
+    if head_bone:
+        tip = arm.matrix_world @ head_bone.tail
+        base = arm.matrix_world @ head_bone.head
+        hx, hy, hz = tip.x, tip.y, tip.z
+        span = max(0.05, (tip - base).length * 1.4)
+    else:
+        hx = hy = 0.0
+        hz = float(data["height"]) * 0.7
+        span = 0.08
+    verts = [mesh.matrix_world @ v.co for v in mesh.data.vertices]
+    ys = sorted(p.y for p in verts)
+    cut = ys[int(len(ys) * 0.82)]
+    head = [p for p in verts if p.y >= cut] or verts
+    made = []
+    eye_r = max(0.012, span * 0.09)
+    eye_mat = _mat("eye", (0.02, 0.018, 0.015), 0.16)
+    glint = _mat("glint", (0.95, 0.95, 0.92), 0.06, 0.4)
+    for side, sx in (("L", -1.0), ("R", 1.0)):
+        loc = (hx + sx * span * 0.28, hy + span * 0.08, hz + span * 0.02)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=eye_r, location=loc)
+        eye = bpy.context.object
+        eye.name = f"eye.{side}"
+        eye.data.materials.append(eye_mat)
+        _attach(eye, arm, bone)
+        made.append(eye)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=6, radius=eye_r * 0.28, location=(loc[0] + eye_r * 0.15, loc[1] + eye_r * 0.35, loc[2] + eye_r * 0.12))
+        spark = bpy.context.object
+        spark.name = f"glint.{side}"
+        spark.data.materials.append(glint)
+        _attach(spark, arm, bone)
+        made.append(spark)
+    if plan in ("beast", "hopper", "strider"):
+        ear_mat = _mat("ear", tuple(min(1.0, c * 0.9) for c in hide), 0.72)
+        top = max(p.z for p in head)
+        for side, sx in (("L", -1.0), ("R", 1.0)):
+            bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=span * 0.16, depth=span * 0.42, location=(hx + sx * span * 0.28, hy - span * 0.05, top + span * 0.08))
+            ear = bpy.context.object
+            ear.name = f"ear.{side}"
+            ear.rotation_euler = (math.radians(-12), 0.0, sx * math.radians(16))
+            ear.data.materials.append(ear_mat)
+            _attach(ear, arm, bone)
+            made.append(ear)
+    if plan in ("beast", "hopper"):
+        hoof = _mat("hoof", (0.07, 0.06, 0.05), 0.42)
+        low = ys[int(len(ys) * 0.08)]
+        feet = [p for p in verts if p.z <= low + 0.04]
+        for pb in arm.pose.bones:
+            if not pb.name.startswith("foot") or not feet:
+                continue
+            tip = arm.matrix_world @ pb.tail
+            near = min(feet, key=lambda p: (p.x - tip.x) ** 2 + (p.y - tip.y) ** 2)
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=6, radius=max(0.018, span * 0.12), location=(near.x, near.y, near.z))
+            pad = bpy.context.object
+            pad.name = f"pad.{pb.name}"
+            pad.scale = (1.05, 1.25, 0.45)
+            pad.data.materials.append(hoof)
+            _attach(pad, arm, pb.name)
+            made.append(pad)
+    if plan == "flyer":
+        beak = _mat("beak", (0.42, 0.3, 0.14), 0.38)
+        tip_y = max(p.y for p in head)
+        bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=span * 0.1, depth=span * 0.45, location=(hx, tip_y + span * 0.12, hz))
+        bill = bpy.context.object
+        bill.name = "beak"
+        bill.rotation_euler = (math.radians(90), 0.0, 0.0)
+        bill.data.materials.append(beak)
+        _attach(bill, arm, bone)
+        made.append(bill)
+    return made
+
+
 def build_one(data: dict) -> dict:
     clear()
     cam = setup_world()
@@ -660,12 +801,13 @@ def build_one(data: dict) -> dict:
     bones = bones_for(data)
     arm = make_armature(data["id"] + "-rig", bones)
     bind(mesh, arm)
+    extras = dress(mesh, arm, data)
     animate(arm)
     render_impostor(cam, mesh, data["id"])
     turns = render_turntable(cam, mesh, data["id"], QA / "turntable")
     # Ship Draco meshes without embedded PNGs; runtime binds KTX2 maps.
     lod0 = triangle_count(mesh)
-    export_selected(OUT / f"{data['id']}-lod0.glb", [mesh, arm], images=False)
+    export_selected(OUT / f"{data['id']}-lod0.glb", [mesh, arm, *extras], images=False)
     mesh2 = mesh.copy()
     mesh2.data = mesh.data.copy()
     bpy.context.collection.objects.link(mesh2)
@@ -676,7 +818,7 @@ def build_one(data: dict) -> dict:
     bpy.ops.object.vertex_group_limit_total(limit=4)
     lod1 = triangle_count(mesh2)
     mesh2.parent = arm
-    export_selected(OUT / f"{data['id']}-lod1.glb", [mesh2, arm], images=False)
+    export_selected(OUT / f"{data['id']}-lod1.glb", [mesh2, arm, *extras], images=False)
     mesh3 = mesh2.copy()
     mesh3.data = mesh2.data.copy()
     bpy.context.collection.objects.link(mesh3)
@@ -687,7 +829,7 @@ def build_one(data: dict) -> dict:
     bpy.ops.object.vertex_group_limit_total(limit=4)
     lod2 = triangle_count(mesh3)
     mesh3.parent = arm
-    export_selected(OUT / f"{data['id']}-lod2.glb", [mesh3, arm], images=False)
+    export_selected(OUT / f"{data['id']}-lod2.glb", [mesh3, arm, *extras], images=False)
     bpy.data.objects.remove(mesh2, do_unlink=True)
     bpy.data.objects.remove(mesh3, do_unlink=True)
     return {

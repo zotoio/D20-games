@@ -1,0 +1,2509 @@
+{
+  "licence": "CC0-1.0",
+  "sources": [
+    {
+      "id": 1549,
+      "page": "https://bigsoundbank.com/donkey-braying-1-s1549.html",
+      "file": "UPLOAD/bwf-en/1549.wav",
+      "licence": "CC0-1.0",
+      "role": "grunt",
+      "author": "BigSoundBank / LaSonotheque"
+    },
+    {
+      "id": 2382,
+      "page": "https://bigsoundbank.com/cow-moos-2-s2382.html",
+      "file": "UPLOAD/bwf-en/2382.wav",
+      "licence": "CC0-1.0",
+      "role": "grunt",
+      "author": "BigSoundBank / LaSonotheque"
+    },
+    {
+      "id": 845,
+      "page": "https://bigsoundbank.com/moo-s0845.html",
+      "file": "UPLOAD/bwf-en/845.wav",
+      "licence": "CC0-1.0",
+      "role": "grunt",
+      "author": "BigSoundBank / LaSonotheque"
+    },
+    {
+      "id": 288,
+      "page": "https://bigsoundbank.com/barking-dogs-s0288.html",
+      "file": "UPLOAD/bwf-en/288.wav",
+      "licence": "CC0-1.0",
+      "role": "growl",
+      "author": "BigSoundBank / LaSonotheque"
+    },
+    {
+      "id": 1060,
+      "page": "https://bigsoundbank.com/small-dogs-bark-growl-s1060.html",
+      "file": "UPLOAD/bwf-en/1060.wav",
+      "licence": "CC0-1.0",
+      "role": "growl",
+      "author": "BigSoundBank / LaSonotheque"
+    },
+    {
+      "id": 1544,
+      "page": "https://bigsoundbank.com/dogs-barking-and-crying-1-s1544.html",
+      "file": "UPLOAD/bwf-en/1544.wav",
+      "licence": "CC0-1.0",
+      "role": "growl",
+      "author": "BigSoundBank / LaSonotheque"
+    },
+    {
+      "id": 1545,
+      "page": "https://bigsoundbank.com/dogs-barking-and-crying-2-s1545.html",
+      "file": "UPLOAD/bwf-en/1545.wav",
+      "licence": "CC0-1.0",
+      "role": "growl",
+      "author": "BigSoundBank / LaSonotheque"
+    },
+    {
+      "id": 279,
+      "page": "https://bigsoundbank.com/bleating-goat-1-s0279.html",
+      "file": "UPLOAD/bwf-en/279.wav",
+      "licence": "CC0-1.0",
+      "role": "bleat",
+      "author": "BigSoundBank / LaSonotheque"
+    },
+    {
+      "id": 2343,
+      "page": "https://bigsoundbank.com/sheep-1-s2343.html",
+      "file": "UPLOAD/bwf-en/2343.wav",
+      "licence": "CC0-1.0",
+      "role": "bleat",
+      "author": "BigSoundBank / LaSonotheque"
+    },
+    {
+      "id": 2344,
+      "page": "https://bigsoundbank.com/sheep-2-s2344.html",
+      "file": "UPLOAD/bwf-en/2344.wav",
+      "licence": "CC0-1.0",
+      "role": "bleat",
+      "author": "BigSoundBank / LaSonotheque"
+    },
+    {
+      "id": 459,
+      "page": "https://bigsoundbank.com/mouse-squeaks-s0459.html",
+      "file": "UPLOAD/bwf-en/459.wav",
+      "licence": "CC0-1.0",
+      "role": "squeak",
+      "author": "BigSoundBank / LaSonotheque"
+    },
+    {
+      "id": 458,
+      "page": "https://bigsoundbank.com/cries-of-bats-s0458.html",
+      "file": "UPLOAD/bwf-en/458.wav",
+      "licence": "CC0-1.0",
+      "role": "squeak",
+      "author": "BigSoundBank / LaSonotheque"
+    },
+    {
+      "id": 1667,
+      "page": "https://bigsoundbank.com/robin-1-s1667.html",
+      "file": "UPLOAD/bwf-en/1667.wav",
+      "licence": "CC0-1.0",
+      "role": "chirp",
+      "author": "BigSoundBank / LaSonotheque"
+    },
+    {
+      "id": 1668,
+      "page": "https://bigsoundbank.com/robin-2-s1668.html",
+      "file": "UPLOAD/bwf-en/1668.wav",
+      "licence": "CC0-1.0",
+      "role": "chirp",
+      "author": "BigSoundBank / LaSonotheque"
+    },
+    {
+      "id": 2764,
+      "page": "https://bigsoundbank.com/crow-1-s2764.html",
+      "file": "UPLOAD/bwf-en/2764.wav",
+      "licence": "CC0-1.0",
+      "role": "screech",
+      "author": "BigSoundBank / LaSonotheque"
+    },
+    {
+      "id": 1762,
+      "page": "https://bigsoundbank.com/screaming-piha-s1762.html",
+      "file": "UPLOAD/bwf-en/1762.wav",
+      "licence": "CC0-1.0",
+      "role": "screech",
+      "author": "BigSoundBank / LaSonotheque"
+    },
+    {
+      "id": 819,
+      "page": "https://bigsoundbank.com/one-frog-s0819.html",
+      "file": "UPLOAD/bwf-en/819.wav",
+      "licence": "CC0-1.0",
+      "role": "croak",
+      "author": "BigSoundBank / LaSonotheque"
+    },
+    {
+      "id": 1053,
+      "page": "https://bigsoundbank.com/song-of-the-common-midwife-toad-1-s1053.html",
+      "file": "UPLOAD/bwf-en/1053.wav",
+      "licence": "CC0-1.0",
+      "role": "croak",
+      "author": "BigSoundBank / LaSonotheque"
+    },
+    {
+      "id": 1885,
+      "page": "https://bigsoundbank.com/growling-cat-1-s1885.html",
+      "file": "UPLOAD/bwf-en/1885.wav",
+      "licence": "CC0-1.0",
+      "role": "hiss",
+      "author": "BigSoundBank / LaSonotheque"
+    },
+    {
+      "id": 1400,
+      "page": "https://bigsoundbank.com/barn-owl-s1400.html",
+      "file": "UPLOAD/bwf-en/1400.wav",
+      "licence": "CC0-1.0",
+      "role": "hiss",
+      "author": "BigSoundBank / LaSonotheque"
+    },
+    {
+      "id": 1020,
+      "page": "https://bigsoundbank.com/field-cricket-s1020.html",
+      "file": "UPLOAD/bwf-en/1020.wav",
+      "licence": "CC0-1.0",
+      "role": "click",
+      "author": "BigSoundBank / LaSonotheque"
+    },
+    {
+      "id": 2396,
+      "page": "https://bigsoundbank.com/cicada-1-short-s2396.html",
+      "file": "UPLOAD/bwf-en/2396.wav",
+      "licence": "CC0-1.0",
+      "role": "buzz",
+      "author": "BigSoundBank / LaSonotheque"
+    },
+    {
+      "id": 1000,
+      "page": "https://bigsoundbank.com/bumblebee-1-s1000.html",
+      "file": "UPLOAD/bwf-en/1000.wav",
+      "licence": "CC0-1.0",
+      "role": "buzz",
+      "author": "BigSoundBank / LaSonotheque"
+    },
+    {
+      "id": 797,
+      "page": "https://bigsoundbank.com/bumblebee-against-a-window-s0797.html",
+      "file": "UPLOAD/bwf-en/797.wav",
+      "licence": "CC0-1.0",
+      "role": "hum",
+      "author": "BigSoundBank / LaSonotheque"
+    }
+  ],
+  "clips": [
+    {
+      "file": "grunt-idle-0.ogg",
+      "voice": "grunt",
+      "event": "idle",
+      "variant": 0,
+      "source": 1549
+    },
+    {
+      "file": "grunt-idle-1.ogg",
+      "voice": "grunt",
+      "event": "idle",
+      "variant": 1,
+      "source": 1549
+    },
+    {
+      "file": "grunt-idle-2.ogg",
+      "voice": "grunt",
+      "event": "idle",
+      "variant": 2,
+      "source": 2382
+    },
+    {
+      "file": "grunt-alert-0.ogg",
+      "voice": "grunt",
+      "event": "alert",
+      "variant": 0,
+      "source": 1549
+    },
+    {
+      "file": "grunt-alert-1.ogg",
+      "voice": "grunt",
+      "event": "alert",
+      "variant": 1,
+      "source": 1549
+    },
+    {
+      "file": "grunt-alert-2.ogg",
+      "voice": "grunt",
+      "event": "alert",
+      "variant": 2,
+      "source": 2382
+    },
+    {
+      "file": "grunt-flee-0.ogg",
+      "voice": "grunt",
+      "event": "flee",
+      "variant": 0,
+      "source": 1549
+    },
+    {
+      "file": "grunt-flee-1.ogg",
+      "voice": "grunt",
+      "event": "flee",
+      "variant": 1,
+      "source": 1549
+    },
+    {
+      "file": "grunt-flee-2.ogg",
+      "voice": "grunt",
+      "event": "flee",
+      "variant": 2,
+      "source": 2382
+    },
+    {
+      "file": "grunt-threat-0.ogg",
+      "voice": "grunt",
+      "event": "threat",
+      "variant": 0,
+      "source": 1549
+    },
+    {
+      "file": "grunt-threat-1.ogg",
+      "voice": "grunt",
+      "event": "threat",
+      "variant": 1,
+      "source": 1549
+    },
+    {
+      "file": "grunt-threat-2.ogg",
+      "voice": "grunt",
+      "event": "threat",
+      "variant": 2,
+      "source": 2382
+    },
+    {
+      "file": "grunt-attack-0.ogg",
+      "voice": "grunt",
+      "event": "attack",
+      "variant": 0,
+      "source": 1549
+    },
+    {
+      "file": "grunt-attack-1.ogg",
+      "voice": "grunt",
+      "event": "attack",
+      "variant": 1,
+      "source": 1549
+    },
+    {
+      "file": "grunt-attack-2.ogg",
+      "voice": "grunt",
+      "event": "attack",
+      "variant": 2,
+      "source": 2382
+    },
+    {
+      "file": "grunt-painLight-0.ogg",
+      "voice": "grunt",
+      "event": "painLight",
+      "variant": 0,
+      "source": 1544
+    },
+    {
+      "file": "grunt-painLight-1.ogg",
+      "voice": "grunt",
+      "event": "painLight",
+      "variant": 1,
+      "source": 1545
+    },
+    {
+      "file": "grunt-painLight-2.ogg",
+      "voice": "grunt",
+      "event": "painLight",
+      "variant": 2,
+      "source": 1549
+    },
+    {
+      "file": "grunt-painHeavy-0.ogg",
+      "voice": "grunt",
+      "event": "painHeavy",
+      "variant": 0,
+      "source": 1544
+    },
+    {
+      "file": "grunt-painHeavy-1.ogg",
+      "voice": "grunt",
+      "event": "painHeavy",
+      "variant": 1,
+      "source": 1545
+    },
+    {
+      "file": "grunt-painHeavy-2.ogg",
+      "voice": "grunt",
+      "event": "painHeavy",
+      "variant": 2,
+      "source": 1549
+    },
+    {
+      "file": "grunt-distress-0.ogg",
+      "voice": "grunt",
+      "event": "distress",
+      "variant": 0,
+      "source": 1544
+    },
+    {
+      "file": "grunt-distress-1.ogg",
+      "voice": "grunt",
+      "event": "distress",
+      "variant": 1,
+      "source": 1545
+    },
+    {
+      "file": "grunt-distress-2.ogg",
+      "voice": "grunt",
+      "event": "distress",
+      "variant": 2,
+      "source": 1549
+    },
+    {
+      "file": "grunt-death-0.ogg",
+      "voice": "grunt",
+      "event": "death",
+      "variant": 0,
+      "source": 1544
+    },
+    {
+      "file": "grunt-death-1.ogg",
+      "voice": "grunt",
+      "event": "death",
+      "variant": 1,
+      "source": 1545
+    },
+    {
+      "file": "grunt-death-2.ogg",
+      "voice": "grunt",
+      "event": "death",
+      "variant": 2,
+      "source": 1549
+    },
+    {
+      "file": "grunt-herd-0.ogg",
+      "voice": "grunt",
+      "event": "herd",
+      "variant": 0,
+      "source": 1549
+    },
+    {
+      "file": "grunt-herd-1.ogg",
+      "voice": "grunt",
+      "event": "herd",
+      "variant": 1,
+      "source": 1549
+    },
+    {
+      "file": "grunt-herd-2.ogg",
+      "voice": "grunt",
+      "event": "herd",
+      "variant": 2,
+      "source": 2382
+    },
+    {
+      "file": "growl-idle-0.ogg",
+      "voice": "growl",
+      "event": "idle",
+      "variant": 0,
+      "source": 288
+    },
+    {
+      "file": "growl-idle-1.ogg",
+      "voice": "growl",
+      "event": "idle",
+      "variant": 1,
+      "source": 1060
+    },
+    {
+      "file": "growl-idle-2.ogg",
+      "voice": "growl",
+      "event": "idle",
+      "variant": 2,
+      "source": 1544
+    },
+    {
+      "file": "growl-alert-0.ogg",
+      "voice": "growl",
+      "event": "alert",
+      "variant": 0,
+      "source": 288
+    },
+    {
+      "file": "growl-alert-1.ogg",
+      "voice": "growl",
+      "event": "alert",
+      "variant": 1,
+      "source": 1060
+    },
+    {
+      "file": "growl-alert-2.ogg",
+      "voice": "growl",
+      "event": "alert",
+      "variant": 2,
+      "source": 1544
+    },
+    {
+      "file": "growl-flee-0.ogg",
+      "voice": "growl",
+      "event": "flee",
+      "variant": 0,
+      "source": 288
+    },
+    {
+      "file": "growl-flee-1.ogg",
+      "voice": "growl",
+      "event": "flee",
+      "variant": 1,
+      "source": 1060
+    },
+    {
+      "file": "growl-flee-2.ogg",
+      "voice": "growl",
+      "event": "flee",
+      "variant": 2,
+      "source": 1544
+    },
+    {
+      "file": "growl-threat-0.ogg",
+      "voice": "growl",
+      "event": "threat",
+      "variant": 0,
+      "source": 288
+    },
+    {
+      "file": "growl-threat-1.ogg",
+      "voice": "growl",
+      "event": "threat",
+      "variant": 1,
+      "source": 1060
+    },
+    {
+      "file": "growl-threat-2.ogg",
+      "voice": "growl",
+      "event": "threat",
+      "variant": 2,
+      "source": 1544
+    },
+    {
+      "file": "growl-attack-0.ogg",
+      "voice": "growl",
+      "event": "attack",
+      "variant": 0,
+      "source": 288
+    },
+    {
+      "file": "growl-attack-1.ogg",
+      "voice": "growl",
+      "event": "attack",
+      "variant": 1,
+      "source": 1060
+    },
+    {
+      "file": "growl-attack-2.ogg",
+      "voice": "growl",
+      "event": "attack",
+      "variant": 2,
+      "source": 1544
+    },
+    {
+      "file": "growl-painLight-0.ogg",
+      "voice": "growl",
+      "event": "painLight",
+      "variant": 0,
+      "source": 1544
+    },
+    {
+      "file": "growl-painLight-1.ogg",
+      "voice": "growl",
+      "event": "painLight",
+      "variant": 1,
+      "source": 1545
+    },
+    {
+      "file": "growl-painLight-2.ogg",
+      "voice": "growl",
+      "event": "painLight",
+      "variant": 2,
+      "source": 288
+    },
+    {
+      "file": "growl-painHeavy-0.ogg",
+      "voice": "growl",
+      "event": "painHeavy",
+      "variant": 0,
+      "source": 1544
+    },
+    {
+      "file": "growl-painHeavy-1.ogg",
+      "voice": "growl",
+      "event": "painHeavy",
+      "variant": 1,
+      "source": 1545
+    },
+    {
+      "file": "growl-painHeavy-2.ogg",
+      "voice": "growl",
+      "event": "painHeavy",
+      "variant": 2,
+      "source": 288
+    },
+    {
+      "file": "growl-distress-0.ogg",
+      "voice": "growl",
+      "event": "distress",
+      "variant": 0,
+      "source": 1544
+    },
+    {
+      "file": "growl-distress-1.ogg",
+      "voice": "growl",
+      "event": "distress",
+      "variant": 1,
+      "source": 1545
+    },
+    {
+      "file": "growl-distress-2.ogg",
+      "voice": "growl",
+      "event": "distress",
+      "variant": 2,
+      "source": 288
+    },
+    {
+      "file": "growl-death-0.ogg",
+      "voice": "growl",
+      "event": "death",
+      "variant": 0,
+      "source": 1544
+    },
+    {
+      "file": "growl-death-1.ogg",
+      "voice": "growl",
+      "event": "death",
+      "variant": 1,
+      "source": 1545
+    },
+    {
+      "file": "growl-death-2.ogg",
+      "voice": "growl",
+      "event": "death",
+      "variant": 2,
+      "source": 288
+    },
+    {
+      "file": "growl-herd-0.ogg",
+      "voice": "growl",
+      "event": "herd",
+      "variant": 0,
+      "source": 288
+    },
+    {
+      "file": "growl-herd-1.ogg",
+      "voice": "growl",
+      "event": "herd",
+      "variant": 1,
+      "source": 1060
+    },
+    {
+      "file": "growl-herd-2.ogg",
+      "voice": "growl",
+      "event": "herd",
+      "variant": 2,
+      "source": 1544
+    },
+    {
+      "file": "bleat-idle-0.ogg",
+      "voice": "bleat",
+      "event": "idle",
+      "variant": 0,
+      "source": 279
+    },
+    {
+      "file": "bleat-idle-1.ogg",
+      "voice": "bleat",
+      "event": "idle",
+      "variant": 1,
+      "source": 2343
+    },
+    {
+      "file": "bleat-idle-2.ogg",
+      "voice": "bleat",
+      "event": "idle",
+      "variant": 2,
+      "source": 2344
+    },
+    {
+      "file": "bleat-alert-0.ogg",
+      "voice": "bleat",
+      "event": "alert",
+      "variant": 0,
+      "source": 279
+    },
+    {
+      "file": "bleat-alert-1.ogg",
+      "voice": "bleat",
+      "event": "alert",
+      "variant": 1,
+      "source": 2343
+    },
+    {
+      "file": "bleat-alert-2.ogg",
+      "voice": "bleat",
+      "event": "alert",
+      "variant": 2,
+      "source": 2344
+    },
+    {
+      "file": "bleat-flee-0.ogg",
+      "voice": "bleat",
+      "event": "flee",
+      "variant": 0,
+      "source": 279
+    },
+    {
+      "file": "bleat-flee-1.ogg",
+      "voice": "bleat",
+      "event": "flee",
+      "variant": 1,
+      "source": 2343
+    },
+    {
+      "file": "bleat-flee-2.ogg",
+      "voice": "bleat",
+      "event": "flee",
+      "variant": 2,
+      "source": 2344
+    },
+    {
+      "file": "bleat-threat-0.ogg",
+      "voice": "bleat",
+      "event": "threat",
+      "variant": 0,
+      "source": 279
+    },
+    {
+      "file": "bleat-threat-1.ogg",
+      "voice": "bleat",
+      "event": "threat",
+      "variant": 1,
+      "source": 2343
+    },
+    {
+      "file": "bleat-threat-2.ogg",
+      "voice": "bleat",
+      "event": "threat",
+      "variant": 2,
+      "source": 2344
+    },
+    {
+      "file": "bleat-attack-0.ogg",
+      "voice": "bleat",
+      "event": "attack",
+      "variant": 0,
+      "source": 279
+    },
+    {
+      "file": "bleat-attack-1.ogg",
+      "voice": "bleat",
+      "event": "attack",
+      "variant": 1,
+      "source": 2343
+    },
+    {
+      "file": "bleat-attack-2.ogg",
+      "voice": "bleat",
+      "event": "attack",
+      "variant": 2,
+      "source": 2344
+    },
+    {
+      "file": "bleat-painLight-0.ogg",
+      "voice": "bleat",
+      "event": "painLight",
+      "variant": 0,
+      "source": 1544
+    },
+    {
+      "file": "bleat-painLight-1.ogg",
+      "voice": "bleat",
+      "event": "painLight",
+      "variant": 1,
+      "source": 1545
+    },
+    {
+      "file": "bleat-painLight-2.ogg",
+      "voice": "bleat",
+      "event": "painLight",
+      "variant": 2,
+      "source": 279
+    },
+    {
+      "file": "bleat-painHeavy-0.ogg",
+      "voice": "bleat",
+      "event": "painHeavy",
+      "variant": 0,
+      "source": 1544
+    },
+    {
+      "file": "bleat-painHeavy-1.ogg",
+      "voice": "bleat",
+      "event": "painHeavy",
+      "variant": 1,
+      "source": 1545
+    },
+    {
+      "file": "bleat-painHeavy-2.ogg",
+      "voice": "bleat",
+      "event": "painHeavy",
+      "variant": 2,
+      "source": 279
+    },
+    {
+      "file": "bleat-distress-0.ogg",
+      "voice": "bleat",
+      "event": "distress",
+      "variant": 0,
+      "source": 1544
+    },
+    {
+      "file": "bleat-distress-1.ogg",
+      "voice": "bleat",
+      "event": "distress",
+      "variant": 1,
+      "source": 1545
+    },
+    {
+      "file": "bleat-distress-2.ogg",
+      "voice": "bleat",
+      "event": "distress",
+      "variant": 2,
+      "source": 279
+    },
+    {
+      "file": "bleat-death-0.ogg",
+      "voice": "bleat",
+      "event": "death",
+      "variant": 0,
+      "source": 1544
+    },
+    {
+      "file": "bleat-death-1.ogg",
+      "voice": "bleat",
+      "event": "death",
+      "variant": 1,
+      "source": 1545
+    },
+    {
+      "file": "bleat-death-2.ogg",
+      "voice": "bleat",
+      "event": "death",
+      "variant": 2,
+      "source": 279
+    },
+    {
+      "file": "bleat-herd-0.ogg",
+      "voice": "bleat",
+      "event": "herd",
+      "variant": 0,
+      "source": 279
+    },
+    {
+      "file": "bleat-herd-1.ogg",
+      "voice": "bleat",
+      "event": "herd",
+      "variant": 1,
+      "source": 2343
+    },
+    {
+      "file": "bleat-herd-2.ogg",
+      "voice": "bleat",
+      "event": "herd",
+      "variant": 2,
+      "source": 2344
+    },
+    {
+      "file": "squeak-idle-0.ogg",
+      "voice": "squeak",
+      "event": "idle",
+      "variant": 0,
+      "source": 459
+    },
+    {
+      "file": "squeak-idle-1.ogg",
+      "voice": "squeak",
+      "event": "idle",
+      "variant": 1,
+      "source": 458
+    },
+    {
+      "file": "squeak-idle-2.ogg",
+      "voice": "squeak",
+      "event": "idle",
+      "variant": 2,
+      "source": 1544
+    },
+    {
+      "file": "squeak-alert-0.ogg",
+      "voice": "squeak",
+      "event": "alert",
+      "variant": 0,
+      "source": 459
+    },
+    {
+      "file": "squeak-alert-1.ogg",
+      "voice": "squeak",
+      "event": "alert",
+      "variant": 1,
+      "source": 458
+    },
+    {
+      "file": "squeak-alert-2.ogg",
+      "voice": "squeak",
+      "event": "alert",
+      "variant": 2,
+      "source": 1544
+    },
+    {
+      "file": "squeak-flee-0.ogg",
+      "voice": "squeak",
+      "event": "flee",
+      "variant": 0,
+      "source": 459
+    },
+    {
+      "file": "squeak-flee-1.ogg",
+      "voice": "squeak",
+      "event": "flee",
+      "variant": 1,
+      "source": 458
+    },
+    {
+      "file": "squeak-flee-2.ogg",
+      "voice": "squeak",
+      "event": "flee",
+      "variant": 2,
+      "source": 1544
+    },
+    {
+      "file": "squeak-threat-0.ogg",
+      "voice": "squeak",
+      "event": "threat",
+      "variant": 0,
+      "source": 459
+    },
+    {
+      "file": "squeak-threat-1.ogg",
+      "voice": "squeak",
+      "event": "threat",
+      "variant": 1,
+      "source": 458
+    },
+    {
+      "file": "squeak-threat-2.ogg",
+      "voice": "squeak",
+      "event": "threat",
+      "variant": 2,
+      "source": 1544
+    },
+    {
+      "file": "squeak-attack-0.ogg",
+      "voice": "squeak",
+      "event": "attack",
+      "variant": 0,
+      "source": 459
+    },
+    {
+      "file": "squeak-attack-1.ogg",
+      "voice": "squeak",
+      "event": "attack",
+      "variant": 1,
+      "source": 458
+    },
+    {
+      "file": "squeak-attack-2.ogg",
+      "voice": "squeak",
+      "event": "attack",
+      "variant": 2,
+      "source": 1544
+    },
+    {
+      "file": "squeak-painLight-0.ogg",
+      "voice": "squeak",
+      "event": "painLight",
+      "variant": 0,
+      "source": 1544
+    },
+    {
+      "file": "squeak-painLight-1.ogg",
+      "voice": "squeak",
+      "event": "painLight",
+      "variant": 1,
+      "source": 458
+    },
+    {
+      "file": "squeak-painLight-2.ogg",
+      "voice": "squeak",
+      "event": "painLight",
+      "variant": 2,
+      "source": 1545
+    },
+    {
+      "file": "squeak-painHeavy-0.ogg",
+      "voice": "squeak",
+      "event": "painHeavy",
+      "variant": 0,
+      "source": 1544
+    },
+    {
+      "file": "squeak-painHeavy-1.ogg",
+      "voice": "squeak",
+      "event": "painHeavy",
+      "variant": 1,
+      "source": 458
+    },
+    {
+      "file": "squeak-painHeavy-2.ogg",
+      "voice": "squeak",
+      "event": "painHeavy",
+      "variant": 2,
+      "source": 1545
+    },
+    {
+      "file": "squeak-distress-0.ogg",
+      "voice": "squeak",
+      "event": "distress",
+      "variant": 0,
+      "source": 1544
+    },
+    {
+      "file": "squeak-distress-1.ogg",
+      "voice": "squeak",
+      "event": "distress",
+      "variant": 1,
+      "source": 458
+    },
+    {
+      "file": "squeak-distress-2.ogg",
+      "voice": "squeak",
+      "event": "distress",
+      "variant": 2,
+      "source": 1545
+    },
+    {
+      "file": "squeak-death-0.ogg",
+      "voice": "squeak",
+      "event": "death",
+      "variant": 0,
+      "source": 1544
+    },
+    {
+      "file": "squeak-death-1.ogg",
+      "voice": "squeak",
+      "event": "death",
+      "variant": 1,
+      "source": 458
+    },
+    {
+      "file": "squeak-death-2.ogg",
+      "voice": "squeak",
+      "event": "death",
+      "variant": 2,
+      "source": 1545
+    },
+    {
+      "file": "squeak-herd-0.ogg",
+      "voice": "squeak",
+      "event": "herd",
+      "variant": 0,
+      "source": 459
+    },
+    {
+      "file": "squeak-herd-1.ogg",
+      "voice": "squeak",
+      "event": "herd",
+      "variant": 1,
+      "source": 458
+    },
+    {
+      "file": "squeak-herd-2.ogg",
+      "voice": "squeak",
+      "event": "herd",
+      "variant": 2,
+      "source": 1544
+    },
+    {
+      "file": "chirp-idle-0.ogg",
+      "voice": "chirp",
+      "event": "idle",
+      "variant": 0,
+      "source": 1667
+    },
+    {
+      "file": "chirp-idle-1.ogg",
+      "voice": "chirp",
+      "event": "idle",
+      "variant": 1,
+      "source": 1668
+    },
+    {
+      "file": "chirp-idle-2.ogg",
+      "voice": "chirp",
+      "event": "idle",
+      "variant": 2,
+      "source": 1762
+    },
+    {
+      "file": "chirp-alert-0.ogg",
+      "voice": "chirp",
+      "event": "alert",
+      "variant": 0,
+      "source": 1667
+    },
+    {
+      "file": "chirp-alert-1.ogg",
+      "voice": "chirp",
+      "event": "alert",
+      "variant": 1,
+      "source": 1668
+    },
+    {
+      "file": "chirp-alert-2.ogg",
+      "voice": "chirp",
+      "event": "alert",
+      "variant": 2,
+      "source": 1762
+    },
+    {
+      "file": "chirp-flee-0.ogg",
+      "voice": "chirp",
+      "event": "flee",
+      "variant": 0,
+      "source": 1667
+    },
+    {
+      "file": "chirp-flee-1.ogg",
+      "voice": "chirp",
+      "event": "flee",
+      "variant": 1,
+      "source": 1668
+    },
+    {
+      "file": "chirp-flee-2.ogg",
+      "voice": "chirp",
+      "event": "flee",
+      "variant": 2,
+      "source": 1762
+    },
+    {
+      "file": "chirp-threat-0.ogg",
+      "voice": "chirp",
+      "event": "threat",
+      "variant": 0,
+      "source": 1667
+    },
+    {
+      "file": "chirp-threat-1.ogg",
+      "voice": "chirp",
+      "event": "threat",
+      "variant": 1,
+      "source": 1668
+    },
+    {
+      "file": "chirp-threat-2.ogg",
+      "voice": "chirp",
+      "event": "threat",
+      "variant": 2,
+      "source": 1762
+    },
+    {
+      "file": "chirp-attack-0.ogg",
+      "voice": "chirp",
+      "event": "attack",
+      "variant": 0,
+      "source": 1667
+    },
+    {
+      "file": "chirp-attack-1.ogg",
+      "voice": "chirp",
+      "event": "attack",
+      "variant": 1,
+      "source": 1668
+    },
+    {
+      "file": "chirp-attack-2.ogg",
+      "voice": "chirp",
+      "event": "attack",
+      "variant": 2,
+      "source": 1762
+    },
+    {
+      "file": "chirp-painLight-0.ogg",
+      "voice": "chirp",
+      "event": "painLight",
+      "variant": 0,
+      "source": 1762
+    },
+    {
+      "file": "chirp-painLight-1.ogg",
+      "voice": "chirp",
+      "event": "painLight",
+      "variant": 1,
+      "source": 1544
+    },
+    {
+      "file": "chirp-painLight-2.ogg",
+      "voice": "chirp",
+      "event": "painLight",
+      "variant": 2,
+      "source": 1668
+    },
+    {
+      "file": "chirp-painHeavy-0.ogg",
+      "voice": "chirp",
+      "event": "painHeavy",
+      "variant": 0,
+      "source": 1762
+    },
+    {
+      "file": "chirp-painHeavy-1.ogg",
+      "voice": "chirp",
+      "event": "painHeavy",
+      "variant": 1,
+      "source": 1544
+    },
+    {
+      "file": "chirp-painHeavy-2.ogg",
+      "voice": "chirp",
+      "event": "painHeavy",
+      "variant": 2,
+      "source": 1668
+    },
+    {
+      "file": "chirp-distress-0.ogg",
+      "voice": "chirp",
+      "event": "distress",
+      "variant": 0,
+      "source": 1762
+    },
+    {
+      "file": "chirp-distress-1.ogg",
+      "voice": "chirp",
+      "event": "distress",
+      "variant": 1,
+      "source": 1544
+    },
+    {
+      "file": "chirp-distress-2.ogg",
+      "voice": "chirp",
+      "event": "distress",
+      "variant": 2,
+      "source": 1668
+    },
+    {
+      "file": "chirp-death-0.ogg",
+      "voice": "chirp",
+      "event": "death",
+      "variant": 0,
+      "source": 1762
+    },
+    {
+      "file": "chirp-death-1.ogg",
+      "voice": "chirp",
+      "event": "death",
+      "variant": 1,
+      "source": 1544
+    },
+    {
+      "file": "chirp-death-2.ogg",
+      "voice": "chirp",
+      "event": "death",
+      "variant": 2,
+      "source": 1668
+    },
+    {
+      "file": "chirp-herd-0.ogg",
+      "voice": "chirp",
+      "event": "herd",
+      "variant": 0,
+      "source": 1667
+    },
+    {
+      "file": "chirp-herd-1.ogg",
+      "voice": "chirp",
+      "event": "herd",
+      "variant": 1,
+      "source": 1668
+    },
+    {
+      "file": "chirp-herd-2.ogg",
+      "voice": "chirp",
+      "event": "herd",
+      "variant": 2,
+      "source": 1762
+    },
+    {
+      "file": "screech-idle-0.ogg",
+      "voice": "screech",
+      "event": "idle",
+      "variant": 0,
+      "source": 2764
+    },
+    {
+      "file": "screech-idle-1.ogg",
+      "voice": "screech",
+      "event": "idle",
+      "variant": 1,
+      "source": 1762
+    },
+    {
+      "file": "screech-idle-2.ogg",
+      "voice": "screech",
+      "event": "idle",
+      "variant": 2,
+      "source": 2764
+    },
+    {
+      "file": "screech-alert-0.ogg",
+      "voice": "screech",
+      "event": "alert",
+      "variant": 0,
+      "source": 2764
+    },
+    {
+      "file": "screech-alert-1.ogg",
+      "voice": "screech",
+      "event": "alert",
+      "variant": 1,
+      "source": 1762
+    },
+    {
+      "file": "screech-alert-2.ogg",
+      "voice": "screech",
+      "event": "alert",
+      "variant": 2,
+      "source": 2764
+    },
+    {
+      "file": "screech-flee-0.ogg",
+      "voice": "screech",
+      "event": "flee",
+      "variant": 0,
+      "source": 2764
+    },
+    {
+      "file": "screech-flee-1.ogg",
+      "voice": "screech",
+      "event": "flee",
+      "variant": 1,
+      "source": 1762
+    },
+    {
+      "file": "screech-flee-2.ogg",
+      "voice": "screech",
+      "event": "flee",
+      "variant": 2,
+      "source": 2764
+    },
+    {
+      "file": "screech-threat-0.ogg",
+      "voice": "screech",
+      "event": "threat",
+      "variant": 0,
+      "source": 2764
+    },
+    {
+      "file": "screech-threat-1.ogg",
+      "voice": "screech",
+      "event": "threat",
+      "variant": 1,
+      "source": 1762
+    },
+    {
+      "file": "screech-threat-2.ogg",
+      "voice": "screech",
+      "event": "threat",
+      "variant": 2,
+      "source": 2764
+    },
+    {
+      "file": "screech-attack-0.ogg",
+      "voice": "screech",
+      "event": "attack",
+      "variant": 0,
+      "source": 2764
+    },
+    {
+      "file": "screech-attack-1.ogg",
+      "voice": "screech",
+      "event": "attack",
+      "variant": 1,
+      "source": 1762
+    },
+    {
+      "file": "screech-attack-2.ogg",
+      "voice": "screech",
+      "event": "attack",
+      "variant": 2,
+      "source": 2764
+    },
+    {
+      "file": "screech-painLight-0.ogg",
+      "voice": "screech",
+      "event": "painLight",
+      "variant": 0,
+      "source": 1762
+    },
+    {
+      "file": "screech-painLight-1.ogg",
+      "voice": "screech",
+      "event": "painLight",
+      "variant": 1,
+      "source": 1544
+    },
+    {
+      "file": "screech-painLight-2.ogg",
+      "voice": "screech",
+      "event": "painLight",
+      "variant": 2,
+      "source": 2764
+    },
+    {
+      "file": "screech-painHeavy-0.ogg",
+      "voice": "screech",
+      "event": "painHeavy",
+      "variant": 0,
+      "source": 1762
+    },
+    {
+      "file": "screech-painHeavy-1.ogg",
+      "voice": "screech",
+      "event": "painHeavy",
+      "variant": 1,
+      "source": 1544
+    },
+    {
+      "file": "screech-painHeavy-2.ogg",
+      "voice": "screech",
+      "event": "painHeavy",
+      "variant": 2,
+      "source": 2764
+    },
+    {
+      "file": "screech-distress-0.ogg",
+      "voice": "screech",
+      "event": "distress",
+      "variant": 0,
+      "source": 1762
+    },
+    {
+      "file": "screech-distress-1.ogg",
+      "voice": "screech",
+      "event": "distress",
+      "variant": 1,
+      "source": 1544
+    },
+    {
+      "file": "screech-distress-2.ogg",
+      "voice": "screech",
+      "event": "distress",
+      "variant": 2,
+      "source": 2764
+    },
+    {
+      "file": "screech-death-0.ogg",
+      "voice": "screech",
+      "event": "death",
+      "variant": 0,
+      "source": 1762
+    },
+    {
+      "file": "screech-death-1.ogg",
+      "voice": "screech",
+      "event": "death",
+      "variant": 1,
+      "source": 1544
+    },
+    {
+      "file": "screech-death-2.ogg",
+      "voice": "screech",
+      "event": "death",
+      "variant": 2,
+      "source": 2764
+    },
+    {
+      "file": "screech-herd-0.ogg",
+      "voice": "screech",
+      "event": "herd",
+      "variant": 0,
+      "source": 2764
+    },
+    {
+      "file": "screech-herd-1.ogg",
+      "voice": "screech",
+      "event": "herd",
+      "variant": 1,
+      "source": 1762
+    },
+    {
+      "file": "screech-herd-2.ogg",
+      "voice": "screech",
+      "event": "herd",
+      "variant": 2,
+      "source": 2764
+    },
+    {
+      "file": "croak-idle-0.ogg",
+      "voice": "croak",
+      "event": "idle",
+      "variant": 0,
+      "source": 819
+    },
+    {
+      "file": "croak-idle-1.ogg",
+      "voice": "croak",
+      "event": "idle",
+      "variant": 1,
+      "source": 1053
+    },
+    {
+      "file": "croak-idle-2.ogg",
+      "voice": "croak",
+      "event": "idle",
+      "variant": 2,
+      "source": 819
+    },
+    {
+      "file": "croak-alert-0.ogg",
+      "voice": "croak",
+      "event": "alert",
+      "variant": 0,
+      "source": 819
+    },
+    {
+      "file": "croak-alert-1.ogg",
+      "voice": "croak",
+      "event": "alert",
+      "variant": 1,
+      "source": 1053
+    },
+    {
+      "file": "croak-alert-2.ogg",
+      "voice": "croak",
+      "event": "alert",
+      "variant": 2,
+      "source": 819
+    },
+    {
+      "file": "croak-flee-0.ogg",
+      "voice": "croak",
+      "event": "flee",
+      "variant": 0,
+      "source": 819
+    },
+    {
+      "file": "croak-flee-1.ogg",
+      "voice": "croak",
+      "event": "flee",
+      "variant": 1,
+      "source": 1053
+    },
+    {
+      "file": "croak-flee-2.ogg",
+      "voice": "croak",
+      "event": "flee",
+      "variant": 2,
+      "source": 819
+    },
+    {
+      "file": "croak-threat-0.ogg",
+      "voice": "croak",
+      "event": "threat",
+      "variant": 0,
+      "source": 819
+    },
+    {
+      "file": "croak-threat-1.ogg",
+      "voice": "croak",
+      "event": "threat",
+      "variant": 1,
+      "source": 1053
+    },
+    {
+      "file": "croak-threat-2.ogg",
+      "voice": "croak",
+      "event": "threat",
+      "variant": 2,
+      "source": 819
+    },
+    {
+      "file": "croak-attack-0.ogg",
+      "voice": "croak",
+      "event": "attack",
+      "variant": 0,
+      "source": 819
+    },
+    {
+      "file": "croak-attack-1.ogg",
+      "voice": "croak",
+      "event": "attack",
+      "variant": 1,
+      "source": 1053
+    },
+    {
+      "file": "croak-attack-2.ogg",
+      "voice": "croak",
+      "event": "attack",
+      "variant": 2,
+      "source": 819
+    },
+    {
+      "file": "croak-painLight-0.ogg",
+      "voice": "croak",
+      "event": "painLight",
+      "variant": 0,
+      "source": 819
+    },
+    {
+      "file": "croak-painLight-1.ogg",
+      "voice": "croak",
+      "event": "painLight",
+      "variant": 1,
+      "source": 1544
+    },
+    {
+      "file": "croak-painLight-2.ogg",
+      "voice": "croak",
+      "event": "painLight",
+      "variant": 2,
+      "source": 1053
+    },
+    {
+      "file": "croak-painHeavy-0.ogg",
+      "voice": "croak",
+      "event": "painHeavy",
+      "variant": 0,
+      "source": 819
+    },
+    {
+      "file": "croak-painHeavy-1.ogg",
+      "voice": "croak",
+      "event": "painHeavy",
+      "variant": 1,
+      "source": 1544
+    },
+    {
+      "file": "croak-painHeavy-2.ogg",
+      "voice": "croak",
+      "event": "painHeavy",
+      "variant": 2,
+      "source": 1053
+    },
+    {
+      "file": "croak-distress-0.ogg",
+      "voice": "croak",
+      "event": "distress",
+      "variant": 0,
+      "source": 819
+    },
+    {
+      "file": "croak-distress-1.ogg",
+      "voice": "croak",
+      "event": "distress",
+      "variant": 1,
+      "source": 1544
+    },
+    {
+      "file": "croak-distress-2.ogg",
+      "voice": "croak",
+      "event": "distress",
+      "variant": 2,
+      "source": 1053
+    },
+    {
+      "file": "croak-death-0.ogg",
+      "voice": "croak",
+      "event": "death",
+      "variant": 0,
+      "source": 819
+    },
+    {
+      "file": "croak-death-1.ogg",
+      "voice": "croak",
+      "event": "death",
+      "variant": 1,
+      "source": 1544
+    },
+    {
+      "file": "croak-death-2.ogg",
+      "voice": "croak",
+      "event": "death",
+      "variant": 2,
+      "source": 1053
+    },
+    {
+      "file": "croak-herd-0.ogg",
+      "voice": "croak",
+      "event": "herd",
+      "variant": 0,
+      "source": 819
+    },
+    {
+      "file": "croak-herd-1.ogg",
+      "voice": "croak",
+      "event": "herd",
+      "variant": 1,
+      "source": 1053
+    },
+    {
+      "file": "croak-herd-2.ogg",
+      "voice": "croak",
+      "event": "herd",
+      "variant": 2,
+      "source": 819
+    },
+    {
+      "file": "hiss-idle-0.ogg",
+      "voice": "hiss",
+      "event": "idle",
+      "variant": 0,
+      "source": 1885
+    },
+    {
+      "file": "hiss-idle-1.ogg",
+      "voice": "hiss",
+      "event": "idle",
+      "variant": 1,
+      "source": 1400
+    },
+    {
+      "file": "hiss-idle-2.ogg",
+      "voice": "hiss",
+      "event": "idle",
+      "variant": 2,
+      "source": 1885
+    },
+    {
+      "file": "hiss-alert-0.ogg",
+      "voice": "hiss",
+      "event": "alert",
+      "variant": 0,
+      "source": 1885
+    },
+    {
+      "file": "hiss-alert-1.ogg",
+      "voice": "hiss",
+      "event": "alert",
+      "variant": 1,
+      "source": 1400
+    },
+    {
+      "file": "hiss-alert-2.ogg",
+      "voice": "hiss",
+      "event": "alert",
+      "variant": 2,
+      "source": 1885
+    },
+    {
+      "file": "hiss-flee-0.ogg",
+      "voice": "hiss",
+      "event": "flee",
+      "variant": 0,
+      "source": 1885
+    },
+    {
+      "file": "hiss-flee-1.ogg",
+      "voice": "hiss",
+      "event": "flee",
+      "variant": 1,
+      "source": 1400
+    },
+    {
+      "file": "hiss-flee-2.ogg",
+      "voice": "hiss",
+      "event": "flee",
+      "variant": 2,
+      "source": 1885
+    },
+    {
+      "file": "hiss-threat-0.ogg",
+      "voice": "hiss",
+      "event": "threat",
+      "variant": 0,
+      "source": 1885
+    },
+    {
+      "file": "hiss-threat-1.ogg",
+      "voice": "hiss",
+      "event": "threat",
+      "variant": 1,
+      "source": 1400
+    },
+    {
+      "file": "hiss-threat-2.ogg",
+      "voice": "hiss",
+      "event": "threat",
+      "variant": 2,
+      "source": 1885
+    },
+    {
+      "file": "hiss-attack-0.ogg",
+      "voice": "hiss",
+      "event": "attack",
+      "variant": 0,
+      "source": 1885
+    },
+    {
+      "file": "hiss-attack-1.ogg",
+      "voice": "hiss",
+      "event": "attack",
+      "variant": 1,
+      "source": 1400
+    },
+    {
+      "file": "hiss-attack-2.ogg",
+      "voice": "hiss",
+      "event": "attack",
+      "variant": 2,
+      "source": 1885
+    },
+    {
+      "file": "hiss-painLight-0.ogg",
+      "voice": "hiss",
+      "event": "painLight",
+      "variant": 0,
+      "source": 1400
+    },
+    {
+      "file": "hiss-painLight-1.ogg",
+      "voice": "hiss",
+      "event": "painLight",
+      "variant": 1,
+      "source": 1885
+    },
+    {
+      "file": "hiss-painLight-2.ogg",
+      "voice": "hiss",
+      "event": "painLight",
+      "variant": 2,
+      "source": 1544
+    },
+    {
+      "file": "hiss-painHeavy-0.ogg",
+      "voice": "hiss",
+      "event": "painHeavy",
+      "variant": 0,
+      "source": 1400
+    },
+    {
+      "file": "hiss-painHeavy-1.ogg",
+      "voice": "hiss",
+      "event": "painHeavy",
+      "variant": 1,
+      "source": 1885
+    },
+    {
+      "file": "hiss-painHeavy-2.ogg",
+      "voice": "hiss",
+      "event": "painHeavy",
+      "variant": 2,
+      "source": 1544
+    },
+    {
+      "file": "hiss-distress-0.ogg",
+      "voice": "hiss",
+      "event": "distress",
+      "variant": 0,
+      "source": 1400
+    },
+    {
+      "file": "hiss-distress-1.ogg",
+      "voice": "hiss",
+      "event": "distress",
+      "variant": 1,
+      "source": 1885
+    },
+    {
+      "file": "hiss-distress-2.ogg",
+      "voice": "hiss",
+      "event": "distress",
+      "variant": 2,
+      "source": 1544
+    },
+    {
+      "file": "hiss-death-0.ogg",
+      "voice": "hiss",
+      "event": "death",
+      "variant": 0,
+      "source": 1400
+    },
+    {
+      "file": "hiss-death-1.ogg",
+      "voice": "hiss",
+      "event": "death",
+      "variant": 1,
+      "source": 1885
+    },
+    {
+      "file": "hiss-death-2.ogg",
+      "voice": "hiss",
+      "event": "death",
+      "variant": 2,
+      "source": 1544
+    },
+    {
+      "file": "hiss-herd-0.ogg",
+      "voice": "hiss",
+      "event": "herd",
+      "variant": 0,
+      "source": 1885
+    },
+    {
+      "file": "hiss-herd-1.ogg",
+      "voice": "hiss",
+      "event": "herd",
+      "variant": 1,
+      "source": 1400
+    },
+    {
+      "file": "hiss-herd-2.ogg",
+      "voice": "hiss",
+      "event": "herd",
+      "variant": 2,
+      "source": 1885
+    },
+    {
+      "file": "click-idle-0.ogg",
+      "voice": "click",
+      "event": "idle",
+      "variant": 0,
+      "source": 1020
+    },
+    {
+      "file": "click-idle-1.ogg",
+      "voice": "click",
+      "event": "idle",
+      "variant": 1,
+      "source": 2396
+    },
+    {
+      "file": "click-idle-2.ogg",
+      "voice": "click",
+      "event": "idle",
+      "variant": 2,
+      "source": 1020
+    },
+    {
+      "file": "click-alert-0.ogg",
+      "voice": "click",
+      "event": "alert",
+      "variant": 0,
+      "source": 1020
+    },
+    {
+      "file": "click-alert-1.ogg",
+      "voice": "click",
+      "event": "alert",
+      "variant": 1,
+      "source": 2396
+    },
+    {
+      "file": "click-alert-2.ogg",
+      "voice": "click",
+      "event": "alert",
+      "variant": 2,
+      "source": 1020
+    },
+    {
+      "file": "click-flee-0.ogg",
+      "voice": "click",
+      "event": "flee",
+      "variant": 0,
+      "source": 1020
+    },
+    {
+      "file": "click-flee-1.ogg",
+      "voice": "click",
+      "event": "flee",
+      "variant": 1,
+      "source": 2396
+    },
+    {
+      "file": "click-flee-2.ogg",
+      "voice": "click",
+      "event": "flee",
+      "variant": 2,
+      "source": 1020
+    },
+    {
+      "file": "click-threat-0.ogg",
+      "voice": "click",
+      "event": "threat",
+      "variant": 0,
+      "source": 1020
+    },
+    {
+      "file": "click-threat-1.ogg",
+      "voice": "click",
+      "event": "threat",
+      "variant": 1,
+      "source": 2396
+    },
+    {
+      "file": "click-threat-2.ogg",
+      "voice": "click",
+      "event": "threat",
+      "variant": 2,
+      "source": 1020
+    },
+    {
+      "file": "click-attack-0.ogg",
+      "voice": "click",
+      "event": "attack",
+      "variant": 0,
+      "source": 1020
+    },
+    {
+      "file": "click-attack-1.ogg",
+      "voice": "click",
+      "event": "attack",
+      "variant": 1,
+      "source": 2396
+    },
+    {
+      "file": "click-attack-2.ogg",
+      "voice": "click",
+      "event": "attack",
+      "variant": 2,
+      "source": 1020
+    },
+    {
+      "file": "click-painLight-0.ogg",
+      "voice": "click",
+      "event": "painLight",
+      "variant": 0,
+      "source": 1020
+    },
+    {
+      "file": "click-painLight-1.ogg",
+      "voice": "click",
+      "event": "painLight",
+      "variant": 1,
+      "source": 1544
+    },
+    {
+      "file": "click-painLight-2.ogg",
+      "voice": "click",
+      "event": "painLight",
+      "variant": 2,
+      "source": 2396
+    },
+    {
+      "file": "click-painHeavy-0.ogg",
+      "voice": "click",
+      "event": "painHeavy",
+      "variant": 0,
+      "source": 1020
+    },
+    {
+      "file": "click-painHeavy-1.ogg",
+      "voice": "click",
+      "event": "painHeavy",
+      "variant": 1,
+      "source": 1544
+    },
+    {
+      "file": "click-painHeavy-2.ogg",
+      "voice": "click",
+      "event": "painHeavy",
+      "variant": 2,
+      "source": 2396
+    },
+    {
+      "file": "click-distress-0.ogg",
+      "voice": "click",
+      "event": "distress",
+      "variant": 0,
+      "source": 1020
+    },
+    {
+      "file": "click-distress-1.ogg",
+      "voice": "click",
+      "event": "distress",
+      "variant": 1,
+      "source": 1544
+    },
+    {
+      "file": "click-distress-2.ogg",
+      "voice": "click",
+      "event": "distress",
+      "variant": 2,
+      "source": 2396
+    },
+    {
+      "file": "click-death-0.ogg",
+      "voice": "click",
+      "event": "death",
+      "variant": 0,
+      "source": 1020
+    },
+    {
+      "file": "click-death-1.ogg",
+      "voice": "click",
+      "event": "death",
+      "variant": 1,
+      "source": 1544
+    },
+    {
+      "file": "click-death-2.ogg",
+      "voice": "click",
+      "event": "death",
+      "variant": 2,
+      "source": 2396
+    },
+    {
+      "file": "click-herd-0.ogg",
+      "voice": "click",
+      "event": "herd",
+      "variant": 0,
+      "source": 1020
+    },
+    {
+      "file": "click-herd-1.ogg",
+      "voice": "click",
+      "event": "herd",
+      "variant": 1,
+      "source": 2396
+    },
+    {
+      "file": "click-herd-2.ogg",
+      "voice": "click",
+      "event": "herd",
+      "variant": 2,
+      "source": 1020
+    },
+    {
+      "file": "buzz-idle-0.ogg",
+      "voice": "buzz",
+      "event": "idle",
+      "variant": 0,
+      "source": 2396
+    },
+    {
+      "file": "buzz-idle-1.ogg",
+      "voice": "buzz",
+      "event": "idle",
+      "variant": 1,
+      "source": 1000
+    },
+    {
+      "file": "buzz-idle-2.ogg",
+      "voice": "buzz",
+      "event": "idle",
+      "variant": 2,
+      "source": 2396
+    },
+    {
+      "file": "buzz-alert-0.ogg",
+      "voice": "buzz",
+      "event": "alert",
+      "variant": 0,
+      "source": 2396
+    },
+    {
+      "file": "buzz-alert-1.ogg",
+      "voice": "buzz",
+      "event": "alert",
+      "variant": 1,
+      "source": 1000
+    },
+    {
+      "file": "buzz-alert-2.ogg",
+      "voice": "buzz",
+      "event": "alert",
+      "variant": 2,
+      "source": 2396
+    },
+    {
+      "file": "buzz-flee-0.ogg",
+      "voice": "buzz",
+      "event": "flee",
+      "variant": 0,
+      "source": 2396
+    },
+    {
+      "file": "buzz-flee-1.ogg",
+      "voice": "buzz",
+      "event": "flee",
+      "variant": 1,
+      "source": 1000
+    },
+    {
+      "file": "buzz-flee-2.ogg",
+      "voice": "buzz",
+      "event": "flee",
+      "variant": 2,
+      "source": 2396
+    },
+    {
+      "file": "buzz-threat-0.ogg",
+      "voice": "buzz",
+      "event": "threat",
+      "variant": 0,
+      "source": 2396
+    },
+    {
+      "file": "buzz-threat-1.ogg",
+      "voice": "buzz",
+      "event": "threat",
+      "variant": 1,
+      "source": 1000
+    },
+    {
+      "file": "buzz-threat-2.ogg",
+      "voice": "buzz",
+      "event": "threat",
+      "variant": 2,
+      "source": 2396
+    },
+    {
+      "file": "buzz-attack-0.ogg",
+      "voice": "buzz",
+      "event": "attack",
+      "variant": 0,
+      "source": 2396
+    },
+    {
+      "file": "buzz-attack-1.ogg",
+      "voice": "buzz",
+      "event": "attack",
+      "variant": 1,
+      "source": 1000
+    },
+    {
+      "file": "buzz-attack-2.ogg",
+      "voice": "buzz",
+      "event": "attack",
+      "variant": 2,
+      "source": 2396
+    },
+    {
+      "file": "buzz-painLight-0.ogg",
+      "voice": "buzz",
+      "event": "painLight",
+      "variant": 0,
+      "source": 1000
+    },
+    {
+      "file": "buzz-painLight-1.ogg",
+      "voice": "buzz",
+      "event": "painLight",
+      "variant": 1,
+      "source": 1544
+    },
+    {
+      "file": "buzz-painLight-2.ogg",
+      "voice": "buzz",
+      "event": "painLight",
+      "variant": 2,
+      "source": 2396
+    },
+    {
+      "file": "buzz-painHeavy-0.ogg",
+      "voice": "buzz",
+      "event": "painHeavy",
+      "variant": 0,
+      "source": 1000
+    },
+    {
+      "file": "buzz-painHeavy-1.ogg",
+      "voice": "buzz",
+      "event": "painHeavy",
+      "variant": 1,
+      "source": 1544
+    },
+    {
+      "file": "buzz-painHeavy-2.ogg",
+      "voice": "buzz",
+      "event": "painHeavy",
+      "variant": 2,
+      "source": 2396
+    },
+    {
+      "file": "buzz-distress-0.ogg",
+      "voice": "buzz",
+      "event": "distress",
+      "variant": 0,
+      "source": 1000
+    },
+    {
+      "file": "buzz-distress-1.ogg",
+      "voice": "buzz",
+      "event": "distress",
+      "variant": 1,
+      "source": 1544
+    },
+    {
+      "file": "buzz-distress-2.ogg",
+      "voice": "buzz",
+      "event": "distress",
+      "variant": 2,
+      "source": 2396
+    },
+    {
+      "file": "buzz-death-0.ogg",
+      "voice": "buzz",
+      "event": "death",
+      "variant": 0,
+      "source": 1000
+    },
+    {
+      "file": "buzz-death-1.ogg",
+      "voice": "buzz",
+      "event": "death",
+      "variant": 1,
+      "source": 1544
+    },
+    {
+      "file": "buzz-death-2.ogg",
+      "voice": "buzz",
+      "event": "death",
+      "variant": 2,
+      "source": 2396
+    },
+    {
+      "file": "buzz-herd-0.ogg",
+      "voice": "buzz",
+      "event": "herd",
+      "variant": 0,
+      "source": 2396
+    },
+    {
+      "file": "buzz-herd-1.ogg",
+      "voice": "buzz",
+      "event": "herd",
+      "variant": 1,
+      "source": 1000
+    },
+    {
+      "file": "buzz-herd-2.ogg",
+      "voice": "buzz",
+      "event": "herd",
+      "variant": 2,
+      "source": 2396
+    },
+    {
+      "file": "hum-idle-0.ogg",
+      "voice": "hum",
+      "event": "idle",
+      "variant": 0,
+      "source": 797
+    },
+    {
+      "file": "hum-idle-1.ogg",
+      "voice": "hum",
+      "event": "idle",
+      "variant": 1,
+      "source": 1000
+    },
+    {
+      "file": "hum-idle-2.ogg",
+      "voice": "hum",
+      "event": "idle",
+      "variant": 2,
+      "source": 797
+    },
+    {
+      "file": "hum-alert-0.ogg",
+      "voice": "hum",
+      "event": "alert",
+      "variant": 0,
+      "source": 797
+    },
+    {
+      "file": "hum-alert-1.ogg",
+      "voice": "hum",
+      "event": "alert",
+      "variant": 1,
+      "source": 1000
+    },
+    {
+      "file": "hum-alert-2.ogg",
+      "voice": "hum",
+      "event": "alert",
+      "variant": 2,
+      "source": 797
+    },
+    {
+      "file": "hum-flee-0.ogg",
+      "voice": "hum",
+      "event": "flee",
+      "variant": 0,
+      "source": 797
+    },
+    {
+      "file": "hum-flee-1.ogg",
+      "voice": "hum",
+      "event": "flee",
+      "variant": 1,
+      "source": 1000
+    },
+    {
+      "file": "hum-flee-2.ogg",
+      "voice": "hum",
+      "event": "flee",
+      "variant": 2,
+      "source": 797
+    },
+    {
+      "file": "hum-threat-0.ogg",
+      "voice": "hum",
+      "event": "threat",
+      "variant": 0,
+      "source": 797
+    },
+    {
+      "file": "hum-threat-1.ogg",
+      "voice": "hum",
+      "event": "threat",
+      "variant": 1,
+      "source": 1000
+    },
+    {
+      "file": "hum-threat-2.ogg",
+      "voice": "hum",
+      "event": "threat",
+      "variant": 2,
+      "source": 797
+    },
+    {
+      "file": "hum-attack-0.ogg",
+      "voice": "hum",
+      "event": "attack",
+      "variant": 0,
+      "source": 797
+    },
+    {
+      "file": "hum-attack-1.ogg",
+      "voice": "hum",
+      "event": "attack",
+      "variant": 1,
+      "source": 1000
+    },
+    {
+      "file": "hum-attack-2.ogg",
+      "voice": "hum",
+      "event": "attack",
+      "variant": 2,
+      "source": 797
+    },
+    {
+      "file": "hum-painLight-0.ogg",
+      "voice": "hum",
+      "event": "painLight",
+      "variant": 0,
+      "source": 797
+    },
+    {
+      "file": "hum-painLight-1.ogg",
+      "voice": "hum",
+      "event": "painLight",
+      "variant": 1,
+      "source": 1544
+    },
+    {
+      "file": "hum-painLight-2.ogg",
+      "voice": "hum",
+      "event": "painLight",
+      "variant": 2,
+      "source": 1000
+    },
+    {
+      "file": "hum-painHeavy-0.ogg",
+      "voice": "hum",
+      "event": "painHeavy",
+      "variant": 0,
+      "source": 797
+    },
+    {
+      "file": "hum-painHeavy-1.ogg",
+      "voice": "hum",
+      "event": "painHeavy",
+      "variant": 1,
+      "source": 1544
+    },
+    {
+      "file": "hum-painHeavy-2.ogg",
+      "voice": "hum",
+      "event": "painHeavy",
+      "variant": 2,
+      "source": 1000
+    },
+    {
+      "file": "hum-distress-0.ogg",
+      "voice": "hum",
+      "event": "distress",
+      "variant": 0,
+      "source": 797
+    },
+    {
+      "file": "hum-distress-1.ogg",
+      "voice": "hum",
+      "event": "distress",
+      "variant": 1,
+      "source": 1544
+    },
+    {
+      "file": "hum-distress-2.ogg",
+      "voice": "hum",
+      "event": "distress",
+      "variant": 2,
+      "source": 1000
+    },
+    {
+      "file": "hum-death-0.ogg",
+      "voice": "hum",
+      "event": "death",
+      "variant": 0,
+      "source": 797
+    },
+    {
+      "file": "hum-death-1.ogg",
+      "voice": "hum",
+      "event": "death",
+      "variant": 1,
+      "source": 1544
+    },
+    {
+      "file": "hum-death-2.ogg",
+      "voice": "hum",
+      "event": "death",
+      "variant": 2,
+      "source": 1000
+    },
+    {
+      "file": "hum-herd-0.ogg",
+      "voice": "hum",
+      "event": "herd",
+      "variant": 0,
+      "source": 797
+    },
+    {
+      "file": "hum-herd-1.ogg",
+      "voice": "hum",
+      "event": "herd",
+      "variant": 1,
+      "source": 1000
+    },
+    {
+      "file": "hum-herd-2.ogg",
+      "voice": "hum",
+      "event": "herd",
+      "variant": 2,
+      "source": 797
+    }
+  ]
+}

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { moodVocal, painVocal, vocalSound, VOCAL_EVENTS } from "../src/audio/wildlife-vocals.ts";
 import { SPECIES } from "../src/content/species/index.ts";
 import { PLAN_BONES, regionOf } from "../src/content/species/rig.ts";
+import { readFileSync } from "node:fs";
 import { SOUNDS } from "../src/audio/synth.ts";
 
 describe("wildlife vocals", () => {
@@ -21,17 +22,17 @@ describe("wildlife vocals", () => {
     expect(painVocal(4, 20, 90)).toBe("distress");
   });
 
-  it("gives every species a synthesised clip for every vocal event", () => {
+  it("gives every species a recorded call for every vocal event", () => {
+    const manifest = JSON.parse(readFileSync(new URL("../public/assets/wildlife/voice/manifest.json", import.meta.url), "utf8")) as {
+      clips: { file: string; voice: string; event: string }[];
+      sources: { licence: string }[];
+    };
+    expect(manifest.sources.every((s) => s.licence === "CC0-1.0")).toBe(true);
     for (const s of SPECIES) {
       for (const event of VOCAL_EVENTS) {
-        const name = vocalSound(s.id, event);
-        const def = SOUNDS[name];
-        expect(def, name).toBeTruthy();
-        expect(def![1]).toBeGreaterThanOrEqual(3);
-        expect(def![1]).toBeLessThanOrEqual(6);
-        const buf = def![0](3);
-        expect(buf.length).toBeGreaterThan(1000);
-        expect(buf.some((v) => Math.abs(v) > 0.01)).toBe(true);
+        const clips = manifest.clips.filter((c) => c.voice === s.voice && c.event === event);
+        expect(clips.length, `${s.id} ${event}`).toBeGreaterThanOrEqual(3);
+        expect(SOUNDS[vocalSound(s.id, event)], vocalSound(s.id, event)).toBeTruthy();
       }
     }
   });

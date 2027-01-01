@@ -13,6 +13,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const outDir = path.join(root, "docs/qa/wildlife", stage);
 await mkdir(outDir, { recursive: true });
 
+const ONLY = new Set((process.env.CAPTURE_ONLY ?? "").split(",").map((id) => id.trim()).filter(Boolean));
 const SPECIES = [
   ["coast", "strand-crab"],
   ["coast", "sailwing"],
@@ -88,11 +89,29 @@ try {
   await hooks(page, (h) => {
     h.manual(true);
     h.app.hud.root.style.opacity = "0";
+    h.app.game.stage.showView = false;
+    h.app.game.stage.viewScene.visible = false;
+    const camSys = h.app.game.sys.camera;
+    if (!camSys.__wildlifeLock) {
+      camSys.__wildlifeLock = true;
+      const frame = camSys.frame.bind(camSys);
+      camSys.frame = (f) => {
+        frame(f);
+        const lens = window.__WILDLIFE_LENS__;
+        if (!lens) return;
+        const cam = h.app.game.stage.camera;
+        cam.position.set(lens.at[0], lens.at[1], lens.at[2]);
+        cam.lookAt(lens.to[0], lens.to[1], lens.to[2]);
+        cam.fov = lens.fov;
+        cam.updateProjectionMatrix();
+        cam.updateMatrixWorld();
+      };
+    }
     const lamp = h.app.game.sys.lamp;
     const frame = lamp.frame.bind(lamp);
     lamp.frame = () => {
       frame();
-      if (lamp.on && h.app.game.stage.under > 0.3) h.app.game.stage.fx.spot.intensity = 38;
+      if (lamp.on && h.app.game.stage.under > 0.3) h.app.game.stage.fx.spot.intensity = 4.6;
     };
   });
   await page.waitForTimeout(800);
@@ -106,13 +125,17 @@ try {
     const wild = g.sys.fauna.wildlife;
     const step = wild.step.bind(wild);
     wild.step = () => {};
-    g.player.crouching = a.h < 0.62;
-    g.player.eye = g.player.crouching ? 1.08 : 1.66;
+    g.player.crouching = dist < 1.7 || a.h < 0.62;
     a.x = g.player.x - Math.sin(g.player.yaw) * dist;
     a.z = g.player.z - Math.cos(g.player.yaw) * dist;
     a.vx = 0;
     a.vz = 0;
     a.speed = 0;
+    a.alive = true;
+    if (a.mood === "dead") a.mood = "rest";
+    a.hp = Math.max(a.hp, a.genome.hp);
+    a.roll = 0;
+    a.pitch = 0;
     a.yaw = g.player.yaw + Math.PI + 0.72;
     if (a.flies || a.species.habitat === "air" || a.species.habitat === "caveAir") {
       a.y = g.player.y + (g.player.crouching ? 1.05 : 1.38);
@@ -122,12 +145,34 @@ try {
     a.visual.x = a.x;
     a.visual.y = a.y;
     a.visual.z = a.z;
+    g.player.eye = g.player.crouching ? Math.max(0.72, a.y + a.h * 0.72) : 1.66;
     g.player.pitch = Math.atan2(a.y + a.h * 0.5 - (g.player.y + g.player.eye), dist);
     h.step(0.02, true);
-    wild.step = step;
+    // Cave collision can shove the animal off the framed spot. Put it back and aim again.
+    a.x = g.player.x - Math.sin(g.player.yaw) * dist;
+    a.z = g.player.z - Math.cos(g.player.yaw) * dist;
+    if (!(a.flies || a.species.habitat === "air" || a.species.habitat === "caveAir" || a.floats)) {
+      a.y = g.stage.collision.groundAt(a.x, a.z, g.player.y + 2, 0);
+    }
+    a.visual.x = a.x;
+    a.visual.y = a.y;
+    a.visual.z = a.z;
+    g.player.eye = g.player.crouching ? Math.max(0.72, a.y + a.h * 0.72) : 1.66;
+    g.player.pitch = Math.atan2(a.y + a.h * 0.5 - (g.player.y + g.player.eye), dist);
+    const side = dist < 3 ? 0.42 : 0.55;
+    window.__WILDLIFE_LENS__ = {
+      at: [g.player.x + Math.cos(g.player.yaw) * side, a.y + Math.max(0.42, a.h * (a.species.id === "basalt-ox" ? 0.72 : 0.52)), g.player.z - Math.sin(g.player.yaw) * side],
+      to: [a.x, a.y + a.h * (a.species.id === "basalt-ox" ? 0.62 : 0.46), a.z],
+      fov: a.species.id === "basalt-ox" ? 40 : dist < 3 ? 36 : 42,
+    };
+    h.step(0.02, true);
+    // Keep the animal planted until the screenshot. The next step would walk it off the mark.
+    wild.step = () => {};
+    window.__WILDLIFE_STEP__ = step;
   };
 
   for (const [biome, id] of SPECIES) {
+    if (ONLY.size && !ONLY.has(id)) continue;
     await hooks(
       page,
       (h, spec) => {
@@ -146,8 +191,25 @@ try {
           x = w.forest.x;
           z = w.forest.z;
         } else if (spec.biome === "volcano") {
-          x = w.volcano.x + w.volcano.rim + 28;
-          z = w.volcano.z;
+          x = w.volcano.x + w.volcano.rim + 78;
+          z = w.volcano.z + 28;
+          let best = -1e9;
+          for (let dx = -24; dx <= 24; dx += 3) {
+            for (let dz = -24; dz <= 24; dz += 3) {
+              const sx = x + dx;
+              const sz = z + dz;
+              const h0 = g.stage.collision.groundAt(sx, sz, 1e4, 0);
+              const h1 = g.stage.collision.groundAt(sx + 4, sz, 1e4, 0);
+              const h2 = g.stage.collision.groundAt(sx, sz + 4, 1e4, 0);
+              const slope = Math.abs(h1 - h0) + Math.abs(h2 - h0);
+              const score = -slope * 4 - Math.hypot(dx, dz) * 0.02;
+              if (score > best) {
+                best = score;
+                x = sx;
+                z = sz;
+              }
+            }
+          }
         } else if (spec.biome === "caves") {
           const room = [...w.caveNodes].sort((a, b) => b.r - a.r)[0] ?? w.caveNodes[0];
           x = room.x;
@@ -179,8 +241,15 @@ try {
           }
         }
         if (spec.biome !== "caves" && spec.biome !== "coast" && g.sys.lamp.on) g.sys.lamp.toggle();
-        h.setState({ x, y, z, yaw: 0.35, time: spec.biome === "caves" ? 0.55 : 0.36, god: true });
+        const yaw = spec.biome === "volcano" ? Math.atan2(w.volcano.x - x, w.volcano.z - z) : 0.35;
+        h.setState({ x, y, z, yaw, time: spec.biome === "caves" ? 0.55 : spec.biome === "volcano" ? 0.58 : 0.48, god: true });
         h.spawn(spec.id, x + 2.4, z, 1, 0);
+        if (spec.biome === "caves") {
+          for (const animal of g.sys.fauna.wildlife.list) {
+            animal.y = g.stage.collision.groundAt(animal.x, animal.z, g.player.y + 2, 0);
+            animal.visual.y = animal.y;
+          }
+        }
       },
       { biome, id },
     );
@@ -200,16 +269,40 @@ try {
     const closeDist = await hooks(page, (h, spec) => {
       const a = h.app.game.sys.fauna.wildlife.list.find((c) => c.species.id === spec.id);
       if (!a) return 2.2;
-      const close = Math.min(3.6, Math.max(1.35, a.length * 1.15 + a.h * 0.7));
-      return spec.biome === "caves" ? Math.max(close, 2.8) : close;
+      const close = a.species.id === "moss-tapir"
+        ? 2.15
+        : a.species.id === "basalt-ox"
+          ? 3.55
+          : a.species.plan === "serpent"
+            ? 0.95
+            : a.species.plan === "fish"
+              ? 0.9
+              : Math.min(2.6, Math.max(1.55, a.h * 1.85));
+      return spec.biome === "caves" ? Math.min(2.1, Math.max(close * 0.95, 1.2)) : close;
     }, { id, biome });
     await hooks(page, frameAnimal, { id, dist: closeDist });
+    await hooks(page, (h) => {
+      h.app.game.stage.showView = false;
+      h.app.game.stage.viewScene.visible = false;
+      h.step(0.02, true);
+      h.app.game.stage.showView = false;
+      h.app.game.stage.viewScene.visible = false;
+    });
     const close = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 90 });
     await writeFile(path.join(outDir, `${id}-close.jpg`), Buffer.from(close.data, "base64"));
 
     await hooks(page, frameAnimal, { id, dist: Math.min(5.6, Math.max(3.2, closeDist * 1.7)) });
+    await hooks(page, (h) => {
+      h.app.game.stage.showView = false;
+      h.app.game.stage.viewScene.visible = false;
+    });
     const habitat = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 90 });
     await writeFile(path.join(outDir, `${id}-habitat.jpg`), Buffer.from(habitat.data, "base64"));
+    await hooks(page, (h) => {
+      const wild = h.app.game.sys.fauna.wildlife;
+      if (window.__WILDLIFE_STEP__) wild.step = window.__WILDLIFE_STEP__;
+      window.__WILDLIFE_LENS__ = null;
+    });
     const diag = await hooks(page, (h) => h.getDiagnostics());
     metrics.shots[id] = { biome, creatures: diag.game?.creatures ?? 0, triangles: diag.triangles, calls: diag.calls };
     console.log(`[${stage}] ${id} tris=${diag.triangles} creatures=${diag.game?.creatures}`);

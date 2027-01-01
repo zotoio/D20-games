@@ -198,7 +198,7 @@ function wildlifeCall(voice: string, event: VocalEvent, seed: number): Float32Ar
 
 for (const s of SPECIES) {
   for (const event of VOCAL_EVENTS) {
-    SOUNDS[`wild-${s.id}-${event}`] = [(seed) => wildlifeCall(s.voice, event, seed), 4, event === "idle" ? 0.28 : 0.34];
+    SOUNDS[`wild-${s.id}-${event}`] = [(seed) => wildlifeCall(s.voice, event, seed), 4, event === "idle" ? 0.72 : event === "death" || event === "painHeavy" || event === "distress" ? 0.95 : 0.84];
   }
 }
 

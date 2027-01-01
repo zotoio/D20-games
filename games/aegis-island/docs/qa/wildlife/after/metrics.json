@@ -1,193 +1,193 @@
 {
   "stage": "after",
-  "timestamp": "2027-01-01T13:49:52.139Z",
+  "timestamp": "2027-01-01T18:17:32.753Z",
   "gpu": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
   "shots": {
     "strand-crab": {
       "biome": "coast",
       "creatures": 1,
-      "triangles": 87939355,
-      "calls": 1212
+      "triangles": 88010729,
+      "calls": 814
     },
     "sailwing": {
       "biome": "coast",
       "creatures": 1,
-      "triangles": 88059351,
-      "calls": 1589
+      "triangles": 87995183,
+      "calls": 817
     },
     "reef-darter": {
       "biome": "coast",
       "creatures": 1,
-      "triangles": 87874407,
-      "calls": 1210
+      "triangles": 87742257,
+      "calls": 820
     },
     "shellback": {
       "biome": "coast",
       "creatures": 1,
-      "triangles": 88026515,
-      "calls": 1241
+      "triangles": 88084685,
+      "calls": 820
     },
     "tide-stalker": {
       "biome": "coast",
       "creatures": 1,
-      "triangles": 88035167,
-      "calls": 1446
+      "triangles": 87827801,
+      "calls": 866
     },
     "brine-lantern": {
       "biome": "coast",
       "creatures": 1,
-      "triangles": 88030685,
-      "calls": 1588
+      "triangles": 87966827,
+      "calls": 814
     },
     "wire-rat": {
       "biome": "city",
       "creatures": 1,
-      "triangles": 87354998,
-      "calls": 3771
+      "triangles": 87025970,
+      "calls": 2910
     },
     "slate-dove": {
       "biome": "city",
       "creatures": 1,
-      "triangles": 87319386,
-      "calls": 3827
+      "triangles": 86923270,
+      "calls": 2926
     },
     "alley-hound": {
       "biome": "city",
       "creatures": 1,
-      "triangles": 87379556,
-      "calls": 3799
+      "triangles": 86923168,
+      "calls": 2895
     },
     "duct-roach": {
       "biome": "city",
       "creatures": 1,
-      "triangles": 87333774,
-      "calls": 3773
+      "triangles": 86962114,
+      "calls": 2925
     },
     "stilt-fox": {
       "biome": "city",
       "creatures": 1,
-      "triangles": 87369032,
-      "calls": 3789
+      "triangles": 86900290,
+      "calls": 2902
     },
     "lamp-moth": {
       "biome": "city",
       "creatures": 1,
-      "triangles": 87307366,
-      "calls": 3821
+      "triangles": 86898370,
+      "calls": 2931
     },
     "moss-tapir": {
       "biome": "rainforest",
       "creatures": 1,
-      "triangles": 122846467,
-      "calls": 1032
+      "triangles": 122758839,
+      "calls": 898
     },
     "thornback": {
       "biome": "rainforest",
       "creatures": 1,
-      "triangles": 122857119,
-      "calls": 1006
+      "triangles": 122716347,
+      "calls": 823
     },
     "plume-glider": {
       "biome": "rainforest",
       "creatures": 1,
-      "triangles": 122790023,
-      "calls": 1008
+      "triangles": 122419563,
+      "calls": 825
     },
     "pond-leaper": {
       "biome": "rainforest",
       "creatures": 1,
-      "triangles": 122814879,
-      "calls": 1004
+      "triangles": 122570509,
+      "calls": 833
     },
     "jade-mantis": {
       "biome": "rainforest",
       "creatures": 1,
-      "triangles": 122772933,
-      "calls": 1006
+      "triangles": 122430843,
+      "calls": 822
     },
     "vine-serpent": {
       "biome": "rainforest",
       "creatures": 1,
-      "triangles": 122788431,
-      "calls": 1006
+      "triangles": 122260553,
+      "calls": 902
     },
     "fernstrider": {
       "biome": "rainforest",
       "creatures": 1,
-      "triangles": 122809383,
-      "calls": 1006
+      "triangles": 122508611,
+      "calls": 889
     },
     "ridge-ram": {
       "biome": "caves",
       "creatures": 1,
-      "triangles": 1152025,
-      "calls": 475
+      "triangles": 1083363,
+      "calls": 379
     },
     "hollow-bat": {
       "biome": "caves",
       "creatures": 1,
-      "triangles": 1115061,
-      "calls": 474
+      "triangles": 1021799,
+      "calls": 377
     },
     "blind-newt": {
       "biome": "caves",
       "creatures": 1,
-      "triangles": 1130661,
-      "calls": 459
+      "triangles": 1074057,
+      "calls": 380
     },
     "shard-crawler": {
       "biome": "caves",
       "creatures": 1,
-      "triangles": 1110958,
-      "calls": 460
+      "triangles": 1034233,
+      "calls": 374
     },
     "pale-weaver": {
       "biome": "caves",
       "creatures": 1,
-      "triangles": 1117785,
-      "calls": 459
+      "triangles": 1033953,
+      "calls": 373
     },
     "drift-lantern": {
       "biome": "caves",
       "creatures": 1,
-      "triangles": 1105507,
-      "calls": 473
+      "triangles": 1010627,
+      "calls": 368
     },
     "ember-skink": {
       "biome": "volcano",
       "creatures": 1,
-      "triangles": 85816270,
-      "calls": 1315
+      "triangles": 85457680,
+      "calls": 818
     },
     "ash-vulture": {
       "biome": "volcano",
       "creatures": 1,
-      "triangles": 85751846,
-      "calls": 1265
+      "triangles": 85304692,
+      "calls": 738
     },
     "magma-beetle": {
       "biome": "volcano",
       "creatures": 1,
-      "triangles": 85793688,
-      "calls": 1326
+      "triangles": 85346724,
+      "calls": 738
     },
     "basalt-ox": {
       "biome": "volcano",
       "creatures": 1,
-      "triangles": 85836318,
-      "calls": 1270
+      "triangles": 85311082,
+      "calls": 740
     },
     "cinder-wyrm": {
       "biome": "volcano",
       "creatures": 1,
-      "triangles": 85781846,
-      "calls": 1286
+      "triangles": 85286202,
+      "calls": 775
     },
     "soot-hopper": {
       "biome": "volcano",
       "creatures": 1,
-      "triangles": 85820716,
-      "calls": 1309
+      "triangles": 85505612,
+      "calls": 835
     }
   },
   "errors": []

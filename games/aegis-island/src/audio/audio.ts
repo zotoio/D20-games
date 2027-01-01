@@ -10,6 +10,7 @@ import { Score } from "./score.ts";
 import { RATE, SOUNDS, renderBed, type Bed } from "./synth.ts";
 import { VehicleAudioBank, makeTruePeakCurve, type VehicleBankSnapshot, type VehicleVoiceInput } from "./vehicle-audio.ts";
 import { Voices, npcClipId, radioClipId } from "./voices.ts";
+import { loadWildlifeBank } from "./wildlife-bank.ts";
 
 export interface EngineState {
   id?: string;
@@ -75,6 +76,8 @@ export class Audio {
   private readonly cache = new Map<string, AudioBuffer[]>();
   private readonly last = new Map<string, number>();
   private vehicleBank: VehicleAudioBank | null = null;
+  /** Resolves when the CC0 wildlife calls are decoded, or when loading fails and synth calls remain. */
+  wildlifeReady: Promise<number> = Promise.resolve(0);
   private score: Score | null = null;
   private readonly voicePlayer: Voices;
   private levels: AudioLevels = { master: 0.8, sfx: 0.9, music: 0.7, ambience: 0.9, weatherVolume: 0.9, wildlifeVolume: 0.9, engineVolume: 0.9, uiVolume: 0.9, voiceVolume: 1, dynamics: "normal", mono: false, heartbeat: true, combatMusic: true };
@@ -168,6 +171,7 @@ export class Audio {
     });
     // Begin lazy loading real CC0 + waveguide vehicle audio assets right after first gesture.
     this.vehicleBank.ensureLoaded();
+    this.wildlifeReady = loadWildlifeBank(ctx, this.cache).catch(() => 0);
     this.score = new Score(ctx, this.master);
     this.setLevels(this.levels);
     void this.voicePlayer.preloadManifest();
@@ -232,6 +236,8 @@ export class Audio {
   private buffers(name: string): AudioBuffer[] | null {
     const hit = this.cache.get(name);
     if (hit) return hit;
+    // Wildlife recordings replace the synth fallback. Do not cache the synth first.
+    if (name.startsWith("wild-")) return null;
     const def = SOUNDS[name];
     if (!def || !this.ctx) return null;
     const list = Array.from({ length: def[1] }, (_, i) => {

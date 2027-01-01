@@ -104,10 +104,10 @@ export class Wildlife {
     }
   }
 
-  /** Mobile keeps a small wildlife voice budget. */
-  takeVoice(): boolean {
+  /** Mobile keeps a small wildlife voice budget. Pain and death always get through. */
+  takeVoice(priority = false): boolean {
     const cap = this.settings.quality === "mobile" ? 4 : 12;
-    if (this.voices >= cap) return false;
+    if (!priority && this.voices >= cap) return false;
     this.voices++;
     return true;
   }

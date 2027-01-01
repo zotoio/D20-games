@@ -312,6 +312,7 @@ export async function renderAudioWav({ port, heard, frames, wavPath }) {
       window.AudioContext = new Proxy(AudioContext, { construct: () => ctx });
       const audio = new window.__GAME_TEST_HOOKS__.app.audio.constructor();
       audio.start();
+      await audio.wildlifeReady;
       let next = 0;
       const wait = (f) => {
         if (f >= frames) return;

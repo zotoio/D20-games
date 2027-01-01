@@ -142,7 +142,7 @@ export class Creature implements Target {
   onHurt(amount: number, dir: P3): void {
     const side = dir.x * Math.cos(this.yaw) - dir.z * Math.sin(this.yaw);
     this.hurtClip = Math.abs(side) < 0.25 ? "hurtF" : side > 0 ? "hurtR" : "hurtL";
-    this.hurtFor = 0.35;
+    this.hurtFor = 0.55;
     this.hurtHook?.(amount, dir);
   }
 
@@ -203,8 +203,12 @@ export class Creature implements Target {
 
   vocal(event: VocalEvent, gain = 1): void {
     const mobile = this.wild.settings.quality === "mobile";
-    if (!this.wild.takeVoice()) return;
-    this.callClock = event === "idle" ? rand(7, 22) : this.callClock;
+    const priority = event === "death" || event === "painLight" || event === "painHeavy" || event === "distress" || event === "alert";
+    if ((event === "flee" || event === "alert" || event === "threat") && this.callClock > 0.55 && this.callClock < 4) return;
+    if (!this.wild.takeVoice(priority)) return;
+    if (event === "idle") this.callClock = rand(7, 22);
+    else if (event === "alert" || event === "flee" || event === "threat") this.callClock = rand(1.1, 2.0);
+    else if (event === "painLight" || event === "painHeavy" || event === "distress") this.callClock = Math.max(this.callClock, 0.28);
     const size = 0.82 + Math.min(0.4, this.h * 0.18);
     const rate = mobile ? 1 : this.genome.pitch * size;
     this.wild.ev.sound(vocalSound(this.species.id, event), this, gain * vocalGain(event, mobile), rate, mobile);
@@ -330,8 +334,8 @@ export class Creature implements Target {
         this.vocal("distress", 0.9);
       }
     }
-    if (this.mood === "alert" && this.callClock > 4 && Math.random() < dt * 0.35) this.vocal("alert", 0.7);
-    if (this.mood === "flee" && Math.random() < dt * 0.25) this.vocal("flee", 0.75);
+    if (this.mood === "alert" && this.callClock <= 0.55 && Math.random() < dt * 0.8) this.vocal("alert", 0.7);
+    if (this.mood === "flee" && this.callClock <= 0.55 && Math.random() < dt * 0.7) this.vocal("flee", 0.75);
     if (this.mood === "attack" && this.windup > 0.2 && Math.random() < dt * 0.8) this.vocal("attack", 0.8);
     if (this.mood === "stalk" && Math.random() < dt * 0.2) this.vocal("threat", 0.7);
     const want = this.steer(dt);
@@ -635,11 +639,17 @@ export class Creature implements Target {
     v.x += (this.x - v.x) * k;
     v.y += (this.y - v.y) * k;
     v.z += (this.z - v.z) * k;
+    // The death clip already lays the body down. A second root roll drives it through the ground.
+    const dist = Math.hypot(this.x - stage.camera.position.x, this.z - stage.camera.position.z);
+    const pose = { mood: this.mood, stride: this.stride, flash: this.flash, hurt: this.alive ? this.hurtClip : "death", speed: Math.hypot(this.vx, this.vz), walk: this.species.walk * this.genome.speed, run: this.species.run * this.genome.speed, scale: this.size };
+    if (!this.alive) {
+      MAT.compose(POS.set(v.x, v.y + this.hop, v.z), QUAT.setFromEuler(EULER.set(this.pitch, this.yaw, 0, "YXZ")), SCALE.setScalar(this.size));
+      if (stage.wildlifeHeroes.draw(this.id, this.genome, MAT, pose, dist, dt)) return;
+    }
     // Rolling over needs lift, or half the body sinks into the ground.
     const lift = this.alive ? 0 : Math.abs(Math.sin(this.roll)) * this.genome.body.girth * this.genome.scale * this.size * 0.8 + (Math.abs(this.roll) > 2 ? this.h * 0.7 : 0);
     MAT.compose(POS.set(v.x, v.y + this.hop + lift, v.z), QUAT.setFromEuler(EULER.set(this.pitch, this.yaw, this.roll, "YXZ")), SCALE.setScalar(this.size));
-    const dist = Math.hypot(this.x - stage.camera.position.x, this.z - stage.camera.position.z);
-    const drawn = stage.wildlifeHeroes.draw(this.id, this.genome, MAT, { mood: this.mood, stride: this.stride, flash: this.flash, hurt: this.alive ? this.hurtClip : "death" }, dist, dt);
+    const drawn = stage.wildlifeHeroes.draw(this.id, this.genome, MAT, pose, dist, dt);
     if (!drawn) stage.creatures.draw(this.genome, MAT, { phase: this.phase % 64, stride: this.stride, spread: this.spread, pitch: this.headPitch, turn: this.look, flash: this.flash, offset: this.offset, glow: this.alive ? 1 : Math.max(0, 1 - this.deadFor) });
   }
 }

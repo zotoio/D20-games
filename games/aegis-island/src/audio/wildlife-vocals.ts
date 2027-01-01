@@ -36,6 +36,6 @@ export function vocalSound(speciesId: string, event: VocalEvent): string {
 }
 
 export function vocalGain(event: VocalEvent, mobile: boolean): number {
-  const base = event === "idle" ? 0.28 : event === "distress" ? 0.34 : event === "death" || event === "painHeavy" ? 0.42 : 0.36;
+  const base = event === "idle" ? 0.5 : event === "distress" ? 0.92 : event === "death" || event === "painHeavy" ? 1.05 : event === "painLight" || event === "alert" ? 0.88 : event === "flee" ? 0.74 : 0.56;
   return mobile ? base * 0.82 : base;
 }

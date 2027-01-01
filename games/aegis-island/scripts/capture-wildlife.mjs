@@ -136,7 +136,7 @@ try {
     a.hp = Math.max(a.hp, a.genome.hp);
     a.roll = 0;
     a.pitch = 0;
-    a.yaw = g.player.yaw + Math.PI + 0.72;
+    a.yaw = spec.id === "vine-serpent" || a.species.plan === "serpent" ? g.player.yaw + Math.PI * 0.5 : g.player.yaw + Math.PI + 0.72;
     if (a.flies || a.species.habitat === "air" || a.species.habitat === "caveAir") {
       a.y = g.player.y + (g.player.crouching ? 1.05 : 1.38);
       a.airborne = true;
@@ -162,7 +162,7 @@ try {
     const side = dist < 3 ? 0.42 : 0.55;
     window.__WILDLIFE_LENS__ = {
       at: [g.player.x + Math.cos(g.player.yaw) * side, a.y + Math.max(0.42, a.h * (a.species.id === "basalt-ox" ? 0.72 : 0.52)), g.player.z - Math.sin(g.player.yaw) * side],
-      to: [a.x, a.y + a.h * (a.species.id === "basalt-ox" ? 0.62 : 0.46), a.z],
+      to: [a.x, a.y + a.h * (a.species.id === "basalt-ox" ? 0.62 : a.species.plan === "serpent" ? 0.55 : 0.46), a.z],
       fov: a.species.id === "basalt-ox" ? 40 : dist < 3 ? 36 : 42,
     };
     h.step(0.02, true);
@@ -191,18 +191,18 @@ try {
           x = w.forest.x;
           z = w.forest.z;
         } else if (spec.biome === "volcano") {
-          x = w.volcano.x + w.volcano.rim + 78;
-          z = w.volcano.z + 28;
+          // Stay on the ash flank. rim+78 landed the ox on the coastal road above the water.
           let best = -1e9;
-          for (let dx = -24; dx <= 24; dx += 3) {
-            for (let dz = -24; dz <= 24; dz += 3) {
-              const sx = x + dx;
-              const sz = z + dz;
+          for (let a = 0; a < Math.PI * 2; a += 0.35) {
+            for (const rad of [w.volcano.rim + 28, w.volcano.rim + 46, w.volcano.rim + 64]) {
+              const sx = w.volcano.x + Math.cos(a) * rad;
+              const sz = w.volcano.z + Math.sin(a) * rad;
               const h0 = g.stage.collision.groundAt(sx, sz, 1e4, 0);
               const h1 = g.stage.collision.groundAt(sx + 4, sz, 1e4, 0);
               const h2 = g.stage.collision.groundAt(sx, sz + 4, 1e4, 0);
               const slope = Math.abs(h1 - h0) + Math.abs(h2 - h0);
-              const score = -slope * 4 - Math.hypot(dx, dz) * 0.02;
+              if (h0 < 14 || slope > 2.4) continue;
+              const score = h0 - slope * 6 - Math.abs(rad - (w.volcano.rim + 46)) * 0.04;
               if (score > best) {
                 best = score;
                 x = sx;
@@ -270,11 +270,11 @@ try {
       const a = h.app.game.sys.fauna.wildlife.list.find((c) => c.species.id === spec.id);
       if (!a) return 2.2;
       const close = a.species.id === "moss-tapir"
-        ? 2.15
+        ? 2.35
         : a.species.id === "basalt-ox"
-          ? 3.55
+          ? 3.8
           : a.species.plan === "serpent"
-            ? 0.95
+            ? 1.7
             : a.species.plan === "fish"
               ? 0.9
               : Math.min(2.6, Math.max(1.55, a.h * 1.85));

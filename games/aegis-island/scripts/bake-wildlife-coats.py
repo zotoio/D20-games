@@ -261,8 +261,9 @@ def bake(data: dict) -> None:
     hide = lift(as_rgb(data["hide"]))
     mark = lift(as_rgb(data["mark"]))
     if sid == "moss-tapir":
-        hide = np.clip(hide * 0.62, 0, 1)
-        mark = np.clip(mark * 0.7, 0, 1)
+        # Dark rainforest hide. The donkey palette reads as a pale farm animal.
+        hide = np.array([0.23, 0.2, 0.16], dtype=np.float32)
+        mark = np.array([0.34, 0.3, 0.23], dtype=np.float32)
     coat = COAT_BY_ID.get(sid, COAT.get(data["plan"], "hide"))
     if coat == "hide":
         luma = float(0.3 * hide[0] + 0.5 * hide[1] + 0.2 * hide[2])

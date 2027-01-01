@@ -356,9 +356,9 @@ def reshape_tapir() -> None:
     x0, x1, y0, y1, z0, z1 = world_bounds(objs)
     length = max(0.05, y1 - y0)
     height = max(0.05, z1 - z0)
-    width = max(0.05, x1 - x0)
-    # Head bone sits behind the donkey muzzle. A tapir face is short, with the lip dropped into a trunk.
-    snout = (head.y + 0.028 * length) if head is not None else (y0 + 0.7 * length)
+    # Keep the skull. Shorten only the muzzle ahead of the head bone, then drop the lip.
+    muzzle0 = (head.y + 0.02 * length) if head is not None else (y0 + 0.72 * length)
+    muzzle_len = max(0.04, y1 - muzzle0)
     moved = 0
     for obj in objs:
         mesh = obj.data
@@ -367,37 +367,33 @@ def reshape_tapir() -> None:
             co = obj.matrix_world @ vert.co
             front = (co.y - y0) / length
             up = (co.z - z0) / height
-            # Ears sit above the skull. Shorten the donkey spikes into rounded tapir ears.
-            if head is not None and co.z > head.z + 0.035 * height and co.y > head.y - 0.12 * length:
-                tip = min(1.0, (co.z - head.z - 0.035 * height) / (0.16 * height))
-                co.z -= 0.28 * height * tip
-                co.x *= 1.0 - 0.08 * tip
-                co.y -= 0.02 * length * tip
+            if head is not None and co.z > head.z + 0.04 * height and co.y > head.y - 0.1 * length:
+                tip = min(1.0, (co.z - head.z - 0.04 * height) / (0.18 * height))
+                co.z -= 0.22 * height * tip
+                co.x *= 1.0 + 0.12 * tip
                 moved += 1
-            elif head is not None and co.y > head.y + 0.002 * length and co.z < head.z + 0.14 * height:
-                # Pull the whole muzzle back together, then drop the lip into a short trunk.
-                pull = min(1.0, max(0.0, (co.y - head.y) / max(0.04, y1 - head.y)))
-                if co.y > snout:
-                    co.y = snout + (co.y - snout) * 0.12
-                co.z -= 0.16 * height * pull
-                co.x *= 1.0 + 0.28 * pull
+            elif head is not None and co.y > muzzle0 and co.z < head.z + 0.1 * height:
+                t = min(1.0, max(0.0, (co.y - muzzle0) / muzzle_len))
+                co.y = muzzle0 + (co.y - muzzle0) * 0.34
+                # Lower lip drops into a short trunk; the bridge stays attached to the skull.
+                if co.z < head.z + 0.01 * height:
+                    co.z -= 0.09 * height * t
+                co.x *= 1.0 + 0.14 * t
                 moved += 1
-            elif neck is not None and head is not None and neck.y + 0.02 * length < co.y < head.y and head.z - 0.08 * height < co.z < head.z + 0.02 * height:
-                t = min(1.0, (co.y - neck.y) / max(0.04, head.y - neck.y))
-                co.y -= 0.055 * length * t
+            elif neck is not None and head is not None and neck.y < co.y < head.y + 0.02 * length and abs(co.x) < 0.18 * length and co.z > head.z - 0.16 * height:
+                t = min(1.0, max(0.0, (co.y - neck.y) / max(0.04, head.y - neck.y)))
+                co.y -= 0.03 * length * t
+                co.z -= 0.07 * height * t
                 moved += 1
-            elif 0.16 < front < 0.68 and 0.18 < up < 0.72:
-                co.x *= 1.28
-                co.z -= 0.012 * height
+            elif 0.18 < front < 0.62 and 0.28 < up < 0.7 and (head is None or co.y < head.y - 0.02 * length):
+                co.x *= 1.16
                 moved += 1
-            elif co.y < y0 + 0.12 * length and z0 + 0.42 * height < co.z < z0 + 0.72 * height:
-                co.y = (y0 + 0.08 * length) + (co.y - (y0 + 0.08 * length)) * 0.55
+            elif co.y < y0 + 0.1 * length and z0 + 0.4 * height < co.z < z0 + 0.7 * height:
+                co.y = (y0 + 0.06 * length) + (co.y - (y0 + 0.06 * length)) * 0.45
                 moved += 1
-            elif head is not None and front > 0.58 and 0.48 < up < 0.76 and abs(co.x) < 0.18 * width:
-                co.x *= 1.06
             vert.co = inv @ co
         mesh.update()
-    print("TAPIR", moved, "head", None if head is None else (round(head.y, 3), round(head.z, 3)), "snout", round(snout, 3), "y", round(y0, 3), round(y1, 3), flush=True)
+    print("TAPIR", moved, "head", None if head is None else (round(head.y, 3), round(head.z, 3)), "muzzle0", round(muzzle0, 3), "y", round(y0, 3), round(y1, 3), flush=True)
 
 
 def add_ram_horns(arm) -> None:

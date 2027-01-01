@@ -926,7 +926,7 @@
       "IKFrontLeg.R",
       "FF.R"
     ],
-    "stride": 0.249,
+    "stride": 0.134,
     "walkSec": 1.167,
     "source": "Quaternius CC0 Donkey.glb, restyled in Blender 5.2 on zoto",
     "licence": "CC0-1.0",

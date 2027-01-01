@@ -855,9 +855,9 @@
   {
     "id": "moss-tapir",
     "plan": "beast",
-    "lod0": 16076,
-    "lod1": 16076,
-    "lod2": 16076,
+    "lod0": 16700,
+    "lod1": 16700,
+    "lod2": 16700,
     "anims": [
       "idle",
       "idle2",
@@ -918,7 +918,7 @@
       "IKFrontLeg.R",
       "FF.R"
     ],
-    "stride": 0.155,
+    "stride": 0.156,
     "walkSec": 1.167,
     "source": "Quaternius CC0 Cow.glb, restyled in Blender 5.2 on zoto",
     "licence": "CC0-1.0",

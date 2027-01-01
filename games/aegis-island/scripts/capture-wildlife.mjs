@@ -140,7 +140,8 @@ try {
     a.vz = 0;
     a.speed = 0;
     a.alive = true;
-    if (a.mood === "dead") a.mood = "rest";
+    // Hold the head up so the still shows the species profile, not a grazing cow pose.
+    a.mood = "alert";
     a.hp = Math.max(a.hp, a.genome.hp);
     a.roll = 0;
     a.pitch = 0;
@@ -157,6 +158,16 @@ try {
     g.player.pitch = Math.atan2(a.y + a.h * 0.5 - (g.player.y + g.player.eye), dist);
     h.step(0.02, true);
     // Cave collision can shove the animal off the framed spot. Put it back and aim again.
+    a.x = g.player.x - Math.sin(g.player.yaw) * dist;
+    a.z = g.player.z - Math.cos(g.player.yaw) * dist;
+    if (!(a.flies || a.species.habitat === "air" || a.species.habitat === "caveAir" || a.floats)) {
+      a.y = g.stage.collision.groundAt(a.x, a.z, 1e4, 0);
+    }
+    a.visual.x = a.x;
+    a.visual.y = a.y;
+    a.visual.z = a.z;
+    a.mood = "alert";
+    for (let i = 0; i < 10; i++) h.step(0.05, true);
     a.x = g.player.x - Math.sin(g.player.yaw) * dist;
     a.z = g.player.z - Math.cos(g.player.yaw) * dist;
     if (!(a.flies || a.species.habitat === "air" || a.species.habitat === "caveAir" || a.floats)) {
@@ -301,7 +312,7 @@ try {
       const a = h.app.game.sys.fauna.wildlife.list.find((c) => c.species.id === spec.id);
       if (!a) return 2.2;
       const close = a.species.id === "moss-tapir"
-        ? 3.7
+        ? 4.2
         : a.species.id === "basalt-ox"
           ? 5.8
           : a.species.plan === "serpent"
@@ -322,7 +333,7 @@ try {
     const close = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 90 });
     await writeFile(path.join(outDir, `${id}-close.jpg`), Buffer.from(close.data, "base64"));
 
-    await hooks(page, frameAnimal, { id, dist: id === "basalt-ox" ? 6.6 : id === "moss-tapir" ? 4.1 : Math.min(5.6, Math.max(3.2, closeDist * 1.7)) });
+    await hooks(page, frameAnimal, { id, dist: id === "basalt-ox" ? 6.6 : id === "moss-tapir" ? 4.8 : Math.min(5.6, Math.max(3.2, closeDist * 1.7)) });
     await hooks(page, (h) => {
       h.app.game.stage.showView = false;
       h.app.game.stage.viewScene.visible = false;

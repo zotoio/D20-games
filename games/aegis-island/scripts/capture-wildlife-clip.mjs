@@ -59,20 +59,22 @@ const sideLens = `(film, list, back, lift) => {
   film.lens = () => {
     const live = list.filter((c) => c.alive !== false);
     const pack = live.length ? live : list;
-    let x = 0, y = 0, z = 0;
-    for (const c of pack) { x += c.visual?.x ?? c.x; y += c.visual?.y ?? c.y; z += c.visual?.z ?? c.z; }
-    x /= pack.length; y /= pack.length; z /= pack.length;
+    const ordered = pack.slice().sort((a, b) => (a.visual?.x ?? a.x) - (b.visual?.x ?? b.x));
+    const focus = ordered[Math.floor(ordered.length / 2)] ?? pack[0];
+    const x = focus.visual?.x ?? focus.x;
+    const y = focus.visual?.y ?? focus.y;
+    const z = focus.visual?.z ?? focus.z;
     const g = window.__GAME_TEST_HOOKS__.app.game;
     g.player.time = 0.48;
-    // Stay on the open sand. A camera dropped onto a rock or into foliage loses the animal.
+    // Stay on the open sand. A camera dropped onto a rock or into a trunk loses the animal.
     let camZ = z - back;
     let ground = g.stage.collision.groundAt(x - 0.4, camZ, y + 2, 0);
-    if (ground > y + 0.7) {
-      camZ = z - back - 2.4;
+    if (ground > y + 0.55) {
+      camZ = z - back - 2.8;
       ground = g.stage.collision.groundAt(x - 0.4, camZ, y + 2, 0);
     }
-    const camY = Math.max(ground + 1.45, y + lift);
-    return { at: [x - 0.4, camY, camZ], to: [x + 0.15, y + 0.32, z], fov: 40 };
+    const camY = Math.max(ground + 1.55, y + lift);
+    return { at: [x - 0.55, camY, camZ], to: [x + 0.2, y + 0.38, z], fov: 42 };
   };
 }`;
 
@@ -85,11 +87,10 @@ const clearStage = `(g) => {
 
 const keepLane = `(list, lane, x0, x1) => {
   for (const c of list) {
-    if (c.alive === false) continue;
-    c.z += (lane - c.z) * 0.55;
-    if (Math.abs(c.z - lane) > 0.7) c.z = lane + Math.sign(c.z - lane) * 0.7;
-    if (c.x < x0) { c.x = x0; c.vx = Math.abs(c.vx); }
-    if (c.x > x1) { c.x = x1; c.vx = -Math.abs(c.vx); }
+    c.z += (lane - c.z) * 0.7;
+    if (Math.abs(c.z - lane) > 0.45) c.z = lane + Math.sign(c.z - lane) * 0.45;
+    if (c.x < x0) { c.x = x0; c.vx = Math.abs(c.vx || 0.4); }
+    if (c.x > x1) { c.x = x1; c.vx = -Math.abs(c.vx || 0.4); }
     c.visual.x = c.x;
     c.visual.z = c.z;
   }
@@ -166,8 +167,8 @@ const shots = {
         if (!pack.length) return;
         g.player.time = 0.48;
         (${clearStage})(g);
-        (${keepLane})(pack, g.player.z + 3.6, g.player.x - 1.2, g.player.x + 8.5);
-        (${sideLens})(film, pack, 6.2, 1.25);
+        (${keepLane})(pack, g.player.z + 3.6, g.player.x - 0.6, g.player.x + 6.4);
+        (${sideLens})(film, pack, 6.4, 1.35);
       };
     }`,
   ],
@@ -188,7 +189,7 @@ const shots = {
         g.player.time = 0.48;
         (${clearStage})(g);
         (${follow})(a, 4.6, 1.8);
-        (${keepLane})([a], lane, g.player.x - 1.4, g.player.x + 9);
+        (${keepLane})([a], lane, g.player.x - 0.8, g.player.x + 5.6);
         g.input.aim = a.alive;
         // Short burst, then the wounded animal flees, then a finishing shot.
         const burst = (t > 0.45 && t < 0.95) || (t > 2.8 && t < 4.6);
@@ -197,7 +198,7 @@ const shots = {
           g.input.fire = false;
           g.input.aim = false;
         }
-        (${sideLens})(film, [a], a.alive ? 5.4 : 5.0, a.alive ? 1.2 : 1.05);
+        (${sideLens})(film, [a], a.alive ? 5.6 : 5.2, a.alive ? 1.3 : 1.15);
       };
     }`,
   ],

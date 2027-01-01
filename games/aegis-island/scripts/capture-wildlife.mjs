@@ -191,18 +191,18 @@ try {
           x = w.forest.x;
           z = w.forest.z;
         } else if (spec.biome === "volcano") {
-          // Stay on the ash flank. rim+78 landed the ox on the coastal road above the water.
+          // The rim road is the flat ring near rim+28. Stand the ox on the ash slope inside it.
           let best = -1e9;
           for (let a = 0; a < Math.PI * 2; a += 0.35) {
-            for (const rad of [w.volcano.rim + 28, w.volcano.rim + 46, w.volcano.rim + 64]) {
+            for (const rad of [w.volcano.rim - 6, w.volcano.rim + 8, w.volcano.rim + 14]) {
               const sx = w.volcano.x + Math.cos(a) * rad;
               const sz = w.volcano.z + Math.sin(a) * rad;
               const h0 = g.stage.collision.groundAt(sx, sz, 1e4, 0);
               const h1 = g.stage.collision.groundAt(sx + 4, sz, 1e4, 0);
               const h2 = g.stage.collision.groundAt(sx, sz + 4, 1e4, 0);
               const slope = Math.abs(h1 - h0) + Math.abs(h2 - h0);
-              if (h0 < 14 || slope > 2.4) continue;
-              const score = h0 - slope * 6 - Math.abs(rad - (w.volcano.rim + 46)) * 0.04;
+              if (h0 < 120 || slope < 1.1 || slope > 4.2) continue;
+              const score = slope * 2 - Math.abs(rad - (w.volcano.rim + 8)) * 0.08;
               if (score > best) {
                 best = score;
                 x = sx;
@@ -272,7 +272,7 @@ try {
       const close = a.species.id === "moss-tapir"
         ? 2.35
         : a.species.id === "basalt-ox"
-          ? 3.8
+          ? 4.8
           : a.species.plan === "serpent"
             ? 1.7
             : a.species.plan === "fish"

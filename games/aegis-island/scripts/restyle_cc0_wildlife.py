@@ -269,24 +269,36 @@ def unwrap_tube(obj, tile: float) -> None:
             uv[loop_index].uv = ((angle / math.tau) * (math.tau * radius) / tile, along / tile)
 
 
+def unwrap_box(obj, tile: float) -> None:
+    """Box-map each face on its dominant axis so fur keeps detail on the flanks and legs."""
+    mesh = obj.data
+    if not mesh.uv_layers:
+        mesh.uv_layers.new(name="UVMap")
+    uv = mesh.uv_layers.active.data
+    normal_matrix = obj.matrix_world.to_3x3()
+    for poly in mesh.polygons:
+        normal = (normal_matrix @ poly.normal).normalized()
+        ax = max(range(3), key=lambda i: abs(normal[i]))
+        for loop_index in poly.loop_indices:
+            vert = mesh.vertices[mesh.loops[loop_index].vertex_index]
+            world = obj.matrix_world @ vert.co
+            if ax == 0:
+                uv[loop_index].uv = (world.y / tile, world.z / tile)
+            elif ax == 1:
+                uv[loop_index].uv = (world.x / tile, world.z / tile)
+            else:
+                uv[loop_index].uv = (world.x / tile, world.y / tile)
+
+
 def unwrap(obj, sid: str) -> None:
-    """Cube-project coats at a readable tile size. Smart islands made fur read as static."""
+    """Project coats at a readable tile size. Smart islands made fur read as static."""
     if obj.name.startswith("glint") or "sphere" in obj.name.lower():
         return
     tile = TILE.get(sid, 0.38 if sid in TUBE else 0.5)
     if sid in TUBE:
         unwrap_tube(obj, tile)
         return
-    mesh = obj.data
-    if not mesh.uv_layers:
-        mesh.uv_layers.new(name="UVMap")
-    bpy.ops.object.select_all(action="DESELECT")
-    obj.select_set(True)
-    bpy.context.view_layer.objects.active = obj
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.cube_project(cube_size=tile, correct_aspect=True, clip_to_bounds=False, scale_to_bounds=False)
-    bpy.ops.object.mode_set(mode="OBJECT")
+    unwrap_box(obj, tile)
 
 
 def as_rgb(value):

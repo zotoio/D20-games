@@ -218,8 +218,8 @@ export class MaterialLibrary {
 
   /**
    * Loads land maps from compressed KTX2 (`ktx2/1024` on High/Ultra, `512` on Medium, `256` on
-   * Low/Mobile) and the remaining world maps from WebP. Falls back cleanly to procedural maps
-   * on any individual fetch failure (e.g. offline unit tests).
+   * Low/Mobile) and the remaining world maps from WebP. Land maps have no WebP duplicate.
+   * Falls back cleanly to procedural maps on any individual fetch failure (e.g. offline unit tests).
    */
   async preload(
     tier: PbrTier,
@@ -235,7 +235,8 @@ export class MaterialLibrary {
     await Promise.all(
       names.map(async (name) => {
         try {
-          if (renderer && isLandSurface(name)) {
+          if (isLandSurface(name)) {
+            if (!renderer) return;
             const base = `assets/textures/ktx2/${landSize}/${name}`;
             const surface = await loadPackedKtx2Surface(
               publicAssetUrl(`${base}_albedo.ktx2`),

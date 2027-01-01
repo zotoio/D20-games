@@ -32,6 +32,7 @@ import {
   type SkillCategory,
 } from "../content/studio.ts";
 import { buildLibraryShowcaseSection } from "./showcase.ts";
+import { buildTreeGenSection } from "./treegen-demo.ts";
 
 interface LightboxState {
   shots: readonly PublicScreenshot[];
@@ -255,6 +256,7 @@ function buildHeader(catalog: SiteCatalog): HTMLElement {
         el("a", { href: "#workflow" }, "Workflow"),
         el("a", { href: "#showcase" }, "Library Showcase"),
         el("a", { href: "#tools" }, "Tool Mashup"),
+        el("a", { href: "#treegen" }, "TreeGen"),
         el("a", { href: "#examples" }, "Early Examples"),
         el("a", { href: "#guardrails" }, "Guardrails"),
       ),
@@ -746,25 +748,89 @@ function buildToolMashupSection(openToolModal: OpenToolModal): HTMLElement {
         el(
           "p",
           { class: "sub-desc" },
-          "Chrome on zoto, median / p95 milliseconds. WASM is 15,381 bytes, 9,328 gzipped. Compile plus instantiate was under 3 ms. Noise and audio parity max error was 0.",
+          "Same shipped kernels, timed on this device. Left is TypeScript. Right is Blood WASM. Each side steps 4096 Helios particles and regenerates an fbm terrain tile.",
         ),
         el(
-          "table",
-          { class: "blood-results" },
+          "div",
+          { class: "blood-bench", "data-blood-bench": "" },
+          el("p", { class: "blood-bench-status", "data-blood-status": "" }, "The benchmark starts when this section is on screen."),
           el(
-            "thead",
-            {},
-            el("tr", {}, el("th", {}, "Path"), el("th", {}, "TypeScript"), el("th", {}, "Blood WASM"), el("th", {}, "Used")),
+            "div",
+            { class: "blood-bench-grid" },
+            el(
+              "figure",
+              { class: "blood-lane" },
+              el("figcaption", {}, "TypeScript"),
+              el("canvas", { class: "blood-canvas", "data-blood-ts": "", width: "640", height: "360", "aria-label": "TypeScript particles and terrain" }),
+              el("p", { class: "blood-ms", "data-blood-ts-ms": "" }, "—"),
+              el("canvas", { class: "blood-spark", "data-blood-ts-spark": "", width: "280", height: "36", "aria-hidden": "true" }),
+            ),
+            el(
+              "figure",
+              { class: "blood-lane" },
+              el("figcaption", {}, "Blood WASM"),
+              el("canvas", { class: "blood-canvas", "data-blood-wasm": "", width: "640", height: "360", "aria-label": "Blood WASM particles and terrain" }),
+              el("p", { class: "blood-ms", "data-blood-wasm-ms": "" }, "—"),
+              el("canvas", { class: "blood-spark", "data-blood-wasm-spark": "", width: "280", height: "36", "aria-hidden": "true" }),
+            ),
           ),
+          el("p", { class: "blood-speedup", "data-blood-speedup": "" }, "Waiting for a measurement"),
+          el("p", { class: "blood-meta", "data-blood-meta": "" }, "WASM size and instantiate time appear after the module loads."),
           el(
-            "tbody",
+            "p",
+            { class: "blood-stone", "data-blood-stone": "" },
+            "Stone impulse is the case where TypeScript can win. D20 only switches to Blood where Blood wins, and only as a player opt-in.",
+          ),
+        ),
+        el(
+          "div",
+          { class: "bloodshot-reel", "data-bloodshot-reel": "" },
+          el("img", {
+            class: "bloodshot-poster",
+            src: "./demos/bloodshot/poster.jpg",
+            alt: "A frame from the D20 by Bloodshot reel",
+            width: "1280",
+            height: "720",
+          }),
+          el("video", {
+            class: "bloodshot-video",
+            playsinline: true,
+            controls: true,
+            preload: "none",
+            hidden: true,
+            poster: "./demos/bloodshot/poster.jpg",
+          }),
+          el("button", { type: "button", class: "bloodshot-play" }, "Play the reel"),
+        ),
+        el(
+          "p",
+          { class: "bloodshot-stats", "data-bloodshot-stats": "" },
+          "This reel: 336 frames at 1920×1080 in 302.9 s, about 0.90 s/frame. Earlier intro comparison on the same machine: Blender about 8.2 s/frame, Bloodshot about 0.26 s/frame. Soundtrack mastered to −16.3 LUFS.",
+        ),
+        el("p", { class: "sub-desc" }, "Code to film. This is the island sculpt, the campfire plume and the title from the reel source."),
+        el(
+          "pre",
+          { class: "install-code bloodshot-code" },
+          el(
+            "code",
             {},
-            el("tr", {}, el("td", {}, "fbm 1025²"), el("td", {}, "72.0 / 72.4"), el("td", {}, "54.1 / 54.4"), el("td", {}, "Aegis, opt-in")),
-            el("tr", {}, el("td", {}, "ridged 512²"), el("td", {}, "21.6 / 21.7"), el("td", {}, "18.6 / 18.7"), el("td", {}, "Not wired; earlier run favoured TypeScript")),
-            el("tr", {}, el("td", {}, "stone impulse 48k"), el("td", {}, "2.2 / 2.4"), el("td", {}, "3.3 / 3.5"), el("td", {}, "TypeScript wins")),
-            el("tr", {}, el("td", {}, "pink noise 48k"), el("td", {}, "2.1 / 2.3"), el("td", {}, "1.1 / 1.2"), el("td", {}, "Quiet Hours, opt-in")),
-            el("tr", {}, el("td", {}, "particles 4096 × 60"), el("td", {}, "2.3 / 2.5"), el("td", {}, "0.7 / 0.8"), el("td", {}, "Helios, opt-in")),
-            el("tr", {}, el("td", {}, "VK-9 still"), el("td", {}, "Blender Cycles 14.0 s"), el("td", {}, "Bloodshot 0.91 s"), el("td", {}, "Comparison only")),
+            `let ops: Vec<bloodshot.SdfOp3D> = [
+    .Sphere { center: v(0.0, -0.72, 0.0), radius: 1.62 },
+    .Sphere { center: v(0.78, -0.42, 0.28), radius: 0.78 },
+    .SmoothUnion { k: 0.26 },
+    .Plane { point: v(0.0, -0.08, 0.0), normal: v(0.0, 1.0, 0.0) },
+    .Subtract
+]
+stage.scene3d.plume(r.panel, bloodshot.Plume3D {
+    base: v(-1.15, 0.34, 0.85), radius: 0.08, height: 0.55, age_s: age
+    resolution: 40u32, radiance: v(12.0, 4.2, 0.7), soot: 0.22
+})
+stage.text(
+    mut view, "title", "D20 × Bloodshot",
+    bloodshot.AlignX.Center(480.0), bloodshot.AlignY.CapCenter(392.0),
+stage.text(
+    mut view, "subtitle", "code → film",
+    bloodshot.AlignX.Center(480.0), bloodshot.AlignY.CapCenter(448.0),`,
           ),
         ),
       ),
@@ -1206,6 +1272,7 @@ function buildFooter(catalog: SiteCatalog): HTMLElement {
     el("li", {}, el("a", { href: "#workflow" }, "Example 8-Stage Workflow")),
     el("li", {}, el("a", { href: "#showcase" }, "3rd-Party Library Showcase")),
     el("li", {}, el("a", { href: "#tools" }, "20 Skills & 47 OSS Tools")),
+    el("li", {}, el("a", { href: "#treegen" }, "TreeGen samples")),
     el("li", {}, el("a", { href: "#examples" }, "Early Game Examples")),
     el("li", {}, el("a", { href: "#guardrails" }, "Studio Rules & Security Hooks")),
     el(
@@ -1260,6 +1327,7 @@ export function renderLandingPage(root: HTMLElement, catalog: SiteCatalog): void
       buildWorkflowSection(toolModal.open),
       buildLibraryShowcaseSection(toolModal.open),
       buildToolMashupSection(toolModal.open),
+      buildTreeGenSection(),
       buildExamplesSection(catalog, lightbox.open, videos),
       buildGuardrailsSection(),
     ),

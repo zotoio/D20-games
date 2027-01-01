@@ -551,6 +551,53 @@ describe("main guide header overflow breakpoints", () => {
   });
 });
 
+describe("TreeGen and Bloodshot landing demos", () => {
+  it("keeps the viewer and the reel behind a poster until they are opened", () => {
+    const prevDocument = globalThis.document;
+    const prevWindow = globalThis.window;
+    const { createFakeElement, fakeDoc, fakeWin } = createFakeEnv();
+    Object.defineProperty(globalThis, "document", { value: fakeDoc, configurable: true });
+    Object.defineProperty(globalThis, "window", { value: fakeWin, configurable: true });
+
+    try {
+      const root = createFakeElement("div");
+      renderLandingPage(root as unknown as HTMLElement, SAMPLE_CATALOG);
+
+      const treegen = findAll(root, (n) => n.getAttribute("id") === "treegen")[0]!;
+      expect(treegen).toBeTruthy();
+      expect(findAll(treegen, (n) => n.classList.contains("treegen-species"))).toHaveLength(3);
+      const lod = findAll(treegen, (n) => n.getAttribute("data-treegen-lod") === "")[0]!;
+      expect(lod.getAttribute("max")).toBe("2");
+      const canvas = findAll(treegen, (n) => n.classList.contains("treegen-canvas"))[0]!;
+      expect(canvas.tagName).toBe("CANVAS");
+      const poster = findAll(treegen, (n) => n.classList.contains("treegen-poster"))[0]!;
+      expect(poster.getAttribute("src")).toBe("./demos/treegen/aegis-coconut-palm/poster.jpg");
+
+      const bench = findAll(root, (n) => n.getAttribute("data-blood-bench") === "")[0]!;
+      expect(bench).toBeTruthy();
+      expect(findAll(bench, (n) => n.tagName === "CANVAS")).toHaveLength(4);
+      expect(findAll(root, (n) => n.classList.contains("blood-results"))).toHaveLength(0);
+      const stone = findAll(bench, (n) => n.getAttribute("data-blood-stone") === "")[0]!;
+      const stoneText = stone.children.filter((child) => typeof child === "string").join("");
+      expect(stoneText).toContain("opt-in");
+
+      const reel = findAll(root, (n) => n.classList.contains("bloodshot-reel"))[0]!;
+      const video = findAll(reel, (n) => n.tagName === "VIDEO")[0]!;
+      expect(video.getAttribute("src")).toBeNull();
+      expect(video.getAttribute("preload")).toBe("none");
+      expect(findAll(reel, (n) => n.classList.contains("bloodshot-play"))).toHaveLength(1);
+      const code = findAll(root, (n) => n.classList.contains("bloodshot-code"))[0]!;
+      const snippet = findAll(code, (n) => n.tagName === "CODE")[0]!;
+      const source = snippet.children.filter((child) => typeof child === "string").join("");
+      expect(source).toContain("D20 × Bloodshot");
+      expect(source).toContain(".SmoothUnion");
+    } finally {
+      Object.defineProperty(globalThis, "document", { value: prevDocument, configurable: true });
+      Object.defineProperty(globalThis, "window", { value: prevWindow, configurable: true });
+    }
+  });
+});
+
 describe("landing hero and theater video playback", () => {
   it("renders three inline hero previews with deferred video src, sound on play, and pauses siblings", () => {
     const prevDocument = globalThis.document;

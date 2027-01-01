@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "units": "percent-screen-height",
+  "format": "glb",
+  "bounds": [
+    -1.0222500562667847,
+    0,
+    -0.8482499718666077,
+    1.0222500562667847,
+    1.4500000476837158,
+    0.8482499718666077
+  ],
+  "count": 3,
+  "profile": "game",
+  "system": "none",
+  "hysteresis": 8,
+  "thresholds": [
+    42,
+    9
+  ],
+  "levels": [
+    {
+      "level": 0,
+      "factor": 0.12,
+      "triangles": 2700,
+      "leaves": 0,
+      "file": "LOD0.glb"
+    },
+    {
+      "level": 1,
+      "below": 42,
+      "factor": 0.03794733192202055,
+      "triangles": 972,
+      "leaves": 0,
+      "file": "LOD1.glb"
+    },
+    {
+      "level": 2,
+      "below": 9,
+      "factor": 0.012,
+      "triangles": 300,
+      "leaves": 0,
+      "file": "LOD2.glb"
+    }
+  ]
+}

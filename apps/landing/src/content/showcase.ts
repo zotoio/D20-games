@@ -63,7 +63,7 @@ export const SHOWCASE_SCREENS: readonly ShowcaseScreen[] = [
       "Actual captured gameplay frame from Isle of Aegis (games/aegis-island). Callouts name only third-party tools imported and running in that build.",
     imageSrc: "./showcase/real-aegis-3d.webp",
     imageAlt:
-      "Real gameplay screenshot from Isle of Aegis showing a volcanic island shoreline, procedural palm and canopy trees, distant skyline, HUD minimap, and first-person pulse rifle",
+      "Real gameplay screenshot from Isle of Aegis showing a TreeGen rainforest trail, kapok canopy, HUD minimap, blue laser, and first-person pulse rifle",
     annotations: [
       {
         toolId: "three",

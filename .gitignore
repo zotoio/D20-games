@@ -6,6 +6,7 @@ dist-runtime/
 .DS_Store
 .vercel/
 **/artifacts/tmp/
+.tmp-film/
 **/artifacts/film/
 **/artifacts/intro-frames/
 **/artifacts/play-frames/

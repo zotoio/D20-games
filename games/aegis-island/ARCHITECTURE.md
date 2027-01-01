@@ -56,6 +56,8 @@ QA_GPU=1 pnpm --filter aegis-island film     # films every shot and joins them i
 
 `scripts/film.mjs` holds the shots. It steps the game a sixtieth of a second at a time and plays it through its own controls. `scripts/cut.mjs` joins the shots and records the sound the game asked for. From this folder, `node scripts/film.mjs caves,city` takes only the shots named again, and `FILM_DRAFT=1` makes a small, rough version without a graphics card. Joining needs `ffmpeg` on the path or in `FFMPEG`.
 
+The TreeGen media pass uses the same clock and adaptive audio path: `QA_GPU=1 node scripts/film-intro.mjs` writes `videos/intro.mp4`, and `QA_GPU=1 node scripts/film-demo.mjs` writes `videos/gameplay-demo.mp4`.
+
 ## Things to keep in mind
 
 - **Saves.** Ammunition, upgrades and items missing from an older save start fresh, so adding rows is safe. Renaming or removing an id breaks saves that hold it.

@@ -10,19 +10,19 @@ An open-world sci-fi FPS on a procedural volcanic island that an AI has taken ov
 
 [Watch Intro MP4](videos/intro.mp4) · [Watch 10 s Gameplay Clip MP4](videos/gameplay-clip.mp4)
 
-26 seconds, 1080p at 60 fps on RTX 4090 Ultra, rendered from the upgraded build with ComfyUI Z-Image-Turbo 1K PBR materials, botanical alpha cutouts, TRELLIS.2-4B hero assets (`resistance-commander-rigged.glb`, `cave-crystal.glb`, `aegis-crate.glb`, `aegis-drone.glb`, `aegis-relay.glb`), and the game's adaptive WebAudio soundtrack (no spoken voice/TTS).
+42.5 seconds, 1080p at 60 fps on RTX 4090 Ultra, filmed from the TreeGen foliage build. Kinetic captions tell the Aegis story from the game's own logs and briefings. The soundtrack is the game's adaptive WebAudio score. No spoken voice or TTS.
 
 ## Gameplay
 
-<video src="videos/gameplay-clip.mp4" controls playsinline width="100%"></video>
+<video src="videos/gameplay-demo.mp4" controls playsinline width="100%"></video>
 
-<video src="videos/gameplay-trailer.mp4" controls playsinline width="100%"></video>
+[![Watch the Isle of Aegis TreeGen gameplay demo](artifacts/media/demo-poster.jpg)](videos/gameplay-demo.mp4)
 
-[![Watch the Isle of Aegis gameplay trailer](artifacts/media/trailer-poster.jpg)](videos/gameplay-trailer.mp4)
+[Watch Demo MP4](videos/gameplay-demo.mp4)
 
-[Watch Trailer MP4](videos/gameplay-trailer.mp4)
+70.5 seconds, 1080p at 60 fps, Ultra, with the game's real audio and adaptive score: TreeGen jungle, coconut palms, basalt, the living city, rover and skiff, the blue sight and laser, a relay hack, and a mobile-touch cut.
 
-94 seconds, 1080p at 60 fps, with the game's own sound and score: the coast, the resistance camp, the rover, the rainforest, the skiff, the caves, a street fight and a relay hack in the city, and the climb to the Nexus in the crater.
+Earlier clips remain in place: [gameplay clip](videos/gameplay-clip.mp4), [gameplay trailer](videos/gameplay-trailer.mp4), and the [pre-TreeGen intro](videos/intro-pre-treegen.mp4).
 
 ## The prompts that made it
 

@@ -9,17 +9,17 @@ Playable browser games in one pnpm workspace, built to the conventions of [zotoi
 | [**Prism Overdrive**](games/prism-overdrive/README.md) | `games/prism-overdrive` | Psychedelic hover racer in which the road, the lens and the music answer to how you drive |
 | [**Facetfall**](games/facetfall/README.md) | `games/facetfall` | Falling-shard puzzle on a glass cube with six stasis wells and a chapter arc |
 
-![The Citadel District on High](games/aegis-island/artifacts/media/city.jpg)
+![Isle of Aegis after the TreeGen foliage pass](games/aegis-island/artifacts/media/hero-island.webp)
 
 ## Videos
 
 ### Isle of Aegis
 
-<video src="games/aegis-island/videos/gameplay-trailer.mp4" controls playsinline width="100%"></video>
+<video src="games/aegis-island/videos/gameplay-demo.mp4" controls playsinline width="100%"></video>
 
-[![Watch the Isle of Aegis gameplay trailer](games/aegis-island/artifacts/media/trailer-poster.jpg)](games/aegis-island/videos/gameplay-trailer.mp4)
+[![Watch the Isle of Aegis TreeGen gameplay demo](games/aegis-island/artifacts/media/demo-poster.jpg)](games/aegis-island/videos/gameplay-demo.mp4)
 
-[Watch MP4](games/aegis-island/videos/gameplay-trailer.mp4)
+[Watch MP4](games/aegis-island/videos/gameplay-demo.mp4)
 
 ### Helios Drift
 
@@ -49,7 +49,8 @@ Playable browser games in one pnpm workspace, built to the conventions of [zotoi
 
 | Video | Length | What it shows |
 | --- | --- | --- |
-| [Isle of Aegis gameplay trailer](games/aegis-island/videos/gameplay-trailer.mp4) | 1:34 | Every region on foot, by rover and by skiff, with fights and a relay hack |
+| [Isle of Aegis gameplay demo](games/aegis-island/videos/gameplay-demo.mp4) | 1:10 | TreeGen jungle, palms, basalt, living city, vehicles, sight and laser, relay hack, and mobile touch |
+| [Isle of Aegis gameplay trailer](games/aegis-island/videos/gameplay-trailer.mp4) | 1:34 | Earlier trailer: every region on foot, by rover and by skiff, with fights and a relay hack |
 | [Helios Drift intro](games/helios-drift/videos/intro.mp4) | 1:22 | The opening film with its techno track, through the title to the live menu |
 | [Helios Drift gameplay trailer](games/helios-drift/videos/gameplay-trailer.mp4) | 1:12 | Flying, landing, mining and fighting, with music |
 | [Intro playing in the game](games/helios-drift/videos/intro-playback.mp4) | 1:24 | Screen recording at 60 fps, made just before the last fixes to the title card |

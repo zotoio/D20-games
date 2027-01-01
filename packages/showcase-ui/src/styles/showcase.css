@@ -2595,6 +2595,12 @@ a:hover {
   object-fit: cover;
 }
 
+.bloodshot-poster,
+.bloodshot-video {
+  object-fit: contain;
+  background: #141820;
+}
+
 .treegen-canvas {
   touch-action: none;
   opacity: 0;
@@ -2723,6 +2729,11 @@ a:hover {
 @media (max-width: 760px) {
   .treegen-stage {
     aspect-ratio: 4 / 5;
+  }
+
+  .bloodshot-play {
+    top: 14px;
+    bottom: auto;
   }
 
   .treegen-controls {

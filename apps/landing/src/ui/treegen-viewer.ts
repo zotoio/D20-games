@@ -104,7 +104,8 @@ export async function createTreeGenViewer(
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x141820);
-  scene.fog = new THREE.Fog(0x141820, 18, 42);
+  const fog = new THREE.Fog(0x141820, 18, 42);
+  scene.fog = fog;
 
   const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 80);
   const controls = new OrbitControls(camera, canvas);
@@ -149,6 +150,33 @@ export async function createTreeGenViewer(
   let frame = 0;
   let last = performance.now();
   let disposed = false;
+  let framed = false;
+
+  const fit = (root: THREE.Object3D): void => {
+    const box = new THREE.Box3().setFromObject(root);
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    const radius = Math.max(size.x, size.y, size.z, 0.4);
+    const vFov = THREE.MathUtils.degToRad(camera.fov);
+    const aspect = Math.max(0.45, camera.aspect);
+    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
+    const distV = (size.y * 0.82) / Math.tan(vFov / 2);
+    const distH = (Math.max(size.x, size.z) * 0.78) / Math.tan(hFov / 2);
+    const distance = Math.max(distV, distH, radius * 1.35);
+    controls.target.set(center.x, center.y + size.y * 0.02, center.z);
+    camera.position.set(center.x + distance * 0.36, center.y + size.y * 0.04, center.z + distance * 0.93);
+    camera.near = Math.max(0.02, distance / 80);
+    camera.far = distance * 16;
+    camera.updateProjectionMatrix();
+    controls.minDistance = distance * 0.45;
+    controls.maxDistance = distance * 2.8;
+    ground.scale.setScalar(Math.max(1, radius * 0.7));
+    ground.position.y = box.min.y;
+    fog.near = distance * 1.8;
+    fog.far = distance * 3.6;
+    controls.update();
+    framed = true;
+  };
 
   const resize = (): void => {
     const width = Math.max(1, canvas.clientWidth);
@@ -156,23 +184,7 @@ export async function createTreeGenViewer(
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-  };
-
-  const fit = (root: THREE.Object3D): void => {
-    const box = new THREE.Box3().setFromObject(root);
-    const size = box.getSize(new THREE.Vector3());
-    const center = box.getCenter(new THREE.Vector3());
-    const radius = Math.max(size.x, size.y, size.z, 0.4);
-    controls.target.set(center.x, box.min.y + size.y * 0.46, center.z);
-    camera.position.set(center.x + radius * 0.92, box.min.y + size.y * 0.4, center.z + radius * 1.48);
-    camera.near = Math.max(0.02, radius / 80);
-    camera.far = radius * 24;
-    camera.updateProjectionMatrix();
-    controls.minDistance = radius * 0.45;
-    controls.maxDistance = radius * 5.5;
-    ground.scale.setScalar(Math.max(1, radius * 0.55));
-    ground.position.y = box.min.y;
-    controls.update();
+    if (current && framed) fit(current);
   };
 
   const show = async (): Promise<void> => {

@@ -6,6 +6,7 @@ import type { Offer, Prompt } from "../interaction.ts";
 import { Npc } from "../npcs.ts";
 import { Canister } from "../props/canister.ts";
 import { Crate } from "../props/crate.ts";
+import { Pane } from "../props/pane.ts";
 import { RelayProp } from "../props/relay.ts";
 import { TerminalProp } from "../props/terminal.ts";
 import type { SaveData } from "../save.ts";
@@ -16,6 +17,7 @@ export class Scenery extends System {
   readonly npcs: readonly Npc[];
   readonly crates: readonly Crate[];
   readonly canisters: readonly Canister[];
+  readonly panes: readonly Pane[];
   readonly relays: readonly RelayProp[];
   readonly terminals: readonly TerminalProp[];
 
@@ -24,8 +26,12 @@ export class Scenery extends System {
     const { stage, combat } = game;
     const w = stage.world;
     this.npcs = w.npcs.map((n) => new Npc(n, stage));
-    this.crates = w.crates.map((c) => new Crate(c, stage));
+    this.crates = w.crates.map((c) => new Crate(c, stage, combat));
     this.canisters = w.canisters.map((c) => new Canister(c, stage, combat));
+    this.panes = [
+      ...(w.cityData?.shops ?? []).map((s, i) => new Pane(`window-${i}`, s.x + Math.sin(s.yaw) * 1.05, s.y + 1.15, s.z + Math.cos(s.yaw) * 1.05, s.yaw, Math.min(2.2, s.width * 0.7), 1.5, true, stage, combat)),
+      ...(w.cityData?.neonSigns ?? []).map((s, i) => new Pane(`sign-${i}`, s.x, s.y, s.z, s.yaw, s.vertical ? 0.45 : 1.3, s.vertical ? 1.8 : 0.7, false, stage, combat)),
+    ];
     this.relays = w.relays.map((r) => new RelayProp(r, stage));
     this.terminals = w.terminals.map((t) => new TerminalProp(t, stage));
   }
@@ -36,10 +42,13 @@ export class Scenery extends System {
 
   override targets(out: Target[]): void {
     for (const c of this.canisters) if (c.alive) out.push(c);
+    for (const c of this.crates) if (c.alive && !c.opened) out.push(c);
+    for (const p of this.panes) if (p.alive) out.push(p);
   }
 
   override settle(dt: number): void {
     for (const c of this.canisters) c.update(dt);
+    for (const c of this.crates) if (c.shattered && !c.opened) this.game.sys.looting.open(c);
   }
 
   override animate(dt: number): void {
@@ -53,7 +62,7 @@ export class Scenery extends System {
     const key = this.game.key("interact");
     for (const n of this.npcs) offer(n.x, n.y, n.z, 3.2, () => ({ key, text: `Talk to ${n.def.name}`, use: () => ui.dialogue(n) }));
     for (const t of this.terminals) offer(t.site.x, t.site.y, t.site.z, 2.6, () => ({ key, text: t.read ? "Read terminal again" : "Read terminal", use: () => ui.terminal(t.site.id) }));
-    for (const c of this.crates) if (!c.opened) offer(c.site.x, c.site.y, c.site.z, 2.6, () => ({ key, text: CRATES[c.site.tier].prompt, use: () => sys.looting.open(c) }));
+    for (const c of this.crates) if (!c.opened && !c.shattered) offer(c.site.x, c.site.y, c.site.z, 2.6, () => ({ key, text: CRATES[c.site.tier].prompt, use: () => sys.looting.open(c) }));
     for (const r of this.relays) {
       if (r.severed || (r.def.role === "final" && sys.nexus.hold)) continue;
       const q = r.panel;

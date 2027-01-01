@@ -28,8 +28,8 @@ export class Quadruped implements Chassis {
     const b = j.body!;
     const gallop = clamp01((Math.abs(fwd) - 4) / 5);
     b.position.y = damp(b.position.y, 0.98 - crouch + Math.sin(this.stride * Math.PI * 2) * 0.065 * moving - e.flinch * 0.08, 14, dt);
-    b.rotation.x = damp(b.rotation.x, (e.leap > 0 ? clamp(e.vy * 0.06, -0.4, 0.4) : Math.sin(this.stride * Math.PI * 2) * 0.1 * gallop + (e.state === "windup" ? -0.14 : 0)) - e.flinch * 0.2, 12, dt);
-    b.rotation.z = damp(b.rotation.z, clamp(-side * 0.055, -0.32, 0.32) + e.flinch * e.flinchDir * 0.28, 9, dt);
+    b.rotation.x = damp(b.rotation.x, (e.leap > 0 ? clamp(e.vy * 0.06, -0.4, 0.4) : Math.sin(this.stride * Math.PI * 2) * 0.1 * gallop + (e.state === "windup" ? -0.14 : 0)) - e.flinch * 0.5, 12, dt);
+    b.rotation.z = damp(b.rotation.z, clamp(-side * 0.055, -0.32, 0.32) + e.flinch * e.flinchDir * 0.55, 9, dt);
     let headYaw = 0;
     if (e.state === "patrol") headYaw = Math.sin(e.stateTime * 1.3 + e.seed) * 0.72;
     else if (e.target) headYaw = clamp(wrapAngle(Math.atan2(-(e.target.x - e.x), -(e.target.z - e.z)) - e.yaw), -0.65, 0.65);

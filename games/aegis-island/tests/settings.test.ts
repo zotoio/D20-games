@@ -70,6 +70,11 @@ describe("settings", () => {
     }
   });
 
+  it("turns gore on by default and keeps a saved off value", () => {
+    expect(defaultSettings().gore).toBe(true);
+    expect(mergeSettings({ gore: false }).settings.gore).toBe(false);
+  });
+
   it("holds difficulty and weather at their defaults in a shared room only", () => {
     const mine: Settings = { ...defaultSettings(), godMode: true, weather: "storm", slowMotion: 0.5, fov: 100, creatures: 2 };
     expect(effective(mine, false)).toBe(mine);

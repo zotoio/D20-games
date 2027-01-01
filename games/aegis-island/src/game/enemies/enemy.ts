@@ -73,7 +73,6 @@ export class Enemy implements Target {
   /** Decaying impact-flinch recoil [0..1] and side sign [-1|+1]. */
   flinch = 0;
   flinchDir = 1;
-  private flash = 0;
   private stuck = 0;
   private aimPitch = 0;
   private stunLeft = 0;
@@ -128,9 +127,8 @@ export class Enemy implements Target {
     if (!this.alive) return;
     const hitSide = (at.x - this.x) * Math.cos(this.yaw) - (at.z - this.z) * Math.sin(this.yaw);
     this.flinchDir = hitSide >= 0 ? 1 : -1;
-    this.flinch = Math.min(1, this.flinch + clamp(dmg / Math.max(1, this.maxHp * 0.22), 0.35, 1));
+    this.flinch = Math.min(1, this.flinch + clamp(dmg / Math.max(1, this.maxHp * 0.18), 0.42, 1));
     if (this.puppet) {
-      this.flash = 0.07;
       this.puppet(dmg);
       return;
     }
@@ -139,7 +137,6 @@ export class Enemy implements Target {
       this.enter("stunned");
     }
     this.hp -= dmg * (this.state === "stunned" ? 1.35 : 1);
-    this.flash = 0.07;
     if (by && by.team !== "aegis") {
       this.awareness = 1;
       this.memory = { x: by.x, y: by.y, z: by.z };
@@ -149,11 +146,12 @@ export class Enemy implements Target {
     const { plates } = this.def;
     if (plates && this.plates > 0 && this.hp / this.maxHp < this.plates / (plates.count + 1)) {
       this.plates--;
-      this.stage.fx.burst({ x: this.x, y: this.y + plates.at, z: this.z }, 6, [0xd9d4c6, 0x9c2f1c], 5);
+      this.stage.fx.wreckage.fling({ x: this.x, y: this.y + plates.at, z: this.z }, this.combat.shotDir, 5, [0x6a5a42, 0x3a4044, 0x8a7a62, 0x4a4034], 3.6, false, "machine");
       this.stage.fx.impact(at, { x: 0, y: 1, z: 0 }, "metal", 3);
       this.ev.sound("plate", this);
       if (this.state === "windup") this.enter("recover");
     }
+    if (dmg >= this.maxHp * 0.45 && this.hp > 0) this.stage.fx.sever(at, this.combat.shotDir, true);
     if (this.hp <= 0) this.die(by, kind);
   }
 
@@ -162,7 +160,8 @@ export class Enemy implements Target {
     this.tokens.release(this);
     const { wreck } = this.def;
     const p = { x: this.x, y: this.y + this.h * 0.5, z: this.z };
-    this.stage.fx.burst(p, wreck.debris, [0xd9d4c6, 0x23272a, 0x9c2f1c, 0x4a5256], wreck.scatter);
+    this.stage.fx.breakMachine(p, this.combat.shotDir, true);
+    this.ev.sound("scrap", this, 0.8);
     this.rig.root.removeFromParent();
     this.ev.killed(this, by, kind);
     // Machines burst when they fail. The wreck only threatens what is standing right beside it.
@@ -192,7 +191,7 @@ export class Enemy implements Target {
 
   /** Visual death of a mirror. The owner resolves the blast. */
   burstOnly(): void {
-    this.stage.fx.burst({ x: this.x, y: this.y + this.h * 0.5, z: this.z }, 12, [0xd9d4c6, 0x23272a, 0x9c2f1c], 7);
+    this.stage.fx.breakMachine({ x: this.x, y: this.y + this.h * 0.5, z: this.z }, { x: 0, y: 0.2, z: 1 }, true);
     this.remove();
   }
 
@@ -260,7 +259,6 @@ export class Enemy implements Target {
   step(dt: number, alert: number): void {
     if (!this.alive) return;
     this.stateTime += dt;
-    this.flash -= dt;
     if (this.puppet) {
       this.mirrorStep(dt);
       return;
@@ -490,15 +488,14 @@ export class Enemy implements Target {
   }
 
   private animate(dt: number): void {
-    this.flinch = damp(this.flinch, 0, 10.5, dt);
+    this.flinch = damp(this.flinch, 0, 6.2, dt);
     const { root, eyes, skin } = this.rig;
     root.position.set(this.x, this.y, this.z);
     root.rotation.y = this.yaw;
     const m = this.stage.models;
     const eye = this.state === "windup" || this.state === "strike" ? m.glow.hot : this.state === "patrol" ? m.glow.calm : this.state === "stunned" ? m.glow.off : m.glow.aegis;
     for (const e of eyes) e.material = eye;
-    const flashing = this.flash > 0;
-    for (const s of skin) s.material = flashing ? m.flash : ((s.userData.baseMat as THREE.Material | undefined) ?? m.hard);
+    for (const s of skin) s.material = (s.userData.baseMat as THREE.Material | undefined) ?? m.hard;
     const sin = Math.sin(this.yaw);
     const cos = Math.cos(this.yaw);
     const fwd = -(this.vx * sin + this.vz * cos);

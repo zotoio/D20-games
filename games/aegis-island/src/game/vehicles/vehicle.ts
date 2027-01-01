@@ -203,6 +203,8 @@ export class Vehicle implements Target {
     this.rig.root.visible = false;
     const p = { x: this.x, y: this.y + 0.9, z: this.z };
     this.stage.fx.burst(p, 26, [0x7a7f63, 0x23272a, 0xd9d4c6, 0x4a5256], 9);
+    this.stage.fx.breakMachine(p, this.combat.shotDir, true);
+    this.stage.fx.shatter(p, this.combat.shotDir, "glass");
     this.ev.wrecked(this, by);
     this.combat.explode(p, 7, 90, by, "wreck");
     this.vx = this.vy = this.vz = 0;

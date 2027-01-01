@@ -2,7 +2,6 @@ import * as THREE from "three";
 import { SeededRng, clamp, damp, dampAngle, wrapAngle } from "@demos/core";
 import { BOT_ARMS, CREWS, type BotArm, type BotTeam } from "../content/bots.ts";
 import { WEAPONS, type DamageKind } from "../content/weapons.ts";
-import { PAL } from "../render/palette.ts";
 import type { Stage } from "../render/stage.ts";
 import { SEA_LEVEL, type Road } from "../world/types.ts";
 import type { Combat, P3, Target } from "./combat.ts";
@@ -36,7 +35,7 @@ export class Bot implements Target {
   vz = 0;
   yaw = 0;
   pitch = 0;
-  hp = 100;
+  hp = 70;
   kills = 0;
   deaths = 0;
   respawnIn = 0;
@@ -89,7 +88,7 @@ export class Bot implements Target {
 
   spawn(x: number, z: number): void {
     const y = this.stage.collision.groundAt(x, z, 1e4, 0);
-    Object.assign(this, { x, y, z, vx: 0, vy: 0, vz: 0, hp: 100, alive: true, target: null, goal: null, state: "roam", vehicle: null, wanted: null });
+    Object.assign(this, { x, y, z, vx: 0, vy: 0, vz: 0, hp: 70, alive: true, target: null, goal: null, state: "roam", vehicle: null, wanted: null, corpse: 0 });
     this.view.rig.root.visible = true;
   }
 
@@ -111,9 +110,17 @@ export class Bot implements Target {
     this.deaths++;
     this.respawnIn = this.combat.rules.botRespawn;
     this.leave();
-    this.view.rig.root.visible = false;
-    this.stage.fx.burst({ x: this.x, y: this.y + 1, z: this.z }, 5, [0x4f5a45, 0x25282a], 4);
-    this.stage.fx.particle({ x: this.x, y: this.y + 1, z: this.z, life: 0.5, s0: 0.6, s1: 2.4, color: new THREE.Color(this.team === "resistance" ? PAL.human : PAL.loot).multiplyScalar(2), add: 1, alpha: 0.6, cell: 3 });
+    this.corpse = 1.6;
+    this.view.rig.root.visible = true;
+    const dir = this.combat.shotDir;
+    this.vx = dir.x * 5.2;
+    this.vy = 2.2;
+    this.vz = dir.z * 5.2;
+    const hostile = this.team !== "resistance";
+    if (hostile) {
+      this.stage.fx.breakOrganic({ x: this.x, y: this.y + 1.05, z: this.z }, dir, true);
+      this.ev.sound(this.stage.fx.gore ? "gore" : "hit", this, 0.75);
+    } else this.ev.sound("hit", this, 0.55);
     this.ev.killed(this, by, kind);
   }
 
@@ -125,7 +132,7 @@ export class Bot implements Target {
     }
     if (!this.alive || Math.hypot(x - this.x, z - this.z) > 20) Object.assign(this, { x, y, z, yaw });
     this.alive = this.view.rig.root.visible = true;
-    this.hp = hp * 100;
+    this.hp = hp * 70;
     Object.assign(this.mirror, { x, y, z, yaw });
   }
 
@@ -148,8 +155,31 @@ export class Bot implements Target {
     this.vehicle = null;
   }
 
+  corpse = 0;
+
   step(dt: number, vehicles: readonly Vehicle[]): void {
-    if (!this.alive) return;
+    if (!this.alive) {
+      if (this.corpse <= 0) {
+        this.view.rig.root.visible = false;
+        return;
+      }
+      this.corpse -= dt;
+      this.vy -= 14 * dt;
+      this.x += this.vx * dt;
+      this.y += this.vy * dt;
+      this.z += this.vz * dt;
+      const g = this.stage.collision.groundAt(this.x, this.z, this.y + 0.6, 0);
+      if (this.y < g) {
+        this.y = g;
+        this.vy = 0;
+        this.vx *= 0.6;
+        this.vz *= 0.6;
+      }
+      this.pitch = Math.min(1.4, this.pitch + dt * 2.4);
+      this.view.update(dt, { x: this.x, y: this.y, z: this.z, yaw: this.yaw, pitch: this.pitch, vx: this.vx, vz: this.vz, crouch: true, air: false, seated: false, idle: false });
+      if (this.corpse <= 0) this.view.rig.root.visible = false;
+      return;
+    }
     if (this.puppet) this.mirrorStep(dt);
     else {
       this.think -= dt;

@@ -75,7 +75,7 @@ export interface EnemyDef {
 const ROWS = {
   drone: {
     noun: "an AEGIS drone", chassis: "hover",
-    hp: 58, r: 0.72, h: 0.9, head: null, speed: 4.5, run: 9.5, thrust: 5, step: 0.9, steady: false,
+    hp: 36, r: 0.72, h: 0.9, head: null, speed: 4.5, run: 9.5, thrust: 5, step: 0.9, steady: false,
     sight: 62, cone: 1.05, hearing: 1, band: [12, 26], reach: 39, windup: 0.42, recover: [0.9, 1.7], turn: 5,
     attack: { kind: "burst", shots: 3, every: 0.13, damage: 7, speed: 46, size: 0.15, error: 0.022, flash: 0.7, sound: "fire-drone", muzzle: { joint: "body", at: [0, -0.25, -0.75] } },
     wreck: { debris: 11, scatter: 6, blast: 2.8, damage: 16, loudness: 0.7 },
@@ -83,7 +83,7 @@ const ROWS = {
   },
   mech: {
     noun: "an AEGIS mech", chassis: "biped",
-    hp: 430, r: 0.95, h: 3.7, head: 2.95, speed: 1.9, run: 3.6, thrust: 3, step: 0.7, steady: true,
+    hp: 160, r: 0.95, h: 3.7, head: 2.95, speed: 1.9, run: 3.6, thrust: 3, step: 0.7, steady: true,
     sight: 72, cone: 0.95, hearing: 0.8, band: [14, 34], reach: 51, windup: 0.95, recover: [1.3, 2.1], turn: 1.7,
     attack: { kind: "burst", shots: 9, every: 0.085, damage: 8, speed: 78, size: 0.13, error: 0.03, flash: 1.1, sound: "fire-mech", muzzle: { joint: "armR", at: [0.08, -0.26, -1.6] }, laser: 0xff3a1e },
     plates: { count: 2, at: 2.4 },
@@ -92,7 +92,7 @@ const ROWS = {
   },
   stalker: {
     noun: "a stalker", chassis: "quadruped",
-    hp: 110, r: 0.62, h: 1.35, head: null, speed: 3.4, run: 10.5, thrust: 5, step: 0.9, steady: false,
+    hp: 70, r: 0.62, h: 1.35, head: null, speed: 3.4, run: 10.5, thrust: 5, step: 0.9, steady: false,
     sight: 44, cone: 1.35, hearing: 1.7, band: [5, 9], reach: 11, windup: 0.45, recover: [0.8, 1.4], turn: 7,
     attack: { kind: "pounce", damage: 24, lift: 4.4, airtime: 0.75, closeTo: 7.5 },
     wreck: { debris: 11, scatter: 6, blast: 2.8, damage: 16, loudness: 0.7 },

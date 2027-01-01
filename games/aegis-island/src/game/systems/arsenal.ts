@@ -15,6 +15,7 @@ export class Arsenal extends System {
       empty: () => game.ui.toast("No ammunition for this weapon", "warn"),
       shake: (k) => game.sys.camera.shake(k),
       patchSettings: (patch) => game.ui.patchSettings(patch),
+      haptics: () => game.settings.touchHaptics,
     });
     game.bus.on("playerBack", () => {
       const spare = game.inventory.ammo[STARTER.weapon];

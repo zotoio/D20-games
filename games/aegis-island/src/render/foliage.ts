@@ -263,8 +263,8 @@ function groundCover(geo: THREE.BufferGeometry, count: number, radius: number, t
       .replace(
         "#include <color_fragment>",
         `float rootAO = mix(0.24, 1.12, smoothstep(0.0, 0.52, vCover));
-         vec3 meadowTint = mix(vec3(0.32, 0.62, 0.24), vec3(0.96, 0.88, 0.42), clamp(vPatch * 0.65 + vTone * 0.45, 0.0, 1.0));
-         meadowTint = mix(meadowTint, vec3(1.12, 0.94, 0.48), vDry * 0.52 * smoothstep(0.18, 0.62, vCover));
+         vec3 meadowTint = mix(vec3(0.34, 0.48, 0.20), vec3(0.78, 0.70, 0.38), clamp(vPatch * 0.65 + vTone * 0.45, 0.0, 1.0));
+         meadowTint = mix(meadowTint, vec3(0.92, 0.80, 0.42), vDry * 0.52 * smoothstep(0.18, 0.62, vCover));
          // Drifting cloud shadow dappling across sunlit meadows.
          float cs = 0.5 + 0.5 * sin(vWPos.x * 0.022 + uTime * 0.14 + sin(vWPos.z * 0.019 - uTime * 0.1) * 1.4);
          float cShade = 1.0 - smoothstep(0.62, 0.92, cs) * 0.22 * (1.0 - uNight);
@@ -375,12 +375,12 @@ export class Foliage {
         quality.grass,
         54,
         tex,
-        new THREE.MeshStandardMaterial({ color: 0x628a36, roughness: 0.72, side: THREE.DoubleSide }),
+        new THREE.MeshStandardMaterial({ color: 0x5a7430, roughness: 0.86, side: THREE.DoubleSide }),
         "grass",
         1.22,
         "sa.r * (1.0 - sa.b) * 1.15 + sa.g * 0.14",
       );
-      const fern = groundCover(fernGeometry(), Math.round(quality.grass * 0.26), 58, tex, new THREE.MeshStandardMaterial({ map: fernTex, alphaTest: 0.44, color: 0x9cd06e, roughness: 0.68, side: THREE.DoubleSide }), "fern", 1.24, "smoothstep(0.52, 0.96, sa.r) * (1.0 - sa.b) * 0.85");
+      const fern = groundCover(fernGeometry(), Math.round(quality.grass * 0.26), 58, tex, new THREE.MeshStandardMaterial({ map: fernTex, alphaTest: 0.44, color: 0x6a8a3c, roughness: 0.84, side: THREE.DoubleSide }), "fern", 1.24, "smoothstep(0.52, 0.96, sa.r) * (1.0 - sa.b) * 0.85");
       const flowers = groundCover(flowerGeometry(), Math.round(quality.grass * 0.06), 36, tex, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, side: THREE.DoubleSide }), "flowers", 1.0, "smoothstep(0.56, 0.88, pWave) * smoothstep(0.32, 0.9, sa.r) * (1.0 - sa.b) * 0.85");
       f.covers.push(grass, fern, flowers);
       f.counts.covers = (grass.userData.total as number) + (fern.userData.total as number) + (flowers.userData.total as number);
@@ -392,7 +392,7 @@ export class Foliage {
           Math.round(quality.grass * 0.09),
           44,
           tex,
-          new THREE.MeshStandardMaterial({ map: grassCut, alphaTest: 0.42, color: 0xbfd892, roughness: 0.78, side: THREE.DoubleSide }),
+          new THREE.MeshStandardMaterial({ map: grassCut, alphaTest: 0.42, color: 0x8aa85a, roughness: 0.86, side: THREE.DoubleSide }),
           "grass-tuft-accent",
           1.0,
           "smoothstep(0.58, 0.94, sa.r) * (1.0 - sa.b) * smoothstep(0.50, 0.90, pWave) * 0.72",
@@ -407,7 +407,7 @@ export class Foliage {
           Math.round(quality.grass * 0.032),
           62,
           tex,
-          new THREE.MeshStandardMaterial({ map: monsteraCut, alphaTest: 0.38, color: 0xcbe8ba, roughness: 0.52, side: THREE.DoubleSide }),
+          new THREE.MeshStandardMaterial({ map: monsteraCut, alphaTest: 0.38, color: 0x8eae62, roughness: 0.78, side: THREE.DoubleSide }),
           "monstera",
           0.95,
           "smoothstep(0.68, 0.98, sa.r) * (1.0 - sa.b) * smoothstep(0.55, 0.85, pWave) * 0.78",

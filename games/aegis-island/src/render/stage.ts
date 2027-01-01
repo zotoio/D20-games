@@ -223,11 +223,11 @@ export class Stage {
       "cobble",
     ] as const;
     await progress(0.05, "Loading photogrammetry surfaces");
-    await lib.preload(pbrTier(drawn), names, (f) => progress(0.05 + f * 0.55, "Loading photogrammetry surfaces"));
+    configureGlbDecoders({ dracoDecoderPath: publicAssetUrl("assets/draco/"), ktx2TranscoderPath: publicAssetUrl("assets/basis/"), renderer });
+    await lib.preload(pbrTier(drawn), names, (f) => progress(0.05 + f * 0.55, "Loading photogrammetry surfaces"), renderer);
     for (const n of names) lib.surface(n);
     await progress(0.7, "Growing the rainforest");
     const tex = new WorldTextures(world);
-    configureGlbDecoders({ dracoDecoderPath: publicAssetUrl("assets/draco/"), ktx2TranscoderPath: publicAssetUrl("assets/basis/"), renderer });
     const [foliage] = await Promise.all([
       Foliage.create(world, tex, renderer, { ...preset.foliage, shadows: options.shadows, mobile: drawn === "mobile" || drawn === "low" }, aniso),
       preloadHumanGlb(),

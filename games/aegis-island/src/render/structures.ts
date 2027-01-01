@@ -335,11 +335,18 @@ export class Structures {
   /** Swaps the sculpted icosahedron boulders for a TreeGen rock kit, keeping the same placements. */
   replaceRocks(world: World, parts: { geometry: THREE.BufferGeometry; material: THREE.Material }[]): void {
     if (!parts.length) return;
+    this.rockGroup.traverse((o) => {
+      if (o instanceof THREE.InstancedMesh) {
+        o.geometry.dispose();
+        o.dispose();
+      }
+    });
     this.group.remove(this.rockGroup);
     const group = new THREE.Group();
     const m = new THREE.Matrix4();
     const geo = parts[0]!.geometry;
     const mat = parts[0]!.material;
+    this.materials.push(mat);
     for (const kind of [0, 1]) {
       const list = world.rocks.filter((r) => r.kind === kind);
       if (!list.length) continue;

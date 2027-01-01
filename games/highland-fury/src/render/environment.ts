@@ -93,12 +93,12 @@ export function buildDioramaTerrain(
   const colors = new Float32Array(pos.count * 3);
 
   // Tactile photographic Munsell-harmonised needle-felted diorama terrain palette!
-  const colTurf = new THREE.Color(0x527536); // rich lush felted Scottish pasture green
-  const colTurfDeep = new THREE.Color(0x314e22); // deeply shadowed moss nook
-  const colHeather = new THREE.Color(0x9b7958); // warm Scottish heather & straw
-  const colSand = new THREE.Color(0xdcc498); // warm sunlit golden-oat coastal sand
-  const colWetSand = new THREE.Color(0x6d5b44); // rich damp dark tide-line sand
-  const colSoil = new THREE.Color(0x5d4935); // rich damp croft earth & worn coastal lane
+  const colTurf = new THREE.Color(0x4a6c30); // woolly pasture olive matched to grass tufts
+  const colTurfDeep = new THREE.Color(0x2c4620); // deeply shadowed moss nook
+  const colHeather = new THREE.Color(0x8d7354); // warm Scottish heather & straw
+  const colSand = new THREE.Color(0xcbb48a); // warm granite-adjacent coastal sand
+  const colWetSand = new THREE.Color(0x655440); // rich damp dark tide-line sand
+  const colSoil = new THREE.Color(0x6a5844); // croft earth warmed toward granite
   const c = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
@@ -136,21 +136,21 @@ export function buildDioramaTerrain(
   geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
 
-  const detailTex = createTerrainDetailTexture(seed + 101, 24);
-  const bumpTex = createTerrainBumpTexture(seed + 107, 24);
-  const normalTex = createTerrainNormalTexture(seed + 113, 24);
+  const detailTex = createTerrainDetailTexture(seed + 101, 28);
+  const bumpTex = createTerrainBumpTexture(seed + 107, 28);
+  const normalTex = createTerrainNormalTexture(seed + 113, 28);
   const mat = new THREE.MeshPhysicalMaterial({
     vertexColors: true,
     map: detailTex,
     normalMap: normalTex,
-    normalScale: new THREE.Vector2(0.95, 0.95),
+    normalScale: new THREE.Vector2(0.88, 0.88),
     bumpMap: bumpTex,
-    bumpScale: 0.055,
-    roughness: 0.96,
+    bumpScale: 0.048,
+    roughness: 0.97,
     metalness: 0.0,
-    sheen: 0.78,
-    sheenRoughness: 0.86,
-    sheenColor: new THREE.Color(0xb8c98e),
+    sheen: 0.72,
+    sheenRoughness: 0.88,
+    sheenColor: new THREE.Color(0x8aa86a),
   });
 
   owned.push(geo, detailTex, bumpTex, normalTex, mat);
@@ -329,9 +329,9 @@ export function buildCoastalHeadlands(
     { x: 112, z: 78, rx: 26, h: 7.0, rz: 18, rotY: -0.25 },
   ];
 
-  const colRock = new THREE.Color(0x6e7d82);
-  const colRockDark = new THREE.Color(0x57656b);
-  const colCap = new THREE.Color(0x6d7f63);
+  const colRock = new THREE.Color(0x8a8478);
+  const colRockDark = new THREE.Color(0x6e6a60);
+  const colCap = new THREE.Color(0x6a7a52);
   const c = new THREE.Color();
 
   for (let sIdx = 0; sIdx < specs.length; sIdx++) {
@@ -538,7 +538,7 @@ export function buildInstancedCoastalFoliage(
   grassMesh.castShadow = false;
   grassMesh.receiveShadow = true;
 
-  const grassGreens = [0x4c702d, 0x628538, 0x3f5e26, 0x768a3e];
+  const grassGreens = [0x4a6c30, 0x5a7a38, 0x3d5c26, 0x6a8440];
   const dryStraws = [0xb69c5d, 0xa28b4d, 0xc8af70, 0x8e7c44];
   let gIdx = 0;
 

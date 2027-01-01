@@ -23,11 +23,11 @@ export function oceanPresence(heightAboveSea: number, biomeSea: number): number 
   return waterline * waterline * clamp01(biomeSea);
 }
 
-/** Ocean bus gain and distance low-pass. Vehicles, gunfire and speech duck the bed. */
+/** Ocean bus gain and distance low-pass. Vehicles and gunfire duck the bed. Bark ducking is applied on the ambience bus. */
 export function oceanMix(input: OceanMixInput): OceanMix {
   const presence = clamp01(input.sea);
   const foreground = Math.max(input.transientDuck, input.engineEnergy * 0.72);
-  const duck = Math.min(computeDuckingFactor(foreground, 11), input.voiceActive ? 0.32 : 1);
+  const duck = computeDuckingFactor(foreground, 11);
   const gain = (1 - clamp01(input.under)) * presence * OCEAN_BED * duck;
   const cutoffHz = 780 + presence * 6400;
   return { gain, cutoffHz };

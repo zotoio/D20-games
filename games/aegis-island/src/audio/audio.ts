@@ -5,6 +5,7 @@ import { BIOMES, UNDERGROUND, type BiomeId } from "../content/biomes.ts";
 import type { Settings } from "../content/settings/index.ts";
 import type { RadioLine } from "../content/story/index.ts";
 import type { VehicleKind } from "../content/vehicles.ts";
+import { barkDuckGain } from "./bark-duck.ts";
 import { oceanMix } from "./ocean-mix.ts";
 import { Score } from "./score.ts";
 import { RATE, SOUNDS, renderBed, type Bed } from "./synth.ts";
@@ -69,6 +70,7 @@ export class Audio {
   private readonly bus = {} as Record<Bus, GainNode>;
   private world!: BiquadFilterNode;
   private duck!: GainNode;
+  private ambienceDuck!: GainNode;
   private echo!: GainNode;
   private beds = new Map<Bed, GainNode>();
   private seaFilter: BiquadFilterNode | null = null;
@@ -96,10 +98,11 @@ export class Audio {
   }
 
   private applyVoiceDuck(active: boolean): void {
-    this.voiceDuck = active ? 0.48 : 1;
+    this.voiceDuck = barkDuckGain("music", active);
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    this.duck?.gain.setTargetAtTime(active ? 0.58 : 1, t, active ? 0.12 : 0.42);
+    // Weapons and engines stay on the world bus. Only ambience beds duck under a bark.
+    this.ambienceDuck?.gain.setTargetAtTime(barkDuckGain("ambience", active), t, active ? 0.12 : 0.42);
   }
 
   get running(): boolean {
@@ -135,9 +138,17 @@ export class Audio {
 
     this.world = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 18000, Q: 0.4 });
     this.duck = new GainNode(ctx, { gain: 1 });
+    this.ambienceDuck = new GainNode(ctx, { gain: 1 });
     this.world.connect(this.duck).connect(this.master);
+    this.ambienceDuck.connect(this.world);
     // Menus and voices stay clear when the rest of the mix is muffled by water or low health.
-    for (const b of BUSES) (this.bus[b] = new GainNode(ctx)).connect(b === "ui" || b === "voice" ? this.master : this.world);
+    // Weapon SFX and engines bypass the bark duck. Ambience beds duck by 4 dB under a bark.
+    for (const b of BUSES) {
+      this.bus[b] = new GainNode(ctx);
+      if (b === "ui" || b === "voice") this.bus[b].connect(this.master);
+      else if (b === "place" || b === "weather" || b === "wild") this.bus[b].connect(this.ambienceDuck);
+      else this.bus[b].connect(this.world);
+    }
     const delay = new DelayNode(ctx, { delayTime: 0.13, maxDelayTime: 0.5 });
     const tone = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 1500 });
     const feed = new GainNode(ctx, { gain: 0.42 });
@@ -223,7 +234,7 @@ export class Audio {
     return this.voicePlayer.play(id, { channel: "radio", radio: line.hostile ? "aegis" : "human" });
   }
 
-  /** Spatial pre-rendered bark on the voice bus, with music and ocean already ducked by Voices. */
+  /** Spatial pre-rendered bark on the voice bus. Music and ambience duck by 4 dB; weapons do not. */
   playBark(clipId: string, p: { x: number; y: number; z: number } | null): Promise<number | null> {
     if (this.muted || this.levels.voiceVolume <= 0 || this.levels.master <= 0) {
       this.voicePlayer.stop("radio");

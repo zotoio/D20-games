@@ -55,5 +55,11 @@ export async function loadTreeKit(id: string, tier: "game" | "mobile", height: n
 
 export async function loadRockKit(id: string, tier: "game" | "mobile", aniso: number): Promise<KitPart[]> {
   const gltf = await loadGlb(publicAssetUrl(`assets/foliage/${id}/${tier}/LOD0.glb`));
-  return partsOf(gltf.scene, 1, aniso);
+  const parts = partsOf(gltf.scene, 1, aniso);
+  for (const part of parts) {
+    part.material.side = THREE.FrontSide;
+    part.material.roughness = Math.max(part.material.roughness, 0.92);
+    part.material.metalness = 0;
+  }
+  return parts;
 }

@@ -238,7 +238,8 @@ export class Stage {
     const collision = new CollisionWorld(world);
     const stage = new Stage(renderer, world, collision, options, { lib, tex, foliage });
     const { loadRockKit } = await import("./treegen-kit.ts");
-    const rocks = await loadRockKit("basalt", drawn === "mobile" || drawn === "low" ? "mobile" : "game", aniso);
+    const rockTier = drawn === "mobile" || drawn === "low" ? "mobile" : "game";
+    const rocks = await Promise.all([loadRockKit("basalt", rockTier, aniso), loadRockKit("basalt-chunk", rockTier, aniso)]);
     stage.structures.replaceRocks(world, rocks);
     await progress(0.95, "Compiling shaders");
     return stage;

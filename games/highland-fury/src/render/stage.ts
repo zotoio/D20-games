@@ -2287,7 +2287,8 @@ export class HighlandStage {
       rock.geometry = kit.geometry;
       rock.material = kit.material;
       rock.scale.set(spec.width, spec.height, spec.width);
-      rock.position.y = spec.groundY;
+      // Sink the base into the wool so the boulder meets the turf instead of resting on it.
+      rock.position.y = spec.groundY - spec.height * 0.08;
     }
     this.treegenRocksReady = true;
   }

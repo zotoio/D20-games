@@ -19,8 +19,10 @@ export async function loadHighlandRock(renderer: THREE.WebGLRenderer, tier: "gam
     const source = (Array.isArray(obj.material) ? obj.material[0] : obj.material) as THREE.MeshStandardMaterial;
     const clonedMat = source.clone();
     // Wool-diorama stone: keep the TreeGen rock shape, soften the realistic scan toward felted coastal stone.
-    clonedMat.color.set(0xd4cbb8);
-    clonedMat.roughness = 0.96;
+    // Pull the scan toward the felted moss-stone of the wool diorama.
+    clonedMat.color.set(0xc5cbb4);
+    clonedMat.roughness = 0.98;
+    clonedMat.normalScale.set(0.55, 0.55);
     clonedMat.metalness = 0;
     material = clonedMat;
   });

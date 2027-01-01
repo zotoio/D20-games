@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { Noise2D, clamp01, hash2, smoothstep } from "@demos/core";
-import { caveSample } from "../world/sample.ts";
+import { caveSample, terrainHeight } from "../world/sample.ts";
 import type { BoxMaterial, World } from "../world/types.ts";
 import { cloneStaticGlb } from "@demos/render";
 import { Kit } from "./kit.ts";
@@ -332,8 +332,9 @@ export class Structures {
     this.group.add(this.rockGroup);
   }
 
-  /** Swaps the sculpted icosahedron boulders for a TreeGen rock kit, keeping the same placements. */
-  replaceRocks(world: World, parts: { geometry: THREE.BufferGeometry; material: THREE.Material }[]): void {
+  /** Swaps the sculpted icosahedron boulders for weathered TreeGen basalt kits. */
+  replaceRocks(world: World, kits: { geometry: THREE.BufferGeometry; material: THREE.Material }[][]): void {
+    const parts = kits.map((kit) => kit[0]).filter((part): part is { geometry: THREE.BufferGeometry; material: THREE.Material } => Boolean(part));
     if (!parts.length) return;
     this.rockGroup.traverse((o) => {
       if (o instanceof THREE.InstancedMesh) {
@@ -344,17 +345,27 @@ export class Structures {
     this.group.remove(this.rockGroup);
     const group = new THREE.Group();
     const m = new THREE.Matrix4();
-    const geo = parts[0]!.geometry;
-    const mat = parts[0]!.material;
-    this.materials.push(mat);
-    for (const kind of [0, 1]) {
-      const list = world.rocks.filter((r) => r.kind === kind);
+    for (let k = 0; k < parts.length; k++) {
+      const part = parts[k]!;
+      this.materials.push(part.material);
+      const list = world.rocks.filter((_, i) => i % parts.length === k);
       if (!list.length) continue;
-      const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+      const mesh = new THREE.InstancedMesh(part.geometry, part.material, list.length);
+      const column = k === 0;
       list.forEach((r, i) => {
-        // The kit is normalised to height 1; the old icosahedron radius was 1, so double the scale.
-        const s = r.s * 2;
-        m.compose(new THREE.Vector3(r.x, r.y, r.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r.rot, 0)), new THREE.Vector3(s, s * 0.82, s));
+        // Kits are height 1 and already carry their native width. Scale so columns stay taller than wide
+        // and chunks stay blocky, with enough height to clear grass without matching the old boulder radius.
+        const vary = 0.78 + hash2(i, k, 8) * 0.4;
+        const height = Math.min(column ? 2.35 : 1.45, Math.max(0.55, r.s * (column ? 1.02 : 0.64) * vary));
+        const girth = height * (column ? 0.96 + hash2(i, k, 9) * 0.08 : 1.02 + hash2(i, k, 9) * 0.1);
+        const lean = column ? 0.05 : 0.14;
+        // Scatter stores y below the rendered triangle. Seat the kit on that ground and bury only the base.
+        const ground = terrainHeight(world.height, r.x, r.z);
+        m.compose(
+          new THREE.Vector3(r.x, ground - height * 0.12, r.z),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler((hash2(i, k, 3) - 0.5) * lean, r.rot, (hash2(i, k, 4) - 0.5) * lean)),
+          new THREE.Vector3(girth, height, girth),
+        );
         mesh.setMatrixAt(i, m);
       });
       mesh.castShadow = true;

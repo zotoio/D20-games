@@ -316,9 +316,9 @@ export class Audio {
     const city = this.place === "city";
     const jungle = this.place === "rainforest";
     const cave = this.under > 0.35;
-    const delay = new DelayNode(ctx, { delayTime: cave ? 0.19 : city ? 0.15 : jungle ? 0.1 : 0.055, maxDelayTime: 0.4 });
-    const tone = new BiquadFilterNode(ctx, { type: "lowpass", frequency: cave ? 1400 : city ? 1800 : jungle ? 2200 : 3200, Q: 0.4 });
-    const wet = new GainNode(ctx, { gain: (cave ? 0.34 : city ? 0.26 : jungle ? 0.2 : 0.1) * (name === "fire-rifle" ? 0.85 : 1) });
+    const delay = new DelayNode(ctx, { delayTime: cave ? 0.19 : city ? 0.15 : jungle ? 0.11 : 0.072, maxDelayTime: 0.4 });
+    const tone = new BiquadFilterNode(ctx, { type: "lowpass", frequency: cave ? 1400 : city ? 1800 : jungle ? 2000 : 2800, Q: 0.4 });
+    const wet = new GainNode(ctx, { gain: (cave ? 0.34 : city ? 0.26 : jungle ? 0.3 : 0.24) * (name === "fire-rifle" ? 1.35 : 1) });
     vol.connect(delay).connect(tone).connect(wet).connect(this.bus.sfx);
     return () => {
       delay.disconnect();

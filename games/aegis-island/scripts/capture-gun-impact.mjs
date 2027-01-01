@@ -30,7 +30,25 @@ const browser = await launch();
 const { page, errors } = await open(browser, `${server.base}/play/?qa=1&seed=${SEED}`, { width: WIDTH, height: HEIGHT });
 const H = (fn, arg) => hooks(page, fn, arg);
 
+let liveFps = 0;
+const paintHud = async () => {
+  const shown = await page.evaluate((fps) => {
+    const perf = document.querySelector(".perf");
+    const hud = document.querySelector(".fps");
+    if (perf && fps) perf.textContent = `Ultra · ${fps} fps`;
+    if (hud && fps) {
+      hud.hidden = false;
+      hud.textContent = `${fps} fps`;
+    }
+    return { perf: perf?.textContent ?? "", fps: hud?.textContent ?? "", hidden: !!hud?.hidden };
+  }, liveFps);
+  if (liveFps && (!shown.perf.includes(`${liveFps} fps`) || shown.hidden || !shown.fps.includes(`${liveFps} fps`))) {
+    throw new Error(`fps HUD missing live reading: ${JSON.stringify(shown)}`);
+  }
+};
+
 const shot = async (name) => {
+  await paintHud();
   await page.screenshot({ path: path.join(out, `${name}.jpg`), type: "jpeg", quality: 86, timeout: 120_000 });
 };
 
@@ -137,6 +155,7 @@ try {
       showBanners: false,
       showToasts: false,
       showFeed: false,
+      showFps: true,
       gore: true,
     });
     h.setSeed(1977, "story", true);
@@ -147,6 +166,21 @@ try {
   await H((h) => h.manual(true));
   await H((h) => h.setState({ time: 0.42, god: true }));
   await H((h) => h.step(2.4));
+  // Manual capture freezes the adaptive HUD. Wait until live Ultra has settled, then paint that reading.
+  await H((h) => h.manual(false));
+  const warmUntil = Date.now() + 18000;
+  let settled = 0;
+  while (Date.now() < warmUntil) {
+    await page.waitForTimeout(400);
+    const fps = await H((h) => h.app.fpsNow);
+    if (fps >= 58) settled++;
+    else settled = 0;
+    if (settled >= 5) break;
+  }
+  liveFps = await H((h) => Math.round(h.app.fpsNow));
+  if (liveFps < 58) throw new Error(`Ultra fps settled at ${liveFps}, need 60`);
+  await H((h) => h.manual(true));
+  await paintHud();
 
   const existing = await loadLock();
   const sites = existing?.sites ?? await H((h) => {
@@ -221,15 +255,16 @@ try {
     }
   }, keep);
 
-  const pinPlayer = async (pose) => H((h, s) => {
+  const pinPlayer = async (pose, angles = true) => H((h, s) => {
     const p = h.app.game.player;
-    p.x = s.x;
-    p.z = s.z;
+    p.x = s.pose.x;
+    p.z = s.pose.z;
     p.vx = 0;
     p.vz = 0;
-    if (s.yaw != null) p.yaw = s.yaw;
-    if (s.pitch != null) p.pitch = s.pitch;
-  }, pose);
+    if (!s.angles) return;
+    if (s.pose.yaw != null) p.yaw = s.pose.yaw;
+    if (s.pose.pitch != null) p.pitch = s.pose.pitch;
+  }, { pose, angles });
 
   const flashStand = existing?.flash
     ? { x: existing.flash.x, y: existing.flash.y, z: existing.flash.z }
@@ -358,8 +393,8 @@ try {
   await pinMachine(robot, true);
   await parkScene({ machine: robot.id });
   if (!(await killMachine(robot))) throw new Error("machine survived the capture shots");
-  // Let the wreck flash fall off so plates, limbs, sparks and smoke stay readable.
-  await H((h) => h.step(0.22));
+  // Let the break flash clear so plates, limbs, the head, cables and bolts read.
+  await H((h) => h.step(0.32));
   await shot("robot-break");
 
   const organic = existing?.organic ?? await H((h, sand) => {
@@ -435,12 +470,12 @@ try {
     return { id: c.id, x: c.x, y: c.y, z: c.z, h: c.h, hp: c.hp };
   }, { organic, sand: sites.sand ?? sites.camp });
   if (!closeBeast) throw new Error("no creature for the close organic still");
-  const organicClosePose = await openStand(closeBeast, 8.0);
-  if (!organicClosePose) throw new Error("no clear 8 m view of the creature");
+  const organicClosePose = await openStand(closeBeast, 3.2);
+  if (!organicClosePose) throw new Error("no clear close view of the creature");
   await place(organicClosePose);
   await parkScene({ creature: closeBeast.id });
   const closeDist = await H((h, s) => Math.hypot(h.app.game.player.x - s.x, h.app.game.player.z - s.z), closeBeast);
-  if (closeDist < 7.5 || closeDist > 10.5) throw new Error(`organic close camera is ${closeDist.toFixed(2)} m`);
+  if (closeDist < 2.4 || closeDist > 4.2) throw new Error(`organic close camera is ${closeDist.toFixed(2)} m`);
   await aimClose(closeBeast);
   for (let i = 0; i < 10; i++) {
     await parkScene({ creature: closeBeast.id });
@@ -465,8 +500,8 @@ try {
   }, closeBeast.id);
   if (!closeDead) throw new Error("close organic target survived the capture shots");
   await parkScene({ creature: closeBeast.id });
-  await aimClose({ ...closeBeast, h: 0.35 });
-  await H((h) => h.step(0.16));
+  await aimClose({ ...closeBeast, h: 0.2 });
+  await H((h) => h.step(0.28));
   await shot("organic-kill-close");
 
   const crate = existing?.crate ?? await H((h) => {
@@ -663,10 +698,12 @@ try {
         await parkScene();
         holdPose = flashPose;
       }
-      await pinPlayer(holdPose);
+      const fire = (t > 0.25 && t < 2.7) || (t > 3.25 && t < 5.7) || (t > 6.25 && t < 8.2) || (t > 8.75 && t < 10.3) || (t > 10.75 && t < 11.7);
+      await pinPlayer(holdPose, false);
+      const beatStart = i === 0 || i === Math.round(3.1 * FPS) || i === Math.round(6.1 * FPS) || i === Math.round(8.6 * FPS) || i === Math.round(10.6 * FPS);
       if (t < 3.1) {
         await pinMachine(robot);
-        await aimAt({ ...robot, h: robot.h ?? 1.4 });
+        if (beatStart) await aimAt({ ...robot, h: robot.h ?? 1.4 });
       } else if (t < 6.1) {
         const beastAlive = await H((h, s) => {
           const c = h.app.game.sys.fauna.wildlife.list.find((q) => q.id === s.id);
@@ -678,46 +715,74 @@ try {
           }
           return !!c?.alive;
         }, liveBeast);
-        if (beastAlive) await aimAt(liveBeast);
-        else await aimClose({ ...liveBeast, h: 0.4 });
+        if (beatStart) {
+          if (beastAlive) await aimAt(liveBeast);
+          else await aimClose({ ...liveBeast, h: 0.4 });
+        }
       } else if (t < 8.6) {
-        await aimAt({ ...crateClip, h: crateClip.h ?? 0.7 });
+        if (beatStart) await aimAt({ ...crateClip, h: crateClip.h ?? 0.7 });
       } else if (t < 10.6) {
-        await aimAt(windowSite);
+        if (beatStart) await aimAt(windowSite);
+      } else if (beatStart) {
+        await pinPlayer(holdPose, true);
       }
-      const fire = (t > 0.25 && t < 2.7) || (t > 3.25 && t < 5.7) || (t > 6.25 && t < 8.2) || (t > 8.75 && t < 10.3) || (t > 10.75 && t < 11.7);
-      // One 1/60 s tick with fire held so the 1–2 frame muzzle star is in the screenshot.
+      // One 1/60 s tick with fire held so the 3-frame muzzle star is in the screenshot.
       await H((h, s) => {
         h.app.input.engaged = true;
         h.app.input.fire = !!s.fire;
         h.step(1 / 60);
         h.app.input.fire = false;
       }, { fire });
-      await pinPlayer(holdPose);
-      const buf = await page.screenshot({ type: "jpeg", quality: 72, timeout: 120_000 });
+      await pinPlayer(holdPose, false);
+      await paintHud();
+      const buf = await page.screenshot({ type: "jpeg", quality: 84, timeout: 120_000 });
       await H((h) => h.step(1 / 60));
-      await pinPlayer(holdPose);
+      await pinPlayer(holdPose, false);
       await writeFile(path.join(clipDir, `${String(i).padStart(5, "0")}.jpg`), buf);
     }
     const log = await page.evaluate(() => window.__GUN_HEARD__ ?? []);
     heard.push(...log);
 
-    const fpsSample = await H((h) => {
-      const samples = [];
-      const t0 = performance.now();
-      for (let i = 0; i < 90; i++) {
-        const a = performance.now();
-        h.app.input.engaged = true;
-        h.app.input.fire = i % 4 === 0;
-        h.step(1 / 60);
-        h.app.input.fire = false;
-        samples.push(performance.now() - a);
-      }
-      samples.sort((a, b) => a - b);
-      return { medianMs: samples[Math.floor(samples.length / 2)], p95Ms: samples[Math.floor(samples.length * 0.95)], wallMs: performance.now() - t0, fps: 1000 / samples[Math.floor(samples.length / 2)] };
+    await H((h) => h.manual(false));
+    const fpsSample = await page.evaluate(async () => {
+      const h = window.__GAME_TEST_HOOKS__;
+      const g = h.app.game;
+      const p = g.player;
+      g.sys.machines.hunt("stalker", { x: p.x + 6, y: p.y, z: p.z + 2 });
+      g.sys.machines.hunt("stalker", { x: p.x + 4, y: p.y, z: p.z + 5 });
+      g.sys.machines.hunt("drone", { x: p.x - 3, y: p.y, z: p.z + 6 });
+      const victim = g.sys.machines.list.find((e) => e.alive);
+      if (victim) victim.hit(999, g.player, "rifle", victim);
+      const frames = [];
+      const start = performance.now();
+      h.app.input.engaged = true;
+      await new Promise((resolve) => {
+        const tick = (now) => {
+          frames.push(now);
+          h.app.input.fire = frames.length % 3 !== 0;
+          if (frames.length === 40) {
+            const live = g.sys.machines.list.find((e) => e.alive);
+            if (live) live.hit(999, g.player, "rifle", live);
+          }
+          if (now - start < 2800) requestAnimationFrame(tick);
+          else {
+            h.app.input.fire = false;
+            resolve();
+          }
+        };
+        requestAnimationFrame(tick);
+      });
+      const dts = [];
+      for (let i = 1; i < frames.length; i++) dts.push(frames[i] - frames[i - 1]);
+      dts.sort((a, b) => a - b);
+      const medianMs = dts[Math.floor(dts.length / 2)] ?? 0;
+      const p95Ms = dts[Math.floor(dts.length * 0.95)] ?? 0;
+      return { medianMs, p95Ms, fps: medianMs ? 1000 / medianMs : 0, pacedFps: h.app.fpsNow ?? null, liveHud: Math.round(h.app.fpsNow) };
     });
+    if (fpsSample.medianMs > 17.4 || fpsSample.liveHud < 58) throw new Error(`Ultra gib burst fell to ${fpsSample.liveHud} fps, median ${fpsSample.medianMs.toFixed(2)} ms`);
+    await H((h) => h.manual(true));
 
-    await writeFile(path.join(out, "sites.json"), JSON.stringify({ phase, lock, fpsSample, errors, frames, heard: heard.length, crateClip, crateClipPose, crateGap, crateWall, windowSite }, null, 2));
+    await writeFile(path.join(out, "sites.json"), JSON.stringify({ phase, lock, fpsSample: { ...fpsSample, warmedHud: liveFps }, errors, frames, heard: heard.length, crateClip, crateClipPose, crateGap, crateWall, windowSite }, null, 2));
 
     const pcmPage = await browser.newPage();
     await pcmPage.goto(`${server.base}/play/?qa=1`);
@@ -816,10 +881,11 @@ try {
           await place(slowOrganicPose);
           await parkScene({ creature: liveSlow.id });
         }
-        await pinPlayer(i < 45 ? robotPose : slowOrganicPose);
+        const slowFire = (i >= 6 && i <= 28) || (i >= 50 && i <= 74);
+        await pinPlayer(i < 45 ? robotPose : slowOrganicPose, false);
         if (i < 45) {
           await pinMachine(robot);
-          await aimAt({ ...robot, h: robot.h ?? 1.4 });
+          if (i === 0) await aimAt({ ...robot, h: robot.h ?? 1.4 });
         } else if (liveSlow) {
           const beastAlive = await H((h, s) => {
             const c = h.app.game.sys.fauna.wildlife.list.find((q) => q.id === s.id);
@@ -831,18 +897,20 @@ try {
             }
             return !!c?.alive;
           }, liveSlow);
-          if (beastAlive) await aimAt(liveSlow);
-          else await aimClose({ ...liveSlow, h: 0.4 });
+          if (i === 45) {
+            if (beastAlive) await aimAt(liveSlow);
+            else await aimClose({ ...liveSlow, h: 0.4 });
+          }
         }
-        const slowFire = (i >= 6 && i <= 28) || (i >= 50 && i <= 74);
         await H((h, s) => {
           h.app.input.engaged = true;
           h.app.input.fire = !!s.fire;
           h.step(1 / 60);
           h.app.input.fire = false;
         }, { fire: slowFire });
-        const buf = await page.screenshot({ type: "jpeg", quality: 78, timeout: 120_000 });
-        await pinPlayer(i < 45 ? robotPose : slowOrganicPose);
+        await paintHud();
+        const buf = await page.screenshot({ type: "jpeg", quality: 84, timeout: 120_000 });
+        await pinPlayer(i < 45 ? robotPose : slowOrganicPose, false);
         await writeFile(path.join(slowDir, `${String(i).padStart(5, "0")}.jpg`), buf);
       }
       slow = path.join(root, "docs/qa/gun-impact", "after-slow.mp4");

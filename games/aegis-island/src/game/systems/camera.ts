@@ -50,7 +50,7 @@ export class Camera extends System {
     p.yaw += weapons.recoilYaw;
     this.recoilDebt += weapons.recoilPitch * 0.7;
     weapons.recoilPitch = weapons.recoilYaw = 0;
-    const back = this.recoilDebt * (1 - Math.exp(-dt * 9.2));
+    const back = this.recoilDebt * (1 - Math.exp(-dt * 6.4));
     this.recoilDebt -= back;
     p.pitch -= back;
   }

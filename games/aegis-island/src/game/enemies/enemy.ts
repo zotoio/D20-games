@@ -146,7 +146,7 @@ export class Enemy implements Target {
     const { plates } = this.def;
     if (plates && this.plates > 0 && this.hp / this.maxHp < this.plates / (plates.count + 1)) {
       this.plates--;
-      this.stage.fx.burst({ x: this.x, y: this.y + plates.at, z: this.z }, 6, [0xd9d4c6, 0x9c2f1c], 5);
+      this.stage.fx.wreckage.fling({ x: this.x, y: this.y + plates.at, z: this.z }, this.combat.shotDir, 5, [0x6a5a42, 0x3a4044, 0x8a7a62, 0x4a4034], 3.6, false, "machine");
       this.stage.fx.impact(at, { x: 0, y: 1, z: 0 }, "metal", 3);
       this.ev.sound("plate", this);
       if (this.state === "windup") this.enter("recover");
@@ -160,7 +160,6 @@ export class Enemy implements Target {
     this.tokens.release(this);
     const { wreck } = this.def;
     const p = { x: this.x, y: this.y + this.h * 0.5, z: this.z };
-    this.stage.fx.burst(p, wreck.debris, [0xd9d4c6, 0x23272a, 0x9c2f1c, 0x4a5256], wreck.scatter);
     this.stage.fx.breakMachine(p, this.combat.shotDir, true);
     this.ev.sound("scrap", this, 0.8);
     this.rig.root.removeFromParent();
@@ -192,7 +191,7 @@ export class Enemy implements Target {
 
   /** Visual death of a mirror. The owner resolves the blast. */
   burstOnly(): void {
-    this.stage.fx.burst({ x: this.x, y: this.y + this.h * 0.5, z: this.z }, 12, [0xd9d4c6, 0x23272a, 0x9c2f1c], 7);
+    this.stage.fx.breakMachine({ x: this.x, y: this.y + this.h * 0.5, z: this.z }, { x: 0, y: 0.2, z: 1 }, true);
     this.remove();
   }
 

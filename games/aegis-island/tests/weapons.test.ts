@@ -19,7 +19,8 @@ describe("gun calibre and recoil", () => {
     expect(WEAPONS.rifle.recoil).toBeGreaterThan(0.0085);
     expect(WEAPONS.scatter.recoil).toBeGreaterThan(WEAPONS.rifle.recoil);
     expect(WEAPONS.rail.recoil).toBeGreaterThan(WEAPONS.scatter.recoil);
-    expect(WEAPONS.rifle.feel.kick).toBeGreaterThan(0.22);
+    expect(WEAPONS.rifle.feel.kick).toBeGreaterThan(0.6);
+    expect(WEAPONS.rifle.recoil).toBeGreaterThan(0.02);
     expect(WEAPONS.scatter.feel.shake).toBeGreaterThan(WEAPONS.rifle.feel.shake);
   });
 

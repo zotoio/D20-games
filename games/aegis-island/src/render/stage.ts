@@ -184,7 +184,7 @@ export class Stage {
     this.buildPylons();
     this.viewScene.add(this.viewCamera, this.viewSun, this.viewSun.target, this.viewFlash, this.fx.viewGroup);
     this.viewFlash.position.set(0.1, -0.05, -0.9);
-    this.viewFlash.distance = 3.4;
+    this.viewFlash.distance = 6.2;
     if (this.preset.post) this.post = new Post(renderer, this.scene, this.camera, this.viewScene, this.viewCamera, this.preset.samples);
     shared.uCity.value.set(world.city.x, world.city.z, world.city.radius);
     shared.uPower.value = 1;
@@ -417,7 +417,7 @@ export class Stage {
     this.viewScene.environment = this.scene.environment;
     this.viewScene.environmentIntensity = Math.max(0.09, this.sky.envIntensity);
     this.viewScene.environmentRotation.setFromQuaternion(this.camera.quaternion.clone().invert());
-    this.viewFlash.intensity *= Math.exp(-dt * 26);
+    this.viewFlash.intensity *= Math.exp(-dt * 18);
     this.ambience.update(dt, () => ({
       fx: this.fx, world: this.world, eye: cam, biome: this.biome, under: this.under, light: this.fx.ambient, scale: (this.preset.particles / 3000) * this.options.particles,
       crater: Math.hypot(cam.x - this.world.volcano.x, cam.z - this.world.volcano.z),

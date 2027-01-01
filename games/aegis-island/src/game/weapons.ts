@@ -267,9 +267,9 @@ export class WeaponView {
     this.time += dt;
     const p = this.player;
     const rig = this.rigs.get(this.current)!;
-    this.kick = damp(this.kick, 0, 11, dt);
-    this.kickRot = damp(this.kickRot, 0, 8.5, dt);
-    this.fovPunch = damp(this.fovPunch, 0, 14, dt);
+    this.kick = damp(this.kick, 0, 7.2, dt);
+    this.kickRot = damp(this.kickRot, 0, 6.2, dt);
+    this.fovPunch = damp(this.fovPunch, 0, 9, dt);
     this.slide = damp(this.slide, 0, this.current === "scatter" ? 5 : 22, dt);
     this.swayX = damp(this.swayX, clamp(-lookX * 0.0011, -0.05, 0.05), 9, dt);
     this.swayY = damp(this.swayY, clamp(lookY * 0.0011, -0.045, 0.045), 9, dt);

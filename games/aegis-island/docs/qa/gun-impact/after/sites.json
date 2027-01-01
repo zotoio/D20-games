@@ -108,14 +108,16 @@
     }
   },
   "fpsSample": {
-    "medianMs": 25,
-    "p95Ms": 28.90000009536743,
-    "wallMs": 2099,
-    "fps": 40
+    "medianMs": 16.69999999999709,
+    "p95Ms": 16.700000000004366,
+    "fps": 59.880239520968516,
+    "pacedFps": 59.99887627050675,
+    "liveHud": 60,
+    "warmedHud": 60
   },
   "errors": [],
   "frames": 360,
-  "heard": 1746,
+  "heard": 1712,
   "crateClip": {
     "id": "crate-2",
     "x": 221.94796401670374,

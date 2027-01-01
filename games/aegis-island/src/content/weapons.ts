@@ -81,10 +81,10 @@ const POWDER = 0xffb060;
 const ROWS = {
   rifle: {
     name: "VK-9 Pulse Rifle", blurb: "Steady automatic fire. Good at every range you can see.", slot: "w1", label: "Rifle", key: "Digit1", hint: "",
-    damage: 38, pellets: 1, rate: 10.5, auto: true, mag: 36, startReserve: 144, maxReserve: 252, reload: 1.7, spread: [0.013, 0.0032], recoil: 0.019, range: 380, falloff: 130, zoom: 1.35, noise: 92,
+    damage: 38, pellets: 1, rate: 10.5, auto: true, mag: 36, startReserve: 144, maxReserve: 252, reload: 1.7, spread: [0.013, 0.0032], recoil: 0.034, range: 380, falloff: 130, zoom: 1.35, noise: 92,
     shot: { kind: "ray", targets: 1, trail: "tracer", impact: 1.35 },
-    flash: { size: 0.95, color: POWDER },
-    feel: { hip: [0.122, -0.046, -0.250], kick: 0.48, kickTurn: 0.28, glare: 1.5, shake: 0.09, yaw: 0.42, fovPunch: 1.6, haptic: 12, slide: { travel: 0.045, close: 22, hand: 0 } },
+    flash: { size: 1.05, color: POWDER },
+    feel: { hip: [0.122, -0.046, -0.250], kick: 1.18, kickTurn: 0.68, glare: 3.4, shake: 0.22, yaw: 0.48, fovPunch: 3.6, haptic: 16, slide: { travel: 0.045, close: 22, hand: 0 } },
   },
   scatter: {
     name: "Breaker Scattergun", blurb: "Nine slugs at once. Ends arguments inside fifteen metres.", slot: "w2", label: "Scattergun", key: "Digit2", hint: "In the camp crates",

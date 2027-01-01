@@ -183,7 +183,7 @@ export const EIGHT_STAGES: readonly ProductionStage[] = [
     thread:
       "Replaces Stage 05's lit silhouettes with real terrain, characters, and AI while preserving Stage 02–04's collision bounds, feel timings, and hook readability.",
     checkpoint: null,
-    tools: ["procedural-terrains", "ez-tree", "wave-function-collapse", "mesh2motion", "yuka", "trellis-2"],
+    tools: ["procedural-terrains", "ez-tree", "treegen-studio", "wave-function-collapse", "mesh2motion", "yuka", "trellis-2"],
   },
   {
     step: 7,
@@ -249,7 +249,7 @@ export const STUDIO_SKILLS: readonly SkillEntry[] = [
   {
     id: "engine-3d-threejs",
     category: "engines",
-    tools: ["three", "ez-tree", "threejs-game-skills"],
+    tools: ["three", "ez-tree", "treegen-studio", "threejs-game-skills"],
     summary:
       "Hardened Vite + TypeScript + Three.js starter scaffold, procedural trees and LODs, PBR lookdev, GPU dispose hygiene, and a 10-category visual scorecard.",
   },
@@ -263,7 +263,7 @@ export const STUDIO_SKILLS: readonly SkillEntry[] = [
   {
     id: "worlds-and-atmosphere",
     category: "engines",
-    tools: ["three-geospatial", "postprocessing", "ultra-water", "weedsjs", "procedural-terrains"],
+    tools: ["three-geospatial", "postprocessing", "ultra-water", "weedsjs", "procedural-terrains", "treegen-studio"],
     summary:
       "Rayleigh/Mie atmospheric skies, NaN-safe HDR bloom and tone mapping, Gerstner ocean water, wind-swept grass, and fractal procedural terrain.",
   },

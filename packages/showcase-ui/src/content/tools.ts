@@ -179,6 +179,20 @@ export const TOOL_CATALOG = {
     url: "https://github.com/dgreenheck/ez-tree",
     urlLabel: "GitHub Repository",
   },
+  "treegen-studio": {
+    id: "treegen-studio",
+    name: "TreeGen Studio",
+    kind: "Authoring Tool",
+    skill: "treegen-studio",
+    license: "MIT",
+    hardware: "Browser GPU · Free",
+    description:
+      "Browser studio for recipe-based trees, shrubs, rocks and terrain dressing, with a 2,277-model library and GLB, FBX, OBJ and USDZ export with LODs, wind and collision.",
+    howUsed:
+      "D20 pins TreeGen Studio 2.33.1 to author named foliage and rock kits, then bakes game and mobile GLB LODs for Three.js asset manifests with Draco and KTX2 compression. Small runtime forests still use EZ-Tree.",
+    url: "https://github.com/SamG-Coder/ProcThreeTree",
+    urlLabel: "GitHub Repository",
+  },
   phaser: {
     id: "phaser",
     name: "Phaser 4",

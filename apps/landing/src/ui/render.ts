@@ -741,6 +741,24 @@ function buildToolMashupSection(openToolModal: OpenToolModal): HTMLElement {
         ),
         el(
           "div",
+          { class: "blood-limits", "data-blood-limits": "" },
+          el(
+            "p",
+            {},
+            "Blood and Bloodshot are early releases from late December 2026. This page pins Blood v0.0.30 and Bloodshot 0.1.0 as of that time. Both are pre-alpha.",
+          ),
+          el(
+            "ul",
+            {},
+            el("li", {}, "Bloodshot has no alpha-blend or glass."),
+            el("li", {}, "Its Linux path tracer is CPU or WGSL only."),
+            el("li", {}, "Its geometry and foliage look stylised or chunky next to Blender, which is why Blender stays the tool for hero close-ups."),
+            el("li", {}, "Blood speedups are modest and depend on the kernel. TypeScript still ties or wins on some kernels."),
+            el("li", {}, "This showcase shows what these versions can do. It is not their ceiling."),
+          ),
+        ),
+        el(
+          "div",
           { class: "tool-pill-row" },
           makeToolPill("blood", openToolModal),
           makeToolPill("bloodshot", openToolModal),
@@ -801,6 +819,11 @@ function buildToolMashupSection(openToolModal: OpenToolModal): HTMLElement {
             poster: "./demos/bloodshot/poster.jpg",
           }),
           el("button", { type: "button", class: "bloodshot-play" }, "Play the reel"),
+        ),
+        el(
+          "p",
+          { class: "bloodshot-caption", "data-bloodshot-caption": "" },
+          "Bloodshot 0.1.0, late December 2026. No alpha-blend or glass. On Linux the path tracer is CPU or WGSL. Geometry and foliage look stylised next to Blender.",
         ),
         el(
           "p",

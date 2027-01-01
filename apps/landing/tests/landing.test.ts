@@ -580,6 +580,18 @@ describe("TreeGen and Bloodshot landing demos", () => {
       const stone = findAll(bench, (n) => n.getAttribute("data-blood-stone") === "")[0]!;
       const stoneText = stone.children.filter((child) => typeof child === "string").join("");
       expect(stoneText).toContain("opt-in");
+      const limits = findAll(root, (n) => n.getAttribute("data-blood-limits") === "")[0]!;
+      const limitText = findAll(limits, () => true)
+        .flatMap((n) => n.children.filter((child) => typeof child === "string"))
+        .join(" ");
+      expect(limitText).toContain("late December 2026");
+      expect(limitText).toContain("alpha-blend");
+      expect(limitText).toContain("not their ceiling");
+      const caption = findAll(root, (n) => n.getAttribute("data-bloodshot-caption") === "")[0]!;
+      const captionText = caption.children.filter((child) => typeof child === "string").join("");
+      expect(captionText).toContain("Bloodshot 0.1.0");
+      expect(TOOL_CATALOG.blood.description).toContain("late December 2026");
+      expect(TOOL_CATALOG.bloodshot.description).toContain("hero close-ups");
 
       const reel = findAll(root, (n) => n.classList.contains("bloodshot-reel"))[0]!;
       const video = findAll(reel, (n) => n.tagName === "VIDEO")[0]!;

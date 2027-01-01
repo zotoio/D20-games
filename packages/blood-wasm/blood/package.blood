@@ -1,0 +1,5 @@
+Package {
+    name: "d20kernels"
+    version: "0.1.0"
+    ffi: Ffi { symbols: ["noise_get", "noise_fbm", "fill_fbm", "fill_ridged", "impulse_fill", "pink_fill", "particles_step"] }
+}

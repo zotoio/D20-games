@@ -12,6 +12,8 @@ export interface Settings {
   craft: CraftId;
   /** What was typed as a seed for each circuit. Empty means the circuit's own. */
   seeds: Record<CircuitId, string>;
+  /** Experimental Blood WebAssembly. Off unless the player turns it on. */
+  bloodWasm: boolean;
 }
 
 export const SEED_LENGTH = 24;
@@ -24,4 +26,5 @@ export const firstSettings = (comfort: ComfortId): Settings => ({
   circuit: "canyon",
   craft: "halcyon",
   seeds: { canyon: "", mirage: "", astral: "" },
+  bloodWasm: false,
 });

@@ -37,7 +37,7 @@
     {
       "name": "portrait (390x844): simultaneous move + look + fire works",
       "pass": true,
-      "detail": "{\"moved\":1.97,\"dYaw\":0.698,\"shots\":5}"
+      "detail": "{\"moved\":1.97,\"dYaw\":0.697,\"shots\":5}"
     },
     {
       "name": "portrait (390x844): ADS toggle aims weapon",
@@ -92,7 +92,7 @@
     {
       "name": "portrait (390x844): fixed-step simulation overhead < 8ms/frame",
       "pass": true,
-      "detail": "{\"simMs\":2.88}"
+      "detail": "{\"simMs\":0.33}"
     },
     {
       "name": "portrait (390x844): zero console errors",
@@ -132,7 +132,7 @@
     {
       "name": "landscape (844x390): simultaneous move + look + fire works",
       "pass": true,
-      "detail": "{\"moved\":1.97,\"dYaw\":0.702,\"shots\":5}"
+      "detail": "{\"moved\":1.97,\"dYaw\":0.708,\"shots\":5}"
     },
     {
       "name": "landscape (844x390): ADS toggle aims weapon",
@@ -172,7 +172,7 @@
     {
       "name": "landscape (844x390): vehicle GAS pedal drives forward",
       "pass": true,
-      "detail": "{\"metres\":8.2,\"speed\":12.35}"
+      "detail": "{\"metres\":8.1,\"speed\":12.35}"
     },
     {
       "name": "landscape (844x390): vehicle EXIT button leaves vehicle",
@@ -187,7 +187,7 @@
     {
       "name": "landscape (844x390): fixed-step simulation overhead < 8ms/frame",
       "pass": true,
-      "detail": "{\"simMs\":0.28}"
+      "detail": "{\"simMs\":0.3}"
     },
     {
       "name": "landscape (844x390): zero console errors",

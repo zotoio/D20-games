@@ -162,6 +162,7 @@ function makeCallbacks() {
     onSelectBrush: vi.fn(),
     onTriggerMooShockwave: vi.fn(),
     onSetQuality: vi.fn(),
+    onSetBloodWasm: vi.fn(),
   } satisfies HudCallbacks;
 }
 
@@ -198,6 +199,7 @@ function makeState(sim: HighlandFurySim, overrides: Partial<HudState> = {}): Hud
     toastText: "",
     introVideoUrl: "../media/intro.mp4",
     qualityOverride: "auto",
+    bloodWasm: false,
     ...overrides,
   };
 }

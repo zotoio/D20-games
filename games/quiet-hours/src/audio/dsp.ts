@@ -7,6 +7,8 @@
  * - Time-reversed pocket-watch chime buffer for Borrowed Hours rewinds
  */
 
+import { bloodKernels } from "@demos/blood-wasm";
+
 function nextRand(state: { seed: number }): number {
   state.seed = (Math.imul(state.seed, 1664525) + 1013904223) >>> 0;
   return (state.seed / 4294967296) * 2 - 1;
@@ -78,6 +80,12 @@ export function buildSeaCaveImpulse(ctx: AudioContext): AudioBuffer {
 export function buildPinkNoiseBuffer(ctx: AudioContext): AudioBuffer {
   const len = Math.max(1, Math.floor(ctx.sampleRate * 4));
   const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  const accelerated = bloodKernels()?.fillPink(ctx.sampleRate);
+  if (accelerated && accelerated[0].length === len && accelerated[1].length === len) {
+    buf.getChannelData(0).set(accelerated[0]);
+    buf.getChannelData(1).set(accelerated[1]);
+    return buf;
+  }
   const prng = { seed: 13374182 };
 
   for (let ch = 0; ch < 2; ch++) {

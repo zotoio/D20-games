@@ -20,6 +20,7 @@ export interface Host {
   setSeed(text: string): void;
   setComfort(id: ComfortId): void;
   setQualityOverride?(id: import("@demos/quality").QualityOverride): void;
+  setBloodWasm(on: boolean): void;
   setLevel(id: EffectId, value: number): void;
   resetLevels(): void;
   setVolume(v: number): void;

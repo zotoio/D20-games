@@ -221,6 +221,7 @@ export class HighlandFuryApp {
       onSelectBrush: (kind) => this.selectBrush(kind),
       onTriggerMooShockwave: () => this.triggerMooShockwave(),
       onSetQuality: (value) => this.setQuality(value),
+      onSetBloodWasm: (on) => this.setBloodWasm(on),
     });
 
     this.touch = new HighlandTouchControls(canvas, {
@@ -879,6 +880,12 @@ export class HighlandFuryApp {
     });
   }
 
+  setBloodWasm(on: boolean): void {
+    this.save = { ...this.save, bloodWasm: on };
+    writeSave(this.save);
+    this.syncHud();
+  }
+
   setQuality(value: string): void {
     const override = (["auto", "mobile", "low", "medium", "high", "ultra"] as const).includes(
       value as QualityOverride,
@@ -1349,6 +1356,7 @@ export class HighlandFuryApp {
       toastText: this.toastText,
       introVideoUrl: this.introVideoUrl,
       qualityOverride: this.governor.override,
+      bloodWasm: this.save.bloodWasm,
     });
     const rageReady = this.sim.player.anger >= RULES.rageChargeCost || this.sim.player.rageTimer > 0;
     const playControlsActive = this.screen === "play" && !this.showLineage && !this.codex.isOpen;

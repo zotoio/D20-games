@@ -7,6 +7,7 @@ export interface HudHandlers {
   onRestart: () => void;
   onHelp: () => void;
   onQuality: (value: string) => void;
+  onBloodWasm: (on: boolean) => void;
   onMute: () => void;
   onExport: () => void;
   onIntent: (name: string) => void;
@@ -171,6 +172,21 @@ export class Hud {
     }
     this.quality.addEventListener("change", () => handlers.onQuality(this.quality.value));
     this.pause.querySelector(".card")!.appendChild(this.quality);
+    const blood = document.createElement("button");
+    blood.type = "button";
+    blood.className = "blood-wasm";
+    const syncBlood = () => {
+      const on = localStorage.getItem("facetfall/blood-wasm") === "1";
+      blood.textContent = on ? "Blood WASM acceleration (experimental): On" : "Blood WASM acceleration (experimental): Off";
+    };
+    syncBlood();
+    blood.addEventListener("click", () => {
+      const on = localStorage.getItem("facetfall/blood-wasm") !== "1";
+      localStorage.setItem("facetfall/blood-wasm", on ? "1" : "0");
+      handlers.onBloodWasm(on);
+      syncBlood();
+    });
+    this.pause.querySelector(".card")!.appendChild(blood);
 
     this.finale = this.makeOverlay("Cube sculpture", "Orbit the finished cube. Play the timelapse, then look back at the run.", [
       ["Play timelapse", handlers.onTimelapse, true],

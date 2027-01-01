@@ -96,13 +96,26 @@ function wander(ax: number, az: number, bx: number, bz: number, noise: Noise2D, 
  * Generates the whole island from one seed. No renderer types here: the same data feeds
  * rendering, collision, the tactical map, save files and the tests.
  */
-export async function generateWorld(seed: number, progress: Progress = () => undefined): Promise<World> {
+export interface TerrainGrids {
+  roll: Float32Array;
+  detail17: Float32Array;
+  detail05: Float32Array;
+  detail03: Float32Array;
+}
+
+export async function generateWorld(seed: number, progress: Progress = () => undefined, grids?: TerrainGrids): Promise<World> {
   const rng = new SeededRng(seed);
   const layout = layoutFor(rng.fork("layout"));
   const { volcano, city, forest, highland, camp, angles } = layout;
-  const noise = new Noise2D(hashString("terrain", seed));
-  const detail = new Noise2D(hashString("detail", seed));
+  const terrainSeed = hashString("terrain", seed);
+  const detailSeed = hashString("detail", seed);
+  const noise = new Noise2D(terrainSeed);
+  const detail = new Noise2D(detailSeed);
   const height = new Float32Array(GRID * GRID);
+  const rollGrid = grids?.roll ?? null;
+  const detail17 = grids?.detail17 ?? null;
+  const detail05 = grids?.detail05 ?? null;
+  const detail03 = grids?.detail03 ?? null;
 
   const cos = Math.cos;
   const sin = Math.sin;
@@ -131,9 +144,9 @@ export async function generateWorld(seed: number, progress: Progress = () => und
         h = -31;
       } else {
         const inland = 1 - smoothstep(0.62, 0.93, t);
-        const roll = noise.fbm(x * 0.0021, z * 0.0021, 4);
+        const roll = rollGrid ? rollGrid[iz * GRID + ix]! : noise.fbm(x * 0.0021, z * 0.0021, 4);
         h = -6 + 10 * (1 - smoothstep(0.93, 1.03, t)) - 25 * smoothstep(1.0, 1.25, t);
-        h += inland * (9 + 13 * roll + 2.2 * detail.fbm(x * 0.017, z * 0.017, 3));
+        h += inland * (9 + 13 * roll + 2.2 * (detail17 ? detail17[iz * GRID + ix]! : detail.fbm(x * 0.017, z * 0.017, 3)));
 
         const fd = Math.hypot(x - forest.x, z - forest.z);
         const fw = 1 - smoothstep(150, 330, fd);
@@ -143,7 +156,7 @@ export async function generateWorld(seed: number, progress: Progress = () => und
         if (hdRaw < 220) {
           const hd = hdRaw * (1 + 0.16 * noise.get(x * 0.011, z * 0.011));
           const hw = 1 - smoothstep(66, 172, hd);
-          h += hw * (56 + 16 * (noise.ridged(x * 0.013, z * 0.013, 4) - 0.4) + 4 * detail.fbm(x * 0.05, z * 0.05, 3));
+          h += hw * (56 + 16 * (noise.ridged(x * 0.013, z * 0.013, 4) - 0.4) + 4 * (detail05 ? detail05[iz * GRID + ix]! : detail.fbm(x * 0.05, z * 0.05, 3)));
         }
 
         const vdx = x - volcano.x;
@@ -156,7 +169,7 @@ export async function generateWorld(seed: number, progress: Progress = () => und
           let cone = coneProfile(rr);
           const gully = noise.ridged(vdx * vi * 2.7 + 40 + vr * 0.0004 * noise.get(x * 0.006, z * 0.006), vdz * vi * 2.7 + vr * 0.002, 3);
           cone -= 26 * p * (1 - p) * gully * 1.6;
-          cone += 6 * p * detail.fbm(x * 0.03, z * 0.03, 4);
+          cone += 6 * p * (detail03 ? detail03[iz * GRID + ix]! : detail.fbm(x * 0.03, z * 0.03, 4));
           h = h * (1 - 0.75 * p) + cone;
           if (rr < VOLCANO_RIM) h = lerp(h, LAVA_LEVEL - 7, smoothstep(VOLCANO_RIM, VOLCANO_RIM - 26, rr));
         }

@@ -993,6 +993,9 @@ export class QuietHoursUi {
       toggleRow("Reduced Motion", st.reducedMotion, () =>
         this.engine.updateSettings({ reducedMotion: !st.reducedMotion }),
       ),
+      toggleRow("Blood WASM acceleration (experimental)", st.bloodWasm, () =>
+        this.engine.updateSettings({ bloodWasm: !st.bloodWasm }),
+      ),
     );
 
     const resetBtn = el("button", {

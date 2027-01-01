@@ -947,6 +947,40 @@ export const TOOL_CATALOG = {
     url: "https://github.com/donmccurdy/glTF-Transform",
     urlLabel: "GitHub Repository",
   },
+  blood: {
+    id: "blood",
+    name: "Blood",
+    kind: "Library",
+    skill: "blood",
+    license: "MIT",
+    hardware: "Clang · Free",
+    description:
+      "Pre-alpha systems language that compiles to native code and WebAssembly. D20 uses it only for measured hot paths.",
+    howUsed:
+      "Experimental player opt-in, default off. Blood 0.0.30 WASM speeds batched terrain noise, pink-noise beds and particle steps where Chrome beat TypeScript. Any load failure keeps TypeScript.",
+    note: "Experimental, pre-alpha, opt-in. Not enabled unless the player turns it on.",
+    url: "https://blood-lang.org",
+    urlLabel: "blood-lang.org",
+    secondaryUrl: "https://github.com/anomalyco/blood",
+    secondaryUrlLabel: "GitHub Repository",
+  },
+  bloodshot: {
+    id: "bloodshot",
+    name: "Bloodshot",
+    kind: "Authoring Tool",
+    skill: "bloodshot",
+    license: "MIT",
+    hardware: "Local GPU or CPU path tracer · Free",
+    description:
+      "Code-first film studio for mesh modelling, GLB import, path-traced stills, short shots and foley. A Blender alternative for procedural props.",
+    howUsed:
+      "Used beside Blender for studio props, GLB checks, intro-style shots and foley. Shipped game assets stay on the existing Blender pipeline until a comparison says otherwise.",
+    note: "Experimental and pre-alpha. Bloodshot 0.1.0 pins Blood 0.0.23.",
+    url: "https://github.com/anomalyco/bloodshot",
+    urlLabel: "GitHub Repository",
+    secondaryUrl: "https://blood-lang.org",
+    secondaryUrlLabel: "blood-lang.org",
+  },
 } as const satisfies Record<string, ToolInfo>;
 
 export type ToolId = keyof typeof TOOL_CATALOG;

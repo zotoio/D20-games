@@ -1,0 +1,329 @@
+// D20 hot-path kernels. Noise matches @demos/core Noise2D exactly.
+
+const F2: f64 = 0.5 * (1.7320508075688772 - 1.0)
+const G2: f64 = (3.0 - 1.7320508075688772) / 6.0
+
+fn gx(g: u8) -> f64 {
+    if g == 0 { 1.0 }
+    else if g == 1 { -1.0 }
+    else if g == 2 { 1.0 }
+    else if g == 3 { -1.0 }
+    else if g == 4 { 0.7071 }
+    else if g == 5 { -0.7071 }
+    else if g == 6 { 0.7071 }
+    else if g == 7 { -0.7071 }
+    else if g == 8 { 0.0 }
+    else if g == 9 { 0.0 }
+    else if g == 10 { 1.0 }
+    else { -1.0 }
+}
+
+fn gy(g: u8) -> f64 {
+    if g == 0 { 0.7071 }
+    else if g == 1 { 0.7071 }
+    else if g == 2 { -0.7071 }
+    else if g == 3 { -0.7071 }
+    else if g == 4 { 1.0 }
+    else if g == 5 { 1.0 }
+    else if g == 6 { -1.0 }
+    else if g == 7 { -1.0 }
+    else if g == 8 { 1.0 }
+    else if g == 9 { -1.0 }
+    else if g == 10 { 0.0 }
+    else { 0.0 }
+}
+
+fn rng_next(state: u32) -> (u32, f64) {
+    let next = std.u32.wrapping_add(state, 0x6d2b79f5)
+    let t0 = next ^ (next >> 15)
+    let t1 = std.u32.wrapping_mul(t0, 1 | next)
+    let t2 = std.u32.wrapping_add(t1, std.u32.wrapping_mul(t1 ^ (t1 >> 7), 61 | t1)) ^ t1
+    let out = ((t2 ^ (t2 >> 14)).to_f64()) / 4294967296.0
+    (next, out)
+}
+
+fn build_perm(seed: u32, mut perm: [u8]) {
+    let p: [u8; 256] = [0; 256]
+    for i in 0..256 {
+        p[i] = i.to_u8()
+    }
+    let state = seed
+    let i: u64 = 255
+    while i > 0 {
+        let pair = rng_next(state)
+        state = pair.0
+        let j = std.f64.floor(pair.1 * ((i + 1).to_f64())).to_u64()
+        let tmp = p[i]
+        p[i] = p[j]
+        p[j] = tmp
+        i -= 1
+    }
+    for k in 0..512 {
+        perm[k] = p[k & 255]
+    }
+}
+
+fn noise_at(perm: [u8], x: f64, y: f64) -> f64 {
+    let s = (x + y) * F2
+    let i = std.f64.floor(x + s)
+    let j = std.f64.floor(y + s)
+    let t = (i + j) * G2
+    let x0 = x - (i - t)
+    let y0 = y - (j - t)
+    let i1: i32 = if x0 > y0 { 1 } else { 0 }
+    let j1: i32 = 1 - i1
+    let x1 = x0 - i1.to_f64() + G2
+    let y1 = y0 - j1.to_f64() + G2
+    let x2 = x0 - 1.0 + 2.0 * G2
+    let y2 = y0 - 1.0 + 2.0 * G2
+    let ii = (i.to_i32() & 255).to_u64()
+    let jj = (j.to_i32() & 255).to_u64()
+    let n = 0.0
+    let q = 0.5 - x0 * x0 - y0 * y0
+    if q > 0.0 {
+        let g = perm[ii + perm[jj].to_u64()] % 12
+        q *= q
+        n += q * q * (gx(g) * x0 + gy(g) * y0)
+    }
+    q = 0.5 - x1 * x1 - y1 * y1
+    if q > 0.0 {
+        let g = perm[ii + i1.to_u64() + perm[jj + j1.to_u64()].to_u64()] % 12
+        q *= q
+        n += q * q * (gx(g) * x1 + gy(g) * y1)
+    }
+    q = 0.5 - x2 * x2 - y2 * y2
+    if q > 0.0 {
+        let g = perm[ii + 1 + perm[jj + 1].to_u64()] % 12
+        q *= q
+        n += q * q * (gx(g) * x2 + gy(g) * y2)
+    }
+    70.0 * n
+}
+
+fn fbm_at(perm: [u8], x0: f64, y0: f64, octaves: u32) -> f64 {
+    let x = x0
+    let y = y0
+    let sum = 0.0
+    let amp = 1.0
+    let norm = 0.0
+    for _o in 0..octaves {
+        sum += amp * noise_at(perm, x, y)
+        norm += amp
+        amp *= 0.5
+        x = x * 2.03 + 17.13
+        y = y * 2.03 - 9.71
+    }
+    sum / norm
+}
+
+fn ridged_at(perm: [u8], x0: f64, y0: f64, octaves: u32) -> f64 {
+    let x = x0
+    let y = y0
+    let sum = 0.0
+    let amp = 1.0
+    let norm = 0.0
+    for _o in 0..octaves {
+        let v = 1.0 - std.f64.abs(noise_at(perm, x, y))
+        sum += amp * v * v
+        norm += amp
+        amp *= 0.5
+        x = x * 2.07 + 31.7
+        y = y * 2.07 + 11.3
+    }
+    sum / norm
+}
+
+@export("noise_get")
+pub fn noise_get(seed: u32, x: f64, y: f64) -> f64 {
+    let perm: [u8; 512] = [0; 512]
+    let p: [u8; 256] = [0; 256]
+    for i in 0..256 {
+        p[i] = i.to_u8()
+    }
+    let state = seed
+    let i: u64 = 255
+    while i > 0 {
+        let pair = rng_next(state)
+        state = pair.0
+        let j = std.f64.floor(pair.1 * ((i + 1).to_f64())).to_u64()
+        let tmp = p[i]
+        p[i] = p[j]
+        p[j] = tmp
+        i -= 1
+    }
+    for k in 0..512 {
+        perm[k] = p[k & 255]
+    }
+    noise_at(perm, x, y)
+}
+
+@export("noise_fbm")
+pub fn noise_fbm(seed: u32, x: f64, y: f64, octaves: u32) -> f64 {
+    let perm: [u8; 512] = [0; 512]
+    build_perm(seed, mut perm)
+    fbm_at(perm, x, y, octaves)
+}
+
+@export("fill_fbm")
+pub fn fill_fbm(seed: u32, origin_x: f64, origin_y: f64, step_x: f64, step_y: f64, width: u32, height: u32, octaves: u32, scale_x: f64, scale_y: f64, mut out: [f32]) -> u32 {
+    let need = width.to_u64() * height.to_u64()
+    if out.len() < need { return 1 }
+    let perm: [u8; 512] = [0; 512]
+    build_perm(seed, mut perm)
+    for iz in 0..height.to_u64() {
+        let y = (origin_y + iz.to_f64() * step_y) * scale_y
+        for ix in 0..width.to_u64() {
+            let x = (origin_x + ix.to_f64() * step_x) * scale_x
+            out[iz * width.to_u64() + ix] = fbm_at(perm, x, y, octaves).to_f32()
+        }
+    }
+    0
+}
+
+@export("fill_ridged")
+pub fn fill_ridged(seed: u32, origin_x: f64, origin_y: f64, step_x: f64, step_y: f64, width: u32, height: u32, octaves: u32, scale_x: f64, scale_y: f64, mut out: [f32]) -> u32 {
+    let need = width.to_u64() * height.to_u64()
+    if out.len() < need { return 1 }
+    let perm: [u8; 512] = [0; 512]
+    build_perm(seed, mut perm)
+    for iz in 0..height.to_u64() {
+        let y = (origin_y + iz.to_f64() * step_y) * scale_y
+        for ix in 0..width.to_u64() {
+            let x = (origin_x + ix.to_f64() * step_x) * scale_x
+            out[iz * width.to_u64() + ix] = ridged_at(perm, x, y, octaves).to_f32()
+        }
+    }
+    0
+}
+
+fn lcg_next(state: u32) -> (u32, f64) {
+    let next = std.u32.wrapping_add(std.u32.wrapping_mul(state, 1664525), 1013904223)
+    let white = (next.to_f64() / 4294967296.0) * 2.0 - 1.0
+    (next, white)
+}
+
+@export("impulse_fill")
+pub fn impulse_fill(kind: u32, sample_rate: u32, mut out_l: [f32], mut out_r: [f32]) -> u32 {
+    let seconds = if kind == 0 { 2.1 } else { 4.3 }
+    let len = std.f64.floor(sample_rate.to_f64() * seconds).to_u64()
+    if out_l.len() < len || out_r.len() < len { return 1 }
+    let seed: u32 = if kind == 0 { 20261228 } else { 19840230 }
+    for ch in 0..2 {
+        let lp = 0.0
+        let lp2 = 0.0
+        for i in 0..len {
+            let pair = lcg_next(seed)
+            seed = pair.0
+            let white = pair.1
+            let t = i.to_f64() / len.to_f64()
+            let sample = if kind == 0 {
+                lp = lp * 0.74 + white * 0.26
+                let decay = std.f64.pow(1.0 - t, 2.45)
+                lp * decay * 0.58
+            } else {
+                let swell = std.f64.min(1.0, i.to_f64() / std.f64.max(1.0, sample_rate.to_f64() * 0.045))
+                let decay = std.f64.pow(1.0 - t, 2.05) * swell
+                lp = lp * 0.84 + white * 0.16
+                lp2 = lp2 * 0.78 + lp * 0.22
+                lp2 * decay * 0.72
+            }
+            if ch == 0 { out_l[i] = sample.to_f32() } else { out_r[i] = sample.to_f32() }
+        }
+        if kind == 0 {
+            let taps: [f64; 5] = [0.017, 0.031, 0.049, 0.073, 0.112]
+            for k in 0..5 {
+                let offset = std.f64.floor((taps[k] + ch.to_f64() * 0.0045) * sample_rate.to_f64()).to_u64()
+                if offset < len {
+                    let add = (0.28 / (k.to_f64() + 1.0)) * (if k % 2 == 0 { 1.0 } else { -1.0 })
+                    if ch == 0 { out_l[offset] = (out_l[offset].to_f64() + add).to_f32() }
+                    else { out_r[offset] = (out_r[offset].to_f64() + add).to_f32() }
+                }
+            }
+        } else {
+            let taps: [f64; 5] = [0.042, 0.095, 0.168, 0.265, 0.39]
+            for k in 0..5 {
+                let offset = std.f64.floor((taps[k] + ch.to_f64() * 0.013) * sample_rate.to_f64()).to_u64()
+                if offset < len {
+                    let add = (0.24 / (k.to_f64() + 1.2)) * (if ch == 0 { 1.0 } else { -0.85 })
+                    if ch == 0 { out_l[offset] = (out_l[offset].to_f64() + add).to_f32() }
+                    else { out_r[offset] = (out_r[offset].to_f64() + add).to_f32() }
+                }
+            }
+        }
+    }
+    0
+}
+
+fn pink_next(state: u32) -> (u32, f64) {
+    lcg_next(state)
+}
+
+@export("pink_fill")
+pub fn pink_fill(sample_rate: u32, mut out_l: [f32], mut out_r: [f32]) -> u32 {
+    let len = std.f64.floor(sample_rate.to_f64() * 4.0).to_u64()
+    if out_l.len() < len || out_r.len() < len { return 1 }
+    let seed: u32 = 13374182
+    for ch in 0..2 {
+        let b0: f64 = 0.0
+        let b1: f64 = 0.0
+        let b2: f64 = 0.0
+        for i in 0..len {
+            let pair = pink_next(seed)
+            seed = pair.0
+            let white = pair.1
+            b0 = 0.997 * b0 + white * 0.029
+            b1 = 0.985 * b1 + white * 0.032
+            b2 = 0.95 * b2 + white * 0.048
+            let sample = (b0 + b1 + b2 + white * 0.025) * 1.15
+            if ch == 0 { out_l[i] = sample.to_f32() } else { out_r[i] = sample.to_f32() }
+        }
+        let fade = std.num.min(256, len / 8)
+        for i in 0..fade {
+            let w = i.to_f64() / fade.to_f64()
+            if ch == 0 {
+                out_l[len - fade + i] = (out_l[len - fade + i].to_f64() * (1.0 - w) + out_l[i].to_f64() * w).to_f32()
+            } else {
+                out_r[len - fade + i] = (out_r[len - fade + i].to_f64() * (1.0 - w) + out_r[i].to_f64() * w).to_f32()
+            }
+        }
+    }
+    0
+}
+
+@export("particles_step")
+pub fn particles_step(dt: f32, down_x: f32, down_y: f32, down_z: f32, mut pos: [f32], mut vel: [f32], mut look: [f32], mut data: [f32]) -> u32 {
+    let max = data.len() / 7
+    if pos.len() < max * 3 || vel.len() < max * 3 || look.len() < max * 3 { return 1 }
+    for i in 0..max {
+        let o = i * 7
+        let life = data[o + 3]
+        if life <= 0.0 { continue }
+        let age = data[o + 2] + dt
+        data[o + 2] = age
+        if age >= life {
+            data[o + 3] = 0.0
+            look[i * 3] = 0.0
+            continue
+        }
+        let t = age / life
+        let drag = std.f32.exp(-data[o + 5] * dt)
+        let fall = data[o + 6] * dt
+        let d0 = vel[i * 3] * drag + down_x * fall
+        let d1 = vel[i * 3 + 1] * drag + down_y * fall
+        let d2 = vel[i * 3 + 2] * drag + down_z * fall
+        vel[i * 3] = d0
+        vel[i * 3 + 1] = d1
+        vel[i * 3 + 2] = d2
+        pos[i * 3] = pos[i * 3] + d0 * dt
+        pos[i * 3 + 1] = pos[i * 3 + 1] + d1 * dt
+        pos[i * 3 + 2] = pos[i * 3 + 2] + d2 * dt
+        look[i * 3] = data[o] + (data[o + 1] - data[o]) * std.f32.sqrt(t)
+    }
+    0
+}
+
+test "mulberry stays in range" {
+    let pair = rng_next(7)
+    assert(pair.1 >= 0.0)
+    assert(pair.1 < 1.0)
+}

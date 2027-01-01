@@ -6,6 +6,7 @@ export const GRAPHICS = {
     renderScale: range("Render scale", 1, 0.5, 1.5, 0.05, pct),
     frameCap: choice("Frame rate limit", "none", [["none", "None"], ["30", "30"], ["60", "60"], ["120", "120"]]),
     showFps: toggle("Show frame rate", false),
+    bloodWasm: toggle("Blood WASM acceleration (experimental)", false, "Pre-alpha. Off by default. Speeds batched terrain noise when the module loads. Any failure keeps TypeScript."),
   }),
   ...put("graphics", "World detail", {
     shadows: toggle("Shadows", true),

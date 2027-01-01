@@ -114,6 +114,7 @@ export class FacetfallApp {
       onRestart: () => this.restart(),
       onHelp: () => this.codex.toggle(),
       onQuality: (value) => this.setQuality(value as QualityOverride),
+      onBloodWasm: () => undefined,
       onMute: () => this.toggleMute(),
       onExport: () => this.exportImage(),
       onIntent: (name) => this.touchIntent(name),

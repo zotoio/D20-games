@@ -1,3 +1,4 @@
+import { bloodKernels } from "@demos/blood-wasm";
 import * as THREE from "three";
 
 export type Sprite = 0 | 1 | 2 | 3;
@@ -115,26 +116,31 @@ export class Particles {
     }
     this.points.material.uniforms.uScale!.value = scale;
     this.live = 0;
+    const stepped = bloodKernels()?.stepParticles(dt, this.down.x, this.down.y, this.down.z, this.pos, this.vel, this.look, this.data) ?? false;
     for (let i = 0; i < this.max; i++) {
       const o = i * 7;
       const life = this.data[o + 3]!;
       if (life <= 0) continue;
-      const age = (this.data[o + 2]! += dt);
-      if (age >= life) {
-        this.data[o + 3] = 0;
-        this.look[i * 3] = 0;
-        continue;
+      if (!stepped) {
+        const age = (this.data[o + 2]! += dt);
+        if (age >= life) {
+          this.data[o + 3] = 0;
+          this.look[i * 3] = 0;
+          continue;
+        }
+        const t = age / life;
+        const drag = Math.exp(-this.data[o + 5]! * dt);
+        const fall = this.data[o + 6]! * dt;
+        const d = [this.down.x, this.down.y, this.down.z];
+        for (let k = 0; k < 3; k++) {
+          const v = (this.vel[i * 3 + k] = this.vel[i * 3 + k]! * drag + d[k]! * fall);
+          this.pos[i * 3 + k]! += v * dt;
+        }
+        this.look[i * 3] = this.data[o]! + (this.data[o + 1]! - this.data[o]!) * Math.sqrt(t);
       }
       this.live++;
+      const age = this.data[o + 2]!;
       const t = age / life;
-      const drag = Math.exp(-this.data[o + 5]! * dt);
-      const fall = this.data[o + 6]! * dt;
-      const d = [this.down.x, this.down.y, this.down.z];
-      for (let k = 0; k < 3; k++) {
-        const v = (this.vel[i * 3 + k] = this.vel[i * 3 + k]! * drag + d[k]! * fall);
-        this.pos[i * 3 + k]! += v * dt;
-      }
-      this.look[i * 3] = this.data[o]! + (this.data[o + 1]! - this.data[o]!) * Math.sqrt(t);
       const a = this.data[o + 4]! * (1 - t) * (1 - t) * Math.min(1, t * 12 + 0.35);
       const b = this.base[i]!;
       for (let k = 0; k < 4; k++) this.tint[i * 4 + k] = b[k]! * a;

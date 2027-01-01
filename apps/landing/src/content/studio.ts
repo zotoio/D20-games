@@ -56,8 +56,8 @@ export interface InstallSnippet {
 }
 
 export const STUDIO_METRICS = [
-  { value: "18", label: "Agent Skills" },
-  { value: "44", label: "OSS & Free Tools" },
+  { value: "20", label: "Agent Skills" },
+  { value: "47", label: "OSS & Free Tools" },
   { value: "8", label: "Example Stages" },
   { value: "$0", label: "Paid APIs Required" },
 ] as const;
@@ -208,7 +208,7 @@ export const EIGHT_STAGES: readonly ProductionStage[] = [
 ];
 
 export const SKILL_CATEGORIES: readonly { id: SkillCategory; label: string }[] = [
-  { id: "all", label: "All 18 Skills" },
+  { id: "all", label: "All 20 Skills" },
   { id: "direction-orchestration", label: "Direction & Orchestration" },
   { id: "engines", label: "Engines & Worlds" },
   { id: "physics-ai", label: "Physics, AI & VFX" },
@@ -344,6 +344,20 @@ export const STUDIO_SKILLS: readonly SkillEntry[] = [
     summary:
       "Playwright canvas QA inspector, 3+ round playtests, GPU intro-film mastering, strict-CSP desktop/mobile builds, and dry-run publishing.",
   },
+  {
+    id: "blood",
+    category: "engines",
+    tools: ["blood"],
+    summary:
+      "Experimental Blood 0.0.30 WebAssembly for a measured hot path. Player opt-in, default off, with a silent TypeScript fallback.",
+  },
+  {
+    id: "bloodshot",
+    category: "characters-assets",
+    tools: ["bloodshot"],
+    summary:
+      "Code-first Blender alternative for procedural props, GLB import, short intro shots and foley. Pre-alpha, and shipped assets stay on Blender.",
+  },
 ];
 
 export const LOCAL_GPU_TOOLS: readonly ToolId[] = [
@@ -433,12 +447,12 @@ export const CLIENT_ECOSYSTEM: readonly string[] = [
 
 export const INSTALL_SNIPPETS: readonly InstallSnippet[] = [
   {
-    label: "Agent Plugins CLI (Plugin + Hooks + 18 Skills)",
+    label: "Agent Plugins CLI (Plugin + Hooks + 20 Skills)",
     clients: "Cursor, Claude Code, VS Code, GitHub Copilot, Grok, Codex",
     command: "pnpm dlx plugins add ./D20 --target cursor",
   },
   {
-    label: "Agent Skills CLI (All 18 Skills)",
+    label: "Agent Skills CLI (All 20 Skills)",
     clients: "Codex, Gemini CLI, Windsurf, OpenCode, Cline, Roo Code & more",
     command: "pnpm dlx skills add ./D20",
   },

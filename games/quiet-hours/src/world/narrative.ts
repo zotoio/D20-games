@@ -77,6 +77,7 @@ export const SettingsSchema = z.strictObject({
   dyslexiaFont: z.boolean(),
   highContrastInk: z.boolean(),
   reducedMotion: z.boolean(),
+  bloodWasm: z.boolean().default(false),
 });
 
 export type GameSettings = z.infer<typeof SettingsSchema>;
@@ -92,6 +93,7 @@ export function defaultSettings(prefersReducedMotion = false): GameSettings {
     dyslexiaFont: false,
     highContrastInk: false,
     reducedMotion: prefersReducedMotion,
+    bloodWasm: false,
   };
 }
 

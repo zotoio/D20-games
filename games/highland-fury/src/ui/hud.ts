@@ -84,6 +84,7 @@ export interface HudCallbacks {
   readonly onSelectBrush: (kind: BrushKind) => void;
   readonly onTriggerMooShockwave: () => void;
   readonly onSetQuality: (value: string) => void;
+  readonly onSetBloodWasm: (on: boolean) => void;
 }
 
 export interface HudState {
@@ -108,6 +109,7 @@ export interface HudState {
   /** Optional zoto-rendered intro MP4 URL when declared in `public/assets/manifest.json`. */
   readonly introVideoUrl: string | null;
   readonly qualityOverride: string;
+  readonly bloodWasm: boolean;
 }
 
 const LOSE_COPY: Readonly<Record<LoseReason, { title: string; body: string }>> = {
@@ -511,7 +513,7 @@ export class HighlandHud {
     this.toastTextEl.textContent = state.toastText;
 
     // Modal overlay rendering (rebuilt only when key changes so buttons stay responsive)
-    const overlayKey = `${state.screen}:${sim.stageId}:${state.selectedStageId}:${state.unlockedStageIndex}:${state.clearedStages.join(",")}:${state.hallOfFame.length}:${sim.over ?? ""}:${sim.loseReason ?? ""}:${sim.endlessWave}:${state.bestFairValue}:${state.bestScore}:${state.reducedMotion}:${state.muted}:${state.touchMode}:${state.introVideoUrl ?? ""}:${state.watchingIntroVideo}:${state.qualityOverride}`;
+    const overlayKey = `${state.screen}:${sim.stageId}:${state.selectedStageId}:${state.unlockedStageIndex}:${state.clearedStages.join(",")}:${state.hallOfFame.length}:${sim.over ?? ""}:${sim.loseReason ?? ""}:${sim.endlessWave}:${state.bestFairValue}:${state.bestScore}:${state.reducedMotion}:${state.muted}:${state.touchMode}:${state.introVideoUrl ?? ""}:${state.watchingIntroVideo}:${state.qualityOverride}:${state.bloodWasm}`;
     this.overlay.hidden = playing;
     if (playing) {
       if (this.lastOverlayKey !== "") {
@@ -803,6 +805,11 @@ export class HighlandHud {
       titleQualitySelect.addEventListener("change", () => this.callbacks.onSetQuality(titleQualitySelect.value));
       titleQuality.append(titleQualityHeader, titleQualitySelect);
       body.append(titleQuality);
+      const bloodBtn = el("button", "chip-btn", state.bloodWasm ? "Blood WASM: On" : "Blood WASM: Off");
+      bloodBtn.type = "button";
+      bloodBtn.setAttribute("aria-label", "Blood WASM acceleration (experimental)");
+      bloodBtn.addEventListener("click", () => this.callbacks.onSetBloodWasm(!state.bloodWasm));
+      body.append(bloodBtn);
       return;
     }
 
@@ -859,6 +866,11 @@ export class HighlandHud {
       qualitySelect.addEventListener("change", () => this.callbacks.onSetQuality(qualitySelect.value));
       qualityWrap.append(qualityHeader, qualitySelect);
       body.append(qualityWrap);
+      const bloodBtn = el("button", "chip-btn", state.bloodWasm ? "Blood WASM: On" : "Blood WASM: Off");
+      bloodBtn.type = "button";
+      bloodBtn.setAttribute("aria-label", "Blood WASM acceleration (experimental)");
+      bloodBtn.addEventListener("click", () => this.callbacks.onSetBloodWasm(!state.bloodWasm));
+      body.append(bloodBtn);
 
       const row = el("div", "btn-row");
       const resumeBtn = el("button", "btn-primary", state.touchMode ? "Resume" : "Resume [P / Esc]");

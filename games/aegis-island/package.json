@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@demos/audio": "workspace:*",
+    "@demos/blood-wasm": "workspace:*",
     "@demos/core": "workspace:*",
     "@demos/fps-arms": "workspace:*",
     "@demos/guidance": "workspace:*",

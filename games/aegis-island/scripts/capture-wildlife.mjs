@@ -123,7 +123,7 @@ try {
     };
   });
   await page.waitForTimeout(800);
-  await settle(page, 1.2);
+  await settle(page, 0.2);
 
   const frameAnimal = (h, spec) => {
     const g = h.app.game;
@@ -193,6 +193,7 @@ try {
 
   for (const [biome, id] of SPECIES) {
     if (ONLY.size && !ONLY.has(id)) continue;
+    console.log(`[${stage}] capturing ${id}`);
     await hooks(
       page,
       (h, spec) => {
@@ -315,6 +316,8 @@ try {
         ? 4.2
         : a.species.id === "basalt-ox"
           ? 5.8
+          : a.species.id === "shellback"
+            ? 3.6
           : a.species.plan === "serpent"
             ? 1.7
             : a.species.plan === "fish"

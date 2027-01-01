@@ -264,8 +264,12 @@ def bake(data: dict) -> None:
         # Dark rainforest hide. The donkey palette reads as a pale farm animal.
         hide = np.array([0.23, 0.2, 0.16], dtype=np.float32)
         mark = np.array([0.34, 0.3, 0.23], dtype=np.float32)
+    if sid == "basalt-ox":
+        # Volcanic hide stays charcoal. The pale leather lift reads as a farm cow.
+        hide = np.array([0.2, 0.18, 0.16], dtype=np.float32)
+        mark = np.array([0.3, 0.26, 0.22], dtype=np.float32)
     coat = COAT_BY_ID.get(sid, COAT.get(data["plan"], "hide"))
-    if coat == "hide":
+    if coat == "hide" and sid != "basalt-ox":
         luma = float(0.3 * hide[0] + 0.5 * hide[1] + 0.2 * hide[2])
         if luma < 0.58:
             hide = np.clip(hide * (0.58 / max(luma, 0.04)), 0, 1)

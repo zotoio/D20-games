@@ -51,20 +51,20 @@ describe("Munsell landing palette", () => {
 });
 
 describe("D20 Open Game Studio v1.1.0 guide & tool tables", () => {
-  it("documents the workflow primers, 8 stages, 18 skills, 5 rules, and 3 hooks", () => {
+  it("documents the workflow primers, 8 stages, 20 skills, 5 rules, and 3 hooks", () => {
     expect(WORKFLOW_PRIMERS).toHaveLength(2);
     expect(EIGHT_STAGES).toHaveLength(8);
     for (const stage of EIGHT_STAGES) {
       expect(stage.why.trim().length, `stage ${stage.step} why`).toBeGreaterThan(20);
       expect(stage.thread.trim().length, `stage ${stage.step} thread`).toBeGreaterThan(20);
     }
-    expect(STUDIO_SKILLS).toHaveLength(18);
+    expect(STUDIO_SKILLS).toHaveLength(20);
     expect(STUDIO_RULES).toHaveLength(5);
     expect(SECURITY_HOOKS).toHaveLength(3);
   });
 
   it("verifies every tool entry has valid metadata and HTTPS links", () => {
-    expect(ALL_TOOLS.length).toBeGreaterThanOrEqual(44);
+    expect(ALL_TOOLS.length).toBeGreaterThanOrEqual(47);
     for (const tool of ALL_TOOLS) {
       expect(tool.name.trim().length, tool.id).toBeGreaterThan(0);
       expect(tool.description.trim().length, tool.id).toBeGreaterThan(20);

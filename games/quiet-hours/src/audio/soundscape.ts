@@ -1,4 +1,5 @@
 import { audioWhen, createGameAudioContext } from "@demos/audio/web";
+import { loadBloodKernels, setBloodWanted } from "@demos/blood-wasm";
 import { clamp } from "@demos/core";
 import { AUDIO_DEFAULTS, type EmotionalState, type MechanicId } from "../content/index.ts";
 import type { FoleyCue, GameSettings, InteractionKind, NarrativeState, SceneSnapshot } from "../world/index.ts";
@@ -342,6 +343,14 @@ export class QuietHoursAudio {
     this.muted = settings.muted;
     this.volume = settings.masterVolume;
     this.ambientIntensity = settings.ambientIntensity;
+    setBloodWanted(settings.bloodWasm);
+    if (settings.bloodWasm) {
+      void loadBloodKernels().then(() => {
+        if (this.ctx) this.pinkBuf = buildPinkNoiseBuffer(this.ctx);
+      });
+    } else if (this.ctx) {
+      this.pinkBuf = buildPinkNoiseBuffer(this.ctx);
+    }
     this.applyGraphTargets(0.08);
   }
 

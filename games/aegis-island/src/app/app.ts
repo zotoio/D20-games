@@ -1,3 +1,5 @@
+import { bloodKernels, loadBloodKernels, setBloodWanted } from "@demos/blood-wasm";
+import { hashString } from "@demos/core";
 import { formatAdaptiveHud, FramePacer, type AdaptiveSession } from "@demos/quality";
 import { warmupRenderer } from "@demos/render";
 import * as THREE from "three";
@@ -21,7 +23,8 @@ import { HackPanel } from "../ui/screens/hack.ts";
 import { LoadingView, driverResetView } from "../ui/screens/notices.ts";
 import type { Actions, Context, MultiplayerForm } from "../ui/screens/view.ts";
 import { randomSeed } from "../ui/widgets.ts";
-import { generateWorld, parseSeed } from "../world/worldgen.ts";
+import { CELL, GRID, HALF } from "../world/types.ts";
+import { generateWorld, parseSeed, type TerrainGrids } from "../world/worldgen.ts";
 import { FrameCounter } from "./frames.ts";
 import { aegisDrawQuality, aegisGovernedRenderScale, aegisGovernorDt, aegisOverrideFromSetting, createAegisQuality, readAegisGpu } from "./quality.ts";
 import { Screens, type ScreensHost } from "./screens.ts";
@@ -38,6 +41,20 @@ interface StartOptions {
 const VICTORY_DELAY = 7000;
 /** Messages worth replaying once the island has loaded. The rest are out of date by then. */
 const FLEETING: ReadonlySet<ServerMessage["t"]> = new Set(["snap", "ai", "aifx", "shot"]);
+
+/** Batched fbm grids when the player opted in and the Blood module loaded. Otherwise undefined. */
+function terrainGrids(seed: number): TerrainGrids | undefined {
+  const kernels = bloodKernels();
+  if (!kernels) return undefined;
+  const terrainSeed = hashString("terrain", seed);
+  const detailSeed = hashString("detail", seed);
+  const roll = kernels.fillFbm(terrainSeed, -HALF, -HALF, CELL, CELL, GRID, GRID, 4, 0.0021, 0.0021);
+  const detail17 = kernels.fillFbm(detailSeed, -HALF, -HALF, CELL, CELL, GRID, GRID, 3, 0.017, 0.017);
+  const detail05 = kernels.fillFbm(detailSeed, -HALF, -HALF, CELL, CELL, GRID, GRID, 3, 0.05, 0.05);
+  const detail03 = kernels.fillFbm(detailSeed, -HALF, -HALF, CELL, CELL, GRID, GRID, 4, 0.03, 0.03);
+  if (!roll || !detail17 || !detail05 || !detail03) return undefined;
+  return { roll, detail17, detail05, detail03 };
+}
 
 /** Owns the page: the renderer, saving, and which island is loaded. */
 export class App implements Actions, ScreensHost {
@@ -194,6 +211,7 @@ export class App implements Actions, ScreensHost {
   // ---- Islands -----------------------------------------------------------
 
   private async load(seed: number): Promise<void> {
+    // Blood grids are optional. A missing kernel leaves generateWorld on TypeScript.
     this.busy = true;
     this.input.disengage();
     this.audio.stopVoices();
@@ -205,7 +223,9 @@ export class App implements Actions, ScreensHost {
     const view = new LoadingView();
     this.screens.show(view, "loading");
     this.seed = seed;
-    const world = await generateWorld(seed, view.stage(0, 0.35));
+    setBloodWanted(this.rules().bloodWasm);
+    if (this.rules().bloodWasm) await loadBloodKernels();
+    const world = await generateWorld(seed, view.stage(0, 0.35), terrainGrids(seed));
     this.built = aegisDrawQuality(this.quality.preset);
     this.stage = await Stage.create(this.renderer, world, this.graphics(), view.stage(0.35, 0.95));
     this.map = paintIsland(world);

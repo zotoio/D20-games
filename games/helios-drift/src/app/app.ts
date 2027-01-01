@@ -1,3 +1,4 @@
+import { setBloodWanted } from "@demos/blood-wasm";
 import { FixedLoop } from "@demos/core";
 import { formatAdaptiveHud, FramePacer, type AdaptiveSession, type QualityOverride } from "@demos/quality";
 import { Audio, preloadHeliosAudio } from "../audio/index.ts";
@@ -72,6 +73,7 @@ export class App implements Host {
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
     this.ui = ui;
     this.settings = readSettings() ?? firstSettings();
+    setBloodWanted(this.settings.bloodWasm);
     void preloadHeliosGlbs().finally(() => preloadHeliosAudio());
     this.stage = new Stage(canvas, this.settings);
     this.gpuRenderer = readHeliosGpu(this.stage.renderer.getContext());
@@ -381,6 +383,7 @@ export class App implements Host {
     this.settings = { ...this.settings, [id]: value };
     writeSettings(this.settings);
     if (id === "quality") this.quality.setOverride(value as QualityOverride, this.gpuRenderer);
+    if (id === "bloodWasm") setBloodWanted(Boolean(value));
     this.apply();
     this.applyQuality();
   }

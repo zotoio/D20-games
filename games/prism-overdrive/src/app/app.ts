@@ -158,6 +158,10 @@ export class App implements Host {
     this.change({ comfort, levels: startLevels(comfort) });
     this.refresh();
   }
+  setBloodWasm(on: boolean): void {
+    this.change({ bloodWasm: on });
+    this.refresh();
+  }
   setQualityOverride(override: QualityOverride): void {
     this.qualityOverride = override;
     savePrismQualityOverride(override);

@@ -31,6 +31,7 @@ export function lab(host: Host): HTMLElement {
     el("header", {}, el("h2", {}, "Effects Lab"), button("Close", () => host.back(), "quiet")),
     comfort(host),
     qualityPicker(host),
+    el("div", { class: "preset" }, button(host.settings.bloodWasm ? "Blood WASM acceleration (experimental): On" : "Blood WASM acceleration (experimental): Off", () => host.setBloodWasm(!host.settings.bloodWasm), "quiet")),
     el(
       "div",
       { class: "scroll" },

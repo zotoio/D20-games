@@ -22,6 +22,7 @@ export const SETTINGS = {
   music: { kind: "range", label: "Music", def: 0.6, min: 0, max: 1, step: 0.05, show: pct },
   intro: { kind: "toggle", label: "Intro film", def: true, note: "Plays before the menu." },
   hints: { kind: "toggle", label: "Guidance line", def: true, note: "One line at the top saying what to try next." },
+  bloodWasm: { kind: "toggle", label: "Blood WASM acceleration (experimental)", def: false, note: "Pre-alpha. Off by default. Particle steps use Blood WebAssembly when it loads." },
 } as const satisfies Record<string, SettingDef>;
 
 export type SettingId = keyof typeof SETTINGS;

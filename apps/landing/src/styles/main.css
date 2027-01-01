@@ -783,6 +783,19 @@ a:hover {
   max-width: 74ch;
 }
 
+.blood-results {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.blood-results th,
+.blood-results td {
+  border-bottom: 1px solid color-mix(in srgb, var(--ink-secondary) 35%, transparent);
+  padding: 8px 10px;
+  text-align: left;
+}
+
 /* Workflow Primers & 8 Stages */
 .workflow-primers {
   display: grid;

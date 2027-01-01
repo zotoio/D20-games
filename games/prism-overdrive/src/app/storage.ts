@@ -25,6 +25,7 @@ const SettingsSchema = z.strictObject({
   circuit: oneOf(CIRCUIT_IDS),
   craft: oneOf(CRAFT_IDS),
   seeds: z.strictObject(Object.fromEntries(CIRCUIT_IDS.map((id) => [id, z.string().max(SEED_LENGTH)]))),
+  bloodWasm: z.boolean().default(false),
 });
 const LapsSchema = z.array(LapSchema).max(MOST);
 const TourSchema = z.strictObject({

@@ -483,7 +483,7 @@ function buildHero(catalog: SiteCatalog, videos: VideoController, openToolModal:
         el(
           "p",
           { class: "hero-lead" },
-          "D20 (zotoio/D20) is an experimental mashup of 44 open-source and free tools packaged into 18 vendor-neutral skills — built for tinkerers who want to break things on their own hardware, experiment with LLM inference approaches and AI library combinations, and maybe contribute back to open source, but also kinda want a sugar hit to get started 🎆 This guide shows how to speed up going from a simple hook to a playable build.",
+          "D20 (zotoio/D20) is an experimental mashup of 47 open-source and free tools packaged into 20 vendor-neutral skills — built for tinkerers who want to break things on their own hardware, experiment with LLM inference approaches and AI library combinations, and maybe contribute back to open source, but also kinda want a sugar hit to get started 🎆 This guide shows how to speed up going from a simple hook to a playable build.",
         ),
         el(
           "div",
@@ -712,7 +712,7 @@ function buildToolMashupSection(openToolModal: OpenToolModal): HTMLElement {
         "div",
         { class: "section-head" },
         el("p", { class: "section-kicker" }, "EXPERIMENTAL OSS & FREE TOOL MASHUP · CLICK ANY PILL"),
-        el("h2", { class: "section-title" }, "18 skills unifying 45 commit-pinned open-source tools"),
+        el("h2", { class: "section-title" }, "20 skills unifying 47 commit-pinned open-source tools"),
         el(
           "p",
           { class: "section-desc" },
@@ -728,6 +728,46 @@ function buildToolMashupSection(openToolModal: OpenToolModal): HTMLElement {
       filterBar,
       grid,
       el("div", { class: "sub-block" }, localGpuBox),
+      el(
+        "div",
+        { class: "sub-block", id: "blood" },
+        el("h3", { class: "sub-heading" }, "Blood and Bloodshot"),
+        el(
+          "p",
+          { class: "sub-desc" },
+          "Experimental and pre-alpha. Blood WebAssembly is a player opt-in and stays off unless the player turns it on. A failed load keeps the TypeScript path. Bloodshot is a code-first Blender alternative for props, GLB checks, short shots and foley. Shipped game assets were not replaced.",
+        ),
+        el(
+          "div",
+          { class: "tool-pill-row" },
+          makeToolPill("blood", openToolModal),
+          makeToolPill("bloodshot", openToolModal),
+        ),
+        el(
+          "p",
+          { class: "sub-desc" },
+          "Chrome on zoto, median / p95 milliseconds. WASM is 15,381 bytes, 9,328 gzipped. Compile plus instantiate was under 3 ms. Noise and audio parity max error was 0.",
+        ),
+        el(
+          "table",
+          { class: "blood-results" },
+          el(
+            "thead",
+            {},
+            el("tr", {}, el("th", {}, "Path"), el("th", {}, "TypeScript"), el("th", {}, "Blood WASM"), el("th", {}, "Used")),
+          ),
+          el(
+            "tbody",
+            {},
+            el("tr", {}, el("td", {}, "fbm 1025²"), el("td", {}, "72.0 / 72.4"), el("td", {}, "54.1 / 54.4"), el("td", {}, "Aegis, opt-in")),
+            el("tr", {}, el("td", {}, "ridged 512²"), el("td", {}, "21.6 / 21.7"), el("td", {}, "18.6 / 18.7"), el("td", {}, "Not wired; earlier run favoured TypeScript")),
+            el("tr", {}, el("td", {}, "stone impulse 48k"), el("td", {}, "2.2 / 2.4"), el("td", {}, "3.3 / 3.5"), el("td", {}, "TypeScript wins")),
+            el("tr", {}, el("td", {}, "pink noise 48k"), el("td", {}, "2.1 / 2.3"), el("td", {}, "1.1 / 1.2"), el("td", {}, "Quiet Hours, opt-in")),
+            el("tr", {}, el("td", {}, "particles 4096 × 60"), el("td", {}, "2.3 / 2.5"), el("td", {}, "0.7 / 0.8"), el("td", {}, "Helios, opt-in")),
+            el("tr", {}, el("td", {}, "VK-9 still"), el("td", {}, "Blender Cycles 14.0 s"), el("td", {}, "Bloodshot 0.91 s"), el("td", {}, "Comparison only")),
+          ),
+        ),
+      ),
       el(
         "div",
         { class: "sub-block" },
@@ -1165,7 +1205,7 @@ function buildFooter(catalog: SiteCatalog): HTMLElement {
     { class: "footer-nav-links" },
     el("li", {}, el("a", { href: "#workflow" }, "Example 8-Stage Workflow")),
     el("li", {}, el("a", { href: "#showcase" }, "3rd-Party Library Showcase")),
-    el("li", {}, el("a", { href: "#tools" }, "18 Skills & 44 OSS Tools")),
+    el("li", {}, el("a", { href: "#tools" }, "20 Skills & 47 OSS Tools")),
     el("li", {}, el("a", { href: "#examples" }, "Early Game Examples")),
     el("li", {}, el("a", { href: "#guardrails" }, "Studio Rules & Security Hooks")),
     el(

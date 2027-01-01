@@ -404,18 +404,16 @@ def reshape_tapir() -> None:
             # Carry the skull lower and shorter than a cow, so the profile reads as a tapir.
             head_w = _smooth(-0.08 * length, 0.02 * length, along) * (1.0 - _smooth(0.1 * length, 0.2 * length, along)) * _smooth(0.42, 0.62, up)
             if head_w > 0.0:
-                dz -= 0.07 * height * head_w
+                dz -= 0.06 * height * head_w
                 dy -= fwd * 0.02 * length * head_w
             muzzle_start = -0.02 * length
             muzzle_w = _smooth(muzzle_start, muzzle_start + 0.04 * length, along) * (1.0 - horn_w) * (1.0 - ear_w)
             if muzzle_w > 0.0:
                 t = min(1.0, max(0.0, (along - muzzle_start) / max(0.04, muzzle_len - muzzle_start)))
-                # A tapir trunk reaches forward and hangs, it does not stop at a cow muzzle.
-                dy += fwd * (0.04 + 0.16 * t) * length * muzzle_w
-                dz -= (0.05 + 0.34 * t) * height * muzzle_w
-                dx -= co.x * (0.18 + 0.42 * t) * muzzle_w
-                if t > 0.72:
-                    dz -= 0.06 * height * muzzle_w
+                # Pull the cow muzzle back. The tapir trunk is a separate short snout.
+                dy -= fwd * 0.03 * length * muzzle_w
+                dz -= 0.02 * height * muzzle_w
+                dx -= co.x * 0.2 * muzzle_w
             udder_w = _smooth(0.16, 0.28, front) * (1.0 - _smooth(0.5, 0.64, front)) * (1.0 - _smooth(0.28, 0.4, up))
             dz += (z0 + 0.38 * height - co.z) * udder_w
             # Shorten the legs a little so the barrel sits lower, without lifting the feet.
@@ -429,7 +427,6 @@ def reshape_tapir() -> None:
                 moved += 1
             vert.co = inv @ co
         mesh.update()
-    arm.data.pose_position = "POSE"
     print(
         "TAPIR",
         moved,
@@ -445,6 +442,51 @@ def reshape_tapir() -> None:
         round(y1, 3),
         flush=True,
     )
+    arm.data.pose_position = "POSE"
+
+
+def add_tapir_snout(arm, fwd: float, height: float) -> None:
+    """A short hanging trunk reads as a tapir. Stretching the cow muzzle does not."""
+    if arm is None or "Head" not in arm.pose.bones:
+        return
+    skull = [o for o in meshes() if o.vertex_groups and o.name != "tapir-snout"]
+    x0, x1, y0, y1, z0, z1 = world_bounds(skull or meshes())
+    tip_y = y1 if fwd > 0 else y0
+    # Overlap the trunk into the face so it does not float off the muzzle.
+    root_y = tip_y - fwd * 0.09 * height
+    root_z = z0 + 0.58 * (z1 - z0)
+    root_x = (x0 + x1) * 0.5
+    mat = bpy.data.materials.get("Main") or bpy.data.materials.new("Main")
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    if bsdf:
+        bsdf.inputs["Base Color"].default_value = (0.1, 0.09, 0.08, 1)
+        bsdf.inputs["Roughness"].default_value = 0.62
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=1.0, location=(0, 0, 0))
+    snout = bpy.context.object
+    snout.name = "tapir-snout"
+    reach = 0.2 * height
+    inv = arm.matrix_world.inverted()
+    for vert in snout.data.vertices:
+        t = (vert.co.y + 1.0) * 0.5
+        world = Vector((
+            root_x + vert.co.x * 0.085 * height * (1.15 - 0.35 * t),
+            root_y + fwd * reach * t,
+            root_z + vert.co.z * 0.06 * height * (1.05 - 0.22 * t) - 0.1 * height * t * t,
+        ))
+        vert.co = inv @ world
+    snout.location = (0.0, 0.0, 0.0)
+    snout.data.materials.append(mat)
+    # Bone-parent the trunk so it follows the head in idle and walk, the same way the eye glints do.
+    world = snout.matrix_world.copy()
+    snout.parent = arm
+    snout.parent_type = "BONE"
+    snout.parent_bone = "Head"
+    snout.matrix_world = world
+    bpy.context.view_layer.update()
+    sx0, sx1, sy0, sy1, sz0, sz1 = world_bounds([snout])
+    print("SNOUT", round(root_y, 3), round(root_z, 3), "y", round(sy0, 3), round(sy1, 3), "z", round(sz0, 3), round(sz1, 3), flush=True)
+    bpy.ops.object.shade_smooth()
 
 
 def add_ram_horns(arm) -> None:
@@ -835,6 +877,7 @@ def build_one(data: dict) -> dict:
     if sid == "moss-tapir":
         reshape_tapir()
         sit_on_ground()
+        add_tapir_snout(arm, 1.0, float(data["height"]))
     if sid == "ridge-ram":
         add_ram_horns(arm)
     tint_materials(data["hide"], data["mark"], sid)

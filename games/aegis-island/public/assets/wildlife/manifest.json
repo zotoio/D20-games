@@ -855,9 +855,9 @@
   {
     "id": "moss-tapir",
     "plan": "beast",
-    "lod0": 14860,
-    "lod1": 14860,
-    "lod2": 14860,
+    "lod0": 16076,
+    "lod1": 16076,
+    "lod2": 16076,
     "anims": [
       "idle",
       "idle2",

@@ -64,9 +64,15 @@ const sideLens = `(film, list, back, lift) => {
     x /= pack.length; y /= pack.length; z /= pack.length;
     const g = window.__GAME_TEST_HOOKS__.app.game;
     g.player.time = 0.48;
-    const ground = g.stage.collision.groundAt(x - 0.4, z - back, y + 2, 0);
-    const camY = Math.max(ground + 1.85, y + lift);
-    return { at: [x - 0.4, camY, z - back], to: [x + 0.2, y + 0.28, z], fov: 38 };
+    // Stay on the open sand. A camera dropped onto a rock or into foliage loses the animal.
+    let camZ = z - back;
+    let ground = g.stage.collision.groundAt(x - 0.4, camZ, y + 2, 0);
+    if (ground > y + 0.7) {
+      camZ = z - back - 2.4;
+      ground = g.stage.collision.groundAt(x - 0.4, camZ, y + 2, 0);
+    }
+    const camY = Math.max(ground + 1.45, y + lift);
+    return { at: [x - 0.4, camY, camZ], to: [x + 0.15, y + 0.32, z], fov: 40 };
   };
 }`;
 
@@ -80,7 +86,8 @@ const clearStage = `(g) => {
 const keepLane = `(list, lane, x0, x1) => {
   for (const c of list) {
     if (c.alive === false) continue;
-    c.z += (lane - c.z) * 0.22;
+    c.z += (lane - c.z) * 0.55;
+    if (Math.abs(c.z - lane) > 0.7) c.z = lane + Math.sign(c.z - lane) * 0.7;
     if (c.x < x0) { c.x = x0; c.vx = Math.abs(c.vx); }
     if (c.x > x1) { c.x = x1; c.vx = -Math.abs(c.vx); }
     c.visual.x = c.x;
@@ -159,8 +166,8 @@ const shots = {
         if (!pack.length) return;
         g.player.time = 0.48;
         (${clearStage})(g);
-        (${keepLane})(pack, g.player.z + 3.8, g.player.x - 2.4, g.player.x + 10);
-        (${sideLens})(film, pack, 5.6, 1.4);
+        (${keepLane})(pack, g.player.z + 3.6, g.player.x - 1.2, g.player.x + 8.5);
+        (${sideLens})(film, pack, 6.2, 1.25);
       };
     }`,
   ],
@@ -180,8 +187,8 @@ const shots = {
         if (!a) return;
         g.player.time = 0.48;
         (${clearStage})(g);
-        (${follow})(a, 4.2, 1.6);
-        if (a.alive) (${keepLane})([a], lane, g.player.x - 2, g.player.x + 12);
+        (${follow})(a, 4.6, 1.8);
+        (${keepLane})([a], lane, g.player.x - 1.4, g.player.x + 9);
         g.input.aim = a.alive;
         // Short burst, then the wounded animal flees, then a finishing shot.
         const burst = (t > 0.45 && t < 0.95) || (t > 2.8 && t < 4.6);
@@ -190,7 +197,7 @@ const shots = {
           g.input.fire = false;
           g.input.aim = false;
         }
-        (${sideLens})(film, [a], a.alive ? 4.8 : 4.4, a.alive ? 1.25 : 1.15);
+        (${sideLens})(film, [a], a.alive ? 5.4 : 5.0, a.alive ? 1.2 : 1.05);
       };
     }`,
   ],

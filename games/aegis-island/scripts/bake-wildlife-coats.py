@@ -262,14 +262,14 @@ def bake(data: dict) -> None:
     mark = lift(as_rgb(data["mark"]))
     if sid == "moss-tapir":
         # Dark rainforest hide. The donkey palette reads as a pale farm animal.
-        hide = np.array([0.16, 0.14, 0.12], dtype=np.float32)
-        mark = np.array([0.26, 0.22, 0.17], dtype=np.float32)
+        hide = np.array([0.11, 0.1, 0.09], dtype=np.float32)
+        mark = np.array([0.2, 0.18, 0.14], dtype=np.float32)
     if sid == "basalt-ox":
         # Volcanic hide stays charcoal. The pale leather lift reads as a farm cow.
         hide = np.array([0.2, 0.18, 0.16], dtype=np.float32)
         mark = np.array([0.3, 0.26, 0.22], dtype=np.float32)
     coat = COAT_BY_ID.get(sid, COAT.get(data["plan"], "hide"))
-    if coat == "hide" and sid != "basalt-ox":
+    if coat == "hide" and sid not in ("basalt-ox", "moss-tapir"):
         luma = float(0.3 * hide[0] + 0.5 * hide[1] + 0.2 * hide[2])
         if luma < 0.58:
             hide = np.clip(hide * (0.58 / max(luma, 0.04)), 0, 1)
@@ -286,7 +286,7 @@ def bake(data: dict) -> None:
         normal_photo = load_rgb(f"{photo_name}_nor_gl_2k.jpg", n)
         rough_photo = load_gray(f"{photo_name}_rough_2k.jpg", n)
         ao_photo = load_gray(f"{photo_name}_ao_2k.jpg", n)
-        albedo = recolor(photo, hide, mark, broad, 1.85 if coat == "fur" else 1.55)
+        albedo = recolor(photo, hide, mark, broad, 1.35 if sid == "moss-tapir" else 1.85 if coat == "fur" else 1.55)
         # Guard-hair streaks stay softer than the photo fibres, so the coat does not turn into stripes.
         guard = contrast(value_noise(u, v, seed + 5.1, period=36, period_v=22), 1.15)
         albedo *= (0.92 + 0.12 * guard)[..., None]

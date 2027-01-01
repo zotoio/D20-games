@@ -23,6 +23,7 @@ export interface WeaponEvents {
   empty(): void;
   shake(k: number): void;
   patchSettings(patch: { weaponLaser: boolean }): void;
+  haptics(): boolean;
 }
 
 /** The start of a lobbed round's flight. Other players' rounds use it too, so both screens agree. */
@@ -30,7 +31,8 @@ export const lob = (shot: LobShot, from: P3, dir: P3) => ({
   x: from.x, y: from.y, z: from.z, vx: dir.x * shot.speed, vy: dir.y * shot.speed + shot.lift, vz: dir.z * shot.speed, gravity: shot.gravity, size: shot.size, color: shot.color, trail: true,
 });
 
-const buzz = (ms: number) => {
+const buzz = (ms: number, on: boolean) => {
+  if (!on) return;
   try {
     navigator.vibrate?.(ms);
   } catch {
@@ -72,6 +74,9 @@ export class WeaponView {
   private readonly laserFrom = new THREE.Vector3();
   private readonly laserTo = new THREE.Vector3();
   private readonly laserDir = new THREE.Vector3();
+  private readonly viewMuzzle = new THREE.Vector3();
+  private readonly viewQuat = new THREE.Quaternion();
+  private readonly barrelDir = new THREE.Vector3();
 
   constructor(stage: Stage, combat: Combat, player: Player, inv: Inventory, ev: WeaponEvents) {
     this.stage = stage;
@@ -124,8 +129,15 @@ export class WeaponView {
     this.ev.sound(`reload-${this.current}`, null);
   }
 
-  /** Muzzle position in the world, approximated from the camera so tracers start at the barrel. */
+  /** Muzzle position in the world, taken from the barrel-tip joint so tracers leave the gun. */
   muzzle(): THREE.Vector3 {
+    const rig = this.rigs.get(this.current);
+    const joint = rig?.joints.muzzle;
+    if (joint) {
+      this.holder.updateWorldMatrix(true, true);
+      joint.getWorldPosition(this.viewMuzzle);
+      return viewToWorld(this.stage, this.viewMuzzle, new THREE.Vector3());
+    }
     const cam = this.stage.camera;
     const v = new THREE.Vector3(lerp(0.17, 0, this.aim), lerp(-0.13, -0.07, this.aim), -0.85);
     return v.applyQuaternion(cam.quaternion).add(cam.position);
@@ -200,7 +212,7 @@ export class WeaponView {
       }
       let from: P3 = o;
       let left = d.range;
-            const pierced = new Set<Target>();
+      const pierced = new Set<Target>();
       for (let pass = 0; pass < shot.targets; pass++) {
         const h = this.combat.trace(from, dir, left, (t) => own(t) || pierced.has(t));
         end = h;
@@ -216,7 +228,14 @@ export class WeaponView {
       else this.stage.fx.tracer(m, end, "human");
     }
     cam.getWorldDirection(dir);
-    this.stage.fx.muzzle(m, dir, d.flash.size, d.flash.color);
+    const rig = this.rigs.get(this.current)!;
+    this.holder.updateWorldMatrix(true, true);
+    rig.joints.muzzle!.getWorldPosition(this.viewMuzzle);
+    rig.joints.muzzle!.getWorldQuaternion(this.viewQuat);
+    this.barrelDir.set(0, 0, -1).applyQuaternion(this.viewQuat);
+    this.barrelDir.applyQuaternion(this.stage.viewCamera.quaternion).applyQuaternion(this.stage.camera.quaternion);
+    this.stage.fx.muzzleView(rig.joints.muzzle!, d.flash.size, d.flash.color, d.id);
+    this.stage.fx.muzzleLocal(m, this.barrelDir, d.flash.size, d.flash.color);
     // Eject hot brass casing or plasma vent spark from the right-side port.
     const port = new THREE.Vector3(lerp(0.22, 0.06, this.aim), lerp(-0.11, -0.055, this.aim), -0.44).applyQuaternion(cam.quaternion).add(cam.position);
     const eject = new THREE.Vector3(2.4 + Math.random() * 1.4, 1.7 + Math.random() * 0.9, 0.45 + Math.random() * 0.5).applyQuaternion(cam.quaternion);
@@ -224,23 +243,22 @@ export class WeaponView {
     eject.z += this.player.vz * 0.5;
     const isEnergy = d.id === "rail" || d.id === "arc";
     this.stage.fx.shell(port, eject, isEnergy ? d.flash.color : 0xffcc62, isEnergy);
-    this.stage.viewKick(feel.glare);
+    this.stage.viewKick(feel.glare, this.viewMuzzle, d.flash.color);
     const ads = lerp(1, 0.48, this.aim);
     const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? 0.72 : 1;
     const k = d.recoil * ads * (this.player.crouching ? 0.75 : 1) * this.combat.rules.recoil * touch;
-    const yawScale = d.id === "rifle" ? 0.42 : d.id === "scatter" ? 0.95 : d.id === "rail" ? 0.28 : 0.7;
     this.recoilPitch += k;
-    this.recoilYaw += (Math.random() - 0.5) * k * yawScale * (touch < 1 ? 0.55 : 1);
+    this.recoilYaw += (Math.random() - 0.5) * k * feel.yaw * (touch < 1 ? 0.55 : 1);
     this.bloom = Math.min(0.03, this.bloom + d.recoil * 0.35);
     this.kick = Math.min(1.8, this.kick + feel.kick);
     this.kickRot = Math.min(1.8, this.kickRot + feel.kickTurn);
-    this.fovPunch = Math.min(7, this.fovPunch + (d.id === "rifle" ? 1.6 : d.id === "scatter" ? 4.2 : 3.6) * ads);
+    this.fovPunch = Math.min(7, this.fovPunch + feel.fovPunch * ads);
     this.slide = 1;
     this.ev.sound(`fire-${d.id}`, null);
     this.ev.shake(feel.shake * ads);
     this.ev.shot(d.id, m, end);
     this.combat.noise(this.player, d.noise, this.player.team);
-    buzz(d.id === "rifle" ? 12 : 22);
+    buzz(feel.haptic, this.ev.haptics());
   }
 
   /** Visual motion only, once per rendered frame. Day-1 hip placement and reload. */

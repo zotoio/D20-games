@@ -63,6 +63,12 @@ export interface WeaponDef {
     /** Light thrown on the weapon by its own flash. */
     glare: number;
     shake: number;
+    /** Horizontal recoil scale applied to the shot kick. */
+    yaw: number;
+    /** Degrees of FOV punch added on fire. */
+    fovPunch: number;
+    /** Phone vibration length in milliseconds. */
+    haptic: number;
     /** Slide travel in metres, how fast it closes, and how far it drags the left hand. */
     slide: { travel: number; close: number; hand: number };
     /** Chambers in a revolving magazine. */
@@ -78,28 +84,28 @@ const ROWS = {
     damage: 21, pellets: 1, rate: 10.5, auto: true, mag: 36, startReserve: 144, maxReserve: 252, reload: 1.7, spread: [0.013, 0.0032], recoil: 0.019, range: 380, falloff: 130, zoom: 1.35, noise: 92,
     shot: { kind: "ray", targets: 1, trail: "tracer", impact: 1.35 },
     flash: { size: 0.95, color: POWDER },
-    feel: { hip: [0.122, -0.046, -0.250], kick: 0.48, kickTurn: 0.28, glare: 3.4, shake: 0.09, slide: { travel: 0.045, close: 22, hand: 0 } },
+    feel: { hip: [0.122, -0.046, -0.250], kick: 0.48, kickTurn: 0.28, glare: 3.4, shake: 0.09, yaw: 0.42, fovPunch: 1.6, haptic: 12, slide: { travel: 0.045, close: 22, hand: 0 } },
   },
   scatter: {
     name: "Breaker Scattergun", blurb: "Nine slugs at once. Ends arguments inside fifteen metres.", slot: "w2", label: "Scattergun", key: "Digit2", hint: "In the camp crates",
     damage: 16, pellets: 9, rate: 1.35, auto: false, mag: 6, startReserve: 18, maxReserve: 42, reload: 2.1, spread: [0.05, 0.034], recoil: 0.092, range: 75, falloff: 16, zoom: 1.2, aimCrosshair: true, noise: 108,
     shot: { kind: "ray", targets: 1, trail: "tracer", impact: 1.7 },
     flash: { size: 1.55, color: POWDER },
-    feel: { hip: [0.124, -0.046, -0.248], kick: 1.05, kickTurn: 0.92, glare: 6.4, shake: 0.28, slide: { travel: 0.1, close: 5, hand: 0.1 } },
+    feel: { hip: [0.124, -0.046, -0.248], kick: 1.05, kickTurn: 0.92, glare: 6.4, shake: 0.28, yaw: 0.95, fovPunch: 4.2, haptic: 22, slide: { travel: 0.1, close: 5, hand: 0.1 } },
   },
   rail: {
     name: "Longshore Rail Lance", blurb: "Punches through one machine and into the next.", slot: "w3", label: "Rail lance", key: "Digit3", hint: "Sable trades for it at the Slag Gate",
     damage: 155, pellets: 1, rate: 0.95, auto: false, mag: 4, startReserve: 8, maxReserve: 24, reload: 2.4, spread: [0.02, 0.0004], recoil: 0.115, range: 850, falloff: 900, zoom: 3.4, noise: 150,
     shot: { kind: "ray", targets: 3, trail: "rail", impact: 2.8 },
     flash: { size: 1.45, color: 0x8ff5ee },
-    feel: { hip: [0.128, -0.012, -0.246], kick: 1.12, kickTurn: 0.88, glare: 6.2, shake: 0.3, slide: { travel: 0.045, close: 22, hand: 0 } },
+    feel: { hip: [0.128, -0.012, -0.246], kick: 1.12, kickTurn: 0.88, glare: 6.2, shake: 0.3, yaw: 0.28, fovPunch: 3.6, haptic: 22, slide: { travel: 0.045, close: 22, hand: 0 } },
   },
   arc: {
     name: "Kiln Arc Launcher", blurb: "Lobs a bursting charge. Mind the blast.", slot: "w4", label: "Arc launcher", key: "Digit4", hint: "Rourke has one, on the city edge",
     damage: 118, pellets: 1, rate: 1.4, auto: false, mag: 5, startReserve: 10, maxReserve: 25, reload: 2.6, spread: [0.006, 0.003], recoil: 0.088, range: 300, falloff: 999, zoom: 1.2, noise: 122,
     shot: { kind: "lob", speed: 46, lift: 2.6, gravity: 16, size: 0.16, color: POWDER, splash: 5.5 },
     flash: { size: 1.5, color: POWDER },
-    feel: { hip: [0.126, -0.046, -0.248], kick: 0.98, kickTurn: 0.84, glare: 6.2, shake: 0.26, slide: { travel: 0.045, close: 22, hand: 0 }, drum: 6 },
+    feel: { hip: [0.126, -0.046, -0.248], kick: 0.98, kickTurn: 0.84, glare: 6.2, shake: 0.26, yaw: 0.7, fovPunch: 3.6, haptic: 22, slide: { travel: 0.045, close: 22, hand: 0 }, drum: 6 },
   },
 } satisfies Record<string, WeaponDef>;
 

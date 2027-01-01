@@ -73,7 +73,6 @@ export class Enemy implements Target {
   /** Decaying impact-flinch recoil [0..1] and side sign [-1|+1]. */
   flinch = 0;
   flinchDir = 1;
-  private flash = 0;
   private stuck = 0;
   private aimPitch = 0;
   private stunLeft = 0;
@@ -130,7 +129,6 @@ export class Enemy implements Target {
     this.flinchDir = hitSide >= 0 ? 1 : -1;
     this.flinch = Math.min(1, this.flinch + clamp(dmg / Math.max(1, this.maxHp * 0.18), 0.42, 1));
     if (this.puppet) {
-      this.flash = 0.07;
       this.puppet(dmg);
       return;
     }
@@ -139,7 +137,6 @@ export class Enemy implements Target {
       this.enter("stunned");
     }
     this.hp -= dmg * (this.state === "stunned" ? 1.35 : 1);
-    this.flash = 0.07;
     if (by && by.team !== "aegis") {
       this.awareness = 1;
       this.memory = { x: by.x, y: by.y, z: by.z };
@@ -260,7 +257,6 @@ export class Enemy implements Target {
   step(dt: number, alert: number): void {
     if (!this.alive) return;
     this.stateTime += dt;
-    this.flash -= dt;
     if (this.puppet) {
       this.mirrorStep(dt);
       return;
@@ -490,15 +486,14 @@ export class Enemy implements Target {
   }
 
   private animate(dt: number): void {
-    this.flinch = damp(this.flinch, 0, 10.5, dt);
+    this.flinch = damp(this.flinch, 0, 6.2, dt);
     const { root, eyes, skin } = this.rig;
     root.position.set(this.x, this.y, this.z);
     root.rotation.y = this.yaw;
     const m = this.stage.models;
     const eye = this.state === "windup" || this.state === "strike" ? m.glow.hot : this.state === "patrol" ? m.glow.calm : this.state === "stunned" ? m.glow.off : m.glow.aegis;
     for (const e of eyes) e.material = eye;
-    const flashing = this.flash > 0;
-    for (const s of skin) s.material = flashing ? m.flash : ((s.userData.baseMat as THREE.Material | undefined) ?? m.hard);
+    for (const s of skin) s.material = (s.userData.baseMat as THREE.Material | undefined) ?? m.hard;
     const sin = Math.sin(this.yaw);
     const cos = Math.cos(this.yaw);
     const fwd = -(this.vx * sin + this.vz * cos);

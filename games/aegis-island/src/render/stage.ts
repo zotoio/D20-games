@@ -181,8 +181,9 @@ export class Stage {
       this.fx.group,
     );
     this.buildPylons();
-    this.viewScene.add(this.viewCamera, this.viewSun, this.viewSun.target, this.viewFlash);
+    this.viewScene.add(this.viewCamera, this.viewSun, this.viewSun.target, this.viewFlash, this.fx.viewGroup);
     this.viewFlash.position.set(0.1, -0.05, -0.9);
+    this.viewFlash.distance = 3.4;
     if (this.preset.post) this.post = new Post(renderer, this.scene, this.camera, this.viewScene, this.viewCamera, this.preset.samples);
     shared.uCity.value.set(world.city.x, world.city.z, world.city.radius);
     shared.uPower.value = 1;
@@ -306,8 +307,10 @@ export class Stage {
     this.post?.setSize(w, h, ratio);
   }
 
-  viewKick(k: number): void {
+  viewKick(k: number, at?: THREE.Vector3Like, hex?: number): void {
     this.viewFlash.intensity = k;
+    if (at) this.viewFlash.position.set(at.x, at.y, at.z);
+    if (hex !== undefined) this.viewFlash.color.setHex(hex);
   }
 
   /** Relights, re-fogs and re-sorts the world around the camera. Call once per rendered frame. */

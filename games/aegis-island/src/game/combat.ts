@@ -153,7 +153,7 @@ export class Combat {
       for (let i = 0; i < 4; i++) this.fx.particle({ x: h.x, y: h.y, z: h.z, vx: h.nx * 1.4 + (Math.random() - 0.5) * 2, vy: 0.4 + Math.random(), vz: h.nz * 1.4 + (Math.random() - 0.5) * 2, life: 0.35 + Math.random() * 0.3, s0: 0.05, s1: 0.32, color: TUFT, add: 0, alpha: 0.4, cell: 1, drag: 3, gravity: 1.5 });
       return;
     }
-    this.fx.impact(h, { x: h.nx, y: h.ny, z: h.nz }, h.surface, k);
+    this.fx.impact(h, { x: h.nx, y: h.ny, z: h.nz }, h.surface, k, { x: h.dx, y: h.dy, z: h.dz });
   }
 
   strike(h: TraceHit, dmg: number, by: Target | null, kind: DamageKind): void {
@@ -168,8 +168,8 @@ export class Combat {
   private knock(h: TraceHit, dmg: number): void {
     const t = h.target;
     if (!t || t.kind === "canister" || t.kind === "vehicle") return;
-    const mass = t.kind === "enemy" ? (t.metal ? 2.4 : 1.4) : 1;
-    const push = Math.min(7.5, (1.1 + dmg * 0.045) / mass);
+    const mass = t.kind === "enemy" ? (t.metal ? 1.15 : 1) : 1;
+    const push = Math.min(14, (5.4 + dmg * 0.12) / mass);
     t.vx += h.dx * push;
     t.vz += h.dz * push;
     if (t.kind !== "player") t.vy += Math.max(0.4, h.dy * push * 0.35 + 0.55);

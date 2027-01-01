@@ -14,7 +14,7 @@ import { Creature } from "./creature.ts";
 import { rand } from "./random.ts";
 
 export interface WildEvents {
-  sound(name: string, p: P3, gain?: number, rate?: number): void;
+  sound(name: string, p: P3, gain?: number, rate?: number, lockRate?: boolean): void;
   killed(c: Creature, by: Target | null): void;
 }
 
@@ -44,6 +44,8 @@ export class Wildlife {
   private serial = 0;
   private herds = 0;
   private last = { x: 1e9, z: 1e9 };
+  private voices = 0;
+  private voiceClock = 0;
 
   constructor(stage: Stage, player: Player, combat: Combat, settings: Settings, ev: WildEvents) {
     this.stage = stage;
@@ -89,6 +91,25 @@ export class Wildlife {
   /** Spreads fright or anger through a herd. */
   alarm(c: Creature, by: Target | null, from: P3): void {
     for (const o of this.list) if (o.alive && (o === c || (o.herd === c.herd && Math.hypot(o.x - c.x, o.z - c.z) < 45))) o.provoke(by, from);
+  }
+
+  /** Nearby herd members answer pain or death. */
+  herdCall(c: Creature, event: "herd" | "distress" | "death"): void {
+    let n = 0;
+    for (const o of this.list) {
+      if (!o.alive || o === c || o.herd !== c.herd) continue;
+      if (Math.hypot(o.x - c.x, o.z - c.z) > 28) continue;
+      o.vocal(event === "death" ? "herd" : "herd", 0.7);
+      if (++n >= 3) break;
+    }
+  }
+
+  /** Mobile keeps a small wildlife voice budget. */
+  takeVoice(): boolean {
+    const cap = this.settings.quality === "mobile" ? 4 : 12;
+    if (this.voices >= cap) return false;
+    this.voices++;
+    return true;
   }
 
   /** Thunder, explosions and anything else that frightens everyone. */
@@ -272,6 +293,11 @@ export class Wildlife {
 
   step(dt: number): void {
     this.time += dt;
+    this.voiceClock += dt;
+    if (this.voiceClock > 1) {
+      this.voiceClock = 0;
+      this.voices = 0;
+    }
     const p = this.player;
     const w = this.stage.climate.now;
     const outside = 1 - this.stage.under;
@@ -337,8 +363,11 @@ export class Wildlife {
     const m = this.stage.creatures;
     m.shine = this.settings.creatureGlow;
     m.begin();
+    this.stage.wildlifeHeroes.quality = this.stage.drawn;
+    this.stage.wildlifeHeroes.begin();
     for (const c of this.list) c.draw(this.stage, dt);
     m.end(dt);
+    this.stage.wildlifeHeroes.end();
   }
 
   /** The animal nearest the middle of the view, if one is close enough to make out. */

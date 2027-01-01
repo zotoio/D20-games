@@ -1,0 +1,194 @@
+{
+  "stage": "after",
+  "timestamp": "2027-01-01T13:49:52.139Z",
+  "gpu": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
+  "shots": {
+    "strand-crab": {
+      "biome": "coast",
+      "creatures": 1,
+      "triangles": 87939355,
+      "calls": 1212
+    },
+    "sailwing": {
+      "biome": "coast",
+      "creatures": 1,
+      "triangles": 88059351,
+      "calls": 1589
+    },
+    "reef-darter": {
+      "biome": "coast",
+      "creatures": 1,
+      "triangles": 87874407,
+      "calls": 1210
+    },
+    "shellback": {
+      "biome": "coast",
+      "creatures": 1,
+      "triangles": 88026515,
+      "calls": 1241
+    },
+    "tide-stalker": {
+      "biome": "coast",
+      "creatures": 1,
+      "triangles": 88035167,
+      "calls": 1446
+    },
+    "brine-lantern": {
+      "biome": "coast",
+      "creatures": 1,
+      "triangles": 88030685,
+      "calls": 1588
+    },
+    "wire-rat": {
+      "biome": "city",
+      "creatures": 1,
+      "triangles": 87354998,
+      "calls": 3771
+    },
+    "slate-dove": {
+      "biome": "city",
+      "creatures": 1,
+      "triangles": 87319386,
+      "calls": 3827
+    },
+    "alley-hound": {
+      "biome": "city",
+      "creatures": 1,
+      "triangles": 87379556,
+      "calls": 3799
+    },
+    "duct-roach": {
+      "biome": "city",
+      "creatures": 1,
+      "triangles": 87333774,
+      "calls": 3773
+    },
+    "stilt-fox": {
+      "biome": "city",
+      "creatures": 1,
+      "triangles": 87369032,
+      "calls": 3789
+    },
+    "lamp-moth": {
+      "biome": "city",
+      "creatures": 1,
+      "triangles": 87307366,
+      "calls": 3821
+    },
+    "moss-tapir": {
+      "biome": "rainforest",
+      "creatures": 1,
+      "triangles": 122846467,
+      "calls": 1032
+    },
+    "thornback": {
+      "biome": "rainforest",
+      "creatures": 1,
+      "triangles": 122857119,
+      "calls": 1006
+    },
+    "plume-glider": {
+      "biome": "rainforest",
+      "creatures": 1,
+      "triangles": 122790023,
+      "calls": 1008
+    },
+    "pond-leaper": {
+      "biome": "rainforest",
+      "creatures": 1,
+      "triangles": 122814879,
+      "calls": 1004
+    },
+    "jade-mantis": {
+      "biome": "rainforest",
+      "creatures": 1,
+      "triangles": 122772933,
+      "calls": 1006
+    },
+    "vine-serpent": {
+      "biome": "rainforest",
+      "creatures": 1,
+      "triangles": 122788431,
+      "calls": 1006
+    },
+    "fernstrider": {
+      "biome": "rainforest",
+      "creatures": 1,
+      "triangles": 122809383,
+      "calls": 1006
+    },
+    "ridge-ram": {
+      "biome": "caves",
+      "creatures": 1,
+      "triangles": 1152025,
+      "calls": 475
+    },
+    "hollow-bat": {
+      "biome": "caves",
+      "creatures": 1,
+      "triangles": 1115061,
+      "calls": 474
+    },
+    "blind-newt": {
+      "biome": "caves",
+      "creatures": 1,
+      "triangles": 1130661,
+      "calls": 459
+    },
+    "shard-crawler": {
+      "biome": "caves",
+      "creatures": 1,
+      "triangles": 1110958,
+      "calls": 460
+    },
+    "pale-weaver": {
+      "biome": "caves",
+      "creatures": 1,
+      "triangles": 1117785,
+      "calls": 459
+    },
+    "drift-lantern": {
+      "biome": "caves",
+      "creatures": 1,
+      "triangles": 1105507,
+      "calls": 473
+    },
+    "ember-skink": {
+      "biome": "volcano",
+      "creatures": 1,
+      "triangles": 85816270,
+      "calls": 1315
+    },
+    "ash-vulture": {
+      "biome": "volcano",
+      "creatures": 1,
+      "triangles": 85751846,
+      "calls": 1265
+    },
+    "magma-beetle": {
+      "biome": "volcano",
+      "creatures": 1,
+      "triangles": 85793688,
+      "calls": 1326
+    },
+    "basalt-ox": {
+      "biome": "volcano",
+      "creatures": 1,
+      "triangles": 85836318,
+      "calls": 1270
+    },
+    "cinder-wyrm": {
+      "biome": "volcano",
+      "creatures": 1,
+      "triangles": 85781846,
+      "calls": 1286
+    },
+    "soot-hopper": {
+      "biome": "volcano",
+      "creatures": 1,
+      "triangles": 85820716,
+      "calls": 1309
+    }
+  },
+  "errors": []
+}

@@ -132,6 +132,9 @@ function installCrew(FPS) {
       stage.showView = true;
       turn = [0, 0];
       step = 0;
+      film.frame = 0;
+      film.heard = [];
+      film.due = [];
     },
     hud(on) {
       app.hud.root.style.opacity = on ? "1" : "0";

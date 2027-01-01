@@ -10,7 +10,7 @@ import type { RelayProp } from "./props/relay.ts";
 import type { Vehicle } from "./vehicles/vehicle.ts";
 import type { Creature } from "./wildlife/creature.ts";
 
-export type PlaySound = (name: string, p?: P3 | null, gain?: number, rate?: number) => void;
+export type PlaySound = (name: string, p?: P3 | null, gain?: number, rate?: number, lockRate?: boolean) => void;
 
 /** Things that happen in the world. Systems react to these instead of calling each other. */
 export interface GameEvents {

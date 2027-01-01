@@ -55,7 +55,7 @@ type Bus = "sfx" | "place" | "weather" | "wild" | "engine" | "ui" | "voice";
 const BUSES: readonly Bus[] = ["sfx", "place", "weather", "wild", "engine", "ui", "voice"];
 const LEVEL_OF = { sfx: "sfx", place: "ambience", weather: "weatherVolume", wild: "wildlifeVolume", engine: "engineVolume", ui: "uiVolume", voice: "voiceVolume" } as const satisfies Record<Bus, keyof Settings>;
 const UI = new Set(["click", "hover", "denied", "radio", "pickup", "discover", "hack-tick", "hack-good", "hack-bad"]);
-const busOf = (name: string): Bus => (name.startsWith("call-") ? "wild" : name.startsWith("thunder") ? "weather" : name.startsWith("horn") || name === "shift" || name === "blowoff" || name.startsWith("suspension") ? "engine" : UI.has(name) ? "ui" : "sfx");
+const busOf = (name: string): Bus => (name.startsWith("call-") || name.startsWith("wild-") ? "wild" : name.startsWith("thunder") ? "weather" : name.startsWith("horn") || name === "shift" || name === "blowoff" || name.startsWith("suspension") ? "engine" : UI.has(name) ? "ui" : "sfx");
 const MIX = { wide: { threshold: -5, ratio: 2.2, makeup: 1 }, normal: { threshold: -14, ratio: 5, makeup: 1 }, night: { threshold: -32, ratio: 12, makeup: 1.5 } } as const;
 export type AudioLevels = Pick<Settings, "master" | "sfx" | "music" | "ambience" | "weatherVolume" | "wildlifeVolume" | "engineVolume" | "uiVolume" | "voiceVolume" | "dynamics" | "mono" | "heartbeat" | "combatMusic">;
 
@@ -245,7 +245,7 @@ export class Audio {
   }
 
   /** Plays a sound at a place in the world, or in your head when `p` is null. */
-  play(name: string, p: { x: number; y: number; z: number } | null, gain = 1, rate = 1): void {
+  play(name: string, p: { x: number; y: number; z: number } | null, gain = 1, rate = 1, lockRate = false): void {
     const ctx = this.ctx;
     if (ctx?.state !== "running" || this.voices >= MAX_VOICES) return;
     const now = ctx.currentTime;
@@ -292,7 +292,8 @@ export class Audio {
       this.transientDuck = Math.max(this.transientDuck, clamp01(g * (name.startsWith("fire-") ? 0.85 : 0.7)));
     }
 
-    const src = new AudioBufferSourceNode(ctx, { buffer: list[Math.floor(Math.random() * list.length)]!, playbackRate: name.startsWith("reload") ? 1 : rate * (0.95 + Math.random() * 0.1) });
+    const locked = lockRate || name.startsWith("reload");
+    const src = new AudioBufferSourceNode(ctx, { buffer: list[Math.floor(Math.random() * list.length)]!, playbackRate: locked ? rate : rate * (0.95 + Math.random() * 0.1) });
     const vol = new GainNode(ctx, { gain: g });
     let node: AudioNode = src;
     if (cut) node = node.connect(new BiquadFilterNode(ctx, { type: "lowpass", frequency: cut, Q: 0.3 }));

@@ -35,6 +35,13 @@ console.log(
   }),
 );
 
+async function hushHud(H) {
+  await H((h) => {
+    h.settings({ showBanners: false, showFeed: false, radioText: false });
+    h.app.hud.clear();
+  });
+}
+
 async function save(name) {
   await desk.page.screenshot({ path: path.join(out, `${name}.png`), type: "png" });
   console.log("hero", name);
@@ -86,34 +93,45 @@ await H((h) => {
 await save("hero-palms");
 
 await H((h) => {
+  const g = h.app.game;
+  g.sys.garage.leave();
   const { city } = h.app.stage.world;
   const c = Math.cos(city.yaw);
   const s = Math.sin(city.yaw);
   const at = (u, v) => ({ x: city.x + u * c + v * s, z: city.z - u * s + v * c });
-  const pos = at(-40, 56);
-  const look = at(-50, 46);
+  const pos = at(-58, 20);
+  const look = at(-86, 28);
   h.settings({ weather: "clear", weaponLaser: false });
-  h.setState({ x: pos.x, y: city.y + 0.4, z: pos.z, time: 0.41, god: true });
-  h.app.game.player.yaw = Math.atan2(-(look.x - pos.x), -(look.z - pos.z));
-  h.app.game.player.pitch = 0.02;
-  h.step(2.0);
+  h.setState({ x: pos.x, y: city.y + 0.4, z: pos.z, time: 0.72, god: true });
+  g.player.yaw = Math.atan2(-(look.x - pos.x), -(look.z - pos.z));
+  g.player.pitch = 0.015;
+  h.step(2.8);
 });
+await hushHud(H);
 await save("hero-city");
 
 await H((h) => {
-  const rocks = [...h.app.stage.world.rocks].sort((a, b) => b.s - a.s);
-  const r = rocks.find((q) => q.y > 20 && q.y < 80) ?? rocks[0];
-  h.settings({ weather: "clear", weaponLaser: true });
-  h.setState({
-    x: r.x + 9,
-    z: r.z + 7,
-    yaw: Math.atan2(-(r.x - (r.x + 9)), -(r.z - (r.z + 7))),
-    pitch: -0.02,
-    time: 0.62,
-    god: true,
-  });
-  h.step(0.8);
+  const g = h.app.game;
+  g.sys.garage.leave();
+  const pts = h.app.stage.world.roads.find((r) => r.id === "coast-track").points;
+  const a = pts[2];
+  const b = pts[7];
+  const v = g.sys.garage.vehicles.find((q) => q.id === "rover-camp");
+  if (!v.alive) v.reset();
+  const roadYaw = Math.atan2(-(b.x - a.x), -(b.z - a.z));
+  h.settings({ weather: "clear", weaponLaser: false, showBanners: false, showFeed: false });
+  h.setState({ x: a.x, z: a.z, time: 0.70, god: true });
+  v.place(a.x, h.app.stage.collision.groundAt(a.x, a.z, 1e4, 0), a.z, roadYaw, v.def.hp);
+  Object.assign(v, { vx: 0, vz: 0, boost: 1 });
+  g.sys.garage.enter(v);
+  g.sys.garage.cockpit = false;
+  g.player.yaw = roadYaw + 0.32;
+  g.player.pitch = -0.04;
+  g.input.simulate("forward", true);
+  g.input.simulate("sprint", true);
+  h.step(2.2);
 });
+await hushHud(H);
 await save("hero-basalt");
 
 await H((h) => {
@@ -150,16 +168,23 @@ await mobile.page.screenshot({ path: path.join(out, "hero-mobile-jungle.png"), t
 console.log("hero mobile-jungle");
 
 await M((h) => {
+  const g = h.app.game;
+  g.sys.garage.leave();
   const { city } = h.app.stage.world;
   const c = Math.cos(city.yaw);
   const s = Math.sin(city.yaw);
   const at = (u, v) => ({ x: city.x + u * c + v * s, z: city.z - u * s + v * c });
-  const pos = at(-40, 56);
-  const look = at(-50, 46);
-  h.setState({ x: pos.x, y: city.y + 0.4, z: pos.z, time: 0.41, god: true });
-  h.app.game.player.yaw = Math.atan2(-(look.x - pos.x), -(look.z - pos.z));
-  h.app.game.player.pitch = 0.02;
-  h.step(1.6);
+  const pos = at(-58, 20);
+  const look = at(-86, 28);
+  h.settings({ weather: "clear", weaponLaser: false });
+  h.setState({ x: pos.x, y: city.y + 0.4, z: pos.z, time: 0.72, god: true });
+  g.player.yaw = Math.atan2(-(look.x - pos.x), -(look.z - pos.z));
+  g.player.pitch = 0.015;
+  h.step(2.4);
+});
+await M((h) => {
+  h.settings({ showBanners: false, showFeed: false, radioText: false });
+  h.app.hud.clear();
 });
 await mobile.page.screenshot({ path: path.join(out, "hero-mobile-city.png"), type: "png" });
 console.log("hero mobile-city");

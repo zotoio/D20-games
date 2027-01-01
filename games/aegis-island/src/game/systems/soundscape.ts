@@ -1,6 +1,7 @@
 import type { SurfaceKind } from "@demos/audio";
 import { clamp, clamp01 } from "@demos/core";
 import type { EngineState } from "../../audio/audio.ts";
+import { oceanPresence } from "../../audio/ocean-mix.ts";
 import { BIOMES } from "../../content/biomes.ts";
 import { roadDistance } from "../../world/sample.ts";
 import { CELL, GRID, HALF, SEA_LEVEL } from "../../world/types.ts";
@@ -49,7 +50,7 @@ export class Soundscape extends System {
       wind: stage.climate.now.wind,
       heat: p.alive ? sys.surroundings.heat : 0,
       alert: story.alert / 5,
-      sea: clamp01(1 - (p.y - SEA_LEVEL) / 14) * BIOMES[biome].sound.sea,
+      sea: oceanPresence(p.y - SEA_LEVEL, BIOMES[biome].sound.sea),
       lava: clamp01(1 - (this.game.distance(volcano) - volcano.rim * 0.5) / 160),
       won,
       low: p.alive && p.hp < 30,

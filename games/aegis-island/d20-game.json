@@ -112,14 +112,14 @@
       "caption": "TreeGen coconut palms along the Landfall beach."
     },
     {
-      "src": "artifacts/media/hero-city.webp",
-      "alt": "Living Citadel market with stalls and residents",
-      "caption": "The living city market under AEGIS occupation."
+      "src": "artifacts/media/hero-basalt.webp",
+      "alt": "Mule rover driving a coastal road lined with TreeGen palms",
+      "caption": "A rover on the coastal track, with palms and the Landfall shore."
     },
     {
-      "src": "artifacts/media/hero-basalt.webp",
-      "alt": "Columnar TreeGen basalt kits on a dusk volcanic slope",
-      "caption": "Weathered columnar basalt kits seated on the ash slopes."
+      "src": "artifacts/media/hero-city.webp",
+      "alt": "Living Citadel street at golden hour with residents and vehicles",
+      "caption": "The living city street at golden hour, with people and traffic."
     },
     {
       "src": "artifacts/media/hero-sight.webp",
@@ -133,8 +133,8 @@
     },
     {
       "src": "artifacts/media/hero-mobile-city.webp",
-      "alt": "Mobile touch HUD in the living city market",
-      "caption": "844x390 mobile touch play in the Citadel market."
+      "alt": "Mobile touch HUD on a living Citadel street at golden hour",
+      "caption": "844x390 mobile touch play on the Citadel street at golden hour."
     }
   ],
   "showcaseStory": "Isle of Aegis is a Vite + TypeScript WebGL 2 shooter in games/aegis-island. Simulation and content layers avoid the DOM and Three.js so Vitest can cover world and loot code; the render stage uses Three.js and compressed TreeGen canopies, palms, shrubs, and basalt rocks. Online rooms share a Node ws hub at /api/ws (see server/hub.mjs). QA and filming use Playwright plus window.__GAME_TEST_HOOKS__ in development.",

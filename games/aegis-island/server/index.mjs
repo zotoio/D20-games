@@ -22,6 +22,8 @@ const TYPES = /** @type {Record<string, string>} */ ({
   ".woff": "font/woff",
   ".json": "application/json",
   ".glb": "model/gltf-binary",
+  ".wasm": "application/wasm",
+  ".ktx2": "image/ktx2",
 });
 
 /** Serves the production build and the multiplayer hub on one origin. */

@@ -1,22 +1,31 @@
 import * as THREE from "three";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 
 const loader = new GLTFLoader();
 let dracoConfigured = false;
+let ktx2Configured = false;
 const glbCache = new Map<string, Promise<GLTF>>();
 
 /**
  * Optionally enables Draco / Meshopt decoding on the shared GLTFLoader so games can
  * ship compressed hero GLBs without bundling extra decoder instances.
  */
-export function configureGlbDecoders(opts: { dracoDecoderPath?: string; meshoptDecoder?: unknown }): void {
+export function configureGlbDecoders(opts: { dracoDecoderPath?: string; meshoptDecoder?: unknown; ktx2TranscoderPath?: string; renderer?: THREE.WebGLRenderer }): void {
   if (opts.dracoDecoderPath && !dracoConfigured) {
     const draco = new DRACOLoader();
     draco.setDecoderPath(opts.dracoDecoderPath);
     loader.setDRACOLoader(draco);
     dracoConfigured = true;
+  }
+  if (opts.ktx2TranscoderPath && opts.renderer && !ktx2Configured) {
+    const ktx2 = new KTX2Loader();
+    ktx2.setTranscoderPath(opts.ktx2TranscoderPath);
+    ktx2.detectSupport(opts.renderer);
+    loader.setKTX2Loader(ktx2);
+    ktx2Configured = true;
   }
   if (opts.meshoptDecoder) {
     loader.setMeshoptDecoder(opts.meshoptDecoder as never);

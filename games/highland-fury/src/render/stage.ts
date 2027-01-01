@@ -1,4 +1,6 @@
 import { warmupRenderer } from "@demos/render";
+import { loadHighlandRock } from "./treegen-rocks.ts";
+import { loadHighlandLandMaps } from "./land-maps.ts";
 import * as THREE from "three";
 import { COW_KINDS, COWS, type CowKind } from "../content/cows.ts";
 import { FOODS, type FoodKind } from "../content/foods.ts";
@@ -389,6 +391,11 @@ export class HighlandStage {
   private readonly seedPool: THREE.Group[] = [];
   private readonly patchPool: PatchRig[] = [];
   private readonly obstacleMeshes: THREE.Group[] = [];
+  private readonly treegenRocks: THREE.Mesh[] = [];
+  private treegenRocksReady = false;
+  private treegenRocksPromise: Promise<void> | null = null;
+  private terrainMesh: THREE.Mesh | null = null;
+  private readonly turfMapped: THREE.MeshStandardMaterial[] = [];
   private readonly driftBuoyPool: THREE.Group[] = [];
   private readonly tapeRibbonPool: THREE.Group[] = [];
 
@@ -487,6 +494,7 @@ export class HighlandStage {
 
     // 4. Sculpted Contoured Coastal Terrain + Rolling Whitecap Ocean Surf + Misty Coastal Sea-Cliff Headlands
     const terrain = buildDioramaTerrain(layout.seed, this.owned);
+    this.terrainMesh = terrain;
     this.scene.add(terrain);
 
     const headlands = buildCoastalHeadlands(layout.seed, this.owned);
@@ -513,6 +521,7 @@ export class HighlandStage {
         metalness: 0,
       }),
     );
+    this.turfMapped.push(centralMat);
     this.centralRing = new THREE.Mesh(centralGeo, centralMat);
     this.centralRing.position.set(RULES.centralX, heartY + 0.02, RULES.centralZ);
     this.centralRing.receiveShadow = true;
@@ -867,6 +876,8 @@ export class HighlandStage {
         rock.rotation.y = prop.rotY;
         rock.castShadow = true;
         rock.receiveShadow = true;
+        rock.userData.treegenRock = { width: prop.width, height: prop.height, groundY: py };
+        this.treegenRocks.push(rock);
         this.scene.add(rock);
       }
     }
@@ -959,6 +970,8 @@ export class HighlandStage {
         rock.scale.set(1.05, 0.78, 0.95);
         rock.castShadow = true;
         rock.receiveShadow = true;
+        rock.userData.treegenRock = { width: def.radius * 1.8, height: def.radius * 1.4, groundY: 0 };
+        this.treegenRocks.push(rock);
         g.add(rock);
       }
       g.position.set(obs.x, terrainHeight(obs.x, obs.z) - 0.04, obs.z);
@@ -971,6 +984,7 @@ export class HighlandStage {
     const lushPatchMat = this.keep(
       new THREE.MeshStandardMaterial({ color: PALETTE.turfLushHex, map: turfTex, roughness: 0.93, metalness: 0 }),
     );
+    this.turfMapped.push(lushPatchMat);
     const patchGeo = this.keep(new THREE.CylinderGeometry(1.5, 1.72, 0.08, 16));
     for (let i = 0; i < 14; i++) {
       const root = new THREE.Group();
@@ -2219,9 +2233,11 @@ export class HighlandStage {
       tiltShift = null;
     }
     this.tiltShift = tiltShift;
+    void this.dressTreegenRocks();
   }
 
   async warmup(): Promise<void> {
+    await Promise.all([this.dressTreegenRocks(), this.dressLandMaps()]);
     const hidden: THREE.Object3D[] = [];
     this.scene.traverse((object) => {
       if (!object.visible) {
@@ -2231,6 +2247,50 @@ export class HighlandStage {
     });
     await warmupRenderer(this.renderer, this.scene, this.camera);
     for (const object of hidden) object.visible = false;
+  }
+
+  private async dressLandMaps(): Promise<void> {
+    const mobile = Math.min(window.innerWidth, window.innerHeight) < 500;
+    try {
+      const maps = await loadHighlandLandMaps(this.renderer, mobile);
+      this.keep(maps.turf);
+      this.keep(maps.detail);
+      this.keep(maps.normal);
+      const terrainMat = this.terrainMesh?.material;
+      if (terrainMat instanceof THREE.MeshPhysicalMaterial) {
+        terrainMat.map = maps.detail;
+        terrainMat.normalMap = maps.normal;
+        terrainMat.needsUpdate = true;
+      }
+      for (const mat of this.turfMapped) {
+        mat.map = maps.turf;
+        mat.needsUpdate = true;
+      }
+    } catch {
+      // Canvas turf and terrain maps stay in place if the compressed set is unavailable.
+    }
+  }
+
+  private dressTreegenRocks(): Promise<void> {
+    if (!this.treegenRocksPromise) this.treegenRocksPromise = this.loadTreegenRocks();
+    return this.treegenRocksPromise;
+  }
+
+  private async loadTreegenRocks(): Promise<void> {
+    if (this.treegenRocksReady || !this.treegenRocks.length) return;
+    const mobile = Math.min(window.innerWidth, window.innerHeight) < 500;
+    const kit = await loadHighlandRock(this.renderer, mobile ? "mobile" : "game");
+    this.keep(kit.geometry);
+    this.keep(kit.material);
+    for (const rock of this.treegenRocks) {
+      const spec = rock.userData.treegenRock as { width: number; height: number; groundY: number };
+      rock.geometry = kit.geometry;
+      rock.material = kit.material;
+      rock.scale.set(spec.width, spec.height, spec.width);
+      // Sink the base into the wool so the boulder meets the turf instead of resting on it.
+      rock.position.y = spec.groundY - spec.height * 0.08;
+    }
+    this.treegenRocksReady = true;
   }
 
   compileNow(): void {

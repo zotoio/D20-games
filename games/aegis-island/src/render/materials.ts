@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { loadPackedPbrSurface, pbrTierDir, publicAssetUrl, type PbrTier } from "@demos/render";
+import { isLandSurface, landTextureSize, loadPackedKtx2Surface } from "./ktx2-surface.ts";
 import { makeSurface, microDetailTexture, noiseTexture, surfaceArray, surfaceTextures, type Surface, type SurfaceName, type SurfacePair } from "./textures.ts";
 
 type Shader = Parameters<THREE.Material["onBeforeCompile"]>[0];
@@ -216,18 +217,38 @@ export class MaterialLibrary {
   }
 
   /**
-   * Loads ComfyUI-authored seamless PBR WebP maps (`1k/` on High/Ultra, `512/` on Medium/Low)
-   * into the library before building world materials. Falls back cleanly to procedural maps
-   * on any individual fetch failure (e.g. offline unit tests).
+   * Loads land maps from compressed KTX2 (`ktx2/1024` on High/Ultra, `512` on Medium, `256` on
+   * Low/Mobile) and the remaining world maps from WebP. Land maps have no WebP duplicate.
+   * Falls back cleanly to procedural maps on any individual fetch failure (e.g. offline unit tests).
    */
-  async preload(tier: PbrTier, names: readonly SurfaceName[], onProgress?: (fraction: number) => Promise<void>): Promise<number> {
+  async preload(
+    tier: PbrTier,
+    names: readonly SurfaceName[],
+    onProgress?: (fraction: number) => Promise<void>,
+    renderer?: THREE.WebGLRenderer,
+  ): Promise<number> {
     const dir = pbrTierDir(tier);
     const target = this.size;
+    const landSize = landTextureSize(target);
     let done = 0;
     let loaded = 0;
     await Promise.all(
       names.map(async (name) => {
         try {
+          if (isLandSurface(name)) {
+            if (!renderer) return;
+            const base = `assets/textures/ktx2/${landSize}/${name}`;
+            const surface = await loadPackedKtx2Surface(
+              publicAssetUrl(`${base}_albedo.ktx2`),
+              publicAssetUrl(`${base}_detail.ktx2`),
+              publicAssetUrl(`${base}_mh.ktx2`),
+              landSize,
+              renderer,
+            );
+            this.raw.set(name, surface);
+            loaded++;
+            return;
+          }
           const base = `assets/textures/${dir}/${name}`;
           const surface = await loadPackedPbrSurface(
             publicAssetUrl(`${base}_albedo.webp`),
@@ -251,7 +272,7 @@ export class MaterialLibrary {
   surface(name: SurfaceName): Surface {
     let s = this.raw.get(name);
     if (!s) {
-      s = makeSurface(name, this.size);
+      s = makeSurface(name, isLandSurface(name) ? landTextureSize(this.size) : this.size);
       this.raw.set(name, s);
     }
     return s;

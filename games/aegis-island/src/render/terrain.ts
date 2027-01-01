@@ -115,7 +115,7 @@ const TERRAIN_MAP = /* glsl */ `
   vec2 dx = dFdx(p), dy = dFdy(p);
   vec4 alb = vec4(0.0); vec4 det = vec4(0.0); float tot = 0.0;
   float tiles[6];
-  tiles[0] = 0.27; tiles[1] = 0.2; tiles[2] = 0.13; tiles[3] = 0.17; tiles[4] = 0.24; tiles[5] = 0.22;
+  tiles[0] = 0.34; tiles[1] = 0.26; tiles[2] = 0.16; tiles[3] = 0.2; tiles[4] = 0.28; tiles[5] = 0.25;
   for (int i = 0; i < 6; i++) {
     if (w[i] < 0.015) continue;
     float k = tiles[i];
@@ -146,10 +146,10 @@ const TERRAIN_MAP = /* glsl */ `
                      + texture2D(tNoise, p * 0.0068 - uWind * uTime * 0.0026 + 0.31).g * 0.32;
   float cloudShadow = 1.0 - smoothstep(0.56, 0.82, cShadowNoise) * 0.26 * (1.0 - uNight) * (1.0 - uUnder);
   diffuseColor.rgb = alb.rgb * mix(0.68, 1.32, big.r) * mix(0.86, 1.14, mid.b) * nm.b * 1.12 * mix(1.0, 0.85 + 0.22 * mic.a, mFade) * cloudShadow;
-  // Richer meadow hue diversity: sunlit olive-gold flats, cool emerald hollows, darker volcanic basalt, warm golden sand.
-  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.68, 1.02, 0.54), sa.r * big.b * 0.68);
-  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.18, 1.05, 0.72), sa.r * smoothstep(0.55, 0.88, big.r) * 0.42);
-  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.76, 0.69, 0.56), sa.g * 0.68);
+  // Meadow hue sits with TreeGen leaf olive; sand warms toward palm bark instead of chalk.
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.84, 0.98, 0.62), sa.r * big.b * 0.42);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.06, 1.00, 0.74), sa.r * smoothstep(0.55, 0.88, big.r) * 0.28);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.82, 0.74, 0.58), sa.g * 0.52);
   diffuseColor.rgb *= mix(1.0, 0.62, clamp(w[2] + sb.g * 0.7, 0.0, 1.0));
   det.b = clamp(det.b + (mic.b - 0.5) * 0.14 * mFade, 0.05, 1.0);
   det.b = mix(det.b, max(det.b, 0.84), sa.g * (1.0 - road));

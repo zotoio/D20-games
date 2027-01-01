@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { Noise2D, clamp01, hash2, smoothstep } from "@demos/core";
-import { caveSample } from "../world/sample.ts";
+import { caveSample, terrainHeight } from "../world/sample.ts";
 import type { BoxMaterial, World } from "../world/types.ts";
 import { cloneStaticGlb } from "@demos/render";
 import { Kit } from "./kit.ts";
@@ -79,7 +79,7 @@ function glowMaterial(color: number, strength: number, key: string, pulse: numbe
 export class Structures {
   readonly group = new THREE.Group();
   readonly counts: { boxes: number; rocks: number };
-  private readonly rockGroup: THREE.Group;
+  private rockGroup: THREE.Group;
   private readonly materials: THREE.Material[] = [];
 
   constructor(world: World, lib: MaterialLibrary) {
@@ -330,6 +330,51 @@ export class Structures {
 
     this.rockGroup = this.rocks(world, lib);
     this.group.add(this.rockGroup);
+  }
+
+  /** Swaps the sculpted icosahedron boulders for weathered TreeGen basalt kits. */
+  replaceRocks(world: World, kits: { geometry: THREE.BufferGeometry; material: THREE.Material }[][]): void {
+    const parts = kits.map((kit) => kit[0]).filter((part): part is { geometry: THREE.BufferGeometry; material: THREE.Material } => Boolean(part));
+    if (!parts.length) return;
+    this.rockGroup.traverse((o) => {
+      if (o instanceof THREE.InstancedMesh) {
+        o.geometry.dispose();
+        o.dispose();
+      }
+    });
+    this.group.remove(this.rockGroup);
+    const group = new THREE.Group();
+    const m = new THREE.Matrix4();
+    for (let k = 0; k < parts.length; k++) {
+      const part = parts[k]!;
+      this.materials.push(part.material);
+      const list = world.rocks.filter((_, i) => i % parts.length === k);
+      if (!list.length) continue;
+      const mesh = new THREE.InstancedMesh(part.geometry, part.material, list.length);
+      const column = k === 0;
+      list.forEach((r, i) => {
+        // Kits are height 1 and already carry their native width. Scale so columns stay taller than wide
+        // and chunks stay blocky, with enough height to clear grass without matching the old boulder radius.
+        const vary = 0.78 + hash2(i, k, 8) * 0.4;
+        const height = Math.min(column ? 2.35 : 1.45, Math.max(0.55, r.s * (column ? 1.02 : 0.64) * vary));
+        const girth = height * (column ? 0.96 + hash2(i, k, 9) * 0.08 : 1.02 + hash2(i, k, 9) * 0.1);
+        const lean = column ? 0.05 : 0.14;
+        // Scatter stores y below the rendered triangle. Seat the kit on that ground and bury only the base.
+        const ground = terrainHeight(world.height, r.x, r.z);
+        m.compose(
+          new THREE.Vector3(r.x, ground - height * 0.12, r.z),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler((hash2(i, k, 3) - 0.5) * lean, r.rot, (hash2(i, k, 4) - 0.5) * lean)),
+          new THREE.Vector3(girth, height, girth),
+        );
+        mesh.setMatrixAt(i, m);
+      });
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.computeBoundingSphere();
+      group.add(mesh);
+    }
+    this.rockGroup = group;
+    this.group.add(group);
   }
 
   /** Hides surface boulders while deep inside caves so they cost zero draw/vertex work underground. */

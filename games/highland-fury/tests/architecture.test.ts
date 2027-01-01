@@ -59,6 +59,11 @@ describe("safety", () => {
     expect(rule("connect-src")).toBe("connect-src 'self' data: blob:");
     expect(policy).not.toMatch(/https?:|\*/);
     expect(rule("script-src")).not.toContain("'unsafe-inline'");
+    // Draco and KTX2 need WebAssembly compilation. The shipped decoder glue does not call eval.
+    expect(rule("script-src")).toContain("'wasm-unsafe-eval'");
+    expect(rule("script-src")).not.toContain("'unsafe-eval'");
+    // The stock Basis glue builds embind invokers with the Function constructor.
+    expect(read("public/assets/basis/basis_transcoder.js")).not.toContain("newFunc(Function");
   });
 
   it("binds dev and preview servers to loopback 127.0.0.1 only", () => {

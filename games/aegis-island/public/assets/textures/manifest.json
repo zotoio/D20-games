@@ -1,62 +1,65 @@
 {
   "surfaces": {
     "jungle": {
+      "format": "ktx2",
       "tiers": [
-        "4k",
-        "2k",
-        "1k",
-        "512"
+        "1024",
+        "512",
+        "256"
       ],
-      "hero4k": true
+      "hero4k": false
     },
     "sand": {
+      "format": "ktx2",
       "tiers": [
-        "4k",
-        "2k",
-        "1k",
-        "512"
+        "1024",
+        "512",
+        "256"
       ],
-      "hero4k": true
+      "hero4k": false
     },
     "basalt": {
+      "format": "ktx2",
       "tiers": [
-        "4k",
-        "2k",
-        "1k",
-        "512"
+        "1024",
+        "512",
+        "256"
       ],
-      "hero4k": true
+      "hero4k": false
     },
     "cave_rock": {
+      "format": "ktx2",
       "tiers": [
-        "4k",
-        "2k",
-        "1k",
-        "512"
+        "1024",
+        "512",
+        "256"
       ],
-      "hero4k": true
+      "hero4k": false
     },
     "concrete": {
+      "format": "ktx2",
       "tiers": [
-        "2k",
-        "1k",
-        "512"
+        "1024",
+        "512",
+        "256"
       ],
       "hero4k": false
     },
     "asphalt": {
+      "format": "ktx2",
       "tiers": [
-        "2k",
-        "1k",
-        "512"
+        "1024",
+        "512",
+        "256"
       ],
       "hero4k": false
     },
     "ash": {
+      "format": "ktx2",
       "tiers": [
-        "2k",
-        "1k",
-        "512"
+        "1024",
+        "512",
+        "256"
       ],
       "hero4k": false
     },
@@ -162,9 +165,17 @@
     }
   },
   "totals_mb": {
-    "4k": 93.63,
-    "2k": 96.61,
-    "1k": 27.55,
-    "512": 6.45
+    "2k": 73.97,
+    "1k": 21.21,
+    "512": 4.74,
+    "4k": 0
+  },
+  "land": {
+    "format": "ktx2",
+    "tiers": [
+      "1024",
+      "512",
+      "256"
+    ]
   }
 }

@@ -65,10 +65,18 @@
     {
       "id": "intro",
       "title": "Intro Cinematic",
-      "duration": "0:26",
-      "caption": "1080p60 cinematic intro rendered on RTX 4090 Ultra with adaptive WebAudio soundtrack: coast title reveal, Commander Okafor at camp, rover dash & cockpit, bioluminescent crystal caverns, rain-soaked citadel drones, and the glowing caldera.",
+      "duration": "0:42",
+      "caption": "1080p60 story intro filmed on RTX 4090 Ultra after the TreeGen foliage pass: island title, Commander Okafor, coconut palms, canopy, living city, crystal vault, and the caldera, with kinetic captions and the adaptive score.",
       "src": "videos/intro.mp4",
       "poster": "artifacts/media/intro-poster.jpg"
+    },
+    {
+      "id": "gameplay-demo",
+      "title": "Gameplay Demo",
+      "duration": "1:10",
+      "caption": "1080p60 Ultra demo with live audio and score: TreeGen jungle, coconut palms, basalt, living city, rover, skiff, blue sight and laser, relay hack, and mobile touch.",
+      "src": "videos/gameplay-demo.mp4",
+      "poster": "artifacts/media/demo-poster.jpg"
     },
     {
       "id": "gameplay-clip",
@@ -89,34 +97,44 @@
   ],
   "screenshots": [
     {
-      "src": "artifacts/media/city.jpg",
-      "alt": "The Citadel District on High graphics",
-      "caption": "The Citadel District at daylight under AEGIS patrol control."
+      "src": "artifacts/media/hero-island.webp",
+      "alt": "Isle of Aegis title over TreeGen coconut palms and the volcano",
+      "caption": "Landfall Coast after the TreeGen foliage pass, with the crater on the skyline."
     },
     {
-      "src": "artifacts/media/rain.jpg",
-      "alt": "Rain in the Citadel District at dusk",
-      "caption": "Dusk rainfall dampens footsteps and makes district roads slick."
+      "src": "artifacts/media/hero-jungle.webp",
+      "alt": "Lush TreeGen rainforest canopy on the forest trail",
+      "caption": "Kapok canopy and understory on the Drowned Canopy trail."
     },
     {
-      "src": "artifacts/media/drive.jpg",
-      "alt": "Driving across the procedural island",
-      "caption": "Rover traversal with live cockpit instrumentation."
+      "src": "artifacts/media/hero-palms.webp",
+      "alt": "Coconut palms on Landfall Coast",
+      "caption": "TreeGen coconut palms along the Landfall beach."
     },
     {
-      "src": "artifacts/media/nexus.jpg",
-      "alt": "The Ashfall crater Nexus",
-      "caption": "Climbing Ashfall Slopes toward the AEGIS Nexus relay."
+      "src": "artifacts/media/hero-city.webp",
+      "alt": "Living Citadel market with stalls and residents",
+      "caption": "The living city market under AEGIS occupation."
     },
     {
-      "src": "artifacts/media/shore.jpg",
-      "alt": "Landfall Coast shoreline",
-      "caption": "Landfall Coast overlooking procedural surf and foliage."
+      "src": "artifacts/media/hero-basalt.webp",
+      "alt": "Columnar TreeGen basalt kits on a dusk volcanic slope",
+      "caption": "Weathered columnar basalt kits seated on the ash slopes."
     },
     {
-      "src": "artifacts/media/wildlife.jpg",
-      "alt": "All 31 procedural wildlife species",
-      "caption": "31 island wildlife species with seed-bred regional variants."
+      "src": "artifacts/media/hero-sight.webp",
+      "alt": "VK-9 rifle aiming through the blue electronic sight",
+      "caption": "Day-1 rifle with the blue sight and laser, unchanged viewmodel."
+    },
+    {
+      "src": "artifacts/media/hero-mobile-jungle.webp",
+      "alt": "Mobile touch HUD in the TreeGen rainforest",
+      "caption": "844x390 mobile touch play on the forest trail."
+    },
+    {
+      "src": "artifacts/media/hero-mobile-city.webp",
+      "alt": "Mobile touch HUD in the living city market",
+      "caption": "844x390 mobile touch play in the Citadel market."
     }
   ],
   "showcaseStory": "Isle of Aegis is a Vite + TypeScript WebGL 2 shooter in games/aegis-island. Simulation and content layers avoid the DOM and Three.js so Vitest can cover world and loot code; the render stage uses Three.js and compressed TreeGen canopies, palms, shrubs, and basalt rocks. Online rooms share a Node ws hub at /api/ws (see server/hub.mjs). QA and filming use Playwright plus window.__GAME_TEST_HOOKS__ in development.",

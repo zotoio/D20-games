@@ -1,12 +1,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { loadGlb, loadPbrCutoutTexture, publicAssetUrl } from "@demos/render";
-import { Tree } from "ez-tree-core";
-import barkColor from "ez-tree-assets/bark/oak_color_1k.jpg";
-import barkNormal from "ez-tree-assets/bark/oak_normal_1k.jpg";
-import leafAsh from "ez-tree-assets/leaves/ash_color.png";
-import leafOak from "ez-tree-assets/leaves/oak_color.png";
+import { loadPbrCutoutTexture, publicAssetUrl } from "@demos/render";
 import { CELL, GRID, HALF, type Placement, type World } from "../world/types.ts";
+import { loadTreeKit, type KitPart } from "./treegen-kit.ts";
 import { patch } from "./materials.ts";
 import type { WorldTextures } from "./terrain.ts";
 import { frondTexture } from "./textures.ts";
@@ -31,6 +27,7 @@ export interface FoliageQuality {
   far: number;
   grass: number;
   shadows: boolean;
+  mobile?: boolean;
 }
 
 /**
@@ -83,81 +80,6 @@ function windMaterial(mat: THREE.MeshStandardMaterial, key: string, sway: number
   });
 }
 
-/** EZ-Tree archetype reduced to a triangle budget, scaled so `height` is in metres. */
-function ezTree(preset: string, seed: number, height: number, detail: "near" | "mid", leafScale: number): { branches: THREE.BufferGeometry; leaves: THREE.BufferGeometry } {
-  const tree = new Tree();
-  tree.loadPreset(preset);
-  const o = tree.options;
-  o.seed = seed;
-  o.bark.textured = false;
-  const near = detail === "near";
-  for (const l of [0, 1, 2, 3]) {
-    if (o.branch.sections[l]) o.branch.sections[l] = Math.max(2, Math.round(o.branch.sections[l]! * (near ? 0.5 : 0.28)));
-    if (o.branch.segments[l]) o.branch.segments[l] = Math.max(3, Math.round(o.branch.segments[l]! * (near ? 0.7 : 0.45)));
-  }
-  if (!near) {
-    o.leaves.billboard = "single";
-    o.leaves.count = Math.max(2, Math.round(o.leaves.count * 0.42));
-    o.leaves.size *= 1.85;
-  } else {
-    o.leaves.count = Math.max(3, Math.round(o.leaves.count * 0.72));
-    o.leaves.size *= 1.44;
-  }
-  o.leaves.size *= leafScale;
-  tree.generate();
-  const branches = tree.branchesMesh.geometry;
-  const leaves = tree.leavesMesh.geometry;
-  leaves.computeBoundingBox();
-  const k = height / leaves.boundingBox!.max.y;
-  branches.scale(k, k, k);
-  leaves.scale(k, k, k);
-  for (const g of [branches, leaves]) for (const name of Object.keys(g.attributes)) if (!["position", "normal", "uv"].includes(name)) g.deleteAttribute(name);
-  return { branches, leaves };
-}
-
-function palmGeometry(near: boolean): { branches: THREE.BufferGeometry; leaves: THREE.BufferGeometry } {
-  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.25, 2.6, 0.05), new THREE.Vector3(0.85, 5.4, 0.1), new THREE.Vector3(1.75, 8.2, 0.12)]);
-  const trunk = new THREE.TubeGeometry(curve, near ? 10 : 4, 0.17, near ? 8 : 4, false);
-  const pos = trunk.attributes.position!;
-  for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i);
-    const c = curve.getPoint(Math.min(1, Math.max(0, y / 8.2)));
-    const flare = 1 + 1.15 * Math.exp(-y * 1.4) - y * 0.035;
-    pos.setX(i, c.x + (pos.getX(i) - c.x) * flare);
-    pos.setZ(i, c.z + (pos.getZ(i) - c.z) * flare);
-  }
-  trunk.computeVertexNormals();
-  const uv = trunk.attributes.uv!;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i) * 0.6, uv.getX(i) * 4);
-  const trunkParts: THREE.BufferGeometry[] = [trunk];
-  if (near) {
-    // Cluster of coconuts tucked right beneath the palm crown.
-    for (let c = 0; c < 5; c++) {
-      const a = (c / 5) * Math.PI * 2 + 0.4;
-      const nut = new THREE.SphereGeometry(0.14, 7, 6);
-      nut.scale(0.88, 1.12, 0.88);
-      nut.translate(1.75 + Math.cos(a) * 0.24, 7.82 - (c % 2) * 0.1, 0.12 + Math.sin(a) * 0.24);
-      trunkParts.push(nut);
-    }
-  }
-  const fronds: THREE.BufferGeometry[] = [];
-  const count = near ? 19 : 8;
-  for (let i = 0; i < count; i++) {
-    const f = new THREE.PlaneGeometry(near ? 1.35 : 1.9, 4.15, 2, near ? 6 : 3).translate(0, 2.075, 0);
-    const p = f.attributes.position!;
-    for (let k = 0; k < p.count; k++) {
-      const t = p.getY(k) / 4.15;
-      const x = p.getX(k);
-      const lift = 0.96 - (i % 3) * 0.4;
-      p.setXYZ(k, x, Math.sin(t * 1.5) * lift * 1.35 - t * t * 2.35 - Math.abs(x) * 0.44, t * 3.55 * (1 - t * 0.12));
-    }
-    f.rotateY((i / count) * Math.PI * 2 + (i % 3) * 0.35);
-    f.translate(1.75, 8.15, 0.12);
-    f.computeVertexNormals();
-    fronds.push(f);
-  }
-  return { branches: trunkParts.length > 1 ? mergeGeometries(trunkParts) : trunk, leaves: mergeGeometries(fronds) };
-}
 
 function fernGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
@@ -378,101 +300,28 @@ export class Foliage {
   static async create(world: World, tex: WorldTextures, renderer: THREE.WebGLRenderer, quality: FoliageQuality, maxAniso: number): Promise<Foliage> {
     const f = new Foliage(quality);
     f.counts.trees = world.trees.length;
-    const loader = new THREE.TextureLoader();
-    const load = async (url: string, srgb: boolean) => {
-      const t = await loader.loadAsync(url);
-      if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-      t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.anisotropy = maxAniso;
-      f.textures.push(t);
-      return t;
-    };
-    const [bark, barkN, ash, oak, palmGlb, palmCut, fernCut, grassCut, monsteraCut] = await Promise.all([
-      load(barkColor, true),
-      load(barkNormal, false),
-      load(leafAsh, true),
-      load(leafOak, true),
-      loadGlb(publicAssetUrl("assets/models/palm-hero.glb")).catch(() => null),
-      loadPbrCutoutTexture(publicAssetUrl("assets/textures/palm_frond.webp"), maxAniso).catch(() => null),
+    const [fernCut, grassCut, monsteraCut] = await Promise.all([
       loadPbrCutoutTexture(publicAssetUrl("assets/textures/fern_frond.webp"), maxAniso).catch(() => null),
       loadPbrCutoutTexture(publicAssetUrl("assets/textures/grass_tuft.webp"), maxAniso).catch(() => null),
       loadPbrCutoutTexture(publicAssetUrl("assets/textures/monstera_leaf.webp"), maxAniso).catch(() => null),
     ]);
-    const palmTex = palmCut ?? frondTexture("palm");
     const fernTex = fernCut ?? frondTexture("fern");
-    if (!palmCut) f.textures.push(palmTex);
     if (!fernCut) f.textures.push(fernTex);
 
-    const barkMat = (key: string, tint: number) =>
-      windMaterial(new THREE.MeshStandardMaterial({ map: bark, normalMap: barkN, normalScale: new THREE.Vector2(1.45, 1.45), color: tint, roughness: 0.86 }), `bark-${key}`, 0.00014, 0, false);
-    const leafMat = (key: string, map: THREE.Texture, tint: number, cut: number) =>
-      windMaterial(new THREE.MeshStandardMaterial({ map, color: tint, alphaTest: cut, side: THREE.DoubleSide, roughness: 0.6 }), `leaf-${key}`, 0.00014, 0.028, true);
-
-    // Use sculpted Blender coconut palm GLB (ring-scarred curved trunk, coconuts, 22 arched 3D pinnate fronds) when available.
-    let palmNear = palmGeometry(true);
-    let palmMid = palmGeometry(false);
-    let palmBarkMat = barkMat("c", 0xf2e4cc);
-    let palmLeafMat = leafMat("c", palmTex, 0xf2f8dc, 0.4);
-    if (palmGlb) {
-      let trunkMesh: THREE.Mesh | null = null;
-      let leafMesh: THREE.Mesh | null = null;
-      palmGlb.scene.traverse((o) => {
-        if (o instanceof THREE.Mesh) {
-          if (o.name.includes("PalmTrunk")) trunkMesh = o;
-          else if (o.name.includes("PalmLeaves")) leafMesh = o;
-        }
-      });
-      if (trunkMesh && leafMesh) {
-        const tm = trunkMesh as THREE.Mesh;
-        const lm = leafMesh as THREE.Mesh;
-        const tGeo = tm.geometry.clone();
-        const lGeo = lm.geometry.clone();
-        const tMatSrc = tm.material as THREE.MeshStandardMaterial;
-        const lMatSrc = lm.material as THREE.MeshStandardMaterial;
-        for (const t of [tMatSrc.map, tMatSrc.normalMap, lMatSrc.map, lMatSrc.normalMap]) {
-          if (t) t.anisotropy = maxAniso;
-        }
-        palmNear = { branches: tGeo, leaves: lGeo };
-        palmMid = { branches: tGeo.clone(), leaves: lGeo.clone() };
-        palmBarkMat = windMaterial(
-          new THREE.MeshStandardMaterial({
-            map: tMatSrc.map ?? bark,
-            normalMap: tMatSrc.normalMap ?? barkN,
-            normalScale: new THREE.Vector2(1.35, 1.35),
-            roughnessMap: tMatSrc.roughnessMap ?? null,
-            color: 0xffffff,
-            roughness: 0.88,
-          }),
-          "bark-palm-glb",
-          0.00018,
-          0,
-          false,
-        );
-        palmLeafMat = windMaterial(
-          new THREE.MeshStandardMaterial({
-            map: lMatSrc.map ?? palmTex,
-            normalMap: lMatSrc.normalMap ?? null,
-            normalScale: new THREE.Vector2(1.15, 1.15),
-            roughnessMap: lMatSrc.roughnessMap ?? null,
-            color: 0xf4fae0,
-            side: THREE.DoubleSide,
-            roughness: 0.54,
-          }),
-          "leaf-palm-glb",
-          0.00018,
-          0.032,
-          true,
-        );
-      }
-    }
-
-    const kinds = [
-      { near: ezTree("Ash Large", 29919, 23, "near", 1.24), mid: ezTree("Ash Large", 29919, 23, "mid", 1.26), bark: barkMat("a", 0xc4b5a0), leaf: leafMat("a", ash, 0x86af56, 0.4) },
-      { near: ezTree("Oak Medium", 4211, 13, "near", 1.22), mid: ezTree("Oak Medium", 4211, 13, "mid", 1.24), bark: barkMat("b", 0xb2a28e), leaf: leafMat("b", oak, 0x769f4b, 0.4) },
-      { near: palmNear, mid: palmMid, bark: palmBarkMat, leaf: palmLeafMat },
-      { near: ezTree("Bush 1", 77, 2.6, "near", 1.38), mid: ezTree("Bush 1", 77, 2.6, "mid", 1.48), bark: barkMat("d", 0x9b8b78), leaf: leafMat("d", ash, 0x80a850, 0.4) },
-      { near: ezTree("Ash Medium", 9, 8.5, "near", 1), mid: ezTree("Ash Medium", 9, 8.5, "mid", 1), bark: barkMat("e", 0x3b3532), leaf: null },
-    ];
+    const tier = quality.mobile ? "mobile" : "game";
+    const kits = await Promise.all([
+      loadTreeKit("kapok", tier, 23, maxAniso),
+      loadTreeKit("kapok", tier, 13, maxAniso),
+      loadTreeKit("palm", tier, 9.2, maxAniso),
+      loadTreeKit("hibiscus", tier, 2.6, maxAniso),
+      loadTreeKit("kapok", tier, 8.5, maxAniso),
+    ]);
+    const windKit = (parts: KitPart[], key: string): KitPart[] =>
+      parts.map((part, index) => ({
+        ...part,
+        material: windMaterial(part.material, `${key}-${index}`, part.leaf ? 0.00018 : 0.00014, part.leaf ? 0.03 : 0, part.leaf),
+      }));
+    const kinds = kits.map((kit, i) => ({ near: windKit(kit.near, `near-${i}`), mid: windKit(kit.mid, `mid-${i}`) }));
     for (const t of world.trees) f.byKind[t.kind]!.push(t);
     // Expanded LOD instance budgets for ultra-dense multi-tier rainforest views.
     const caps = [
@@ -483,17 +332,17 @@ export class Foliage {
       [90, 260],
     ] as const;
     kinds.forEach((k, i) => {
-      const box = new THREE.Box3().setFromBufferAttribute((k.leaf ? k.near.leaves : k.near.branches).attributes.position as THREE.BufferAttribute);
+      const box = new THREE.Box3();
+      for (const part of k.near) {
+        part.geometry.computeBoundingBox();
+        box.union(part.geometry.boundingBox!);
+      }
       const height = box.max.y * 1.02;
       const width = Math.max(box.max.x, -box.min.x, box.max.z, -box.min.z) * 2.04;
-      const make = (g: { branches: THREE.BufferGeometry; leaves: THREE.BufferGeometry }, cap: number, near: boolean): Part[] => {
+      const make = (kitParts: KitPart[], cap: number, near: boolean): Part[] => {
         const parts: Part[] = [];
-        for (const [geo, mat] of [[g.branches, k.bark], [g.leaves, k.leaf]] as const) {
-          if (!mat) {
-            geo.dispose();
-            continue;
-          }
-          const mesh = new THREE.InstancedMesh(geo, mat, cap);
+        for (const part of kitParts) {
+          const mesh = new THREE.InstancedMesh(part.geometry, part.material, cap);
           mesh.count = 0;
           mesh.frustumCulled = false;
           mesh.castShadow = near && quality.shadows;

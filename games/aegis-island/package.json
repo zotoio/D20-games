@@ -22,7 +22,6 @@
     "@demos/render": "workspace:*",
     "@demos/showcase-ui": "workspace:*",
     "@demos/touch-fps": "workspace:*",
-    "@dgreenheck/ez-tree": "catalog:",
     "@fontsource/barlow-condensed": "catalog:",
     "@fontsource/ibm-plex-mono": "catalog:",
     "@fontsource/unbounded": "catalog:",

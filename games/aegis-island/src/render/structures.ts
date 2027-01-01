@@ -79,7 +79,7 @@ function glowMaterial(color: number, strength: number, key: string, pulse: numbe
 export class Structures {
   readonly group = new THREE.Group();
   readonly counts: { boxes: number; rocks: number };
-  private readonly rockGroup: THREE.Group;
+  private rockGroup: THREE.Group;
   private readonly materials: THREE.Material[] = [];
 
   constructor(world: World, lib: MaterialLibrary) {
@@ -330,6 +330,33 @@ export class Structures {
 
     this.rockGroup = this.rocks(world, lib);
     this.group.add(this.rockGroup);
+  }
+
+  /** Swaps the sculpted icosahedron boulders for a TreeGen rock kit, keeping the same placements. */
+  replaceRocks(world: World, parts: { geometry: THREE.BufferGeometry; material: THREE.Material }[]): void {
+    if (!parts.length) return;
+    this.group.remove(this.rockGroup);
+    const group = new THREE.Group();
+    const m = new THREE.Matrix4();
+    const geo = parts[0]!.geometry;
+    const mat = parts[0]!.material;
+    for (const kind of [0, 1]) {
+      const list = world.rocks.filter((r) => r.kind === kind);
+      if (!list.length) continue;
+      const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+      list.forEach((r, i) => {
+        // The kit is normalised to height 1; the old icosahedron radius was 1, so double the scale.
+        const s = r.s * 2;
+        m.compose(new THREE.Vector3(r.x, r.y, r.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r.rot, 0)), new THREE.Vector3(s, s * 0.82, s));
+        mesh.setMatrixAt(i, m);
+      });
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.computeBoundingSphere();
+      group.add(mesh);
+    }
+    this.rockGroup = group;
+    this.group.add(group);
   }
 
   /** Hides surface boulders while deep inside caves so they cost zero draw/vertex work underground. */

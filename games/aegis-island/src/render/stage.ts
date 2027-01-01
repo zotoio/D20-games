@@ -227,9 +227,9 @@ export class Stage {
     for (const n of names) lib.surface(n);
     await progress(0.7, "Growing the rainforest");
     const tex = new WorldTextures(world);
-    configureGlbDecoders({ dracoDecoderPath: publicAssetUrl("assets/draco/") });
+    configureGlbDecoders({ dracoDecoderPath: publicAssetUrl("assets/draco/"), ktx2TranscoderPath: publicAssetUrl("assets/basis/"), renderer });
     const [foliage] = await Promise.all([
-      Foliage.create(world, tex, renderer, { ...preset.foliage, shadows: options.shadows }, aniso),
+      Foliage.create(world, tex, renderer, { ...preset.foliage, shadows: options.shadows, mobile: drawn === "mobile" || drawn === "low" }, aniso),
       preloadHumanGlb(),
       preloadHeroAssets(),
       preloadCityKitAssets(),
@@ -237,6 +237,9 @@ export class Stage {
     await progress(0.85, "Cutting the caves");
     const collision = new CollisionWorld(world);
     const stage = new Stage(renderer, world, collision, options, { lib, tex, foliage });
+    const { loadRockKit } = await import("./treegen-kit.ts");
+    const rocks = await loadRockKit("basalt", drawn === "mobile" || drawn === "low" ? "mobile" : "game", aniso);
+    stage.structures.replaceRocks(world, rocks);
     await progress(0.95, "Compiling shaders");
     return stage;
   }

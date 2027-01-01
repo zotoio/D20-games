@@ -59,6 +59,8 @@ describe("safety", () => {
     expect(rule("connect-src")).toBe("connect-src 'self' data: blob:");
     expect(policy).not.toMatch(/https?:|\*/);
     expect(rule("script-src")).not.toContain("'unsafe-inline'");
+    // Draco and KTX2 decoder glue construct functions at runtime.
+    expect(rule("script-src")).toContain("'unsafe-eval'");
   });
 
   it("binds dev and preview servers to loopback 127.0.0.1 only", () => {

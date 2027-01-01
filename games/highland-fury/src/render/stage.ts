@@ -1,4 +1,5 @@
 import { warmupRenderer } from "@demos/render";
+import { loadHighlandRock } from "./treegen-rocks.ts";
 import * as THREE from "three";
 import { COW_KINDS, COWS, type CowKind } from "../content/cows.ts";
 import { FOODS, type FoodKind } from "../content/foods.ts";
@@ -389,6 +390,9 @@ export class HighlandStage {
   private readonly seedPool: THREE.Group[] = [];
   private readonly patchPool: PatchRig[] = [];
   private readonly obstacleMeshes: THREE.Group[] = [];
+  private readonly treegenRocks: THREE.Mesh[] = [];
+  private treegenRocksReady = false;
+  private treegenRocksPromise: Promise<void> | null = null;
   private readonly driftBuoyPool: THREE.Group[] = [];
   private readonly tapeRibbonPool: THREE.Group[] = [];
 
@@ -867,6 +871,8 @@ export class HighlandStage {
         rock.rotation.y = prop.rotY;
         rock.castShadow = true;
         rock.receiveShadow = true;
+        rock.userData.treegenRock = { width: prop.width, height: prop.height };
+        this.treegenRocks.push(rock);
         this.scene.add(rock);
       }
     }
@@ -959,6 +965,8 @@ export class HighlandStage {
         rock.scale.set(1.05, 0.78, 0.95);
         rock.castShadow = true;
         rock.receiveShadow = true;
+        rock.userData.treegenRock = { width: def.radius * 1.8, height: def.radius * 1.4 };
+        this.treegenRocks.push(rock);
         g.add(rock);
       }
       g.position.set(obs.x, terrainHeight(obs.x, obs.z) - 0.04, obs.z);
@@ -2219,9 +2227,11 @@ export class HighlandStage {
       tiltShift = null;
     }
     this.tiltShift = tiltShift;
+    void this.dressTreegenRocks();
   }
 
   async warmup(): Promise<void> {
+    await this.dressTreegenRocks();
     const hidden: THREE.Object3D[] = [];
     this.scene.traverse((object) => {
       if (!object.visible) {
@@ -2231,6 +2241,24 @@ export class HighlandStage {
     });
     await warmupRenderer(this.renderer, this.scene, this.camera);
     for (const object of hidden) object.visible = false;
+  }
+
+  private dressTreegenRocks(): Promise<void> {
+    if (!this.treegenRocksPromise) this.treegenRocksPromise = this.loadTreegenRocks();
+    return this.treegenRocksPromise;
+  }
+
+  private async loadTreegenRocks(): Promise<void> {
+    if (this.treegenRocksReady || !this.treegenRocks.length) return;
+    const mobile = Math.min(window.innerWidth, window.innerHeight) < 500;
+    const kit = await loadHighlandRock(this.renderer, mobile ? "mobile" : "game");
+    for (const rock of this.treegenRocks) {
+      const spec = rock.userData.treegenRock as { width: number; height: number };
+      rock.geometry = kit.geometry;
+      rock.material = kit.material;
+      rock.scale.set(spec.width, spec.height, spec.width);
+    }
+    this.treegenRocksReady = true;
   }
 
   compileNow(): void {

@@ -45,7 +45,10 @@ export interface TraceHit extends P3 {
   nz: number;
   target: Target | null;
   head: boolean;
-  surface: "terrain" | "stone" | "metal" | "water" | "flesh" | "none";
+  surface: "sand" | "jungle" | "wood" | "concrete" | "stone" | "metal" | "canvas" | "water" | "flesh" | "terrain" | "none";
+  dx: number;
+  dy: number;
+  dz: number;
 }
 
 interface Shot extends P3 {
@@ -134,7 +137,10 @@ export class Combat {
       nz,
       target,
       head: !!target && target.headY !== null && y > target.y + target.headY,
-      surface: target ? (target.metal ? "metal" : target.kind === "creature" ? "flesh" : "none") : !w ? "none" : w.kind === "water" ? "water" : w.kind === "terrain" ? "terrain" : "stone",
+      surface: target ? (target.metal ? "metal" : target.kind === "creature" ? "flesh" : "none") : !w ? "none" : w.mat,
+      dx: d.x,
+      dy: d.y,
+      dz: d.z,
     };
   }
 
@@ -154,7 +160,19 @@ export class Combat {
     if (!h.target) return;
     const amount = h.head ? dmg * 1.8 : dmg;
     h.target.hit(amount, by, kind, h);
+    this.knock(h, amount);
     this.ev.landed(h.target, amount, h.head, by);
+  }
+
+  /** Directional shove from the shot, scaled by damage. Static props stay put. */
+  private knock(h: TraceHit, dmg: number): void {
+    const t = h.target;
+    if (!t || t.kind === "canister" || t.kind === "vehicle") return;
+    const mass = t.kind === "enemy" ? (t.metal ? 2.4 : 1.4) : 1;
+    const push = Math.min(7.5, (1.1 + dmg * 0.045) / mass);
+    t.vx += h.dx * push;
+    t.vz += h.dz * push;
+    if (t.kind !== "player") t.vy += Math.max(0.4, h.dy * push * 0.35 + 0.55);
   }
 
   launch(s: Omit<Shot, "life" | "trail" | "ghost" | "bounce" | "fuse"> & Partial<Shot>): void {

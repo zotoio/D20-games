@@ -84,6 +84,8 @@ export class Audio {
   private transientDuck = 0;
   private voiceDuck = 1;
   private muted = false;
+  private place: BiomeId = "coast";
+  private under = 0;
 
   constructor() {
     this.voicePlayer = new Voices(
@@ -292,18 +294,37 @@ export class Audio {
       this.transientDuck = Math.max(this.transientDuck, clamp01(g * (name.startsWith("fire-") ? 0.85 : 0.7)));
     }
 
-    const src = new AudioBufferSourceNode(ctx, { buffer: list[Math.floor(Math.random() * list.length)]!, playbackRate: name.startsWith("reload") ? 1 : rate * (0.95 + Math.random() * 0.1) });
+    const jitter = name.startsWith("fire") ? 0.92 + Math.random() * 0.16 : 0.95 + Math.random() * 0.1;
+    const src = new AudioBufferSourceNode(ctx, { buffer: list[Math.floor(Math.random() * list.length)]!, playbackRate: name.startsWith("reload") ? 1 : rate * jitter });
     const vol = new GainNode(ctx, { gain: g });
     let node: AudioNode = src;
     if (cut) node = node.connect(new BiquadFilterNode(ctx, { type: "lowpass", frequency: cut, Q: 0.3 }));
     if (p) node = node.connect(new StereoPannerNode(ctx, { pan }));
     node.connect(vol).connect(this.bus[busOf(name)]);
+    const tail = name.startsWith("fire-") ? this.gunTail(ctx, vol, name) : null;
     this.voices++;
     src.onended = () => {
       this.voices--;
       vol.disconnect();
+      tail?.();
     };
     src.start(audioWhen(ctx));
+  }
+
+  /** Environment tail: open beach is short, jungle is soft, city slaps, caves already echo. */
+  private gunTail(ctx: AudioContext, vol: GainNode, name: string): () => void {
+    const city = this.place === "city";
+    const jungle = this.place === "rainforest";
+    const cave = this.under > 0.35;
+    const delay = new DelayNode(ctx, { delayTime: cave ? 0.19 : city ? 0.15 : jungle ? 0.1 : 0.055, maxDelayTime: 0.4 });
+    const tone = new BiquadFilterNode(ctx, { type: "lowpass", frequency: cave ? 1400 : city ? 1800 : jungle ? 2200 : 3200, Q: 0.4 });
+    const wet = new GainNode(ctx, { gain: (cave ? 0.34 : city ? 0.26 : jungle ? 0.2 : 0.1) * (name === "fire-rifle" ? 0.85 : 1) });
+    vol.connect(delay).connect(tone).connect(wet).connect(this.bus.sfx);
+    return () => {
+      delay.disconnect();
+      tone.disconnect();
+      wet.disconnect();
+    };
   }
 
   listener(p: { x: number; y: number; z: number }, yaw: number): void {
@@ -314,6 +335,8 @@ export class Audio {
     const ctx = this.ctx;
     if (ctx?.state !== "running") return;
     const t = ctx.currentTime;
+    this.place = s.biome;
+    this.under = s.under;
     const out = 1 - s.under;
     const here = BIOMES[s.biome].sound;
     const level: Record<Bed, number> = {

@@ -47,6 +47,8 @@ export class Game {
   readonly story: Story = newStory();
   readonly sys: Systems;
   settings: Settings;
+  /** Seconds of hit-stop left after a kill. Simulation holds while the picture keeps drawing. */
+  hitStop = 0;
   /** Whether Chaos Bots roam the island. */
   chaos: boolean;
   /** Null when playing alone. */
@@ -112,6 +114,10 @@ export class Game {
   }
 
   tick(dt: number, control: boolean): void {
+    if (this.hitStop > 0) {
+      this.hitStop = Math.max(0, this.hitStop - dt);
+      return;
+    }
     this.time += dt;
     this.playSeconds += dt;
     this.run("tick", dt, control);

@@ -57,7 +57,7 @@ export const AEGIS_TOUCH_MECHANICS: readonly MechanicDef<AegisTouchGuidanceCtx>[
     title: "Fire, Track & ADS",
     verb: "Fire",
     category: "combat",
-    summary: "Hold FIRE for automatic fire and drag your thumb while firing to track targets. Toggle ADS for precision.",
+    summary: "Hold FIRE for automatic fire and drag your thumb while firing to track targets. ADS tightens recoil so heavier shots stay controllable.",
     controls: {
       keyboard: "Left / Right click",
       touch: "Hold FIRE + drag / Tap ADS",
@@ -68,7 +68,7 @@ export const AEGIS_TOUCH_MECHANICS: readonly MechanicDef<AegisTouchGuidanceCtx>[
     steps: [
       {
         glyph: { keyboard: "LMB / RMB", touch: "FIRE / ADS", gamepad: "RT / LT" },
-        line: "Hold FIRE and slide your thumb to stay on target while shooting. Tap ADS to toggle sights.",
+        line: "Hold FIRE and slide your thumb to stay on target. Tap ADS to cut recoil and keep the heavier kick controllable.",
       },
     ],
   }),

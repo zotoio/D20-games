@@ -1,17 +1,17 @@
 import { z } from "zod";
 
 /** Bumped whenever client and server stop understanding each other. */
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 export const WS_PATH = "/api/ws";
 export const MAX_PLAYERS = 16;
 export const RELAY_IDS = /** @type {const} */ (["city", "rainforest", "caves", "nexus"]);
 
 /** Upper bounds per weapon: damage of one hit and sustained hits per second. The server enforces both. */
 export const HIT_LIMITS = /** @type {const} */ ({
-  rifle: { damage: 34, rate: 13, range: 420 },
-  scatter: { damage: 150, rate: 2.2, range: 90 },
-  rail: { damage: 190, rate: 1.4, range: 900 },
-  arc: { damage: 130, rate: 2.5, range: 320 },
+  rifle: { damage: 58, rate: 13, range: 420 },
+  scatter: { damage: 380, rate: 2.2, range: 90 },
+  rail: { damage: 410, rate: 1.4, range: 900 },
+  arc: { damage: 320, rate: 2.5, range: 320 },
   turret: { damage: 26, rate: 14, range: 420 },
   ram: { damage: 140, rate: 2, range: 14 },
   emp: { damage: 30, rate: 1, range: 26 },

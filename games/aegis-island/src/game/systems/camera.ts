@@ -48,9 +48,9 @@ export class Camera extends System {
     const p = this.game.player;
     p.pitch = clamp(p.pitch + weapons.recoilPitch, -1.5, 1.5);
     p.yaw += weapons.recoilYaw;
-    this.recoilDebt += weapons.recoilPitch * 0.62;
+    this.recoilDebt += weapons.recoilPitch * 0.7;
     weapons.recoilPitch = weapons.recoilYaw = 0;
-    const back = this.recoilDebt * (1 - Math.exp(-dt * 7));
+    const back = this.recoilDebt * (1 - Math.exp(-dt * 9.2));
     this.recoilDebt -= back;
     p.pitch -= back;
   }
@@ -133,6 +133,6 @@ export class Camera extends System {
     at.y += p.eye + p.stepOffset - p.land * 0.16 + this.bobY;
     at.x += Math.cos(yaw) * this.bobLat;
     at.z -= Math.sin(yaw) * this.bobLat;
-    return { fov: (settings.fov + (p.sprinting ? 5 * settings.fovKick : 0)) / weapons.zoom, roll: this.bobRoll };
+    return { fov: (settings.fov + (p.sprinting ? 5 * settings.fovKick : 0)) / weapons.zoom + weapons.fovPunch, roll: this.bobRoll };
   }
 }

@@ -30,6 +30,14 @@ export const lob = (shot: LobShot, from: P3, dir: P3) => ({
   x: from.x, y: from.y, z: from.z, vx: dir.x * shot.speed, vy: dir.y * shot.speed + shot.lift, vz: dir.z * shot.speed, gravity: shot.gravity, size: shot.size, color: shot.color, trail: true,
 });
 
+const buzz = (ms: number) => {
+  try {
+    navigator.vibrate?.(ms);
+  } catch {
+    /* haptics are optional */
+  }
+};
+
 /** First-person weapon: firing, recoil, reloads, and all of the viewmodel's movement. */
 export class WeaponView {
   current: WeaponId;
@@ -39,6 +47,7 @@ export class WeaponView {
   spread = 0;
   recoilPitch = 0;
   recoilYaw = 0;
+  fovPunch = 0;
   private readonly stage: Stage;
   private readonly combat: Combat;
   private readonly player: Player;
@@ -216,17 +225,22 @@ export class WeaponView {
     const isEnergy = d.id === "rail" || d.id === "arc";
     this.stage.fx.shell(port, eject, isEnergy ? d.flash.color : 0xffcc62, isEnergy);
     this.stage.viewKick(feel.glare);
-    const k = d.recoil * lerp(1, 0.62, this.aim) * (this.player.crouching ? 0.75 : 1) * this.combat.rules.recoil;
+    const ads = lerp(1, 0.48, this.aim);
+    const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? 0.72 : 1;
+    const k = d.recoil * ads * (this.player.crouching ? 0.75 : 1) * this.combat.rules.recoil * touch;
+    const yawScale = d.id === "rifle" ? 0.42 : d.id === "scatter" ? 0.95 : d.id === "rail" ? 0.28 : 0.7;
     this.recoilPitch += k;
-    this.recoilYaw += (Math.random() - 0.5) * k * 0.8;
+    this.recoilYaw += (Math.random() - 0.5) * k * yawScale * (touch < 1 ? 0.55 : 1);
     this.bloom = Math.min(0.03, this.bloom + d.recoil * 0.35);
-    this.kick = Math.min(1.4, this.kick + (d.id === "rifle" ? 0.34 : 1));
-    this.kickRot = Math.min(1.4, this.kickRot + (d.id === "rifle" ? 0.22 : 1));
+    this.kick = Math.min(1.8, this.kick + feel.kick);
+    this.kickRot = Math.min(1.8, this.kickRot + feel.kickTurn);
+    this.fovPunch = Math.min(7, this.fovPunch + (d.id === "rifle" ? 1.6 : d.id === "scatter" ? 4.2 : 3.6) * ads);
     this.slide = 1;
     this.ev.sound(`fire-${d.id}`, null);
-    this.ev.shake(feel.shake);
+    this.ev.shake(feel.shake * ads);
     this.ev.shot(d.id, m, end);
     this.combat.noise(this.player, d.noise, this.player.team);
+    buzz(d.id === "rifle" ? 12 : 22);
   }
 
   /** Visual motion only, once per rendered frame. Day-1 hip placement and reload. */
@@ -234,8 +248,9 @@ export class WeaponView {
     this.time += dt;
     const p = this.player;
     const rig = this.rigs.get(this.current)!;
-    this.kick = damp(this.kick, 0, 13, dt);
-    this.kickRot = damp(this.kickRot, 0, 10, dt);
+    this.kick = damp(this.kick, 0, 11, dt);
+    this.kickRot = damp(this.kickRot, 0, 8.5, dt);
+    this.fovPunch = damp(this.fovPunch, 0, 14, dt);
     this.slide = damp(this.slide, 0, this.current === "scatter" ? 5 : 22, dt);
     this.swayX = damp(this.swayX, clamp(-lookX * 0.0011, -0.05, 0.05), 9, dt);
     this.swayY = damp(this.swayY, clamp(lookY * 0.0011, -0.045, 0.045), 9, dt);
@@ -248,7 +263,7 @@ export class WeaponView {
     const ads = rig.joints.ads!.position;
     const x = lerp(hip[0], 0, a) + this.swayX * free + Math.cos(phase) * 0.012 * this.bob * free;
     const y = lerp(hip[1], -ads.y, a) + this.swayY * free - Math.abs(Math.sin(phase)) * 0.014 * this.bob * free + Math.sin(this.time * 1.4) * 0.0018 * free - p.land * 0.05 - (p.grounded ? 0 : clamp(-p.vy * 0.003, -0.02, 0.03));
-    const z = lerp(hip[2], -ads.z - 0.14, a) + this.kick * lerp(0.055, 0.03, a);
+    const z = lerp(hip[2], -ads.z - 0.14, a) + this.kick * lerp(0.078, 0.042, a);
     // Reload: tilt in, drop the magazine with the left hand, bring it back, settle.
     const total = this.def.reload;
     const r = this.reloading > 0 ? 1 - this.reloading / total : 0;
@@ -256,7 +271,7 @@ export class WeaponView {
     const drop = this.reloading > 0 ? Math.sin(clamp((r - 0.12) / 0.6, 0, 1) * Math.PI) : 0;
     this.holder.position.set(x + tilt * 0.02, y - this.swap * 0.34 - tilt * 0.035 - this.sprint * 0.03, z + this.sprint * 0.05);
     this.holder.rotation.set(
-      this.kickRot * lerp(0.09, 0.022, a) - this.swap * 0.9 + tilt * 0.34 + this.swayY * 1.6 * free - this.sprint * 0.28,
+      this.kickRot * lerp(0.13, 0.038, a) - this.swap * 0.9 + tilt * 0.34 + this.swayY * 1.6 * free - this.sprint * 0.28,
       lerp(0.02, 0, a) + this.swayX * 1.8 * free + this.sprint * 0.62 + tilt * 0.12,
       tilt * 0.42 + this.swayX * 1.4 * free + Math.cos(phase) * 0.012 * this.bob * free + this.sprint * 0.12,
     );

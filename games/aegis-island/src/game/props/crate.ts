@@ -15,7 +15,7 @@ export class Crate {
     this.rig.root.position.set(site.x, site.y - 0.03, site.z);
     this.rig.root.rotation.y = site.yaw;
     stage.scene.add(this.rig.root);
-    stage.collision.addBox(site.x, site.y, site.z, 1.1, 0.7, 0.7, site.yaw);
+    stage.collision.addBox(site.x, site.y, site.z, 1.1, 0.7, 0.7, site.yaw, "wood");
   }
 
   open(stage: Stage, instant = false): void {

@@ -128,7 +128,7 @@ export class Enemy implements Target {
     if (!this.alive) return;
     const hitSide = (at.x - this.x) * Math.cos(this.yaw) - (at.z - this.z) * Math.sin(this.yaw);
     this.flinchDir = hitSide >= 0 ? 1 : -1;
-    this.flinch = Math.min(1, this.flinch + clamp(dmg / Math.max(1, this.maxHp * 0.22), 0.35, 1));
+    this.flinch = Math.min(1, this.flinch + clamp(dmg / Math.max(1, this.maxHp * 0.18), 0.42, 1));
     if (this.puppet) {
       this.flash = 0.07;
       this.puppet(dmg);

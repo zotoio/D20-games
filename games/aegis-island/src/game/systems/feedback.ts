@@ -16,11 +16,25 @@ export class Feedback extends System {
   }
 
   private kill(by: Target | null, gain: number): void {
-    if (this.game.isMine(by)) this.show("kill", gain);
+    if (!this.game.isMine(by)) return;
+    this.game.hitStop = Math.max(this.game.hitStop, 0.032);
+    this.show("kill", gain);
+    try {
+      navigator.vibrate?.(28);
+    } catch {
+      /* optional */
+    }
   }
 
   private show(kind: "hit" | "crit" | "kill", gain: number): void {
     this.game.ui.hitmarker(kind);
     if (this.game.settings.hitSounds) this.game.sound(kind, null, gain);
+    if (kind !== "kill") {
+      try {
+        navigator.vibrate?.(kind === "crit" ? 16 : 10);
+      } catch {
+        /* optional */
+      }
+    }
   }
 }

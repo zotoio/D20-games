@@ -39,7 +39,7 @@ export class Canister implements Target {
     this.model = stage.models.canister();
     this.model.position.set(site.x, site.y, site.z);
     stage.scene.add(this.model);
-    this.col = stage.collision.addCylinder(site.x, site.y, site.z, 0.34, 1.1);
+    this.col = stage.collision.addCylinder(site.x, site.y, site.z, 0.34, 1.1, "metal");
   }
 
   hit(dmg: number, by: Target | null, kind: DamageKind): void {

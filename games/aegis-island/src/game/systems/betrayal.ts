@@ -58,18 +58,19 @@ export class Betrayal extends System {
     if (target.kind !== "bot" || !this.game.isMine(by) || damage <= 0) return;
     const bot = this.game.sys.skirmish.bots.find((b) => b.id === target.id) ?? (this.game.net ? ([...this.game.net.mirrors.values()].map((m) => m.unit).find((u) => u.id === target.id && u.kind === "bot") as Bot | undefined) : undefined);
     if (!bot) return;
-    if (bot.homeTeam !== "resistance" || bot.puppet) return;
+    if (bot.homeTeam !== "resistance" || bot.puppet || !bot.alive) return;
     this.noteHit(bot, damage, splash);
   }
 
   /** Guest shots arrive on the host through aihit, which does not emit landed. */
   noteRemoteHit(bot: Bot, damage: number, by: Target | null): void {
-    if (bot.homeTeam !== "resistance" || bot.puppet || damage <= 0) return;
+    if (bot.homeTeam !== "resistance" || bot.puppet || !bot.alive || damage <= 0) return;
     if (!by || (by.kind !== "player" && by.kind !== "remote" && by.kind !== "vehicle")) return;
     this.noteHit(bot, damage, false);
   }
 
   private noteHit(bot: Bot, damage: number, splash: boolean): void {
+    if (!bot.alive) return;
     const mind = this.mind(bot);
     const result = applyFriendlyHit(mind.grudge, { now: this.game.time, damage, splash });
     mind.grudge = result.state;
@@ -143,9 +144,13 @@ export class Betrayal extends System {
     }
     for (const bot of this.game.sys.skirmish.bots) {
       if (bot.homeTeam !== "resistance") continue;
+      if (!bot.alive) {
+        this.minds.delete(bot.id);
+        this.gates.delete(bot.id);
+        continue;
+      }
       const mind = this.mind(bot);
       mind.painCool = Math.max(0, mind.painCool - dt);
-      if (!bot.alive) continue;
       if (!bot.betrayed) {
         if (this.game.time - mind.grudge.lastHitAt >= GRUDGE.decayDelay) mind.grudge = decayGrudge(mind.grudge, dt);
         continue;

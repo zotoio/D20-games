@@ -17,7 +17,6 @@ export class Feedback extends System {
 
   private kill(by: Target | null, gain: number): void {
     if (!this.game.isMine(by)) return;
-    this.game.hitStop = Math.max(this.game.hitStop, 0.032);
     this.show("kill", gain);
     if (this.game.settings.touchHaptics) {
       try {

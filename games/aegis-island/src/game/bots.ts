@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { SeededRng, clamp, damp, dampAngle, wrapAngle } from "@demos/core";
 import { BOT_ARMS, CREWS, type BotArm, type BotTeam } from "../content/bots.ts";
+import { GRUDGE } from "../content/betrayal.ts";
 import { WEAPONS, type DamageKind } from "../content/weapons.ts";
 import { PAL } from "../render/palette.ts";
 import type { Stage } from "../render/stage.ts";
@@ -68,6 +69,8 @@ export class Bot implements Target {
   private rideFor = 0;
   /** Seconds left of the last-warning aim at the player. */
   warnAim = 0;
+  /** Seconds left of the first-hit "what the hell" stance. */
+  warnPose = 0;
   lastKnown: P3 | null = null;
   huntLost = 0;
   private readonly stage: Stage;
@@ -96,9 +99,10 @@ export class Bot implements Target {
 
   spawn(x: number, z: number): void {
     const y = this.stage.collision.groundAt(x, z, 1e4, 0);
-    Object.assign(this, { x, y, z, vx: 0, vy: 0, vz: 0, hp: 100, alive: true, target: null, goal: null, state: "roam", vehicle: null, wanted: null, betrayed: false, warnAim: 0, lastKnown: null, huntLost: 0 });
+    Object.assign(this, { x, y, z, vx: 0, vy: 0, vz: 0, hp: 100, alive: true, target: null, goal: null, state: "roam", vehicle: null, wanted: null, betrayed: false, warnAim: 0, warnPose: 0, lastKnown: null, huntLost: 0 });
     this.team = this.homeTeam;
     this.retag(CREWS[this.homeTeam].tag, this.name);
+    this.view.setBetrayedRim(false);
     this.view.rig.root.visible = true;
   }
 
@@ -113,7 +117,8 @@ export class Bot implements Target {
     this.team = "corsair";
     this.warnAim = 0;
     this.state = "fight";
-    this.retag("#ff5a3c", this.name);
+    this.retag("#ff5a3c", `${this.name} · Betrayed`);
+    this.view.setBetrayedRim(true);
   }
 
   standDown(): void {
@@ -124,6 +129,23 @@ export class Bot implements Target {
     this.lastKnown = null;
     this.huntLost = 0;
     this.retag(CREWS[this.homeTeam].tag, this.name);
+    this.view.setBetrayedRim(false);
+  }
+
+  /** Flinch away from the shooter, face them, and take the warning or threat stance. */
+  reactFriendly(kind: "hit" | "warn" | "threat", by: Target | null): void {
+    const side = by ? Math.sign((by.x - this.x) * Math.cos(this.yaw) - (by.z - this.z) * Math.sin(this.yaw)) : 0;
+    this.view.hit(side);
+    if (by) {
+      this.yaw = Math.atan2(-(by.x - this.x), -(by.z - this.z));
+      this.target = by;
+      this.seen = true;
+    }
+    if (kind === "warn") this.warnPose = 1.8;
+    if (kind === "threat") {
+      this.warnPose = 0;
+      this.holdAim(GRUDGE.warnAimSec);
+    }
   }
 
   private retag(color: string, text: string): void {
@@ -141,7 +163,8 @@ export class Bot implements Target {
       return;
     }
     this.hp -= dmg * (by?.kind === "player" || by?.kind === "vehicle" ? 1 : 0.6);
-    this.view.hit();
+    const side = by ? Math.sign((by.x - this.x) * Math.cos(this.yaw) - (by.z - this.z) * Math.sin(this.yaw)) : 0;
+    this.view.hit(side);
     if (by && (by.team !== this.team || this.betrayed || by.betrayed) && this.rng.chance(0.7)) {
       this.target = by;
       this.seen = true;
@@ -199,6 +222,7 @@ export class Bot implements Target {
       this.think -= dt;
       this.cool -= dt;
       this.warnAim = Math.max(0, this.warnAim - dt);
+      this.warnPose = Math.max(0, this.warnPose - dt);
       if (this.think <= 0) {
         this.think = 0.25 + this.rng.next() * 0.1;
         this.decide(vehicles);
@@ -206,7 +230,21 @@ export class Bot implements Target {
       if (this.vehicle) this.driveStep(dt);
       else this.walk(dt);
     }
-    this.view.update(dt, { x: this.x, y: this.y, z: this.z, yaw: this.yaw, pitch: this.pitch, vx: this.vx, vz: this.vz, crouch: this.crouch, air: false, seated: !!this.vehicle, idle: false });
+    this.view.update(dt, {
+      x: this.x,
+      y: this.y,
+      z: this.z,
+      yaw: this.yaw,
+      pitch: this.pitch,
+      vx: this.vx,
+      vz: this.vz,
+      crouch: this.crouch,
+      air: false,
+      seated: !!this.vehicle,
+      idle: this.warnPose > 0 && this.warnAim <= 0 && !this.betrayed,
+      warn: this.warnPose > 0 && !this.betrayed,
+      threat: this.warnAim > 0 || this.betrayed,
+    });
   }
 
   private decide(vehicles: readonly Vehicle[]): void {
@@ -265,7 +303,7 @@ export class Bot implements Target {
     const t = this.target;
     if ((this.state === "fight" || this.state === "cover") && t) {
       const hunt = !this.seen && this.betrayed ? (this.lastKnown ?? t) : t;
-      const flank = !this.seen && this.betrayed ? 7 * this.strafe : 0;
+      const flank = this.betrayed ? (this.seen ? 4.5 : 9) * this.strafe : 0;
       const ex = hunt.x - this.x + (-(hunt.z - this.z) / (Math.hypot(hunt.x - this.x, hunt.z - this.z) || 1)) * flank;
       const ez = hunt.z - this.z + ((hunt.x - this.x) / (Math.hypot(hunt.x - this.x, hunt.z - this.z) || 1)) * flank;
       const d = Math.hypot(ex, ez) || 1;

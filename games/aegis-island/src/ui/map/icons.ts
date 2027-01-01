@@ -87,7 +87,7 @@ export function plot(g: G2, game: Game, at: (x: number, z: number) => [number, n
     if (inView(x, y)) {
       const betrayed = !!marked.betrayed;
       dot(g, x, y, e.kind === "enemy" && e.h > 3 ? 4.5 : 3, betrayed || e.team === "aegis" ? ink.foe : e.team === "corsair" ? ink.rival : ink.ally);
-      if (full && betrayed) label(g, "Betrayed", x, y + 16, ink.foe);
+      if (betrayed) label(g, "Betrayed", x, y + 16, ink.foe);
     }
   }
   if (game.net) for (const r of game.net.remotes.values()) {

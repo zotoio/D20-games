@@ -41,6 +41,8 @@ export interface GameEvents {
 /** What the game asks of whoever is presenting it. The app connects these to the HUD and screens. */
 export interface GameUi {
   radio(lines: readonly RadioLine[]): void;
+  /** Combat bark: starts immediately and pre-empts a lower line. */
+  bark(line: RadioLine): void;
   toast(text: string, tone?: "loot" | "warn"): void;
   feed(text: string): void;
   banner(title: string, sub: string): void;

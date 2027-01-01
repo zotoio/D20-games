@@ -84,6 +84,7 @@ export class Audio {
   private transientDuck = 0;
   private voiceDuck = 1;
   private muted = false;
+  private tap: MediaStreamAudioDestinationNode | null = null;
 
   constructor() {
     this.voicePlayer = new Voices(
@@ -171,6 +172,26 @@ export class Audio {
     this.score = new Score(ctx, this.master);
     this.setLevels(this.levels);
     void this.voicePlayer.preloadManifest();
+    void this.voicePlayer.preloadBarks();
+  }
+
+  /** Decode ally bark clips at level load so the first play is not delayed. */
+  preloadBarks(): Promise<void> {
+    return this.voicePlayer.preloadBarks();
+  }
+
+  barkReady(clipId: string): boolean {
+    return this.voicePlayer.ready(clipId);
+  }
+
+  /** Full mix after the limiter, for QA capture. */
+  captureStream(): MediaStream | null {
+    if (!this.ctx || !this.ceiling) return null;
+    if (!this.tap) {
+      this.tap = this.ctx.createMediaStreamDestination();
+      this.ceiling.connect(this.tap);
+    }
+    return this.tap.stream;
   }
 
   playNpcLine(npcId: string, nodeId: string): Promise<number | null> {

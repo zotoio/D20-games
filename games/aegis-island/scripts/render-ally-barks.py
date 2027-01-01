@@ -36,84 +36,123 @@ CAST = {
         "name": "Halloran",
         "role": "Allied Chaos Bot",
         "style": "Gruff mid-baritone squad sergeant; chest weight and clipped consonants",
-        "instruct": "A gruff male squad sergeant, mid baritone, American English, clipped and angry when provoked.",
+        "instruct": "A gruff male squad sergeant, mid baritone, American English, shouting in combat, not narrating.",
         "pitch": -0.4,
-        "speed": 1.04,
+        "speed": 1.06,
     },
     "imre": {
         "speakerId": "imre-tenor",
         "name": "Imre",
         "role": "Allied Chaos Bot",
         "style": "Sharp young tenor; fast, bright, streetwise",
-        "instruct": "A sharp young male tenor, fast and bright, American English, streetwise and hot-tempered.",
+        "instruct": "A sharp young male tenor, fast and bright, American English, hot-tempered, shouting.",
         "pitch": 1.1,
-        "speed": 1.08,
+        "speed": 1.12,
     },
     "quist": {
         "speakerId": "quist-mezzo",
         "name": "Quist",
         "role": "Allied Chaos Bot",
         "style": "Dry mezzo female; precise, cold anger",
-        "instruct": "A dry female mezzo in her thirties, precise diction, cold anger, American English.",
+        "instruct": "A dry female mezzo in her thirties, precise diction, American English, combat radio voice.",
         "pitch": 0.2,
-        "speed": 1.02,
+        "speed": 1.08,
     },
     "tolu": {
         "speakerId": "tolu-bass",
         "name": "Tolu",
         "role": "Allied Chaos Bot",
         "style": "Warm bass male; heavy, slow burn rage",
-        "instruct": "A warm bass male, heavy chest voice, slow-burn rage, American English.",
+        "instruct": "A warm bass male, heavy chest voice, American English, roaring when angry.",
         "pitch": -1.4,
-        "speed": 0.96,
+        "speed": 0.98,
     },
     "vesna": {
         "speakerId": "vesna-alto",
         "name": "Vesna",
         "role": "Allied Chaos Bot",
         "style": "Fierce alto female; cutting and loud",
-        "instruct": "A fierce female alto, cutting and loud, Eastern-European tinted English, combat veteran.",
+        "instruct": "A fierce female alto, cutting and loud, Eastern-European tinted English, combat veteran shouting.",
         "pitch": 0.6,
-        "speed": 1.05,
+        "speed": 1.1,
     },
     "sefton": {
         "speakerId": "sefton-tenor",
         "name": "Sefton",
         "role": "Allied Chaos Bot",
         "style": "Nervy tenor male; cracks into a shout",
-        "instruct": "A nervy male tenor, younger, voice cracks into a shout when scared or angry, American English.",
+        "instruct": "A nervy male tenor, younger, voice cracks into a shout, American English, scared and furious.",
         "pitch": 1.6,
-        "speed": 1.07,
+        "speed": 1.11,
     },
 }
 
 EMOTION = {
-    "warning": "Angry warning shout, still holding back.",
-    "threat": "Furious threat, close to violence.",
-    "turn": "Rage scream turning on a traitor, full voice.",
-    "hunt": "Hunting taunt, cruel and loud.",
-    "spotted": "Sudden shout on spotting the target.",
-    "lost": "Angry searching yell.",
-    "pain": "Pain scream then furious words.",
-    "death": "Dying scream, fading, bitter.",
-    "shock": "Shocked shout at friendly fire.",
+    "warning": "Furious shouting, spit the words, angry but still holding back, loud and close.",
+    "threat": "Rage, hoarse furious threat, almost screaming, violent intent, no calm reading.",
+    "turn": "Full-voice rage scream turning on a traitor, cracking shout, breathless fury.",
+    "hunt": "Mocking hunting taunt, cruel, loud, laughing contempt while chasing.",
+    "spotted": "Sudden screamed shout on spotting the target, explosive onset.",
+    "lost": "Angry searching yell, hoarse, frustrated, calling across open ground.",
+    "pain": "Pain shriek first, then furious words through gritted teeth.",
+    "death": "Dying scream, fading, bitter, wet breath, last curse.",
+    "shock": "Shocked urgent shout at friendly fire, panicked and immediate.",
 }
 
-SCREAM = {"pain", "death", "turn"}
+SHOUT = {"warning", "threat", "turn", "hunt", "spotted", "lost", "pain", "death", "shock"}
+SCREAM = {"pain", "death", "turn", "spotted"}
 
 
-def layer_scream(wav: np.ndarray, sr: int, seed: int) -> np.ndarray:
+def breath_onset(sr: int, seed: int, scream: bool) -> np.ndarray:
     rng = np.random.default_rng(seed)
-    n = min(len(wav), int(0.28 * sr))
+    n = int((0.11 if scream else 0.07) * sr)
     t = np.arange(n) / sr
-    scream = 0.22 * np.sin(2 * math.pi * (420 + 80 * np.sin(2 * math.pi * 7 * t)) * t)
-    scream += 0.08 * rng.normal(0, 1, n)
-    scream *= np.hanning(n)
-    scream = signal.sosfilt(signal.butter(3, [500, 2800], btype="bandpass", fs=sr, output="sos"), scream)
-    out = wav.astype(np.float64).copy()
-    out[:n] += scream[:n]
-    driven = np.tanh(out * 1.35) / math.tanh(1.35)
-    return driven.astype(np.float32)
+    noise = rng.normal(0, 1, n)
+    noise = signal.sosfilt(signal.butter(2, [400, 3200], btype="bandpass", fs=sr, output="sos"), noise)
+    env = np.linspace(0.15, 1.0, n) * np.hanning(n)
+    gasp = 0.08 * noise * env
+    if scream:
+        f = 510 + 90 * np.sin(2 * math.pi * 9 * t)
+        gasp += 0.07 * np.sin(2 * math.pi * f * t) * env
+    return gasp.astype(np.float64)
+
+
+def shout_process(wav: np.ndarray, sr: int, seed: int, category: str, urgent: bool) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    y = wav.astype(np.float64)
+    onset = breath_onset(sr, seed, category in SCREAM)
+    y = np.concatenate([onset, y])
+    # Vocal effort: mild saturation, presence lift, then radio/range band.
+    drive = 1.38 if category in SCREAM or urgent else 1.22
+    y = np.tanh(y * drive) / math.tanh(drive)
+    y = signal.sosfilt(signal.butter(2, 120, btype="highpass", fs=sr, output="sos"), y)
+    presence = signal.sosfilt(signal.butter(2, [1800, 4200], btype="bandpass", fs=sr, output="sos"), y)
+    y = y + 0.12 * presence
+    # Light radio/range colour. A hard 280–5200 Hz band destroyed consonants last bake.
+    y = signal.sosfilt(signal.butter(2, [160, 7800], btype="bandpass", fs=sr, output="sos"), y)
+    delay = int(0.022 * sr)
+    slap = np.zeros_like(y)
+    slap[delay:] = y[:-delay] * 0.08
+    y = y + slap
+    y += 0.0015 * rng.normal(0, 1, len(y))
+    peak = np.max(np.abs(y)) or 1.0
+    if peak > 0.89:
+        y *= 0.89 / peak
+    return y.astype(np.float32)
+
+
+def vary_pace(wav: np.ndarray, sr: int, base: float, category: str, index: int) -> np.ndarray:
+    import librosa
+
+    jitter = 0.99 + ((index * 17) % 5) * 0.006
+    if category in {"shock", "spotted", "threat"}:
+        jitter += 0.015
+    if category in {"death", "lost"}:
+        jitter -= 0.012
+    rate = max(0.96, min(1.06, base * jitter))
+    if abs(rate - 1) < 0.012:
+        return wav
+    return librosa.effects.time_stretch(wav, rate=rate)
 
 
 def main() -> int:
@@ -152,17 +191,28 @@ def main() -> int:
                 if args.skip_existing and dest.exists() and clip_id in manifest["clips"]:
                     print(f"  skip {clip_id}")
                     continue
-                instruct = f"{cast['instruct']} {EMOTION[category]} Shout the line in character. No narration."
-                torch.manual_seed(seed)
-                torch.cuda.manual_seed_all(seed)
+                urgent = speaker == "quist" and text.strip().lower().startswith("friendly fire")
+                instruct = (
+                    f"{cast['instruct']} {EMOTION[category]} "
+                    "Speak as a real person shouting over a squad radio at combat range. "
+                    "Audible breath, strain, and anger. Not a calm TTS reader. No narration."
+                )
+                if urgent:
+                    instruct += " Extremely urgent alarm: Friendly fire! Shout it immediately, breathless, panicked."
+                spoken = text
+                if category in SCREAM and not spoken.endswith("!"):
+                    spoken = spoken.rstrip(".") + "!"
+                take_seed = 11 if urgent else seed
+                torch.manual_seed(take_seed)
+                torch.cuda.manual_seed_all(take_seed)
                 wavs, sr = tts.generate_voice_design(
-                    text=text,
+                    text=spoken,
                     language="English",
                     instruct=instruct,
-                    max_new_tokens=min(2048, max(512, len(text) * 12)),
-                    temperature=0.78,
-                    top_p=0.92,
-                    repetition_penalty=1.08,
+                    max_new_tokens=min(2048, max(512, len(spoken) * 14)),
+                    temperature=0.95,
+                    top_p=0.95,
+                    repetition_penalty=1.04,
                 )
                 wav = voices._as_mono_float32(wavs[0] if isinstance(wavs, (list, tuple)) else wavs)
                 if int(sr) != voices.SAMPLE_RATE:
@@ -171,20 +221,14 @@ def main() -> int:
                     wav = librosa.resample(wav, orig_sr=int(sr), target_sr=voices.SAMPLE_RATE)
                 bounds = voices.speech_bounds(wav, voices.SAMPLE_RATE)
                 if bounds is not None:
-                    lo = max(0, bounds[0] - int(0.03 * voices.SAMPLE_RATE))
-                    hi = min(len(wav), bounds[1] + int(0.12 * voices.SAMPLE_RATE))
+                    lo = max(0, bounds[0] - int(0.02 * voices.SAMPLE_RATE))
+                    hi = min(len(wav), bounds[1] + int(0.1 * voices.SAMPLE_RATE))
                     wav = wav[lo:hi]
-                if abs(cast["pitch"]) > 0.05:
-                    import librosa
-
-                    wav = librosa.effects.pitch_shift(wav, sr=voices.SAMPLE_RATE, n_steps=cast["pitch"])
-                if abs(cast["speed"] - 1) > 0.01:
-                    import librosa
-
-                    wav = librosa.effects.time_stretch(wav, rate=cast["speed"])
-                if category in SCREAM:
-                    wav = layer_scream(wav, voices.SAMPLE_RATE, seed)
-                wav = voices.normalize_loudness(wav, voices.SAMPLE_RATE)
+                # Pitch-shift and heavy time-stretch smeared consonants on the last bake.
+                wav = vary_pace(wav, voices.SAMPLE_RATE, 1.0 + (cast["speed"] - 1.0) * 0.35, category, i)
+                if category in SHOUT:
+                    wav = shout_process(wav, voices.SAMPLE_RATE, seed, category, urgent)
+                wav = voices.normalize_loudness(wav, voices.SAMPLE_RATE, target_lufs=-16.5 if category in SCREAM or urgent else -17.5)
                 meta = voices.encode_mp3_checked(wav, voices.SAMPLE_RATE, dest)
                 manifest["clips"][clip_id] = {
                     "file": rel,
@@ -216,6 +260,7 @@ def main() -> int:
                 "license": voices.DEFAULT_LICENSE,
                 "speakers": list(CAST),
                 "barkClips": sum(1 for k in clips if k.startswith("bark:")),
+                "emotion": "VoiceDesign rage/scream/taunt instructs plus breath onset, saturation, radio band",
             },
             indent=2,
         )

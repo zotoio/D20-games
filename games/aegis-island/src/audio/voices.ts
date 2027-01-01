@@ -158,6 +158,24 @@ export class Voices {
     return typeof d === "number" && Number.isFinite(d) && d > 0 ? d : null;
   }
 
+  /** Decode every bark clip so the first shout is not waiting on fetch or decode. */
+  async preloadBarks(): Promise<void> {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const manifest = await this.preloadManifest();
+    if (!manifest) return;
+    const ids = Object.keys(manifest.clips).filter((id) => id.startsWith("bark:"));
+    const batch = 12;
+    for (let i = 0; i < ids.length; i += batch) {
+      await Promise.all(ids.slice(i, i + batch).map((id) => this.loadBuffer(id, ctx)));
+    }
+  }
+
+  /** True when this clip is already decoded and can start on the same turn. */
+  ready(clipId: string): boolean {
+    return this.buffers.has(clipId);
+  }
+
   private async loadBuffer(clipId: string, ctx: AudioContext): Promise<AudioBuffer | null> {
     const cached = this.buffers.get(clipId);
     if (cached) return cached;
@@ -276,7 +294,7 @@ export class Voices {
     this.active[channel] = { source: src, cleanup };
     this.syncDuck();
     try {
-      src.start(ctx.currentTime + 0.02);
+      src.start(ctx.currentTime);
     } catch {
       cleanup();
       return null;

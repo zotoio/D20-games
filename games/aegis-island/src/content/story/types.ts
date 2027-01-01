@@ -9,6 +9,8 @@ export interface RadioLine {
   clip?: string;
   /** World position for spatial bark playback. */
   at?: { x: number; y: number; z: number };
+  /** Bark priority. A higher value cuts off a lower line that is still playing. */
+  severity?: number;
 }
 
 export interface TerminalLog {

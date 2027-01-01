@@ -10,5 +10,19 @@
     "vesna",
     "sefton"
   ],
-  "barkClips": 378
+  "barkClips": 378,
+  "emotion": "VoiceDesign rage/scream/taunt instructs plus breath onset, light saturation, and radio-range colour",
+  "evaluated": [
+    {
+      "model": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "license": "Apache-2.0",
+      "result": "kept; intelligible rage after dropping pitch-shift"
+    },
+    {
+      "model": "unsloth/orpheus-3b-0.1-ft",
+      "license": "Apache-2.0 weights; Llama 3.2 Community License upstream; SNAC MIT",
+      "security": "OSV query for snac 1.2.1 and einops 0.8.2 returned no advisories",
+      "result": "tested with gasp/groan tags; weaker traitor/muzzle intelligibility than Qwen"
+    }
+  ]
 }

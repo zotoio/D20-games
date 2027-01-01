@@ -1,5 +1,6 @@
 import { barkLine, barkLines } from "../../content/ally-barks.ts";
 import { GRUDGE, speakerOfAlly, barkClipId, type BarkCategory } from "../../content/betrayal.ts";
+import { BARK_SEVERITY, BarkGate } from "../barks.ts";
 import type { Bot } from "../bots.ts";
 import type { Target } from "../combat.ts";
 import type { Game } from "../game.ts";
@@ -19,7 +20,21 @@ interface AllyMind {
 export class Betrayal extends System {
   readonly minds = new Map<string, AllyMind>();
   taught = false;
+  readonly gates = new Map<string, BarkGate>();
+  lastBarkAt = 0;
+  lastTriggerAt = 0;
   private barkSerial = 0;
+  private shockWait = 0;
+  private shockBot: Bot | null = null;
+
+  gateFor(bot: Bot): BarkGate {
+    let gate = this.gates.get(bot.id);
+    if (!gate) {
+      gate = new BarkGate();
+      this.gates.set(bot.id, gate);
+    }
+    return gate;
+  }
 
   constructor(game: Game) {
     super(game);
@@ -65,6 +80,7 @@ export class Betrayal extends System {
       else if (mind.grudge.stage === "hostile") this.betray(bot);
       return;
     }
+    bot.reactFriendly("hit", this.game.player);
     if (mind.painCool <= 0) {
       this.speak(bot, "pain");
       mind.painCool = 1.6;
@@ -72,28 +88,26 @@ export class Betrayal extends System {
   }
 
   private warn(bot: Bot): void {
+    bot.reactFriendly("warn", this.game.player);
     this.speak(bot, "warning");
-    this.game.ui.toast(`${bot.name} is angry about friendly fire`, "warn");
     if (!this.taught) {
       this.taught = true;
-      this.game.ui.banner("Allies remember friendly fire", "A second hit draws a threat. A third turns them against you.");
-      this.game.ui.toast("Allies remember friendly fire", "warn");
+      this.game.ui.banner("Allies remember friendly fire", "");
       this.game.bus.emit("allyWarned", { name: bot.name });
     }
   }
 
   private threaten(bot: Bot): void {
+    bot.reactFriendly("threat", this.game.player);
     this.speak(bot, "threat");
     bot.holdAim(GRUDGE.warnAimSec);
-    this.game.ui.toast(`${bot.name} is aiming at you. Last warning.`, "warn");
   }
 
   private betray(bot: Bot): void {
     if (bot.betrayed) return;
     bot.turnHostile();
+    bot.reactFriendly("threat", this.game.player);
     this.speak(bot, "turn");
-    this.game.ui.feed(`${bot.name}  >  betrayed`);
-    this.game.ui.banner(`${bot.name} turned`, "Betrayed. They will hunt you.");
     this.witness(bot);
   }
 
@@ -101,7 +115,9 @@ export class Betrayal extends System {
     for (const other of this.game.sys.skirmish.bots) {
       if (other === traitor || !other.alive || other.homeTeam !== "resistance" || other.betrayed) continue;
       if (Math.hypot(other.x - traitor.x, other.z - traitor.z) > GRUDGE.witnessRange) continue;
-      this.speak(other, "shock");
+      this.shockBot = other;
+      this.shockWait = 1.15;
+      break;
     }
   }
 
@@ -110,12 +126,21 @@ export class Betrayal extends System {
     const index = this.barkSerial++ % barkLines(speaker, category).length;
     const text = barkLine(speaker, category, index);
     const clip = barkClipId(speaker, category, index);
-    this.game.ui.radio([{ from: bot.name, text, hostile: category !== "shock", clip, at: { x: bot.x, y: bot.y + 1.5, z: bot.z } }]);
+    const severity = BARK_SEVERITY[category];
+    const duration = 2.4;
+    this.lastTriggerAt = this.game.time;
+    if (this.gateFor(bot).offer(severity, this.game.time, duration) === "drop") return;
+    this.lastBarkAt = this.game.time;
+    this.game.ui.bark({ from: bot.name, text, hostile: category !== "shock", clip, at: { x: bot.x, y: bot.y + 1.5, z: bot.z }, severity });
   }
 
   override tick(dt: number): void {
     const host = this.game.net?.host ?? true;
     if (!host) return;
+    if (this.shockBot && (this.shockWait -= dt) <= 0) {
+      if (this.shockBot.alive) this.speak(this.shockBot, "shock");
+      this.shockBot = null;
+    }
     for (const bot of this.game.sys.skirmish.bots) {
       if (bot.homeTeam !== "resistance") continue;
       const mind = this.mind(bot);
@@ -131,7 +156,7 @@ export class Betrayal extends System {
         bot.standDown();
         mind.grudge = freshGrudge();
         mind.escapeFor = 0;
-        this.game.ui.toast(`${bot.name} lost you and stood down`, "warn");
+        this.game.ui.feed(`${bot.name} stood down`);
         continue;
       }
       const sees = bot.lastKnown && this.game.player.alive && Math.hypot(bot.lastKnown.x - this.game.player.x, bot.lastKnown.z - this.game.player.z) < 8;

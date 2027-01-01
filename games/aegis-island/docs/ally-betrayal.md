@@ -6,7 +6,7 @@ Allied Chaos Bots (`resistance` crew) remember being shot by the player.
 
 | Event | Result |
 | --- | --- |
-| Hit 1 | Flinch, pain bark, angry warning |
+| Hit 1 | Directional flinch, turn to face the player, angry warning bark and a "what the hell" stance |
 | Hit 2 | Furious threat, they aim at you for 1.5 s |
 | Hit 3 inside the decay window | They turn **Betrayed** and hunt |
 | One landed hit of 35+ damage | Immediate betrayal |
@@ -31,7 +31,9 @@ Story NPCs (Okafor, Rourke, Moss, Wick, Sable) are not combat targets and cannot
 
 ## Voices
 
-Barks are pre-rendered locally with `Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign` on the zoto GPU. Each of the six resistance names has a distinct VoiceDesign instruct. Categories: warning, threat, turn, hunt, spotted, lost, pain, death, shock. Seven lines each.
+Barks start within 150 ms of the trigger. A harder line from the same ally cuts off a weaker one; stale queued shouts are dropped. Clips are decoded at level load.
+
+Barks are pre-rendered locally with `Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign` on the zoto GPU. Each of the six resistance names has a distinct VoiceDesign instruct, with category prompts for shouting, screaming, pain, and hunt taunts, plus breath onsets and radio-range processing. Categories: warning, threat, turn, hunt, spotted, lost, pain, death, shock. Seven lines each.
 
 ## Multiplayer
 

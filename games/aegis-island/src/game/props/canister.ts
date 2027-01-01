@@ -65,6 +65,8 @@ export class Canister implements Target {
     this.clear();
     const p = { x: this.x, y: this.y + 0.6, z: this.z };
     this.stage.fx.burst(p, 9, [0x8a5236, 0x23272a], 8);
+    this.stage.fx.breakMachine(p, this.combat.shotDir, true);
+    this.stage.fx.shatter(p, this.combat.shotDir, "metal");
     this.combat.explode(p, 6.5, 120, this.by, "wreck");
     return true;
   }

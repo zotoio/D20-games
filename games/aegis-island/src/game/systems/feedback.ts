@@ -7,12 +7,12 @@ export class Feedback extends System {
   constructor(game: Game) {
     super(game);
     game.bus.on("landed", ({ target: t, damage, head, by }) => {
-      if (!game.isMine(by) || t === game.player || t.kind === "canister" || damage <= 0 || !t.alive) return;
+      if (!game.isMine(by) || t === game.player || t.kind === "canister" || t.kind === "crate" || t.kind === "pane" || damage <= 0 || !t.alive) return;
       this.show(head ? "crit" : "hit", 0.7);
     });
-    game.bus.on("machineDown", ({ by }) => this.kill(by, 0.8));
-    game.bus.on("botDown", ({ by }) => this.kill(by, 0.8));
-    game.bus.on("creatureDown", ({ by }) => this.kill(by, 0.5));
+    game.bus.on("machineDown", ({ by }) => this.kill(by, 1.15));
+    game.bus.on("botDown", ({ by }) => this.kill(by, 1.15));
+    game.bus.on("creatureDown", ({ by }) => this.kill(by, 0.9));
   }
 
   private kill(by: Target | null, gain: number): void {

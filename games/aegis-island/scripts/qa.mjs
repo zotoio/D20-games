@@ -403,7 +403,7 @@ try {
     h.setState({ x: q.x - 34, z: q.z, yaw: -Math.PI / 2, god: true });
     const states = new Set();
     const p = g.player;
-    for (let t = 0; t < 25 && g.story.kills < 2; t += 1 / 60) {
+    for (let t = 0; t < 25 && (g.story.kills < 2 || states.size < 4); t += 1 / 60) {
       const e = g.sys.machines.list
         .filter((o) => o.alive && Math.hypot(o.x - p.x, o.z - p.z) < 80 && g.stage.collision.lineOfSight(p.x, p.y + 1.6, p.z, o.x, o.y + (o.type === "drone" ? 0.2 : 1.4), o.z))
         .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
@@ -412,7 +412,7 @@ try {
         p.yaw = Math.atan2(-(e.x - p.x), -(e.z - p.z));
         p.pitch = Math.atan2(dy, Math.hypot(e.x - p.x, e.z - p.z));
       }
-      h.app.input.fire = !!e;
+      h.app.input.fire = !!e && g.story.kills < 2;
       h.step(1 / 60, false);
       g.sys.machines.list.forEach((o) => states.add(o.state));
     }

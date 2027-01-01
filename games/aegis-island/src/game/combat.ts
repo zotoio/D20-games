@@ -9,7 +9,6 @@ import type { CollisionWorld } from "../world/collision.ts";
 
 const SHIELD = new THREE.Color(PAL.human).multiplyScalar(3);
 const PLASMA = new THREE.Color(PAL.aegis).multiplyScalar(5);
-const TUFT = new THREE.Color(0.2, 0.13, 0.1);
 const TRAIL = new THREE.Color(0.5, 0.42, 0.36);
 
 export interface P3 {
@@ -24,7 +23,7 @@ export interface Target extends P3 {
   /** What the feed and the death screen call it. AEGIS takes the credit for anything without one. */
   label?: string;
   team: Team | "neutral";
-  kind: "player" | "bot" | "enemy" | "remote" | "remoteEnemy" | "vehicle" | "canister" | "creature";
+  kind: "player" | "bot" | "enemy" | "remote" | "remoteEnemy" | "vehicle" | "canister" | "creature" | "crate" | "pane";
   r: number;
   h: number;
   /** Hits above this height count as critical. Null when there is no weak point. */
@@ -87,6 +86,8 @@ export class Combat {
   sight = 1;
   grip = 1;
   readonly noises: { x: number; z: number; r: number; team: Team; t: number }[] = [];
+  /** Direction of the last strike, used by death effects. */
+  shotDir = { x: 0, y: 0, z: -1 };
   private readonly col: CollisionWorld;
   private readonly fx: Fx;
   private readonly ev: CombatEvents;
@@ -137,7 +138,7 @@ export class Combat {
       nz,
       target,
       head: !!target && target.headY !== null && y > target.y + target.headY,
-      surface: target ? (target.metal ? "metal" : target.kind === "creature" ? "flesh" : "none") : !w ? "none" : w.mat,
+      surface: target ? (target.kind === "pane" ? (target.metal ? "metal" : "canvas") : target.metal ? "metal" : target.kind === "creature" || target.kind === "bot" ? "flesh" : target.kind === "crate" ? "wood" : "none") : !w ? "none" : w.mat,
       dx: d.x,
       dy: d.y,
       dz: d.z,
@@ -150,15 +151,18 @@ export class Combat {
       return;
     }
     if (h.surface === "flesh") {
-      for (let i = 0; i < 4; i++) this.fx.particle({ x: h.x, y: h.y, z: h.z, vx: h.nx * 1.4 + (Math.random() - 0.5) * 2, vy: 0.4 + Math.random(), vz: h.nz * 1.4 + (Math.random() - 0.5) * 2, life: 0.35 + Math.random() * 0.3, s0: 0.05, s1: 0.32, color: TUFT, add: 0, alpha: 0.4, cell: 1, drag: 3, gravity: 1.5 });
+      this.fx.wound(h, { x: h.dx, y: h.dy, z: h.dz });
+      this.ev.sound(this.fx.gore ? "gore" : "hit", h, 0.45);
       return;
     }
+    if (h.surface === "wood" || h.surface === "canvas") this.fx.shatter(h, { x: h.dx, y: h.dy, z: h.dz }, "wood");
     this.fx.impact(h, { x: h.nx, y: h.ny, z: h.nz }, h.surface, k, { x: h.dx, y: h.dy, z: h.dz });
   }
 
   strike(h: TraceHit, dmg: number, by: Target | null, kind: DamageKind): void {
     if (!h.target) return;
-    const amount = h.head ? dmg * 1.8 : dmg;
+    this.shotDir = { x: h.dx, y: h.dy, z: h.dz };
+    const amount = h.head ? dmg * 2 : dmg;
     h.target.hit(amount, by, kind, h);
     this.knock(h, amount);
     this.ev.landed(h.target, amount, h.head, by);
@@ -167,7 +171,7 @@ export class Combat {
   /** Directional shove from the shot, scaled by damage. Static props stay put. */
   private knock(h: TraceHit, dmg: number): void {
     const t = h.target;
-    if (!t || t.kind === "canister" || t.kind === "vehicle") return;
+    if (!t || t.kind === "canister" || t.kind === "vehicle" || t.kind === "crate" || t.kind === "pane") return;
     const mass = t.kind === "enemy" ? (t.metal ? 1.15 : 1) : 1;
     const push = Math.min(14, (5.4 + dmg * 0.12) / mass);
     t.vx += h.dx * push;
@@ -212,7 +216,7 @@ export class Combat {
       const speed = Math.hypot(s.vx, s.vy, s.vz);
       const step = speed * dt;
       const d = { x: s.vx / speed, y: s.vy / speed, z: s.vz / speed };
-      const h = this.trace(s, d, step, (t) => t === s.by || t.team === s.team || (s.team === "aegis" && t.team === "neutral" && t.kind !== "canister"));
+      const h = this.trace(s, d, step, (t) => t === s.by || t.team === s.team || (s.team === "aegis" && t.team === "neutral" && t.kind !== "canister" && t.kind !== "crate" && t.kind !== "pane"));
       const struck = h.t < step - 1e-6;
       if (struck && s.bounce && !h.target && s.fuse > 0) {
         const k = 2 * (s.vx * h.nx + s.vy * h.ny + s.vz * h.nz);

@@ -116,6 +116,7 @@ export class Creature implements Target {
     if (!this.alive) return;
     this.hp -= dmg;
     this.flash = 1;
+    if (dmg >= this.genome.hp * 0.45 && this.hp > 0) this.wild.stage.fx.sever(at, this.wild.combat.shotDir, false);
     if (this.hp <= 0) {
       this.die(by, at);
       return;
@@ -155,9 +156,13 @@ export class Creature implements Target {
     this.alive = false;
     this.mood = "dead";
     this.hp = 0;
-    const l = Math.hypot(this.x - at.x, this.z - at.z) || 1;
-    this.vx = ((this.x - at.x) / l) * 1.6;
-    this.vz = ((this.z - at.z) / l) * 1.6;
+    const dir = this.wild.combat.shotDir;
+    this.vx = dir.x * 3.6;
+    this.vy = Math.max(1.4, dir.y * 2.8 + 1.6);
+    this.vz = dir.z * 3.6;
+    this.wild.stage.fx.breakOrganic({ x: at.x, y: at.y, z: at.z }, dir, true);
+    this.wild.stage.fx.sever(at, dir, false);
+    this.wild.ev.sound(this.wild.stage.fx.gore ? "gore" : "hit", this, 0.7);
     this.call(1);
     this.wild.alarm(this, null, at);
     this.wild.ev.killed(this, by);

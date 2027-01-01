@@ -8,10 +8,10 @@ export const RELAY_IDS = /** @type {const} */ (["city", "rainforest", "caves", "
 
 /** Upper bounds per weapon: damage of one hit and sustained hits per second. The server enforces both. */
 export const HIT_LIMITS = /** @type {const} */ ({
-  rifle: { damage: 58, rate: 13, range: 420 },
-  scatter: { damage: 380, rate: 2.2, range: 90 },
-  rail: { damage: 410, rate: 1.4, range: 900 },
-  arc: { damage: 320, rate: 2.5, range: 320 },
+  rifle: { damage: 120, rate: 13, range: 420 },
+  scatter: { damage: 600, rate: 2.2, range: 90 },
+  rail: { damage: 520, rate: 1.4, range: 900 },
+  arc: { damage: 500, rate: 2.5, range: 320 },
   turret: { damage: 26, rate: 14, range: 420 },
   ram: { damage: 140, rate: 2, range: 14 },
   emp: { damage: 30, rate: 1, range: 26 },

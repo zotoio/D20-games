@@ -151,6 +151,7 @@ export class Enemy implements Target {
       this.ev.sound("plate", this);
       if (this.state === "windup") this.enter("recover");
     }
+    if (dmg >= this.maxHp * 0.45 && this.hp > 0) this.stage.fx.sever(at, this.combat.shotDir, true);
     if (this.hp <= 0) this.die(by, kind);
   }
 
@@ -160,6 +161,8 @@ export class Enemy implements Target {
     const { wreck } = this.def;
     const p = { x: this.x, y: this.y + this.h * 0.5, z: this.z };
     this.stage.fx.burst(p, wreck.debris, [0xd9d4c6, 0x23272a, 0x9c2f1c, 0x4a5256], wreck.scatter);
+    this.stage.fx.breakMachine(p, this.combat.shotDir, true);
+    this.ev.sound("scrap", this, 0.8);
     this.rig.root.removeFromParent();
     this.ev.killed(this, by, kind);
     // Machines burst when they fail. The wreck only threatens what is standing right beside it.

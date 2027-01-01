@@ -17,6 +17,7 @@ export const GRAPHICS = {
     treeRange: range("Tree distance", 1, 0.4, 1.6, 0.05, pct),
     grass: range("Grass and ferns", 1, 0, 1, 0.05, orOff(pct), "Medium, High and Ultra"),
     particles: range("Particles", 1, 0.2, 1.5, 0.05, pct),
+    gore: toggle("Gore", true, "On shows blood, giblets and torn metal. Off keeps sparks and dust only."),
   }),
   ...put("graphics", "Picture", {
     brightness: range("Brightness", 1, 0.5, 1.8, 0.05, pct),

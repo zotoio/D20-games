@@ -156,6 +156,7 @@ export class Stage {
     this.atmosphere = new Atmosphere(world, this.lib, this.preset.atmosphere);
     this.fx = new Fx(this.lib, world.lights, shared.uTime, shared.uWind, this.preset.particles, this.models.hard);
     this.fx.detail = this.preset.particles / 8500;
+    this.fx.wreckage.detail = this.fx.detail;
     this.fx.onMuzzle = (p) => this.cityCrowd.notifyGunfire(p.x, p.z);
     this.precipitation = new Precipitation(this.preset.particles / 3000);
     // Warm upward caldera magma fill illuminating the volcanic spires & geothermal rim.
@@ -286,6 +287,9 @@ export class Stage {
     this.precipitation.density(o.particles);
     this.foliage.tune(o.treeRange, o.grass);
     this.fx.brightFlash = o.flashes;
+    this.fx.gore = o.gore;
+    this.fx.wreckage.gore = o.gore;
+    this.fx.wreckage.detail = this.fx.detail;
     this.post?.configure(o);
     this.resize();
   }

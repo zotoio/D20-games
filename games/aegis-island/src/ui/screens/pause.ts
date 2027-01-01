@@ -54,7 +54,7 @@ export function pauseScreen({ app: a, game: g }: RunContext): View {
       note,
       el("p", { class: "seedline" }, g.net ? `Room ${g.net.room}, island ` : "Island seed ", el("b", {}, String(g.stage.world.seed))),
     ),
-    el("div", {}, skyPanel(g), el("h3", {}, "Controls"), controlsList(a.settings())),
+    el("div", {}, skyPanel(g), el("h3", {}, "Controls"), controlsList(a.settings()), el("p", { class: "hint" }, "Gore is under Settings, Graphics. On shows blood, giblets and torn metal. Off keeps sparks and dust.")),
   );
   return { root };
 }

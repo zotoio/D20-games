@@ -5,6 +5,7 @@ import type { LightSite } from "../world/types.ts";
 import { shared, type MaterialLibrary } from "./materials.ts";
 import { PAL } from "./palette.ts";
 import { particleAtlas } from "./textures.ts";
+import { Wreckage } from "./wreckage.ts";
 
 export const CELL_GLOW = 0;
 export const CELL_SMOKE = 1;
@@ -244,12 +245,20 @@ const DEBRIS = 120;
 const DECALS = 140;
 const BOLTS = 72;
 
-/** View-space flash: length is 3–4× width so the shot reads forward from the barrel tip. */
+/** Live decal slots follow the draw tier so mobile and low keep fewer stains. */
+export function decalBudget(detail: number): number {
+  if (detail < 0.15) return 28;
+  if (detail < 0.35) return 48;
+  if (detail < 0.8) return 88;
+  return DECALS;
+}
+
+/** View-space flash: a sharp forward star, longer than it is wide, gone in 1–2 frames. */
 const VIEW_FLASH: Record<WeaponId, { len: number; wide: number; petals: number; spike: boolean }> = {
-  rifle: { len: 1.22, wide: 0.3, petals: 3, spike: false },
-  scatter: { len: 1.34, wide: 0.34, petals: 3, spike: false },
-  rail: { len: 1.62, wide: 0.24, petals: 2, spike: true },
-  arc: { len: 1.26, wide: 0.32, petals: 3, spike: false },
+  rifle: { len: 0.092, wide: 0.016, petals: 4, spike: false },
+  scatter: { len: 0.108, wide: 0.02, petals: 4, spike: false },
+  rail: { len: 0.12, wide: 0.013, petals: 3, spike: true },
+  arc: { len: 0.098, wide: 0.017, petals: 4, spike: false },
 };
 
 interface ViewFlashSlot {
@@ -257,6 +266,7 @@ interface ViewFlashSlot {
   cone: THREE.Mesh;
   core: THREE.Mesh;
   streak: THREE.Mesh;
+  side: THREE.Mesh;
   petals: THREE.Mesh[];
   t: number;
   life: number;
@@ -308,10 +318,18 @@ export class Fx {
   brightFlash = 1;
   /** 1 on Ultra; lower tiers emit fewer chips and sparks. */
   detail = 1;
+  /** Off keeps sparks and dust. On adds blood, giblets, oil and torn metal. */
+  gore = true;
+  readonly wreckage = new Wreckage();
   private readonly cones: { mesh: THREE.Mesh; t: number; life: number }[] = [];
   private coneHead = 0;
   private readonly coneDir = new THREE.Vector3();
   private readonly coneUp = new THREE.Vector3(0, 1, 0);
+  private readonly flashAt = new THREE.Vector3();
+  private readonly flashDir = new THREE.Vector3();
+  private readonly flashQuat = new THREE.Quaternion();
+  private readonly viewQuat = new THREE.Quaternion();
+  private decalCapUsed = DECALS;
   private readonly viewFlashes: ViewFlashSlot[] = [];
   private viewFlashHead = 0;
   private readonly petalMap: THREE.CanvasTexture;
@@ -347,7 +365,7 @@ export class Fx {
     this.boltMesh.frustumCulled = false;
     this.boltMesh.count = 0;
     this.boltMesh.setColorAt(0, new THREE.Color(1, 1, 1));
-    this.group.add(this.particles.mesh, this.beams.mesh, this.debris, this.decals, this.boltMesh);
+    this.group.add(this.particles.mesh, this.beams.mesh, this.debris, this.decals, this.boltMesh, this.wreckage.group);
     for (let i = 0; i < 5; i++) {
       const light = new THREE.PointLight(0xffffff, 0, 30, 1.7);
       this.group.add(light);
@@ -409,25 +427,31 @@ export class Fx {
   private makeViewFlash(): ViewFlashSlot {
     const group = new THREE.Group();
     group.visible = false;
-    const flashMat = (color: number, map: THREE.Texture | undefined, blend: THREE.Blending) => new THREE.MeshBasicMaterial({ color, map, transparent: true, opacity: 0, blending: blend, depthWrite: false, depthTest: false, side: THREE.DoubleSide, toneMapped: true });
+    const flashMat = (color: number, map: THREE.Texture | undefined, blend: THREE.Blending) => new THREE.MeshBasicMaterial({ color, map, transparent: true, opacity: 0, blending: blend, depthWrite: false, depthTest: false, side: THREE.DoubleSide, toneMapped: false });
     const cone = new THREE.Mesh(this.viewConeGeo, flashMat(0xffe2b0, undefined, THREE.AdditiveBlending));
     const core = new THREE.Mesh(this.viewCoreGeo, flashMat(0xfff6e8, undefined, THREE.AdditiveBlending));
-    const streak = new THREE.Mesh(this.viewPetalGeo, flashMat(0xfff1d2, this.petalMap, THREE.NormalBlending));
+    const streak = new THREE.Mesh(this.viewPetalGeo, flashMat(0xfff1d2, this.petalMap, THREE.AdditiveBlending));
     const petals: THREE.Mesh[] = [];
-    for (let i = 0; i < 3; i++) {
-      const petal = new THREE.Mesh(this.viewPetalGeo, flashMat(0xffc078, this.petalMap, THREE.NormalBlending));
+    for (let i = 0; i < 8; i++) {
+      const petal = new THREE.Mesh(this.viewPetalGeo, flashMat(0xffc078, this.petalMap, THREE.AdditiveBlending));
       petal.renderOrder = 24;
       petal.frustumCulled = false;
       petals.push(petal);
       group.add(petal);
     }
+    const side = new THREE.Mesh(this.viewPetalGeo, flashMat(0xffe0b0, this.petalMap, THREE.AdditiveBlending));
+    side.renderOrder = 24;
+    side.frustumCulled = false;
     cone.renderOrder = 23;
     streak.renderOrder = 24;
     core.renderOrder = 25;
     cone.frustumCulled = streak.frustumCulled = core.frustumCulled = false;
-    group.add(cone, streak, core);
+    cone.visible = false;
+    core.visible = false;
+    streak.visible = false;
+    group.add(cone, streak, core, side);
     this.viewGroup.add(group);
-    return { group, cone, core, streak, petals, t: 9, life: 0.034 };
+    return { group, cone, core, streak, side, petals, t: 9, life: 0.028 };
   }
 
   private decalTexture(): THREE.CanvasTexture {
@@ -524,48 +548,62 @@ export class Fx {
     this.flash({ x: p.x + d.x * 0.55, y: p.y - 0.15, z: p.z + d.z * 0.55 }, hex, 6.5 * k, 0.034, 9);
   }
 
-  /** Elongated cone, hot core and 2–3 petals parented to the barrel-tip joint. */
+  /** Sharp forward star of 3–4 petals, elongated along the barrel, plus a small side flare. */
   muzzleView(joint: THREE.Object3D, k: number, hex: number, id: WeaponId): void {
     const spec = VIEW_FLASH[id];
     const slot = this.viewFlashes[this.viewFlashHead]!;
     this.viewFlashHead = (this.viewFlashHead + 1) % this.viewFlashes.length;
-    const scale = 0.92 + 0.08 * k;
+    const scale = 0.9 + 0.12 * Math.min(1.6, k);
     const len = spec.len * scale;
     const wide = spec.wide * scale;
-    joint.add(slot.group);
-    slot.group.position.set(0, 0, 0);
+    joint.updateWorldMatrix(true, false);
+    this.viewGroup.updateWorldMatrix(true, false);
+    joint.getWorldPosition(this.flashAt);
+    joint.getWorldQuaternion(this.flashQuat);
+    this.flashDir.set(0, 0, -1).applyQuaternion(this.flashQuat).normalize();
+    this.viewGroup.worldToLocal(this.flashAt);
+    this.viewGroup.getWorldQuaternion(this.viewQuat);
+    this.flashDir.applyQuaternion(this.viewQuat.invert()).normalize();
+    if (slot.group.parent !== this.viewGroup) this.viewGroup.add(slot.group);
+    slot.group.position.copy(this.flashAt);
     slot.group.quaternion.identity();
     slot.group.scale.set(1, 1, 1);
     slot.group.visible = true;
-    slot.cone.geometry = spec.spike ? this.viewSpikeGeo : this.viewConeGeo;
-    slot.cone.scale.set(wide, wide, len);
-    const coneMat = slot.cone.material as THREE.MeshBasicMaterial;
-    coneMat.color.setHex(spec.spike ? 0x9af6f0 : hex).multiplyScalar(spec.spike ? 0.62 : 0.58);
-    coneMat.opacity = 0.42 * this.brightFlash;
-    slot.streak.rotation.set(-Math.PI / 2, rand(0, Math.PI), 0);
-    slot.streak.scale.set(wide * (spec.spike ? 0.34 : 0.5), len * 1.18, 1);
-    const streakMat = slot.streak.material as THREE.MeshBasicMaterial;
-    streakMat.color.setHex(spec.spike ? 0xe8fbff : 0xfff6e4).multiplyScalar(0.98);
-    streakMat.opacity = 0.92 * this.brightFlash;
-    slot.core.scale.setScalar(spec.spike ? 0.028 * scale : 0.038 * scale);
+    slot.cone.visible = false;
+    slot.core.visible = true;
+    slot.core.scale.setScalar(wide * 0.7);
     const coreMat = slot.core.material as THREE.MeshBasicMaterial;
-    coreMat.color.setHex(spec.spike ? 0xf4fdff : 0xfffaf2).multiplyScalar(0.72);
-    coreMat.opacity = 0.7 * this.brightFlash;
+    coreMat.color.setHex(spec.spike ? 0xf4ffff : 0xfff4e4).multiplyScalar(1.2);
+    coreMat.opacity = 0.9 * this.brightFlash;
+    const along = Math.atan2(-this.flashDir.x, this.flashDir.y);
+    slot.streak.visible = true;
+    slot.streak.rotation.set(0, 0, along + rand(-0.04, 0.04));
+    slot.streak.scale.set(wide * 0.28, len * (spec.spike ? 1.55 : 1.35), 1);
+    const streakMat = slot.streak.material as THREE.MeshBasicMaterial;
+    streakMat.color.setHex(spec.spike ? 0xe8fbff : 0xfff1d2).multiplyScalar(1.2);
+    streakMat.opacity = 0.92 * this.brightFlash;
+    slot.side.visible = true;
+    slot.side.rotation.set(0, 0, along + Math.PI / 2 + rand(-0.08, 0.08));
+    slot.side.position.set(Math.cos(along) * wide * 0.7, -Math.sin(along) * wide * 0.7, 0);
+    slot.side.scale.set(wide * 0.55, len * 0.42, 1);
+    const sideMat = slot.side.material as THREE.MeshBasicMaterial;
+    sideMat.color.setHex(spec.spike ? 0xb8f4f0 : 0xffd2a0).multiplyScalar(0.95);
+    sideMat.opacity = 0.78 * this.brightFlash;
     const nPetal = spec.petals;
     for (let i = 0; i < slot.petals.length; i++) {
       const petal = slot.petals[i]!;
-      const on = i < nPetal;
-      petal.visible = on;
-      if (!on) continue;
-      const spin = (i / nPetal) * Math.PI * 2 + rand(-0.35, 0.35);
-      petal.rotation.set(-Math.PI / 2 + rand(-0.12, 0.12), spin, rand(-0.22, 0.22));
-      petal.scale.set(wide * rand(0.78, 1.12), len * rand(0.82, 1.08), 1);
+      petal.visible = i < nPetal;
+      if (!petal.visible) continue;
+      const spin = along + (i / nPetal) * Math.PI * 2 + rand(-0.05, 0.05);
+      petal.rotation.set(0, 0, spin);
+      const reach = i === 0 ? 1.22 : 0.78;
+      petal.scale.set(wide * rand(0.85, 1.05), len * reach * rand(0.94, 1.06), 1);
       const mat = petal.material as THREE.MeshBasicMaterial;
-      mat.color.setHex(spec.spike ? 0xc8f7f4 : 0xffc888).multiplyScalar(1);
+      mat.color.setHex(spec.spike ? 0xc8f7f4 : hex).multiplyScalar(1.08);
       mat.opacity = 0.94 * this.brightFlash;
     }
     slot.t = 0;
-    slot.life = 0.034;
+    slot.life = 0.028;
   }
 
   private coneFlash(p: THREE.Vector3Like, d: THREE.Vector3Like, k: number, hex: number): void {
@@ -575,7 +613,7 @@ export class Fx {
     slot.mesh.position.set(p.x, p.y, p.z);
     slot.mesh.quaternion.setFromUnitVectors(this.coneUp, this.coneDir);
     const rail = hex === 0x8ff5ee;
-    slot.mesh.scale.set((rail ? 0.22 : 0.38) * k, (rail ? 2.6 : 1.55) * k, (rail ? 0.22 : 0.38) * k);
+    slot.mesh.scale.set((rail ? 0.1 : 0.16) * k, (rail ? 2.4 : 1.35) * k, (rail ? 0.1 : 0.16) * k);
     slot.mesh.visible = true;
     const mat = slot.mesh.material as THREE.MeshBasicMaterial;
     mat.color.setHex(hex);
@@ -682,8 +720,8 @@ export class Fx {
       }
       return;
     }
-    this.flash(p, 0xff9a50, 380 * Math.min(2, r / 4), 0.35, r * 7);
-    this.particle({ ...at, life: 0.12, s0: r * 0.8, s1: r * 1.5, color: FIRE[0]!, add: 1, cell: CELL_GLOW });
+    this.flash(p, 0xff9a50, (kind === "wreck" ? 36 : 380) * Math.min(2, r / 4), kind === "wreck" ? 0.1 : 0.22, r * (kind === "wreck" ? 4 : 7));
+    this.particle({ ...at, life: 0.12, s0: r * (kind === "wreck" ? 0.35 : 0.8), s1: r * (kind === "wreck" ? 0.7 : 1.5), color: FIRE[0]!, add: 1, cell: CELL_GLOW });
     this.particle({ ...at, life: 0.32, s0: r * 0.4, s1: r * 2.5, color: C(0xffc890, 1.4), add: 1, alpha: 0.4, cell: CELL_RING });
     for (let i = 0; i < 14; i++) {
       const s = rand(0.5, 1.5) * r;
@@ -723,12 +761,18 @@ export class Fx {
   }
 
   decal(p: THREE.Vector3Like, n: THREE.Vector3Like, size: number, tint = 0xffffff): void {
+    const cap = decalBudget(this.detail);
+    if (cap !== this.decalCapUsed) {
+      for (let i = cap; i < DECALS; i++) this.decals.setMatrixAt(i, this.m.makeScale(0, 0, 0));
+      this.decalCapUsed = cap;
+      this.decalHead %= cap;
+    }
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(n.x, n.y, n.z).normalize());
     q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), rand(0, 6.28)));
     this.m.compose(new THREE.Vector3(p.x + n.x * 0.045, p.y + n.y * 0.045, p.z + n.z * 0.045), q, new THREE.Vector3(size, size, size));
     this.decals.setMatrixAt(this.decalHead, this.m);
     this.decals.setColorAt(this.decalHead, new THREE.Color(tint));
-    this.decalHead = (this.decalHead + 1) % DECALS;
+    this.decalHead = (this.decalHead + 1) % cap;
     this.decals.instanceMatrix.needsUpdate = true;
     if (this.decals.instanceColor) this.decals.instanceColor.needsUpdate = true;
   }
@@ -754,6 +798,71 @@ export class Fx {
       this.boltMesh.instanceMatrix.needsUpdate = true;
       this.boltMesh.instanceColor!.needsUpdate = true;
     }
+  }
+
+  /** Sparks, oil, arcs, smoke and torn plate. Gore off keeps sparks and dust. */
+  breakMachine(p: THREE.Vector3Like, dir: THREE.Vector3Like, heavy = true): void {
+    const q = Math.max(0.35, this.detail);
+    const n = Math.round((heavy ? 22 : 10) * q);
+    for (let i = 0; i < n; i++) {
+      this.particle({ x: p.x, y: p.y, z: p.z, vx: dir.x * rand(2, 8) + rand(-4, 4), vy: rand(1.5, 7), vz: dir.z * rand(2, 8) + rand(-4, 4), life: rand(0.18, 0.55), s0: 0.16, s1: 0.03, color: C(0xffe2a8, 1.2), add: 1, cell: CELL_SPARK, gravity: 11, drag: 0.8 });
+    }
+    for (let i = 0; i < Math.round(8 * q); i++) this.particle({ x: p.x, y: p.y, z: p.z, vx: rand(-1.2, 1.2), vy: rand(0.6, 2.2), vz: rand(-1.2, 1.2), life: rand(0.5, 1.2), s0: 0.2, s1: rand(0.8, 1.5), color: C(0x8a847c, this.ambient), add: 0, alpha: 0.7, cell: CELL_SMOKE, drag: 1.8 });
+    if (!this.gore) return;
+    for (let i = 0; i < Math.round(10 * q); i++) this.particle({ x: p.x, y: p.y, z: p.z, vx: dir.x * rand(1, 4) + rand(-1.5, 1.5), vy: rand(0.4, 3.2), vz: dir.z * rand(1, 4) + rand(-1.5, 1.5), life: rand(0.28, 0.7), s0: 0.05, s1: 0.02, color: C(0x2a2418, 0.9), add: 0, alpha: 0.85, cell: CELL_SPARK, gravity: 14, drag: 0.6 });
+    for (let i = 0; i < Math.round(6 * q); i++) this.particle({ x: p.x, y: p.y, z: p.z, vx: rand(-2, 2), vy: rand(0.2, 1.6), vz: rand(-2, 2), life: rand(0.12, 0.28), s0: 0.08, s1: 0.02, color: C(0x9fe8ff, 4), add: 1, cell: CELL_SPARK, drag: 3 });
+    for (let i = 0; i < Math.round(5 * q); i++) this.particle({ x: p.x, y: p.y + 0.2, z: p.z, vx: rand(-0.4, 0.4), vy: rand(0.8, 1.8), vz: rand(-0.4, 0.4), life: rand(0.8, 1.6), s0: 0.25, s1: 1.1, color: C(0x3a342c, this.ambient), add: 0, alpha: 0.55, cell: CELL_SMOKE, drag: 1.2, gravity: -0.4 });
+    if (heavy) {
+      this.particle({ x: p.x, y: p.y, z: p.z, life: 0.28, s0: 0.18, s1: 0.48, color: FIRE[1]!, add: 1, alpha: 0.55, cell: CELL_GLOW });
+      this.flash(p, 0xffb060, 4, 0.06, 6);
+    }
+    this.wreckage.fling(p, dir, heavy ? 18 : 8, [0x8a9094, 0x3a4044, 0xc4b8a4, 0x5a4632, 0xd8e4ea], heavy ? 6.4 : 4.2, false);
+    this.decal({ x: p.x, y: p.y - 0.4, z: p.z }, { x: 0, y: 1, z: 0 }, heavy ? 1.3 : 0.7, 0x3a342c);
+  }
+
+  /** Directional blood, mist and meat. Gore off keeps a dust puff. */
+  breakOrganic(p: THREE.Vector3Like, dir: THREE.Vector3Like, heavy = true): void {
+    const q = Math.max(0.35, this.detail);
+    if (!this.gore) {
+      for (let i = 0; i < Math.round(8 * q); i++) this.particle({ x: p.x, y: p.y, z: p.z, vx: dir.x * rand(1, 3) + rand(-1, 1), vy: rand(0.4, 2), vz: dir.z * rand(1, 3) + rand(-1, 1), life: rand(0.3, 0.7), s0: 0.12, s1: 0.4, color: DUST.clone().multiplyScalar(this.ambient), add: 0, alpha: 0.45, cell: CELL_SMOKE, drag: 2 });
+      return;
+    }
+    const blood = C(0x6a1010, 0.85);
+    const mist = C(0x8a1814, 0.7);
+    const n = Math.round((heavy ? 28 : 12) * q);
+    for (let i = 0; i < n; i++) {
+      this.particle({ x: p.x, y: p.y, z: p.z, vx: dir.x * rand(2.4, 8.5) + rand(-1.4, 1.4), vy: dir.y * rand(1, 3) + rand(0.6, 3.4), vz: dir.z * rand(2.4, 8.5) + rand(-1.4, 1.4), life: rand(0.28, 0.7), s0: 0.09, s1: 0.03, color: blood, add: 0, alpha: 0.95, cell: CELL_SPARK, gravity: 16, drag: 0.45 });
+    }
+    for (let i = 0; i < Math.round(10 * q); i++) this.particle({ x: p.x, y: p.y, z: p.z, vx: dir.x * rand(0.6, 2) + rand(-0.6, 0.6), vy: rand(0.2, 1.1), vz: dir.z * rand(0.6, 2) + rand(-0.6, 0.6), life: rand(0.35, 0.8), s0: 0.16, s1: 0.55, color: mist, add: 0, alpha: 0.38, cell: CELL_SMOKE, drag: 2.4 });
+    if (heavy) this.wreckage.fling(p, dir, 20, [0x6e1210, 0x8c1c16, 0x4a1814, 0x9a2820], 5.8, true);
+    const stains = this.wreckage.budget().stains;
+    for (let i = 0; i < Math.min(stains, heavy ? 6 : 2); i++) {
+      const a = rand(0, 6.28);
+      const r = rand(0.2, heavy ? 1.6 : 0.7);
+      this.decal({ x: p.x + Math.cos(a) * r, y: p.y - 0.55, z: p.z + Math.sin(a) * r }, { x: 0, y: 1, z: 0 }, rand(0.28, heavy ? 0.85 : 0.4), 0x6a1210);
+    }
+    this.decal(p, { x: -dir.x, y: 0.2, z: -dir.z }, rand(0.35, 0.7), 0x5a1010);
+  }
+
+  wound(p: THREE.Vector3Like, dir: THREE.Vector3Like): void {
+    this.breakOrganic(p, dir, false);
+  }
+
+  shatter(p: THREE.Vector3Like, dir: THREE.Vector3Like, kind: "wood" | "glass" | "metal"): void {
+    const colors = kind === "wood" ? [0x8a6238, 0x5a3c22, 0xc4a06a] : kind === "glass" ? [0xd8eef2, 0x9ec4cc, 0xf4fbff] : [0x8a9094, 0x3a4044, 0xc8b89a];
+    if (this.gore) this.wreckage.fling(p, dir, kind === "glass" ? 14 : 12, colors, 6.2, false);
+    const q = Math.max(0.35, this.detail);
+    for (let i = 0; i < Math.round(12 * q); i++) this.particle({ x: p.x, y: p.y, z: p.z, vx: dir.x * rand(1, 5) + rand(-2.5, 2.5), vy: rand(1, 5), vz: dir.z * rand(1, 5) + rand(-2.5, 2.5), life: rand(0.25, 0.6), s0: 0.06, s1: 0.02, color: C(colors[i % colors.length]!, this.ambient), add: 0, alpha: 0.85, cell: CELL_SPARK, gravity: 12, drag: 0.8 });
+    this.decal(p, { x: 0, y: 1, z: 0 }, 0.7, kind === "wood" ? 0x5a3c22 : 0x8a8680);
+  }
+
+  sever(p: THREE.Vector3Like, dir: THREE.Vector3Like, metal: boolean): void {
+    if (!this.gore) {
+      this.breakMachine(p, dir, false);
+      return;
+    }
+    if (metal) this.wreckage.fling(p, dir, 4, [0x8a9094, 0x2a3034, 0xc4b8a4], 6.5, false);
+    else this.wreckage.fling(p, dir, 4, [0x6a1814, 0xd8c8b0, 0x4a2018], 5.2, true);
   }
 
   // ---- Frame -------------------------------------------------------------
@@ -786,6 +895,9 @@ export class Fx {
       this.debris.setMatrixAt(i, this.m.compose(s.p, s.q, s.s.clone().multiplyScalar(k)));
     }
     if (moved) this.debris.instanceMatrix.needsUpdate = true;
+    this.wreckage.detail = this.detail;
+    this.wreckage.gore = this.gore;
+    this.wreckage.update(dt, col);
     this.particles.flush();
   }
 
@@ -831,10 +943,11 @@ export class Fx {
     }
     for (const f of this.viewFlashes) {
       const fade = f.t < f.life ? 1 - f.t / f.life : 0;
-      (f.cone.material as THREE.MeshBasicMaterial).opacity = 0.42 * this.brightFlash * fade;
-      (f.streak.material as THREE.MeshBasicMaterial).opacity = 0.92 * this.brightFlash * fade;
-      (f.core.material as THREE.MeshBasicMaterial).opacity = 0.7 * this.brightFlash * fade;
-      for (const petal of f.petals) (petal.material as THREE.MeshBasicMaterial).opacity = 0.94 * this.brightFlash * fade;
+      (f.cone.material as THREE.MeshBasicMaterial).opacity = 0.72 * this.brightFlash * fade;
+      (f.core.material as THREE.MeshBasicMaterial).opacity = 0.95 * this.brightFlash * fade;
+      (f.streak.material as THREE.MeshBasicMaterial).opacity = 0.82 * this.brightFlash * fade;
+      (f.side.material as THREE.MeshBasicMaterial).opacity = 0.7 * this.brightFlash * fade;
+      for (const petal of f.petals) (petal.material as THREE.MeshBasicMaterial).opacity = 0.9 * this.brightFlash * fade;
       f.t += dt;
       if (f.t >= f.life) f.group.visible = false;
     }
@@ -877,7 +990,9 @@ export class Fx {
       (f.cone.material as THREE.Material).dispose();
       (f.core.material as THREE.Material).dispose();
       (f.streak.material as THREE.Material).dispose();
+      (f.side.material as THREE.Material).dispose();
       for (const petal of f.petals) (petal.material as THREE.Material).dispose();
     }
+    this.wreckage.dispose();
   }
 }

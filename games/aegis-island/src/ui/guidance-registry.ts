@@ -132,6 +132,26 @@ export const AEGIS_TOUCH_MECHANICS: readonly MechanicDef<AegisTouchGuidanceCtx>[
       },
     ],
   }),
+  defineMechanic<AegisTouchGuidanceCtx>({
+    id: "gore-toggle",
+    title: "Gore",
+    verb: "Tune",
+    category: "move",
+    summary: "Gore is on by default. Turn it off in Settings, Graphics, to keep sparks and dust only.",
+    controls: {
+      keyboard: "Esc, Settings",
+      touch: "Pause, Settings",
+      gamepad: "Start, Settings",
+    },
+    unlockedWhen: () => true,
+    triggerWhen: () => false,
+    steps: [
+      {
+        glyph: { keyboard: "ESC", touch: "PAUSE", gamepad: "START" },
+        line: "Open Settings, then Graphics, and switch Gore. The choice is saved with the rest of your settings.",
+      },
+    ],
+  }),
 ];
 
 /** Builds a Help Codex instance scoped to Aegis touch controls without hijacking Aegis's `H` med-stim key. */

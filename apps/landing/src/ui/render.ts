@@ -712,7 +712,7 @@ function buildToolMashupSection(openToolModal: OpenToolModal): HTMLElement {
         "div",
         { class: "section-head" },
         el("p", { class: "section-kicker" }, "EXPERIMENTAL OSS & FREE TOOL MASHUP · CLICK ANY PILL"),
-        el("h2", { class: "section-title" }, "18 skills unifying 44 commit-pinned open-source tools"),
+        el("h2", { class: "section-title" }, "18 skills unifying 45 commit-pinned open-source tools"),
         el(
           "p",
           { class: "section-desc" },

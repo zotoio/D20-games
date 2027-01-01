@@ -30,7 +30,7 @@ For Claude Code, Codex, or other Agent Plugins v1.1.0 / Agent Skills clients, se
 
 | Repository | Role |
 | --- | --- |
-| [`zotoio/D20`](https://github.com/zotoio/D20) | Canonical plugin source aggregating 44 reviewed open-source game tools and optional Hugging Face / local-GPU model pipelines. |
+| [`zotoio/D20`](https://github.com/zotoio/D20) | Canonical plugin source aggregating 45 reviewed open-source game tools and optional Hugging Face / local-GPU model pipelines. |
 | [`zotoio/zoto-agents`](https://github.com/zotoio/zoto-agents) | Public plugin publisher and user-level installer (`scripts/user-plugins.mjs`) for `open-game-studio`, `crux-compress`, and `zoto-spec-system`. |
 | [`zotoio/D20-games`](https://github.com/zotoio/D20-games) (this repo) | Public monorepo of playable example games and the `d20.zoto.io` showcase; keeps only hints, version floors, Spec System config, and public-safe CRUX memories. |
 

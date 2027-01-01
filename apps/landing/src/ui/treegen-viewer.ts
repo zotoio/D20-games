@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { z } from "zod";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -19,9 +20,21 @@ export interface TreeGenViewer {
   dispose: () => void;
 }
 
-interface LodFile {
-  levels: Array<{ level: number; triangles: number; file: string }>;
-}
+const LodFileSchema = z
+  .object({
+    levels: z
+      .array(
+        z
+          .object({
+            level: z.number().int().min(0).max(8),
+            triangles: z.number().int().nonnegative(),
+            file: z.string().regex(/^[A-Za-z0-9._-]+\.glb$/),
+          })
+          .passthrough(),
+      )
+      .min(1),
+  })
+  .passthrough();
 
 const SPECIES: readonly TreeGenSpecies[] = [
   { id: "aegis-coconut-palm", label: "Aegis coconut palm", wind: true },
@@ -265,6 +278,7 @@ export async function createTreeGenViewer(
   let last = performance.now();
   let disposed = false;
   let framed = false;
+  let loadGen = 0;
 
   const fit = (root: THREE.Object3D): void => {
     const box = new THREE.Box3().setFromObject(root);
@@ -305,9 +319,12 @@ export async function createTreeGenViewer(
   };
 
   const show = async (): Promise<void> => {
+    const gen = ++loadGen;
     const species = SPECIES.find((item) => item.id === speciesId) ?? SPECIES[0]!;
     const lodUrl = assetUrl(`./demos/treegen/${species.id}/lod.json`);
-    const lodJson = (await fetch(lodUrl).then((response) => response.json())) as LodFile;
+    const response = await fetch(lodUrl);
+    if (!response.ok) throw new Error(`LOD manifest HTTP ${response.status}`);
+    const lodJson = LodFileSchema.parse(await response.json());
     const level = lodJson.levels.find((item) => item.level === lod) ?? lodJson.levels[0]!;
     const keyName = `${species.id}:${level.file}`;
     let root = cache.get(keyName);
@@ -351,6 +368,7 @@ export async function createTreeGenViewer(
       });
       cache.set(keyName, root);
     }
+    if (gen !== loadGen) return;
     if (current) scene.remove(current);
     current = root;
     scene.add(root);

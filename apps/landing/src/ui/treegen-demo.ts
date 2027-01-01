@@ -122,7 +122,7 @@ export function mountTreeGenDemo(root: ParentNode): void {
       stage.classList.add("is-live");
       start.hidden = true;
       setStatus("Drag to orbit. Pinch or scroll to zoom.");
-      viewer.setActive(visible || document.visibilityState === "visible");
+      viewer.setActive(visible);
     })().catch((err: unknown) => {
       loading = null;
       const message = err instanceof Error ? err.message : "Viewer failed";

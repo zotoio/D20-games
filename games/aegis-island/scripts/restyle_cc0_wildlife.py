@@ -29,7 +29,7 @@ CLIPS = [
 
 # species -> (glb, pack label)
 BASE = {
-    "moss-tapir": PACK / "quaternius" / "Donkey.glb",
+    "moss-tapir": PACK / "quaternius" / "Cow.glb",
     "basalt-ox": PACK / "quaternius" / "Bull.glb",
     "ridge-ram": PACK / "quaternius" / "Stag.glb",
     "thornback": PACK / "cc0" / "dino" / "Triceratops.glb",
@@ -311,12 +311,17 @@ def as_rgb(value):
     return ((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255
 
 
-def tint_materials(hide, mark) -> None:
+def tint_materials(hide, mark, sid: str = "") -> None:
     hide_c = as_rgb(hide)
     mark_c = as_rgb(mark)
     for mat in bpy.data.materials:
         name = (mat.name or "").lower()
         if any(k in name for k in ("eye", "nose", "hoof", "teeth", "tooth", "muzzle")):
+            if sid == "moss-tapir" and any(k in name for k in ("nose", "muzzle")) and mat.use_nodes:
+                nose = mat.node_tree.nodes.get("Principled BSDF")
+                if nose:
+                    nose.inputs["Base Color"].default_value = (0.12, 0.1, 0.08, 1)
+                    nose.inputs["Roughness"].default_value = 0.48
             if "eye" in name:
                 mat.name = "eye"
                 if mat.use_nodes:
@@ -355,50 +360,82 @@ def tint_materials(hide, mark) -> None:
         mat.name = "Main" if "light" not in name else "Main_Light"
 
 
+def _smooth(edge0: float, edge1: float, value: float) -> float:
+    t = min(1.0, max(0.0, (value - edge0) / max(1e-5, edge1 - edge0)))
+    return t * t * (3.0 - 2.0 * t)
+
+
 def reshape_tapir() -> None:
-    """Turn the donkey into a tapir: short dropped trunk, round ears, heavier barrel."""
-    objs = [o for o in meshes() if not o.name.startswith("glint") and "sphere" not in o.name.lower() and "icosphere" not in o.name.lower()]
+    """Turn the cow into a tapir: drop the horns, hang a short trunk, keep the heavy barrel."""
+    arm = armature()
+    objs = [o for o in meshes() if o.vertex_groups and not o.name.startswith("glint") and "sphere" not in o.name.lower()]
+    if not objs or arm is None or "Head" not in arm.pose.bones:
+        print("TAPIR skip", flush=True)
+        return
+    arm.data.pose_position = "REST"
+    bpy.context.view_layer.update()
     x0, x1, y0, y1, z0, z1 = world_bounds(objs)
     length = max(0.05, y1 - y0)
     height = max(0.05, z1 - z0)
-    # Ears are the spikes above the skull. Collapse height only, so they stay ears.
-    ear_base = z0 + 0.84 * height
-    muzzle0 = y0 + 0.84 * length
+    head = arm.matrix_world @ arm.pose.bones["Head"].head
+    neck = arm.matrix_world @ arm.pose.bones["Neck1"].head if "Neck1" in arm.pose.bones else head
+    fwd = 1.0 if head.y >= neck.y else -1.0
+    muzzle_tip = y1 if fwd > 0 else y0
+    muzzle_len = max(0.04, abs(muzzle_tip - head.y))
     moved = 0
     for obj in objs:
         mesh = obj.data
         inv = obj.matrix_world.inverted()
         for vert in mesh.vertices:
             co = obj.matrix_world @ vert.co
+            along = (co.y - head.y) * fwd
             front = (co.y - y0) / length
             up = (co.z - z0) / height
-            if co.z > ear_base and front > 0.5:
-                tip = min(1.0, (co.z - ear_base) / max(0.02, z1 - ear_base))
-                co.z = ear_base + (co.z - ear_base) * 0.2
-                co.x *= 1.0 + 0.28 * tip
-                moved += 1
-            elif co.y > muzzle0 and co.z < ear_base:
-                t = min(1.0, max(0.0, (co.y - muzzle0) / max(0.04, y1 - muzzle0)))
-                co.y = muzzle0 + (co.y - muzzle0) * 0.4
-                # Tip and lower lip drop into a short prehensile snout.
-                co.z -= (0.03 + 0.11 * t) * height
-                if up < 0.68:
-                    co.z -= 0.05 * height * t
-                co.x *= 1.0 + 0.2 * t
-                moved += 1
-            elif front > 0.62 and 0.62 < up < 0.84:
-                t = min(1.0, (front - 0.62) / 0.16)
-                co.z -= 0.045 * height * t
-                moved += 1
-            elif 0.18 < front < 0.62 and 0.3 < up < 0.68:
-                co.x *= 1.14
-                moved += 1
-            elif co.y < y0 + 0.1 * length and z0 + 0.4 * height < co.z < z0 + 0.7 * height:
-                co.y = (y0 + 0.06 * length) + (co.y - (y0 + 0.06 * length)) * 0.45
+            dx = dy = dz = 0.0
+            horn_w = _smooth(head.z + 0.01 * height, head.z + 0.06 * height, co.z) * _smooth(0.04 * height, 0.1 * height, abs(co.x)) * (1.0 - _smooth(0.08 * length, 0.16 * length, abs(along)))
+            if horn_w > 0.0:
+                dz -= (co.z - (head.z + 0.01 * height)) * horn_w
+                dx -= co.x * 0.35 * horn_w
+            ear_w = _smooth(head.z - 0.02 * height, head.z + 0.03 * height, co.z) * _smooth(0.05 * height, 0.12 * height, abs(co.x)) * (1.0 - horn_w) * (1.0 - _smooth(0.06 * length, 0.14 * length, abs(along)))
+            if ear_w > 0.0:
+                dx -= co.x * 0.28 * ear_w
+                dz += 0.015 * height * ear_w
+                dy -= fwd * 0.01 * length * ear_w
+            muzzle_start = -0.04 * length
+            muzzle_w = _smooth(muzzle_start, muzzle_start + 0.05 * length, along) * (1.0 - horn_w) * (1.0 - ear_w)
+            if muzzle_w > 0.0:
+                t = min(1.0, max(0.0, (along - muzzle_start) / max(0.04, muzzle_len - muzzle_start)))
+                new_along = muzzle_start + (along - muzzle_start) * 0.62
+                dy += (head.y + fwd * new_along - co.y) * muzzle_w
+                dz -= (0.04 + 0.22 * t) * height * muzzle_w
+                if co.z < head.z - 0.01 * height:
+                    dz -= 0.08 * height * t * muzzle_w
+                dx += co.x * 0.22 * t * muzzle_w
+            udder_w = _smooth(0.16, 0.28, front) * (1.0 - _smooth(0.5, 0.64, front)) * (1.0 - _smooth(0.28, 0.4, up))
+            dz += (z0 + 0.38 * height - co.z) * udder_w
+            if abs(dx) + abs(dy) + abs(dz) > 1e-6:
+                co.x += dx
+                co.y += dy
+                co.z += dz
                 moved += 1
             vert.co = inv @ co
         mesh.update()
-    print("TAPIR", moved, "ear_base", round(ear_base, 3), "muzzle", round(muzzle0, 3), "y", round(y0, 3), round(y1, 3), "z", round(z0, 3), round(z1, 3), flush=True)
+    arm.data.pose_position = "POSE"
+    print(
+        "TAPIR",
+        moved,
+        "head",
+        round(head.y, 3),
+        round(head.z, 3),
+        "fwd",
+        fwd,
+        "muzzle",
+        round(muzzle_len, 3),
+        "y",
+        round(y0, 3),
+        round(y1, 3),
+        flush=True,
+    )
 
 
 def add_ram_horns(arm) -> None:
@@ -791,7 +828,7 @@ def build_one(data: dict) -> dict:
         sit_on_ground()
     if sid == "ridge-ram":
         add_ram_horns(arm)
-    tint_materials(data["hide"], data["mark"])
+    tint_materials(data["hide"], data["mark"], sid)
     shade_smooth()
     for obj in meshes():
         unwrap(obj, sid)

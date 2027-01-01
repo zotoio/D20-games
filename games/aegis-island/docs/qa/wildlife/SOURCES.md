@@ -6,7 +6,7 @@ Shipping wildlife is restyled from CC0 packs or rebuilt from the Aegis sculpts. 
 
 | Species | Source | Licence |
 | --- | --- | --- |
-| moss-tapir | Quaternius Ultimate Animated Animals, Donkey, restyled | CC0-1.0 |
+| moss-tapir | Quaternius Ultimate Animated Animals, Cow, restyled | CC0-1.0 |
 | basalt-ox | Quaternius Ultimate Animated Animals, Bull, restyled | CC0-1.0 |
 | ridge-ram | Quaternius Ultimate Animated Animals, Stag, restyled | CC0-1.0 |
 | thornback | Quaternius Animated Dinosaurs, Triceratops, restyled | CC0-1.0 |

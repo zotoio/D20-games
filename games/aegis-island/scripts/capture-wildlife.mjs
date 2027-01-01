@@ -141,7 +141,7 @@ try {
       a.y = g.player.y + (g.player.crouching ? 1.05 : 1.38);
       a.airborne = true;
     } else if (a.floats) a.y = g.player.y + 1.05;
-    else a.y = g.stage.collision.groundAt(a.x, a.z, g.player.y + 2, 0);
+    else a.y = g.stage.collision.groundAt(a.x, a.z, 1e4, 0);
     a.visual.x = a.x;
     a.visual.y = a.y;
     a.visual.z = a.z;
@@ -152,7 +152,7 @@ try {
     a.x = g.player.x - Math.sin(g.player.yaw) * dist;
     a.z = g.player.z - Math.cos(g.player.yaw) * dist;
     if (!(a.flies || a.species.habitat === "air" || a.species.habitat === "caveAir" || a.floats)) {
-      a.y = g.stage.collision.groundAt(a.x, a.z, g.player.y + 2, 0);
+      a.y = g.stage.collision.groundAt(a.x, a.z, 1e4, 0);
     }
     a.visual.x = a.x;
     a.visual.y = a.y;
@@ -161,9 +161,9 @@ try {
     g.player.pitch = Math.atan2(a.y + a.h * 0.5 - (g.player.y + g.player.eye), dist);
     const side = dist < 3 ? 0.42 : 0.55;
     window.__WILDLIFE_LENS__ = {
-      at: [g.player.x + Math.cos(g.player.yaw) * side, a.y + Math.max(0.42, a.h * (a.species.id === "basalt-ox" ? 0.72 : 0.52)), g.player.z - Math.sin(g.player.yaw) * side],
-      to: [a.x, a.y + a.h * (a.species.id === "basalt-ox" ? 0.62 : a.species.plan === "serpent" ? 0.55 : 0.46), a.z],
-      fov: a.species.id === "basalt-ox" ? 40 : dist < 3 ? 36 : 42,
+      at: [g.player.x + Math.cos(g.player.yaw) * side, a.y + Math.max(0.38, a.h * (a.species.id === "basalt-ox" ? 0.46 : 0.52)), g.player.z - Math.sin(g.player.yaw) * side],
+      to: [a.x, a.y + a.h * (a.species.id === "basalt-ox" ? 0.5 : a.species.plan === "serpent" ? 0.55 : 0.46), a.z],
+      fov: a.species.id === "basalt-ox" ? 42 : dist < 3 ? 36 : 42,
     };
     h.step(0.02, true);
     // Keep the animal planted until the screenshot. The next step would walk it off the mark.
@@ -191,18 +191,18 @@ try {
           x = w.forest.x;
           z = w.forest.z;
         } else if (spec.biome === "volcano") {
-          // The rim road is the flat ring near rim+28. Stand the ox on the ash slope inside it.
+          // Stand the ox on the ash flank, with the camera looking across the slope so the ground stays in frame.
           let best = -1e9;
-          for (let a = 0; a < Math.PI * 2; a += 0.35) {
-            for (const rad of [w.volcano.rim - 6, w.volcano.rim + 8, w.volcano.rim + 14]) {
+          for (let a = 0; a < Math.PI * 2; a += 0.28) {
+            for (const rad of [w.volcano.rim - 10, w.volcano.rim - 2, w.volcano.rim + 6, w.volcano.rim + 12]) {
               const sx = w.volcano.x + Math.cos(a) * rad;
               const sz = w.volcano.z + Math.sin(a) * rad;
               const h0 = g.stage.collision.groundAt(sx, sz, 1e4, 0);
               const h1 = g.stage.collision.groundAt(sx + 4, sz, 1e4, 0);
               const h2 = g.stage.collision.groundAt(sx, sz + 4, 1e4, 0);
               const slope = Math.abs(h1 - h0) + Math.abs(h2 - h0);
-              if (h0 < 120 || slope < 1.1 || slope > 4.2) continue;
-              const score = slope * 2 - Math.abs(rad - (w.volcano.rim + 8)) * 0.08;
+              if (h0 < 90 || slope < 0.7 || slope > 5.2) continue;
+              const score = h0 * 0.02 + slope - Math.abs(rad - (w.volcano.rim + 6)) * 0.05;
               if (score > best) {
                 best = score;
                 x = sx;
@@ -210,6 +210,11 @@ try {
               }
             }
           }
+          if (best < -1e8) {
+            x = w.volcano.x + w.volcano.rim * 0.42;
+            z = w.volcano.z;
+          }
+          y = g.stage.collision.groundAt(x, z, 1e4, 0);
         } else if (spec.biome === "caves") {
           const room = [...w.caveNodes].sort((a, b) => b.r - a.r)[0] ?? w.caveNodes[0];
           x = room.x;
@@ -241,7 +246,7 @@ try {
           }
         }
         if (spec.biome !== "caves" && spec.biome !== "coast" && g.sys.lamp.on) g.sys.lamp.toggle();
-        const yaw = spec.biome === "volcano" ? Math.atan2(w.volcano.x - x, w.volcano.z - z) : 0.35;
+        const yaw = spec.biome === "volcano" ? Math.atan2(-(w.volcano.x - x), -(w.volcano.z - z)) + Math.PI * 0.5 : 0.35;
         h.setState({ x, y, z, yaw, time: spec.biome === "caves" ? 0.55 : spec.biome === "volcano" ? 0.58 : 0.48, god: true });
         h.spawn(spec.id, x + 2.4, z, 1, 0);
         if (spec.biome === "caves") {

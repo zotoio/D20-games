@@ -195,6 +195,7 @@ export class WeaponView {
     this.cooldown = 1 / d.rate;
     const cam = this.stage.camera;
     const o = cam.position;
+    this.stage.fx.lookFrom(o);
     const m = this.muzzle();
     const dir = new THREE.Vector3();
     const dmg = d.damage * damageScale(this.inv.upgrades[d.id]) * this.combat.rules.playerDamage;

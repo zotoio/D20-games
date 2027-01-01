@@ -51,6 +51,10 @@ void main() {
   float size = mix(iSize.x, iSize.y, 1.0 - pow(1.0 - t, 2.0));
   vec3 vel = iVel.xyz * exp(-drag * age) - vec3(0.0, iSize.z * age, 0.0);
   vec4 mv = viewMatrix * vec4(p, 1.0);
+  float dist = max(-mv.z, 0.04);
+  // Keep close puffs from covering the view. Sparks stay readable.
+  float cap = cell > 0.5 && cell < 1.5 ? dist * 0.16 : dist * 0.42;
+  size = min(size, cap);
   vec2 q = position.xy;
   if (cell > 1.5 && cell < 2.5) {
     vec3 vv = (viewMatrix * vec4(vel, 0.0)).xyz;
@@ -65,7 +69,7 @@ void main() {
   gl_Position = projectionMatrix * mv;
   vUv = vec2((uv.x + cell) * 0.25, uv.y);
   float fade = cell > 0.5 && cell < 1.5 ? smoothstep(0.0, 0.12, t) * pow(1.0 - t, 1.3) : 1.0 - t * t;
-  fade *= smoothstep(0.15, 0.9, -mv.z);
+  fade *= smoothstep(0.2, 1.5, -mv.z);
   vCol = vec4(iCol.rgb, iCol.a * fade);
   vAdd = iMisc.y;
 }`;
@@ -253,6 +257,22 @@ export function decalBudget(detail: number): number {
   return DECALS;
 }
 
+/** World-size cap so a bullet hole never becomes a wall-sized stain. */
+export const DECAL_CAP = 0.78;
+
+/** Shrink impact dust as the camera closes in, and keep a floor so a distant puff still reads. */
+export function impactPuffScale(dist: number): number {
+  if (dist >= 6) return 1;
+  if (dist <= 1.5) return 0.12;
+  return 0.12 + 0.88 * ((dist - 1.5) / 4.5);
+}
+
+/** Cap a decal in metres, then shrink it again when the camera is pressed against the surface. */
+export function capDecalSize(size: number, dist: number): number {
+  const byDist = Math.max(0.06, dist * 0.22);
+  return Math.min(size, DECAL_CAP, byDist);
+}
+
 /** View-space flash: a sharp forward star, longer than it is wide, gone in 1–2 frames. */
 const VIEW_FLASH: Record<WeaponId, { len: number; wide: number; petals: number; spike: boolean }> = {
   rifle: { len: 0.092, wide: 0.016, petals: 4, spike: false },
@@ -330,6 +350,7 @@ export class Fx {
   private readonly flashQuat = new THREE.Quaternion();
   private readonly viewQuat = new THREE.Quaternion();
   private decalCapUsed = DECALS;
+  private readonly cam = new THREE.Vector3(0, 1e4, 0);
   private readonly viewFlashes: ViewFlashSlot[] = [];
   private viewFlashHead = 0;
   private readonly petalMap: THREE.CanvasTexture;
@@ -490,7 +511,19 @@ export class Fx {
 
   // ---- Emitters ----------------------------------------------------------
 
+  /** Keep close-range clamps in step with the camera that just fired. */
+  lookFrom(cam: THREE.Vector3Like): void {
+    this.cam.set(cam.x, cam.y, cam.z);
+  }
+
   particle(e: Emit): void {
+    const dist = Math.hypot(e.x - this.cam.x, e.y - this.cam.y, e.z - this.cam.z);
+    if (e.cell === CELL_SMOKE && (e.add ?? 0) < 0.5) {
+      const k = impactPuffScale(dist);
+      const alpha = dist < 1.5 ? (e.alpha ?? 1) * Math.max(0, (dist - 0.25) / 1.25) : e.alpha;
+      this.particles.emit({ ...e, s0: e.s0 * k, s1: e.s1 * k, alpha });
+      return;
+    }
     this.particles.emit(e);
   }
 
@@ -767,9 +800,11 @@ export class Fx {
       this.decalCapUsed = cap;
       this.decalHead %= cap;
     }
+    const dist = Math.hypot(p.x - this.cam.x, p.y - this.cam.y, p.z - this.cam.z);
+    const capped = capDecalSize(size, dist);
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(n.x, n.y, n.z).normalize());
     q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), rand(0, 6.28)));
-    this.m.compose(new THREE.Vector3(p.x + n.x * 0.045, p.y + n.y * 0.045, p.z + n.z * 0.045), q, new THREE.Vector3(size, size, size));
+    this.m.compose(new THREE.Vector3(p.x + n.x * 0.045, p.y + n.y * 0.045, p.z + n.z * 0.045), q, new THREE.Vector3(capped, capped, capped));
     this.decals.setMatrixAt(this.decalHead, this.m);
     this.decals.setColorAt(this.decalHead, new THREE.Color(tint));
     this.decalHead = (this.decalHead + 1) % cap;
@@ -868,6 +903,7 @@ export class Fx {
   // ---- Frame -------------------------------------------------------------
 
   update(dt: number, cam: THREE.Vector3, col: CollisionWorld): void {
+    this.cam.copy(cam);
     this.updateLights(dt, cam);
     let moved = false;
     for (let i = 0; i < DEBRIS; i++) {

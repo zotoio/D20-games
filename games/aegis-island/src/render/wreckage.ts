@@ -125,6 +125,17 @@ export class Wreckage {
     }
   }
 
+  /** Drop every live chunk so a later shot starts from a clean field. */
+  clear(): void {
+    for (let i = 0; i < CAP; i++) {
+      this.slots[i] = null;
+      this.hideAll(i);
+    }
+    this.metal.instanceMatrix.needsUpdate = true;
+    this.meat.instanceMatrix.needsUpdate = true;
+    this.bone.instanceMatrix.needsUpdate = true;
+  }
+
   dispose(): void {
     for (const mesh of [this.metal, this.meat, this.bone]) {
       mesh.geometry.dispose();

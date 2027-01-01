@@ -23,7 +23,7 @@ const FPS = 30;
 const CLIP_S = 12;
 const SKY = 0.42;
 const SEED = 1977;
-const PORT = phase === "after" ? 5197 : 5196;
+const PORT = Number(process.env.CAPTURE_PORT ?? (phase === "after" ? 5197 : 5196));
 
 const server = await serve(PORT);
 const browser = await launch();
@@ -49,28 +49,74 @@ const loadLock = async () => {
     return { x: stand.x, y: stand.y, z: stand.z, yaw, pitch };
   };
 
-  const clearPose = async (target, dist) =>
+  const clearPose = async (target, dist, clearance = 2.6) =>
     H((h, s) => {
       const g = h.app.game;
       const col = g.stage.collision;
-      for (let i = 0; i < 16; i++) {
-        const a = (i / 16) * Math.PI * 2;
+      const boxGap = (b, x, z) => {
+        const rx = x - b.x;
+        const rz = z - b.z;
+        if (b.hx > 0) {
+          const lx = rx * b.cos - rz * b.sin;
+          const lz = rx * b.sin + rz * b.cos;
+          const dx = Math.max(0, Math.abs(lx) - b.hx);
+          const dz = Math.max(0, Math.abs(lz) - b.hz);
+          return Math.hypot(dx, dz);
+        }
+        return Math.max(0, Math.hypot(rx, rz) - b.r);
+      };
+      const crowded = (x, z, eyeY) => {
+        for (const b of col.colliders) {
+          if (!b.enabled) continue;
+          if (eyeY + 0.5 < b.y0 || eyeY - 1.4 > b.y1) continue;
+          const gap = boxGap(b, x, z);
+          const nearTarget = Math.hypot(b.x - s.target.x, b.z - s.target.z) < 1.6;
+          if (nearTarget) continue;
+          const need = s.clearance;
+          if (gap < need) return true;
+        }
+        return false;
+      };
+      for (let i = 0; i < 32; i++) {
+        const a = (i / 32) * Math.PI * 2;
         const x = s.target.x + Math.sin(a) * s.dist;
         const z = s.target.z + Math.cos(a) * s.dist;
         const y = col.groundAt(x, z, s.target.y + 3, 0);
         const eye = { x, y: y + 1.6, z };
+        if (crowded(x, z, eye.y)) continue;
         const dx = s.target.x - eye.x;
         const dy = s.lookY - eye.y;
         const dz = s.target.z - eye.z;
         const len = Math.hypot(dx, dy, dz) || 1;
         const hit = col.raycast(eye.x, eye.y, eye.z, dx / len, dy / len, dz / len, len - 0.4);
         if (hit) continue;
+        let boxed = false;
+        for (const lift of [0.55, 1.05, 1.55, 2.15]) {
+          for (let k = 0; k < 16; k++) {
+            const ring = (k / 16) * Math.PI * 2;
+            if (col.raycast(x, y + lift, z, Math.sin(ring), 0, Math.cos(ring), s.clearance)) {
+              boxed = true;
+              break;
+            }
+          }
+          if (boxed) break;
+        }
+        if (boxed) continue;
+        const look = Math.atan2(dx, dz);
+        for (const off of [-0.95, -0.55, -0.25, 0.25, 0.55, 0.95]) {
+          const side = look + off;
+          if (col.raycast(eye.x, eye.y, eye.z, Math.sin(side), 0, Math.cos(side), s.clearance + 1.8)) {
+            boxed = true;
+            break;
+          }
+        }
+        if (boxed) continue;
         const yaw = Math.atan2(-dx, -dz);
         const pitch = Math.atan2(dy, Math.hypot(dx, dz));
         return { x, y, z, yaw, pitch };
       }
       return null;
-    }, { target, dist, lookY: target.y + (target.h ?? 0.8) * 0.55 });
+    }, { target, dist, clearance, lookY: target.y + (target.h ?? 0.8) * 0.55 });
 
 try {
   await waitScreen(page, "title");
@@ -88,9 +134,13 @@ try {
       showClock: false,
       cameraShake: 1,
       radioText: false,
+      showBanners: false,
+      showToasts: false,
+      showFeed: false,
       gore: true,
     });
-    h.setSeed(1977);
+    h.setSeed(1977, "story", true);
+    h.settings({ corsairBots: 5, allyBots: 0 });
   });
   await waitScreen(page, null, 600_000);
   await page.mouse.click(WIDTH / 2, HEIGHT / 2);
@@ -121,17 +171,78 @@ try {
     });
   };
 
+  const flashLit = async () => H((h) => {
+    const flashes = h.app.game.stage.fx.viewFlashes;
+    if (!flashes) return true;
+    return flashes.some((f) => f.group.visible);
+  });
+
+  const aimClose = async (target) => H((h, s) => {
+    const p = h.app.game.player;
+    const dy = (s.y + (s.h ?? 0.6) * 0.5) - (p.y + 1.62);
+    p.yaw = Math.atan2(-(s.x - p.x), -(s.z - p.z));
+    p.pitch = Math.atan2(dy, Math.hypot(s.x - p.x, s.z - p.z));
+  }, target);
+
+  const parkBots = async (keepId = null) => H((h, s) => {
+    for (const b of h.app.game.sys.skirmish.bots) {
+      if (s.keep && b.id === s.keep) continue;
+      b.x = 1e5;
+      b.z = 1e5;
+      b.vx = 0;
+      b.vz = 0;
+      if (b.view?.rig?.root) b.view.rig.root.visible = false;
+    }
+  }, { keep: keepId });
+
+  const parkScene = async (keep = {}) => H((h, s) => {
+    for (const b of h.app.game.sys.skirmish.bots) {
+      if (s.bot && b.id === s.bot) continue;
+      b.x = 1e5;
+      b.z = 1e5;
+      b.vx = 0;
+      b.vz = 0;
+      if (b.view?.rig?.root) b.view.rig.root.visible = false;
+    }
+    for (const e of h.app.game.sys.machines.list) {
+      if (s.machine && e.id === s.machine) continue;
+      e.x = 1e5;
+      e.z = 1e5;
+      e.vx = 0;
+      e.vz = 0;
+      if (e.rig?.root) e.rig.root.visible = false;
+    }
+    for (const c of h.app.game.sys.fauna.wildlife.list) {
+      if (s.creature && c.id === s.creature) continue;
+      c.x = 1e5;
+      c.z = 1e5;
+      c.vx = 0;
+      c.vz = 0;
+    }
+  }, keep);
+
+  const pinPlayer = async (pose) => H((h, s) => {
+    const p = h.app.game.player;
+    p.x = s.x;
+    p.z = s.z;
+    p.vx = 0;
+    p.vz = 0;
+    if (s.yaw != null) p.yaw = s.yaw;
+    if (s.pitch != null) p.pitch = s.pitch;
+  }, pose);
+
   const flashStand = existing?.flash
     ? { x: existing.flash.x, y: existing.flash.y, z: existing.flash.z }
     : { x: sites.camp.x, y: 2, z: sites.camp.z };
   const flashPose = existing?.flash ?? lookAt(flashStand, { x: flashStand.x + 2.4, y: flashStand.y + 1.35, z: flashStand.z + 16 });
 
   await place(flashPose);
-  await H((h) => {
-    h.app.input.engaged = true;
-    h.app.input.fire = true;
-    h.step(1 / 120);
-  });
+  await fireOnce();
+  if (!(await flashLit())) {
+    await H((h) => h.step(1 / 10.5));
+    await fireOnce();
+  }
+  if (!(await flashLit())) throw new Error("muzzle flash was not on screen for the still");
   await shot("muzzle-flash");
   const magAfterFlash = await H((h) => h.app.game.inventory.ammo.rifle.mag);
   if (magAfterFlash >= 36) throw new Error(`rifle did not fire; mag=${magAfterFlash}`);
@@ -140,70 +251,115 @@ try {
     h.step(0.08);
   });
 
-  let robot = existing?.robot ?? null;
-  if (!robot) {
-    robot = await H((h, camp) => {
-      const g = h.app.game;
-      const y = g.stage.collision.groundAt(camp.x + 14, camp.z - 6, 1e4, 0);
-      g.sys.machines.hunt("drone", { x: camp.x + 14, y, z: camp.z - 6 });
-      const live = g.sys.machines.list.find((e) => e.alive && e.type === "drone") ?? g.sys.machines.list.find((e) => e.alive);
-      return live ? { id: live.id, type: live.type, x: live.x, y: live.y, z: live.z } : null;
-    }, sites.camp);
-    await H((h) => h.step(0.2));
+  if (phase === "after" && existing?.concrete) {
+    await place(existing.concrete);
+    for (let i = 0; i < 4; i++) {
+      await fireOnce();
+      await H((h) => h.step(2 / 60));
+    }
+    await shot("impact-concrete");
   }
-  if (!robot) throw new Error("no machine to kill");
-  robot.id = await H((h, t) => {
+  if (phase === "after" && existing?.sand) {
+    await place(existing.sand);
+    for (let i = 0; i < 3; i++) {
+      await fireOnce();
+      await H((h) => h.step(2 / 60));
+    }
+    await shot("impact-sand");
+  }
+
+  const openStand = async (target, dist) => {
+    const pose = await clearPose({ ...target, h: target.h ?? 1.2 }, dist);
+    if (pose) return pose;
+    return lookAt({ x: target.x, y: target.y, z: target.z + dist }, { x: target.x, y: target.y + 0.8, z: target.z });
+  };
+
+  const strictStand = async (target, dist) => clearPose({ ...target, h: target.h ?? 1.2 }, dist, 5.2);
+
+  const clearWreckage = async () => H((h) => {
+    h.app.game.stage.fx.wreckage.clear();
+  });
+
+  const readyBeast = async (beast) => H((h, s) => {
+    let c = h.app.game.sys.fauna.wildlife.list.find((q) => q.id === s.id && q.alive);
+    if (!c) {
+      h.spawn(s.species, s.x, s.z, 1);
+      c = h.app.game.sys.fauna.wildlife.list.filter((q) => q.alive && q.species.id === s.species).at(-1);
+    }
+    if (!c) return null;
+    c.x = s.x;
+    c.z = s.z;
+    c.vx = 0;
+    c.vz = 0;
+    return { id: c.id, x: s.x, y: c.y, z: s.z, h: c.h, species: s.species };
+  }, beast);
+
+  const pinMachine = async (t, resetHp = false) => H((h, s) => {
     const g = h.app.game;
-    let live = g.sys.machines.list.find((e) => e.id === t.id && e.alive);
-    if (!live) {
-      g.sys.machines.hunt(t.type === "mech" ? "mech" : "drone", { x: t.x, y: t.y, z: t.z });
+    let live = g.sys.machines.list.find((e) => e.id === s.t.id);
+    if (!live && s.resetHp) {
+      g.sys.machines.hunt(s.t.type === "mech" ? "mech" : s.t.type === "drone" ? "drone" : "stalker", { x: s.t.x, y: s.t.y, z: s.t.z });
       live = g.sys.machines.list.filter((e) => e.alive).at(-1);
     }
-    if (!live) return t.id;
-    live.x = t.x;
-    live.z = t.z;
-    live.vx = 0;
-    live.vz = 0;
-    live.hp = live.maxHp;
+    if (!live) return s.t.id;
+    if (live.alive) {
+      live.x = s.t.x;
+      live.z = s.t.z;
+      live.vx = 0;
+      live.vz = 0;
+      if (s.resetHp) live.hp = live.maxHp;
+    }
     return live.id;
-  }, robot);
-  const robotPose = existing?.robotPose ?? await clearPose({ ...robot, h: 0.9 }, 6.4);
+  }, { t, resetHp });
+
+  const killMachine = async (t) => {
+    for (let i = 0; i < 10; i++) {
+      const dead = await H((h, s) => {
+        const live = h.app.game.sys.machines.list.find((e) => e.id === s.id);
+        return !live?.alive;
+      }, t);
+      if (dead) return true;
+      await H((h, s) => {
+        const live = h.app.game.sys.machines.list.find((e) => e.id === s.id);
+        if (!live?.alive) return;
+        live.x = s.x;
+        live.z = s.z;
+        live.vx = 0;
+        live.vz = 0;
+        const p = h.app.game.player;
+        const dy = live.y + 0.55 - (p.y + 1.62);
+        p.yaw = Math.atan2(-(live.x - p.x), -(live.z - p.z));
+        p.pitch = Math.atan2(dy, Math.hypot(live.x - p.x, live.z - p.z));
+      }, t);
+      await fireOnce();
+      await H((h) => h.step(2 / 60));
+    }
+    return H((h, s) => !h.app.game.sys.machines.list.find((e) => e.id === s.id)?.alive, t);
+  };
+
+  const robotSite = await H((h, sand) => {
+    const x = sand.x + 8;
+    const z = sand.z + 10;
+    const y = h.app.game.stage.collision.groundAt(x, z, 1e4, 0);
+    return { x, y, z };
+  }, sites.sand ?? sites.camp);
+  let robot = { id: "stalker-break", type: "stalker", ...robotSite };
+  robot.id = await pinMachine(robot, true);
+  await H((h) => h.step(0.15));
+  const robotLive = await H((h, id) => {
+    const live = h.app.game.sys.machines.list.find((e) => e.id === id);
+    return live ? { id: live.id, type: live.type, x: live.x, y: live.y, z: live.z, h: live.h } : null;
+  }, robot.id);
+  if (!robotLive) throw new Error("no machine to kill");
+  robot = { ...robot, ...robotLive };
+  const robotPose = await openStand({ ...robot, h: robot.h ?? 1.4 }, 6.0);
   if (!robotPose) throw new Error("no clear view of the machine");
   await place(robotPose);
-    await H((h, t) => {
-      const live = h.app.game.sys.machines.list.find((e) => e.id === t.id) ?? h.app.game.sys.machines.list.find((e) => e.alive);
-      if (!live) return;
-      live.x = t.x;
-      live.z = t.z;
-      live.vx = 0;
-      live.vz = 0;
-    }, robot);
-    for (let i = 0; i < 8; i++) {
-      const dead = await H((h, t) => {
-        const live = h.app.game.sys.machines.list.find((e) => e.id === t.id) ?? h.app.game.sys.machines.list.find((e) => e.alive && Math.hypot(e.x - t.x, e.z - t.z) < 4);
-        return !live?.alive;
-      }, robot);
-    if (dead) break;
-    await H((h, t) => {
-      const live = h.app.game.sys.machines.list.find((e) => e.id === t.id) ?? h.app.game.sys.machines.list.find((e) => e.alive);
-      if (!live) return;
-      live.x = t.x;
-      live.z = t.z;
-      live.vx = 0;
-      live.vz = 0;
-    }, robot);
-    await H((h, t) => {
-      const p = h.app.game.player;
-      const live = h.app.game.sys.machines.list.find((e) => e.id === t.id) ?? h.app.game.sys.machines.list.find((e) => e.alive);
-      if (!live) return;
-      const dy = live.y + 0.4 - (p.y + 1.62);
-      p.yaw = Math.atan2(-(live.x - p.x), -(live.z - p.z));
-      p.pitch = Math.atan2(dy, Math.hypot(live.x - p.x, live.z - p.z));
-    }, robot);
-    await fireOnce();
-    await H((h) => h.step(2 / 60));
-  }
-  await H((h) => h.step(0.1));
+  await pinMachine(robot, true);
+  await parkScene({ machine: robot.id });
+  if (!(await killMachine(robot))) throw new Error("machine survived the capture shots");
+  // Let the wreck flash fall off so plates, limbs, sparks and smoke stay readable.
+  await H((h) => h.step(0.22));
   await shot("robot-break");
 
   const organic = existing?.organic ?? await H((h, sand) => {
@@ -225,9 +381,10 @@ try {
   }, organic);
   if (!beast) throw new Error("no creature to kill");
   await H((h) => h.step(0.05));
-  const organicPose = existing?.organicPose ?? await clearPose(beast, 3.4);
+  const organicPose = existing?.organicPose ?? await openStand(beast, 3.4);
   if (!organicPose) throw new Error("no clear view of the creature");
   await place(organicPose);
+  await parkScene({ creature: beast.id });
   for (let i = 0; i < 8; i++) {
     const state = await H((h, o) => {
       const c = h.app.game.sys.fauna.wildlife.list.find((q) => q.id === o.id);
@@ -261,8 +418,56 @@ try {
     return !!c && !c.alive;
   }, beast.id);
   if (!killed) throw new Error("organic target survived the capture shots");
-  await H((h) => h.step(0.26));
+  await H((h) => h.step(0.18));
   await shot("organic-kill");
+  await parkBots();
+  const closeBeast = await H((h, s) => {
+    const x = s.sand.x;
+    const z = s.sand.z;
+    h.spawn(s.organic.species, x, z, 1);
+    const c = h.app.game.sys.fauna.wildlife.list.filter((q) => q.alive && q.species.id === s.organic.species).at(-1)
+      ?? h.app.game.sys.fauna.wildlife.list.find((q) => q.alive && Math.hypot(q.x - x, q.z - z) < 8);
+    if (!c) return null;
+    c.x = x;
+    c.z = z;
+    c.vx = 0;
+    c.vz = 0;
+    return { id: c.id, x: c.x, y: c.y, z: c.z, h: c.h, hp: c.hp };
+  }, { organic, sand: sites.sand ?? sites.camp });
+  if (!closeBeast) throw new Error("no creature for the close organic still");
+  const organicClosePose = await openStand(closeBeast, 8.0);
+  if (!organicClosePose) throw new Error("no clear 8 m view of the creature");
+  await place(organicClosePose);
+  await parkScene({ creature: closeBeast.id });
+  const closeDist = await H((h, s) => Math.hypot(h.app.game.player.x - s.x, h.app.game.player.z - s.z), closeBeast);
+  if (closeDist < 7.5 || closeDist > 10.5) throw new Error(`organic close camera is ${closeDist.toFixed(2)} m`);
+  await aimClose(closeBeast);
+  for (let i = 0; i < 10; i++) {
+    await parkScene({ creature: closeBeast.id });
+    const dead = await H((h, o) => {
+      const c = h.app.game.sys.fauna.wildlife.list.find((q) => q.id === o.id);
+      if (c?.alive) {
+        c.x = o.x;
+        c.z = o.z;
+        c.vx = 0;
+        c.vz = 0;
+      }
+      return !c?.alive;
+    }, closeBeast);
+    if (dead) break;
+    await aimClose(closeBeast);
+    await fireOnce();
+    await H((h) => h.step(2 / 60));
+  }
+  const closeDead = await H((h, id) => {
+    const c = h.app.game.sys.fauna.wildlife.list.find((q) => q.id === id);
+    return !!c && !c.alive;
+  }, closeBeast.id);
+  if (!closeDead) throw new Error("close organic target survived the capture shots");
+  await parkScene({ creature: closeBeast.id });
+  await aimClose({ ...closeBeast, h: 0.35 });
+  await H((h) => h.step(0.16));
+  await shot("organic-kill-close");
 
   const crate = existing?.crate ?? await H((h) => {
     const c = h.app.game.sys.scenery.crates.find((q) => !q.opened) ?? h.app.game.sys.scenery.crates[0];
@@ -319,27 +524,179 @@ try {
       wrap("update");
     });
 
-    await place(robotPose);
-    await H((h, t) => {
-      const g = h.app.game;
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2;
-        g.sys.machines.hunt("drone", { x: t.x + Math.cos(a) * 9, y: t.y, z: t.z + Math.sin(a) * 9 });
+    const windowSite = await H((h) => {
+      const shops = h.app.game.stage.world.cityData?.shops ?? [];
+      const col = h.app.game.stage.collision;
+      for (const pane of h.app.game.sys.scenery.panes) {
+        if (!pane.alive || !String(pane.id).startsWith("window-")) continue;
+        const shop = shops[Number(String(pane.id).slice(7))];
+        if (!shop) continue;
+        for (const dist of [5.4, 6.6, 7.8]) {
+          const x = pane.x + Math.sin(shop.yaw) * dist;
+          const z = pane.z + Math.cos(shop.yaw) * dist;
+          const y = col.groundAt(x, z, pane.y + 4, 0);
+          const eyeY = y + 1.6;
+          const dx = pane.x - x;
+          const dy = pane.y - eyeY;
+          const dz = pane.z - z;
+          const len = Math.hypot(dx, dy, dz) || 1;
+          const hit = col.raycast(x, eyeY, z, dx / len, dy / len, dz / len, Math.max(0.4, len - 0.35));
+          if (hit) continue;
+          return { id: pane.id, x: pane.x, y: pane.y, z: pane.z, h: pane.h, stand: { x, y, z } };
+        }
       }
-    }, robot);
+      return null;
+    });
+    if (!windowSite?.stand) throw new Error("no outdoor window to break");
+    const windowPose = lookAt(windowSite.stand, { x: windowSite.x, y: windowSite.y, z: windowSite.z });
+    const crateChoices = await H((h, s) => {
+      const camp = s.camp;
+      const far = (p) => Math.hypot(p.x - camp.x, p.z - camp.z) > 48;
+      const crates = h.app.game.sys.scenery.crates
+        .filter((q) => q.alive && !q.shattered && q.id !== s.used && far(q))
+        .map((c) => ({ id: c.id, x: c.x, y: c.y, z: c.z, h: 0.7, kind: "crate" }));
+      const cans = h.app.game.sys.scenery.canisters
+        .filter((q) => q.alive && far(q))
+        .map((c) => ({ id: c.id, x: c.x, y: c.y, z: c.z, h: 0.9, kind: "canister" }));
+      return [...crates, ...cans];
+    }, { used: crate.id, camp: sites.camp });
+    let crateClip = null;
+    let crateClipPose = null;
+    for (const dist of [6.4, 7.2, 8.0]) {
+      for (const candidate of crateChoices) {
+        const pose = await strictStand(candidate, dist);
+        if (!pose) continue;
+        crateClip = candidate;
+        crateClipPose = pose;
+        break;
+      }
+      if (crateClipPose) break;
+    }
+    if (!crateClip || !crateClipPose) throw new Error("no crate or barrel with an open camera stand");
+    const crateGap = Math.hypot(crateClipPose.x - crateClip.x, crateClipPose.z - crateClip.z);
+    if (crateGap < 5.5) throw new Error(`crate camera is only ${crateGap.toFixed(2)} m from the prop`);
+    const crateWall = await H((h, pose) => {
+      const col = h.app.game.stage.collision;
+      const eyeY = pose.y + 1.6;
+      let nearest = 99;
+      for (const b of col.colliders) {
+        if (!b.enabled) continue;
+        if (eyeY + 0.5 < b.y0 || eyeY - 1.4 > b.y1) continue;
+        const rx = pose.x - b.x;
+        const rz = pose.z - b.z;
+        let gap;
+        if (b.hx > 0) {
+          const lx = rx * b.cos - rz * b.sin;
+          const lz = rx * b.sin + rz * b.cos;
+          gap = Math.hypot(Math.max(0, Math.abs(lx) - b.hx), Math.max(0, Math.abs(lz) - b.hz));
+        } else {
+          gap = Math.max(0, Math.hypot(rx, rz) - b.r);
+        }
+        if (gap < nearest) nearest = gap;
+      }
+      return nearest;
+    }, crateClipPose);
+    if (crateWall < 4.4) throw new Error(`crate camera is only ${crateWall.toFixed(2)} m from a wall`);
+    const holdRifle = async () => H((h) => {
+      const g = h.app.game;
+      if (g.sys.arsenal.weapons.current !== "rifle") g.sys.arsenal.weapons.equip("rifle");
+      g.inventory.ammo.rifle.mag = 36;
+      g.inventory.ammo.rifle.reserve = 144;
+    });
+    await parkScene();
+    const clipBeast = await H((h, o) => {
+      h.spawn(o.species, o.x, o.z, 1);
+      const c = h.app.game.sys.fauna.wildlife.list.filter((q) => q.alive && q.species.id === o.species).at(-1);
+      if (!c) return null;
+      c.x = o.x;
+      c.z = o.z;
+      c.vx = 0;
+      c.vz = 0;
+      return { id: c.id, x: c.x, y: c.y, z: c.z, h: c.h, species: o.species };
+    }, organic);
+    if (!clipBeast) throw new Error("no creature for the organic clip");
+    const organicClipPose = await strictStand(clipBeast, 8.2) ?? await openStand(clipBeast, 8.2);
+    const slowOrganicPose = await strictStand(clipBeast, 8.4) ?? await openStand(clipBeast, 8.4);
+
+    const aimAt = async (target) => H((h, s) => {
+      const p = h.app.game.player;
+      const dy = (s.y + (s.h ?? 1) * 0.55) - (p.y + 1.62);
+      p.yaw = Math.atan2(-(s.x - p.x), -(s.z - p.z));
+      p.pitch = Math.atan2(dy, Math.hypot(s.x - p.x, s.z - p.z));
+    }, target);
+
     const frames = CLIP_S * FPS;
+    robot.id = await pinMachine({ ...robot, type: "stalker" }, true);
+    await clearWreckage();
+    await place(robotPose);
+    let holdPose = robotPose;
+    let liveBeast = clipBeast;
     for (let i = 0; i < frames; i++) {
       const t = i / FPS;
       await page.evaluate((f) => {
         window.__GUN_FRAME__ = f;
       }, i);
+      await holdRifle();
+      if (i === 0) {
+        await place(robotPose);
+        await pinMachine(robot);
+        await parkScene({ machine: robot.id });
+        holdPose = robotPose;
+      } else if (i === Math.round(3.1 * FPS)) {
+        await clearWreckage();
+        liveBeast = await readyBeast(clipBeast) ?? clipBeast;
+        await place(organicClipPose);
+        await parkScene({ creature: liveBeast.id });
+        holdPose = organicClipPose;
+      } else if (i === Math.round(6.1 * FPS)) {
+        await clearWreckage();
+        await place(crateClipPose);
+        await parkScene();
+        holdPose = crateClipPose;
+      } else if (i === Math.round(8.6 * FPS)) {
+        await clearWreckage();
+        await place(windowPose);
+        await parkScene();
+        holdPose = windowPose;
+      } else if (i === Math.round(10.6 * FPS)) {
+        await place(flashPose);
+        await parkScene();
+        holdPose = flashPose;
+      }
+      await pinPlayer(holdPose);
+      if (t < 3.1) {
+        await pinMachine(robot);
+        await aimAt({ ...robot, h: robot.h ?? 1.4 });
+      } else if (t < 6.1) {
+        const beastAlive = await H((h, s) => {
+          const c = h.app.game.sys.fauna.wildlife.list.find((q) => q.id === s.id);
+          if (c?.alive) {
+            c.x = s.x;
+            c.z = s.z;
+            c.vx = 0;
+            c.vz = 0;
+          }
+          return !!c?.alive;
+        }, liveBeast);
+        if (beastAlive) await aimAt(liveBeast);
+        else await aimClose({ ...liveBeast, h: 0.4 });
+      } else if (t < 8.6) {
+        await aimAt({ ...crateClip, h: crateClip.h ?? 0.7 });
+      } else if (t < 10.6) {
+        await aimAt(windowSite);
+      }
+      const fire = (t > 0.25 && t < 2.7) || (t > 3.25 && t < 5.7) || (t > 6.25 && t < 8.2) || (t > 8.75 && t < 10.3) || (t > 10.75 && t < 11.7);
+      // One 1/60 s tick with fire held so the 1–2 frame muzzle star is in the screenshot.
       await H((h, s) => {
         h.app.input.engaged = true;
         h.app.input.fire = !!s.fire;
-        h.step(1 / 30);
+        h.step(1 / 60);
         h.app.input.fire = false;
-      }, { fire: (t > 0.3 && t < 2.4) || (t > 3.2 && t < 5.0) || (t > 6.0 && t < 8.2) || (t > 9.0 && t < 11.2) });
+      }, { fire });
+      await pinPlayer(holdPose);
       const buf = await page.screenshot({ type: "jpeg", quality: 72, timeout: 120_000 });
+      await H((h) => h.step(1 / 60));
+      await pinPlayer(holdPose);
       await writeFile(path.join(clipDir, `${String(i).padStart(5, "0")}.jpg`), buf);
     }
     const log = await page.evaluate(() => window.__GUN_HEARD__ ?? []);
@@ -360,7 +717,7 @@ try {
       return { medianMs: samples[Math.floor(samples.length / 2)], p95Ms: samples[Math.floor(samples.length * 0.95)], wallMs: performance.now() - t0, fps: 1000 / samples[Math.floor(samples.length / 2)] };
     });
 
-    await writeFile(path.join(out, "sites.json"), JSON.stringify({ phase, lock, fpsSample, errors, frames, heard: heard.length }, null, 2));
+    await writeFile(path.join(out, "sites.json"), JSON.stringify({ phase, lock, fpsSample, errors, frames, heard: heard.length, crateClip, crateClipPose, crateGap, crateWall, windowSite }, null, 2));
 
     const pcmPage = await browser.newPage();
     await pcmPage.goto(`${server.base}/play/?qa=1`);
@@ -431,19 +788,61 @@ try {
       const slowDir = path.join(root, "artifacts/tmp/gun-impact", "slow");
       await rm(slowDir, { recursive: true, force: true });
       await mkdir(slowDir, { recursive: true });
-      await place(robotPose);
-      await H((h, t) => {
-        h.app.game.sys.machines.hunt("drone", { x: t.x, y: t.y, z: t.z });
-      }, robot);
       const slowFrames = 90;
+      robot.id = await pinMachine({ ...robot, type: "stalker" }, true);
+      await clearWreckage();
+      await place(robotPose);
+      await parkScene({ machine: robot.id });
+      await H((h) => {
+        h.app.game.sys.arsenal.weapons.equip("rifle");
+        h.app.game.inventory.ammo.rifle.mag = 36;
+        h.app.game.inventory.ammo.rifle.reserve = 144;
+      });
+      const slowBeast = await H((h, o) => {
+        h.spawn(o.species, o.x, o.z, 1);
+        const c = h.app.game.sys.fauna.wildlife.list.filter((q) => q.alive && q.species.id === o.species).at(-1);
+        if (!c) return null;
+        c.x = o.x;
+        c.z = o.z;
+        c.vx = 0;
+        c.vz = 0;
+        return { id: c.id, x: c.x, y: c.y, z: c.z, h: c.h, species: o.species };
+      }, organic);
+      let liveSlow = slowBeast;
       for (let i = 0; i < slowFrames; i++) {
+        if (i === 45 && liveSlow) {
+          await clearWreckage();
+          liveSlow = await readyBeast(liveSlow) ?? liveSlow;
+          await place(slowOrganicPose);
+          await parkScene({ creature: liveSlow.id });
+        }
+        await pinPlayer(i < 45 ? robotPose : slowOrganicPose);
+        if (i < 45) {
+          await pinMachine(robot);
+          await aimAt({ ...robot, h: robot.h ?? 1.4 });
+        } else if (liveSlow) {
+          const beastAlive = await H((h, s) => {
+            const c = h.app.game.sys.fauna.wildlife.list.find((q) => q.id === s.id);
+            if (c?.alive) {
+              c.x = s.x;
+              c.z = s.z;
+              c.vx = 0;
+              c.vz = 0;
+            }
+            return !!c?.alive;
+          }, liveSlow);
+          if (beastAlive) await aimAt(liveSlow);
+          else await aimClose({ ...liveSlow, h: 0.4 });
+        }
+        const slowFire = (i >= 6 && i <= 28) || (i >= 50 && i <= 74);
         await H((h, s) => {
           h.app.input.engaged = true;
           h.app.input.fire = !!s.fire;
           h.step(1 / 60);
           h.app.input.fire = false;
-        }, { fire: i === 8 || i === 28 || i === 52 });
+        }, { fire: slowFire });
         const buf = await page.screenshot({ type: "jpeg", quality: 78, timeout: 120_000 });
+        await pinPlayer(i < 45 ? robotPose : slowOrganicPose);
         await writeFile(path.join(slowDir, `${String(i).padStart(5, "0")}.jpg`), buf);
       }
       slow = path.join(root, "docs/qa/gun-impact", "after-slow.mp4");

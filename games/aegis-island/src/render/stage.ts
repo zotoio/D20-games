@@ -320,6 +320,7 @@ export class Stage {
   /** Relights, re-fogs and re-sorts the world around the camera. Call once per rendered frame. */
   update(dt: number, alert: number): void {
     const cam = this.camera.position;
+    this.fx.lookFrom(cam);
     shared.uTime.value += dt;
     shared.uAlert.value = alert;
     this.biome = biomeAt(this.world, cam.x, cam.z);

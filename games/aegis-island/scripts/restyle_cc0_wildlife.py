@@ -366,7 +366,7 @@ def _smooth(edge0: float, edge1: float, value: float) -> float:
 
 
 def reshape_tapir() -> None:
-    """Turn the cow into a tapir: drop the horns, hang a short trunk, keep the heavy barrel."""
+    """Turn the cow into a tapir: drop the horns, hang a trunk, carry the head low."""
     arm = armature()
     objs = [o for o in meshes() if o.vertex_groups and not o.name.startswith("glint") and "sphere" not in o.name.lower()]
     if not objs or arm is None or "Head" not in arm.pose.bones:
@@ -395,24 +395,33 @@ def reshape_tapir() -> None:
             horn_w = _smooth(head.z + 0.01 * height, head.z + 0.06 * height, co.z) * _smooth(0.04 * height, 0.1 * height, abs(co.x)) * (1.0 - _smooth(0.08 * length, 0.16 * length, abs(along)))
             if horn_w > 0.0:
                 dz -= (co.z - (head.z + 0.01 * height)) * horn_w
-                dx -= co.x * 0.35 * horn_w
-            ear_w = _smooth(head.z - 0.02 * height, head.z + 0.03 * height, co.z) * _smooth(0.05 * height, 0.12 * height, abs(co.x)) * (1.0 - horn_w) * (1.0 - _smooth(0.06 * length, 0.14 * length, abs(along)))
+                dx -= co.x * 0.55 * horn_w
+            ear_w = _smooth(head.z - 0.04 * height, head.z + 0.02 * height, co.z) * _smooth(0.04 * height, 0.1 * height, abs(co.x)) * (1.0 - horn_w) * (1.0 - _smooth(0.05 * length, 0.12 * length, abs(along)))
             if ear_w > 0.0:
-                dx -= co.x * 0.28 * ear_w
-                dz += 0.015 * height * ear_w
-                dy -= fwd * 0.01 * length * ear_w
-            muzzle_start = -0.04 * length
-            muzzle_w = _smooth(muzzle_start, muzzle_start + 0.05 * length, along) * (1.0 - horn_w) * (1.0 - ear_w)
+                dx -= co.x * 0.62 * ear_w
+                dz -= max(0.0, co.z - (head.z + 0.02 * height)) * 0.7 * ear_w
+                dy -= fwd * 0.012 * length * ear_w
+            # Carry the skull lower and shorter than a cow, so the profile reads as a tapir.
+            head_w = _smooth(-0.08 * length, 0.02 * length, along) * (1.0 - _smooth(0.1 * length, 0.2 * length, along)) * _smooth(0.42, 0.62, up)
+            if head_w > 0.0:
+                dz -= 0.07 * height * head_w
+                dy -= fwd * 0.02 * length * head_w
+            muzzle_start = -0.02 * length
+            muzzle_w = _smooth(muzzle_start, muzzle_start + 0.04 * length, along) * (1.0 - horn_w) * (1.0 - ear_w)
             if muzzle_w > 0.0:
                 t = min(1.0, max(0.0, (along - muzzle_start) / max(0.04, muzzle_len - muzzle_start)))
-                new_along = muzzle_start + (along - muzzle_start) * 0.62
-                dy += (head.y + fwd * new_along - co.y) * muzzle_w
-                dz -= (0.04 + 0.22 * t) * height * muzzle_w
-                if co.z < head.z - 0.01 * height:
-                    dz -= 0.08 * height * t * muzzle_w
-                dx += co.x * 0.22 * t * muzzle_w
+                # A tapir trunk reaches forward and hangs, it does not stop at a cow muzzle.
+                dy += fwd * (0.04 + 0.16 * t) * length * muzzle_w
+                dz -= (0.05 + 0.34 * t) * height * muzzle_w
+                dx -= co.x * (0.18 + 0.42 * t) * muzzle_w
+                if t > 0.72:
+                    dz -= 0.06 * height * muzzle_w
             udder_w = _smooth(0.16, 0.28, front) * (1.0 - _smooth(0.5, 0.64, front)) * (1.0 - _smooth(0.28, 0.4, up))
             dz += (z0 + 0.38 * height - co.z) * udder_w
+            # Shorten the legs a little so the barrel sits lower, without lifting the feet.
+            leg_w = (1.0 - _smooth(0.22, 0.4, up)) * (1.0 - muzzle_w)
+            if leg_w > 0.0 and co.z > z0 + 0.02 * height:
+                dz -= (co.z - z0) * 0.12 * leg_w
             if abs(dx) + abs(dy) + abs(dz) > 1e-6:
                 co.x += dx
                 co.y += dy

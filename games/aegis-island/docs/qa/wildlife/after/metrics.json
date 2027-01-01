@@ -1,6 +1,6 @@
 {
   "stage": "after",
-  "timestamp": "2027-01-01T18:48:42.396Z",
+  "timestamp": "2027-01-01T19:03:48.118Z",
   "gpu": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
   "shots": {
     "shellback": {
@@ -24,8 +24,8 @@
     "moss-tapir": {
       "biome": "rainforest",
       "creatures": 1,
-      "triangles": 122456987,
-      "calls": 898
+      "triangles": 122609615,
+      "calls": 832
     },
     "vine-serpent": {
       "biome": "rainforest",
@@ -36,8 +36,8 @@
     "basalt-ox": {
       "biome": "volcano",
       "creatures": 1,
-      "triangles": 86300842,
-      "calls": 2063
+      "triangles": 83829172,
+      "calls": 1014
     }
   },
   "errors": []

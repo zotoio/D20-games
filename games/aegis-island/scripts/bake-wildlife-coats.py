@@ -262,8 +262,8 @@ def bake(data: dict) -> None:
     mark = lift(as_rgb(data["mark"]))
     if sid == "moss-tapir":
         # Dark rainforest hide. The donkey palette reads as a pale farm animal.
-        hide = np.array([0.23, 0.2, 0.16], dtype=np.float32)
-        mark = np.array([0.34, 0.3, 0.23], dtype=np.float32)
+        hide = np.array([0.16, 0.14, 0.12], dtype=np.float32)
+        mark = np.array([0.26, 0.22, 0.17], dtype=np.float32)
     if sid == "basalt-ox":
         # Volcanic hide stays charcoal. The pale leather lift reads as a farm cow.
         hide = np.array([0.2, 0.18, 0.16], dtype=np.float32)

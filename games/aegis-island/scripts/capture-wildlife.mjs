@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright";
 import { ARGS, hooks, open, serve, waitScreen } from "./lib.mjs";
@@ -65,6 +65,14 @@ const browser = await chromium.launch({
 });
 
 const metrics = { stage, timestamp: new Date().toISOString(), gpu: "", shots: {}, errors: [] };
+if (ONLY.size) {
+  try {
+    const previous = JSON.parse(await readFile(path.join(outDir, "metrics.json"), "utf8"));
+    if (previous?.shots) metrics.shots = previous.shots;
+  } catch {
+    // First capture of this stage has no metrics yet.
+  }
+}
 
 async function settle(page, seconds = 0.8) {
   await hooks(page, (h, s) => h.step(s, true), seconds);
@@ -162,9 +170,9 @@ try {
     const side = dist < 3 ? 0.42 : 0.55;
     const ox = a.species.id === "basalt-ox";
     window.__WILDLIFE_LENS__ = {
-      at: [g.player.x + Math.cos(g.player.yaw) * side, a.y + (ox ? 1.35 : Math.max(0.42, a.h * 0.52)), g.player.z - Math.sin(g.player.yaw) * side],
-      to: [a.x, a.y + (ox ? Math.max(0.7, a.h * 0.38) : a.h * (a.species.plan === "serpent" ? 0.55 : 0.46)), a.z],
-      fov: ox ? 40 : dist < 3 ? 36 : 42,
+      at: [g.player.x + Math.cos(g.player.yaw) * side, a.y + (ox ? 1.55 : Math.max(0.42, a.h * 0.52)), g.player.z - Math.sin(g.player.yaw) * side],
+      to: [a.x, a.y + (ox ? Math.max(0.85, a.h * 0.46) : a.h * (a.species.plan === "serpent" ? 0.55 : 0.46)), a.z],
+      fov: ox ? 38 : dist < 3 ? 36 : 42,
     };
     h.step(0.02, true);
     // Keep the animal planted until the screenshot. The next step would walk it off the mark.
@@ -192,27 +200,33 @@ try {
           x = w.forest.x;
           z = w.forest.z;
         } else if (spec.biome === "volcano") {
-          // Ash is splatB channel 1. The pale ring is the road in channel 2, so keep the ox off it.
+          // splatB.g is ash. splatB.b is a signed road distance: (value * 32) - 8, negative on the road.
+          const sample = (sx, sz) => {
+            const ix = Math.max(0, Math.min(1024, Math.round((sx + 1024) / 2)));
+            const iz = Math.max(0, Math.min(1024, Math.round((sz + 1024) / 2)));
+            const i = (iz * 1025 + ix) * 4;
+            return { lava: w.splatB[i] / 255, ash: w.splatB[i + 1] / 255, road: (w.splatB[i + 2] / 255) * 32 - 8, paved: w.splatB[i + 3] / 255 };
+          };
           let best = -1e9;
-          for (let a = 0; a < Math.PI * 2; a += 0.18) {
-            for (const rad of [w.volcano.rim + 8, w.volcano.rim + 16, w.volcano.rim + 24, w.volcano.rim + 34, w.volcano.rim + 46]) {
+          for (let a = 0; a < Math.PI * 2; a += 0.16) {
+            for (const rad of [w.volcano.rim + 6, w.volcano.rim + 16, w.volcano.rim + 28, w.volcano.rim + 42, w.volcano.rim + 56]) {
               const sx = w.volcano.x + Math.cos(a) * rad;
               const sz = w.volcano.z + Math.sin(a) * rad;
-              const ix = Math.max(0, Math.min(1024, Math.round((sx + 1024) / 2)));
-              const iz = Math.max(0, Math.min(1024, Math.round((sz + 1024) / 2)));
-              const ash = w.splatB[(iz * 1025 + ix) * 4 + 1] / 255;
-              const road = w.splatB[(iz * 1025 + ix) * 4 + 2] / 255;
+              const ground = sample(sx, sz);
               const h0 = g.stage.collision.groundAt(sx, sz, 1e4, 0);
-              if (ash < 0.72 || road > 0.45 || h0 < 130 || h0 > 188) continue;
-              let rise = 0;
+              if (ground.lava > 0.15 || ground.ash < 0.7 || ground.road < 8 || ground.paved > 0.25 || h0 < 156 || h0 > 184) continue;
+              let drop = 0;
               let slope = 0;
-              for (const [dx, dz] of [[4, 0], [-4, 0], [0, 4], [0, -4], [7, 3], [-6, 5]]) {
+              let clear = true;
+              for (const [dx, dz] of [[5, 0], [-5, 0], [0, 5], [0, -5], [8, 4], [-7, 6]]) {
                 const h = g.stage.collision.groundAt(sx + dx, sz + dz, 1e4, 0);
+                const near = sample(sx + dx, sz + dz);
                 slope += Math.abs(h - h0);
-                if (h - h0 > rise) rise = h - h0;
+                if (h0 - h > drop) drop = h0 - h;
+                if (near.lava > 0.2 || near.ash < 0.55 || near.road < 5) clear = false;
               }
-              if (rise > 3.5 || slope < 1.5 || slope > 18) continue;
-              const score = ash * 8 - road * 6 - rise - Math.abs(h0 - 168) * 0.04;
+              if (!clear || drop > 4.5 || slope < 0.8 || slope > 22) continue;
+              const score = ground.ash * 6 + Math.min(ground.road, 20) * 0.08 - drop - Math.abs(h0 - 162) * 0.05;
               if (score > best) {
                 best = score;
                 x = sx;
@@ -222,9 +236,11 @@ try {
           }
           if (best < -1e8) {
             x = w.volcano.x;
-            z = w.volcano.z + w.volcano.rim + 16;
+            z = w.volcano.z + w.volcano.rim + 28;
           }
           y = g.stage.collision.groundAt(x, z, 1e4, 0);
+          // Look uphill toward the crater so the ash stays behind the ox.
+          spec.yaw = Math.atan2(-(w.volcano.x - x), -(w.volcano.z - z));
         } else if (spec.biome === "caves") {
           const room = [...w.caveNodes].sort((a, b) => b.r - a.r)[0] ?? w.caveNodes[0];
           x = room.x;
@@ -256,7 +272,7 @@ try {
           }
         }
         if (spec.biome !== "caves" && spec.biome !== "coast" && g.sys.lamp.on) g.sys.lamp.toggle();
-        const yaw = spec.biome === "volcano" ? Math.atan2(-(w.volcano.x - x), -(w.volcano.z - z)) : 0.35;
+        const yaw = spec.biome === "volcano" ? spec.yaw ?? 0.35 : 0.35;
         h.setState({ x, y, z, yaw, time: spec.biome === "caves" ? 0.55 : spec.biome === "volcano" ? 0.58 : 0.48, god: true });
         h.spawn(spec.id, x + 2.4, z, 1, 0);
         if (spec.biome === "caves") {
@@ -285,9 +301,9 @@ try {
       const a = h.app.game.sys.fauna.wildlife.list.find((c) => c.species.id === spec.id);
       if (!a) return 2.2;
       const close = a.species.id === "moss-tapir"
-        ? 3.15
+        ? 3.7
         : a.species.id === "basalt-ox"
-          ? 5.4
+          ? 5.8
           : a.species.plan === "serpent"
             ? 1.7
             : a.species.plan === "fish"
@@ -306,7 +322,7 @@ try {
     const close = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 90 });
     await writeFile(path.join(outDir, `${id}-close.jpg`), Buffer.from(close.data, "base64"));
 
-    await hooks(page, frameAnimal, { id, dist: Math.min(5.6, Math.max(3.2, closeDist * 1.7)) });
+    await hooks(page, frameAnimal, { id, dist: id === "basalt-ox" ? 6.6 : id === "moss-tapir" ? 4.1 : Math.min(5.6, Math.max(3.2, closeDist * 1.7)) });
     await hooks(page, (h) => {
       h.app.game.stage.showView = false;
       h.app.game.stage.viewScene.visible = false;

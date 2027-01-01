@@ -573,6 +573,14 @@ describe("TreeGen and Bloodshot landing demos", () => {
       const poster = findAll(treegen, (n) => n.classList.contains("treegen-poster"))[0]!;
       expect(poster.getAttribute("src")).toBe("./demos/treegen/aegis-coconut-palm/poster.jpg");
 
+      const bench = findAll(root, (n) => n.getAttribute("data-blood-bench") === "")[0]!;
+      expect(bench).toBeTruthy();
+      expect(findAll(bench, (n) => n.tagName === "CANVAS")).toHaveLength(4);
+      expect(findAll(root, (n) => n.classList.contains("blood-results"))).toHaveLength(0);
+      const stone = findAll(bench, (n) => n.getAttribute("data-blood-stone") === "")[0]!;
+      const stoneText = stone.children.filter((child) => typeof child === "string").join("");
+      expect(stoneText).toContain("opt-in");
+
       const reel = findAll(root, (n) => n.classList.contains("bloodshot-reel"))[0]!;
       const video = findAll(reel, (n) => n.tagName === "VIDEO")[0]!;
       expect(video.getAttribute("src")).toBeNull();

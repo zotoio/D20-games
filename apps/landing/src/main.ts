@@ -9,6 +9,7 @@ import "@demos/showcase-ui/styles/showcase.css";
 
 import { SiteCatalogSchema } from "@demos/hosting/browser";
 import { applyMunsellPalette, el } from "@demos/showcase-ui";
+import { mountBloodBench } from "./ui/blood-bench.ts";
 import { mountBloodshotReel } from "./ui/bloodshot-reel.ts";
 import { renderLandingPage } from "./ui/render.ts";
 import { mountTreeGenDemo } from "./ui/treegen-demo.ts";
@@ -25,6 +26,7 @@ async function boot(): Promise<void> {
     const catalog = SiteCatalogSchema.parse(raw);
     renderLandingPage(root, catalog);
     mountTreeGenDemo(root);
+    mountBloodBench(root);
     mountBloodshotReel(root);
     if (window.location.hash.length > 1) {
       const target = document.getElementById(window.location.hash.slice(1));

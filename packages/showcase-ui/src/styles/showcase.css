@@ -783,19 +783,73 @@ a:hover {
   max-width: 74ch;
 }
 
-.blood-results {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.9rem;
-  display: block;
-  overflow-x: auto;
+.blood-bench {
+  margin: 0 0 22px;
 }
 
-.blood-results th,
-.blood-results td {
-  border-bottom: 1px solid color-mix(in srgb, var(--ink-secondary) 35%, transparent);
-  padding: 8px 10px;
-  text-align: left;
+.blood-bench-status,
+.blood-meta,
+.blood-stone {
+  margin: 0 0 10px;
+  color: var(--ink-secondary);
+  font-size: 0.92rem;
+  max-width: 74ch;
+}
+
+.blood-bench-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.blood-lane {
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: #141820;
+}
+
+.blood-lane figcaption {
+  margin: 0 0 8px;
+  color: var(--ink-primary);
+  letter-spacing: 0.04em;
+}
+
+.blood-canvas,
+.blood-spark {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: manipulation;
+}
+
+.blood-canvas {
+  border-radius: 8px;
+  background: #10141c;
+}
+
+.blood-ms {
+  margin: 8px 0 4px;
+  color: var(--accent-gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.blood-speedup {
+  display: inline-block;
+  margin: 12px 0;
+  padding: 8px 14px;
+  min-height: 44px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent-teal) 22%, transparent);
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+
+@media (max-width: 720px) {
+  .blood-bench-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Workflow Primers & 8 Stages */

@@ -28,6 +28,11 @@ describe("blood wasm", () => {
     const data = new Float32Array([1, 1, 0, 2, 1, 0, 0]);
     expect(kernels!.stepParticles(1 / 60, 0, -1, 0, pos, vel, look, data)).toBe(true);
     expect(pos[0]).toBeGreaterThan(0);
+
+    const stone = kernels!.fillImpulse(0, 8000);
+    expect(stone).not.toBeNull();
+    expect(stone![0].length).toBe(Math.floor(8000 * 2.1));
+    expect(stone![0].some((v) => v !== 0)).toBe(true);
   });
 
   it("returns null when the module is asked for a bad grid", async () => {

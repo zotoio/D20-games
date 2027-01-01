@@ -28,6 +28,13 @@ export interface BloodKernels {
     look: Float32Array,
     data: Float32Array,
   ): boolean;
+  /** Shipped `impulse_fill`. Kind 0 is the stone hall. Games keep this on TypeScript. */
+  fillImpulse(kind: number, sampleRate: number): readonly [Float32Array, Float32Array] | null;
+}
+
+export interface BloodLoadStats {
+  bytes: number;
+  instantiateMs: number;
 }
 
 interface Exports {
@@ -64,11 +71,13 @@ interface Exports {
     data: number,
     dataLen: number,
   ): number;
+  impulse_fill(kind: number, sampleRate: number, left: number, leftLen: number, right: number, rightLen: number): number;
 }
 
 let loaded: BloodKernels | null = null;
 let loading: Promise<BloodKernels | null> | null = null;
 let wanted = false;
+let stats: BloodLoadStats | null = null;
 
 /** Player opt-in. Default off. Turning it on starts the lazy load. */
 export function setBloodWanted(on: boolean): void {
@@ -78,6 +87,16 @@ export function setBloodWanted(on: boolean): void {
 
 export function bloodKernels(): BloodKernels | null {
   return wanted ? loaded : null;
+}
+
+/** Bytes and compile-plus-instantiate time from the last successful load. */
+export function bloodLoadStats(): BloodLoadStats | null {
+  return stats;
+}
+
+/** URL of the shipped module, for a size check. */
+export function bloodWasmHref(): string {
+  return new URL("./d20kernels.wasm", import.meta.url).href;
 }
 
 /** Lazy-load the module. Any failure returns null and leaves TypeScript in charge. */
@@ -101,10 +120,13 @@ async function wasmBytes(): Promise<ArrayBuffer> {
 
 async function instantiate(): Promise<BloodKernels | null> {
   const bytes = await wasmBytes();
+  const started = performance.now();
   const { instance } = await WebAssembly.instantiate(bytes);
+  const instantiateMs = performance.now() - started;
   const e = instance.exports as unknown as Exports;
-  if (!e.memory || !e.blood_alloc || !e.fill_fbm || !e.pink_fill || !e.particles_step) return null;
+  if (!e.memory || !e.blood_alloc || !e.fill_fbm || !e.pink_fill || !e.particles_step || !e.impulse_fill) return null;
   e.__wasm_call_ctors();
+  stats = { bytes: bytes.byteLength, instantiateMs };
   loaded = bind(e);
   return loaded;
 }
@@ -169,6 +191,24 @@ function bind(e: Exports): BloodKernels {
         return rc === 0;
       } catch {
         return false;
+      }
+    },
+    fillImpulse(kind, sampleRate) {
+      try {
+        const seconds = kind === 0 ? 2.1 : 4.3;
+        const len = Math.max(1, Math.floor(sampleRate * seconds));
+        const left = alloc(len * 4);
+        const right = alloc(len * 4);
+        const rc = e.impulse_fill(kind >>> 0, sampleRate >>> 0, left, len, right, len);
+        const pair =
+          rc === 0
+            ? ([new Float32Array(e.memory.buffer, left, len).slice(), new Float32Array(e.memory.buffer, right, len).slice()] as const)
+            : null;
+        e.blood_free(left, len * 4);
+        e.blood_free(right, len * 4);
+        return pair;
+      } catch {
+        return null;
       }
     },
   };

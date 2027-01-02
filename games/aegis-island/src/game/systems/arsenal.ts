@@ -1,4 +1,4 @@
-import { STARTER } from "../../content/weapons.ts";
+import { STARTER, WEAPON_IDS, type WeaponId } from "../../content/weapons.ts";
 import type { Game } from "../game.ts";
 import { type Frame, System } from "../system.ts";
 import { WeaponView } from "../weapons.ts";
@@ -16,16 +16,14 @@ export class Arsenal extends System {
       shake: (k) => game.sys.camera.shake(k),
       patchSettings: (patch) => game.ui.patchSettings(patch),
       haptics: () => game.settings.touchHaptics,
-      spray: (from, dir) => {
-        const wind = game.stage.climate.now.wind;
-        game.sys.wildfire.spray(from, dir, Math.sin(game.player.yaw) * wind * 0.2, Math.cos(game.player.yaw) * wind * 0.2);
-      },
+      spray: (...a) => game.sys.wildfire.spray(...a),
     });
     game.bus.on("playerBack", () => {
-      const pistol = game.inventory.ammo.pistol;
-      pistol.reserve = Math.max(pistol.reserve, STARTER.respawnReserve);
-      const rifle = game.inventory.ammo.rifle;
-      rifle.reserve = Math.max(rifle.reserve, STARTER.rifleReserve);
+      const top: Partial<Record<WeaponId, number>> = STARTER.respawnReserve;
+      for (const w of WEAPON_IDS) {
+        const spare = game.inventory.ammo[w];
+        spare.reserve = Math.max(spare.reserve, top[w] ?? 0);
+      }
     });
   }
 

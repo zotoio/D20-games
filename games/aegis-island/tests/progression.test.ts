@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CACHES } from "../src/content/caches.ts";
 import { KITS, STARTER, WEAPONS, WEAPON_IDS } from "../src/content/weapons.ts";
-import { newInventory } from "../src/game/save.ts";
+import { blankSave, newInventory, parseSave } from "../src/game/save.ts";
 import { generateWorld } from "../src/world/worldgen.ts";
 
 describe("weapon progression", () => {
@@ -12,6 +12,29 @@ describe("weapon progression", () => {
     expect(KITS.rifle).toEqual(STARTER.weapons);
     expect(inv.weapons).not.toContain("hmg");
     expect(inv.weapons).not.toContain("scatter");
+  });
+
+  it("remembers unlocked weapons and opened caches in a save", () => {
+    const s = blankSave(1977, "story", newInventory());
+    s.inventory.weapons.push("hmg", "flame");
+    s.inventory.equipped = "flame";
+    s.world.caches = ["cache-hmg", "cache-flame"];
+    const back = parseSave(JSON.stringify(s));
+    expect(back.ok && back.data.inventory.weapons).toEqual(["pistol", "rifle", "hmg", "flame"]);
+    expect(back.ok && back.data.world.caches).toEqual(["cache-hmg", "cache-flame"]);
+  });
+
+  it("still loads saves from before the new weapons", () => {
+    const s = JSON.parse(JSON.stringify(blankSave(1977, "story", newInventory())));
+    s.inventory.weapons = ["rifle"];
+    s.inventory.equipped = "rifle";
+    delete s.world.caches;
+    for (const w of ["pistol", "hmg", "flame"]) {
+      delete s.inventory.ammo[w];
+      delete s.inventory.upgrades[w];
+    }
+    const back = parseSave(JSON.stringify(s));
+    expect(back.ok && back.data.inventory.ammo.hmg.mag).toBe(WEAPONS.hmg.mag);
   });
 
   it("keeps the light rifle and pistol below the old high-calibre rifle", () => {

@@ -176,6 +176,13 @@ export class Combat {
     this.ev.landed(h.target, amount, h.head, by, kind);
   }
 
+  /** Fire damage: no shove and no weak points. */
+  scald(t: Target, dmg: number, by: Target | null, kind: DamageKind, at: P3): void {
+    if (!t.alive || dmg <= 0) return;
+    t.hit(dmg, by, kind, at);
+    this.ev.landed(t, dmg, false, by, kind);
+  }
+
   /** Directional shove from the shot, scaled by damage. Static props stay put. */
   private knock(h: TraceHit, dmg: number): void {
     const t = h.target;

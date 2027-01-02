@@ -76,6 +76,8 @@ export class Bot implements Target {
   warnPose = 0;
   lastKnown: P3 | null = null;
   huntLost = 0;
+  private fire: P3 | null = null;
+  private fireFor = 0;
   private readonly stage: Stage;
   private readonly combat: Combat;
   private readonly ev: BotEvents;
@@ -282,6 +284,13 @@ export class Bot implements Target {
     });
   }
 
+  /** Runs from flames for a moment. */
+  flee(from: P3, seconds: number): void {
+    if (!this.alive || this.vehicle || this.puppet) return;
+    this.fire = { x: from.x, y: from.y, z: from.z };
+    this.fireFor = seconds;
+  }
+
   private decide(vehicles: readonly Vehicle[]): void {
     let best: Target | null = null;
     let score = this.betrayed ? 240 : 75;
@@ -336,7 +345,16 @@ export class Bot implements Target {
     let speed = 4.6;
     this.crouch = false;
     const t = this.target;
-    if ((this.state === "fight" || this.state === "cover") && t) {
+    if (this.fire && (this.fireFor -= dt) > 0) {
+      const ex = this.x - this.fire.x;
+      const ez = this.z - this.fire.z;
+      const d = Math.hypot(ex, ez);
+      dx = d > 0.1 ? ex / d : Math.sin(this.yaw);
+      dz = d > 0.1 ? ez / d : Math.cos(this.yaw);
+      speed = 6.4;
+      this.yaw = dampAngle(this.yaw, Math.atan2(-dx, -dz), 9, dt);
+      this.pitch = damp(this.pitch, 0, 5, dt);
+    } else if ((this.state === "fight" || this.state === "cover") && t) {
       const hunt = !this.seen && this.betrayed ? (this.lastKnown ?? t) : t;
       const flank = this.betrayed ? (this.seen ? 4.5 : 9) * this.strafe : 0;
       const ex = hunt.x - this.x + (-(hunt.z - this.z) / (Math.hypot(hunt.x - this.x, hunt.z - this.z) || 1)) * flank;

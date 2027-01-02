@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { loadPbrCutoutTexture, publicAssetUrl } from "@demos/render";
+import { FIRE_CELL } from "../world/fire.ts";
 import { CELL, GRID, HALF, type Placement, type World } from "../world/types.ts";
 import { loadTreeKit, type KitPart } from "./treegen-kit.ts";
 import { patch } from "./materials.ts";
@@ -15,6 +16,8 @@ interface Archetype {
   width: number;
   capNear: number;
   capMid: number;
+  /** Where the fronds meet the trunk, for trees whose trunk leans. */
+  hub?: readonly [number, number, number];
 }
 
 interface Part {
@@ -64,9 +67,23 @@ const WIND = /* glsl */ `
   ) * (0.4 + gust * 0.8);
 }`;
 
-function windMaterial(mat: THREE.MeshStandardMaterial, key: string, sway: number, flutter: number, leaf: boolean): THREE.MeshStandardMaterial {
+/** Top of the trunk in the palm kit, scaled to 9.2 m. */
+const PALM_HUB = [0.63, 6.1, 0.14] as const;
+
+/** A charred palm (dark instance tint) loses the frond ribs that share its trunk mesh. */
+const SHED_FRONDS = `{
+  #ifdef USE_INSTANCING_COLOR
+    float shed = 1.0 - smoothstep(0.35, 0.6, instanceColor.r);
+    vec3 hub = vec3(${PALM_HUB.map((v) => v.toFixed(2)).join(", ")});
+    vec3 off = position - hub;
+    float far = smoothstep(0.3, 0.7, length(off)) * smoothstep(-2.6, -2.0, off.y) * smoothstep(0.25, 0.5, length(off.xz) + max(off.y, 0.0));
+    transformed = mix(transformed, hub + off * 0.1, shed * far);
+  #endif
+}`;
+
+function windMaterial(mat: THREE.MeshStandardMaterial, key: string, sway: number, flutter: number, leaf: boolean, shed = ""): THREE.MeshStandardMaterial {
   return patch(mat, `wind-${key}`, (s) => {
-    s.vertexShader = s.vertexShader.replace("#include <begin_vertex>", WIND.replaceAll("SWAY", sway.toExponential(3)).replace("FLUTTER", flutter.toFixed(4)));
+    s.vertexShader = s.vertexShader.replace("#include <begin_vertex>", WIND.replaceAll("SWAY", sway.toExponential(3)).replace("FLUTTER", flutter.toFixed(4)) + shed);
     if (leaf) {
       // Leaves glow softly with subsurface sun translucency when backlit; up-biased normals keep crowns lush.
       s.fragmentShader = s.fragmentShader
@@ -194,6 +211,10 @@ function flowerGeometry(): THREE.BufferGeometry {
   return g;
 }
 
+/** One texel per fire cell: how far the grass there has burnt down. */
+const SCORCH_RES = Math.round((HALF * 2) / FIRE_CELL);
+const scorchMap = { value: null as THREE.DataTexture | null };
+
 /**
  * Ground cover that lives entirely on the GPU: a fixed set of instances wraps around the camera
  * and reads terrain height and splat weights in the vertex shader. No CPU work per frame.
@@ -224,8 +245,9 @@ function groundCover(geo: THREE.BufferGeometry, count: number, radius: number, t
     s.uniforms.tHeight = { value: tex.height };
     s.uniforms.tSplatA = { value: tex.splatA };
     s.uniforms.tSplatB = { value: tex.splatB };
+    s.uniforms.tScorch = scorchMap;
     s.vertexShader = s.vertexShader
-      .replace("#include <common>", `#include <common>\nuniform highp sampler2D tHeight; uniform sampler2D tSplatA; uniform sampler2D tSplatB; varying float vCover; varying float vTone; varying float vPatch; varying float vDry;`)
+      .replace("#include <common>", `#include <common>\nuniform highp sampler2D tHeight; uniform sampler2D tSplatA; uniform sampler2D tSplatB; uniform sampler2D tScorch; varying float vScorch; varying float vCover; varying float vTone; varying float vPatch; varying float vDry;`)
       .replace(
         "#include <begin_vertex>",
         /* glsl */ `
@@ -247,6 +269,8 @@ function groundCover(geo: THREE.BufferGeometry, count: number, radius: number, t
         float dist = length(wpos - cameraPosition.xz);
         float heightVar = mix(0.66, 1.38, clamp(pWave * 0.75 + off.y * 0.35, 0.0, 1.0));
         float size = smoothstep(off.y * 0.75, off.y * 0.75 + 0.22, cover) * (1.0 - smoothstep(${(radius * 0.72).toFixed(1)}, ${(radius * 0.98).toFixed(1)}, dist)) * heightVar;
+        vScorch = texture2D(tScorch, (wpos + ${HALF.toFixed(1)}) / ${(HALF * 2).toFixed(1)}).r;
+        size *= 1.0 - vScorch * 0.8;
         vCover = position.y; vTone = off.y; vPatch = pWave; vDry = clamp(sa.g * 1.35 + smoothstep(0.58, 0.92, pWave) * 0.45, 0.0, 1.0);
         vec3 lp = mat3(instanceMatrix) * position * size * ${scale.toFixed(2)};
         float bendK = lp.y * lp.y;
@@ -260,7 +284,7 @@ function groundCover(geo: THREE.BufferGeometry, count: number, radius: number, t
       )
       .replace("#include <beginnormal_vertex>", "vec3 objectNormal = inverse(mat3(instanceMatrix)) * vec3(0.0, 1.0, 0.0);");
     s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying float vCover; varying float vTone; varying float vPatch; varying float vDry;")
+      .replace("#include <common>", "#include <common>\nvarying float vScorch; varying float vCover; varying float vTone; varying float vPatch; varying float vDry;")
       .replace(
         "#include <color_fragment>",
         `float rootAO = mix(0.24, 1.12, smoothstep(0.0, 0.52, vCover));
@@ -269,7 +293,7 @@ function groundCover(geo: THREE.BufferGeometry, count: number, radius: number, t
          // Drifting cloud shadow dappling across sunlit meadows.
          float cs = 0.5 + 0.5 * sin(vWPos.x * 0.022 + uTime * 0.14 + sin(vWPos.z * 0.019 - uTime * 0.1) * 1.4);
          float cShade = 1.0 - smoothstep(0.62, 0.92, cs) * 0.22 * (1.0 - uNight);
-         diffuseColor.rgb *= rootAO * meadowTint * cShade;`,
+         diffuseColor.rgb *= rootAO * meadowTint * cShade * (1.0 - vScorch * 0.9);`,
       )
       .replace("#include <normal_fragment_maps>", "normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);")
       .replace(
@@ -293,8 +317,14 @@ export class Foliage {
   private readonly lastDir = new THREE.Vector3();
   private quality: FoliageQuality;
   private range = 1;
-  /** Trees the wildfire has charred, keyed by rounded xz. */
-  private readonly burnt = new Map<string, { char: number; collapse: boolean }>();
+  /** Trees the wildfire has charred. `fall` runs from 0 standing to 1 on the ground. */
+  private readonly burnt = new Map<Placement, { char: number; fall: number }>();
+  private dirty = false;
+  private scorchTex: THREE.DataTexture | null = null;
+  private readonly lean = new THREE.Quaternion();
+  private readonly axis = new THREE.Vector3(1, 0, 0);
+  private readonly liveTint = new THREE.Color(1, 1, 1);
+  private readonly charTint = new THREE.Color();
 
   private constructor(quality: FoliageQuality) {
     this.quality = quality;
@@ -302,6 +332,13 @@ export class Foliage {
 
   static async create(world: World, tex: WorldTextures, renderer: THREE.WebGLRenderer, quality: FoliageQuality, maxAniso: number): Promise<Foliage> {
     const f = new Foliage(quality);
+    if (quality.grass > 0) {
+      f.scorchTex = new THREE.DataTexture(new Uint8Array(SCORCH_RES * SCORCH_RES), SCORCH_RES, SCORCH_RES, THREE.RedFormat);
+      f.scorchTex.magFilter = f.scorchTex.minFilter = THREE.LinearFilter;
+      f.scorchTex.needsUpdate = true;
+      f.textures.push(f.scorchTex);
+      scorchMap.value = f.scorchTex;
+    }
     f.counts.trees = world.trees.length;
     const [fernCut, grassCut, monsteraCut] = await Promise.all([
       loadPbrCutoutTexture(publicAssetUrl("assets/textures/fern_frond.webp"), maxAniso).catch(() => null),
@@ -319,12 +356,12 @@ export class Foliage {
       loadTreeKit("hibiscus", tier, 2.6, maxAniso),
       loadTreeKit("kapok", tier, 8.5, maxAniso),
     ]);
-    const windKit = (parts: KitPart[], key: string): KitPart[] =>
+    const windKit = (parts: KitPart[], key: string, palm: boolean): KitPart[] =>
       parts.map((part, index) => ({
         ...part,
-        material: windMaterial(part.material, `${key}-${index}`, part.leaf ? 0.00018 : 0.00014, part.leaf ? 0.03 : 0, part.leaf),
+        material: windMaterial(part.material, `${key}-${index}`, part.leaf ? 0.00018 : 0.00014, part.leaf ? 0.03 : 0, part.leaf, palm && !part.leaf ? SHED_FRONDS : ""),
       }));
-    const kinds = kits.map((kit, i) => ({ near: windKit(kit.near, `near-${i}`), mid: windKit(kit.mid, `mid-${i}`) }));
+    const kinds = kits.map((kit, i) => ({ near: windKit(kit.near, `near-${i}`, i === 2), mid: windKit(kit.mid, `mid-${i}`, i === 2) }));
     for (const t of world.trees) f.byKind[t.kind]!.push(t);
     // Expanded LOD instance budgets for ultra-dense multi-tier rainforest views.
     const caps = [
@@ -350,15 +387,18 @@ export class Foliage {
           mesh.frustumCulled = false;
           mesh.castShadow = near && quality.shadows;
           mesh.receiveShadow = true;
+          mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3);
           f.group.add(mesh);
-          parts.push({ mesh, leaf: part.leaf });
+          if (!part.geometry.boundingBox) part.geometry.computeBoundingBox();
+          const crown = (part.geometry.boundingBox?.min.y ?? 0) > height * 0.28;
+          parts.push({ mesh, leaf: part.leaf || crown });
         }
         return parts;
       };
       const near = make(k.near, caps[i]![0], true);
       const mid = make(k.mid, caps[i]![1], false);
       const impostor = i === 3 ? null : f.bakeImpostor(renderer, near, width, height, f.byKind[i]!.length, `imp-${i}`);
-      f.archetypes.push({ near, mid, impostor, height, width, capNear: caps[i]![0], capMid: caps[i]![1] });
+      f.archetypes.push({ near, mid, impostor, height, width, capNear: caps[i]![0], capMid: caps[i]![1], ...(i === 2 ? { hub: PALM_HUB } : {}) });
     });
 
     if (quality.grass > 0) {
@@ -508,10 +548,47 @@ export class Foliage {
     this.counts.covers = total;
   }
 
-  /** Marks a tree as burning, then charred. Palms lose fronds; trunks can collapse. */
-  scorch(x: number, z: number, char: number, collapse: boolean): void {
-    this.burnt.set(`${x.toFixed(1)},${z.toFixed(1)}`, { char, collapse });
-    this.lastPos.set(1e9, 0, 0);
+  /** Marks a tree as burning, then charred. Leaves and fronds go first; trunks can topple. */
+  scorch(t: Placement, char: number, fall: number): void {
+    const b = this.burnt.get(t);
+    if (b && Math.abs(b.char - char) < 0.06 && Math.abs(b.fall - fall) < 0.04 && (fall < 1 || b.fall === 1) && (char < 1 || b.char === 1)) return;
+    this.burnt.set(t, { char, fall });
+    this.dirty = true;
+  }
+
+  /** Burns down the ground cover in one fire cell. */
+  scorchGround(ix: number, iz: number, k: number): void {
+    const tex = this.scorchTex;
+    const i = ix + SCORCH_RES / 2;
+    const j = iz + SCORCH_RES / 2;
+    if (!tex || i < 0 || j < 0 || i >= SCORCH_RES || j >= SCORCH_RES) return;
+    (tex.image.data as Uint8Array)[j * SCORCH_RES + i] = Math.round(k * 255);
+    tex.needsUpdate = true;
+  }
+
+  /** Forgets every burn, for a new run on the same island. */
+  clearScorch(): void {
+    if (this.burnt.size) {
+      this.dirty = true;
+      for (const a of this.archetypes) for (const { mesh } of [...a.near, ...a.mid]) if (mesh.instanceColor) {
+        (mesh.instanceColor.array as Float32Array).fill(1);
+        mesh.instanceColor.needsUpdate = true;
+      }
+    }
+    this.burnt.clear();
+    if (this.scorchTex) {
+      (this.scorchTex.image.data as Uint8Array).fill(0);
+      this.scorchTex.needsUpdate = true;
+    }
+  }
+
+  /** Height and crown radius of a tree in metres, and where its crown sits on the trunk. */
+  treeSize(t: Placement): { h: number; r: number; cx: number; cy: number; cz: number } {
+    const a = this.archetypes[t.kind];
+    const h = (a?.height ?? 8) * t.s;
+    const [hx, hy, hz] = a?.hub ?? [0, (a?.height ?? 8) * 0.62, 0];
+    const c = Math.cos(t.rot), s = Math.sin(t.rot);
+    return { h, r: ((a?.width ?? 4) / 2) * t.s, cx: t.x + (hx * c + hz * s) * t.s, cy: t.y + hy * t.s, cz: t.z + (hz * c - hx * s) * t.s };
   }
 
   /** Re-sorts instances into near, mid and billboard sets when the view has moved enough. */
@@ -519,7 +596,8 @@ export class Foliage {
     this.group.visible = !underground;
     if (underground) return;
     const dir = cam.getWorldDirection(new THREE.Vector3());
-    if (this.lastPos.distanceToSquared(cam.position) < 9 && this.lastDir.dot(dir) > 0.985) return;
+    if (!this.dirty && this.lastPos.distanceToSquared(cam.position) < 9 && this.lastDir.dot(dir) > 0.985) return;
+    this.dirty = false;
     this.lastPos.copy(cam.position);
     this.lastDir.copy(dir);
     const flat = Math.hypot(dir.x, dir.z) || 1;
@@ -557,18 +635,21 @@ export class Foliage {
           slot = f++;
         }
         if (!part && !impostor) continue;
-        const burn = this.burnt.get(`${t.x.toFixed(1)},${t.z.toFixed(1)}`);
-        const lean = burn?.collapse ? 1.15 : 0;
+        const burn = this.burnt.size ? this.burnt.get(t) : undefined;
         q.setFromAxisAngle(up, t.rot);
-        if (lean) q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), lean));
-        const sy = burn?.collapse ? t.s * 0.22 : t.s;
-        m.compose(p.set(t.x, t.y, t.z), q, s.set(t.s, sy, t.s));
-        if (impostor) impostor.setMatrixAt(slot, burn && burn.char > 0.5 ? m.compose(p.set(t.x, t.y - 40, t.z), q, s.setScalar(0.001)) : m);
+        if (burn && burn.fall > 0) q.multiply(this.lean.setFromAxisAngle(this.axis, burn.fall * burn.fall * 1.4));
+        m.compose(p.set(t.x, t.y, t.z), q, s.setScalar(t.s));
+        if (impostor) {
+          if (burn && burn.char > 0.6) m.makeScale(0, 0, 0);
+          impostor.setMatrixAt(slot, m);
+        }
         if (part) {
-          for (const piece of part) {
-            if (piece.leaf && burn && burn.char > 0.35) {
-              piece.mesh.setMatrixAt(slot, m.compose(p.set(t.x, t.y - 40, t.z), q, s.setScalar(0.001)));
-            } else piece.mesh.setMatrixAt(slot, m);
+          if (burn) this.charTint.setRGB(1 - burn.char * 0.9, 1 - burn.char * 0.93, 1 - burn.char * 0.94);
+          for (const piece of part) piece.mesh.setColorAt(slot, burn ? this.charTint : this.liveTint);
+          for (const piece of part) if (!piece.leaf || !burn || burn.char < 0.65) piece.mesh.setMatrixAt(slot, m);
+          if (burn && burn.char >= 0.65) {
+            m.makeScale(0, 0, 0);
+            for (const piece of part) if (piece.leaf) piece.mesh.setMatrixAt(slot, m);
           }
         }
       }
@@ -578,6 +659,10 @@ export class Foliage {
         mesh.instanceMatrix.clearUpdateRanges();
         mesh.instanceMatrix.addUpdateRange(0, count * 16);
         mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor && this.burnt.size) {
+          mesh.instanceColor.clearUpdateRanges();
+          mesh.instanceColor.needsUpdate = true;
+        }
       };
       for (const x of a.near) commit(x.mesh, n);
       for (const x of a.mid) commit(x.mesh, c);

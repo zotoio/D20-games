@@ -282,9 +282,10 @@ export class Hud {
     } else {
       const a = inv.ammo[g.sys.arsenal.weapons.current];
       this.text("mag", g.sys.arsenal.weapons.reloading > 0 ? "--" : String(a.mag));
-      this.text("reserve", g.sys.arsenal.weapons.current === "hmg" ? `${a.reserve} belt` : String(a.reserve));
       const gun = g.sys.arsenal.weapons;
-      this.text("gun", gun.current === "hmg" ? `${WEAPONS.hmg.name}  heat ${Math.round((gun.heat / (WEAPONS.hmg.heat?.max ?? 1)) * 100)}%` : WEAPONS[gun.current].name);
+      const { name, feed, heat } = gun.def;
+      this.text("reserve", feed ? `${a.reserve} ${feed}` : String(a.reserve));
+      this.text("gun", heat && gun.heat > 0.001 ? `${name}  heat ${Math.round((gun.heat / heat.max) * 100)}%` : name);
       this.refs.mag!.classList.toggle("warn", a.mag <= WEAPONS[g.sys.arsenal.weapons.current].mag * 0.25);
     }
     WEAPON_IDS.forEach((w, i) => {

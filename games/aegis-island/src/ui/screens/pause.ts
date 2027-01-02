@@ -30,7 +30,7 @@ function skyPanel(g: Game): HTMLElement {
 function weaponHelp(g: Game): HTMLElement {
   const rows = WEAPON_IDS.filter((id) => g.inventory.weapons.includes(id)).flatMap((id) => {
     const h = WEAPON_HELP[id];
-    return [el("dt", {}, WEAPONS[id].name), el("dd", {}, `${h.fire} ${h.ads} ${h.alt} ${h.reload} ${h.special}`)];
+    return [el("dt", {}, WEAPONS[id].name), el("dd", {}, `${[h.fire, h.ads, h.alt, h.reload, h.special].filter(Boolean).join(" ")}`)];
   });
   return el("dl", { class: "controls" }, ...rows);
 }
@@ -63,7 +63,7 @@ export function pauseScreen({ app: a, game: g }: RunContext): View {
       note,
       el("p", { class: "seedline" }, g.net ? `Room ${g.net.room}, island ` : "Island seed ", el("b", {}, String(g.stage.world.seed))),
     ),
-      el("div", {}, skyPanel(g), el("h3", {}, "Controls"), controlsList(a.settings()), el("h3", {}, "Weapons"), weaponHelp(g), el("p", { class: "hint" }, "Gore is under Settings, Graphics. On shows blood, giblets and torn metal. Off keeps sparks and dust.")),
+    el("div", {}, skyPanel(g), el("h3", {}, "Controls"), controlsList(a.settings()), el("h3", {}, "Weapons"), weaponHelp(g), el("p", { class: "hint" }, "Gore is under Settings, Graphics. On shows blood, giblets and torn metal. Off keeps sparks and dust.")),
   );
   return { root };
 }

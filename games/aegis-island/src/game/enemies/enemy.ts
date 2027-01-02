@@ -155,6 +155,13 @@ export class Enemy implements Target {
     if (this.hp <= 0) this.die(by, kind);
   }
 
+  /** Heat stalls a machine for a moment. */
+  overheat(seconds: number): void {
+    if (!this.alive || this.puppet || this.state === "stunned") return;
+    this.stunLeft = seconds;
+    this.enter("stunned");
+  }
+
   private die(by: Target | null, kind: DamageKind): void {
     this.alive = false;
     this.tokens.release(this);

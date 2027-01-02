@@ -123,7 +123,7 @@ export class Creature implements Target {
     return this.species.plan === "jelly";
   }
 
-  hit(dmg: number, by: Target | null, _kind: DamageKind, at: P3): void {
+  hit(dmg: number, by: Target | null, kind: DamageKind, at: P3): void {
     if (!this.alive) return;
     this.hp -= dmg;
     this.flash = 1;
@@ -132,6 +132,11 @@ export class Creature implements Target {
     if (dmg >= this.genome.hp * 0.45 && this.hp > 0) this.wild.stage.fx.sever(at, this.wild.combat.shotDir, false);
     if (this.hp <= 0) {
       this.die(by, at);
+      return;
+    }
+    if (kind === "burn" || kind === "flame") {
+      this.angry = 0;
+      this.flee(by ?? at, 6);
       return;
     }
     this.wild.alarm(this, by ?? null, at);

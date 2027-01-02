@@ -1,5 +1,6 @@
 import { barkLine, barkLines } from "../../content/ally-barks.ts";
 import { GRUDGE, speakerOfAlly, barkClipId, type BarkCategory } from "../../content/betrayal.ts";
+import { WEAPONS, type WeaponId } from "../../content/weapons.ts";
 import { BARK_SEVERITY, BarkArbiter, BarkGate } from "../barks.ts";
 import type { Bot } from "../bots.ts";
 import type { Target } from "../combat.ts";
@@ -38,7 +39,12 @@ export class Betrayal extends System {
 
   constructor(game: Game) {
     super(game);
-    game.bus.on("landed", ({ target, damage, by, kind }) => this.onLanded(target, damage, by, kind === "blast" || kind === "emp"));
+    game.bus.on("landed", ({ target, damage, by, kind }) => {
+      // Fire arrives many times a second, so it is counted through allyBurned.
+      if (kind === "burn" || (kind in WEAPONS && WEAPONS[kind as WeaponId].shot.kind === "stream")) return;
+      this.onLanded(target, damage, by, kind === "blast" || kind === "emp");
+    });
+    game.bus.on("allyBurned", ({ target, damage, by }) => this.onLanded(target, damage, by, false));
     game.bus.on("botDown", ({ bot }) => {
       if (bot.betrayed || bot.homeTeam === "resistance") this.speak(bot, bot.betrayed ? "death" : "pain");
       this.minds.delete(bot.id);

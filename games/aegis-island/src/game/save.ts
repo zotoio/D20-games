@@ -65,6 +65,7 @@ export const saveSchema = z.strictObject({
   world: z.strictObject({
     crates: ids,
     canisters: ids,
+    caches: ids.optional(),
     /** Garrison id to the indexes of machines already destroyed there. */
     cleared: z.record(id, z.array(z.number().int().min(0).max(15)).max(16)),
   }),
@@ -152,7 +153,7 @@ export const blankSave = (seed: number, mode: SaveData["mode"], inventory: Inven
   player: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, hp: 100, shield: 0 },
   inventory,
   story: { relays: [], logs: [], flags: [], landmarks: [], alert: 0, kills: 0, waypoint: null },
-  world: { crates: [], canisters: [], cleared: {} },
+  world: { crates: [], canisters: [], caches: [], cleared: {} },
   vehicles: [],
   riding: null,
 });

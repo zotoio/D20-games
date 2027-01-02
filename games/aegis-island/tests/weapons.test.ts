@@ -11,22 +11,27 @@ describe("rifle ADS alignment", () => {
 });
 
 describe("gun calibre and recoil", () => {
-  it("raises damage and camera kick above the previous light tune", () => {
-    expect(WEAPONS.rifle.damage).toBeGreaterThan(30);
+  it("keeps the light rifle below the old high-calibre kick, and the heavy gun at that weight", () => {
+    expect(WEAPONS.rifle.damage).toBeLessThan(30);
+    expect(WEAPONS.pistol.damage).toBeLessThan(WEAPONS.rifle.damage + 8);
+    expect(WEAPONS.hmg.damage).toBeGreaterThan(30);
     expect(WEAPONS.scatter.damage).toBeGreaterThan(18);
     expect(WEAPONS.rail.damage).toBeGreaterThan(160);
     expect(WEAPONS.arc.damage).toBeGreaterThan(150);
     expect(WEAPONS.rifle.recoil).toBeGreaterThan(0.0085);
-    expect(WEAPONS.scatter.recoil).toBeGreaterThan(WEAPONS.rifle.recoil);
+    expect(WEAPONS.hmg.recoil).toBeGreaterThan(WEAPONS.rifle.recoil);
+    expect(WEAPONS.scatter.recoil).toBeGreaterThan(WEAPONS.hmg.recoil);
     expect(WEAPONS.rail.recoil).toBeGreaterThan(WEAPONS.scatter.recoil);
-    expect(WEAPONS.rifle.feel.kick).toBeGreaterThan(0.6);
-    expect(WEAPONS.rifle.recoil).toBeGreaterThan(0.02);
+    expect(WEAPONS.rifle.feel.kick).toBeGreaterThan(0.4);
+    expect(WEAPONS.hmg.feel.kick).toBeGreaterThan(1);
     expect(WEAPONS.scatter.feel.shake).toBeGreaterThan(WEAPONS.rifle.feel.shake);
   });
 
-  it("drops standard machines in one or two rifle hits", () => {
-    expect(ENEMIES.drone.hp).toBeLessThanOrEqual(WEAPONS.rifle.damage);
-    expect(ENEMIES.stalker.hp).toBeLessThanOrEqual(WEAPONS.rifle.damage * 2);
+  it("keeps early machines fair with the light rifle and pistol", () => {
+    expect(ENEMIES.drone.hp).toBeLessThanOrEqual(WEAPONS.rifle.damage * 2);
+    expect(ENEMIES.stalker.hp).toBeLessThanOrEqual(WEAPONS.rifle.damage * 4);
+    expect(ENEMIES.drone.hp).toBeLessThanOrEqual(WEAPONS.pistol.damage * 2);
+    expect(ENEMIES.drone.hp).toBeLessThanOrEqual(WEAPONS.hmg.damage * 2);
     expect(ENEMIES.drone.hp).toBeLessThanOrEqual(WEAPONS.scatter.damage * 4);
     expect(ENEMIES.stalker.hp).toBeLessThanOrEqual(WEAPONS.scatter.damage * 5);
     expect(ENEMIES.drone.hp).toBeLessThanOrEqual(WEAPONS.rail.damage);
@@ -38,7 +43,7 @@ describe("gun calibre and recoil", () => {
   });
 
   it("keeps upgraded headshots inside the server hit cap", () => {
-    for (const id of ["rifle", "scatter", "rail", "arc"] as const) {
+    for (const id of ["pistol", "rifle", "hmg", "scatter", "rail", "flame", "arc"] as const) {
       const w = WEAPONS[id];
       const peak = w.damage * w.pellets * 1.45 * 2;
       expect(HIT_LIMITS[id].damage).toBeGreaterThanOrEqual(peak);

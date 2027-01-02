@@ -92,11 +92,14 @@ try {
   d = await diag();
   check("W walks forward", Math.hypot(d.game.x - from.x, d.game.z - from.z) > 1.5, { metres: +Math.hypot(d.game.x - from.x, d.game.z - from.z).toFixed(1) });
   check("mouse turns the view", Math.abs(d.game.yaw - from.yaw) > 0.05, { radians: +(d.game.yaw - from.yaw).toFixed(2) });
-  const mag = await H((h) => h.app.game.inventory.ammo.rifle.mag);
+  const mag = await H((h) => h.app.game.inventory.ammo[h.app.game.sys.arsenal.weapons.current].mag);
   await page.mouse.down();
-  await page.waitForFunction((m) => window.__GAME_TEST_HOOKS__.app.game.inventory.ammo.rifle.mag < m, mag, { timeout: 15000 }).catch(() => {});
+  await page.waitForFunction((m) => {
+    const g = window.__GAME_TEST_HOOKS__.app.game;
+    return g.inventory.ammo[g.sys.arsenal.weapons.current].mag < m;
+  }, mag, { timeout: 15000 }).catch(() => {});
   await page.mouse.up();
-  check("left click fires", (await H((h) => h.app.game.inventory.ammo.rifle.mag)) < mag);
+  check("left click fires", (await H((h) => h.app.game.inventory.ammo[h.app.game.sys.arsenal.weapons.current].mag)) < mag);
   check("audio is running", (await diag()).audio);
   await H((h) => h.manual(true));
 

@@ -11,9 +11,12 @@ import { motionGain } from "./settings.ts";
 
 /** Day-1 hip placement from 9ac504a4. */
 const HIP: Record<WeaponId, readonly [number, number, number]> = {
+  pistol: [0.128, -0.128, -0.32],
   rifle: [0.135, -0.135, -0.36],
+  hmg: [0.148, -0.148, -0.38],
   scatter: [0.14, -0.14, -0.33],
   rail: [0.15, -0.15, -0.36],
+  flame: [0.142, -0.142, -0.35],
   arc: [0.155, -0.15, -0.36],
 };
 
@@ -24,6 +27,7 @@ export interface WeaponEvents {
   shake(k: number): void;
   patchSettings(patch: { weaponLaser: boolean }): void;
   haptics(): boolean;
+  spray?(from: P3, dir: P3): void;
 }
 
 /** The start of a lobbed round's flight. Other players' rounds use it too, so both screens agree. */
@@ -50,6 +54,8 @@ export class WeaponView {
   recoilPitch = 0;
   recoilYaw = 0;
   fovPunch = 0;
+  heat = 0;
+  spin = 0;
   private readonly stage: Stage;
   private readonly combat: Combat;
   private readonly player: Player;
@@ -147,6 +153,9 @@ export class WeaponView {
     this.cooldown = Math.max(0, this.cooldown - dt);
     this.bloom = damp(this.bloom, 0, 7, dt);
     const d = this.def;
+    if (d.heat) this.heat = Math.max(0, this.heat - d.heat.cool * dt * (fire ? 0.15 : 1));
+    if (d.spinup) this.spin = fire ? Math.min(1, this.spin + dt / d.spinup) : Math.max(0, this.spin - dt * 2.4);
+    else this.spin = 1;
     const p = this.player;
     this.aim = damp(this.aim, aim && !this.pending && this.reloading <= 0 && !p.sprinting ? 1 : 0, 14, dt);
     if (this.pending) {
@@ -172,7 +181,7 @@ export class WeaponView {
       }
     }
     const move = clamp(p.speed / 8, 0, 1) * 0.012 + (p.grounded ? 0 : 0.014) - (p.crouching ? 0.003 : 0);
-    this.spread = Math.max(0.0002, lerp(d.spread[0] + move, d.spread[1], this.aim) + this.bloom);
+    this.spread = Math.max(0.0002, lerp(d.spread[0] + move, d.spread[1], this.aim) + this.bloom + this.heat);
 
     if (fire && !this.pending && this.reloading <= 0 && this.cooldown <= 0 && (d.auto || !this.triggerHeld)) {
       const a = this.inv.ammo[this.current];
@@ -192,7 +201,9 @@ export class WeaponView {
   }
 
   private fire(d: Weapon): void {
-    this.cooldown = 1 / d.rate;
+    const rate = d.spinup ? lerp(d.rate * 0.35, d.rate, this.spin) : d.rate;
+    this.cooldown = 1 / rate;
+    if (d.heat) this.heat = Math.min(d.heat.max, this.heat + d.heat.rise);
     const cam = this.stage.camera;
     const o = cam.position;
     this.stage.fx.lookFrom(o);
@@ -206,6 +217,14 @@ export class WeaponView {
       const a = Math.random() * Math.PI * 2;
       const s = Math.sqrt(Math.random()) * this.spread;
       dir.set(Math.cos(a) * s, Math.sin(a) * s, -1).normalize().applyQuaternion(cam.quaternion);
+      if (shot.kind === "stream") {
+        cam.getWorldDirection(dir);
+        this.ev.spray?.(m, dir);
+        const h = this.combat.trace(o, dir, d.range, own);
+        end = h;
+        if (h.target) this.combat.strike(h, dmg, this.player, d.id);
+        continue;
+      }
       if (shot.kind === "lob") {
         this.combat.launch({ ...lob(shot, m, dir), vx: dir.x * shot.speed + this.player.vx * 0.4, vz: dir.z * shot.speed + this.player.vz * 0.4, dmg, splash: shot.splash, by: this.player, team: this.player.team, kind: d.id });
         end = { x: m.x + dir.x * shot.speed, y: m.y + dir.y * shot.speed, z: m.z + dir.z * shot.speed };
@@ -242,7 +261,7 @@ export class WeaponView {
     const eject = new THREE.Vector3(2.4 + Math.random() * 1.4, 1.7 + Math.random() * 0.9, 0.45 + Math.random() * 0.5).applyQuaternion(cam.quaternion);
     eject.x += this.player.vx * 0.5;
     eject.z += this.player.vz * 0.5;
-    const isEnergy = d.id === "rail" || d.id === "arc";
+    const isEnergy = d.id === "rail" || d.id === "arc" || d.id === "flame";
     this.stage.fx.shell(port, eject, isEnergy ? d.flash.color : 0xffcc62, isEnergy);
     this.stage.viewKick(feel.glare, this.viewMuzzle, d.flash.color);
     const ads = lerp(1, 0.48, this.aim);

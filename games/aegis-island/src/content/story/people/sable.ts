@@ -18,7 +18,7 @@ export const SABLE: NpcDef = {
     trade: {
       text: "Two shards buys the Longshore. Best rifle on the island, and I am tired of carrying it.",
       options: [
-        { label: "Two shards for the Rail Lance.", next: null, if: ["!sable-rail", "@shard2"], take: { shard: 2 }, weapon: "rail", set: ["sable-rail"] },
+        { label: "Two shards for the Railgun.", next: null, if: ["!sable-rail", "@shard2"], take: { shard: 2 }, weapon: "rail", set: ["sable-rail"] },
         { label: "I do not have the shards.", next: null, if: ["!sable-rail", "!@shard2"] },
         { label: "We already traded.", next: null, if: ["sable-rail"] },
       ],

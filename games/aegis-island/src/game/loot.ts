@@ -1,7 +1,7 @@
 import { SeededRng } from "@demos/core";
 import { CRATES, CRATE_AMMO, CRATE_ITEMS, CRATE_ROUNDS, PLACED_WEAPONS } from "../content/crates.ts";
 import type { ItemId } from "../content/items.ts";
-import { STARTER, type WeaponId } from "../content/weapons.ts";
+import type { WeaponId } from "../content/weapons.ts";
 import type { CrateSite } from "../world/types.ts";
 
 export type Loot = { kind: "item"; id: ItemId; n: number } | { kind: "ammo"; id: WeaponId; n: number } | { kind: "weapon"; id: WeaponId };
@@ -16,8 +16,9 @@ export function rollCrate(seed: number, site: Pick<CrateSite, "id" | "tier">): L
   if (placed) out.push({ kind: "weapon", id: placed });
   if (crate.weapons.length) out.push({ kind: "weapon", id: rng.pick(crate.weapons) });
   const extra = rng.pick(CRATE_AMMO);
-  out.push(rounds(STARTER.weapon));
-  if (extra !== STARTER.weapon) out.push(rounds(extra));
+  out.push(rounds("pistol"));
+  out.push(rounds("rifle"));
+  if (extra !== "pistol" && extra !== "rifle") out.push(rounds(extra));
   out.push({ kind: "item", id: rng.pick(CRATE_ITEMS), n: 1 });
   if (crate.shards) out.push({ kind: "item", id: "shard", n: crate.shards });
   if (crate.bonus.length) out.push({ kind: "item", id: rng.pick(crate.bonus), n: 1 });

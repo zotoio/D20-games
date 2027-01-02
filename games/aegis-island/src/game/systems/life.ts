@@ -8,7 +8,7 @@ import type { SaveData } from "../save.ts";
 import { System } from "../system.ts";
 
 /** What killed you, when it was not somebody. */
-const CAUSES: Partial<Record<string, string>> = { lava: "the mountain" };
+const CAUSES: Partial<Record<string, string>> = { lava: "the mountain", burn: "the fire", flame: "the fire" };
 
 /** The player's body: moving, being hurt, dying and waking up somewhere safer. */
 export class Life extends System {

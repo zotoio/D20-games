@@ -130,6 +130,7 @@ async function runViewport(name, viewport) {
       g.inventory.weapons = ["rifle", "scatter", "rail", "arc"];
       g.inventory.ammo.rifle.mag = 36;
       g.inventory.ammo.rifle.reserve = 144;
+      g.sys.arsenal.weapons.equip("rifle");
       h.setState({ x: -372, z: 640, yaw: 0.6, pitch: 0.05, time: 0.45, god: true });
       h.settings({ weather: "clear" });
       h.step(0.6);

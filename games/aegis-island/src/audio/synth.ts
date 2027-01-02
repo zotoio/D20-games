@@ -91,7 +91,12 @@ const chime = (notes: readonly number[], gap: number, decay: number, gain: numbe
 
 /** Name to [recipe, number of variations, loudness]. */
 export const SOUNDS: Record<string, readonly [Recipe, number, number]> = {
-  "fire-rifle": [(s) => v(1.15, s).noise({ low: 4200, lowTo: 180, sweep: 0.02, decay: 0.05, gain: 2.05 }).tone({ f: 78, to: 24, sweep: 0.03, decay: 0.2, gain: 2.7 }).tone({ f: 42, to: 16, sweep: 0.07, decay: 0.34, gain: 2.85 }).tone({ f: 24, to: 12, sweep: 0.09, decay: 0.42, gain: 2.15 }).tone({ f: 980, to: 220, sweep: 0.016, decay: 0.03, gain: 0.16, shape: "saw" }).click(0.006, 1.05, 1540).click(0.038, 0.95, 620).noise({ at: 0.028, low: 520, lowTo: 70, sweep: 0.22, decay: 0.36, gain: 1.2 }).done(2.05), 6, 0.88],
+  "fire-pistol": [(s) => v(0.42, s).noise({ low: 3800, lowTo: 420, sweep: 0.018, decay: 0.035, gain: 1.15 }).tone({ f: 140, to: 48, sweep: 0.025, decay: 0.08, gain: 1.15 }).tone({ f: 62, to: 28, sweep: 0.04, decay: 0.12, gain: 0.7 }).click(0.004, 0.55, 1800).done(1.35), 5, 0.52],
+  "fire-rifle": [(s) => v(0.72, s).noise({ low: 3600, lowTo: 260, sweep: 0.02, decay: 0.04, gain: 1.35 }).tone({ f: 110, to: 36, sweep: 0.028, decay: 0.12, gain: 1.55 }).tone({ f: 54, to: 22, sweep: 0.05, decay: 0.18, gain: 1.25 }).click(0.005, 0.7, 1600).noise({ at: 0.02, low: 480, lowTo: 90, sweep: 0.16, decay: 0.2, gain: 0.7 }).done(1.45), 6, 0.62],
+  "fire-hmg": [(s) => v(1.15, s).noise({ low: 4200, lowTo: 180, sweep: 0.02, decay: 0.05, gain: 2.05 }).tone({ f: 78, to: 24, sweep: 0.03, decay: 0.2, gain: 2.7 }).tone({ f: 42, to: 16, sweep: 0.07, decay: 0.34, gain: 2.85 }).tone({ f: 24, to: 12, sweep: 0.09, decay: 0.42, gain: 2.15 }).tone({ f: 980, to: 220, sweep: 0.016, decay: 0.03, gain: 0.16, shape: "saw" }).click(0.006, 1.05, 1540).click(0.038, 0.95, 620).noise({ at: 0.028, low: 520, lowTo: 70, sweep: 0.22, decay: 0.36, gain: 1.2 }).done(2.05), 6, 0.88],
+  "fire-flame": [(s) => v(0.28, s).noise({ low: 1800, lowTo: 280, sweep: 0.08, decay: 0.12, gain: 1.35, attack: 0.02 }).tone({ f: 90, to: 40, decay: 0.1, gain: 0.45 }).done(1.2), 3, 0.55],
+  "fire-crackle": [(s) => v(0.22, s).noise({ low: 4200, high: 900, decay: 0.05, gain: 0.9 }).click(0.04, 0.35, 1400).noise({ at: 0.08, low: 1600, decay: 0.06, gain: 0.5 }).done(), 4, 0.4],
+  "fire-roar": [(s) => v(0.55, s).noise({ low: 900, lowTo: 180, sweep: 0.2, decay: 0.28, gain: 1.4, attack: 0.04 }).tone({ f: 48, to: 28, decay: 0.3, gain: 0.7 }).done(1.1), 3, 0.5],
   "fire-scatter": [(s) => v(1.05, s).noise({ low: 5600, lowTo: 280, sweep: 0.045, decay: 0.13, gain: 2.7 }).tone({ f: 150, to: 32, sweep: 0.035, decay: 0.16, gain: 1.95 }).tone({ f: 68, to: 28, sweep: 0.05, decay: 0.2, gain: 1.35 }).noise({ at: 0.05, low: 620, decay: 0.24, gain: 0.85 }).click(0.4, 0.4, 1400).click(0.54, 0.44, 980).done(1.85), 5, 0.78],
   "fire-rail": [(s) => v(1.45, s).tone({ f: 3400, to: 160, sweep: 0.05, decay: 0.18, gain: 0.78, shape: "saw", fm: 0.5 }).noise({ low: 9200, lowTo: 420, sweep: 0.08, decay: 0.16, gain: 1.75 }).tone({ f: 96, to: 26, sweep: 0.07, decay: 0.36, gain: 1.55 }).tone({ at: 0.06, f: 1240, decay: 0.32, gain: 0.14, fm: 0.02 }).noise({ at: 0.08, low: 500, decay: 0.28, gain: 0.5 }).done(1.65), 4, 0.8],
   "fire-arc": [(s) => v(0.78, s).tone({ f: 220, to: 52, sweep: 0.055, decay: 0.12, gain: 1.65 }).tone({ f: 78, to: 30, sweep: 0.06, decay: 0.16, gain: 1.15 }).noise({ low: 1900, lowTo: 340, decay: 0.09, gain: 1.45 }).click(0.3, 0.26, 860).done(1.45), 4, 0.76],
@@ -103,7 +108,10 @@ export const SOUNDS: Record<string, readonly [Recipe, number, number]> = {
   "relay-down": [(s) => v(4.5, s).tone({ f: 420, to: 24, sweep: 0.9, decay: 1.5, gain: 0.8, shape: "saw", fm: 0.12 }).tone({ f: 210, to: 12, sweep: 1, decay: 1.6, gain: 0.8 }).noise({ low: 2200, lowTo: 80, sweep: 0.8, decay: 1.1, gain: 1 }).tone({ at: 1.2, f: 62, to: 30, sweep: 0.2, decay: 0.7, gain: 1.3 }).done(1.2), 1, 0.9],
   empty: [(s) => v(0.1, s).click(0, 0.7, 1700).done(), 1, 0.5],
   swap: [(s) => v(0.4, s).noise({ low: 1500, high: 300, decay: 0.07, gain: 0.6, attack: 0.03 }).click(0.2, 0.4, 1300).done(), 2, 0.4],
+  "reload-pistol": [reload([[0.12, 0.4, 1600], [0.55, 0.55, 1200], [0.95, 0.45, 1800]]), 1, 0.42],
   "reload-rifle": [reload([[0.2, 0.5, 1400], [0.98, 0.7, 1000], [1.35, 0.6, 1900], [1.43, 0.5, 1500]]), 1, 0.5],
+  "reload-hmg": [reload([[0.3, 0.55, 700], [1.4, 0.6, 800], [2.4, 0.7, 1100], [3.0, 0.5, 900]]), 1, 0.58],
+  "reload-flame": [reload([[0.25, 0.5, 600], [1.2, 0.55, 500], [2.2, 0.6, 900]]), 1, 0.5],
   "reload-scatter": [reload([[0.25, 0.4, 900], [0.6, 0.45, 1000], [0.95, 0.45, 1100], [1.3, 0.45, 1200], [1.75, 0.7, 1500], [1.86, 0.7, 1100]]), 1, 0.5],
   "reload-rail": [reload([[0.25, 0.6, 700], [1.3, 0.7, 800], [1.95, 0.6, 2300]]), 1, 0.55],
   "reload-arc": [reload([[0.2, 0.6, 800], [0.8, 0.4, 700], [1.2, 0.4, 700], [1.6, 0.4, 700], [2.2, 0.8, 1000]]), 1, 0.55],

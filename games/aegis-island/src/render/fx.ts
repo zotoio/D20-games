@@ -289,9 +289,12 @@ export function capDecalSize(size: number, dist: number, cap = DECAL_CAP): numbe
 
 /** View-space flash: a camera-facing star with a forward spike, gone in about 3 frames. */
 const VIEW_FLASH: Record<WeaponId, { len: number; wide: number; petals: number; spike: boolean }> = {
-  rifle: { len: 0.15, wide: 0.062, petals: 6, spike: false },
+  pistol: { len: 0.09, wide: 0.038, petals: 5, spike: false },
+  rifle: { len: 0.12, wide: 0.05, petals: 6, spike: false },
+  hmg: { len: 0.16, wide: 0.068, petals: 6, spike: true },
   scatter: { len: 0.11, wide: 0.05, petals: 6, spike: false },
   rail: { len: 0.09, wide: 0.038, petals: 4, spike: true },
+  flame: { len: 0.2, wide: 0.07, petals: 4, spike: false },
   arc: { len: 0.1, wide: 0.046, petals: 6, spike: false },
 };
 

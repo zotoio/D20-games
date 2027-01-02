@@ -302,6 +302,15 @@ export interface CityData {
   crowd: CityCrowdSpawn[];
 }
 
+export interface CacheSite {
+  id: string;
+  weapon: import("../content/weapons.ts").WeaponId;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+}
+
 export interface World {
   seed: number;
   height: Float32Array;
@@ -329,6 +338,7 @@ export interface World {
   relays: RelaySite[];
   terminals: TerminalSite[];
   crates: CrateSite[];
+  caches: CacheSite[];
   canisters: CanisterSite[];
   npcs: NpcSite[];
   vehicles: VehicleSite[];

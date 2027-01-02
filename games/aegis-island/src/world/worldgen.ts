@@ -465,6 +465,7 @@ export async function generateWorld(seed: number, progress: Progress = () => und
     relays: [],
     terminals: [],
     crates: [],
+    caches: [],
     canisters: [],
     npcs: [],
     vehicles: [],

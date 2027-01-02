@@ -1,5 +1,6 @@
 import { clock } from "../../content/settings/index.ts";
 import { SPECIES } from "../../content/species/index.ts";
+import { WEAPONS, WEAPON_HELP, WEAPON_IDS } from "../../content/weapons.ts";
 import { PHASES, WEATHERS } from "../../content/weather.ts";
 import type { Game } from "../../game/game.ts";
 import { el } from "../dom.ts";
@@ -24,6 +25,14 @@ function skyPanel(g: Game): HTMLElement {
     g.net ? null : el("label", { for: "hour" }, "Move the clock"),
     g.net ? null : input,
   );
+}
+
+function weaponHelp(g: Game): HTMLElement {
+  const rows = WEAPON_IDS.filter((id) => g.inventory.weapons.includes(id)).flatMap((id) => {
+    const h = WEAPON_HELP[id];
+    return [el("dt", {}, WEAPONS[id].name), el("dd", {}, `${h.fire} ${h.ads} ${h.alt} ${h.reload} ${h.special}`)];
+  });
+  return el("dl", { class: "controls" }, ...rows);
 }
 
 export function pauseScreen({ app: a, game: g }: RunContext): View {
@@ -54,7 +63,7 @@ export function pauseScreen({ app: a, game: g }: RunContext): View {
       note,
       el("p", { class: "seedline" }, g.net ? `Room ${g.net.room}, island ` : "Island seed ", el("b", {}, String(g.stage.world.seed))),
     ),
-    el("div", {}, skyPanel(g), el("h3", {}, "Controls"), controlsList(a.settings()), el("p", { class: "hint" }, "Gore is under Settings, Graphics. On shows blood, giblets and torn metal. Off keeps sparks and dust.")),
+      el("div", {}, skyPanel(g), el("h3", {}, "Controls"), controlsList(a.settings()), el("h3", {}, "Weapons"), weaponHelp(g), el("p", { class: "hint" }, "Gore is under Settings, Graphics. On shows blood, giblets and torn metal. Off keeps sparks and dust.")),
   );
   return { root };
 }

@@ -8,7 +8,8 @@ import { PRESETS } from "../src/content/settings/presets.ts";
 import { SPECIES } from "../src/content/species/index.ts";
 import { LOGS, NPCS, ON_FLAG, OPENING } from "../src/content/story/index.ts";
 import { VEHICLE_KINDS } from "../src/content/vehicles.ts";
-import { WEAPON_IDS } from "../src/content/weapons.ts";
+import { KITS, WEAPON_IDS } from "../src/content/weapons.ts";
+import { CACHES } from "../src/content/caches.ts";
 import { LOOKS, WEATHERS, WEATHER_FIELDS } from "../src/content/weather.ts";
 import type { World } from "../src/world/types.ts";
 import { generateWorld } from "../src/world/worldgen.ts";
@@ -89,8 +90,9 @@ describe("content", () => {
 
   it("makes every weapon something you can find and feed", () => {
     const talk = Object.values(NPCS).flatMap((n) => Object.values(n.nodes).flatMap((d) => d.options.flatMap((o) => o.weapon ?? [])));
-    const found = new Set([...talk, ...Object.values(CRATES).flatMap((c) => c.weapons), ...Object.values(PLACED_WEAPONS)]);
-    for (const id of WEAPON_IDS.slice(1)) expect(found, `${id} is never handed out`).toContain(id);
+    const found = new Set([...talk, ...Object.values(CRATES).flatMap((c) => c.weapons), ...Object.values(PLACED_WEAPONS), ...CACHES.map((c) => c.weapon)]);
+    const starters = new Set<string>(KITS.rifle);
+    for (const id of WEAPON_IDS) if (!starters.has(id)) expect(found, `${id} is never handed out`).toContain(id);
     for (const id of WEAPON_IDS) {
       expect(CRATE_AMMO, `${id} rounds`).toContain(id);
       expect(CRATE_ROUNDS[id][1]).toBeGreaterThanOrEqual(CRATE_ROUNDS[id][0]);

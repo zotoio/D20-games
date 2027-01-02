@@ -19,6 +19,7 @@ interface Archetype {
 
 interface Part {
   mesh: THREE.InstancedMesh;
+  leaf: boolean;
 }
 
 export interface FoliageQuality {
@@ -292,6 +293,8 @@ export class Foliage {
   private readonly lastDir = new THREE.Vector3();
   private quality: FoliageQuality;
   private range = 1;
+  /** Trees the wildfire has charred, keyed by rounded xz. */
+  private readonly burnt = new Map<string, { char: number; collapse: boolean }>();
 
   private constructor(quality: FoliageQuality) {
     this.quality = quality;
@@ -348,7 +351,7 @@ export class Foliage {
           mesh.castShadow = near && quality.shadows;
           mesh.receiveShadow = true;
           f.group.add(mesh);
-          parts.push({ mesh });
+          parts.push({ mesh, leaf: part.leaf });
         }
         return parts;
       };
@@ -489,6 +492,12 @@ export class Foliage {
     this.counts.covers = total;
   }
 
+  /** Marks a tree as burning, then charred. Palms lose fronds; trunks can collapse. */
+  scorch(x: number, z: number, char: number, collapse: boolean): void {
+    this.burnt.set(`${x.toFixed(1)},${z.toFixed(1)}`, { char, collapse });
+    this.lastPos.set(1e9, 0, 0);
+  }
+
   /** Re-sorts instances into near, mid and billboard sets when the view has moved enough. */
   update(cam: THREE.Camera, underground: boolean): void {
     this.group.visible = !underground;
@@ -518,21 +527,34 @@ export class Foliage {
         const d = Math.hypot(dx, dz);
         if (d > this.quality.far * this.range) continue;
         if (d > 34 && (dx * fx + dz * fz) / d < wide) continue;
-        let part: THREE.InstancedMesh[] | null = null;
+        let part: Part[] | null = null;
+        let impostor: THREE.InstancedMesh | null = null;
         let slot = 0;
         if (d < nearR && n < a.capNear) {
-          part = a.near.map((x) => x.mesh);
+          part = a.near;
           slot = n++;
         } else if (d < midR && c < a.capMid) {
-          part = a.mid.map((x) => x.mesh);
+          part = a.mid;
           slot = c++;
         } else if (a.impostor) {
-          part = [a.impostor];
+          impostor = a.impostor;
           slot = f++;
         }
-        if (!part) continue;
-        m.compose(p.set(t.x, t.y, t.z), q.setFromAxisAngle(up, t.rot), s.setScalar(t.s));
-        for (const mesh of part) mesh.setMatrixAt(slot, m);
+        if (!part && !impostor) continue;
+        const burn = this.burnt.get(`${t.x.toFixed(1)},${t.z.toFixed(1)}`);
+        const lean = burn?.collapse ? 1.15 : 0;
+        q.setFromAxisAngle(up, t.rot);
+        if (lean) q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), lean));
+        const sy = burn?.collapse ? t.s * 0.22 : t.s;
+        m.compose(p.set(t.x, t.y, t.z), q, s.set(t.s, sy, t.s));
+        if (impostor) impostor.setMatrixAt(slot, burn && burn.char > 0.5 ? m.compose(p.set(t.x, t.y - 40, t.z), q, s.setScalar(0.001)) : m);
+        if (part) {
+          for (const piece of part) {
+            if (piece.leaf && burn && burn.char > 0.35) {
+              piece.mesh.setMatrixAt(slot, m.compose(p.set(t.x, t.y - 40, t.z), q, s.setScalar(0.001)));
+            } else piece.mesh.setMatrixAt(slot, m);
+          }
+        }
       }
       const commit = (mesh: THREE.InstancedMesh, count: number) => {
         mesh.count = count;

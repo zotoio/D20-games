@@ -11,7 +11,7 @@ const save = (): SaveData => ({
   player: { x: 1, y: 2, z: 3, yaw: 0.5, pitch: 0, hp: 80, shield: 20 },
   inventory: newInventory(),
   story: { relays: ["city"], logs: ["log-1"], flags: ["briefed"], landmarks: ["camp"], alert: 1.4, kills: 3, waypoint: { x: 10, z: -20 } },
-  world: { crates: ["crate-1"], canisters: [], cleared: { "city-1": [0, 2] } },
+  world: { crates: ["crate-1"], canisters: [], caches: [], cleared: { "city-1": [0, 2] } },
   vehicles: [{ id: "rover-camp", x: 0, y: 1, z: 2, yaw: 0, hp: 300 }],
   riding: "rover-camp",
 });

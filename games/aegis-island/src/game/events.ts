@@ -27,6 +27,8 @@ export interface GameEvents {
   creatureDown: { creature: Creature; by: Target | null };
   playerDown: { by: string | null };
   playerBack: { x: number; y: number; z: number };
+  /** An allied bot took fire or burn damage from the player. Betrayal systems can listen without owning the fire sim. */
+  allyBurned: { target: Target; by: Target; kind: DamageKind };
   boarded: { vehicle: Vehicle };
   left: { vehicle: Vehicle };
   /** The player cut a relay by hand, as opposed to hearing that somebody did. */

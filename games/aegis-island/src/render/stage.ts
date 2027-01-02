@@ -438,6 +438,10 @@ export class Stage {
     };
   }
 
+  scorch(x: number, z: number, char: number, collapse: boolean): void {
+    this.foliage.scorch(x, z, char, collapse);
+  }
+
   /** Summary of static & instanced world objects for diagnostics and QA reporting. */
   get objectCounts() {
     const boxes = this.structures.counts.boxes;

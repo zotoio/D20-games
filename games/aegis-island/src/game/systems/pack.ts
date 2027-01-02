@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { ITEMS, type ItemId } from "../../content/items.ts";
-import { MAX_UPGRADE, WEAPONS, WEAPON_IDS, upgradeCost, type WeaponId } from "../../content/weapons.ts";
+import { MAX_UPGRADE, WEAPONS, WEAPON_HELP, WEAPON_IDS, upgradeCost, type WeaponId } from "../../content/weapons.ts";
 import type { Game } from "../game.ts";
 import type { Loot } from "../loot.ts";
 import { System } from "../system.ts";
@@ -73,7 +73,9 @@ export class Pack extends System {
     weapons.push(id);
     weapons.sort((a, b) => WEAPON_IDS.indexOf(a) - WEAPON_IDS.indexOf(b));
     this.game.sys.arsenal.weapons.equip(id);
-    this.game.ui.toast(`${WEAPONS[id].name} acquired`, "loot");
+    const help = WEAPON_HELP[id];
+    this.game.ui.toast(`${WEAPONS[id].name}. ${help.fire} ${help.reload}`, "loot");
+    this.game.story.flags.add(`armed-${id}`);
   }
 
   /** Tops up every owned weapon to a fair share of what it can hold. */

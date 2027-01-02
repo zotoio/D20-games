@@ -9,6 +9,10 @@ interface DropView {
   x: number;
   y: number;
   z: number;
+  vx?: number;
+  vy?: number;
+  vz?: number;
+  life?: number;
 }
 
 /** Instanced flames, smoke, embers, heat shimmer, stream drops and a few spreading lights. */
@@ -38,8 +42,8 @@ export class WildfireView {
     this.embers = new THREE.InstancedMesh(emberGeo, new THREE.MeshBasicMaterial({ color: EMBER, transparent: true, opacity: 0.9, depthWrite: false }), cap);
     this.embers.frustumCulled = false;
     this.embers.count = 0;
-    const dropGeo = new THREE.SphereGeometry(0.09, 5, 4);
-    this.drops = new THREE.InstancedMesh(dropGeo, new THREE.MeshBasicMaterial({ color: 0xff9a3a, transparent: true, opacity: 0.88, depthWrite: false }), 80);
+    const dropGeo = new THREE.SphereGeometry(0.13, 6, 5);
+    this.drops = new THREE.InstancedMesh(dropGeo, new THREE.MeshBasicMaterial({ color: 0xff8a32, transparent: true, opacity: 0.9, depthWrite: false }), 120);
     this.drops.frustumCulled = false;
     this.drops.count = 0;
     this.shimmer = new THREE.Mesh(
@@ -67,7 +71,7 @@ export class WildfireView {
       const y = ground(c.x, c.z);
       const flicker = 0.85 + Math.sin(time * 11 + cell.ix) * 0.15;
       this.dummy.position.set(c.x, y, c.z);
-      this.dummy.scale.set(0.7 + cell.heat * 0.5, flicker * (0.8 + cell.heat), 0.7 + cell.heat * 0.5);
+      this.dummy.scale.set(0.9 + cell.heat * 0.6, flicker * (1.35 + cell.heat * 1.1), 0.9 + cell.heat * 0.6);
       this.dummy.rotation.set(0, time * 0.4 + cell.iz, 0);
       this.dummy.updateMatrix();
       this.flames.setMatrixAt(n, this.dummy.matrix);
@@ -99,15 +103,17 @@ export class WildfireView {
     this.embers.instanceMatrix.needsUpdate = true;
     let d = 0;
     for (const drop of stream) {
-      if (d >= 80) break;
+      if (d >= 120) break;
       this.dummy.position.set(drop.x, drop.y, drop.z);
-      this.dummy.scale.setScalar(1.1);
-      this.dummy.rotation.set(0, 0, 0);
+      const speed = Math.hypot(drop.vx ?? 0, drop.vy ?? 0, drop.vz ?? 0) || 1;
+      this.dummy.lookAt(drop.x + (drop.vx ?? 0) / speed, drop.y + (drop.vy ?? 0) / speed, drop.z + (drop.vz ?? 0) / speed);
+      const grow = 0.72 + Math.min(0.45, (drop.life ?? 0.4) * 0.5);
+      this.dummy.scale.set(grow, grow, grow * 1.7);
       this.dummy.updateMatrix();
       this.drops.setMatrixAt(d++, this.dummy.matrix);
     }
     for (const puddle of puddles) {
-      if (d >= 80) break;
+      if (d >= 120) break;
       this.dummy.position.set(puddle.x, puddle.y + 0.12, puddle.z);
       this.dummy.scale.set(2.2, 0.35, 2.2);
       this.dummy.updateMatrix();

@@ -218,7 +218,9 @@ export class WeaponView {
       const s = Math.sqrt(Math.random()) * this.spread;
       dir.set(Math.cos(a) * s, Math.sin(a) * s, -1).normalize().applyQuaternion(cam.quaternion);
       if (shot.kind === "stream") {
-        cam.getWorldDirection(dir);
+        const yaw = this.player.yaw;
+        const pitch = this.player.pitch;
+        dir.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
         this.ev.spray?.(m, dir);
         const h = this.combat.trace(o, dir, d.range, own);
         end = h;

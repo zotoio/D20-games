@@ -55,12 +55,21 @@ export class Wildfire extends System {
     const shot = WEAPONS.flame.shot;
     const speed = shot.kind === "stream" ? shot.speed : 22;
     const life = shot.kind === "stream" ? shot.life : 0.85;
-    if (this.drops.length > (this.mobile ? 28 : 72)) this.drops.shift();
-    this.drops.push({
-      x: from.x, y: from.y, z: from.z,
-      vx: dir.x * speed + windX * 1.4, vy: dir.y * speed + 1.2, vz: dir.z * speed + windZ * 1.4,
-      life,
-    });
+    const n = this.mobile ? 4 : 8;
+    const cap = this.mobile ? 36 : 96;
+    while (this.drops.length + n > cap) this.drops.shift();
+    for (let i = 0; i < n; i++) {
+      const t = i * 0.038;
+      this.drops.push({
+        x: from.x + dir.x * speed * t,
+        y: from.y + dir.y * speed * t,
+        z: from.z + dir.z * speed * t,
+        vx: dir.x * speed + windX * 1.4,
+        vy: dir.y * speed + 1.2 - i * 0.35,
+        vz: dir.z * speed + windZ * 1.4,
+        life: Math.max(0.2, life - t),
+      });
+    }
   }
 
   igniteAt(x: number, z: number, kind: FuelKind = "grass"): void {
@@ -187,9 +196,9 @@ export class Wildfire extends System {
         state.burn += dt;
         this.grid.ignite(t.x, t.z, "wood", 1, this.cap);
       }
-      if (state.burn > 3.2) state.char = Math.min(1, state.char + dt * 0.25);
+      if (state.burn > 0.7) state.char = Math.min(1, state.char + dt * 0.55);
       this.trees.set(i, state);
-      this.game.stage.scorch(t.x, t.z, state.char, state.char > 0.82);
+      this.game.stage.scorch(t.x, t.z, Math.max(state.char, state.burn > 0.35 ? 0.4 : 0), state.char > 0.82);
     }
   }
 

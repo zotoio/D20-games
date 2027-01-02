@@ -17,8 +17,8 @@ await mkdir(clipDir, { recursive: true });
 
 const WIDTH = 1280;
 const HEIGHT = 720;
-const FPS = 15;
-const CLIP_S = 16;
+const FPS = 10;
+const CLIP_S = 12;
 const SEED = 1977;
 const PORT = Number(process.env.CAPTURE_PORT ?? 5194);
 
@@ -47,7 +47,8 @@ const grant = (id) =>
     const g = h.app.game;
     if (!g.inventory.weapons.includes(w)) g.inventory.weapons.push(w);
     g.sys.arsenal.weapons.equip(w);
-    g.inventory.ammo[w].mag = g.inventory.ammo[w].mag || 12;
+    g.inventory.ammo[w].mag = Math.max(g.inventory.ammo[w].mag, 12);
+    if (w === "flame" || w === "hmg") g.inventory.ammo[w].mag = w === "flame" ? 90 : 80;
     g.inventory.ammo[w].reserve = Math.max(g.inventory.ammo[w].reserve, 48);
   }, id);
 
@@ -66,11 +67,19 @@ try {
 
   const caches = await H((h) => h.app.game.stage.world.caches.map((c) => ({ id: c.id, weapon: c.weapon, x: c.x, y: c.y, z: c.z })));
   const hmg = caches.find((c) => c.weapon === "hmg");
-  const flameCache = caches.find((c) => c.weapon === "flame");
+  if (hmg) {
+    await grant("pistol");
+    await H((h) => h.step(0.85));
+    await H((h, c) => {
+      h.setState({ x: c.x - 4.5, z: c.z + 3.2, yaw: Math.atan2(-(c.x - (c.x - 4.5)), -(c.z - (c.z + 3.2))), pitch: -0.08, god: true });
+      h.step(0.6);
+    }, hmg);
+    await shot("hmg-pickup-reveal");
+  }
 
   for (const id of ["pistol", "hmg", "flame"]) {
     await grant(id);
-    await H((h) => h.step(0.25));
+    await H((h) => h.step(1.2));
     await shot(`${id}-idle`);
     await page.screenshot({
       path: path.join(out, `${id}-idle-close.jpg`),
@@ -82,7 +91,7 @@ try {
     await H((h, w) => {
       h.app.input.engaged = true;
       h.app.input.fire = true;
-      h.step(w === "pistol" ? 0.08 : 0.22);
+      h.step(w === "pistol" ? 0.08 : w === "flame" ? 0.55 : 0.45);
     }, id);
     await shot(`${id}-fire`);
     await page.screenshot({
@@ -97,14 +106,6 @@ try {
     });
   }
 
-  if (hmg) {
-    await H((h, c) => {
-      h.setState({ x: c.x - 4.5, z: c.z + 3.2, yaw: Math.atan2(-(c.x - (c.x - 4.5)), -(c.z - (c.z + 3.2))), pitch: -0.08, god: true });
-      h.step(0.5);
-    }, hmg);
-    await shot("hmg-pickup-reveal");
-  }
-
   const palm = await H((h) => {
     const trees = h.app.game.stage.world.trees.filter((t) => t.kind === 2);
     const p = h.app.game.player;
@@ -116,27 +117,44 @@ try {
   await grant("flame");
   if (palm) {
     await H((h, t) => {
-      h.setState({ x: t.x - 6, z: t.z + 2, yaw: Math.atan2(-(t.x - (t.x - 6)), -(t.z - (t.z + 2))), pitch: -0.05, god: true });
+      h.setState({ x: t.x - 6, z: t.z + 2, yaw: Math.atan2(-(t.x - (t.x - 6)), -(t.z - (t.z + 2))), pitch: 0.08, god: true });
+      h.step(0.4);
       h.app.game.sys.wildfire.igniteAt(t.x, t.z, "wood");
       h.app.input.engaged = true;
       h.app.input.fire = true;
-      h.step(1.4);
-      h.app.input.fire = false;
-      h.step(0.8);
+      h.step(2.4);
+      h.step(3.4);
+      for (let i = 0; i < 6; i++) {
+        const charred = [...h.app.game.sys.wildfire.trees.values()].some((s) => s.char > 0.45);
+        if (charred) break;
+        h.step(1);
+      }
+      h.app.game.inventory.ammo.flame.mag = 90;
+      h.app.input.fire = true;
+      h.step(0.45);
     }, palm);
     await shot("flamethrower-stream-grassfire-palm");
+    await H((h) => {
+      h.app.input.fire = false;
+    });
+    if (process.env.STILLS_ONLY !== "1") {
     const flameFrames = Math.round(8 * FPS);
     for (let i = 0; i < flameFrames; i++) {
       await H((h) => {
         h.app.input.engaged = true;
         h.app.input.fire = true;
-        h.step(1 / 15);
+        h.step(1 / FPS);
         h.app.input.fire = false;
       });
       const buf = await page.screenshot({ type: "jpeg", quality: 78, timeout: 120_000 });
       await writeFile(path.join(clipDir, `flame-${String(i).padStart(5, "0")}.jpg`), buf);
     }
+    }
   }
+
+  if (process.env.STILLS_ONLY === "1") {
+    await writeFile(path.join(out, "fps.json"), JSON.stringify({ seed: SEED, caches, palm, stillsOnly: true, errors }, null, 2));
+  } else {
 
   await H((h) => {
     h.app.audio?.hear?.((name, args) => {
@@ -171,7 +189,7 @@ try {
     await H((h, s) => {
       h.app.input.engaged = true;
       h.app.input.fire = s.fire;
-      h.step(1 / 15);
+      h.step(1 / FPS);
       h.app.input.fire = false;
     }, { fire: (t > 0.4 && t < 2.4) || (t > 3.2 && t < 5.4) || (t > 6.2 && t < 9.2) || (t > 10.2 && t < 14.4) });
     await paintHud(15);
@@ -295,7 +313,7 @@ try {
     ];
     const [code] = await once(spawn(ff, args, { stdio: "inherit" }), "close");
     if (code) throw new Error(`ffmpeg stopped with ${code}`);
-    let size = (await stat(dest)).size;
+    const size = (await stat(dest)).size;
     if (size > 10e6) {
       const tighter = dest.replace(/\.mp4$/, "-small.mp4");
       const [code2] = await once(spawn(ff, ["-y", "-loglevel", "error", "-i", dest, "-c:v", "libx264", "-preset", "fast", "-crf", "32", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", tighter], { stdio: "inherit" }), "close");
@@ -317,6 +335,7 @@ try {
   };
   await writeFile(path.join(out, "fps.json"), JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));
+  }
 } finally {
   await browser.close();
   server.stop();

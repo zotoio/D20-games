@@ -54,6 +54,11 @@ export class Scenery extends System {
       post.rotation.z = 0.35;
       g.add(post);
     }
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 1.7, 6), new THREE.MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.55, metalness: 0.35 }));
+    pole.position.set(0.72, 0.85, -0.15);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshBasicMaterial({ color: 0xf0c35a }));
+    lamp.position.set(0.72, 1.72, -0.15);
+    g.add(pole, lamp);
     g.position.set(x, y, z);
     g.rotation.y = yaw;
     this.game.stage.scene.add(g);

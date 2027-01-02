@@ -405,17 +405,17 @@ def reshape_tapir() -> None:
                 dz -= max(0.0, co.z - (head.z + 0.02 * height)) * 0.88 * ear_w
                 dy -= fwd * 0.01 * length * ear_w
             # Shorten the cow neck so the head sits close to the shoulder, without swallowing the skull.
-            neck_w = _smooth(-0.18 * length, -0.04 * length, along) * (1.0 - _smooth(0.02 * length, 0.09 * length, along)) * _smooth(0.34, 0.58, up)
+            neck_w = _smooth(-0.2 * length, -0.04 * length, along) * (1.0 - _smooth(0.02 * length, 0.1 * length, along)) * _smooth(0.32, 0.56, up)
             if neck_w > 0.0:
-                dy += (chest_y - co.y) * 0.58 * neck_w
-                dz -= 0.05 * height * neck_w
-                dx -= co.x * 0.08 * neck_w
-            # Drop and shorten the skull into a tapir wedge.
+                dy += (chest_y - co.y) * 0.72 * neck_w
+                dz -= 0.06 * height * neck_w
+                dx -= co.x * 0.1 * neck_w
+            # Drop and shorten the skull into a tapir wedge, with the crown still above the snout.
             head_w = _smooth(-0.07 * length, 0.02 * length, along) * (1.0 - _smooth(0.09 * length, 0.17 * length, along)) * _smooth(0.38, 0.58, up)
             if head_w > 0.0:
-                dz -= 0.07 * height * head_w
-                dy -= fwd * 0.03 * length * head_w
-                dx -= co.x * 0.06 * head_w
+                dz -= 0.055 * height * head_w
+                dy -= fwd * 0.035 * length * head_w
+                dx -= co.x * 0.04 * head_w
             muzzle_start = -0.005 * length
             muzzle_w = _smooth(muzzle_start, muzzle_start + 0.025 * length, along) * (1.0 - horn_w) * (1.0 - ear_w)
             if muzzle_w > 0.0:
@@ -425,22 +425,29 @@ def reshape_tapir() -> None:
                 dx -= co.x * 0.22 * muzzle_w
             udder_w = _smooth(0.16, 0.28, front) * (1.0 - _smooth(0.5, 0.64, front)) * (1.0 - _smooth(0.28, 0.4, up))
             dz += (z0 + 0.38 * height - co.z) * udder_w
-            # A tapir is shorter and rounder through the barrel than a cow.
-            barrel_w = _smooth(0.14, 0.3, front) * (1.0 - _smooth(0.7, 0.88, front)) * _smooth(0.26, 0.48, up)
+            # A tapir is shorter, deeper and rounder through the barrel than a cow.
+            barrel_w = _smooth(0.1, 0.26, front) * (1.0 - _smooth(0.74, 0.92, front)) * _smooth(0.2, 0.44, up)
             if barrel_w > 0.0:
-                dy += (mid_y - co.y) * 0.16 * barrel_w
-                dx += co.x * 0.12 * barrel_w
-                dz -= 0.01 * height * barrel_w
-            rump_w = (1.0 - _smooth(0.12, 0.28, front if fwd > 0 else 1.0 - front)) * _smooth(0.42, 0.62, up)
+                dy += (mid_y - co.y) * 0.32 * barrel_w
+                dx += co.x * 0.22 * barrel_w
+                dz -= 0.02 * height * barrel_w
+            belly_w = _smooth(0.18, 0.32, front) * (1.0 - _smooth(0.64, 0.8, front)) * (1.0 - _smooth(0.26, 0.42, up))
+            if belly_w > 0.0:
+                dz -= 0.045 * height * belly_w
+            rump_w = (1.0 - _smooth(0.12, 0.28, front if fwd > 0 else 1.0 - front)) * _smooth(0.4, 0.6, up)
             if rump_w > 0.0:
-                dz += 0.03 * height * rump_w
-            leg_w = (1.0 - _smooth(0.22, 0.4, up)) * (1.0 - muzzle_w)
+                dz += 0.05 * height * rump_w
+            leg_w = (1.0 - _smooth(0.2, 0.38, up)) * (1.0 - muzzle_w)
             if leg_w > 0.0 and co.z > z0 + 0.02 * height:
-                dz -= (co.z - z0) * 0.1 * leg_w
-                dx += co.x * 0.05 * leg_w
+                dz -= (co.z - z0) * 0.2 * leg_w
+                dx += co.x * 0.1 * leg_w
             tail_w = (1.0 - _smooth(0.08, 0.18, front if fwd > 0 else 1.0 - front)) * _smooth(0.42, 0.62, up)
             if tail_w > 0.0:
-                dy += (mid_y - co.y) * 0.18 * tail_w
+                dy += (mid_y - co.y) * 0.22 * tail_w
+            # Whole-body stock: shorten the cow silhouette without collapsing the head.
+            stock_w = 1.0 - 0.35 * muzzle_w
+            dy += (mid_y - co.y) * 0.1 * stock_w
+            dx += co.x * 0.06 * stock_w
             if abs(dx) + abs(dy) + abs(dz) > 1e-6:
                 co.x += dx
                 co.y += dy
@@ -466,6 +473,37 @@ def reshape_tapir() -> None:
     arm.data.pose_position = "POSE"
 
 
+def widen_tapir(arm, factor: float = 1.38) -> None:
+    """The restyled cow stays too narrow. Widen the mesh and the rest bones together so the walk still plants."""
+    if arm is None:
+        return
+    arm.data.pose_position = "REST"
+    bpy.context.view_layer.update()
+    objs = [o for o in meshes() if not o.name.startswith("Icosphere")]
+    x0, x1, y0, y1, z0, z1 = world_bounds(objs)
+    cx = (x0 + x1) * 0.5
+    for obj in objs:
+        inv = obj.matrix_world.inverted()
+        for vert in obj.data.vertices:
+            co = obj.matrix_world @ vert.co
+            co.x = cx + (co.x - cx) * factor
+            vert.co = inv @ co
+        obj.data.update()
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    inv = arm.matrix_world.inverted()
+    for bone in arm.data.edit_bones:
+        for attr in ("head", "tail"):
+            world = arm.matrix_world @ getattr(bone, attr)
+            world.x = cx + (world.x - cx) * factor
+            setattr(bone, attr, inv @ world)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    arm.data.pose_position = "POSE"
+    bpy.context.view_layer.update()
+    x0, x1, y0, y1, z0, z1 = world_bounds(objs)
+    print("WIDEN", round(x1 - x0, 3), round(y1 - y0, 3), round(z1 - z0, 3), flush=True)
+
+
 def add_tapir_snout(arm, fwd: float, height: float) -> None:
     """A short blunt trunk reads as a tapir. A long hanging tube reads as a donkey or anteater."""
     if arm is None or "Head" not in arm.pose.bones:
@@ -474,8 +512,8 @@ def add_tapir_snout(arm, fwd: float, height: float) -> None:
     x0, x1, y0, y1, z0, z1 = world_bounds(skull or meshes())
     tip_y = y1 if fwd > 0 else y0
     # Start the trunk inside the shortened muzzle so the join reads as one snout.
-    root_y = tip_y - fwd * 0.11 * height
-    root_z = z0 + 0.52 * (z1 - z0)
+    root_y = tip_y - fwd * 0.09 * height
+    root_z = z0 + 0.54 * (z1 - z0)
     root_x = (x0 + x1) * 0.5
     mat = bpy.data.materials.get("Main") or bpy.data.materials.new("Main")
     mat.use_nodes = True
@@ -486,16 +524,16 @@ def add_tapir_snout(arm, fwd: float, height: float) -> None:
     bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, radius=1.0, location=(0, 0, 0))
     snout = bpy.context.object
     snout.name = "tapir-snout"
-    reach = 0.18 * height
+    reach = 0.145 * height
     inv = arm.matrix_world.inverted()
     for vert in snout.data.vertices:
         t = (vert.co.y + 1.0) * 0.5
-        # Wide at the face so the trunk grows out of the skull, then hooks down to a blunt tip.
-        taper = 1.35 - 0.42 * t
+        # Short and thick at the face, then a clear downward hook to a blunt tapir tip.
+        taper = 1.42 - 0.5 * t
         world = Vector((
-            root_x + vert.co.x * 0.078 * height * taper,
+            root_x + vert.co.x * 0.086 * height * taper,
             root_y + fwd * reach * t,
-            root_z + vert.co.z * 0.055 * height * taper - 0.09 * height * t * t,
+            root_z + vert.co.z * 0.058 * height * taper - 0.15 * height * t * t,
         ))
         vert.co = inv @ world
     snout.location = (0.0, 0.0, 0.0)
@@ -954,6 +992,7 @@ def build_one(data: dict) -> dict:
         fwd = 1.0 if head_bone.y >= neck_bone.y else -1.0
         add_tapir_snout(arm, fwd, float(data["height"]))
         add_tapir_ears(arm, fwd, float(data["height"]))
+        widen_tapir(arm)
     if sid == "ridge-ram":
         add_ram_horns(arm)
     tint_materials(data["hide"], data["mark"], sid)

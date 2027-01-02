@@ -75,7 +75,7 @@ if (ONLY.size) {
 }
 
 async function settle(page, seconds = 0.8) {
-  await hooks(page, (h, s) => h.step(s, true), seconds);
+  await hooks(page, (h, s) => h.step(s, false), seconds);
 }
 
 try {

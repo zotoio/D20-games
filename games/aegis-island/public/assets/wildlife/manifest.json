@@ -918,7 +918,7 @@
       "IKFrontLeg.R",
       "FF.R"
     ],
-    "stride": 0.154,
+    "stride": 0.179,
     "walkSec": 1.167,
     "source": "Quaternius CC0 Cow.glb, restyled in Blender 5.2 on zoto",
     "licence": "CC0-1.0",

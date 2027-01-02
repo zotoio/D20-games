@@ -13,7 +13,7 @@ await rm(tmp, { recursive: true, force: true });
 await mkdir(tmp, { recursive: true });
 
 const port = Number(process.env.CAPTURE_PORT ?? 5296);
-const film = await bootFilm({ port, width: 1920, height: 1080, quality: "ultra" });
+const film = await bootFilm({ port, width: 1920, height: 1080, quality: "high", shadows: false });
 console.log(`[clip] GPU: ${film.gpu}`);
 
 const stagePack = `(h, ids, temper) => {

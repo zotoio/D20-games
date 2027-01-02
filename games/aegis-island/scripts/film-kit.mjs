@@ -6,7 +6,7 @@ import { hooks, launch, open, serve, waitScreen } from "./lib.mjs";
 
 export const FPS = 60;
 
-export async function bootFilm({ port, width, height, touch = false, quality = "ultra" }) {
+export async function bootFilm({ port, width, height, touch = false, quality = "ultra", shadows = true }) {
   const server = await serve(port);
   const browser = await launch();
   const opened = await open(browser, `${server.base}/play/?qa=1&seed=1977`, {
@@ -20,7 +20,7 @@ export async function bootFilm({ port, width, height, touch = false, quality = "
   await H((h, q) => {
     h.settings({
       quality: q,
-      shadows: true,
+      shadows,
       startKit: "all",
       infiniteAmmo: true,
       autosave: 300,

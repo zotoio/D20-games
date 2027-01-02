@@ -37,8 +37,8 @@ b { font-weight: 600; }
 .top { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 50%; width: min(520px, 42vw); transform: translateX(-50%); }
 .compass { width: 100%; height: 48px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8)); }
 .goal { position: absolute; top: max(18px, env(safe-area-inset-top)); left: max(26px, env(safe-area-inset-left)); max-width: min(300px, 26vw); }
-.goal-title { font-size: 23px; font-weight: 600; line-height: 1.1; }
-.goal-detail { color: var(--dim); margin-top: 3px; }
+.goal-title { font-size: 23px; font-weight: 600; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goal-detail { color: var(--dim); margin-top: 3px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .corner { position: absolute; top: max(18px, env(safe-area-inset-top)); right: max(22px, env(safe-area-inset-right)); width: 172px; }
 .mini { width: 172px; height: 172px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(236, 231, 218, 0.35), 0 4px 18px rgba(0, 0, 0, 0.45); }
 .alert { display: flex; align-items: center; gap: 4px; margin-top: 10px; font-size: 15px; color: var(--dim); }
@@ -405,6 +405,7 @@ nav { display: flex; flex-direction: column; gap: 6px; }
   transform: translateX(-50%);
   display: flex;
   gap: 5px;
+  max-width: calc(100vw - max(16px, env(safe-area-inset-left) + env(safe-area-inset-right)));
   pointer-events: auto;
   touch-action: none;
   z-index: 3;
@@ -619,13 +620,13 @@ nav { display: flex; flex-direction: column; gap: 6px; }
 .touch-drawer-check input { width: 18px; height: 18px; accent-color: var(--teal); }
 
 /* ---- HUD placement when touch controls are active ---- */
-/* Portrait (default narrow width) */
-.hud.touch-on .goal { top: max(48px, calc(env(safe-area-inset-top) + 40px)); left: max(12px, env(safe-area-inset-left)); max-width: 196px; }
+/* Portrait: top buttons keep their own band; quest, ammo and compass stack below. */
+.hud.touch-on .goal { top: max(46px, calc(env(safe-area-inset-top) + 42px)); left: max(12px, env(safe-area-inset-left)); max-width: min(268px, calc(100vw - 118px)); }
 .hud.touch-on .goal-title { font-size: 17px; }
 .hud.touch-on .goal-detail { font-size: 14px; }
-.hud.touch-on .top { top: max(106px, calc(env(safe-area-inset-top) + 98px)); left: max(12px, env(safe-area-inset-left)); width: 170px; transform: none; }
+.hud.touch-on .top { top: max(188px, calc(env(safe-area-inset-top) + 184px)); left: max(12px, env(safe-area-inset-left)); width: min(210px, 56vw); transform: none; }
 .hud.touch-on .compass { height: 34px; }
-.hud.touch-on .corner { top: max(48px, calc(env(safe-area-inset-top) + 40px)); right: max(12px, env(safe-area-inset-right)); width: 92px; }
+.hud.touch-on .corner { top: max(46px, calc(env(safe-area-inset-top) + 42px)); right: max(12px, env(safe-area-inset-right)); width: 92px; }
 .hud.touch-on .mini { width: 92px; height: 92px; }
 .hud.touch-on .sky { font-size: 13px; margin-top: 6px; }
 .hud.touch-on .clock { font-size: 14px; }
@@ -635,7 +636,7 @@ nav { display: flex; flex-direction: column; gap: 6px; }
 .hud.touch-on .vitals .num { font-size: 22px; width: 42px; }
 .hud.touch-on .vitals .row.small .num { font-size: 15px; }
 .hud.touch-on .vitals .quick { display: none; }
-.hud.touch-on .arms { left: max(12px, env(safe-area-inset-left)); right: auto; top: max(12px, env(safe-area-inset-top)); bottom: auto; text-align: left; }
+.hud.touch-on .arms { left: max(12px, env(safe-area-inset-left)); right: auto; top: max(108px, calc(env(safe-area-inset-top) + 104px)); bottom: auto; text-align: left; }
 .hud.touch-on .arms .mag { font-size: 34px; }
 .hud.touch-on .arms .reserve { font-size: 15px; }
 .hud.touch-on .arms .gun { font-size: 15px; margin-top: 3px; }
@@ -643,8 +644,12 @@ nav { display: flex; flex-direction: column; gap: 6px; }
 .hud.touch-on .arms .slot { width: 20px; height: 18px; font-size: 12px; }
 .hud.touch-on .ride { width: 162px; }
 .hud.touch-on .toasts { left: max(12px, env(safe-area-inset-left)); bottom: max(252px, calc(env(safe-area-inset-bottom) + 242px)); }
-.hud.touch-on .radio { top: max(208px, calc(env(safe-area-inset-top) + 200px)); bottom: auto; width: min(358px, 92vw); font-size: 14px; padding: 6px 12px; }
+.hud.touch-on .radio { top: max(232px, calc(env(safe-area-inset-top) + 224px)); bottom: auto; width: min(358px, 92vw); font-size: 14px; padding: 6px 12px; }
 .hud.touch-on .prompt { display: none; }
+@media (max-width: 380px) {
+  .touch-pill { min-width: 42px; padding: 0 6px; font-size: 10px; }
+  .hud.touch-on .goal { max-width: min(220px, calc(100vw - 112px)); }
+}
 
 /* Landscape mobile (short height, wide width) */
 @media (max-height: 500px) and (min-width: 560px) {
@@ -681,14 +686,14 @@ nav { display: flex; flex-direction: column; gap: 6px; }
   .touch-foot .touch-use { right: 156px; bottom: 168px; }
   .touch-foot .touch-veh { right: 100px; bottom: 168px; }
 
-  .hud.touch-on .goal { top: max(8px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); max-width: 196px; }
-  .hud.touch-on .top { top: max(40px, calc(env(safe-area-inset-top) + 34px)); left: 50%; width: 250px; transform: translateX(-50%); }
-  .hud.touch-on .corner { top: max(8px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); width: 84px; }
+  .hud.touch-on .goal { top: max(44px, calc(env(safe-area-inset-top) + 40px)); left: max(14px, env(safe-area-inset-left)); max-width: 196px; }
+  .hud.touch-on .top { top: max(44px, calc(env(safe-area-inset-top) + 40px)); left: 50%; width: 250px; transform: translateX(-50%); }
+  .hud.touch-on .corner { top: max(44px, calc(env(safe-area-inset-top) + 40px)); right: max(14px, env(safe-area-inset-right)); width: 84px; }
   .hud.touch-on .mini { width: 84px; height: 84px; }
   .hud.touch-on .vitals { left: max(14px, env(safe-area-inset-left)); bottom: max(132px, calc(env(safe-area-inset-bottom) + 124px)); width: 148px; }
-  .hud.touch-on .arms { left: max(14px, env(safe-area-inset-left)); right: auto; top: max(62px, calc(env(safe-area-inset-top) + 54px)); bottom: auto; text-align: left; }
+  .hud.touch-on .arms { left: max(14px, env(safe-area-inset-left)); right: auto; top: max(96px, calc(env(safe-area-inset-top) + 92px)); bottom: auto; text-align: left; }
   .hud.touch-on .ride { width: 156px; }
   .hud.touch-on .toasts { left: max(14px, env(safe-area-inset-left)); bottom: max(208px, calc(env(safe-area-inset-bottom) + 200px)); }
-  .hud.touch-on .radio { top: max(78px, calc(env(safe-area-inset-top) + 70px)); bottom: auto; left: 50%; width: min(400px, 48vw); font-size: 15px; }
+  .hud.touch-on .radio { top: max(86px, calc(env(safe-area-inset-top) + 78px)); bottom: auto; left: 50%; width: min(400px, 48vw); font-size: 15px; }
   .radio { top: max(78px, calc(env(safe-area-inset-top) + 70px)); bottom: auto; left: 50%; width: min(400px, 48vw); }
 }

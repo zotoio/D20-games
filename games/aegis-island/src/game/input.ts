@@ -7,8 +7,8 @@ export type { Action };
 
 /** Milliseconds after a touch event during which synthesized mouse events are ignored. */
 const TOUCH_MOUSE_GUARD_MS = 750;
-/** Default radian turn per pixel for canvas-fallback touch drag before touchSensitivity. */
-const CANVAS_TOUCH_BASE_RAD = 0.0042;
+/** Radian turn per pixel of touch drag before touchSensitivity. */
+export const TOUCH_LOOK_BASE_RAD = 0.0023;
 
 /**
  * Keyboard, mouse, gamepad-detection and touch. Pointer lock is preferred on desktop; on touch
@@ -139,7 +139,7 @@ export class Input {
       if (!this.engaged) return;
       const clamped = mapTouchLook(e.clientX - this.canvasTouchLast.x, e.clientY - this.canvasTouchLast.y, 1, 140);
       this.canvasTouchLast = { x: e.clientX, y: e.clientY };
-      const rad = CANVAS_TOUCH_BASE_RAD * this.touchSens;
+      const rad = TOUCH_LOOK_BASE_RAD * this.touchSens;
       const signY = this.touchInvertY ? -1 : 1;
       this.addTouchLookRad(-clamped.x * rad, -clamped.y * rad * 0.85 * signY);
     }, o);

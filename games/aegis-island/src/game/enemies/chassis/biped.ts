@@ -47,10 +47,11 @@ export class Biped implements Chassis {
       e.rig.root.userData[key] = step;
     }
     // Torso leans into movement, counter-twists with heavy stride, and recoils on hit flinch.
-    const wantTorsoX = slump * 0.8 - aimPitch * 0.42 + moving * 0.08 * dir - e.flinch * 0.24;
-    const wantTorsoY = -stepSin * 0.08 * moving + e.flinch * e.flinchDir * 0.22;
-    j.torso!.rotation.x = damp(j.torso!.rotation.x, wantTorsoX, 8, dt);
-    j.torso!.rotation.y = damp(j.torso!.rotation.y, wantTorsoY, 9, dt);
+    const wantTorsoX = slump * 0.8 - aimPitch * 0.42 + moving * 0.08 * dir - e.flinch * 0.88;
+    const wantTorsoY = -stepSin * 0.08 * moving + e.flinch * e.flinchDir * 0.62;
+    const flinchRate = e.flinch > 0.18 ? 20 : 8;
+    j.torso!.rotation.x = damp(j.torso!.rotation.x, wantTorsoX, flinchRate, dt);
+    j.torso!.rotation.y = damp(j.torso!.rotation.y, wantTorsoY, flinchRate, dt);
     // Head & rangefinder sweep on patrol or track active target yaw.
     let headWant = 0;
     if (e.state === "patrol") headWant = Math.sin(e.stateTime * 0.7 + e.seed) * 0.62;

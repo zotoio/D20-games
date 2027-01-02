@@ -57,7 +57,7 @@ export const AEGIS_TOUCH_MECHANICS: readonly MechanicDef<AegisTouchGuidanceCtx>[
     title: "Fire, Track & ADS",
     verb: "Fire",
     category: "combat",
-    summary: "Hold FIRE for automatic fire and drag your thumb while firing to track targets. Toggle ADS for precision.",
+    summary: "Hold FIRE for automatic fire and drag your thumb while firing to track targets. ADS tightens recoil so heavier shots stay controllable.",
     controls: {
       keyboard: "Left / Right click",
       touch: "Hold FIRE + drag / Tap ADS",
@@ -68,7 +68,7 @@ export const AEGIS_TOUCH_MECHANICS: readonly MechanicDef<AegisTouchGuidanceCtx>[
     steps: [
       {
         glyph: { keyboard: "LMB / RMB", touch: "FIRE / ADS", gamepad: "RT / LT" },
-        line: "Hold FIRE and slide your thumb to stay on target while shooting. Tap ADS to toggle sights.",
+        line: "Hold FIRE and slide your thumb to stay on target. Tap ADS to cut recoil and keep the heavier kick controllable.",
       },
     ],
   }),
@@ -129,6 +129,46 @@ export const AEGIS_TOUCH_MECHANICS: readonly MechanicDef<AegisTouchGuidanceCtx>[
       {
         glyph: { keyboard: "F", touch: "GAS / EXIT", gamepad: "RT / B" },
         line: "Steer with the left stick and hold GAS, BRAKE, or HBK on the right. Tap EXIT to leave the vehicle.",
+      },
+    ],
+  }),
+  defineMechanic<AegisTouchGuidanceCtx>({
+    id: "ally-friendly-fire",
+    title: "Allies Remember Friendly Fire",
+    verb: "Watch fire",
+    category: "combat",
+    summary: "Allied Chaos Bots remember being shot. One hit draws a warning, a second a threat, a third turns them hostile.",
+    controls: {
+      keyboard: "Watch your fire",
+      touch: "Watch your fire",
+      gamepad: "Watch your fire",
+    },
+    unlockedWhen: () => true,
+    triggerWhen: () => false,
+    steps: [
+      {
+        glyph: { keyboard: "FIRE", touch: "FIRE", gamepad: "RT" },
+        line: "Allies remember friendly fire. Warn once, threaten twice, then they hunt you if you keep shooting.",
+      },
+    ],
+  }),
+  defineMechanic<AegisTouchGuidanceCtx>({
+    id: "gore-toggle",
+    title: "Gore",
+    verb: "Tune",
+    category: "move",
+    summary: "Gore is on by default. Turn it off in Settings, Graphics, to keep sparks and dust only.",
+    controls: {
+      keyboard: "Esc, Settings",
+      touch: "Pause, Settings",
+      gamepad: "Start, Settings",
+    },
+    unlockedWhen: () => true,
+    triggerWhen: () => false,
+    steps: [
+      {
+        glyph: { keyboard: "ESC", touch: "PAUSE", gamepad: "START" },
+        line: "Open Settings, then Graphics, and switch Gore. The choice is saved with the rest of your settings.",
       },
     ],
   }),

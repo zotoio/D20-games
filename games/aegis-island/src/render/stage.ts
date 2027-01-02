@@ -158,6 +158,8 @@ export class Stage {
     this.cityAudio = new CityAudio(world);
     this.atmosphere = new Atmosphere(world, this.lib, this.preset.atmosphere);
     this.fx = new Fx(this.lib, world.lights, shared.uTime, shared.uWind, this.preset.particles, this.models.hard);
+    this.fx.detail = this.preset.particles / 8500;
+    this.fx.wreckage.detail = this.fx.detail;
     this.fx.onMuzzle = (p) => this.cityCrowd.notifyGunfire(p.x, p.z);
     this.precipitation = new Precipitation(this.preset.particles / 3000);
     // Warm upward caldera magma fill illuminating the volcanic spires & geothermal rim.
@@ -184,8 +186,9 @@ export class Stage {
       this.fx.group,
     );
     this.buildPylons();
-    this.viewScene.add(this.viewCamera, this.viewSun, this.viewSun.target, this.viewFlash);
+    this.viewScene.add(this.viewCamera, this.viewSun, this.viewSun.target, this.viewFlash, this.fx.viewGroup);
     this.viewFlash.position.set(0.1, -0.05, -0.9);
+    this.viewFlash.distance = 6.2;
     if (this.preset.post) this.post = new Post(renderer, this.scene, this.camera, this.viewScene, this.viewCamera, this.preset.samples);
     shared.uCity.value.set(world.city.x, world.city.z, world.city.radius);
     shared.uPower.value = 1;
@@ -245,6 +248,7 @@ export class Stage {
     const rockTier = drawn === "mobile" || drawn === "low" ? "mobile" : "game";
     const rocks = await Promise.all([loadRockKit("basalt", rockTier, aniso), loadRockKit("basalt-chunk", rockTier, aniso)]);
     stage.structures.replaceRocks(world, rocks);
+    await stage.plantHibiscus(rockTier, aniso);
     await progress(0.95, "Compiling shaders");
     return stage;
   }
@@ -288,6 +292,9 @@ export class Stage {
     this.precipitation.density(o.particles);
     this.foliage.tune(o.treeRange, o.grass);
     this.fx.brightFlash = o.flashes;
+    this.fx.gore = o.gore;
+    this.fx.wreckage.gore = o.gore;
+    this.fx.wreckage.detail = this.fx.detail;
     this.post?.configure(o);
     this.resize();
   }
@@ -309,13 +316,16 @@ export class Stage {
     this.post?.setSize(w, h, ratio);
   }
 
-  viewKick(k: number): void {
+  viewKick(k: number, at?: THREE.Vector3Like, hex?: number): void {
     this.viewFlash.intensity = k;
+    if (at) this.viewFlash.position.set(at.x, at.y, at.z);
+    if (hex !== undefined) this.viewFlash.color.setHex(hex);
   }
 
   /** Relights, re-fogs and re-sorts the world around the camera. Call once per rendered frame. */
   update(dt: number, alert: number): void {
     const cam = this.camera.position;
+    this.fx.lookFrom(cam);
     shared.uTime.value += dt;
     shared.uAlert.value = alert;
     this.biome = biomeAt(this.world, cam.x, cam.z);
@@ -412,13 +422,17 @@ export class Stage {
     this.viewScene.environment = this.scene.environment;
     this.viewScene.environmentIntensity = Math.max(0.09, this.sky.envIntensity);
     this.viewScene.environmentRotation.setFromQuaternion(this.camera.quaternion.clone().invert());
-    this.viewFlash.intensity *= Math.exp(-dt * 26);
+    this.viewFlash.intensity *= Math.exp(-dt * 18);
     this.ambience.update(dt, () => ({
       fx: this.fx, world: this.world, eye: cam, biome: this.biome, under: this.under, light: this.fx.ambient, scale: (this.preset.particles / 3000) * this.options.particles,
       crater: Math.hypot(cam.x - this.world.volcano.x, cam.z - this.world.volcano.z),
       fumaroles: this.dressing.fumaroles,
     }));
     this.fx.update(dt, cam, this.collision);
+  }
+
+  plantHibiscus(tier: "game" | "mobile", aniso: number): Promise<void> {
+    return this.dressing.plantHibiscus(tier, aniso);
   }
 
   /** Summary of living city systems for QA inspection and preset verification. */

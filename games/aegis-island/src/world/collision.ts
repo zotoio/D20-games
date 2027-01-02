@@ -1,6 +1,6 @@
 import { clamp } from "@demos/core";
 import { caveSample, terrainHeight, terrainNormal, type CaveSample } from "./sample.ts";
-import { SEA_LEVEL, type World } from "./types.ts";
+import { CELL, GRID, HALF, SEA_LEVEL, type World } from "./types.ts";
 
 const HASH_CELL = 12;
 const HASH_DIM = Math.ceil(2200 / HASH_CELL);
@@ -20,6 +20,8 @@ export interface Collider {
   r: number;
   enabled: boolean;
   stamp: number;
+  /** What a bullet chips, sparks or splinters. */
+  mat: "concrete" | "metal" | "wood" | "stone" | "canvas" | "flesh";
 }
 
 export interface RayHit {
@@ -31,6 +33,7 @@ export interface RayHit {
   ny: number;
   nz: number;
   kind: "terrain" | "box" | "cylinder" | "water" | "cave";
+  mat: "sand" | "jungle" | "wood" | "concrete" | "stone" | "metal" | "canvas" | "water" | "flesh";
 }
 
 export interface MoveBody {
@@ -53,22 +56,36 @@ export class CollisionWorld {
 
   constructor(world: World) {
     this.world = world;
-    for (const b of world.boxes) if (b.solid) this.addBox(b.x, b.y, b.z, b.w, b.h, b.d, b.yaw);
+    for (const b of world.boxes) if (b.solid) this.addBox(b.x, b.y, b.z, b.w, b.h, b.d, b.yaw, boxMat(b.mat));
     for (const t of world.trees) {
       if (t.kind === 3) continue;
-      this.addCylinder(t.x, t.y - 1, t.z, (t.kind === 0 ? 0.62 : t.kind === 4 ? 0.3 : 0.36) * t.s, 14);
+      this.addCylinder(t.x, t.y - 1, t.z, (t.kind === 0 ? 0.62 : t.kind === 4 ? 0.3 : 0.36) * t.s, 14, "wood");
     }
-    for (const r of world.rocks) if (r.s > 0.9) this.addCylinder(r.x, r.y - 2, r.z, r.s * 0.92, 2 + r.s * 0.95);
-    for (const c of world.crystals) if (c.s > 0.9) this.addCylinder(c.x, c.y - 0.5, c.z, c.s * 0.55, c.s * 2.4);
-    for (const p of world.pylons) this.addCylinder(p.x, p.y - 1, p.z, 1.1, p.h);
+    for (const r of world.rocks) if (r.s > 0.9) this.addCylinder(r.x, r.y - 2, r.z, r.s * 0.92, 2 + r.s * 0.95, "stone");
+    for (const c of world.crystals) if (c.s > 0.9) this.addCylinder(c.x, c.y - 0.5, c.z, c.s * 0.55, c.s * 2.4, "stone");
+    for (const p of world.pylons) this.addCylinder(p.x, p.y - 1, p.z, 1.1, p.h, "metal");
   }
 
-  addBox(x: number, y: number, z: number, w: number, h: number, d: number, yaw: number): Collider {
-    return this.insert({ x, z, y0: y, y1: y + h, hx: w / 2, hz: d / 2, cos: Math.cos(yaw), sin: Math.sin(yaw), r: Math.hypot(w, d) / 2, enabled: true, stamp: 0 });
+  addBox(x: number, y: number, z: number, w: number, h: number, d: number, yaw: number, mat: Collider["mat"] = "concrete"): Collider {
+    return this.insert({ x, z, y0: y, y1: y + h, hx: w / 2, hz: d / 2, cos: Math.cos(yaw), sin: Math.sin(yaw), r: Math.hypot(w, d) / 2, enabled: true, stamp: 0, mat });
   }
 
-  addCylinder(x: number, y: number, z: number, r: number, h: number): Collider {
-    return this.insert({ x, z, y0: y, y1: y + h, hx: 0, hz: 0, cos: 1, sin: 0, r, enabled: true, stamp: 0 });
+  addCylinder(x: number, y: number, z: number, r: number, h: number, mat: Collider["mat"] = "metal"): Collider {
+    return this.insert({ x, z, y0: y, y1: y + h, hx: 0, hz: 0, cos: 1, sin: 0, r, enabled: true, stamp: 0, mat });
+  }
+
+  /** Sand, leaf litter or packed dirt under a terrain hit, from the same splat the ground is painted with. */
+  terrainMat(x: number, z: number): RayHit["mat"] {
+    const i = clamp(Math.round((x + HALF) / CELL), 0, GRID - 1);
+    const j = clamp(Math.round((z + HALF) / CELL), 0, GRID - 1);
+    const k = (j * GRID + i) * 4;
+    const sand = (this.world.splatA[k + 1] ?? 0) / 255;
+    const rock = (this.world.splatA[k + 2] ?? 0) / 255;
+    const conc = (this.world.splatA[k + 3] ?? 0) / 255;
+    if (conc > 0.45) return "concrete";
+    if (rock > 0.42) return "stone";
+    if (sand > 0.4) return "sand";
+    return "jungle";
   }
 
   private insert(c: Collider): Collider {
@@ -224,7 +241,7 @@ export class CollisionWorld {
     let best = this.rayTerrain(ox, oy, oz, dx, dy, dz, max);
     if (water && dy < -1e-4 && oy > SEA_LEVEL) {
       const t = (SEA_LEVEL - oy) / dy;
-      if (t < (best?.t ?? max)) best = { t, x: ox + dx * t, y: SEA_LEVEL, z: oz + dz * t, nx: 0, ny: 1, nz: 0, kind: "water" };
+      if (t < (best?.t ?? max)) best = { t, x: ox + dx * t, y: SEA_LEVEL, z: oz + dz * t, nx: 0, ny: 1, nz: 0, kind: "water", mat: "water" };
     }
     return this.rayColliders(ox, oy, oz, dx, dy, dz, best?.t ?? max) ?? best;
   }
@@ -259,10 +276,10 @@ export class CollisionWorld {
         const y = oy + dy * lo;
         const z = oz + dz * lo;
         if (this.solidAt(ox + dx * hi, oy + dy * hi, oz + dz * hi) === 2 && y < terrainHeight(this.world.height, x, z) - 0.3) {
-          return { t: lo, x, y, z, nx: -dx, ny: -dy, nz: -dz, kind: "cave" };
+          return { t: lo, x, y, z, nx: -dx, ny: -dy, nz: -dz, kind: "cave", mat: "stone" };
         }
         const n = terrainNormal(this.world.height, x, z);
-        return { t: lo, x, y, z, nx: n.x, ny: n.y, nz: n.z, kind: "terrain" };
+        return { t: lo, x, y, z, nx: n.x, ny: n.y, nz: n.z, kind: "terrain", mat: this.terrainMat(x, z) };
       }
     }
     return null;
@@ -290,6 +307,7 @@ export class CollisionWorld {
           b.stamp = stamp;
           const hit = b.hx > 0 ? rayBox(b, ox, oy, oz, dx, dy, dz, limit) : rayCylinder(b, ox, oy, oz, dx, dy, dz, limit);
           if (hit) {
+            hit.mat = b.mat === "flesh" ? "flesh" : b.mat;
             best = hit;
             limit = hit.t;
           }
@@ -346,6 +364,7 @@ function rayBox(b: Collider, ox: number, oy: number, oz: number, dx: number, dy:
     ny: n[1]!,
     nz: -n[0]! * b.sin + n[2]! * b.cos,
     kind: "box",
+    mat: b.mat === "flesh" ? "flesh" : b.mat,
   };
 }
 
@@ -364,5 +383,12 @@ function rayCylinder(b: Collider, ox: number, oy: number, oz: number, dx: number
   if (y < b.y0 || y > b.y1) return null;
   const x = ox + dx * t;
   const z = oz + dz * t;
-  return { t, x, y, z, nx: (x - b.x) / b.r, ny: 0, nz: (z - b.z) / b.r, kind: "cylinder" };
+  return { t, x, y, z, nx: (x - b.x) / b.r, ny: 0, nz: (z - b.z) / b.r, kind: "cylinder", mat: b.mat === "flesh" ? "flesh" : b.mat };
+}
+
+function boxMat(mat: string): Collider["mat"] {
+  if (mat === "metal" || mat === "hazard" || mat.startsWith("glow")) return "metal";
+  if (mat === "canvas") return "canvas";
+  if (mat === "stone") return "stone";
+  return "concrete";
 }

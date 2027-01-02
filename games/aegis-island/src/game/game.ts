@@ -72,7 +72,7 @@ export class Game {
     this.combat = new Combat(o.stage.collision, o.stage.fx, o.settings, {
       sound: this.sound,
       explosion: (at, radius, kind, local) => this.bus.emit("explosion", { at, radius, kind, local }),
-      landed: (target, damage, head, by) => this.bus.emit("landed", { target, damage, head, by }),
+      landed: (target, damage, head, by, kind) => this.bus.emit("landed", { target, damage, head, by, kind }),
     });
     this.player = new Player(o.stage.world, o.stage.collision, o.settings);
     this.inventory = o.save ? structuredClone(o.save.inventory) : newInventory(o.settings.startKit);

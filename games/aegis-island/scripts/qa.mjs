@@ -403,7 +403,7 @@ try {
     h.setState({ x: q.x - 34, z: q.z, yaw: -Math.PI / 2, god: true });
     const states = new Set();
     const p = g.player;
-    for (let t = 0; t < 25 && g.story.kills < 2; t += 1 / 60) {
+    for (let t = 0; t < 25 && (g.story.kills < 2 || states.size < 4); t += 1 / 60) {
       const e = g.sys.machines.list
         .filter((o) => o.alive && Math.hypot(o.x - p.x, o.z - p.z) < 80 && g.stage.collision.lineOfSight(p.x, p.y + 1.6, p.z, o.x, o.y + (o.type === "drone" ? 0.2 : 1.4), o.z))
         .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
@@ -412,7 +412,7 @@ try {
         p.yaw = Math.atan2(-(e.x - p.x), -(e.z - p.z));
         p.pitch = Math.atan2(dy, Math.hypot(e.x - p.x, e.z - p.z));
       }
-      h.app.input.fire = !!e;
+      h.app.input.fire = !!e && g.story.kills < 2;
       h.step(1 / 60, false);
       g.sys.machines.list.forEach((o) => states.add(o.state));
     }
@@ -529,22 +529,30 @@ try {
   check("a room shares one clock and sky, and ignores private difficulty settings", !room.godMode && room.weather === "dynamic" && Math.abs(skies[0].time - skies[1].time) < 0.01 && skies[0].day === skies[1].day, { room, times: skies.map((q) => +q.time.toFixed(3)) });
   await page.waitForTimeout(2600);
   await page.bringToFront();
-  const hpBefore = nb.game.hp + nb.game.shield;
+  for (let i = 0; i < 20 && !(await diag()).game.net?.remotes[0]?.alive; i++) await pump(2);
+  const hpBefore = (await diag(b)).game.hp + (await diag(b)).game.shield;
   await H((h) => {
-    const g = h.app.game;
-    const r = [...g.net.remotes.values()][0];
-    g.player.yaw = Math.atan2(-(r.x - g.player.x), -(r.z - g.player.z));
-    g.player.pitch = -0.06;
-    h.step(0.1);
+    h.app.audio.start();
+    h.settings({ infiniteAmmo: true });
   });
   await shot("multiplayer");
-  await H((h) => {
-    h.app.input.fire = true;
-    h.step(0.6, false);
-    h.app.input.fire = false;
-  });
-  await pump(5);
-  const hit = (await diag(b)).game;
+  let hit = (await diag(b)).game;
+  for (let n = 0; n < 8 && hit.hp + hit.shield >= hpBefore; n++) {
+    await H((h) => {
+      const g = h.app.game;
+      const r = [...g.net.remotes.values()][0];
+      if (!r) return;
+      g.player.yaw = Math.atan2(-(r.x - g.player.x), -(r.z - g.player.z));
+      const dy = r.y + 1.1 - (g.player.y + 1.5);
+      g.player.pitch = Math.atan2(dy, Math.hypot(r.x - g.player.x, r.z - g.player.z) || 1);
+      h.step(0.05, false);
+      h.app.input.fire = true;
+      h.step(0.35, false);
+      h.app.input.fire = false;
+    });
+    await pump(8);
+    hit = (await diag(b)).game;
+  }
   check("gunfire hurts the other player", hit.hp + hit.shield < hpBefore, { before: hpBefore, after: Math.round(hit.hp + hit.shield) });
   await H((h) => h.app.game.sys.garage.enter(h.app.game.sys.garage.vehicles.find((v) => v.id === "rover-camp")));
   await H((h) => h.hold("forward", true));

@@ -129,6 +129,7 @@ export class Creature implements Target {
     this.flash = 1;
     const dir = { x: this.x - at.x, y: this.y - at.y, z: this.z - at.z };
     this.onHurt(dmg, dir);
+    if (dmg >= this.genome.hp * 0.45 && this.hp > 0) this.wild.stage.fx.sever(at, this.wild.combat.shotDir, false);
     if (this.hp <= 0) {
       this.die(by, at);
       return;
@@ -191,9 +192,14 @@ export class Creature implements Target {
     this.alive = false;
     this.mood = "dead";
     this.hp = 0;
-    const l = Math.hypot(this.x - at.x, this.z - at.z) || 1;
-    this.vx = ((this.x - at.x) / l) * 1.6;
-    this.vz = ((this.z - at.z) / l) * 1.6;
+    const dir = this.wild.combat.shotDir;
+    this.vx = dir.x * 3.6;
+    this.vy = Math.max(1.4, dir.y * 2.8 + 1.6);
+    this.vz = dir.z * 3.6;
+    const ground = this.wild.stage.collision.groundAt(at.x, at.z, at.y, 0.5);
+    this.wild.stage.fx.breakOrganic({ x: at.x, y: ground + 0.55, z: at.z }, dir, true);
+    this.wild.stage.fx.sever(at, dir, false);
+    this.wild.ev.sound(this.wild.stage.fx.gore ? "gore" : "hit", this, 0.7);
     this.vocal("death", 1.05);
     this.onDeath(by?.kind ?? "unknown");
     this.wild.alarm(this, null, at);
@@ -642,6 +648,7 @@ export class Creature implements Target {
     // The death clip already lays the body down. A second root roll drives it through the ground.
     const dist = Math.hypot(this.x - stage.camera.position.x, this.z - stage.camera.position.z);
     const pose = { mood: this.mood, stride: this.stride, flash: this.flash, hurt: this.alive ? this.hurtClip : "death", speed: Math.hypot(this.vx, this.vz), walk: this.species.walk * this.genome.speed, run: this.species.run * this.genome.speed, scale: this.size };
+    if (!this.alive && stage.fx.gore) return;
     if (!this.alive) {
       MAT.compose(POS.set(v.x, v.y + this.hop, v.z), QUAT.setFromEuler(EULER.set(this.pitch, this.yaw, 0, "YXZ")), SCALE.setScalar(this.size));
       if (stage.wildlifeHeroes.draw(this.id, this.genome, MAT, pose, dist, dt)) return;

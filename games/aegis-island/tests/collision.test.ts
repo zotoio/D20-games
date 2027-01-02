@@ -38,8 +38,10 @@ describe("collision", () => {
     const c = col.world.city;
     const hit = col.raycast(c.x - 60 * Math.cos(c.yaw), c.y + 20, c.z + 60 * Math.sin(c.yaw), Math.cos(c.yaw), 0, -Math.sin(c.yaw), 200);
     expect(hit?.kind).toBe("box");
+    expect(hit?.mat).toBeTruthy();
     const down = col.raycast(500, 300, -300, 0, -1, 0, 600);
     expect(down?.y).toBeCloseTo(terrainHeight(col.world.height, 500, -300), 1);
+    expect(["sand", "jungle", "stone", "concrete"]).toContain(down?.mat);
     expect(col.lineOfSight(0, 260, 0, 100, 260, 100)).toBe(true);
     expect(col.lineOfSight(-420, 30, 0, 420, 30, 0)).toBe(false);
   });

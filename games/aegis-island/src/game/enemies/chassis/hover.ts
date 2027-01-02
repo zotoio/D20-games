@@ -35,8 +35,8 @@ export class Hover implements Chassis {
     const j = e.rig.joints;
     const b = j.body!;
     const down = e.state === "stunned";
-    const flinchX = -e.flinch * 0.34;
-    const flinchZ = e.flinch * e.flinchDir * 0.38;
+    const flinchX = -e.flinch * 0.62;
+    const flinchZ = e.flinch * e.flinchDir * 0.64;
     b.rotation.x = damp(b.rotation.x, clamp(-fwd * 0.048, -0.42, 0.42) + aimPitch * 0.6 + flinchX, 8, dt);
     b.rotation.z = damp(b.rotation.z, clamp(-side * 0.058, -0.52, 0.52) + flinchZ + (down ? Math.sin(e.stateTime * 20) * 0.2 : 0), 8, dt);
     const spin = down ? 5 : 44;

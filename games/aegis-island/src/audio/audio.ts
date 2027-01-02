@@ -5,6 +5,7 @@ import { BIOMES, UNDERGROUND, type BiomeId } from "../content/biomes.ts";
 import type { Settings } from "../content/settings/index.ts";
 import type { RadioLine } from "../content/story/index.ts";
 import type { VehicleKind } from "../content/vehicles.ts";
+import { barkDuckGain } from "./bark-duck.ts";
 import { oceanMix } from "./ocean-mix.ts";
 import { Score } from "./score.ts";
 import { RATE, SOUNDS, renderBed, type Bed } from "./synth.ts";
@@ -39,6 +40,10 @@ export interface AudioScene {
   heat: number;
   alert: number;
   sea: number;
+  /** Stereo pan toward the nearest shore, −1 left to 1 right. */
+  seaPan?: number;
+  /** City fabric between the listener and the shore, 0 to 1. */
+  seaOcclusion?: number;
   lava: number;
   won: boolean;
   low: boolean;
@@ -70,9 +75,12 @@ export class Audio {
   private readonly bus = {} as Record<Bus, GainNode>;
   private world!: BiquadFilterNode;
   private duck!: GainNode;
+  private ambienceDuck!: GainNode;
   private echo!: GainNode;
   private beds = new Map<Bed, GainNode>();
   private seaFilter: BiquadFilterNode | null = null;
+  private seaPan: StereoPannerNode | null = null;
+  private lastOcean = { gain: 0, cutoffHz: 7200, pan: 0 };
   private readonly cache = new Map<string, AudioBuffer[]>();
   private readonly last = new Map<string, number>();
   private vehicleBank: VehicleAudioBank | null = null;
@@ -82,11 +90,15 @@ export class Audio {
   private readonly voicePlayer: Voices;
   private levels: AudioLevels = { master: 0.8, sfx: 0.9, music: 0.7, ambience: 0.9, weatherVolume: 0.9, wildlifeVolume: 0.9, engineVolume: 0.9, uiVolume: 0.9, voiceVolume: 1, dynamics: "normal", mono: false, heartbeat: true, combatMusic: true };
   private ear = { x: 0, y: 0, z: 0, yaw: 0 };
+  private barkSpace: "open" | "jungle" | "city" = "open";
   private voices = 0;
   private heartbeat = 0;
   private transientDuck = 0;
   private voiceDuck = 1;
   private muted = false;
+  private tap: MediaStreamAudioDestinationNode | null = null;
+  private place: BiomeId = "coast";
+  private under = 0;
 
   constructor() {
     this.voicePlayer = new Voices(
@@ -97,10 +109,11 @@ export class Audio {
   }
 
   private applyVoiceDuck(active: boolean): void {
-    this.voiceDuck = active ? 0.48 : 1;
+    this.voiceDuck = barkDuckGain("music", active);
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    this.duck?.gain.setTargetAtTime(active ? 0.58 : 1, t, active ? 0.12 : 0.42);
+    // Weapons and engines stay on the world bus. Only ambience beds duck under a bark.
+    this.ambienceDuck?.gain.setTargetAtTime(barkDuckGain("ambience", active), t, active ? 0.12 : 0.42);
   }
 
   get running(): boolean {
@@ -136,9 +149,17 @@ export class Audio {
 
     this.world = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 18000, Q: 0.4 });
     this.duck = new GainNode(ctx, { gain: 1 });
+    this.ambienceDuck = new GainNode(ctx, { gain: 1 });
     this.world.connect(this.duck).connect(this.master);
+    this.ambienceDuck.connect(this.world);
     // Menus and voices stay clear when the rest of the mix is muffled by water or low health.
-    for (const b of BUSES) (this.bus[b] = new GainNode(ctx)).connect(b === "ui" || b === "voice" ? this.master : this.world);
+    // Weapon SFX and engines bypass the bark duck. Ambience beds duck by 4 dB under a bark.
+    for (const b of BUSES) {
+      this.bus[b] = new GainNode(ctx);
+      if (b === "ui" || b === "voice") this.bus[b].connect(this.master);
+      else if (b === "place" || b === "weather" || b === "wild") this.bus[b].connect(this.ambienceDuck);
+      else this.bus[b].connect(this.world);
+    }
     const delay = new DelayNode(ctx, { delayTime: 0.13, maxDelayTime: 0.5 });
     const tone = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 1500 });
     const feed = new GainNode(ctx, { gain: 0.42 });
@@ -153,7 +174,8 @@ export class Audio {
       const g = new GainNode(ctx, { gain: 0 });
       if (b === "sea") {
         this.seaFilter = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 7200, Q: 0.45 });
-        src.connect(g).connect(this.seaFilter).connect(this.bus.place);
+        this.seaPan = new StereoPannerNode(ctx, { pan: 0 });
+        src.connect(g).connect(this.seaFilter).connect(this.seaPan).connect(this.bus.place);
       } else {
         src.connect(g).connect(this.bus[b === "rain" || b === "wind" ? "weather" : b === "night" ? "wild" : "place"]);
       }
@@ -175,6 +197,30 @@ export class Audio {
     this.score = new Score(ctx, this.master);
     this.setLevels(this.levels);
     void this.voicePlayer.preloadManifest();
+    void this.voicePlayer.preloadBarks();
+  }
+
+  /** Decode ally bark clips at level load so the first play is not delayed. */
+  preloadBarks(): Promise<void> {
+    return this.voicePlayer.preloadBarks();
+  }
+
+  barkReady(clipId: string): boolean {
+    return this.voicePlayer.ready(clipId);
+  }
+
+  barkDuration(clipId: string): number | null {
+    return this.voicePlayer.durationOf(clipId);
+  }
+
+  /** Full mix after the limiter, for QA capture. */
+  captureStream(): MediaStream | null {
+    if (!this.ctx || !this.ceiling) return null;
+    if (!this.tap) {
+      this.tap = this.ctx.createMediaStreamDestination();
+      this.ceiling.connect(this.tap);
+    }
+    return this.tap.stream;
   }
 
   playNpcLine(npcId: string, nodeId: string): Promise<number | null> {
@@ -195,9 +241,23 @@ export class Audio {
       this.voicePlayer.stop("radio");
       return Promise.resolve(null);
     }
+    if (line.clip) return this.playBark(line.clip, line.at ?? null);
     const id = radioClipId(line);
     if (!id) return Promise.resolve(null);
     return this.voicePlayer.play(id, { channel: "radio", radio: line.hostile ? "aegis" : "human" });
+  }
+
+  /** Spatial pre-rendered bark on the voice bus. Music and ambience duck by 4 dB; weapons do not. */
+  playBark(clipId: string, p: { x: number; y: number; z: number } | null): Promise<number | null> {
+    if (this.muted || this.levels.voiceVolume <= 0 || this.levels.master <= 0) {
+      this.voicePlayer.stop("radio");
+      return Promise.resolve(null);
+    }
+    if (p) {
+      const d = Math.hypot(p.x - this.ear.x, p.y - this.ear.y, p.z - this.ear.z);
+      if (d > 90) return Promise.resolve(null);
+    }
+    return this.voicePlayer.play(clipId, { channel: "radio", spatial: p ?? undefined, reverb: this.barkSpace });
   }
 
   stopRadioLine(): void {
@@ -299,37 +359,90 @@ export class Audio {
     }
 
     const locked = lockRate || name.startsWith("reload");
-    const src = new AudioBufferSourceNode(ctx, { buffer: list[Math.floor(Math.random() * list.length)]!, playbackRate: locked ? rate : rate * (0.95 + Math.random() * 0.1) });
+    const jitter = name.startsWith("fire") ? 0.92 + Math.random() * 0.16 : 0.95 + Math.random() * 0.1;
+    const src = new AudioBufferSourceNode(ctx, { buffer: list[Math.floor(Math.random() * list.length)]!, playbackRate: locked ? rate : rate * jitter });
     const vol = new GainNode(ctx, { gain: g });
     let node: AudioNode = src;
     if (cut) node = node.connect(new BiquadFilterNode(ctx, { type: "lowpass", frequency: cut, Q: 0.3 }));
     if (p) node = node.connect(new StereoPannerNode(ctx, { pan }));
     node.connect(vol).connect(this.bus[busOf(name)]);
+    const tail = name.startsWith("fire-") ? this.gunTail(ctx, vol, name) : null;
     this.voices++;
     src.onended = () => {
       this.voices--;
       vol.disconnect();
+      tail?.();
     };
     src.start(audioWhen(ctx));
   }
 
+  /** Environment tail: open beach is short, jungle is soft, city slaps, caves already echo. */
+  private gunTail(ctx: AudioContext, vol: GainNode, name: string): () => void {
+    const city = this.place === "city";
+    const jungle = this.place === "rainforest";
+    const cave = this.under > 0.35;
+    const delay = new DelayNode(ctx, { delayTime: cave ? 0.19 : city ? 0.15 : jungle ? 0.11 : 0.072, maxDelayTime: 0.4 });
+    const tone = new BiquadFilterNode(ctx, { type: "lowpass", frequency: cave ? 1400 : city ? 1800 : jungle ? 2000 : 2800, Q: 0.4 });
+    const wet = new GainNode(ctx, { gain: (cave ? 0.34 : city ? 0.26 : jungle ? 0.3 : 0.24) * (name === "fire-rifle" ? 1.35 : 1) });
+    vol.connect(delay).connect(tone).connect(wet).connect(this.bus.sfx);
+    return () => {
+      delay.disconnect();
+      tone.disconnect();
+      wet.disconnect();
+    };
+  }
+
   listener(p: { x: number; y: number; z: number }, yaw: number): void {
     this.ear = { x: p.x, y: p.y, z: p.z, yaw };
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const listener = ctx.listener;
+    const t = ctx.currentTime;
+    const fx = -Math.sin(yaw);
+    const fz = -Math.cos(yaw);
+    if (listener.positionX) {
+      listener.positionX.setTargetAtTime(p.x, t, 0.02);
+      listener.positionY.setTargetAtTime(p.y, t, 0.02);
+      listener.positionZ.setTargetAtTime(p.z, t, 0.02);
+      listener.forwardX.setTargetAtTime(fx, t, 0.02);
+      listener.forwardY.setTargetAtTime(0, t, 0.02);
+      listener.forwardZ.setTargetAtTime(fz, t, 0.02);
+      listener.upX.setTargetAtTime(0, t, 0.02);
+      listener.upY.setTargetAtTime(1, t, 0.02);
+      listener.upZ.setTargetAtTime(0, t, 0.02);
+    } else {
+      listener.setPosition(p.x, p.y, p.z);
+      listener.setOrientation(fx, 0, fz, 0, 1, 0);
+    }
   }
 
   update(dt: number, s: AudioScene): void {
+    const preview = oceanMix({
+      sea: s.sea,
+      under: s.under,
+      engineEnergy: 0,
+      transientDuck: this.transientDuck,
+      voiceActive: this.voiceDuck < 1,
+      occlusion: s.seaOcclusion ?? 0,
+    });
+    this.lastOcean = { gain: preview.gain, cutoffHz: preview.cutoffHz, pan: s.seaPan ?? 0 };
     const ctx = this.ctx;
     if (ctx?.state !== "running") return;
+    this.barkSpace = s.under > 0.45 || s.biome === "city" ? "city" : s.biome === "rainforest" ? "jungle" : "open";
+    this.voicePlayer.setBarkSpace(this.barkSpace);
     const t = ctx.currentTime;
+    this.place = s.biome;
+    this.under = s.under;
     const out = 1 - s.under;
     const here = BIOMES[s.biome].sound;
+    const inland = 1 - clamp01(s.sea);
     const level: Record<Bed, number> = {
-      wind: out * here.wind * (0.45 + s.wind * 0.55),
+      wind: Math.max(out * here.wind * (0.45 + s.wind * 0.55), out * inland * 0.16),
       rain: Math.max(out * Math.min(1.2, s.rain) ** 0.7 * 0.75, s.under > 0.05 && s.under < 0.95 ? s.rain * 0.12 : 0),
       night: out * s.night * (1 - Math.min(1, s.rain * 1.6)) * here.night,
       sea: 0,
-      jungle: out * (1 - s.night * 0.55) * here.jungle,
-      city: out * (s.won ? 0 : here.city),
+      jungle: Math.max(out * (1 - s.night * 0.55) * here.jungle, out * inland * here.jungle * 0.35),
+      city: Math.max(out * (s.won ? 0 : here.city), out * inland * here.city),
       lava: Math.max(out * s.lava, s.under * 0.12) * 0.9,
       cave: s.under * 0.8,
     };
@@ -382,18 +495,25 @@ export class Audio {
       engineEnergy: engineEnergy * this.levels.engineVolume,
       transientDuck: this.transientDuck,
       voiceActive: this.voiceDuck < 1,
+      occlusion: s.seaOcclusion ?? 0,
     });
+    this.lastOcean = { gain: ocean.gain, cutoffHz: ocean.cutoffHz, pan: s.seaPan ?? 0 };
     this.beds.get("sea")!.gain.setTargetAtTime(ocean.gain, t, ocean.gain < 0.02 ? 0.18 : 0.45);
     this.seaFilter?.frequency.setTargetAtTime(ocean.cutoffHz, t, 0.28);
+    this.seaPan?.pan.setTargetAtTime(clamp(s.seaPan ?? 0, -1, 1), t, 0.22);
     const duckEnergy = Math.max(this.transientDuck, engineEnergy * 0.55 * this.levels.engineVolume);
     const vehicleDuck = computeDuckingFactor(duckEnergy, 7.5);
     const scoreDuck = Math.min(vehicleDuck, this.voiceDuck);
     this.score?.setDuck(scoreDuck, duckEnergy > 0.2 || this.voiceDuck < 1 ? 0.08 : 0.42);
   }
 
-  /** Title screen: just the sea and the slow score. */
-  idle(): void {
-    this.update(0.016, { biome: "coast", under: 0, submerged: 0, night: 0, heat: 0, alert: 0, sea: 1, lava: 0, won: false, low: false, rain: 0, wind: 1, engine: null, vehicles: [] });
+  oceanDebug(): { gain: number; cutoffHz: number; pan: number } {
+    return this.lastOcean;
+  }
+
+  /** Title screen: shore-driven sea and the slow score. */
+  idle(sea = 1, seaPan = 0, seaOcclusion = 0): void {
+    this.update(0.016, { biome: "coast", under: 0, submerged: 0, night: 0, heat: 0, alert: 0, sea, seaPan, seaOcclusion, lava: 0, won: false, low: false, rain: 0, wind: 1, engine: null, vehicles: [] });
   }
 
   hush(): void {

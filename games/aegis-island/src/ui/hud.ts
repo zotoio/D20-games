@@ -142,6 +142,33 @@ export class Hud {
     this.radioQueue.push(...lines);
   }
 
+  /**
+   * Show and speak a combat bark on this frame. Lower queued barks are dropped.
+   * A harder line already playing is left alone.
+   */
+  bark(line: RadioLine): void {
+    const sev = line.severity ?? 0;
+    for (let i = this.radioQueue.length - 1; i >= 0; i--) {
+      const queued = this.radioQueue[i]!;
+      if (queued.clip && (queued.severity ?? 0) <= sev) this.radioQueue.splice(i, 1);
+    }
+    if (this.currentRadio?.clip && this.radioFor > 0 && (this.currentRadio.severity ?? 0) >= sev) return;
+    this.presentRadio(line);
+  }
+
+  private presentRadio(line: RadioLine): void {
+    this.currentRadio = line;
+    this.show("radio", true);
+    this.text("radioFrom", line.from);
+    this.text("radioText", line.text);
+    this.refs.radio!.classList.toggle("hostile", !!line.hostile);
+    this.radioFor = line.clip ? 2.4 : (2.2 + line.text.length * 0.052) * this.settings.radioPace;
+    const gen = ++this.radioGen;
+    this.onRadio(line, (seconds) => {
+      if (gen === this.radioGen && seconds > this.radioFor) this.radioFor = seconds;
+    });
+  }
+
   /** Pause radio subtitles and speech so an NPC conversation can play alone. */
   holdRadio(): void {
     if (this.radioHeld) return;
@@ -298,17 +325,10 @@ export class Hud {
       if (!paused) this.radioFor -= dt;
       if (this.radioFor <= 0) {
         const next = this.radioQueue.shift() ?? null;
-        this.currentRadio = next;
-        this.show("radio", !!next);
-        if (next) {
-          this.text("radioFrom", next.from);
-          this.text("radioText", g.fill(next.text));
-          this.refs.radio!.classList.toggle("hostile", !!next.hostile);
-          this.radioFor = (2.2 + next.text.length * 0.052) * this.settings.radioPace;
-          const gen = ++this.radioGen;
-          this.onRadio(next, (seconds) => {
-            if (gen === this.radioGen && seconds > this.radioFor) this.radioFor = seconds;
-          });
+        if (next) this.presentRadio({ ...next, text: g.fill(next.text) });
+        else {
+          this.currentRadio = null;
+          this.show("radio", false);
         }
       }
     }

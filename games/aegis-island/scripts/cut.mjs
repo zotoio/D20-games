@@ -19,7 +19,7 @@ const LIMIT = 47e6;
 const num = z.number();
 const place = z.strictObject({ x: num, y: num, z: num });
 const engine = z.strictObject({ ...place.shape, kind: z.string(), rpm: num, load: num, boost: z.boolean(), slip: num, mine: z.boolean() });
-const scene = z.strictObject({ biome: z.string(), under: num, submerged: num, night: num, heat: num, alert: num, sea: num, lava: num, won: z.boolean(), low: z.boolean(), rain: num, wind: num, engine: engine.nullable() });
+const scene = z.strictObject({ biome: z.string(), under: num, submerged: num, night: num, heat: num, alert: num, sea: num, seaPan: num.optional(), seaOcclusion: num.optional(), lava: num, won: z.boolean(), low: z.boolean(), rain: num, wind: num, engine: engine.nullable() });
 const f = num.int().nonnegative();
 /** What scripts/film.mjs leaves beside a shot's pictures: how it was taken, and the calls the game made to its audio. */
 const Shot = z.strictObject({

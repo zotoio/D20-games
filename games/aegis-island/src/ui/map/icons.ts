@@ -66,7 +66,7 @@ export function plot(g: G2, game: Game, at: (x: number, z: number) => [number, n
   for (const v of game.sys.garage.vehicles) {
     if (!v.alive || v === game.sys.garage.riding) continue;
     const [x, y] = at(v.x, v.z);
-    if (inView(x, y)) vehicleIcon(g, x, y, v.driver ? (v.driver.team === "resistance" ? ink.ally : ink.rival) : BONE);
+    if (inView(x, y)) vehicleIcon(g, x, y, v.driver ? (v.driver.betrayed ? ink.foe : v.driver.team === "resistance" ? ink.ally : ink.rival) : BONE);
   }
   for (const n of game.sys.scenery.npcs) {
     const [x, y] = at(n.x, n.z);
@@ -79,11 +79,16 @@ export function plot(g: G2, game: Game, at: (x: number, z: number) => [number, n
   // Machines only show when they are close or have already noticed you.
   const foes = [...game.sys.machines.list, ...(game.net ? [...game.net.mirrors.values()].map((m) => m.unit) : []), ...game.sys.skirmish.bots];
   for (const e of foes) {
-    if (!e.alive || (!full && !show.minimapFoes && e.team !== game.player.team)) continue;
+    const marked = e as { betrayed?: boolean };
+    if (!e.alive || (!full && !show.minimapFoes && e.team !== game.player.team && !marked.betrayed)) continue;
     const d = Math.hypot(e.x - p.x, e.z - p.z);
     if (d > 100 || (e.kind === "enemy" && e.state === "patrol" && d > 45)) continue;
     const [x, y] = at(e.x, e.z);
-    if (inView(x, y)) dot(g, x, y, e.kind === "enemy" && e.h > 3 ? 4.5 : 3, e.team === "aegis" ? ink.foe : e.team === "corsair" ? ink.rival : ink.ally);
+    if (inView(x, y)) {
+      const betrayed = !!marked.betrayed;
+      dot(g, x, y, e.kind === "enemy" && e.h > 3 ? 4.5 : 3, betrayed || e.team === "aegis" ? ink.foe : e.team === "corsair" ? ink.rival : ink.ally);
+      if (betrayed) label(g, "Betrayed", x, y + 16, ink.foe);
+    }
   }
   if (game.net) for (const r of game.net.remotes.values()) {
     if (!r.alive) continue;

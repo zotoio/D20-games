@@ -1,11 +1,14 @@
 import * as THREE from "three";
 import type { App } from "../app/app.ts";
+import { oceanMix } from "../audio/ocean-mix.ts";
 import { BIOME_IDS, type BiomeId } from "../content/biomes.ts";
 import { SETTING_IDS, defOf, type Settings } from "../content/settings/index.ts";
 import { SPECIES_BY_ID, speciesOf } from "../content/species/index.ts";
 import type { Action } from "../game/input.ts";
+import { oceanScene } from "../game/ocean-scene.ts";
 import { objective } from "../game/objective.ts";
 import type { SaveData } from "../game/save.ts";
+import { biomeAt } from "../world/sample.ts";
 import { HackPanel } from "../ui/screens/hack.ts";
 
 /** Automation surface for scripts/qa.mjs. Loaded only in development or with ?qa=1. */
@@ -345,6 +348,15 @@ export function installHooks(app: App): void {
     /** The open relay breach, if there is one. */
     hack: () => (app.screens.view instanceof HackPanel ? app.screens.view : null),
     save: (): SaveData => game().snapshot(),
+    oceanAt(x: number, z: number, y?: number, yaw = 0) {
+      if (!app.stage) throw new Error("no island loaded");
+      const world = app.stage.world;
+      const ground = y ?? app.stage.collision.groundAt(x, z, 1e4, 0);
+      const biome = biomeAt(world, x, z);
+      const scene = oceanScene(world, x, ground, z, yaw, biome);
+      const mix = oceanMix({ sea: scene.sea, under: 0, engineEnergy: 0, transientDuck: 0, voiceActive: false, occlusion: scene.seaOcclusion });
+      return { ...scene, x, z, y: ground, gain: mix.gain, cutoffHz: mix.cutoffHz, biome };
+    },
     getDiagnostics() {
       const g = app.game;
       const i = app.renderer.info;
@@ -358,6 +370,7 @@ export function installHooks(app: App): void {
         objects: app.stage?.objectCounts ?? null,
         pointerLocked: app.input.locked,
         audio: app.audio.running,
+        ocean: app.audio.oceanDebug(),
         vehicleAudio: app.audio.vehicleDebug(),
         sky: app.stage && { time: app.stage.sky.time, day: app.stage.sky.day, night: app.stage.sky.night, phase: app.stage.sky.phase, kind: app.stage.climate.kind, wet: app.stage.climate.wet, ...app.stage.climate.now },
         game: g && {

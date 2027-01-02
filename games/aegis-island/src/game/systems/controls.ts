@@ -133,7 +133,7 @@ export class Controls extends System {
     const d = cam.getWorldDirection(new THREE.Vector3());
     const out: TouchAimTarget[] = [];
     for (const t of combat.targets) {
-      if (t.team === "neutral" ? !(t.kind === "creature" && (t as Creature).prey === player) : t.team === player.team) continue;
+      if (t.team === "neutral" ? !(t.kind === "creature" && (t as Creature).prey === player) : t.team === player.team && !t.betrayed) continue;
       const vx = t.x - cam.position.x;
       const vy = t.y + t.h * 0.55 - cam.position.y;
       const vz = t.z - cam.position.z;
@@ -162,7 +162,7 @@ export class Controls extends System {
     const d = cam.getWorldDirection(new THREE.Vector3());
     let best = 0;
     for (const t of combat.targets) {
-      if (t.team === "neutral" ? !(t.kind === "creature" && (t as Creature).prey === player) : t.team === player.team) continue;
+      if (t.team === "neutral" ? !(t.kind === "creature" && (t as Creature).prey === player) : t.team === player.team && !t.betrayed) continue;
       const v = new THREE.Vector3(t.x - cam.position.x, t.y + t.h * 0.55 - cam.position.y, t.z - cam.position.z);
       const l = v.length();
       if (l > 120 || l < 1) continue;

@@ -29,7 +29,7 @@ export class Npc {
     this.view = new HumanView(stage, stage.models.human(site.id, l.suit, l.armor, stage.models.glow.human, l), !!l.armed);
     this.tag = nameTag(this.def.name, "#7fe6da");
     this.view.rig.root.add(this.tag);
-    stage.collision.addCylinder(this.x, this.y, this.z, 0.34, 1.8);
+    stage.collision.addCylinder(this.x, this.y, this.z, 0.34, 1.8, "flesh");
   }
 
   update(dt: number, me: { x: number; y: number; z: number }): void {

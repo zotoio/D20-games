@@ -21,7 +21,9 @@ export interface GameEvents {
   /** `local` is false for a copy of somebody else's explosion. */
   explosion: { at: P3; radius: number; kind: BlastKind; local: boolean };
   /** Damage landed on a target. */
-  landed: { target: Target; damage: number; head: boolean; by: Target | null };
+  landed: { target: Target; damage: number; head: boolean; by: Target | null; kind: DamageKind };
+  /** First friendly-fire warning, used by the help coach. */
+  allyWarned: { name: string };
   machineDown: { machine: Enemy; by: Target | null };
   botDown: { bot: Bot; by: Target | null; kind: DamageKind };
   creatureDown: { creature: Creature; by: Target | null };
@@ -39,6 +41,8 @@ export interface GameEvents {
 /** What the game asks of whoever is presenting it. The app connects these to the HUD and screens. */
 export interface GameUi {
   radio(lines: readonly RadioLine[]): void;
+  /** Combat bark: starts immediately and pre-empts a lower line. */
+  bark(line: RadioLine): void;
   toast(text: string, tone?: "loot" | "warn"): void;
   feed(text: string): void;
   banner(title: string, sub: string): void;

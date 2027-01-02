@@ -21,7 +21,7 @@ export class Progress extends System {
     bus.on("botDown", ({ bot, by }) => {
       if (!game.isMine(by)) return;
       story.kills++;
-      if (bot.team === game.player.team) game.ui.toast("That was one of ours", "warn");
+      if (bot.homeTeam === game.player.team && !bot.betrayed) game.ui.toast("That was one of ours", "warn");
     });
     bus.on("playerBack", () => {
       story.alert = Math.max(story.relays.size, story.alert - 1);

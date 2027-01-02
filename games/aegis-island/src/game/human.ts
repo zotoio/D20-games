@@ -20,6 +20,10 @@ export interface HumanPose {
   idle: boolean;
   /** True while conversing with the player; plays the Talk gesture clip. */
   talking?: boolean;
+  /** First friendly-fire warning: face the shooter with an open, angry stance. */
+  warn?: boolean;
+  /** Last warning or hunt: rifle up, aimed at the player. */
+  threat?: boolean;
 }
 
 const _headLookQuat = new THREE.Quaternion();
@@ -53,6 +57,15 @@ export class HumanView {
   private prevYaw: number | null = null;
   private flash = 0;
   private flinch = 0;
+  private flinchSide = 0;
+  private rim: THREE.Mesh | null = null;
+  private readonly hitFlash = new THREE.MeshStandardMaterial({
+    color: 0xb7aea4,
+    emissive: 0xc45a3a,
+    emissiveIntensity: 0.22,
+    roughness: 0.72,
+    metalness: 0.08,
+  });
   private gaitPhase = 0;
   private aimHold = 0;
   private gripsReady = false;
@@ -102,18 +115,39 @@ export class HumanView {
     this.captureGrips(active);
   }
 
-  hit(): void {
-    this.flash = 0.08;
+  hit(side = 0): void {
+    this.flash = 0.07;
     this.flinch = 1;
+    this.flinchSide = clamp(side, -1, 1);
+  }
+
+  /** Red distance rim so a betrayed ally stays readable while hunting. */
+  setBetrayedRim(on: boolean): void {
+    if (on && !this.rim) {
+      this.rim = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.34, 1.12, 4, 12),
+        new THREE.MeshBasicMaterial({
+          color: 0xff2a1c,
+          side: THREE.BackSide,
+          transparent: true,
+          opacity: 0.72,
+          depthTest: true,
+          depthWrite: false,
+        }),
+      );
+      this.rim.scale.setScalar(1.07);
+      this.rim.position.y = 0.98;
+      this.rig.root.add(this.rim);
+    }
+    if (this.rim) this.rim.visible = on;
   }
 
   update(dt: number, p: HumanPose): void {
     const { root, joints: j, skin } = this.rig;
     this.flash -= dt;
     this.flinch = damp(this.flinch, 0, 11, dt);
-    const m = this.stage.models;
     const flashing = this.flash > 0;
-    for (const s of skin) s.material = flashing ? m.flash : ((s.userData.baseMat as THREE.Material | undefined) ?? m.cloth);
+    for (const s of skin) s.material = flashing ? this.hitFlash : ((s.userData.baseMat as THREE.Material | undefined) ?? this.stage.models.cloth);
     root.position.set(p.x, p.y, p.z);
     root.rotation.y = p.yaw;
     // Toggle LOD0 / LOD1 cleanly by camera distance when a LOD1 skeleton is attached.
@@ -167,7 +201,7 @@ export class HumanView {
       const poseOne = (active: SkinnedInstance): void => {
         this.ensureGrips(active);
         if (!moving) {
-          const clip = p.seated ? "Seat" : p.talking ? "Talk" : this.armed && !p.idle ? "Aim" : "Idle";
+          const clip = p.seated ? "Seat" : p.talking || p.warn ? "Talk" : this.armed && (!p.idle || p.threat) ? "Aim" : "Idle";
           active.play(clip, 0.18, 1);
           active.update(dt);
           // Capture the rifle carry after Aim has posed the arms, not from the bind pose.
@@ -196,8 +230,17 @@ export class HumanView {
         }
         const chestBone = active.bones.get("Chest");
         if (chestBone && this.flinch > 0.01) {
-          _chestFlinchQuat.setFromAxisAngle(_xAxis, -this.flinch * 0.22);
+          _chestFlinchQuat.setFromAxisAngle(_xAxis, -this.flinch * 0.28);
           chestBone.quaternion.multiply(_chestFlinchQuat);
+          _chestFlinchQuat.setFromAxisAngle(_zAxis, this.flinch * this.flinchSide * 0.34);
+          chestBone.quaternion.multiply(_chestFlinchQuat);
+        }
+        if (p.warn) {
+          const spine = active.bones.get("Spine") ?? chestBone;
+          if (spine) {
+            _chestFlinchQuat.setFromAxisAngle(_xAxis, -0.12);
+            spine.quaternion.multiply(_chestFlinchQuat);
+          }
         }
       };
       poseOne(this.rig.skinned);
@@ -232,9 +275,9 @@ export class HumanView {
 
     const t = j.torso!;
     t.rotation.set(
-      g.torsoPitch + (this.armed ? p.pitch * 0.45 : 0),
+      g.torsoPitch + (this.armed ? p.pitch * 0.45 : 0) - this.flinch * 0.28 - (p.warn ? 0.1 : 0),
       g.torsoYaw,
-      g.torsoRoll,
+      g.torsoRoll + this.flinch * this.flinchSide * 0.32,
     );
     const targetHeadYaw = clamp(this.headYaw + g.idleLookYaw, -1.1, 1.1);
     j.head!.rotation.y = damp(j.head!.rotation.y, targetHeadYaw, 6, dt);
@@ -243,11 +286,19 @@ export class HumanView {
 
     if (this.armed) {
       const bob = Math.sin(c * 2) * 0.036 * g.moving + g.breath * 0.014;
-      j.armR!.rotation.set(0.72 + bob, 0, -0.16);
-      j.elbowR!.rotation.set(0.95, 0.35, 0);
-      j.armL!.rotation.set(1.18 + bob, 0, 0.36);
-      j.elbowL!.rotation.set(0.42, -0.45, 0);
-      j.gun!.rotation.x = p.pitch * 0.4 + g.breath * 0.015;
+      if (p.warn && !p.threat) {
+        j.armR!.rotation.set(0.18 + bob, 0.2, -0.55);
+        j.elbowR!.rotation.set(0.55, 0.2, 0);
+        j.armL!.rotation.set(0.42 + bob, -0.15, 0.7);
+        j.elbowL!.rotation.set(0.7, -0.2, 0);
+        j.gun!.rotation.x = 0.55;
+      } else {
+        j.armR!.rotation.set(0.72 + bob, 0, -0.16);
+        j.elbowR!.rotation.set(0.95, 0.35, 0);
+        j.armL!.rotation.set(1.18 + bob, 0, 0.36);
+        j.elbowL!.rotation.set(0.42, -0.45, 0);
+        j.gun!.rotation.x = p.pitch * 0.4 + g.breath * 0.015;
+      }
     } else {
       for (const [n, s] of [["L", 1], ["R", -1]] as const) {
         const swing = Math.sin(c) * -s * lerp(0.52, 0.78, g.run) * g.moving;
@@ -265,6 +316,11 @@ export class HumanView {
   }
 
   dispose(): void {
+    this.hitFlash.dispose();
+    if (this.rim) {
+      this.rim.geometry.dispose();
+      (this.rim.material as THREE.Material).dispose();
+    }
     this.rig.skinned?.dispose();
     this.rig.skinnedLod1?.dispose();
     this.rig.root.removeFromParent();
@@ -563,7 +619,7 @@ function solveTwoBone(upper: THREE.Bone, fore: THREE.Bone, hand: THREE.Bone, tar
 /** Small name tag drawn on a canvas texture. Names are painted, never parsed as markup. */
 export function nameTag(text: string, color: string): THREE.Sprite {
   const c = document.createElement("canvas");
-  c.width = 256;
+  c.width = 320;
   c.height = 48;
   const g = c.getContext("2d")!;
   g.font = "600 26px 'Barlow Condensed', sans-serif";
@@ -572,11 +628,11 @@ export function nameTag(text: string, color: string): THREE.Sprite {
   g.shadowColor = "rgba(0,0,0,0.9)";
   g.shadowBlur = 6;
   g.fillStyle = color;
-  g.fillText(text, 128, 24);
+  g.fillText(text, 160, 24);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false }));
-  s.scale.set(1.5, 0.28, 1);
+  s.scale.set(text.length > 12 ? 2.15 : 1.5, 0.28, 1);
   s.position.y = 2.15;
   return s;
 }

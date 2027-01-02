@@ -1,0 +1,500 @@
+{
+  "halloran": {
+    "warning": [
+      "Watch your muzzle, damn it!",
+      "That's me you just hit, asshole!",
+      "Friendly fire, you idiot!",
+      "Check your fire or I will!",
+      "You shot me, you reckless bastard!",
+      "Eyes on the machines, not my back!",
+      "Do that again and we have a problem!"
+    ],
+    "threat": [
+      "Last warning. Point that somewhere else!",
+      "I swear to God I will drop you!",
+      "One more round and you're the enemy!",
+      "Keep shooting me and I'll hunt you down!",
+      "I'm aiming at you now. Don't test me!",
+      "You want a war with your own side?!",
+      "Pull that trigger on me again. I dare you!"
+    ],
+    "turn": [
+      "That's it! You're dead, traitor!",
+      "You just signed your own death warrant!",
+      "I'm done covering a backstabbing bastard!",
+      "You shot your own! Now I shoot you!",
+      "No more warnings! Hunt's on!",
+      "You wanted blood? Come get some!",
+      "Traitor! I'm coming for you!"
+    ],
+    "hunt": [
+      "You can't hide from me, coward!",
+      "I know these streets. You're finished!",
+      "Keep running, you gutless bastard!",
+      "Every district, every alley. I'll find you!",
+      "You made me the hunter. Bad choice!",
+      "Come out and take what's coming!",
+      "I'm not stopping until you drop!"
+    ],
+    "spotted": [
+      "There you are, you bastard!",
+      "Got eyes on the traitor!",
+      "Found you! Nowhere left to run!",
+      "I see you! You're mine!",
+      "Contact! The backstabber's here!",
+      "Don't move, you piece of shit!",
+      "Spotted! Open fire!"
+    ],
+    "lost": [
+      "Where the hell did you go?!",
+      "You can run, traitor!",
+      "I'll tear this district apart!",
+      "Hiding won't save you!",
+      "Come out, you coward!",
+      "Lost visual. Still hunting!",
+      "You can't stay gone forever!"
+    ],
+    "pain": [
+      "Argh! You shot me again!",
+      "Damn it, that hurt!",
+      "I'm hit! You son of a bitch!",
+      "Fuck! My side!",
+      "God damn, I'm bleeding!",
+      "You bastard, that was me!",
+      "Nngh! Keep shooting and I'll end you!"
+    ],
+    "death": [
+      "You... traitor...",
+      "Should've... trusted no one...",
+      "Damn you... to hell...",
+      "This isn't... over...",
+      "You killed your own...",
+      "Rot... you bastard...",
+      "Halloran... down..."
+    ],
+    "shock": [
+      "What the hell are you doing?!",
+      "They're shooting their own!",
+      "Hold fire! That's one of ours!",
+      "Jesus, they turned on us!",
+      "Don't shoot the squad, damn it!",
+      "Somebody stop this idiot!",
+      "Friendly fire! Friendly fire!"
+    ]
+  },
+  "imre": {
+    "warning": [
+      "Hey! That's my blood, jackass!",
+      "Friendly fire! Wake up!",
+      "You clipped me, you idiot!",
+      "Muzzle down or we fight!",
+      "I'm on your side, dumbass!",
+      "Shoot me again and see what happens!",
+      "Check your damn target!"
+    ],
+    "threat": [
+      "I'm done being polite. Last chance!",
+      "My sights are on you now!",
+      "One more hit and I hunt you!",
+      "You want me as an enemy? Keep going!",
+      "I will put you in the dirt!",
+      "Don't make me turn on you!",
+      "Final warning, traitor-in-waiting!"
+    ],
+    "turn": [
+      "You asked for this! Die!",
+      "Squad's over! You're prey now!",
+      "I'm hunting you, you bastard!",
+      "No more ally. Just a target!",
+      "You shot me three times. Now you pay!",
+      "Traitor! I'm coming!",
+      "Hope you can run faster than my rifle!"
+    ],
+    "hunt": [
+      "Run, coward! I love a chase!",
+      "I'll flush you out of every hole!",
+      "You hear that? That's me coming!",
+      "No district is far enough!",
+      "Keep moving. I'll still find you!",
+      "You made this personal!",
+      "I'm not letting a backstabber walk!"
+    ],
+    "spotted": [
+      "There! The traitor!",
+      "I see you, asshole!",
+      "Found the backstabber!",
+      "You're in my sights!",
+      "Contact! Don't let them slip!",
+      "Hello, dead man walking!",
+      "Got you!"
+    ],
+    "lost": [
+      "Where'd that coward go?!",
+      "Come out and face me!",
+      "Hiding like a rat!",
+      "I'll find you!",
+      "Lost them. Not for long!",
+      "You can't hide forever!",
+      "Show yourself, traitor!"
+    ],
+    "pain": [
+      "Ah! You hit me!",
+      "Fuck, that burns!",
+      "I'm bleeding, you idiot!",
+      "Nngh! Watch it!",
+      "Damn! Friendly fire!",
+      "Shit! That was close to killing me!",
+      "Argh! Stop shooting me!"
+    ],
+    "death": [
+      "You... bastard...",
+      "Should've... known...",
+      "Imre... down...",
+      "Traitor...",
+      "Not... like this...",
+      "Damn... you...",
+      "Tell them... you did this..."
+    ],
+    "shock": [
+      "They're shooting allies!",
+      "What the hell?!",
+      "Hold your fire!",
+      "That's our guy!",
+      "Friendly fire, stop!",
+      "Are you insane?!",
+      "Don't turn on the squad!"
+    ]
+  },
+  "quist": {
+    "warning": [
+      "That was me, you careless bastard!",
+      "Friendly fire! Open your eyes!",
+      "You shot an ally, idiot!",
+      "Point that rifle away from me!",
+      "I am not your target!",
+      "Do that again and I answer!",
+      "Check your fire, damn you!"
+    ],
+    "threat": [
+      "Last warning. I mean it!",
+      "I'm aiming at you. Choose wisely!",
+      "One more shot and I hunt you!",
+      "You want a duel? Keep firing!",
+      "I will not die to friendly fire!",
+      "Threaten me again and I drop you!",
+      "Final warning, you reckless fool!"
+    ],
+    "turn": [
+      "Enough! You're the enemy now!",
+      "I warned you! Hunt's on!",
+      "Traitor! I'm coming for you!",
+      "You made me your executioner!",
+      "No more squad. Just revenge!",
+      "You shot your own. Now bleed!",
+      "Die knowing you started this!"
+    ],
+    "hunt": [
+      "I will find you in every district!",
+      "Run. It only makes this longer!",
+      "You cannot outrun a betrayed gun!",
+      "Every alley, every roof. Mine!",
+      "Keep hiding, coward!",
+      "I'm coming, and I am furious!",
+      "No escape. Not from me!"
+    ],
+    "spotted": [
+      "There you are!",
+      "Traitor in sight!",
+      "I have you!",
+      "Don't move!",
+      "Found the backstabber!",
+      "You're done running!",
+      "Contact! Engaging!"
+    ],
+    "lost": [
+      "Where did you crawl off to?!",
+      "Come out, coward!",
+      "Hiding changes nothing!",
+      "I'll search every street!",
+      "Lost you. Not for long!",
+      "Show yourself!",
+      "You can't vanish forever!"
+    ],
+    "pain": [
+      "Ah! You hit me!",
+      "Damn it, I'm hurt!",
+      "Fuck! Friendly fire!",
+      "Nngh! That was me!",
+      "I'm bleeding, you fool!",
+      "God damn that shot!",
+      "Argh! Stop!"
+    ],
+    "death": [
+      "You... traitor...",
+      "Quist... down...",
+      "Damn... you...",
+      "Should've... shot first...",
+      "This... isn't over...",
+      "Tell the squad...",
+      "Rot..."
+    ],
+    "shock": [
+      "They're firing on allies!",
+      "What are you doing?!",
+      "Hold fire, damn it!",
+      "That's one of ours!",
+      "Friendly fire!",
+      "Stop shooting the squad!",
+      "Have you lost your mind?!"
+    ]
+  },
+  "tolu": {
+    "warning": [
+      "Easy! That's my hide you hit!",
+      "Friendly fire, brother!",
+      "Watch your damn muzzle!",
+      "I'm on your side, fool!",
+      "You shot me! Check your target!",
+      "Do that again and we talk different!",
+      "Allies don't bleed each other!"
+    ],
+    "threat": [
+      "Last warning. Look at my barrel!",
+      "I'm aiming at you now!",
+      "One more and I hunt you!",
+      "Don't make me your enemy!",
+      "I will put you down!",
+      "Final chance. Holster that attitude!",
+      "Keep shooting and you're prey!"
+    ],
+    "turn": [
+      "That's it! You're done!",
+      "Traitor! I'm hunting you!",
+      "No more brotherhood. Just war!",
+      "You shot your own. Now run!",
+      "I warned you twice!",
+      "Come on then! Hunt's on!",
+      "You made a killer out of an ally!"
+    ],
+    "hunt": [
+      "I know this island. You don't!",
+      "Run through every district. I'll follow!",
+      "You can't hide from Tolu!",
+      "Keep moving, coward!",
+      "I'm coming through the streets!",
+      "No cover will save a traitor!",
+      "I don't quit a hunt!"
+    ],
+    "spotted": [
+      "There! Traitor!",
+      "I see you!",
+      "Found you, backstabber!",
+      "You're in the open!",
+      "Contact!",
+      "Don't run now!",
+      "Got eyes on!"
+    ],
+    "lost": [
+      "Where'd you go?!",
+      "Come out!",
+      "I'll find you!",
+      "Hiding won't help!",
+      "Lost visual!",
+      "You can't stay gone!",
+      "Show yourself, traitor!"
+    ],
+    "pain": [
+      "Argh! I'm hit!",
+      "Damn, that hurt!",
+      "You shot me, fool!",
+      "Nngh! Bleeding!",
+      "Fuck! Friendly fire!",
+      "God damn it!",
+      "I'm hit again!"
+    ],
+    "death": [
+      "Tolu... down...",
+      "You... traitor...",
+      "Should've... trusted less...",
+      "Damn... you...",
+      "Not... like this...",
+      "Tell them...",
+      "Rot... in hell..."
+    ],
+    "shock": [
+      "They're shooting us!",
+      "Hold fire!",
+      "That's our ally!",
+      "What the hell?!",
+      "Friendly fire!",
+      "Stop this madness!",
+      "Don't turn on the crew!"
+    ]
+  },
+  "vesna": {
+    "warning": [
+      "That was me, you reckless bastard!",
+      "Friendly fire! Look at your target!",
+      "You shot an ally, idiot!",
+      "Muzzle off me or we have words!",
+      "I am not AEGIS, damn you!",
+      "Hit me again and I hit back!",
+      "Check your fire!"
+    ],
+    "threat": [
+      "Last warning. My sights are on you!",
+      "One more shot and I hunt you!",
+      "I'm done bleeding for a fool!",
+      "Aim at me again. I dare you!",
+      "I will drop you myself!",
+      "Final warning, traitor!",
+      "You want me hostile? Keep going!"
+    ],
+    "turn": [
+      "Enough! You're prey now!",
+      "Traitor! I'm hunting you!",
+      "No more warnings! Die!",
+      "You shot your own. Now pay!",
+      "Hunt's on, you bastard!",
+      "I warned you. Now run!",
+      "You made an enemy of Vesna!"
+    ],
+    "hunt": [
+      "I will chase you through every district!",
+      "Run, coward! I like the hunt!",
+      "No alley is deep enough!",
+      "You hear me coming? Good!",
+      "I don't stop for traitors!",
+      "Keep hiding. I'll still find you!",
+      "This island isn't big enough!"
+    ],
+    "spotted": [
+      "There you are!",
+      "Traitor spotted!",
+      "I see you!",
+      "Don't move!",
+      "Found you!",
+      "You're mine!",
+      "Contact! Engaging!"
+    ],
+    "lost": [
+      "Where did you go?!",
+      "Come out, coward!",
+      "I'll find you!",
+      "Hiding changes nothing!",
+      "Lost visual!",
+      "Show yourself!",
+      "You can't vanish!"
+    ],
+    "pain": [
+      "Ah! You hit me!",
+      "Damn it, I'm hurt!",
+      "Fuck! That was me!",
+      "Nngh! Bleeding!",
+      "Friendly fire, you idiot!",
+      "God damn that shot!",
+      "Argh! Stop shooting!"
+    ],
+    "death": [
+      "Vesna... down...",
+      "You... traitor...",
+      "Damn... you...",
+      "Should've... known...",
+      "This... isn't over...",
+      "Tell the others...",
+      "Rot..."
+    ],
+    "shock": [
+      "They're shooting allies!",
+      "Hold fire!",
+      "That's one of ours!",
+      "What are you doing?!",
+      "Friendly fire!",
+      "Stop shooting the squad!",
+      "Have you gone mad?!"
+    ]
+  },
+  "sefton": {
+    "warning": [
+      "Hey! You shot me, you idiot!",
+      "Friendly fire! I'm on your side!",
+      "Watch your muzzle, damn it!",
+      "That hurt! Check your target!",
+      "I'm an ally, you bastard!",
+      "Do that again and I panic-shoot back!",
+      "Stop hitting me!"
+    ],
+    "threat": [
+      "Last warning! I'm aiming at you!",
+      "One more and I hunt you!",
+      "Don't make me turn!",
+      "I'm shaking and I'm furious!",
+      "Final chance, traitor!",
+      "I will shoot back!",
+      "Keep firing and you're the enemy!"
+    ],
+    "turn": [
+      "That's it! You're dead!",
+      "You pushed me too far!",
+      "Traitor! I'm hunting you!",
+      "No more warnings!",
+      "You shot me three times!",
+      "Hunt's on! Run!",
+      "I warned you, damn it!"
+    ],
+    "hunt": [
+      "You can't hide from me!",
+      "I'll find you, coward!",
+      "Every district! Every street!",
+      "Keep running!",
+      "I'm coming for you!",
+      "No escape!",
+      "You made this personal!"
+    ],
+    "spotted": [
+      "There! Traitor!",
+      "I see you!",
+      "Found you!",
+      "Don't move!",
+      "Contact!",
+      "Got you!",
+      "You're done!"
+    ],
+    "lost": [
+      "Where'd you go?!",
+      "Come out!",
+      "I'll find you!",
+      "Hiding won't save you!",
+      "Lost visual!",
+      "Show yourself!",
+      "You can't stay gone!"
+    ],
+    "pain": [
+      "Ah! I'm hit!",
+      "Damn, that hurt!",
+      "You shot me!",
+      "Nngh! Bleeding!",
+      "Fuck! Friendly fire!",
+      "God damn it!",
+      "Stop! Stop shooting me!"
+    ],
+    "death": [
+      "Sefton... down...",
+      "You... traitor...",
+      "Damn... you...",
+      "Should've... run...",
+      "Not... like this...",
+      "Tell them...",
+      "Rot..."
+    ],
+    "shock": [
+      "They're shooting us!",
+      "Hold fire!",
+      "That's our ally!",
+      "What the hell?!",
+      "Friendly fire!",
+      "Stop this!",
+      "Don't turn on the squad!"
+    ]
+  }
+}

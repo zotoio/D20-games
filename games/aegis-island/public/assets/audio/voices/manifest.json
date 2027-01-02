@@ -3,6 +3,9 @@
   "model": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
   "license": "Apache-2.0",
   "baseModelLicenseNote": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign is Apache-2.0. Evaluated fallback: unsloth/orpheus-3b-0.1-ft (Apache-2.0 weights; upstream meta-llama/Llama-3.2-3B-Instruct under the Llama 3.2 Community License) with hubertsiuzdak/snac_24khz (MIT).",
+  "barkModel": "IndexTeam/IndexTTS-2",
+  "barkLicense": "bilibili-model-use",
+  "barkModelVersion": "IndexTTS-2@740dcaff396282ffb241903d150ac011cd4b1ede",
   "instructSupported": true,
   "expressiveTagsSupported": false,
   "fallbackModel": "unsloth/orpheus-3b-0.1-ft",
@@ -11,9 +14,9 @@
   "sampleRate": 24000,
   "targetLufs": -18.0,
   "truePeakLimitDbfs": -1.0,
-  "totalClips": 425,
-  "totalBytes": 8747136,
-  "totalDuration": 1161.68,
+  "totalClips": 432,
+  "totalBytes": 9220056,
+  "totalDuration": 1226.83,
   "speakers": {
     "okafor": {
       "speakerId": "okafor-alto",
@@ -151,12 +154,12 @@
       "speakerId": "okafor-alto",
       "kind": "dialogue",
       "radioBaked": true,
-      "duration": 2.68,
-      "bytes": 16536,
+      "duration": 2.495,
+      "bytes": 16968,
       "lufs": -17.99,
-      "peakDbfs": -5.52,
-      "truePeakDbfs": -5.45,
-      "rmsDbfs": -19.28,
+      "peakDbfs": -3.06,
+      "truePeakDbfs": -3.05,
+      "rmsDbfs": -18.59,
       "text": "Still breathing. What do you need?"
     },
     "npc:okafor:final": {
@@ -193,13 +196,13 @@
       "speakerId": "rourke-baritone",
       "kind": "dialogue",
       "radioBaked": true,
-      "duration": 17.323,
-      "bytes": 120768,
+      "duration": 17.174,
+      "bytes": 117360,
       "lufs": -17.99,
-      "peakDbfs": -1.12,
-      "truePeakDbfs": -1.06,
-      "rmsDbfs": -18.62,
-      "text": "Keep your voice down. I ran the trams here. It still runs them, empty, on time. The relay is under the tall mast on the plaza. One mech, two drones, and a stalker that sleeps in the underpass."
+      "peakDbfs": -2.29,
+      "truePeakDbfs": -2.27,
+      "rmsDbfs": -18.79,
+      "text": "Keep your voice down. I ran the trams here. It still runs them, empty, on time. The relay is under the tall mast on the plaza. One mech, two drones, and a stalker that sleeps in the underpass. Okafor will tell you forty-one came ashore. Count the bunks."
     },
     "npc:rourke:tip": {
       "file": "npc/rourke-tip.mp3",
@@ -235,13 +238,13 @@
       "speakerId": "rourke-baritone",
       "kind": "dialogue",
       "radioBaked": true,
-      "duration": 5.86,
-      "bytes": 38376,
-      "lufs": -18.01,
-      "peakDbfs": -2.72,
-      "truePeakDbfs": -2.72,
-      "rmsDbfs": -18.5,
-      "text": "Still here. Still quiet. Mast, plaza, red canisters."
+      "duration": 10.455,
+      "bytes": 68856,
+      "lufs": -18.0,
+      "peakDbfs": -1.52,
+      "truePeakDbfs": -1.5,
+      "rmsDbfs": -19.06,
+      "text": "Still here. Still quiet. Mast, plaza, red canisters. And if Okafor asks, I said nothing about tags."
     },
     "npc:rourke:done": {
       "file": "npc/rourke-done.mp3",
@@ -249,13 +252,13 @@
       "speakerId": "rourke-baritone",
       "kind": "dialogue",
       "radioBaked": true,
-      "duration": 10.232,
-      "bytes": 62832,
-      "lufs": -18.05,
-      "peakDbfs": -1.6,
-      "truePeakDbfs": -1.57,
-      "rmsDbfs": -18.98,
-      "text": "The trams stopped. All of them, at once. I cried, if you can believe it. Take these, I pulled them out of the ticket machines."
+      "duration": 11.025,
+      "bytes": 74352,
+      "lufs": -18.0,
+      "peakDbfs": -1.53,
+      "truePeakDbfs": -1.52,
+      "rmsDbfs": -18.46,
+      "text": "The trams stopped. All of them, at once. Some lights did not. I cried, if you can believe it. Take these, I pulled them out of the ticket machines."
     },
     "npc:moss:intro": {
       "file": "npc/moss-intro.mp3",
@@ -297,7 +300,7 @@
       "peakDbfs": -1.29,
       "truePeakDbfs": -1.28,
       "rmsDbfs": -18.0,
-      "text": "Because every civilisation that lived here left something worth reading, and AEGIS left terminals. Read those too. You should know what you are switching off."
+      "text": "Because every civilisation that lived here left something worth reading, and AEGIS left terminals. Read those too. Okafor will tell you the island was emptied. The stones disagree."
     },
     "npc:moss:gift": {
       "file": "npc/moss-gift.mp3",
@@ -361,13 +364,13 @@
       "speakerId": "wick-bass",
       "kind": "dialogue",
       "radioBaked": true,
-      "duration": 7.69,
-      "bytes": 48984,
-      "lufs": -18.0,
-      "peakDbfs": -2.18,
-      "truePeakDbfs": -2.15,
-      "rmsDbfs": -18.31,
-      "text": "Everyone likes crystals. They sing when the relay pulses. Do not lick them. What is the real reason?"
+      "duration": 11.325,
+      "bytes": 71904,
+      "lufs": -17.99,
+      "peakDbfs": -3.94,
+      "truePeakDbfs": -3.75,
+      "rmsDbfs": -18.4,
+      "text": "Everyone likes crystals. They sing when the relay pulses. Like a room talking in its sleep. Do not lick them. What is the real reason?"
     },
     "npc:wick:card": {
       "file": "npc/wick-card.mp3",
@@ -423,7 +426,7 @@
       "peakDbfs": -1.06,
       "truePeakDbfs": -1.06,
       "rmsDbfs": -18.5,
-      "text": "Stay on the road past this gate. The bright cracks are exactly what they look like. The nexus stands in the middle of the lake, on a causeway, because AEGIS has a sense of theatre."
+      "text": "Stay on the road past this gate. The bright cracks are exactly what they look like. Mostly. The nexus stands in the middle of the lake, on a causeway, because AEGIS has a sense of theatre. Or because something under the lake likes a straight road."
     },
     "npc:sable:nexus": {
       "file": "npc/sable-nexus.mp3",
@@ -5660,9 +5663,104 @@
       "truePeakDbfs": -6.89,
       "rmsDbfs": -17.91,
       "text": "Don't turn on the squad!"
+    },
+    "npc:okafor:bunk": {
+      "file": "npc/okafor-bunk.mp3",
+      "character": "okafor",
+      "speakerId": "okafor-alto",
+      "kind": "dialogue",
+      "radioBaked": true,
+      "duration": 9.56,
+      "bytes": 68616,
+      "lufs": -18.0,
+      "peakDbfs": -1.72,
+      "truePeakDbfs": -1.67,
+      "rmsDbfs": -18.68,
+      "text": "You read the quartermaster sheet. Good. Then you know we count carefully. Forty-one came ashore. Leave the blank tag alone and take the city relay."
+    },
+    "npc:okafor:told": {
+      "file": "npc/okafor-told.mp3",
+      "character": "okafor",
+      "speakerId": "okafor-alto",
+      "kind": "dialogue",
+      "radioBaked": true,
+      "duration": 10.31,
+      "bytes": 73584,
+      "lufs": -17.99,
+      "peakDbfs": -1.6,
+      "truePeakDbfs": -1.45,
+      "rmsDbfs": -18.39,
+      "text": "Then you are tired, and the island is loud. Names get mixed. Cut the Citadel Relay. We can talk about tags when the lights are ours."
+    },
+    "npc:okafor:hid": {
+      "file": "npc/okafor-hid.mp3",
+      "character": "okafor",
+      "speakerId": "okafor-alto",
+      "kind": "dialogue",
+      "radioBaked": true,
+      "duration": 5.422,
+      "bytes": 37080,
+      "lufs": -17.99,
+      "peakDbfs": -2.27,
+      "truePeakDbfs": -2.26,
+      "rmsDbfs": -18.84,
+      "text": "Good. Curiosity gets people written up. The city relay is still waiting."
+    },
+    "npc:rourke:ledger": {
+      "file": "npc/rourke-ledger.mp3",
+      "character": "rourke",
+      "speakerId": "rourke-baritone",
+      "kind": "dialogue",
+      "radioBaked": true,
+      "duration": 14.563,
+      "bytes": 100200,
+      "lufs": -17.98,
+      "peakDbfs": -1.85,
+      "truePeakDbfs": -1.83,
+      "rmsDbfs": -17.88,
+      "text": "You brought me a blank tag with your feet. Fine. The ferry left empty because the people were already filed. Cut the relay if you want. Just do not pretend that is the whole job."
+    },
+    "radio:bunkHeard:0": {
+      "file": "radio/bunkHeard-0.mp3",
+      "character": "aegis",
+      "speakerId": "aegis-synth",
+      "kind": "radio",
+      "radioBaked": true,
+      "duration": 4.751,
+      "bytes": 36096,
+      "lufs": -18.74,
+      "peakDbfs": -1.05,
+      "truePeakDbfs": -1.04,
+      "rmsDbfs": -18.34,
+      "text": "Occupancy recount complete. One bunk remains in service."
+    },
+    "radio:cityPath:0": {
+      "file": "radio/cityPath-0.mp3",
+      "character": "aegis",
+      "speakerId": "aegis-synth",
+      "kind": "radio",
+      "radioBaked": true,
+      "duration": 4.633,
+      "bytes": 40056,
+      "lufs": -18.0,
+      "peakDbfs": -1.56,
+      "truePeakDbfs": -1.55,
+      "rmsDbfs": -18.81,
+      "text": "Path restored. Thank you for returning the circuit to service."
+    },
+    "radio:cityQuiet:0": {
+      "file": "radio/cityQuiet-0.mp3",
+      "character": "rourke",
+      "speakerId": "rourke-baritone",
+      "kind": "radio",
+      "radioBaked": true,
+      "duration": 7.22,
+      "bytes": 55344,
+      "lufs": -18.0,
+      "peakDbfs": -2.46,
+      "truePeakDbfs": -2.45,
+      "rmsDbfs": -19.71,
+      "text": "Trams stopped. Some lights did not. Ask it why, if you like wasting breath."
     }
-  },
-  "barkModel": "IndexTeam/IndexTTS-2",
-  "barkLicense": "bilibili-model-use",
-  "barkModelVersion": "IndexTTS-2@740dcaff396282ffb241903d150ac011cd4b1ede"
+  }
 }

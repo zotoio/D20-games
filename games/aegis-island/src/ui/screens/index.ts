@@ -1,6 +1,7 @@
 import type { Action } from "../../content/keys.ts";
 import { GuideScreen } from "./guide.ts";
 import { inventoryScreen } from "./inventory.ts";
+import { journalScreen } from "./journal.ts";
 import { logScreen } from "./log.ts";
 import { mapScreen } from "./map.ts";
 import { multiplayerScreen } from "./multiplayer.ts";
@@ -19,6 +20,7 @@ export const SCREENS: Readonly<Record<string, ScreenDef>> = {
   settings: { open: (c) => new SettingsScreen(c) },
   pause: { run: true, key: "pause", open: pauseScreen },
   inventory: { run: true, key: "inventory", open: inventoryScreen },
+  journal: { run: true, open: journalScreen },
   map: { run: true, key: "map", open: mapScreen },
   guide: { run: true, key: "guide", open: (c) => new GuideScreen(c) },
   log: { run: true, open: logScreen },

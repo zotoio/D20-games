@@ -15,7 +15,7 @@ export const WICK: NpcDef = {
         { label: "I like crystals.", next: "crystals" },
       ],
     },
-    crystals: { text: "Everyone likes crystals. They sing when the relay pulses. Do not lick them. What is the real reason?", options: [{ label: "The relay in Vault Kestrel.", next: "card" }] },
+    crystals: { text: "Everyone likes crystals. They sing when the relay pulses. Like a room talking in its sleep. Do not lick them. What is the real reason?", options: [{ label: "The relay in Vault Kestrel.", next: "card" }] },
     card: {
       text: "Good reason. The relay sits in a cage and the cage wants a card. I took one off a guard in the first week. First chamber, then bear right. The left pocket past the crystal hall is my stash. Help yourself.",
       options: [{ label: "Take the Kestrel keycard.", next: null, give: { keycard: 1 }, set: ["wick-card"], reveal: ["vault", "cave-inland"] }],

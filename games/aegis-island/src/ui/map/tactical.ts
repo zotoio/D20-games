@@ -130,6 +130,7 @@ export class TacticalMap {
     plot(g, game, at, 0, true, (x, y) => x > -20 && y > -20 && x < w + 20 && y < h + 20);
     for (const r of game.sys.scenery.relays) {
       if (!game.story.flags.has(OPENING.flag) && game.story.relays.size === 0 && !r.severed) continue;
+      if (game.story.flags.has(OPENING.flag) && !r.severed && r.id !== "city" && !game.story.relays.has("city") && r.def.role === "outer") continue;
       const [x, y] = at(r.site.x, r.site.z);
       diamond(g, x, y, 8, r.severed ? ink.ally : ink.foe, r.severed);
       label(g, r.severed ? `${r.def.name}: severed` : r.def.name, x, y + 23, r.severed ? ink.ally : ink.foe);

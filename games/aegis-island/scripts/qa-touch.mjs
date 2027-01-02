@@ -357,32 +357,37 @@ async function runViewport(name, viewport) {
       await dispatchPointer(page, ".touch-drawer-close", "pointerdown", { id: 28, x: tuneBtn.x, y: tuneBtn.y });
     }
 
-    // Hold-to-fire for the heavy gun and the flamethrower, with all seven weapons owned.
+    // Every weapon can be reached with SWAP and fired by touch; held fire keeps the heavy gun and flamethrower going.
     await H((h) => {
       const g = h.app.game;
       g.inventory.weapons = ["pistol", "rifle", "hmg", "scatter", "rail", "flame", "arc"];
+      for (const w of g.inventory.weapons) g.inventory.ammo[w].mag = Math.max(g.inventory.ammo[w].mag, 4);
       g.inventory.ammo.hmg.mag = 80;
       g.inventory.ammo.flame.mag = 90;
-      g.sys.arsenal.weapons.equip("hmg");
-      h.step(0.8, false);
+      h.setState({ pitch: 0.05, god: true });
+      h.step(0.3, false);
     });
-    const hmgBefore = await H((h) => h.app.game.inventory.ammo.hmg.mag);
-    await dispatchPointer(page, '[data-touch-btn="fire"]', "pointerdown", { id: 31, x: fireCenter.x, y: fireCenter.y });
-    await H((h) => h.step(0.7, false));
-    await dispatchPointer(page, '[data-touch-btn="fire"]', "pointerup", { id: 31, x: fireCenter.x, y: fireCenter.y });
-    const hmgAfter = await H((h) => h.app.game.inventory.ammo.hmg.mag);
-    check(`${tag}: hold-to-fire spends heavy-gun belt`, hmgAfter < hmgBefore, { before: hmgBefore, after: hmgAfter });
-    await H((h) => {
-      h.app.game.sys.arsenal.weapons.equip("flame");
-      h.step(0.8, false);
-    });
-    const flameBefore = await H((h) => h.app.game.inventory.ammo.flame.mag);
-    await dispatchPointer(page, '[data-touch-btn="fire"]', "pointerdown", { id: 32, x: fireCenter.x, y: fireCenter.y });
-    await H((h) => h.step(0.55, false));
-    await dispatchPointer(page, '[data-touch-btn="fire"]', "pointerup", { id: 32, x: fireCenter.x, y: fireCenter.y });
-    const flameAfter = await H((h) => ({ mag: h.app.game.inventory.ammo.flame.mag, drops: h.app.game.sys.wildfire.drops.length, slots: document.querySelectorAll(".arms .slot").length }));
-    check(`${tag}: hold-to-fire streams flamethrower fuel`, flameAfter.mag < flameBefore && flameAfter.drops > 0, { before: flameBefore, after: flameAfter });
-    check(`${tag}: HUD lists seven weapon slots`, flameAfter.slots === 7, { slots: flameAfter.slots });
+    await assertNoHudOverlaps(page, `${tag} seven weapons`);
+    const used = {};
+    for (let i = 0; i < 7; i++) {
+      await dispatchPointer(page, '[data-touch-btn="swap"]', "pointerdown", { id: 40, x: swapBtn.x, y: swapBtn.y });
+      await dispatchPointer(page, '[data-touch-btn="swap"]', "pointerup", { id: 40, x: swapBtn.x, y: swapBtn.y });
+      const [w, before] = await H((h) => {
+        h.step(0.7, false);
+        const w = h.app.game.sys.arsenal.weapons.current;
+        return [w, h.app.game.inventory.ammo[w].mag];
+      });
+      await dispatchPointer(page, '[data-touch-btn="fire"]', "pointerdown", { id: 41, x: fireCenter.x, y: fireCenter.y });
+      const after = await H((h, w) => {
+        h.step(w === "hmg" || w === "flame" ? 0.8 : 0.1, false);
+        return { mag: h.app.game.inventory.ammo[w].mag, drops: h.app.game.sys.wildfire.drops.length };
+      }, w);
+      await dispatchPointer(page, '[data-touch-btn="fire"]', "pointerup", { id: 41, x: fireCenter.x, y: fireCenter.y });
+      used[w] = before - after.mag;
+      if (w === "flame") check(`${tag}: hold-to-fire streams flamethrower fuel`, used[w] > 5 && after.drops > 0, { spent: used[w], drops: after.drops });
+    }
+    check(`${tag}: hold-to-fire spends heavy-gun belt`, used.hmg > 3, { spent: used.hmg });
+    check(`${tag}: SWAP reaches and FIRE shoots all seven weapons`, Object.keys(used).length === 7 && Object.values(used).every((n) => n > 0), used);
 
     // Confirm Vehicle Mode switches cluster, drives, steers, and exits
     await H((h) => {

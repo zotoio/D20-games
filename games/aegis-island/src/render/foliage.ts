@@ -431,7 +431,9 @@ export class Foliage {
     const temp: THREE.Material[] = [];
     for (const p of parts) {
       const src = p.mesh.material as THREE.MeshStandardMaterial;
-      const m = new THREE.MeshBasicMaterial({ map: src.map, color: src.color, alphaTest: src.alphaTest, side: THREE.DoubleSide });
+      const bake: THREE.MeshBasicMaterialParameters = { color: src.color, alphaTest: src.alphaTest, side: THREE.DoubleSide, vertexColors: src.vertexColors };
+      if (src.map) bake.map = src.map;
+      const m = new THREE.MeshBasicMaterial(bake);
       temp.push(m);
       scene.add(new THREE.Mesh(p.mesh.geometry, m));
     }
@@ -441,7 +443,9 @@ export class Foliage {
     const prevColor = renderer.getClearColor(new THREE.Color());
     const prevAlpha = renderer.getClearAlpha();
     const tone = renderer.toneMapping;
+    const output = renderer.outputColorSpace;
     renderer.toneMapping = THREE.NoToneMapping;
+    renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     renderer.setClearColor(0x1c2a12, 0);
     renderer.setRenderTarget(target);
     renderer.clear();
@@ -449,10 +453,12 @@ export class Foliage {
     renderer.setRenderTarget(prev);
     renderer.setClearColor(prevColor, prevAlpha);
     renderer.toneMapping = tone;
+    renderer.outputColorSpace = output;
+    target.texture.colorSpace = THREE.NoColorSpace;
     for (const m of temp) m.dispose();
 
     const geo = new THREE.PlaneGeometry(width, height).translate(0, height / 2, 0);
-    const mat = patch(new THREE.MeshStandardMaterial({ map: target.texture, alphaTest: 0.3, roughness: 0.84, side: THREE.DoubleSide }), key, (s) => {
+    const mat = patch(new THREE.MeshStandardMaterial({ map: target.texture, alphaTest: 0.3, roughness: 0.84, metalness: 0, envMapIntensity: 0.55, side: THREE.DoubleSide }), key, (s) => {
       s.vertexShader = s.vertexShader.replace(
         "#include <begin_vertex>",
         /* glsl */ `
@@ -462,9 +468,19 @@ export class Foliage {
         vec3 transformed = sideV * position.x + vec3(0.0, position.y, 0.0);`,
       );
       s.fragmentShader = s.fragmentShader
-        .replace("#include <map_fragment>", "#include <map_fragment>\n diffuseColor.rgb /= max(diffuseColor.a, 0.35);")
-        .replace("#include <normal_fragment_maps>", `normal = normalize(vec3((vMapUv.x - 0.5) * 1.5, 0.25, 0.75) + (viewMatrix * vec4(0.0, 0.8, 0.0, 0.0)).xyz);`)
-        .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += diffuseColor.rgb * uSunColor * 0.14;");
+        .replace(
+          "#include <map_fragment>",
+          `#include <map_fragment>
+           diffuseColor.rgb /= max(diffuseColor.a, 0.35);
+           diffuseColor.rgb *= 1.0 - 0.22 * uWet;
+           diffuseColor.rgb *= mix(1.0, 0.28, uNight);`,
+        )
+        .replace(
+          "#include <normal_fragment_maps>",
+          `vec3 nWorld = normalize(vec3((vMapUv.x - 0.5) * 0.85, 0.55, 0.0) + vec3(cameraPosition.x - vWPos.x, 0.35, cameraPosition.z - vWPos.z));
+           normal = normalize((viewMatrix * vec4(nWorld, 0.0)).xyz);`,
+        )
+        .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += diffuseColor.rgb * uSunColor * 0.10 * (1.0 - uNight);");
     });
     const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, count));
     mesh.count = 0;

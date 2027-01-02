@@ -60,9 +60,12 @@ const ICONS = {
 } as const;
 
 const SHORT_NAMES: Record<WeaponId, string> = {
+  pistol: "PISTOL",
   rifle: "RIFLE",
+  hmg: "HMG",
   scatter: "SHOT",
   rail: "RAIL",
+  flame: "FLAME",
   arc: "ARC",
 };
 

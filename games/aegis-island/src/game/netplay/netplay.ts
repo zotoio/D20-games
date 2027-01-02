@@ -173,7 +173,8 @@ export class Netplay {
         const dir = new THREE.Vector3(e.x - o.x, e.y - o.y, e.z - o.z).normalize();
         const shot = m.w in WEAPONS ? WEAPONS[m.w as WeaponId].shot : null;
         if (shot?.kind === "lob") g.combat.launch({ ...lob(shot, o, dir), dmg: 0, splash: 0, by: this.remotes.get(m.id) ?? null, team: "resistance", kind: m.w as WeaponId, trail: true, ghost: true });
-        else if (shot?.trail === "rail") g.stage.fx.rail(o, e);
+        else if (shot?.kind === "ray" && shot.trail === "rail") g.stage.fx.rail(o, e);
+        else if (shot?.kind === "stream") g.stage.fx.tracer(o, e, "human");
         else g.stage.fx.tracer(o, e, "human");
         g.stage.fx.muzzle(o, dir, 0.8);
         g.audio.play(`fire-${m.w}`, o);

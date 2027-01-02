@@ -1,6 +1,6 @@
 import { ITEMS, ITEM_IDS } from "../../content/items.ts";
 import { LOGS } from "../../content/story/index.ts";
-import { MAX_UPGRADE, WEAPONS, WEAPON_IDS, upgradeCost } from "../../content/weapons.ts";
+import { MAX_UPGRADE, WEAPONS, WEAPON_HELP, WEAPON_IDS, upgradeCost } from "../../content/weapons.ts";
 import { el } from "../dom.ts";
 import { button } from "../widgets.ts";
 import type { RunContext, View } from "./view.ts";
@@ -15,10 +15,11 @@ export function inventoryScreen({ app: a, game: g }: RunContext): View {
     const lv = inv.upgrades[w];
     const cost = upgradeCost(lv);
     const held = g.sys.arsenal.weapons.current === w;
+    const help = WEAPON_HELP[w];
     return el(
       "li",
       { class: `gunrow ${held ? "held" : ""}` },
-      el("div", { class: "who" }, el("b", {}, d.name), el("small", {}, d.blurb)),
+      el("div", { class: "who" }, el("b", {}, d.name), el("small", {}, `${d.blurb} ${help.fire} ${help.ads} ${help.reload} ${help.special}`)),
       el("div", { class: "stat" }, el("span", {}, `${inv.ammo[w].mag} / ${inv.ammo[w].reserve}`), el("span", { class: "lv", "aria-label": `Tuning ${lv} of ${MAX_UPGRADE}` }, ...Array.from({ length: MAX_UPGRADE }, (_, i) => el("i", { class: i < lv ? "on" : "" })))),
       el(
         "div",

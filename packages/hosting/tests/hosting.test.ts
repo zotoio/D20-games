@@ -317,7 +317,7 @@ describe("live multi-host HTTP + Range + WebSocket server", () => {
         headers: { Host: "aegis-island.d20.zoto.io" },
       });
       ws.on("open", () => {
-        ws.send(JSON.stringify({ t: "join", v: 2, room: "TEST1", name: "Scout", seed: 1977, pvp: false }));
+        ws.send(JSON.stringify({ t: "join", v: 3, room: "TEST1", name: "Scout", seed: 1977, pvp: false }));
       });
       ws.on("message", (data) => {
         const msg = JSON.parse(data.toString()) as Record<string, unknown>;
@@ -382,7 +382,7 @@ describe("multiplayer shutdown", () => {
     });
     await new Promise<void>((resolve, reject) => {
       ws.on("open", () => {
-        ws.send(JSON.stringify({ t: "join", v: 2, room: "TEST2", name: "Scout", seed: 1977, pvp: false }));
+        ws.send(JSON.stringify({ t: "join", v: 3, room: "TEST2", name: "Scout", seed: 1977, pvp: false }));
       });
       ws.on("message", () => resolve());
       ws.on("error", reject);

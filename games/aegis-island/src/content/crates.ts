@@ -20,9 +20,9 @@ export const CRATES: Readonly<Record<CrateTier, CrateDef>> = {
 };
 
 /** Particular crates that also hold a weapon, whatever their tier. */
-export const PLACED_WEAPONS: Readonly<Record<string, WeaponId>> = { "crate-0": "scatter" };
+export const PLACED_WEAPONS: Readonly<Record<string, WeaponId>> = {};
 
-/** Every crate holds rounds for the starting weapon. Repeats in these lists make an entry more likely. */
-export const CRATE_AMMO: readonly WeaponId[] = ["rifle", "rifle", "scatter", "arc", "rail"];
+/** Every crate holds rounds for the starting weapons. Repeats in these lists make an entry more likely. */
+export const CRATE_AMMO: readonly WeaponId[] = ["pistol", "rifle", "rifle", "hmg", "scatter", "arc", "rail", "flame"];
 export const CRATE_ITEMS: readonly ItemId[] = ["med", "med", "cell", "emp"];
-export const CRATE_ROUNDS: Readonly<Record<WeaponId, Span>> = { rifle: [30, 60], scatter: [6, 12], rail: [2, 5], arc: [2, 5] };
+export const CRATE_ROUNDS: Readonly<Record<WeaponId, Span>> = { pistol: [12, 24], rifle: [30, 60], hmg: [40, 80], scatter: [6, 12], rail: [2, 5], flame: [20, 40], arc: [2, 5] };

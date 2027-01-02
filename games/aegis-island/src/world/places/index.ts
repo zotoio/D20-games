@@ -1,5 +1,6 @@
 import type { SeededRng } from "@demos/core";
 import type { World } from "../types.ts";
+import { caches } from "./caches.ts";
 import { camp } from "./camp.ts";
 import { caves } from "./caves.ts";
 import { checkpoints } from "./checkpoints.ts";
@@ -14,7 +15,7 @@ import { volcano } from "./volcano.ts";
  * the order, or what an earlier place draws, changes every island. Give a new place `rng.fork(name)`
  * and put it just before scatter, and existing islands keep their layout.
  */
-const PLACES: readonly ((place: Placer) => void)[] = [camp, city, rainforest, caves, volcano, checkpoints, scatter];
+const PLACES: readonly ((place: Placer) => void)[] = [camp, city, rainforest, caves, volcano, checkpoints, caches, scatter];
 
 export function populate(world: World, rng: SeededRng, sites: Sites): void {
   const p = placer(world, rng, sites);

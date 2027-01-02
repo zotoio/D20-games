@@ -27,6 +27,7 @@ import { Screen } from "./screen.ts";
 import { Skirmish } from "./skirmish.ts";
 import { Soundscape } from "./soundscape.ts";
 import { Surroundings } from "./surroundings.ts";
+import { Wildfire } from "./wildfire.ts";
 
 /**
  * Every system, in the order it runs. To add one, write the class and give it a line here;
@@ -43,6 +44,7 @@ const REGISTRY = {
   motion: (g: Game) => new Motion(g),
   ballistics: (g: Game) => new Ballistics(g),
   elements: (g: Game) => new Elements(g),
+  wildfire: (g: Game) => new Wildfire(g),
   controls: (g: Game) => new Controls(g),
   life: (g: Game) => new Life(g),
   garage: (g: Game) => new Garage(g),

@@ -79,7 +79,7 @@ export const AEGIS_TOUCH_MECHANICS: readonly MechanicDef<AegisTouchGuidanceCtx>[
     category: "tool",
     summary: "Tap RLD to reload. Tap SWAP to cycle weapons, or long-press SWAP to open the weapon radial.",
     controls: {
-      keyboard: "R / 1-4 / Wheel",
+      keyboard: "R / 1-7 / Wheel",
       touch: "RLD / Tap or Hold SWAP",
       gamepad: "X / Y",
     },
@@ -87,7 +87,7 @@ export const AEGIS_TOUCH_MECHANICS: readonly MechanicDef<AegisTouchGuidanceCtx>[
     triggerWhen: () => false,
     steps: [
       {
-        glyph: { keyboard: "1-4", touch: "HOLD SWAP", gamepad: "Y" },
+        glyph: { keyboard: "1-7", touch: "HOLD SWAP", gamepad: "Y" },
         line: "Tap SWAP to cycle to your next gun, or hold SWAP and slide onto a slice in the radial wheel.",
       },
     ],

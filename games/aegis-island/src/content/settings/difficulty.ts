@@ -34,7 +34,7 @@ export const DIFFICULTY = {
     godMode: toggle("Cannot be hurt", false),
   }),
   ...put("difficulty", "Supplies and vehicles", {
-    startKit: choice("Start new islands with", "rifle", [["rifle", "Rifle"], ["two", "Rifle, scattergun"], ["all", "Everything"]]),
+    startKit: choice("Start new islands with", "rifle", [["rifle", "Pistol and light rifle"], ["two", "Starters and shotgun"], ["all", "Everything"]]),
     ammoDrops: range("Ammunition drops", 1, 0, 3, 0.1, orOff(times)),
     itemDrops: range("Item drops", 1, 0, 3, 0.1, orOff(times)),
     vehicleArmour: range("Vehicle armour", 1, 0.5, 4, 0.1, times),

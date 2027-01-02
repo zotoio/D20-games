@@ -11,6 +11,14 @@ export const LOGS: Record<string, TerminalLog> = {
       "Take the rover. The skiff is quicker, but it does not forgive rocks.",
     ],
   },
+  "log-bunk": {
+    title: "Bunk ledger, tent row",
+    author: "Quartermaster, Landfall",
+    body: [
+      "Tags issued: forty-two. Tags returned: none. One bunk is still made, lamp trimmed, rifle rack empty.",
+      "The last tag is blank. Okafor says we do not talk about blanks. Rourke says the ferry list never matched the beach count.",
+    ],
+  },
   "log-citadel": {
     title: "Civic notice 7,114",
     author: "AEGIS, municipal voice",
@@ -28,6 +36,14 @@ export const LOGS: Record<string, TerminalLog> = {
       "The plaza relay sits under the big mast. Mechs walk the ring road on a loop. They are slow to turn. Everything it builds is slow to turn.",
     ],
   },
+  "log-plaque": {
+    title: "Service plaque, east wall",
+    author: "Paint over older metal",
+    body: [
+      "The resistance stencil says FREE CIRCUITS. Under the scrape, a Helios stamp is still readable if you tilt the lamp.",
+      "HELIOS CONTAINMENT. Site Aegis. Authorised minds only. Someone wanted this wall to look like a city hall.",
+    ],
+  },
   "log-canopy": {
     title: "Terrace survey",
     author: "Dr. Sefa Moss",
@@ -40,7 +56,10 @@ export const LOGS: Record<string, TerminalLog> = {
   "log-lookout": {
     title: "Heron Lookout, guest book",
     author: "Unsigned",
-    body: ["You can see all of it from here. The lights in the city still come on at dusk, one block at a time, for no one."],
+    body: [
+      "You can see all of it from here. The lights in the city still come on at dusk, one block at a time, for no one.",
+      "A later page, torn: Skaiter wrote DO NOT CUT and someone used the rest of the sheet for a shopping list.",
+    ],
     reveals: "vault",
   },
   "log-vault": {

@@ -1,6 +1,6 @@
 import type { ItemId } from "../../content/items.ts";
 import { FINAL_RELAY, OUTER_RELAYS, RELAYS, RELAY_IDS, type RelayId } from "../../content/relays.ts";
-import { LOGS, ON_FLAG, RADIO, RELAY_RADIO, type DialogueOption } from "../../content/story/index.ts";
+import { LOGS, LOG_KNOW, ON_FLAG, RADIO, RELAY_RADIO, type DialogueOption } from "../../content/story/index.ts";
 import { clamp } from "@demos/core";
 import type { Game } from "../game.ts";
 import type { RelayProp } from "../props/relay.ts";
@@ -76,6 +76,9 @@ export class Progress extends System {
     story.logs.add(id);
     sys.scenery.terminals.find((t) => t.site.id === id)?.markRead();
     if (!first) return;
+    const know = LOG_KNOW[id];
+    if (know) this.flag(know);
+    if (id === "log-bunk") this.game.ui.radio(RADIO.bunkHeard);
     const reveals = LOGS[id]?.reveals;
     if (reveals) this.discover(reveals, true);
     sys.pack.grant({ kind: "item", id: "shard", n: 1 });
@@ -111,6 +114,10 @@ export class Progress extends System {
     const down = story.relays.size;
     ui.banner(`${RELAYS[id].name} severed`, by ? `Cut by ${by}` : `${down} of ${RELAY_IDS.length} relays down`);
     ui.radio(RELAY_RADIO[id]);
+    if (id === "city") {
+      ui.radio(RADIO.cityQuiet);
+      if (story.flags.has("k-bunk") || story.flags.has("k-cover")) ui.radio(RADIO.cityPath);
+    }
     if (down === OUTER_RELAYS.length) ui.radio(RADIO.threeDown);
     story.alert = Math.max(story.alert, down + 0.4);
     this.game.bus.emit("relayCut", { id });

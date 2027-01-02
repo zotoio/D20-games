@@ -45,7 +45,7 @@ export function inventoryScreen({ app: a, game: g }: RunContext): View {
     "div",
     { class: "panel inv" },
     el("section", {}, el("h2", {}, "Weapons"), el("ul", {}, ...weapons)),
-    el("section", {}, el("h2", {}, "Field kit"), el("ul", {}, ...items), el("h3", {}, `Recovered logs, ${logs.length} of ${Object.keys(LOGS).length}`), el("div", { class: "logs" }, ...(logs.length ? logs.map((l) => el("button", { type: "button", class: "link", on: { click: () => a.open(`log:${l}`) } }, LOGS[l]!.title)) : [el("p", { class: "hint" }, "Read the terminals you find across the island.")]))),
+    el("section", {}, el("h2", {}, "Field kit"), el("ul", {}, ...items), el("h3", {}, `Recovered logs, ${logs.length} of ${Object.keys(LOGS).length}`), el("div", { class: "logs" }, ...(logs.length ? logs.map((l) => el("button", { type: "button", class: "link", on: { click: () => a.open(`log:${l}`) } }, LOGS[l]!.title)) : [el("p", { class: "hint" }, "Read the terminals you find across the island.")])), el("div", { class: "line" }, button("Field journal", () => a.open("journal")))),
     el("div", { class: "line end full" }, button("Close", () => a.resume(), "main")),
   );
   return { root };

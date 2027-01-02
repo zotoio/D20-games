@@ -53,6 +53,12 @@ export class Flesh {
   private readonly sway: number[] = [];
   private readonly role: number[] = [];
   private readonly idx: number[] = [];
+  /** Tessellation multiplier. 1 is the live procedural mesh; export uses a higher value for hero GLBs. */
+  readonly detail: number;
+
+  constructor(detail = 1) {
+    this.detail = Math.max(1, detail);
+  }
 
   private vert(p: THREE.Vector3, n: THREE.Vector3, t: number, r: Rigging): void {
     this.pos.push(p.x, p.y, p.z);
@@ -68,7 +74,8 @@ export class Flesh {
   /** A closed tube through rings of varying size. Rings are resampled along a smooth curve. */
   tube(rings: readonly Ring[], seg: number, rig: Rigging, steps = rings.length * 2): this {
     const curve = new THREE.CatmullRomCurve3(rings.map((r) => new THREE.Vector3(...r.c)), false, "centripetal");
-    const n = Math.max(2, steps);
+    seg = Math.max(4, Math.round(seg * this.detail));
+    const n = Math.max(2, Math.round(steps * this.detail));
     const base = this.pos.length / 3;
     const right = new THREE.Vector3(1, 0, 0);
     const tan = new THREE.Vector3();
@@ -167,6 +174,8 @@ export class Flesh {
 
   /** A thin sheet from a grid of points: wings, fins and feathers. Lit from both sides. */
   sheet(cols: number, rows: number, point: (u: number, v: number) => V3, rig: Omit<Rigging, "role" | "below"> & { role?: (u: number, v: number) => number; below?: Along }): this {
+    cols = Math.max(1, Math.round(cols * this.detail));
+    rows = Math.max(1, Math.round(rows * this.detail));
     const base = this.pos.length / 3;
     const pts: THREE.Vector3[] = [];
     const nrm: THREE.Vector3[] = [];

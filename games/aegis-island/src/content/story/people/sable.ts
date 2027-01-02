@@ -8,7 +8,7 @@ export const SABLE: NpcDef = {
   start: [{ if: ["won"], node: "won" }, { if: ["sable-met"], node: "again" }, { node: "intro" }],
   nodes: {
     intro: {
-      text: "Stay on the road past this gate. The bright cracks are exactly what they look like. The nexus stands in the middle of the lake, on a causeway, because AEGIS has a sense of theatre.",
+      text: "Stay on the road past this gate. The bright cracks are exactly what they look like. Mostly. The nexus stands in the middle of the lake, on a causeway, because AEGIS has a sense of theatre. Or because something under the lake likes a straight road.",
       options: [{ label: "What am I walking into?", next: "nexus", set: ["sable-met"] }, { label: "Trade?", next: "trade", set: ["sable-met"] }, { label: "Understood.", next: null, set: ["sable-met"] }],
     },
     nexus: {

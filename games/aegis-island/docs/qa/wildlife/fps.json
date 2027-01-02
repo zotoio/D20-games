@@ -1,0 +1,9 @@
+{
+  "fps": 60.04457602826533,
+  "frames": 361,
+  "ms": 6012.200000047684,
+  "creatures": 18,
+  "gpu": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA GeForce RTX 4090 (0x00002684)), NVIDIA)",
+  "heroes": 44,
+  "baselineFps": 60.22092094469834
+}

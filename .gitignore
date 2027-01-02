@@ -6,6 +6,8 @@ dist-runtime/
 .DS_Store
 .vercel/
 **/artifacts/tmp/
+**/artifacts/wildlife-src/
+**/scripts/__pycache__/
 .tmp-film/
 **/artifacts/film/
 **/artifacts/intro-frames/

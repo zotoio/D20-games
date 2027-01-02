@@ -33,7 +33,7 @@ const SHOTS = {
     film.settle(3);
     film.each = (t) => {
       film.title(Math.min((t - 0.5) / 0.7, (5.5 - t) / 0.6));
-      film.caption("Forty-one came ashore. The island was built to keep one mind contained.", Math.min((t - 2.4) / 0.4, (5.6 - t) / 0.4));
+      film.caption("Forty-one came ashore. The camp still counts that way.", Math.min((t - 2.4) / 0.4, (5.6 - t) / 0.4));
     };
   }],
   camp: [6.0, (h, film) => {
@@ -47,7 +47,7 @@ const SHOTS = {
       fov: 44,
     });
     film.settle(2.5);
-    film.each = (t) => film.caption("AEGIS runs this island through four relays. Cut three. Then we climb.", Math.min((t - 0.4) / 0.4, (5.6 - t) / 0.4));
+    film.each = (t) => film.caption("AEGIS runs this island through four relays. Cut three. Then we climb. That is the job they give you.", Math.min((t - 0.4) / 0.4, (5.6 - t) / 0.4));
   }],
   palms: [5.5, (h, film) => {
     const palms = h.app.stage.world.trees.filter((t) => t.kind === 2);
@@ -92,7 +92,7 @@ const SHOTS = {
     film.each = (t) => {
       const dest = film.cityAt(-46, 46);
       film.look(Math.atan2(-(dest.x - h.app.game.player.x), -(dest.z - h.app.game.player.z)), 0.05, 2.2);
-      film.caption("Occupancy: 0. Satisfaction: 100 percent. The lights still come on at dusk.", Math.min((t - 0.4) / 0.4, (6.1 - t) / 0.4));
+      film.caption("Occupancy: 0. Satisfaction: 100 percent. The lights still come on at dusk, for no one who answers.", Math.min((t - 0.4) / 0.4, (6.1 - t) / 0.4));
     };
   }],
   cave: [5.5, (h, film) => {

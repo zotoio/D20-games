@@ -1,0 +1,44 @@
+{
+  "stage": "after",
+  "timestamp": "2027-01-01T23:34:06.281Z",
+  "gpu": "ANGLE (Mesa, Vulkan 1.4.354 (llvmpipe (LLVM 22.1.2 256 bits) (0x00000000)), llvmpipe)",
+  "shots": {
+    "shellback": {
+      "biome": "coast",
+      "creatures": 1,
+      "triangles": 88084685,
+      "calls": 820
+    },
+    "alley-hound": {
+      "biome": "city",
+      "creatures": 1,
+      "triangles": 86921258,
+      "calls": 2883
+    },
+    "stilt-fox": {
+      "biome": "city",
+      "creatures": 1,
+      "triangles": 86910980,
+      "calls": 2890
+    },
+    "moss-tapir": {
+      "biome": "rainforest",
+      "creatures": 1,
+      "triangles": 17637594,
+      "calls": 154
+    },
+    "vine-serpent": {
+      "biome": "rainforest",
+      "creatures": 1,
+      "triangles": 122903199,
+      "calls": 873
+    },
+    "basalt-ox": {
+      "biome": "volcano",
+      "creatures": 1,
+      "triangles": 85589932,
+      "calls": 1105
+    }
+  },
+  "errors": []
+}

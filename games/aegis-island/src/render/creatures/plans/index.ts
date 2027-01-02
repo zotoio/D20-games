@@ -17,9 +17,9 @@ export interface Carcass extends Shape {
   geometry: BufferGeometry;
 }
 
-/** Builds the mesh for one variant, already scaled to its own size. */
-export function grow(g: Genome): Carcass {
-  const f = new Flesh();
+/** Builds the mesh for one variant, already scaled to its own size. `detail` above 1 is for hero GLB export. */
+export function grow(g: Genome, detail = 1): Carcass {
+  const f = new Flesh(detail);
   const c = PLANS[g.species.plan](f, g);
   const k = g.scale;
   return { geometry: f.build(k), neck: [c.neck[0] * k, c.neck[1] * k, c.neck[2] * k], wave: [c.wave[0] * k, c.wave[1] / k, c.wave[2], c.wave[3]], height: c.height * k, radius: c.radius * k, length: c.length * k };

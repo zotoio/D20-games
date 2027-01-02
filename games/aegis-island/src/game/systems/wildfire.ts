@@ -1,7 +1,7 @@
 import { clamp01 } from "@demos/core";
 import type { DamageKind, StreamShot } from "../../content/weapons.ts";
 import { WildfireView } from "../../render/wildfire.ts";
-import { FIRE_CAP, FIRE_CELL, FireGrid, cellCentre, groundFuel, type FireCell, type Fuel, type FuelKind } from "../../world/fire.ts";
+import { FIRE_CAP, FIRE_CELL, FIRE_REACH, FireGrid, cellCentre, groundFuel, type FireCell, type Fuel, type FuelKind } from "../../world/fire.ts";
 import { terrainHeight, terrainNormal } from "../../world/sample.ts";
 import { SEA_LEVEL, type Placement } from "../../world/types.ts";
 import type { P3, Target } from "../combat.ts";
@@ -31,11 +31,16 @@ interface TreeFire {
   t: Placement;
   h: number;
   r: number;
+  cx: number;
+  cy: number;
+  cz: number;
   age: number;
   char: number;
   fall: number;
   topples: boolean;
   done: boolean;
+  /** How far the fire travelled to reach this tree, in grid cells. */
+  gen: number;
 }
 
 /** Something alight or heating up. */
@@ -82,7 +87,7 @@ export class Wildfire extends System {
     this.mobile = stage.drawn === "mobile" || stage.drawn === "low";
     this.perCell = this.mobile ? 2 : 3;
     this.grid = new FireGrid(stage.world.seed);
-    this.view = new WildfireView(stage.fx, this.cap * this.perCell + (this.mobile ? 60 : 220), this.mobile ? 120 : 600, this.mobile ? 1 : 3);
+    this.view = new WildfireView(stage.fx, this.cap * this.perCell + (this.mobile ? 160 : 340), this.mobile ? 120 : 600, this.mobile ? 1 : 3);
     stage.scene.add(this.view.group);
     for (const t of stage.world.trees) {
       const k = key(t.x, t.z);
@@ -122,24 +127,24 @@ export class Wildfire extends System {
     const w = this.wind;
     // Converge on the crosshair a little way out.
     const cam = stage.camera.position;
-    const aim = { x: cam.x + dir.x * 10 - from.x, y: cam.y + dir.y * 10 - from.y, z: cam.z + dir.z * 10 - from.z };
+    const aim = { x: cam.x + dir.x * 14 - from.x, y: cam.y + dir.y * 14 - from.y, z: cam.z + dir.z * 14 - from.z };
     const len = Math.hypot(aim.x, aim.y, aim.z) || 1;
     const d = { x: aim.x / len, y: aim.y / len, z: aim.z / len };
     const vel = { x: d.x * shot.speed + w.x * 1.6 + player.vx * 0.6, y: d.y * shot.speed + shot.lift, z: d.z * shot.speed + w.z * 1.6 + player.vz * 0.6 };
     const wall = stage.collision.raycast(from.x, from.y, from.z, d.x, d.y, d.z, 20);
     const reach = wall ? wall.t : 20;
     const seen = wall ? Math.min(shot.life, -Math.log(Math.max(0.05, 1 - (wall.t * shot.drag) / shot.speed)) / shot.drag + 0.05) : shot.life;
-    this.view.jet({ x: from.x, y: from.y, z: from.z }, vel, shot.gravity, shot.drag, seen, gap, this.mobile ? 3 : 6);
+    this.view.jet({ x: from.x, y: from.y, z: from.z }, vel, shot.gravity, shot.drag, seen, gap, this.mobile ? 5 : 8);
     if (this.drops.length < 40) this.drops.push({ x: from.x, y: from.y, z: from.z, vx: vel.x, vy: vel.y, vz: vel.z, age: 0, life: shot.life, gravity: shot.gravity, drag: shot.drag, dmg, kind, drip: 0.25 + Math.random() * 0.3 });
     return { x: from.x + d.x * reach, y: from.y + d.y * reach, z: from.z + d.z * reach };
   }
 
   /** Lights whatever grows here, or `kind` when given. */
-  igniteAt(x: number, z: number, kind?: FuelKind): boolean {
+  igniteAt(x: number, z: number, kind?: FuelKind, gen = 0): boolean {
     const y = this.ground(x, z);
     if (y <= SEA_LEVEL + 0.3) return false;
     const f = kind ? { kind, fuel: kind === "grass" ? 1 : 1.4 } : this.fuelAt(x, z);
-    if (!this.grid.ignite(x, z, f.kind, f.fuel, this.cap)) return false;
+    if (!this.grid.ignite(x, z, f.kind, f.fuel, this.cap, gen)) return false;
     const cell = this.grid.at(x, z)!;
     this.settleCell(cell);
     return true;
@@ -148,7 +153,7 @@ export class Wildfire extends System {
   private settleCell(cell: FireCell): void {
     const c = cellCentre(cell.ix, cell.iz);
     cell.y = this.ground(c.x, c.z);
-    for (const t of this.byCell.get(key(c.x, c.z)) ?? []) this.lightTree(t);
+    for (const t of this.byCell.get(key(c.x, c.z)) ?? []) this.lightTree(t, cell.gen);
   }
 
   override tick(dt: number): void {
@@ -264,22 +269,24 @@ export class Wildfire extends System {
     }
   }
 
-  private lightNear(x: number, z: number, r: number, y?: number): void {
+  private lightNear(x: number, z: number, r: number, y?: number, gen = 0): void {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
       for (const t of this.byCell.get(key(x + i * FIRE_CELL, z + j * FIRE_CELL)) ?? []) {
         if (Math.hypot(t.x - x, t.z - z) > r + 0.4 * t.s) continue;
         if (y !== undefined && y > t.y + this.game.stage.burnable.treeSize(t).h) continue;
-        this.lightTree(t);
+        this.lightTree(t, gen);
       }
     }
   }
 
-  private lightTree(t: Placement): void {
-    if (this.trees.has(t) || this.burningTrees.length >= (this.mobile ? 5 : 14)) return;
+  private lightTree(t: Placement, gen: number): void {
+    const known = this.trees.get(t);
+    if (known) known.gen = Math.min(known.gen, gen);
+    if (known || this.burningTrees.length >= (this.mobile ? 5 : 14)) return;
     if (this.game.stage.climate.now.rain > 0.5) return;
-    const { h, r } = this.game.stage.burnable.treeSize(t);
+    const { h, r, cx, cy, cz } = this.game.stage.burnable.treeSize(t);
     // Palms and smaller trees come down; the giants stay standing as charred trunks.
-    const tf: TreeFire = { t, h, r: Math.min(r, 6), age: 0, char: 0, fall: 0, topples: h > 4 && h < 16 && hash(t.x, t.z) < 0.7, done: false };
+    const tf: TreeFire = { t, h, r: Math.min(r, 6), cx, cy, cz, age: 0, char: 0, fall: 0, topples: h > 4 && h < 16 && hash(t.x, t.z) < 0.7, done: false, gen };
     this.trees.set(t, tf);
     this.burningTrees.push(tf);
   }
@@ -291,11 +298,11 @@ export class Wildfire extends System {
       if (!tf.done) {
         tf.age += dt * (1 + rain * 1.5);
         if (rain < 0.5) tf.char = Math.max(tf.char, clamp01((tf.age - 1.5) / (TREE_SECONDS * 0.75)));
-        if (tf.age > 3 && rain < 0.35 && Math.random() < dt * 1.5) {
+        if (tf.age > 3 && rain < 0.35 && tf.gen < FIRE_REACH && Math.random() < dt * 1.5) {
           const a = Math.random() * Math.PI * 2;
           const d = Math.min(tf.r, 5) + 1;
-          this.lightNear(tf.t.x + Math.cos(a) * d, tf.t.z + Math.sin(a) * d, 1.5);
-          this.igniteAt(tf.t.x + Math.cos(a) * 2, tf.t.z + Math.sin(a) * 2);
+          this.lightNear(tf.t.x + Math.cos(a) * d, tf.t.z + Math.sin(a) * d, 1.5, undefined, tf.gen + Math.ceil(d / FIRE_CELL));
+          this.igniteAt(tf.t.x + Math.cos(a) * 2, tf.t.z + Math.sin(a) * 2, undefined, tf.gen + 1);
         }
         burnable.scorch(tf.t, tf.char, tf.fall);
         if (tf.age >= TREE_SECONDS) {
@@ -443,21 +450,28 @@ export class Wildfire extends System {
     const { view } = this;
     const cam = this.game.stage.camera.position;
     const time = this.game.time;
-    view.begin();
+    view.begin(dt);
     for (const tf of this.burningTrees) {
       if (tf.done) continue;
       const k = clamp01(tf.age / 2) * clamp01((TREE_SECONDS - tf.age) / 2.5);
-      const n = this.mobile ? 5 : 9;
-      const top = Math.min(tf.h, 20);
+      const n = this.mobile ? 7 : 12;
+      const trunk = Math.min(tf.cy - tf.t.y, 12);
+      const stems = this.mobile ? 3 : 4;
       for (let i = 0; i < n; i++) {
-        const u = i / (n - 1);
-        const a = i * 2.4 + tf.t.rot;
-        const crown = u > 0.5;
-        const rad = crown ? tf.r * 0.55 * (0.4 + hash(i, tf.t.x) * 0.6) : 0.35;
-        const y = tf.t.y + top * (crown ? 0.55 + hash(i, 3) * 0.3 : u * 1.1);
-        const size = (crown ? Math.min(5, 2 + tf.r * 0.8) : 1.5 + u) * (0.4 + k * 0.6);
-        if (u * 2.5 > tf.age + 0.6) continue;
-        view.flame(tf.t.x + Math.cos(a) * rad, y, tf.t.z + Math.sin(a) * rad, size, size * 1.5, k, hash(i, tf.t.z));
+        const seed = hash(i, tf.t.z);
+        const u = i / n;
+        if (u * 2.2 > tf.age + 0.5) continue;
+        const grow = 0.4 + k * 0.6;
+        if (i < stems) {
+          const v = (i / stems) * 0.9;
+          const tall = Math.max(1.2, (trunk / stems) * 1.5);
+          view.flame(tf.t.x + (tf.cx - tf.t.x) * v, tf.t.y + trunk * v, tf.t.z + (tf.cz - tf.t.z) * v, 1.1 * grow + 0.3, tall * grow, k, seed, 0.7);
+        } else {
+          const a = i * 2.4 + tf.t.rot;
+          const rad = tf.r * (0.1 + hash(i, tf.t.x) * 0.5);
+          const size = Math.min(4, 1.4 + tf.r * 0.6) * grow;
+          view.flame(tf.cx + Math.cos(a) * rad, tf.cy - size * 0.45 + (seed - 0.5) * size * 0.5, tf.cz + Math.sin(a) * rad, size, size * 1.25, k, seed, Math.min(2.5, tf.r * 0.6));
+        }
       }
     }
     for (const [t, b] of this.burns) {
@@ -491,8 +505,8 @@ export class Wildfire extends System {
         const h2 = hash(cell.iz + i * 3, cell.ix + 11);
         const x = cx + (h1 - 0.5) * 1.8;
         const z = cz + (h2 - 0.5) * 1.8;
-        const h = (1.0 + h2 * 1.4) * (0.35 + cell.heat * 0.8) * tall;
-        view.flame(x, this.ground(x, z) - 0.1, z, 1.3 + h1 * 0.7, h, cell.heat, h1);
+        const h = (0.8 + h2 * 1.2) * (0.35 + cell.heat * 0.75) * tall;
+        view.flame(x, this.ground(x, z) - 0.05, z, 1.1 + h1 * 0.6, h, cell.heat, h1, 1);
       }
     }
     view.end();
@@ -515,8 +529,8 @@ export class Wildfire extends System {
     const budget = this.mobile ? 0.35 : 1;
     for (const tf of this.burningTrees) {
       if (tf.done || Math.random() > 0.35 * budget) continue;
-      view.smoke(tf.t.x, tf.t.y + Math.min(tf.h, 20) * 0.85, tf.t.z, 2.2);
-      view.ember(tf.t.x, tf.t.y + tf.h * 0.6, tf.t.z, w.x, w.z);
+      view.smoke(tf.cx, tf.cy + 2, tf.cz, 2.2);
+      view.ember(tf.cx, tf.cy, tf.cz, w.x, w.z);
     }
     const n = this.near.length;
     const puffs = Math.min(3, n * 0.08) * budget;

@@ -16,6 +16,8 @@ interface Archetype {
   width: number;
   capNear: number;
   capMid: number;
+  /** Where the fronds meet the trunk, for trees whose trunk leans. */
+  hub?: readonly [number, number, number];
 }
 
 interface Part {
@@ -65,28 +67,19 @@ const WIND = /* glsl */ `
   ) * (0.4 + gust * 0.8);
 }`;
 
+/** Top of the trunk in the palm kit, scaled to 9.2 m. */
+const PALM_HUB = [0.63, 6.1, 0.14] as const;
+
 /** A charred palm (dark instance tint) loses the frond ribs that share its trunk mesh. */
-function shedFronds(geo: THREE.BufferGeometry): string {
-  const pos = geo.attributes.position!;
-  let top = 0;
-  for (let i = 0; i < pos.count; i++) top = Math.max(top, pos.getY(i));
-  let cx = 0, cz = 0, n = 0;
-  for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i);
-    if (y > top * 0.5 && y < top * 0.62) { cx += pos.getX(i); cz += pos.getZ(i); n++; }
-  }
-  if (!n) return "";
-  cx /= n; cz /= n;
-  return `{
+const SHED_FRONDS = `{
   #ifdef USE_INSTANCING_COLOR
-    float shed = 1.0 - smoothstep(0.3, 0.5, instanceColor.r);
-    vec2 hub = vec2(${cx.toFixed(3)}, ${cz.toFixed(3)});
-    vec2 off = position.xz - hub;
-    float far = smoothstep(0.5, 1.1, length(off)) * step(${(top * 0.6).toFixed(3)}, position.y);
-    transformed = mix(transformed, vec3(hub.x + off.x * 0.12, ${(top * 0.78).toFixed(3)} + (position.y - ${(top * 0.78).toFixed(3)}) * 0.3, hub.y + off.y * 0.12), shed * far);
+    float shed = 1.0 - smoothstep(0.35, 0.6, instanceColor.r);
+    vec3 hub = vec3(${PALM_HUB.map((v) => v.toFixed(2)).join(", ")});
+    vec3 off = position - hub;
+    float far = smoothstep(0.3, 0.7, length(off)) * smoothstep(-2.6, -2.0, off.y) * smoothstep(0.25, 0.5, length(off.xz) + max(off.y, 0.0));
+    transformed = mix(transformed, hub + off * 0.1, shed * far);
   #endif
 }`;
-}
 
 function windMaterial(mat: THREE.MeshStandardMaterial, key: string, sway: number, flutter: number, leaf: boolean, shed = ""): THREE.MeshStandardMaterial {
   return patch(mat, `wind-${key}`, (s) => {
@@ -366,7 +359,7 @@ export class Foliage {
     const windKit = (parts: KitPart[], key: string, palm: boolean): KitPart[] =>
       parts.map((part, index) => ({
         ...part,
-        material: windMaterial(part.material, `${key}-${index}`, part.leaf ? 0.00018 : 0.00014, part.leaf ? 0.03 : 0, part.leaf, palm && !part.leaf ? shedFronds(part.geometry) : ""),
+        material: windMaterial(part.material, `${key}-${index}`, part.leaf ? 0.00018 : 0.00014, part.leaf ? 0.03 : 0, part.leaf, palm && !part.leaf ? SHED_FRONDS : ""),
       }));
     const kinds = kits.map((kit, i) => ({ near: windKit(kit.near, `near-${i}`, i === 2), mid: windKit(kit.mid, `mid-${i}`, i === 2) }));
     for (const t of world.trees) f.byKind[t.kind]!.push(t);
@@ -405,7 +398,7 @@ export class Foliage {
       const near = make(k.near, caps[i]![0], true);
       const mid = make(k.mid, caps[i]![1], false);
       const impostor = i === 3 ? null : f.bakeImpostor(renderer, near, width, height, f.byKind[i]!.length, `imp-${i}`);
-      f.archetypes.push({ near, mid, impostor, height, width, capNear: caps[i]![0], capMid: caps[i]![1] });
+      f.archetypes.push({ near, mid, impostor, height, width, capNear: caps[i]![0], capMid: caps[i]![1], ...(i === 2 ? { hub: PALM_HUB } : {}) });
     });
 
     if (quality.grass > 0) {
@@ -589,10 +582,13 @@ export class Foliage {
     }
   }
 
-  /** Height and crown radius of a tree in metres. */
-  treeSize(t: Placement): { h: number; r: number } {
+  /** Height and crown radius of a tree in metres, and where its crown sits on the trunk. */
+  treeSize(t: Placement): { h: number; r: number; cx: number; cy: number; cz: number } {
     const a = this.archetypes[t.kind];
-    return { h: (a?.height ?? 8) * t.s, r: ((a?.width ?? 4) / 2) * t.s };
+    const h = (a?.height ?? 8) * t.s;
+    const [hx, hy, hz] = a?.hub ?? [0, (a?.height ?? 8) * 0.62, 0];
+    const c = Math.cos(t.rot), s = Math.sin(t.rot);
+    return { h, r: ((a?.width ?? 4) / 2) * t.s, cx: t.x + (hx * c + hz * s) * t.s, cy: t.y + hy * t.s, cz: t.z + (hz * c - hx * s) * t.s };
   }
 
   /** Re-sorts instances into near, mid and billboard sets when the view has moved enough. */

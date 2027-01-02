@@ -10,7 +10,7 @@ const Z: [number, number, number] = [Math.PI / 2, 0, 0];
 export const pistol: WeaponModel = {
   muzzle: [0, 0.016, -0.16],
   sight: [0, 0.05, 0.2],
-  support: [-0.012, -0.1, 0.02],
+  support: [-0.012, -0.125, 0.045],
   grip: 0.058,
   build(w, { add, mag, slide, turn }) {
     add(w.day1Gun, "body", (k) => {

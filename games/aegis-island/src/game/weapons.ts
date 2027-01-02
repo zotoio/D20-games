@@ -11,12 +11,12 @@ import { motionGain } from "./settings.ts";
 
 /** Day-1 hip placement from 9ac504a4. */
 const HIP: Record<WeaponId, readonly [number, number, number]> = {
-  pistol: [0.12, -0.125, -0.36],
+  pistol: [0.115, -0.105, -0.46],
   rifle: [0.135, -0.135, -0.36],
-  hmg: [0.148, -0.148, -0.38],
+  hmg: [0.165, -0.175, -0.47],
   scatter: [0.14, -0.14, -0.33],
   rail: [0.15, -0.15, -0.36],
-  flame: [0.142, -0.142, -0.35],
+  flame: [0.15, -0.15, -0.4],
   arc: [0.155, -0.15, -0.36],
 };
 

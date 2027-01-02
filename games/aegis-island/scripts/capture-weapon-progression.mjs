@@ -11,16 +11,16 @@ import { hooks, launch, open, serve, waitScreen } from "./lib.mjs";
  */
 const root = path.resolve(import.meta.dirname, "..");
 const out = process.env.OUT ?? path.join(root, "docs/qa/weapon-progression");
-const clipDir = path.join(root, "artifacts/tmp/weapon-progression");
+const clipDir = path.join(root, "artifacts/tmp/weapon-progression", process.env.CAPTURE_PORT ?? "5194");
 await mkdir(out, { recursive: true });
 await rm(clipDir, { recursive: true, force: true });
 await mkdir(clipDir, { recursive: true });
 
 const gpu = process.env.QA_GPU === "1";
 const QUALITY = process.env.QUALITY ?? (gpu ? "ultra" : "low");
-const WIDTH = Number(process.env.WIDTH ?? (gpu ? 1600 : 640));
-const HEIGHT = Number(process.env.HEIGHT ?? (gpu ? 900 : 360));
-const FPS = Number(process.env.CLIP_FPS ?? (gpu ? 30 : 10));
+const WIDTH = Number(process.env.WIDTH ?? (gpu ? 1600 : 800));
+const HEIGHT = Number(process.env.HEIGHT ?? (gpu ? 900 : 450));
+const FPS = Number(process.env.CLIP_FPS ?? (gpu ? 30 : 6));
 const SEED = 1977;
 const PORT = Number(process.env.CAPTURE_PORT ?? 5194);
 const ONLY = process.env.ONLY?.split(",");
@@ -29,6 +29,11 @@ const want = (s) => !ONLY || ONLY.includes(s);
 const server = await serve(PORT);
 const browser = await launch();
 const report = { seed: SEED, quality: QUALITY, resolution: `${WIDTH}x${HEIGHT}`, checks: {} };
+
+async function ffmpeg(args) {
+  const [code] = await once(spawn(process.env.FFMPEG ?? "ffmpeg", ["-y", "-loglevel", "error", ...args], { stdio: "inherit" }), "close");
+  if (code) throw new Error(`ffmpeg stopped with ${code}`);
+}
 
 /** Helpers installed in the page. */
 function install() {
@@ -60,8 +65,8 @@ function install() {
         if (w.trees.some((o) => o !== t && Math.hypot(o.x - t.x, o.z - t.z) < 5)) continue;
         for (let i = 0; i < 12; i++) {
           const a = (i / 12) * Math.PI * 2;
-          const x = t.x + Math.cos(a) * 11;
-          const z = t.z + Math.sin(a) * 11;
+          const x = t.x + Math.cos(a) * 13;
+          const z = t.z + Math.sin(a) * 13;
           const y = col.groundAt(x, z, 1e4, 0);
           if (Math.abs(y - t.y) > 1.5) continue;
           if (!col.lineOfSight(x, y + 1.6, z, t.x + Math.cos(a), t.y + 1.5, t.z + Math.sin(a))) continue;
@@ -114,8 +119,10 @@ function install() {
       audio.wrapped = true;
       for (const name of ["play", "listener", "update"]) {
         const orig = audio[name].bind(audio);
+        const place = (q) => q && { x: q.x, y: q.y, z: q.z };
         audio[name] = (...args) => {
-          window.heard.push({ f: window.frameNo, name, args: JSON.parse(JSON.stringify(args, (_, v) => (typeof v === "number" ? v : v && typeof v === "object" && "x" in v ? { x: v.x, y: v.y, z: v.z } : v))) });
+          const kept = name === "play" ? [args[0], place(args[1]), ...args.slice(2)] : name === "listener" ? [place(args[0]), args[1]] : [args[0], structuredClone(args[1])];
+          window.heard.push({ f: window.frameNo, name, args: kept });
           return orig(...args);
         };
       }
@@ -190,7 +197,7 @@ async function measure(H, page, ms) {
 }
 
 async function soundtrack(heard, frames) {
-  const p = await browser.newPage();
+  const p = await browser.newPage({ viewport: { width: 320, height: 180 } });
   await p.goto(`${server.base}/play/?qa=1`);
   await waitScreen(p, "title", 300_000);
   const pcm = await p.evaluate(async ({ heard, frames, fps }) => {
@@ -200,6 +207,7 @@ async function soundtrack(heard, frames) {
     window.AudioContext = new Proxy(AudioContext, { construct: () => ctx });
     const audio = new window.__GAME_TEST_HOOKS__.app.audio.constructor();
     audio.start();
+    await audio.wildlifeReady;
     let next = 0;
     const wait = (f) => {
       if (f >= frames) return;
@@ -233,7 +241,7 @@ try {
   const shot = async (name, close = false) => {
     await paint();
     await page.screenshot({ path: path.join(out, `${name}.jpg`), type: "jpeg", quality: 86, timeout: 180_000 });
-    if (close) await page.screenshot({ path: path.join(out, `${name}-close.jpg`), type: "jpeg", quality: 90, timeout: 180_000, clip: { x: Math.round(WIDTH * 0.4), y: Math.round(HEIGHT * 0.36), width: Math.round(WIDTH * 0.6), height: Math.round(HEIGHT * 0.64) } });
+    if (close) await ffmpeg(["-i", path.join(out, `${name}.jpg`), "-vf", `crop=${Math.round(WIDTH * 0.6)}:${Math.round(HEIGHT * 0.64)}:${Math.round(WIDTH * 0.4)}:${Math.round(HEIGHT * 0.36)}`, "-q:v", "2", path.join(out, `${name}-close.jpg`)]);
     console.log("still", name);
   };
   const clip = async (name, seconds, beat) => {
@@ -242,15 +250,17 @@ try {
     for (let i = 0; i < frames; i++) {
       await H((_h, i) => { window.frameNo = i; }, i);
       await H(beat, { t: i / FPS, dt: 1 / FPS, i });
-      await H((h, dt) => h.step(dt), 1 / FPS);
+      const ms = await H((h, dt) => { const t = performance.now(); h.step(dt); return performance.now() - t; }, 1 / FPS);
+      if (!gpu) hud = `${QUALITY} · ${(1000 / ms).toFixed(1)} fps (software)`;
       await paint();
+      if (i % 20 === 0) console.log(name, i, "/", frames, `${Math.round(ms)} ms`);
       await page.screenshot({ path: path.join(clipDir, `${name}-${String(i).padStart(5, "0")}.jpg`), type: "jpeg", quality: 85, timeout: 180_000 });
     }
     await H(() => window.wp.trigger(false));
     const heard = await page.evaluate(() => window.heard);
     const raw = path.join(clipDir, `${name}.f32`);
     await writeFile(raw, await soundtrack(heard, frames));
-    const [code] = await once(spawn(process.env.FFMPEG ?? "ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(FPS), "-i", path.join(clipDir, `${name}-%05d.jpg`), "-f", "f32le", "-ar", "48000", "-ac", "2", "-i", raw, "-vf", "scale=1280:-2", "-c:v", "libx264", "-preset", "medium", "-crf", "27", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", path.join(out, `${name}.mp4`)], { stdio: "inherit" }), "close");
+    const [code] = await once(spawn(process.env.FFMPEG ?? "ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(FPS), "-i", path.join(clipDir, `${name}-%05d.jpg`), "-f", "f32le", "-ar", "48000", "-ac", "2", "-i", raw, "-vf", gpu ? "scale=1280:-2" : "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-preset", "medium", "-crf", "27", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", path.join(out, `${name}.mp4`)], { stdio: "inherit" }), "close");
     if (code) throw new Error(`ffmpeg stopped with ${code}`);
     report.checks[`${name}Sounds`] = heard.filter((e) => e.name === "play").length;
     console.log("clip", name);
@@ -274,6 +284,7 @@ try {
         const g = h.app.game;
         const mag = g.inventory.ammo[id].mag;
         window.wp.trigger(true);
+        if (id === "flame") h.app.game.player.pitch = 0.02;
         if (id !== "pistol") h.step(id === "flame" ? 0.9 : 0.8, false);
         const before = id === "pistol" ? mag : g.inventory.ammo[id].mag;
         for (let i = 0; i < 30 && g.inventory.ammo[id].mag === before; i++) h.step(1 / 60, false);
@@ -283,7 +294,7 @@ try {
       await H((h) => { window.wp.trigger(false); h.step(0.2, false); });
     }
   };
-  await H((h) => h.settings({ radioText: false }));
+  await H((h) => { h.settings({ radioText: false, showBanners: false, showMarks: false, showGoal: false }); h.step(4, false); });
   if (want("weapons")) await weapons(["pistol"]);
 
   if (want("pickup")) {
@@ -313,7 +324,7 @@ try {
   report.meadow = m;
   console.log(m);
   const atMeadow = () => H((h, m) => {
-    window.wp.stand(m.x, m.z, m.tx, m.tz, -0.02);
+    window.wp.stand(m.x, m.z, m.tx, m.tz, 0);
     window.wp.grant("flame");
     h.step(1, false);
   }, m);
@@ -329,7 +340,7 @@ try {
         h.step(1.2, false);
         for (let i = 0; i < 60; i++) { p.yaw = y0 - 0.5 * Math.sin((i / 60) * Math.PI); p.pitch = -0.12; h.step(1 / 30, false); }
         window.wp.trigger(false);
-        p.yaw = y0 - 0.15; p.pitch = 0.04;
+        p.yaw = y0 - 0.3; p.pitch = 0.06;
         h.step(2.5, false);
         window.wp.trigger(true);
         h.step(0.8, false); h.step(0.05);
@@ -341,13 +352,13 @@ try {
       await H(() => { window.y0 = window.__GAME_TEST_HOOKS__.app.game.player.yaw; });
       await clip("flamethrower", 12, (h, { t }) => {
         const p = h.app.game.player;
-        const sweep = t < 1.5 ? 0 : t < 4 ? Math.sin(((t - 1.5) / 2.5) * Math.PI) : 0;
-        const back = t > 4 ? Math.min(1, (t - 4) / 1.5) : 0;
-        p.yaw = window.y0 - 0.55 * sweep - 0.18 * back;
-        p.pitch = t < 1.5 ? -0.02 : t < 4 ? -0.12 : -0.12 + 0.2 * back;
-        window.wp.trigger((t > 0.4 && t < 4) || (t > 8 && t < 9.5));
+        const sweep = t < 1.5 ? 0 : t < 3.6 ? Math.sin(((t - 1.5) / 2.1) * Math.PI) : 0;
+        const back = t > 3.6 ? Math.min(1, (t - 3.6) / 1.2) : 0;
+        p.yaw = window.y0 - 0.55 * sweep - 0.3 * back;
+        p.pitch = t < 1.5 ? 0 : t < 3.6 ? -0.12 : -0.12 + 0.18 * back;
+        window.wp.trigger((t > 0.3 && t < 3.6) || (t > 5.5 && t < 7.2));
       });
-      const [code] = await once(spawn(process.env.FFMPEG ?? "ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(clipDir, `flamethrower-${String(Math.round(8.9 * FPS)).padStart(5, "0")}.jpg`), "-q:v", "3", path.join(out, "flamethrower-stream-grassfire-palm.jpg")]), "close");
+      const [code] = await once(spawn(process.env.FFMPEG ?? "ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(clipDir, `flamethrower-${String(Math.round(6.8 * FPS)).padStart(5, "0")}.jpg`), "-q:v", "3", path.join(out, "flamethrower-stream-grassfire-palm.jpg")]), "close");
       if (code) throw new Error("still extraction failed");
       await H((h) => { h.step(3, false); h.step(0.05); });
       await shot("palm-after-burn");
@@ -366,20 +377,32 @@ try {
         h.settings({ showToasts: false });
       });
       await home();
+      // Face open ground away from the camp.
+      await H((h) => {
+        const g = h.app.game, p = g.player, col = g.stage.collision;
+        let best = p.yaw, far = -1;
+        for (let i = 0; i < 24; i++) {
+          const a = (i / 24) * Math.PI * 2;
+          let clear = 40;
+          for (const o of [-0.3, 0, 0.3]) for (const up of [0.6, 1.6]) clear = Math.min(clear, col.raycast(p.x, p.y + up, p.z, -Math.sin(a + o), 0, -Math.cos(a + o), 40)?.t ?? 40);
+          if (clear > far + 0.5) { far = clear; best = a; }
+        }
+        p.yaw = best;
+      });
       await H(() => { window.wp.grant("pistol"); window.beat = -1; });
-      await clip("gameplay", 16, (_h, { t, dt }) => {
-        const plan = [[0, "pistol", ["drone", "drone"]], [4, "rifle", ["drone", "stalker"]], [8, "hmg", ["mech", "drone", "stalker"]], [12.5, "flame", ["stalker"]]];
+      await clip("gameplay", 14, (_h, { t, dt }) => {
+        const plan = [[0, "pistol", ["drone", "drone"]], [3.5, "rifle", ["drone", "stalker"]], [7, "hmg", ["mech", "drone", "stalker"]], [11, "flame", ["stalker"]]];
         let b = 0;
         plan.forEach((p, k) => { if (t >= p[0]) b = k; });
         const [t0, w, foes] = plan[b];
         if (window.beat !== b) {
           window.beat = b;
           window.wp.grant(w);
-          foes.forEach((f, k) => window.wp.hunt(f, w === "flame" ? 9 : 16 + k * 3, (k - (foes.length - 1) / 2) * 5));
+          foes.forEach((f, k) => window.wp.hunt(f, w === "flame" ? 8 : 14 + k * 3, (k - (foes.length - 1) / 2) * 5));
         }
         const on = window.wp.aim(Math.min(1, dt * 8));
         const live = on && t - t0 > 0.7;
-        window.wp.trigger(w === "pistol" ? live && (t % 0.3) < 0.15 : live);
+        window.wp.trigger(w === "pistol" ? live && Math.round(t / dt) % Math.max(2, Math.round(0.3 / dt)) === 0 : live);
       });
     }
     if (want("fps")) {
@@ -395,7 +418,7 @@ try {
     }
   }
   report.errors = errors;
-  report.note = "uncappedFps times back-to-back rendered frames with the heavy gun firing over a grassfire at the cell cap. liveFps is the game's own paced reading.";
+  report.note = `${gpu ? "" : "Software rendering only: no GPU was available, so these numbers say nothing about real hardware. "}uncappedFps times back-to-back rendered frames with the heavy gun firing over a grassfire at the cell cap. liveFps is the game's own paced reading.`;
   await writeFile(path.join(out, process.env.STILLS_ONLY === "1" ? "stills.json" : "fps.json"), JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report));
 } finally {

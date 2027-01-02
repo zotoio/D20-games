@@ -5,9 +5,20 @@ import { shared } from "./materials.ts";
 type P3 = { x: number; y: number; z: number };
 const C = (hex: number, k = 1) => new THREE.Color(hex).multiplyScalar(k);
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
-const HOT = C(0xffb050, 1.5);
-const MID = C(0xff6a14, 1.7);
-const DEEP = C(0xd83a08, 1.5);
+const MID = C(0xff6a14, 2.4);
+const DEEP = C(0xd83a08, 2.2);
+
+interface Puff extends P3 {
+  vx: number;
+  vy: number;
+  vz: number;
+  age: number;
+  life: number;
+  gravity: number;
+  drag: number;
+  size: number;
+  seed: number;
+}
 const EMBER = C(0xff9a3c, 4);
 const HAZE = C(0xffb070, 0.5);
 
@@ -20,37 +31,70 @@ float vn(vec2 p) {
 float fbm(vec2 p) { return vn(p) * 0.55 + vn(p * 2.1 + 7.3) * 0.3 + vn(p * 4.3 + 3.1) * 0.15; }`;
 
 const FLAME_VERT = /* glsl */ `
-attribute vec4 iAt; attribute vec4 iShape;
+attribute vec4 iAt; attribute vec4 iShape; attribute vec3 iDir;
 uniform vec2 uWind;
-varying vec2 vUv; varying vec3 vInfo;
+varying vec2 vUv; varying vec4 vInfo;
 void main() {
   vec3 toCam = cameraPosition - iAt.xyz;
   float dist = length(toCam);
   vec3 side = normalize(vec3(toCam.z, 0.0, -toCam.x) + vec3(1e-4, 0.0, 0.0));
-  vec3 p = iAt.xyz + side * position.x * iShape.x + vec3(0.0, uv.y * iShape.y, 0.0);
-  p.xz += uWind * uv.y * uv.y * iShape.y * 0.3;
   vUv = uv;
-  vInfo = vec3(iAt.w, iShape.z, smoothstep(0.6, 2.2, dist) * (1.0 - smoothstep(160.0, 240.0, dist)));
-  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+  vec4 clip;
+  if (iShape.w < 0.0) {
+    // A puff of the jet, facing the camera.
+    vec4 mv = viewMatrix * vec4(iAt.xyz, 1.0);
+    float a = iShape.z * 6.28;
+    float size = min(iShape.x, max(-mv.z, 0.1) * 0.3);
+    vec4 ahead = viewMatrix * vec4(iAt.xyz + iDir * 0.05, 1.0);
+    vec2 flow = ahead.xy / max(-ahead.z, 0.05) - mv.xy / max(-mv.z, 0.05);
+    flow *= max(-mv.z, 0.05);
+    float len = length(flow);
+    vec2 dir = len > 1e-3 ? flow / len : vec2(cos(a), sin(a));
+    float stretch = 1.0 + min(len / max(size, 0.05), 2.2);
+    vec2 q = dir * position.y * stretch + vec2(-dir.y, dir.x) * position.x;
+    mv.xy += q * size;
+    clip = projectionMatrix * mv;
+    vInfo = vec4(iAt.w, iShape.z, smoothstep(0.3, 0.9, dist), 1.0);
+  } else {
+    vec3 p = iAt.xyz + side * position.x * iShape.x + vec3(0.0, uv.y * iShape.y, 0.0);
+    p.xz += uWind * uv.y * uv.y * iShape.y * 0.3;
+    // Sliding along the view ray keeps the outline and stops slopes and trunks slicing through it.
+    vec3 ray = cameraPosition - p;
+    float len = length(ray);
+    p += ray / max(len, 1e-3) * min(iShape.w, len * 0.5);
+    clip = projectionMatrix * viewMatrix * vec4(p, 1.0);
+    vInfo = vec4(iAt.w, iShape.z, smoothstep(1.2, 3.5, dist) * (1.0 - smoothstep(160.0, 240.0, dist)), 0.0);
+  }
+  gl_Position = clip;
 }`;
 
 const FLAME_FRAG = /* glsl */ `
 uniform float uTime;
-varying vec2 vUv; varying vec3 vInfo;
+varying vec2 vUv; varying vec4 vInfo;
 ${NOISE}
 void main() {
   float seed = vInfo.y * 31.0;
-  vec2 q = vec2(vUv.x * 4.5 + seed, vUv.y * 2.4 - uTime * 2.8 + seed);
-  float n = fbm(q + vec2(vn(q * 0.6 + 3.0) * 1.2, 0.0));
-  float edge = abs(vUv.x - 0.5) * 2.0;
-  float x = edge + (n - 0.5) * 0.7 * vUv.y;
-  float env = (1.0 - x * x) * (1.0 - vUv.y);
-  float body = env * 1.25 - (1.0 - n) * (0.75 + vUv.y * 0.9) + 0.12;
-  float f = smoothstep(0.0, 0.28, body) * smoothstep(0.0, 0.14, vUv.y) * smoothstep(1.0, 0.6, edge);
-  vec3 col = mix(vec3(0.75, 0.07, 0.005), vec3(1.0, 0.3, 0.03), smoothstep(0.05, 0.4, body));
-  col = mix(col, vec3(1.0, 0.62, 0.2), smoothstep(0.45, 0.85, body));
-  float a = f * vInfo.z * clamp(vInfo.x * 1.3, 0.0, 1.0);
-  gl_FragColor = vec4(col * 1.5 * a, a * 0.6);
+  float body, f;
+  if (vInfo.w > 0.5) {
+    vec2 c = (vUv - 0.5) * 2.0;
+    float n = fbm(vUv * vec2(3.6, 2.6) + vec2(seed, seed - uTime * 5.0));
+    float r = length(c);
+    body = (1.0 - r * r) * 1.0 - (1.0 - n) * 1.05 + 0.22;
+    f = smoothstep(0.0, 0.35, body) * smoothstep(1.0, 0.65, r) * 0.75;
+    body *= 0.45 + vInfo.x * 0.5;
+  } else {
+    vec2 q = vec2(vUv.x * 4.0 + seed, vUv.y * 2.2 - uTime * 2.8 + seed);
+    float n = fbm(q + vec2(vn(q * 0.6 + 3.0) * 1.2, 0.0));
+    float edge = abs(vUv.x - 0.5) * 2.0;
+    float x = edge + (n - 0.5) * 0.7 * vUv.y;
+    float env = (1.0 - x * x) * (1.0 - vUv.y * 0.9);
+    body = env * 1.15 - (1.0 - n) * (0.8 + vUv.y * 1.0) + 0.1;
+    f = smoothstep(0.0, 0.25, body) * smoothstep(0.0, 0.22, vUv.y - edge * edge * 0.2) * smoothstep(1.0, 0.6, edge);
+  }
+  vec3 col = mix(vec3(0.55, 0.05, 0.004), vec3(1.0, 0.22, 0.015), smoothstep(0.02, 0.35, body));
+  col = mix(col, vec3(1.0, 0.55, 0.12), smoothstep(0.4, 0.85, body));
+  float a = f * vInfo.z * clamp(vInfo.x * 1.4, 0.0, 1.0);
+  gl_FragColor = vec4(col * 1.15 * a, a * 0.75);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -83,6 +127,7 @@ export class WildfireView {
   private readonly geo = new THREE.InstancedBufferGeometry();
   private readonly at: THREE.InstancedBufferAttribute;
   private readonly shape: THREE.InstancedBufferAttribute;
+  private readonly dir: THREE.InstancedBufferAttribute;
   private readonly flames: THREE.Mesh;
   private readonly scorch: THREE.InstancedMesh;
   private readonly lights: THREE.PointLight[] = [];
@@ -94,6 +139,7 @@ export class WildfireView {
   private readonly v = new THREE.Vector3();
   private readonly s = new THREE.Vector3();
   private readonly up = new THREE.Vector3(0, 1, 0);
+  private readonly puffs: Puff[] = [];
   private n = 0;
   private scorchHead = 0;
 
@@ -109,6 +155,8 @@ export class WildfireView {
     this.shape = new THREE.InstancedBufferAttribute(new Float32Array(flames * 4), 4).setUsage(THREE.DynamicDrawUsage);
     this.geo.setAttribute("iAt", this.at);
     this.geo.setAttribute("iShape", this.shape);
+    this.dir = new THREE.InstancedBufferAttribute(new Float32Array(flames * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    this.geo.setAttribute("iDir", this.dir);
     this.geo.instanceCount = 0;
     this.flames = new THREE.Mesh(this.geo, new THREE.ShaderMaterial({
       vertexShader: FLAME_VERT, fragmentShader: FLAME_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -136,26 +184,43 @@ export class WildfireView {
     return this.lights.length;
   }
 
-  begin(): void {
+  begin(dt: number): void {
     this.n = 0;
+    for (let i = this.puffs.length - 1; i >= 0; i--) {
+      const p = this.puffs[i]!;
+      p.age += dt;
+      if (p.age >= p.life) {
+        this.puffs[i] = this.puffs[this.puffs.length - 1]!;
+        this.puffs.pop();
+        continue;
+      }
+      const t = p.age / p.life;
+      const go = (1 - Math.exp(-p.drag * p.age)) / p.drag;
+      const size = 0.1 + p.size * t ** 0.8;
+      const slow = Math.exp(-p.drag * p.age);
+      const d = this.dir.array as Float32Array;
+      d[this.n * 3] = p.vx * slow; d[this.n * 3 + 1] = p.vy * slow - p.gravity * p.age; d[this.n * 3 + 2] = p.vz * slow;
+      this.flame(p.x + p.vx * go, p.y + p.vy * go - 0.5 * p.gravity * p.age * p.age, p.z + p.vz * go, size, size, Math.min(1, (1 - t) * 3) * (1 - t * 0.45), p.seed, -1);
+    }
   }
 
-  flame(x: number, y: number, z: number, w: number, h: number, heat: number, seed: number): void {
+  /** `pull` draws the flame toward the eye so nearby surfaces do not cut through it. */
+  flame(x: number, y: number, z: number, w: number, h: number, heat: number, seed: number, pull = 0.8): void {
     if (this.n >= this.cap) return;
     const o = this.n++ * 4;
     const a = this.at.array as Float32Array;
     const b = this.shape.array as Float32Array;
     a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = heat;
-    b[o] = w; b[o + 1] = h; b[o + 2] = seed; b[o + 3] = 0;
+    b[o] = w; b[o + 1] = h; b[o + 2] = seed; b[o + 3] = pull;
   }
 
   end(): void {
     this.geo.instanceCount = this.n;
     this.flames.visible = this.n > 0;
     if (!this.n) return;
-    for (const attr of [this.at, this.shape]) {
+    for (const attr of [this.at, this.shape, this.dir]) {
       attr.clearUpdateRanges();
-      attr.addUpdateRange(0, this.n * 4);
+      attr.addUpdateRange(0, this.n * attr.itemSize);
       attr.needsUpdate = true;
     }
   }
@@ -182,14 +247,10 @@ export class WildfireView {
 
   /** One burst of the jet. `gap` is the time since the last burst, so consecutive bursts join up. */
   jet(p: P3, vel: P3, gravity: number, drag: number, life: number, gap: number, count: number): void {
-    for (let i = 0; i < count; i++) {
-      const age = (gap * i) / count;
-      const k = rand(0.9, 1.04);
-      const j = 0.9;
-      const v = { vx: vel.x * k + rand(-j, j), vy: vel.y * k + rand(-j, j), vz: vel.z * k + rand(-j, j) };
-      const l = Math.max(0.12, life * rand(0.85, 1.05));
-      this.fx.particle({ ...p, ...v, life: l, age, s0: 0.16, s1: rand(1.3, 2.0), color: i % 3 === 0 ? DEEP : MID, add: 0.3, alpha: 0.85, cell: CELL_SMOKE, gravity, drag });
-      if (i % 2 === 0) this.fx.particle({ ...p, ...v, life: l * 0.8, age, s0: 0.12, s1: 1.0, color: HOT, add: 1, alpha: 0.35, cell: CELL_GLOW, gravity, drag });
+    for (let i = 0; i < count && this.puffs.length < 120; i++) {
+      const k = rand(0.92, 1.03);
+      const j = 1.1;
+      this.puffs.push({ x: p.x, y: p.y, z: p.z, vx: vel.x * k + rand(-j, j), vy: vel.y * k + rand(-j, j), vz: vel.z * k + rand(-j, j), age: (gap * i) / count, life: Math.max(0.12, life * rand(0.88, 1.05)), gravity, drag, size: rand(0.8, 1.4), seed: Math.random() });
     }
     if (Math.random() < 0.6) this.fx.particle({ ...p, vx: vel.x * 0.8 + rand(-2, 2), vy: vel.y * 0.8 + rand(-1, 2), vz: vel.z * 0.8 + rand(-2, 2), life: life * 1.1, s0: 0.05, s1: 0.03, color: EMBER, add: 1, cell: CELL_SPARK, gravity: gravity * 1.6, drag });
   }
@@ -197,7 +258,7 @@ export class WildfireView {
   /** Fuel splashing where the jet lands. */
   splash(p: P3, count: number): void {
     for (let i = 0; i < count; i++) {
-      this.fx.particle({ x: p.x, y: p.y + 0.2, z: p.z, vx: rand(-2.2, 2.2), vy: rand(0.8, 3), vz: rand(-2.2, 2.2), life: rand(0.35, 0.7), s0: 0.6, s1: rand(1.1, 1.7), color: i % 2 ? MID : DEEP, add: 0.3, alpha: 0.7, cell: CELL_SMOKE, drag: 2.5 });
+      this.fx.particle({ x: p.x, y: p.y + 0.2, z: p.z, vx: rand(-2.2, 2.2), vy: rand(0.8, 3), vz: rand(-2.2, 2.2), life: rand(0.35, 0.7), s0: 0.6, s1: rand(1.1, 1.7), color: i % 2 ? MID : DEEP, add: 0.6, alpha: 0.7, cell: CELL_SMOKE, drag: 2.5 });
     }
   }
 

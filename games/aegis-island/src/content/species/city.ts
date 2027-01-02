@@ -22,7 +22,7 @@ export const CITY: readonly SpeciesDef[] = [
     note: "As long as a forearm and quite harmless, which nobody believes the first time.",
   },
   {
-    id: "stilt-fox", name: "Stilt fox", plan: "beast", habitat: "ground", active: "day", rain: -0.2, temper: "shy", group: [1, 2], hp: 30, bite: 0, walk: 1.3, run: 8.4, sight: 24, common: 0.7, voice: "bleat",
+    id: "stilt-fox", name: "Stilt fox", plan: "beast", habitat: "ground", active: "day", rain: -0.2, temper: "shy", group: [1, 2], hp: 30, bite: 0, walk: 1.3, run: 8.4, sight: 24, common: 0.7, voice: "growl",
     body: body(0.66, 0.12, 0.7, { neck: 0.3, head: 0.1, snout: 0.17, tail: 0.6, ear: 0.2, eye: 0.017 }), form: { brush: true }, hide: [0.055, 0.62, 0.38], mark: [0.05, 0.3, 0.12], glow: null, swing: 0.06, patterns: ["saddle", "bands", "spots"],
     note: "Long legs for stepping over kerbs and rubble. Watches people from two streets away.",
   },

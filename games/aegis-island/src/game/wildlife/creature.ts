@@ -8,6 +8,8 @@ import { caveSample, terrainHeight } from "../../world/sample.ts";
 import { SEA_LEVEL } from "../../world/types.ts";
 import type { P3, Target } from "../combat.ts";
 import { rand } from "./random.ts";
+import { moodVocal, painVocal, vocalGain, vocalSound, type VocalEvent } from "../../audio/wildlife-vocals.ts";
+import { PLAN_BONES, regionOf, type BodyRegion } from "../../content/species/rig.ts";
 import type { Wildlife } from "./wildlife.ts";
 
 export type Mood = "rest" | "graze" | "roam" | "alert" | "flee" | "stalk" | "attack" | "feed" | "dead";
@@ -60,6 +62,14 @@ export class Creature implements Target {
   private windup = 0;
   private cooldown = 0;
   private flash = 0;
+  /** Seconds left on a directional hurt clip. */
+  hurtFor = 0;
+  hurtClip: "hurtL" | "hurtR" | "hurtF" | null = null;
+  /** Gun-impact work can assign these. Wildlife calls them from hit and death. */
+  hurtHook: ((amount: number, dir: P3) => void) | null = null;
+  deathHook: ((cause: string) => void) | null = null;
+  private distressClock = 0;
+  readonly bones: readonly string[];
   private pitch = 0;
   private roll = 0;
   private headPitch = 0;
@@ -81,6 +91,7 @@ export class Creature implements Target {
     this.genome = o.genome;
     this.label = `${/^[aeiou]/i.test(o.genome.name) ? "an" : "a"} ${o.genome.name.toLowerCase()}`;
     this.species = o.genome.species;
+    this.bones = PLAN_BONES[this.species.plan];
     this.herd = o.herd;
     this.size = o.size;
     const b = wild.stage.creatures.body(o.genome);
@@ -116,13 +127,38 @@ export class Creature implements Target {
     if (!this.alive) return;
     this.hp -= dmg;
     this.flash = 1;
+    const dir = { x: this.x - at.x, y: this.y - at.y, z: this.z - at.z };
+    this.onHurt(dmg, dir);
     if (dmg >= this.genome.hp * 0.45 && this.hp > 0) this.wild.stage.fx.sever(at, this.wild.combat.shotDir, false);
     if (this.hp <= 0) {
       this.die(by, at);
       return;
     }
     this.wild.alarm(this, by ?? null, at);
-    this.call(1.2);
+    this.vocal(painVocal(dmg, this.hp, this.genome.hp), 1.15);
+    this.wild.herdCall(this, this.hp < this.genome.hp * 0.32 ? "distress" : "herd");
+  }
+
+  /** Pain hook for gun-impact and other damage sources. `dir` points from the hit toward the animal. */
+  onHurt(amount: number, dir: P3): void {
+    const side = dir.x * Math.cos(this.yaw) - dir.z * Math.sin(this.yaw);
+    this.hurtClip = Math.abs(side) < 0.25 ? "hurtF" : side > 0 ? "hurtR" : "hurtL";
+    this.hurtFor = 0.55;
+    this.hurtHook?.(amount, dir);
+  }
+
+  /** Death hook. `cause` is the damage kind or "unknown". */
+  onDeath(cause: string): void {
+    this.deathHook?.(cause);
+  }
+
+  /** Body region under a world-space hit, for ragdoll and wound placement. */
+  regionAt(at: P3): BodyRegion {
+    const c = Math.cos(-this.yaw);
+    const s = Math.sin(-this.yaw);
+    const dx = at.x - this.x;
+    const dz = at.z - this.z;
+    return regionOf(this.species.plan, { x: dx * c - dz * s, y: at.y - this.y, z: dx * s + dz * c }, this.length, this.h);
   }
 
   /** Told by the herd that something went wrong nearby. */
@@ -142,7 +178,7 @@ export class Creature implements Target {
     this.threat = { x: from.x, y: from.y, z: from.z };
     this.enter("flee", seconds);
     if (this.flies) this.airborne = true;
-    if (fresh && Math.random() < 0.4) this.call(0.9);
+    if (fresh && Math.random() < 0.4) this.vocal("flee", 0.9);
   }
 
   private enter(m: Mood, seconds: number): void {
@@ -164,15 +200,28 @@ export class Creature implements Target {
     this.wild.stage.fx.breakOrganic({ x: at.x, y: ground + 0.55, z: at.z }, dir, true);
     this.wild.stage.fx.sever(at, dir, false);
     this.wild.ev.sound(this.wild.stage.fx.gore ? "gore" : "hit", this, 0.7);
-    this.call(1);
+    this.vocal("death", 1.05);
+    this.onDeath(by?.kind ?? "unknown");
     this.wild.alarm(this, null, at);
+    this.wild.herdCall(this, "death");
     this.wild.ev.killed(this, by);
   }
 
+  vocal(event: VocalEvent, gain = 1): void {
+    const mobile = this.wild.settings.quality === "mobile";
+    const priority = event === "death" || event === "painLight" || event === "painHeavy" || event === "distress" || event === "alert";
+    if ((event === "flee" || event === "alert" || event === "threat") && this.callClock > 0.55 && this.callClock < 4) return;
+    if (!this.wild.takeVoice(priority)) return;
+    if (event === "idle") this.callClock = rand(7, 22);
+    else if (event === "alert" || event === "flee" || event === "threat") this.callClock = rand(1.1, 2.0);
+    else if (event === "painLight" || event === "painHeavy" || event === "distress") this.callClock = Math.max(this.callClock, 0.28);
+    const size = 0.82 + Math.min(0.4, this.h * 0.18);
+    const rate = mobile ? 1 : this.genome.pitch * size;
+    this.wild.ev.sound(vocalSound(this.species.id, event), this, gain * vocalGain(event, mobile), rate, mobile);
+  }
+
   private call(gain: number): void {
-    const s = this.species;
-    this.callClock = rand(7, 26);
-    this.wild.ev.sound(`call-${s.voice}`, this, gain * (0.45 + Math.min(1, this.h) * 0.5), this.genome.pitch);
+    this.vocal(moodVocal(this.mood) ?? "idle", gain);
   }
 
   // ---- Deciding ------------------------------------------------------------
@@ -268,6 +317,8 @@ export class Creature implements Target {
       dt *= 2;
     }
     this.flash = Math.max(0, this.flash - dt * 5);
+    this.hurtFor = Math.max(0, this.hurtFor - dt);
+    if (this.hurtFor <= 0) this.hurtClip = null;
     if (!this.alive) {
       this.fall(dt);
       return;
@@ -281,7 +332,18 @@ export class Creature implements Target {
       this.think();
     }
     this.callClock -= dt;
-    if (this.callClock <= 0) this.call(0.6);
+    if (this.callClock <= 0) this.call(0.55);
+    if (this.alive && this.hp < this.genome.hp * 0.32) {
+      this.distressClock -= dt;
+      if (this.distressClock <= 0) {
+        this.distressClock = rand(2.4, 4.2);
+        this.vocal("distress", 0.9);
+      }
+    }
+    if (this.mood === "alert" && this.callClock <= 0.55 && Math.random() < dt * 0.8) this.vocal("alert", 0.7);
+    if (this.mood === "flee" && this.callClock <= 0.55 && Math.random() < dt * 0.7) this.vocal("flee", 0.75);
+    if (this.mood === "attack" && this.windup > 0.2 && Math.random() < dt * 0.8) this.vocal("attack", 0.8);
+    if (this.mood === "stalk" && Math.random() < dt * 0.2) this.vocal("threat", 0.7);
     const want = this.steer(dt);
     if (this.flies && this.airborne) this.fly(dt, want);
     else if (this.swims || this.floats) this.drift(dt, want);
@@ -583,10 +645,18 @@ export class Creature implements Target {
     v.x += (this.x - v.x) * k;
     v.y += (this.y - v.y) * k;
     v.z += (this.z - v.z) * k;
+    // The death clip already lays the body down. A second root roll drives it through the ground.
+    const dist = Math.hypot(this.x - stage.camera.position.x, this.z - stage.camera.position.z);
+    const pose = { mood: this.mood, stride: this.stride, flash: this.flash, hurt: this.alive ? this.hurtClip : "death", speed: Math.hypot(this.vx, this.vz), walk: this.species.walk * this.genome.speed, run: this.species.run * this.genome.speed, scale: this.size };
+    if (!this.alive && stage.fx.gore) return;
+    if (!this.alive) {
+      MAT.compose(POS.set(v.x, v.y + this.hop, v.z), QUAT.setFromEuler(EULER.set(this.pitch, this.yaw, 0, "YXZ")), SCALE.setScalar(this.size));
+      if (stage.wildlifeHeroes.draw(this.id, this.genome, MAT, pose, dist, dt)) return;
+    }
     // Rolling over needs lift, or half the body sinks into the ground.
     const lift = this.alive ? 0 : Math.abs(Math.sin(this.roll)) * this.genome.body.girth * this.genome.scale * this.size * 0.8 + (Math.abs(this.roll) > 2 ? this.h * 0.7 : 0);
     MAT.compose(POS.set(v.x, v.y + this.hop + lift, v.z), QUAT.setFromEuler(EULER.set(this.pitch, this.yaw, this.roll, "YXZ")), SCALE.setScalar(this.size));
-    if (!this.alive && stage.fx.gore) return;
-    stage.creatures.draw(this.genome, MAT, { phase: this.phase % 64, stride: this.stride, spread: this.spread, pitch: this.headPitch, turn: this.look, flash: this.flash, offset: this.offset, glow: this.alive ? 1 : Math.max(0, 1 - this.deadFor) });
+    const drawn = stage.wildlifeHeroes.draw(this.id, this.genome, MAT, pose, dist, dt);
+    if (!drawn) stage.creatures.draw(this.genome, MAT, { phase: this.phase % 64, stride: this.stride, spread: this.spread, pitch: this.headPitch, turn: this.look, flash: this.flash, offset: this.offset, glow: this.alive ? 1 : Math.max(0, 1 - this.deadFor) });
   }
 }

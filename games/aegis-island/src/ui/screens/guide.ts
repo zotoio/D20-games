@@ -31,7 +31,7 @@ export class GuideScreen implements View {
       this.tabs.set(b, t);
       list.append(t);
     }
-    list.append(el("p", { class: "seedline" }, `${game.sys.guide.speciesSeen} of ${SPECIES.length} species, ${game.sys.guide.entries.size} variants`), el("p", { class: "hint" }, "Look at a creature for a moment to record it. Each new species is worth a data shard."));
+    list.append(el("p", { class: "seedline" }, `${game.sys.guide.speciesSeen} of ${SPECIES.length} species, ${game.sys.guide.entries.size} variants`), el("p", { class: "hint" }, "Look at a creature for a moment to record it. Each new species is worth a data shard. Animals call when idle, alarmed, fleeing or hurt, and a herd answers when one of them is hit."));
     this.root = el("div", { class: "panel guide" }, list, this.sheet, el("div", { class: "foot" }, el("p", { class: "hint" }, `Variants are bred from the island seed, so island ${game.stage.world.seed} has its own.`), button("Close", () => app.back(), "main")));
     this.go(game.sys.surroundings.biome ?? "coast");
   }

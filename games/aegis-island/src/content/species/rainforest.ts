@@ -3,7 +3,7 @@ import { body, type SpeciesDef } from "./types.ts";
 export const RAINFOREST: readonly SpeciesDef[] = [
   {
     id: "moss-tapir", name: "Moss tapir", plan: "beast", habitat: "ground", active: "day", rain: 0.5, temper: "calm", group: [2, 5], hp: 90, bite: 0, walk: 0.9, run: 5.2, sight: 15, common: 1.1, voice: "grunt",
-    body: body(1.24, 0.32, 0.52, { neck: 0.26, head: 0.2, snout: 0.36, tail: 0.1, ear: 0.12, eye: 0.02 }), form: {}, hide: [0.24, 0.26, 0.2], mark: [0.15, 0.24, 0.62], glow: null, swing: 0.1, patterns: ["saddle", "spots", "stripes"],
+    body: body(1.24, 0.32, 0.52, { neck: 0.26, head: 0.2, snout: 0.36, tail: 0.1, ear: 0.12, eye: 0.02 }), form: {}, hide: [0.08, 0.07, 0.06], mark: [0.14, 0.12, 0.1], glow: null, swing: 0.1, patterns: ["saddle", "spots", "stripes"],
     note: "Moss grows on its back in the wet months. The herd grazes in a ring.",
   },
   {

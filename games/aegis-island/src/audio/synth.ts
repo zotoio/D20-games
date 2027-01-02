@@ -1,4 +1,6 @@
 import { SeededRng, clamp } from "@demos/core";
+import { SPECIES } from "../content/species/index.ts";
+import { VOCAL_EVENTS, type VocalEvent } from "./wildlife-vocals.ts";
 
 export const RATE = 44100;
 const TAU = Math.PI * 2;
@@ -168,6 +170,39 @@ export const SOUNDS: Record<string, readonly [Recipe, number, number]> = {
   "call-buzz": [(s) => v(0.9, s).tone({ f: 168 + (s % 3) * 14, to: 190, sweep: 0.2, decay: 0.2, gain: 0.5, attack: 0.05, shape: "saw", fm: 0.2, fmRatio: 0.16 }).tone({ f: 1350, decay: 0.16, gain: 0.12, attack: 0.05, shape: "square", fm: 0.4, fmRatio: 0.125 }).done(), 3, 0.35],
   radio: [(s) => v(0.22, s).noise({ low: 3000, high: 900, decay: 0.05, gain: 0.6, attack: 0.01 }).tone({ at: 0.03, f: 1100, decay: 0.03, gain: 0.18 }).done(), 2, 0.3],
 };
+
+const VOICE_F0: Record<string, number> = { chirp: 2400, squeak: 1700, growl: 110, grunt: 140, hiss: 0, click: 2600, croak: 260, bleat: 480, screech: 2200, hum: 196, buzz: 180 };
+
+/** Species call: original synthesis, no recordings and no voice. Four variants per event. */
+function wildlifeCall(voice: string, event: VocalEvent, seed: number): Float32Array {
+  const f0 = (VOICE_F0[voice] ?? 400) * (0.92 + (seed % 5) * 0.03);
+  const harsh = event === "painHeavy" || event === "death" || event === "attack" || event === "threat";
+  const soft = event === "idle" || event === "herd";
+  const len = event === "distress" ? 1.6 : event === "death" ? 1.1 : event === "idle" ? 0.7 : 0.85;
+  const o = v(len, seed + event.length * 19);
+  if (voice === "hiss" || voice === "buzz") {
+    o.noise({ low: voice === "buzz" ? 1800 : 7200, high: voice === "buzz" ? 400 : 1800, decay: soft ? 0.18 : 0.32, gain: harsh ? 1.1 : 0.7, attack: 0.04 });
+    if (voice === "buzz") o.tone({ f: f0, to: f0 * 1.08, decay: 0.2, gain: 0.35, shape: "saw", fm: 0.3, fmRatio: 0.14 });
+  } else if (voice === "click") {
+    const n = event === "idle" ? 3 : 6;
+    for (let i = 0; i < n; i++) o.tone({ at: i * 0.045, f: f0, to: f0 * 0.45, sweep: 0.004, decay: 0.007, gain: 0.65, shape: "tri" });
+  } else if (voice === "hum") {
+    o.tone({ f: f0, to: f0 * (harsh ? 1.3 : 1.12), sweep: 0.4, decay: 0.45, gain: 0.45, attack: 0.12, fm: 0.02, fmRatio: 0.04 });
+  } else {
+    const up = event === "alert" || event === "flee" || event === "painLight" ? 1.35 : harsh ? 0.72 : 1.05;
+    o.tone({ f: f0, to: f0 * up, sweep: harsh ? 0.18 : 0.06, decay: harsh ? 0.22 : 0.08, gain: soft ? 0.38 : 0.62, attack: 0.012, shape: voice === "growl" || voice === "grunt" || voice === "croak" ? "saw" : "sine", fm: harsh ? 0.28 : 0.08, fmRatio: 0.4 });
+    if (event === "idle" || event === "herd") o.tone({ at: 0.16, f: f0 * 1.08, to: f0 * 0.9, decay: 0.07, gain: 0.28, attack: 0.01 });
+    if (harsh) o.noise({ low: 1400, high: 200, decay: 0.16, gain: 0.45, attack: 0.02 });
+    if (event === "distress") o.tone({ at: 0.35, f: f0 * 0.9, to: f0 * 0.7, sweep: 0.3, decay: 0.28, gain: 0.4, attack: 0.04, shape: "saw" });
+  }
+  return o.done(harsh ? 1.15 : 1);
+}
+
+for (const s of SPECIES) {
+  for (const event of VOCAL_EVENTS) {
+    SOUNDS[`wild-${s.id}-${event}`] = [(seed) => wildlifeCall(s.voice, event, seed), 4, event === "idle" ? 0.72 : event === "death" || event === "painHeavy" || event === "distress" ? 0.95 : 0.84];
+  }
+}
 
 export type Bed = "wind" | "sea" | "jungle" | "city" | "lava" | "cave" | "rain" | "night";
 

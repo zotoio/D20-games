@@ -14,6 +14,7 @@ import { CityCrowd } from "./city-crowd.ts";
 import { CityFires } from "./city-fires.ts";
 import { CityLiving, preloadCityKitAssets } from "./city-living.ts";
 import { CreatureMeshes } from "./creatures/index.ts";
+import { WildlifeHeroes } from "./creatures/heroes.ts";
 import { Dressing } from "./dressing.ts";
 import { Foliage, type FoliageQuality } from "./foliage.ts";
 import { Fx } from "./fx.ts";
@@ -81,6 +82,7 @@ export class Stage {
   readonly models: ModelFactory;
   readonly fx: Fx;
   readonly creatures: CreatureMeshes;
+  readonly wildlifeHeroes: WildlifeHeroes;
   readonly sky: Sky;
   readonly climate: Climate;
   /** Shared clock in seconds when online, otherwise null and the island keeps its own time. */
@@ -140,6 +142,7 @@ export class Stage {
     this.viewCamera = new THREE.PerspectiveCamera(options.weaponFov, 1, 0.01, 6);
     this.models = new ModelFactory(this.lib);
     this.creatures = new CreatureMeshes(this.lib, options.shadows);
+    this.wildlifeHeroes = new WildlifeHeroes(renderer, this.drawn);
     this.sky = new Sky(renderer, this.lib.noise);
     this.sky.addTo(this.scene);
     this.climate = new Climate(world.seed);
@@ -164,6 +167,7 @@ export class Stage {
     this.craterGlow.position.set(world.volcano.x, LAVA_LEVEL + 16, world.volcano.z);
     this.scene.add(
       this.creatures.group,
+      this.wildlifeHeroes.group,
       this.precipitation.group,
       this.terrain.group,
       this.ocean,
@@ -504,6 +508,7 @@ export class Stage {
     this.atmosphere.dispose();
     this.precipitation.dispose();
     this.creatures.dispose();
+    this.wildlifeHeroes.dispose();
     this.fx.dispose();
     for (const m of this.pylonMeshes) m.dispose();
     for (const m of this.pylonMats) m.dispose();

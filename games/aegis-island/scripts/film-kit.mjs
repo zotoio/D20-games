@@ -6,7 +6,7 @@ import { hooks, launch, open, serve, waitScreen } from "./lib.mjs";
 
 export const FPS = 60;
 
-export async function bootFilm({ port, width, height, touch = false, quality = "ultra" }) {
+export async function bootFilm({ port, width, height, touch = false, quality = "ultra", shadows = true }) {
   const server = await serve(port);
   const browser = await launch();
   const opened = await open(browser, `${server.base}/play/?qa=1&seed=1977`, {
@@ -20,7 +20,7 @@ export async function bootFilm({ port, width, height, touch = false, quality = "
   await H((h, q) => {
     h.settings({
       quality: q,
-      shadows: true,
+      shadows,
       startKit: "all",
       infiniteAmmo: true,
       autosave: 300,
@@ -132,6 +132,9 @@ function installCrew(FPS) {
       stage.showView = true;
       turn = [0, 0];
       step = 0;
+      film.frame = 0;
+      film.heard = [];
+      film.due = [];
     },
     hud(on) {
       app.hud.root.style.opacity = on ? "1" : "0";
@@ -309,6 +312,7 @@ export async function renderAudioWav({ port, heard, frames, wavPath }) {
       window.AudioContext = new Proxy(AudioContext, { construct: () => ctx });
       const audio = new window.__GAME_TEST_HOOKS__.app.audio.constructor();
       audio.start();
+      await audio.wildlifeReady;
       let next = 0;
       const wait = (f) => {
         if (f >= frames) return;

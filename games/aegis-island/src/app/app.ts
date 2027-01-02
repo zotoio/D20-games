@@ -517,7 +517,7 @@ export class App implements Actions, ScreensHost {
       g.frame(dt * g.settings.slowMotion, !screens.view, !live);
       this.hud.root.classList.toggle("touch-on", this.touch.active && !screens.view);
       this.hud.update(dt, g, this.map!, screens.view, !live);
-      this.touch.update(g, !!screens.view);
+      this.touch.update(g, !!screens.view, dt);
       screens.view?.frame?.(dt);
     } else {
       this.hud.root.classList.toggle("touch-on", false);

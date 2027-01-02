@@ -75,6 +75,35 @@ export function mapAegisStick(dx: number, dy: number, radius: number): { moveX: 
   return { moveX: v.x, moveY: v.y === 0 ? 0 : -v.y, mag: v.mag };
 }
 
+const LOOK_STICK_DEADZONE = 0.12;
+const LOOK_STICK_CURVE = 1.4;
+const LOOK_STICK_YAW_RATE = 2.6;
+const LOOK_STICK_PITCH_RATE = 1.7;
+const LOOK_STICK_PITCH_LIMIT = 1.5;
+
+/**
+ * Maps a right-hand look-stick offset to yaw/pitch rates (rad/s).
+ * Deflection sets speed: small dead zone, acceleration curve, sensitivity scale, and a pitch clamp.
+ */
+export function mapAegisLookStick(
+  dx: number,
+  dy: number,
+  radius: number,
+  sensitivity: number,
+  invertY: boolean,
+  pitch = 0,
+): { yawRate: number; pitchRate: number; mag: number } {
+  const v = mapThumbstick(dx, dy, radius, LOOK_STICK_DEADZONE, LOOK_STICK_CURVE);
+  const sens = Number.isFinite(sensitivity) ? Math.max(0, sensitivity) : 1;
+  const yawRate = v.x === 0 ? 0 : -v.x * LOOK_STICK_YAW_RATE * sens;
+  const maxPitch = LOOK_STICK_PITCH_RATE * sens;
+  let pitchRate = v.y === 0 ? 0 : -v.y * LOOK_STICK_PITCH_RATE * sens * (invertY ? -1 : 1);
+  pitchRate = Math.max(-maxPitch, Math.min(maxPitch, pitchRate));
+  if (pitch >= LOOK_STICK_PITCH_LIMIT && pitchRate > 0) pitchRate = 0;
+  if (pitch <= -LOOK_STICK_PITCH_LIMIT && pitchRate < 0) pitchRate = 0;
+  return { yawRate, pitchRate, mag: v.mag };
+}
+
 /** Extracts a concise contextual verb for the mobile USE button. */
 export function shortPromptLabel(text: string): string {
   const head = text.trim().split(/\s+/)[0]?.toUpperCase() ?? "USE";
@@ -95,7 +124,8 @@ export interface TouchControlsOptions {
 /**
  * On-screen touchscreen FPS controls for Isle of Aegis, powered by `@demos/touch-fps`:
  * - Left half: floating virtual thumbstick (spawns under the thumb) with deadzone + forward auto-sprint
- * - Right half: smooth drag-to-look (yaw/pitch) with sensitivity, invert-Y, and gentle aim assist
+ * - Right half: drag-to-look on empty areas, plus a fixed look thumbstick whose deflection sets yaw/pitch speed
+ * - Look uses sensitivity, invert-Y, and gentle aim assist
  * - On-foot gun cluster: large >=72px FIRE (hold + drag-to-aim), ADS toggle, RELOAD, SWAP (tap cycles,
  *   long-press opens radial), JUMP, CROUCH toggle, and contextual INTERACT / DRIVE buttons
  * - Vehicle mode: switches cluster to THROTTLE, BRAKE, HANDBRAKE, BOOST, EXIT, VIEW, and turret FIRE
@@ -116,6 +146,9 @@ export class TouchControls {
   private readonly stickKnob: HTMLElement;
   private readonly sprintPip: HTMLElement;
   private readonly lookZone: HTMLElement;
+  private readonly lookStickZone: HTMLElement;
+  private readonly lookStickBase: HTMLElement;
+  private readonly lookStickKnob: HTMLElement;
   private readonly footCluster: HTMLElement;
   private readonly driveCluster: HTMLElement;
   private readonly radial: HTMLElement;
@@ -143,6 +176,8 @@ export class TouchControls {
   private hapticsOn = true;
   private activeGame: Game | null = null;
   private stickActiveId: number | null = null;
+  private lookStickId: number | null = null;
+  private lookStickOffset = { x: 0, y: 0 };
 
   private swapPointerId: number | null = null;
   private swapOrigin = { x: 0, y: 0 };
@@ -190,6 +225,19 @@ export class TouchControls {
       "aria-label": "Look area",
       "data-touch-zone": "look",
     });
+
+    this.lookStickKnob = el("span", { class: "touch-knob" });
+    this.lookStickBase = el(
+      "div",
+      { class: "touch-stick-base touch-look-stick-base" },
+      el("span", { class: "touch-stick-ticks", "aria-hidden": "true" }),
+      this.lookStickKnob,
+    );
+    this.lookStickZone = el(
+      "div",
+      { class: "touch-look-stick-zone", "aria-label": "Look thumbstick", "data-touch-zone": "look-stick" },
+      this.lookStickBase,
+    );
 
     const mkBtn = (
       id: string,
@@ -322,6 +370,7 @@ export class TouchControls {
       { class: "touch-ui", hidden: true },
       this.lookZone,
       this.stickZone,
+      this.lookStickZone,
       topBar,
       this.footCluster,
       this.driveCluster,
@@ -443,9 +492,63 @@ export class TouchControls {
     }
   }
 
+  private lookStickRadius(): number {
+    const rect = this.lookStickZone.getBoundingClientRect();
+    return Math.max(24, Math.min(rect.width, rect.height) * 0.44);
+  }
+
+  private moveLookStick(pointerId: number, x: number, y: number, rect = this.lookStickZone.getBoundingClientRect()): void {
+    if (this.lookStickId !== pointerId) return;
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const dx = x - cx;
+    const dy = y - cy;
+    const dist = Math.hypot(dx, dy);
+    const radius = this.lookStickRadius();
+    const clamped = Math.min(radius, dist);
+    this.lookStickOffset = {
+      x: dist > 1e-4 ? (dx / dist) * clamped : 0,
+      y: dist > 1e-4 ? (dy / dist) * clamped : 0,
+    };
+    this.syncLookStickVisual();
+  }
+
+  private syncLookStickVisual(): void {
+    const live = this.lookStickId !== null;
+    this.lookStickBase.classList.toggle("live", live);
+    this.lookStickKnob.style.transform = live
+      ? `translate(${this.lookStickOffset.x.toFixed(1)}px, ${this.lookStickOffset.y.toFixed(1)}px)`
+      : "";
+  }
+
+  private endLookStick(pointerId: number): boolean {
+    if (this.lookStickId !== pointerId) return false;
+    this.lookStickId = null;
+    this.lookStickOffset = { x: 0, y: 0 };
+    this.syncLookStickVisual();
+    return true;
+  }
+
   private flushLook(dt = 1 / 60): void {
     const { dYaw, dPitch, active } = this.controller.consumeLook(dt);
     if (active) this.input.addTouchLookRad(dYaw, dPitch);
+  }
+
+  private flushLookStick(dt: number): void {
+    if (this.lookStickId === null || this.riding) return;
+    const s = this.getSettings();
+    const pitch = this.activeGame?.player.pitch ?? 0;
+    const { yawRate, pitchRate } = mapAegisLookStick(
+      this.lookStickOffset.x,
+      this.lookStickOffset.y,
+      this.lookStickRadius(),
+      s.touchSensitivity,
+      s.touchInvertY,
+      pitch,
+    );
+    if (yawRate === 0 && pitchRate === 0) return;
+    const safeDt = Math.max(1 / 240, Math.min(0.1, dt));
+    this.input.addTouchLookRad(yawRate * safeDt, pitchRate * safeDt);
   }
 
   private bind(): void {
@@ -462,7 +565,9 @@ export class TouchControls {
     // Global safety net so lost pointerup/capture events can never freeze turning or movement.
     const safeRelease = (e: PointerEvent) => {
       const wasStick = this.stickActiveId === e.pointerId;
+      const wasLookStick = this.lookStickId === e.pointerId;
       const wasSwap = this.swapPointerId === e.pointerId;
+      if (wasLookStick) this.endLookStick(e.pointerId);
       if (this.controller.releasePointer(e.pointerId)) {
         if (wasStick) this.stickActiveId = null;
         this.syncStickVisual();
@@ -554,6 +659,37 @@ export class TouchControls {
     this.lookZone.addEventListener("pointerup", endLook, o);
     this.lookZone.addEventListener("pointercancel", endLook, o);
     this.lookZone.addEventListener("lostpointercapture", endLook, o);
+
+    // Fixed right-hand look thumbstick: deflection sets yaw/pitch rate
+    this.lookStickZone.addEventListener(
+      "pointerdown",
+      (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.activate();
+        if (this.riding || this.lookStickId !== null) return;
+        this.lookStickId = e.pointerId;
+        safeCapture(this.lookStickZone, e.pointerId);
+        const rect = this.lookStickZone.getBoundingClientRect();
+        this.moveLookStick(e.pointerId, e.clientX, e.clientY, rect);
+      },
+      o,
+    );
+    this.lookStickZone.addEventListener(
+      "pointermove",
+      (e) => {
+        if (e.pointerId !== this.lookStickId) return;
+        e.preventDefault();
+        this.moveLookStick(e.pointerId, e.clientX, e.clientY);
+      },
+      o,
+    );
+    const endLookStick = (e: PointerEvent) => {
+      this.endLookStick(e.pointerId);
+    };
+    this.lookStickZone.addEventListener("pointerup", endLookStick, o);
+    this.lookStickZone.addEventListener("pointercancel", endLookStick, o);
+    this.lookStickZone.addEventListener("lostpointercapture", endLookStick, o);
 
     // Fire buttons (on-foot + vehicle turret): hold to fire + drag finger to track targets seamlessly
     this.bindFire(this.btns.fire!);
@@ -851,6 +987,9 @@ export class TouchControls {
   release(): void {
     this.controller.releaseAll();
     this.stickActiveId = null;
+    this.lookStickId = null;
+    this.lookStickOffset = { x: 0, y: 0 };
+    this.syncLookStickVisual();
     this.aimToggle = false;
     this.crouchToggle = false;
     if (this.swapTimer !== null) {
@@ -882,14 +1021,15 @@ export class TouchControls {
     this.labels[id]!.textContent = text;
   }
 
-  update(g: Game | null, screenOpen: boolean): void {
+  update(g: Game | null, screenOpen: boolean, dt = 1 / 60): void {
     this.activeGame = g;
     const show = this.enabled && !!g && !screenOpen && g.player.alive;
     if (this.root.hidden === show) this.root.hidden = !show;
     if (!show || !g) return;
 
     // Drain any residual smoothed look deltas from the controller.
-    this.flushLook();
+    this.flushLook(dt);
+    this.flushLookStick(dt);
 
     const riding = !!g.sys.garage.riding;
     if (riding !== this.riding) {
@@ -909,6 +1049,8 @@ export class TouchControls {
       if (this.radialOpen) this.finishSwap(0, 0, true);
       this.footCluster.hidden = riding;
       this.driveCluster.hidden = !riding;
+      this.lookStickZone.hidden = riding;
+      if (riding && this.lookStickId !== null) this.endLookStick(this.lookStickId);
       this.syncStickVisual();
     }
 

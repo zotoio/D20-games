@@ -37,18 +37,18 @@ export const AEGIS_TOUCH_MECHANICS: readonly MechanicDef<AegisTouchGuidanceCtx>[
     title: "Look & Aim",
     verb: "Turn",
     category: "move",
-    summary: "Drag the right half of the screen to turn smoothly. Tune sensitivity and Invert Y under TOUCH.",
+    summary: "Hold the right look stick to turn at a speed set by deflection, or drag empty right-side space. Tune sensitivity and Invert Y under TOUCH.",
     controls: {
       keyboard: "Mouse",
-      touch: "Right-half drag",
+      touch: "Right look stick / right-half drag",
       gamepad: "Right stick",
     },
     unlockedWhen: () => true,
     triggerWhen: () => false,
     steps: [
       {
-        glyph: { keyboard: "MOUSE", touch: "RIGHT DRAG", gamepad: "RS" },
-        line: "Swipe the right side to look around; open TOUCH at the top bar for sensitivity, Invert Y, and aim assist.",
+        glyph: { keyboard: "MOUSE", touch: "LOOK STICK", gamepad: "RS" },
+        line: "Push the lower-right look stick to turn, or swipe empty right-side space; open TOUCH for sensitivity, Invert Y, and aim assist.",
       },
     ],
   }),

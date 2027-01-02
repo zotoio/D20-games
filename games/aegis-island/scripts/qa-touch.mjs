@@ -47,7 +47,8 @@ async function getHudRects(page) {
       arms: grab(isRiding ? ".ride" : ".arms"),
       actions: grab(isRiding ? ".touch-drive" : ".touch-foot"),
       fire: grab(isRiding ? ".touch-pedal-gas" : ".touch-fire"),
-      stickBase: grab(".touch-stick-base"),
+      stickBase: grab(".touch-stick-zone .touch-stick-base"),
+      lookStick: grab(".touch-look-stick-zone"),
       compass: grab(".top"),
       radio: grab(".radio.on"),
     };
@@ -67,6 +68,9 @@ async function assertNoHudOverlaps(page, label) {
     ["vitals", "actions"],
     ["arms", "actions"],
     ["arms", "radio"],
+    ["lookStick", "fire"],
+    ["lookStick", "stickBase"],
+    ["corner", "lookStick"],
   ];
   const collisions = [];
   for (const [a, b] of pairs) {
@@ -118,9 +122,9 @@ async function runViewport(name, viewport) {
 
   try {
     await waitScreen(page, "title");
-    await page.getByRole("button", { name: "New Island" }).tap();
+    await page.getByRole("button", { name: "New Island" }).tap({ timeout: 120_000 });
     await page.fill("#seed", "1977");
-    await page.getByRole("button", { name: "Land" }).tap();
+    await page.getByRole("button", { name: "Land" }).tap({ timeout: 120_000 });
     await waitScreen(page, null);
     await H((h) => h.manual(true));
 
@@ -154,15 +158,18 @@ async function runViewport(name, viewport) {
         return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height, cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
       };
       const fire = rect('[data-touch-btn="fire"]');
-      const stick = rect(".touch-stick-base");
+      const stick = rect(".touch-stick-zone .touch-stick-base");
+      const lookStick = rect(".touch-look-stick-zone");
       const corner = rect(".corner");
-      const ids = ["reload", "aim", "crouch", "jump", "swap"];
+      const ids = ["reload", "aim", "crouch", "jump", "swap", "interact"];
       const buttons = Object.fromEntries(ids.map((id) => [id, rect(`[data-touch-btn="${id}"]`)]));
+      const interact = document.querySelector('[data-touch-btn="interact"]');
+      if (interact) interact.hidden = false;
       const visible = [...document.querySelectorAll(".touch-foot .touch-btn")].filter((el) => !el.hidden).map((el) => {
         const r = el.getBoundingClientRect();
-        return { id: el.getAttribute("data-touch-btn"), left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+        return { id: el.getAttribute("data-touch-btn"), left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height, cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
       });
-      return { fire, stick, corner, buttons, visible, width: window.innerWidth, height: window.innerHeight };
+      return { fire, stick, lookStick, corner, buttons, visible, width: window.innerWidth, height: window.innerHeight };
     });
     const overlaps = (a, b) => a && b && a.left < b.right - 2 && a.right > b.left + 2 && a.top < b.bottom - 2 && a.bottom > b.top + 2;
     const lookX = viewport.width * 0.65;
@@ -171,11 +178,15 @@ async function runViewport(name, viewport) {
       const el = document.elementFromPoint(x, y);
       return { tag: el?.className ?? "", btn: el?.closest?.("[data-touch-btn]")?.getAttribute("data-touch-btn") ?? null };
     }, { x: lookX, y: lookY });
-    const sidesOk = thumb.stick && thumb.fire && footRects.actions
+    const sidesOk = thumb.stick && thumb.fire && thumb.lookStick && footRects.actions
       && thumb.stick.right < thumb.width * 0.45
       && thumb.fire.cx > thumb.width * 0.5
+      && thumb.lookStick.cx > thumb.width * 0.5
+      && Math.abs(thumb.lookStick.width - thumb.stick.width) <= 2
+      && Math.abs(thumb.lookStick.height - thumb.stick.height) <= 2
       && footRects.actions.left > thumb.width * 0.5
-      && thumb.visible.every((b) => b.left >= thumb.width * 0.5 && b.width >= 44 && b.height >= 44);
+      && thumb.visible.every((b) => b.left >= thumb.width * 0.5 && b.width >= 44 && b.height >= 44)
+      && thumb.visible.every((b) => b.id === "fire" || (!overlaps(b, thumb.lookStick) && !overlaps(b, thumb.fire)));
     if (name === "landscape") {
       const arcIds = ["reload", "aim", "crouch", "jump"];
       const arcOk = arcIds.every((id) => {
@@ -236,6 +247,25 @@ async function runViewport(name, viewport) {
     const dPitch = afterLook.pitch - beforeLook.pitch;
     check(`${tag}: right drag changes yaw and pitch`, Math.abs(dYaw) > 0.35 && dPitch > 0.15, { dYaw: +dYaw.toFixed(3), dPitch: +dPitch.toFixed(3) });
 
+    // Rate-based look stick: hold deflection and yaw keeps changing without further finger motion
+    const lookStickCenter = await centerOf(page, ".touch-look-stick-zone");
+    const beforeStickLook = await H((h) => ({ yaw: h.app.game.player.yaw, pitch: h.app.game.player.pitch }));
+    await dispatchPointer(page, ".touch-look-stick-zone", "pointerdown", { id: 4, x: lookStickCenter.x, y: lookStickCenter.y });
+    await dispatchPointer(page, ".touch-look-stick-zone", "pointermove", { id: 4, x: lookStickCenter.x + 40, y: lookStickCenter.y - 18 });
+    await H((h) => h.step(0.25));
+    const midStickLook = await H((h) => ({ yaw: h.app.game.player.yaw, pitch: h.app.game.player.pitch }));
+    await H((h) => h.step(0.25));
+    const afterStickLook = await H((h) => ({ yaw: h.app.game.player.yaw, pitch: h.app.game.player.pitch }));
+    await dispatchPointer(page, ".touch-look-stick-zone", "pointerup", { id: 4, x: lookStickCenter.x + 40, y: lookStickCenter.y - 18 });
+    const stickYaw1 = midStickLook.yaw - beforeStickLook.yaw;
+    const stickYaw2 = afterStickLook.yaw - midStickLook.yaw;
+    const stickPitch = afterStickLook.pitch - beforeStickLook.pitch;
+    check(
+      `${tag}: look stick deflection turns at a held rate`,
+      Math.abs(stickYaw1) > 0.08 && Math.abs(stickYaw2) > 0.08 && stickPitch > 0.04,
+      { stickYaw1: +stickYaw1.toFixed(3), stickYaw2: +stickYaw2.toFixed(3), stickPitch: +stickPitch.toFixed(3) },
+    );
+
     // Confirm simultaneous move + look + fire (3 independent pointer IDs) AND fire-drag aims
     const fireCenter = await centerOf(page, '[data-touch-btn="fire"]');
     const beforeCombo = await H((h) => ({
@@ -246,9 +276,9 @@ async function runViewport(name, viewport) {
     }));
     await dispatchPointer(page, ".touch-stick-zone", "pointerdown", { id: 11, x: spawnX, y: spawnY });
     await dispatchPointer(page, ".touch-stick-zone", "pointermove", { id: 11, x: spawnX + 35, y: spawnY - 55 });
-    await dispatchPointer(page, ".touch-look-zone", "pointerdown", { id: 12, x: lookX, y: lookY });
+    await dispatchPointer(page, ".touch-look-stick-zone", "pointerdown", { id: 12, x: lookStickCenter.x, y: lookStickCenter.y });
     await dispatchPointer(page, '[data-touch-btn="fire"]', "pointerdown", { id: 13, x: fireCenter.x, y: fireCenter.y });
-    await dispatchPointer(page, ".touch-look-zone", "pointermove", { id: 12, x: lookX - 55, y: lookY + 10 });
+    await dispatchPointer(page, ".touch-look-stick-zone", "pointermove", { id: 12, x: lookStickCenter.x - 36, y: lookStickCenter.y + 8 });
     await dispatchPointer(page, '[data-touch-btn="fire"]', "pointermove", { id: 13, x: fireCenter.x - 20, y: fireCenter.y - 10 });
     await H((h) => h.step(0.45));
     const afterCombo = await H((h) => ({
@@ -258,7 +288,7 @@ async function runViewport(name, viewport) {
       mag: h.app.game.inventory.ammo.rifle.mag,
     }));
     await dispatchPointer(page, ".touch-stick-zone", "pointerup", { id: 11, x: spawnX + 35, y: spawnY - 55 });
-    await dispatchPointer(page, ".touch-look-zone", "pointerup", { id: 12, x: lookX - 55, y: lookY + 10 });
+    await dispatchPointer(page, ".touch-look-stick-zone", "pointerup", { id: 12, x: lookStickCenter.x - 36, y: lookStickCenter.y + 8 });
     await dispatchPointer(page, '[data-touch-btn="fire"]', "pointerup", { id: 13, x: fireCenter.x - 20, y: fireCenter.y - 10 });
     const comboMoved = Math.hypot(afterCombo.x - beforeCombo.x, afterCombo.z - beforeCombo.z);
     const comboYaw = Math.abs(afterCombo.yaw - beforeCombo.yaw);
@@ -389,9 +419,75 @@ async function runViewport(name, viewport) {
   }
 }
 
+const LAYOUTS = [[360, 800], [800, 360], [412, 915], [915, 412], [460, 1024], [1024, 460]];
+
+async function layoutViewports() {
+  const { ctx, page, errors } = await open(browser, `${srv.base}/play/?qa=1&seed=1977`, {
+    width: 460,
+    height: 1024,
+    hasTouch: true,
+    isMobile: true,
+    deviceScaleFactor: 1,
+  });
+  try {
+    await waitScreen(page, "title");
+    await hooks(page, (h) => {
+      h.manual(true);
+      h.setSeed(1977);
+    });
+    await waitScreen(page, null);
+    await hooks(page, (h) => {
+      h.setState({ x: -372, z: 640, yaw: 0.6, pitch: 0.05, time: 0.45, god: true });
+      h.step(0.3, false);
+    });
+    for (const [width, height] of LAYOUTS) {
+      await page.setViewportSize({ width, height });
+      await hooks(page, (h) => h.step(0.05, false));
+      const tag = `${width > height ? "landscape" : "portrait"} (${width}x${height})`;
+      const l = await page.evaluate(() => {
+        const rect = (sel) => {
+          const el = typeof sel === "string" ? document.querySelector(sel) : sel;
+          if (!el || el.hidden) return null;
+          const r = el.getBoundingClientRect();
+          return { id: el.dataset.touchBtn ?? sel, left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+        };
+        for (const el of document.querySelectorAll(".touch-foot .touch-btn")) el.hidden = false;
+        document.querySelector(".perf").textContent = "Auto · Mobile · 31 fps";
+        const alert = document.querySelector(".alert");
+        const label = alert.querySelector("span").getBoundingClientRect();
+        const box = alert.getBoundingClientRect();
+        return {
+          look: rect(".touch-look-stick-zone"),
+          stick: rect(".touch-stick-zone .touch-stick-base"),
+          buttons: [...document.querySelectorAll(".touch-foot .touch-btn")].map(rect),
+          vitals: rect(".vitals"),
+          arms: rect(".arms"),
+          corner: rect(".corner"),
+          perf: rect(".perf"),
+          alertOk: label.width > 0 && label.left >= box.left && alert.scrollWidth <= alert.clientWidth + 1,
+        };
+      });
+      const parts = [l.look, l.stick, ...l.buttons, l.vitals, l.arms, l.corner];
+      if (width > height) parts.push(l.perf);
+      const hits = [];
+      parts.forEach((a, i) => {
+        for (const b of parts.slice(i + 1)) if (rectOverlap(a, b, 0)) hits.push(`${a.id}/${b.id}`);
+      });
+      const sized = l.look && l.stick && l.look.width === l.stick.width && l.look.height === l.stick.height;
+      const level = width < 390 || (l.look.bottom === l.stick.bottom && l.buttons.every((b) => b.left >= l.look.right));
+      check(`${tag}: look stick, buttons and HUD do not overlap`, !!(sized && level && l.alertOk && hits.length === 0), { hits, level, alertOk: l.alertOk, look: l.look });
+    }
+    check("layout viewports: zero console errors", errors.length === 0, errors);
+    allErrors.push(...errors);
+  } finally {
+    await ctx.close();
+  }
+}
+
 try {
   await runViewport("portrait", { width: 390, height: 844 });
   await runViewport("landscape", { width: 844, height: 390 });
+  await layoutViewports();
 } finally {
   await browser.close();
   srv.stop();

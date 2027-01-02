@@ -3,7 +3,7 @@ import { detectTouchCapable } from "@demos/core";
 import { GuidanceDirector } from "@demos/guidance";
 import { Input } from "../src/game/input.ts";
 import { AEGIS_TOUCH_MECHANICS, type AegisTouchGuidanceCtx } from "../src/ui/guidance-registry.ts";
-import { mapAegisStick, shortPromptLabel } from "../src/ui/touch.ts";
+import { mapAegisLookStick, mapAegisStick, shortPromptLabel } from "../src/ui/touch.ts";
 
 function fakeWindowAndDoc() {
   const winListeners = new Map<string, ((e: unknown) => void)[]>();
@@ -40,6 +40,31 @@ describe("Isle of Aegis touch controls", () => {
     const backRight = mapAegisStick(54, 54, 54);
     expect(backRight.moveX).toBeCloseTo(Math.SQRT1_2, 5);
     expect(backRight.moveY).toBeCloseTo(-Math.SQRT1_2, 5);
+  });
+
+  it("maps look-stick deflection to yaw/pitch rates with deadzone, curve, sensitivity, and pitch clamp", () => {
+    expect(mapAegisLookStick(0, 0, 52, 1.6, false)).toEqual({ yawRate: 0, pitchRate: 0, mag: 0 });
+    expect(mapAegisLookStick(4, -3, 52, 1.6, false).mag).toBe(0);
+
+    const right = mapAegisLookStick(52, 0, 52, 1, false);
+    expect(right.yawRate).toBeLessThan(0);
+    expect(right.pitchRate).toBeCloseTo(0, 5);
+    expect(right.mag).toBeCloseTo(1, 5);
+
+    const half = mapAegisLookStick(26, 0, 52, 1, false);
+    expect(Math.abs(half.yawRate)).toBeLessThan(Math.abs(right.yawRate) * 0.5);
+
+    const faster = mapAegisLookStick(52, 0, 52, 2, false);
+    expect(faster.yawRate).toBeCloseTo(right.yawRate * 2, 5);
+
+    const up = mapAegisLookStick(0, -52, 52, 1, false);
+    expect(up.pitchRate).toBeGreaterThan(0);
+    const inverted = mapAegisLookStick(0, -52, 52, 1, true);
+    expect(inverted.pitchRate).toBeCloseTo(-up.pitchRate, 5);
+
+    expect(mapAegisLookStick(0, -52, 52, 1, false, 1.5).pitchRate).toBe(0);
+    expect(mapAegisLookStick(0, 52, 52, 1, false, -1.5).pitchRate).toBe(0);
+    expect(mapAegisLookStick(0, -52, 52, 1, false, 1.5).yawRate).toBeCloseTo(0, 5);
   });
 
   it("shortens contextual interact prompts cleanly for mobile buttons", () => {

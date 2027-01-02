@@ -287,6 +287,7 @@ export class App implements Actions, ScreensHost {
     this.audio.start();
     if (this.used || seed !== this.seed || !this.stage || this.rebuild) await this.load(seed);
     this.start(o);
+    void this.audio.preloadBarks();
     this.resume();
   }
 
@@ -317,6 +318,7 @@ export class App implements Actions, ScreensHost {
     const { hud } = this;
     return {
       radio: (l) => hud.radio(l),
+      bark: (l) => hud.bark(l),
       toast: (t, tone) => hud.toast(t, tone),
       feed: (t) => hud.feed(t),
       banner: (t, s) => hud.banner(t, s),

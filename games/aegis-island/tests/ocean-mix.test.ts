@@ -61,13 +61,13 @@ describe("ocean mix", () => {
     expect(muffled.cutoffHz).toBeLessThan(clear.cutoffHz - 800);
   });
 
-  it("ducks the ocean under vehicles, gunfire and speech", () => {
+  it("ducks the ocean under vehicles and gunfire, and leaves speech to the ambience bus", () => {
     const open = oceanMix({ sea: 1, under: 0, engineEnergy: 0, transientDuck: 0, voiceActive: false });
     const driving = oceanMix({ sea: 1, under: 0, engineEnergy: 0.8, transientDuck: 0, voiceActive: false });
     const gunfire = oceanMix({ sea: 1, under: 0, engineEnergy: 0, transientDuck: 0.9, voiceActive: false });
     const speech = oceanMix({ sea: 1, under: 0, engineEnergy: 0, transientDuck: 0, voiceActive: true });
     expect(driving.gain).toBeLessThan(open.gain * 0.55);
     expect(gunfire.gain).toBeLessThan(open.gain * 0.45);
-    expect(speech.gain).toBeLessThan(open.gain * 0.4);
+    expect(speech.gain).toBeCloseTo(open.gain, 6);
   });
 });

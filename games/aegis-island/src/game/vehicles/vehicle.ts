@@ -496,7 +496,7 @@ export class Vehicle implements Target {
     d.y += (Math.random() - 0.5) * 0.012;
     d.z += (Math.random() - 0.5) * 0.012;
     d.normalize();
-    const h = this.combat.trace(m, d, 400, (t) => t === this || t === this.driver || (t.team !== "neutral" && t.team === this.driver?.team));
+    const h = this.combat.trace(m, d, 400, (t) => t === this || t === this.driver || (t.team !== "neutral" && t.team === this.driver?.team && !t.betrayed));
     this.combat.impactFx(h);
     this.combat.strike({ ...h, head: false }, 17 * (this.driver.kind === "player" ? this.combat.rules.playerDamage : 1), this.driver, "turret");
     this.stage.fx.tracer(m, h, "human");
@@ -511,7 +511,7 @@ export class Vehicle implements Target {
     const v = this.speed;
     if (!this.alive || v < 7 || !this.driver) return;
     for (const t of targets) {
-      if (!t.alive || t === this || t === this.driver || t.team === this.driver.team || t.kind === "canister") continue;
+      if (!t.alive || t === this || t === this.driver || (t.team === this.driver.team && !t.betrayed) || t.kind === "canister") continue;
       if (t.y > this.y + this.h || t.y + t.h < this.y) continue;
       const dx = t.x - this.x;
       const dz = t.z - this.z;

@@ -136,7 +136,7 @@ describe("Isle of Aegis touch controls", () => {
     expect(entries.length).toBeGreaterThanOrEqual(6);
     expect(entries.every((entry) => entry.status === "unlocked")).toBe(true);
     expect(entries.map((entry) => entry.mechanic.id)).toEqual(
-      expect.arrayContaining(["touch-move-sprint", "touch-look", "touch-fire-ads", "touch-reload-swap", "touch-stance-use", "touch-vehicle"]),
+      expect.arrayContaining(["touch-move-sprint", "touch-look", "touch-fire-ads", "touch-reload-swap", "touch-stance-use", "touch-vehicle", "ally-friendly-fire", "gore-toggle"]),
     );
   });
 });

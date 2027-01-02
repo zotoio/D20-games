@@ -4,6 +4,7 @@ import { siteFrame } from "../world/citygen.ts";
 import { caveSample, roadDistance, terrainHeight, terrainNormal, touchesRoad } from "../world/sample.ts";
 import { CELL, GRID, HALF, LAVA_LEVEL, SEA_LEVEL, type World } from "../world/types.ts";
 import { Kit } from "./kit.ts";
+import { loadTreeKit } from "./treegen-kit.ts";
 import { patch } from "./materials.ts";
 import type { ModelFactory } from "./models/index.ts";
 import { PAL } from "./palette.ts";
@@ -47,6 +48,7 @@ export class Dressing {
   private readonly caveGroup = new THREE.Group();
   private readonly disposables: { dispose(): void }[] = [];
   private readonly world: World;
+  private shrubSpots: Spot[] = [];
 
   constructor(world: World, models: ModelFactory, scale: number, shadows: boolean) {
     this.world = world;
@@ -74,19 +76,10 @@ export class Dressing {
       );
     });
     const matte = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.04 });
-    const leafMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.68, metalness: 0.02, side: THREE.DoubleSide }), "dress-shrub", (s) => {
-      s.vertexShader = s.vertexShader.replace(
-        "#include <begin_vertex>",
-        `#include <begin_vertex>
-         vec3 dip = instanceMatrix[3].xyz;
-         float dsway = sin(uTime * 1.9 + dip.x * 0.45 + dip.z * 0.31) * max(0.0, position.y) * 0.08;
-         transformed.xz += uWind * dsway;`,
-      );
-    });
-    this.disposables.push(glowCity, glowAegis, glowMagma, matte, leafMat);
+    this.disposables.push(glowCity, glowAegis, glowMagma, matte);
 
     this.buildCity(rng.fork("city"), models.hard, glowCity, glowAegis, scale, shadows);
-    this.buildForest(rng.fork("forest"), matte, leafMat, scale, shadows);
+    this.buildForest(rng.fork("forest"), matte, scale, shadows);
     this.buildVolcano(rng.fork("volcano"), models.hard, matte, glowMagma, scale, shadows);
     this.buildCaves(rng.fork("caves"), models.hard, glowCity, scale);
     this.counts.total = this.counts.city + this.counts.forest + this.counts.volcano + this.counts.caves;
@@ -291,13 +284,13 @@ export class Dressing {
 
   // ---- Rainforest Dense Understory ---------------------------------------
 
-  private buildForest(rng: SeededRng, matte: THREE.Material, leafMat: THREE.Material, scale: number, shadows: boolean): void {
+  private buildForest(rng: SeededRng, matte: THREE.Material, scale: number, shadows: boolean): void {
     const { height, splatA, splatB, forest } = this.world;
     const logs: Spot[] = [];
     const shrubs: Spot[] = [];
+    this.shrubSpots = shrubs;
     const mossRocks: Spot[] = [];
 
-    const shrubTints = [0x4c7830, 0x5c8934, 0x3b6729, 0x678f3a, 0x456f2e];
     const step = 6.2;
     const n = Math.floor((HALF * 2) / step);
     const keepClear = [
@@ -332,7 +325,7 @@ export class Dressing {
         if (roll < 0.68) {
           // Lush tropical multi-frond understory shrub.
           const s = rng.range(0.75, 1.55);
-          shrubs.push({ x, y: h - 0.12, z, yaw, sx: s, sy: s * rng.range(0.8, 1.25), sz: s, tint: rng.pick(shrubTints) });
+          shrubs.push({ x, y: h - 0.12, z, yaw, sx: s * 0.72, sy: s * rng.range(0.62, 0.92), sz: s * 0.72 });
         } else if (roll < 0.84) {
           // Fallen mossy rainforest log nestled on the terrain slope.
           const s = rng.range(0.8, 1.55);
@@ -354,19 +347,6 @@ export class Dressing {
       .box(1.1, 0.12, 0.36, 0x48762c, [-1.1, 0.38, 0.05])
       .build();
 
-    // Archetype: Broadleaf Tropical Understory Shrub (multi-frond rosette)
-    const shrubKit = new Kit();
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2 + (i % 2) * 0.22;
-      const tier = i % 2;
-      const len = tier === 0 ? 1.35 : 0.92;
-      const tilt = tier === 0 ? 0.85 : 0.48;
-      const col = tier === 0 ? 0xc2d6a6 : 0xe4f0c8;
-      shrubKit.box(0.42, 0.04, len, col, [Math.sin(a) * len * 0.46, 0.22 + (1 - tier) * 0.26, Math.cos(a) * len * 0.46], [tilt, a, 0]);
-    }
-    shrubKit.cyl(0.14, 0.22, 0.34, 0x4f4432, [0, 0.16, 0], [0, 0, 0], 6);
-    const shrubGeo = shrubKit.build();
-
     // Archetype: Mossy Jungle Stone Outcrop Cluster
     const rockGeo = new Kit()
       .add(new THREE.IcosahedronGeometry(0.75, 1), 0x4c5048, [0, 0.32, 0], [0.2, 0.4, 0.1], [1.2, 0.72, 1.0])
@@ -375,7 +355,6 @@ export class Dressing {
       .build();
 
     this.counts.forest += this.addLayer(this.forestGroup, logGeo, matte, logs, shadows);
-    this.counts.forest += this.addLayer(this.forestGroup, shrubGeo, leafMat, shrubs, false);
     this.counts.forest += this.addLayer(this.forestGroup, rockGeo, matte, mossRocks, shadows);
   }
 
@@ -550,6 +529,18 @@ export class Dressing {
     this.addLayer(this.caveGroup, archGlow, glowCool, arches, false);
     this.counts.caves += this.addLayer(this.caveGroup, cabBody, hard, cables, false);
     this.addLayer(this.caveGroup, cabGlow, glowCool, cables, false);
+  }
+
+  /** Replace the legacy untextured box shrubs with the TreeGen hibiscus kit. */
+  async plantHibiscus(tier: "game" | "mobile", aniso: number): Promise<void> {
+    if (!this.shrubSpots.length) return;
+    const kit = await loadTreeKit("hibiscus", tier, 1.7, aniso);
+    for (const [index, part] of kit.near.entries()) {
+      const placed = this.addLayer(this.forestGroup, part.geometry, part.material, this.shrubSpots, false);
+      if (index === 0) this.counts.forest += placed;
+      this.disposables.push(part.material);
+    }
+    this.counts.total = this.counts.city + this.counts.forest + this.counts.volcano + this.counts.caves;
   }
 
   /** Biome-level LOD/zone visibility culling so out-of-zone dressing costs 0 draw calls. */

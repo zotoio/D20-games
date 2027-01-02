@@ -5,6 +5,7 @@ import { BIOMES, UNDERGROUND, type BiomeId } from "../content/biomes.ts";
 import type { Settings } from "../content/settings/index.ts";
 import type { RadioLine } from "../content/story/index.ts";
 import type { VehicleKind } from "../content/vehicles.ts";
+import { barkDuckGain } from "./bark-duck.ts";
 import { oceanMix } from "./ocean-mix.ts";
 import { Score } from "./score.ts";
 import { RATE, SOUNDS, renderBed, type Bed } from "./synth.ts";
@@ -73,6 +74,7 @@ export class Audio {
   private readonly bus = {} as Record<Bus, GainNode>;
   private world!: BiquadFilterNode;
   private duck!: GainNode;
+  private ambienceDuck!: GainNode;
   private echo!: GainNode;
   private beds = new Map<Bed, GainNode>();
   private seaFilter: BiquadFilterNode | null = null;
@@ -85,11 +87,13 @@ export class Audio {
   private readonly voicePlayer: Voices;
   private levels: AudioLevels = { master: 0.8, sfx: 0.9, music: 0.7, ambience: 0.9, weatherVolume: 0.9, wildlifeVolume: 0.9, engineVolume: 0.9, uiVolume: 0.9, voiceVolume: 1, dynamics: "normal", mono: false, heartbeat: true, combatMusic: true };
   private ear = { x: 0, y: 0, z: 0, yaw: 0 };
+  private barkSpace: "open" | "jungle" | "city" = "open";
   private voices = 0;
   private heartbeat = 0;
   private transientDuck = 0;
   private voiceDuck = 1;
   private muted = false;
+  private tap: MediaStreamAudioDestinationNode | null = null;
   private place: BiomeId = "coast";
   private under = 0;
 
@@ -102,10 +106,11 @@ export class Audio {
   }
 
   private applyVoiceDuck(active: boolean): void {
-    this.voiceDuck = active ? 0.48 : 1;
+    this.voiceDuck = barkDuckGain("music", active);
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    this.duck?.gain.setTargetAtTime(active ? 0.58 : 1, t, active ? 0.12 : 0.42);
+    // Weapons and engines stay on the world bus. Only ambience beds duck under a bark.
+    this.ambienceDuck?.gain.setTargetAtTime(barkDuckGain("ambience", active), t, active ? 0.12 : 0.42);
   }
 
   get running(): boolean {
@@ -141,9 +146,17 @@ export class Audio {
 
     this.world = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 18000, Q: 0.4 });
     this.duck = new GainNode(ctx, { gain: 1 });
+    this.ambienceDuck = new GainNode(ctx, { gain: 1 });
     this.world.connect(this.duck).connect(this.master);
+    this.ambienceDuck.connect(this.world);
     // Menus and voices stay clear when the rest of the mix is muffled by water or low health.
-    for (const b of BUSES) (this.bus[b] = new GainNode(ctx)).connect(b === "ui" || b === "voice" ? this.master : this.world);
+    // Weapon SFX and engines bypass the bark duck. Ambience beds duck by 4 dB under a bark.
+    for (const b of BUSES) {
+      this.bus[b] = new GainNode(ctx);
+      if (b === "ui" || b === "voice") this.bus[b].connect(this.master);
+      else if (b === "place" || b === "weather" || b === "wild") this.bus[b].connect(this.ambienceDuck);
+      else this.bus[b].connect(this.world);
+    }
     const delay = new DelayNode(ctx, { delayTime: 0.13, maxDelayTime: 0.5 });
     const tone = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 1500 });
     const feed = new GainNode(ctx, { gain: 0.42 });
@@ -180,6 +193,30 @@ export class Audio {
     this.score = new Score(ctx, this.master);
     this.setLevels(this.levels);
     void this.voicePlayer.preloadManifest();
+    void this.voicePlayer.preloadBarks();
+  }
+
+  /** Decode ally bark clips at level load so the first play is not delayed. */
+  preloadBarks(): Promise<void> {
+    return this.voicePlayer.preloadBarks();
+  }
+
+  barkReady(clipId: string): boolean {
+    return this.voicePlayer.ready(clipId);
+  }
+
+  barkDuration(clipId: string): number | null {
+    return this.voicePlayer.durationOf(clipId);
+  }
+
+  /** Full mix after the limiter, for QA capture. */
+  captureStream(): MediaStream | null {
+    if (!this.ctx || !this.ceiling) return null;
+    if (!this.tap) {
+      this.tap = this.ctx.createMediaStreamDestination();
+      this.ceiling.connect(this.tap);
+    }
+    return this.tap.stream;
   }
 
   playNpcLine(npcId: string, nodeId: string): Promise<number | null> {
@@ -200,9 +237,23 @@ export class Audio {
       this.voicePlayer.stop("radio");
       return Promise.resolve(null);
     }
+    if (line.clip) return this.playBark(line.clip, line.at ?? null);
     const id = radioClipId(line);
     if (!id) return Promise.resolve(null);
     return this.voicePlayer.play(id, { channel: "radio", radio: line.hostile ? "aegis" : "human" });
+  }
+
+  /** Spatial pre-rendered bark on the voice bus. Music and ambience duck by 4 dB; weapons do not. */
+  playBark(clipId: string, p: { x: number; y: number; z: number } | null): Promise<number | null> {
+    if (this.muted || this.levels.voiceVolume <= 0 || this.levels.master <= 0) {
+      this.voicePlayer.stop("radio");
+      return Promise.resolve(null);
+    }
+    if (p) {
+      const d = Math.hypot(p.x - this.ear.x, p.y - this.ear.y, p.z - this.ear.z);
+      if (d > 90) return Promise.resolve(null);
+    }
+    return this.voicePlayer.play(clipId, { channel: "radio", spatial: p ?? undefined, reverb: this.barkSpace });
   }
 
   stopRadioLine(): void {
@@ -336,6 +387,26 @@ export class Audio {
 
   listener(p: { x: number; y: number; z: number }, yaw: number): void {
     this.ear = { x: p.x, y: p.y, z: p.z, yaw };
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const listener = ctx.listener;
+    const t = ctx.currentTime;
+    const fx = -Math.sin(yaw);
+    const fz = -Math.cos(yaw);
+    if (listener.positionX) {
+      listener.positionX.setTargetAtTime(p.x, t, 0.02);
+      listener.positionY.setTargetAtTime(p.y, t, 0.02);
+      listener.positionZ.setTargetAtTime(p.z, t, 0.02);
+      listener.forwardX.setTargetAtTime(fx, t, 0.02);
+      listener.forwardY.setTargetAtTime(0, t, 0.02);
+      listener.forwardZ.setTargetAtTime(fz, t, 0.02);
+      listener.upX.setTargetAtTime(0, t, 0.02);
+      listener.upY.setTargetAtTime(1, t, 0.02);
+      listener.upZ.setTargetAtTime(0, t, 0.02);
+    } else {
+      listener.setPosition(p.x, p.y, p.z);
+      listener.setOrientation(fx, 0, fz, 0, 1, 0);
+    }
   }
 
   update(dt: number, s: AudioScene): void {
@@ -350,6 +421,8 @@ export class Audio {
     this.lastOcean = { gain: preview.gain, cutoffHz: preview.cutoffHz, pan: s.seaPan ?? 0 };
     const ctx = this.ctx;
     if (ctx?.state !== "running") return;
+    this.barkSpace = s.under > 0.45 || s.biome === "city" ? "city" : s.biome === "rainforest" ? "jungle" : "open";
+    this.voicePlayer.setBarkSpace(this.barkSpace);
     const t = ctx.currentTime;
     this.place = s.biome;
     this.under = s.under;

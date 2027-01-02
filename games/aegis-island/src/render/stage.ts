@@ -244,6 +244,7 @@ export class Stage {
     const rockTier = drawn === "mobile" || drawn === "low" ? "mobile" : "game";
     const rocks = await Promise.all([loadRockKit("basalt", rockTier, aniso), loadRockKit("basalt-chunk", rockTier, aniso)]);
     stage.structures.replaceRocks(world, rocks);
+    await stage.plantHibiscus(rockTier, aniso);
     await progress(0.95, "Compiling shaders");
     return stage;
   }
@@ -424,6 +425,10 @@ export class Stage {
       fumaroles: this.dressing.fumaroles,
     }));
     this.fx.update(dt, cam, this.collision);
+  }
+
+  plantHibiscus(tier: "game" | "mobile", aniso: number): Promise<void> {
+    return this.dressing.plantHibiscus(tier, aniso);
   }
 
   /** Summary of living city systems for QA inspection and preset verification. */

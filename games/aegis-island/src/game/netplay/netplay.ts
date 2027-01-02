@@ -216,7 +216,10 @@ export class Netplay {
       case "aihit": {
         const by = this.remotes.get(m.by) ?? null;
         const e = g.sys.machines.list.find((q) => q.id === m.id) ?? g.sys.skirmish.bots.find((q) => q.id === m.id);
-        if (e && !e.puppet) e.hit(m.dmg, by, "rifle", { x: e.x, y: e.y + e.h * 0.6, z: e.z });
+        if (e && !e.puppet) {
+          e.hit(m.dmg, by, "rifle", { x: e.x, y: e.y + e.h * 0.6, z: e.z });
+          if (e.kind === "bot") g.sys.betrayal.noteRemoteHit(e as Bot, m.dmg, by);
+        }
         break;
       }
       case "aifx":
@@ -255,7 +258,7 @@ export class Netplay {
       }
       m.owner = owner;
       m.at = performance.now();
-      (m.unit as Bot).follow(x, y, z, yaw, hp);
+      (m.unit as Bot).follow(x, y, z, yaw, hp, state === 1);
       return;
     }
     if (hp <= 0) {
@@ -357,7 +360,7 @@ export class Netplay {
       this.deaths = this.deaths.filter((d) => d.until > now);
       const rows: unknown[] = this.deaths.map((d) => d.row);
       for (const e of g.sys.machines.list) if (!e.puppet && e.alive) rows.push([e.id, ENEMY_KINDS.indexOf(e.type), round(e.x), round(e.y), round(e.z), angle(e.yaw), Math.max(0.01, round(e.hp / e.maxHp)), AI_STATES.indexOf(e.state)]);
-      for (const b of g.sys.skirmish.bots) if (!b.puppet) rows.push([b.id, crewKind(b.team), round(b.x), round(b.y), round(b.z), angle(b.yaw), b.alive ? Math.max(0.01, round(b.hp / 100)) : 0, 0]);
+      for (const b of g.sys.skirmish.bots) if (!b.puppet) rows.push([b.id, crewKind(b.homeTeam), round(b.x), round(b.y), round(b.z), angle(b.yaw), b.alive ? Math.max(0.01, round(b.hp / b.maxHp)) : 0, b.betrayed ? 1 : 0]);
       if (rows.length) this.client.send({ t: "ai", l: rows.slice(0, 24) });
     }
     this.healClock -= dt;

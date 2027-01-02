@@ -61,13 +61,13 @@ export class Skirmish extends System {
       if (!b.alive) {
         b.respawnIn -= dt;
         if (b.respawnIn <= 0) this.land(b);
-      } else if (this.game.distance(b) > 230 && !b.vehicle) this.land(b);
+      } else if (!b.betrayed && this.game.distance(b) > 230 && !b.vehicle) this.land(b);
       b.step(dt, sys.garage.vehicles);
     }
   }
 
   private land(b: Bot): void {
-    const [near, far] = LANDING[b.team];
+    const [near, far] = LANDING[b.homeTeam];
     const at = openGround(this.game, this.game.player, near, far) ?? this.game.stage.world.spawn;
     b.spawn(at.x, at.z);
   }

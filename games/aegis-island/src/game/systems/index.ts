@@ -1,6 +1,7 @@
 import type { Game } from "../game.ts";
 import { Arsenal } from "./arsenal.ts";
 import { Ballistics } from "./ballistics.ts";
+import { Betrayal } from "./betrayal.ts";
 import { Camera } from "./camera.ts";
 import { Controls } from "./controls.ts";
 import { Director } from "./director.ts";
@@ -49,6 +50,7 @@ const REGISTRY = {
   garage: (g: Game) => new Garage(g),
   machines: (g: Game) => new Machines(g),
   skirmish: (g: Game) => new Skirmish(g),
+  betrayal: (g: Game) => new Betrayal(g),
   scenery: (g: Game) => new Scenery(g),
   fauna: (g: Game) => new Fauna(g),
   online: (g: Game) => new Online(g),

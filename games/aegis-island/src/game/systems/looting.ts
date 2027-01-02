@@ -29,7 +29,7 @@ export class Looting extends System {
       if (chance(drops.supplyChance * itemDrops)) put({ kind: "item", id: chance(0.6) ? "med" : "cell", n: 1 });
     });
     bus.on("botDown", ({ bot: b }) => {
-      if (b.team !== "corsair" || !chance(0.6 * game.settings.itemDrops)) return;
+      if (b.homeTeam !== "corsair" || b.betrayed || !chance(0.6 * game.settings.itemDrops)) return;
       this.put(chance(0.35) ? { kind: "item", id: chance(0.5) ? "med" : "emp", n: 1 } : { kind: "ammo", id: STARTER.weapon, n: 30 }, { x: b.x, y: b.y + 1, z: b.z });
     });
     bus.on("creatureDown", ({ creature: c, by }) => {

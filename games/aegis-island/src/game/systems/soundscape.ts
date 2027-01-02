@@ -1,11 +1,10 @@
 import type { SurfaceKind } from "@demos/audio";
 import { clamp, clamp01 } from "@demos/core";
 import type { EngineState } from "../../audio/audio.ts";
-import { oceanPresence } from "../../audio/ocean-mix.ts";
-import { BIOMES } from "../../content/biomes.ts";
 import { roadDistance } from "../../world/sample.ts";
 import { CELL, GRID, HALF, SEA_LEVEL } from "../../world/types.ts";
 import type { Game } from "../game.ts";
+import { oceanScene } from "../ocean-scene.ts";
 import { type Frame, System } from "../system.ts";
 import type { Vehicle } from "../vehicles/vehicle.ts";
 
@@ -40,6 +39,7 @@ export class Soundscape extends System {
     for (const q of nearby) vehicles.push(this.engine(q, false, earPos, earVx, earVy, earVz));
 
     const { volcano } = stage.world;
+    const ocean = oceanScene(stage.world, p.x, p.y, p.z, p.yaw, biome);
     audio.listener(earPos, p.yaw);
     audio.update(dt, {
       biome,
@@ -50,7 +50,9 @@ export class Soundscape extends System {
       wind: stage.climate.now.wind,
       heat: p.alive ? sys.surroundings.heat : 0,
       alert: story.alert / 5,
-      sea: oceanPresence(p.y - SEA_LEVEL, BIOMES[biome].sound.sea),
+      sea: ocean.sea,
+      seaPan: ocean.seaPan,
+      seaOcclusion: ocean.seaOcclusion,
       lava: clamp01(1 - (this.game.distance(volcano) - volcano.rim * 0.5) / 160),
       won,
       low: p.alive && p.hp < 30,

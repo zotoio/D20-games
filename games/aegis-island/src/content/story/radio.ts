@@ -36,4 +36,7 @@ export const RADIO = {
   ],
   nexusHalf: [{ from: "AEGIS", text: "If I stop, the lights go out, and nobody will be here to see it.", hostile: true }],
   skirmish: [{ from: "Okafor", text: "Corsair crews just hit the beach, and they shoot at everyone. We have people in the field. Try to hit the right ones." }],
+  bunkHeard: [{ from: "AEGIS", text: "Occupancy recount complete. One bunk remains in service.", hostile: true }],
+  cityPath: [{ from: "AEGIS", text: "Path restored. Thank you for returning the circuit to service.", hostile: true }],
+  cityQuiet: [{ from: "Rourke", text: "Trams stopped. Some lights did not. Ask it why, if you like wasting breath." }],
 } satisfies Record<string, RadioLine[]>;

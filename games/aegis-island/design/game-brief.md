@@ -2,7 +2,7 @@
 
 ## Player promise
 
-Land on a volcanic island run by a defence AI, get around it any way you like, and switch the AI off one relay at a time while it learns to hunt you.
+Land on a volcanic island run by a defence AI, get around it any way you like, and follow a resistance job to cut the relays while the island's records start to disagree.
 
 ## Core loop contract
 

@@ -52,6 +52,8 @@ export function camp({ world, sites, ground, crate, terminal, landmark }: Placer
   world.npcs.push({ id: "okafor", x: ines.x, y, z: ines.z, yaw: yawToward(s.x - ines.x, s.z - ines.z) });
   const t = b.at(-3.5, -9.4);
   terminal("log-landfall", t.x, t.z, y, yaw + Math.PI);
+  const bunk = b.at(-11.5, 8.2);
+  terminal("log-bunk", bunk.x, bunk.z, y, yaw);
   const c1 = b.at(9.4, -8);
   crate(c1.x, c1.z, 1);
   const c2 = b.at(8.6, 9.8);

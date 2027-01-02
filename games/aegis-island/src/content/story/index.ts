@@ -7,6 +7,8 @@ import type { NpcDef } from "./types.ts";
 
 export { LOGS } from "./logs.ts";
 export { RADIO, RELAY_RADIO } from "./radio.ts";
+export { CHOICE, ENDINGS, KNOW, LOG_AGAIN, LOG_KNOW, endingOf } from "./knowledge.ts";
+export { QUEST_STEPS, currentStep } from "./quests.ts";
 export type * from "./types.ts";
 
 /** People by the id their site has in the generated world. */

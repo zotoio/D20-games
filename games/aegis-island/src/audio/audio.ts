@@ -38,6 +38,10 @@ export interface AudioScene {
   heat: number;
   alert: number;
   sea: number;
+  /** Stereo pan toward the nearest shore, −1 left to 1 right. */
+  seaPan?: number;
+  /** City fabric between the listener and the shore, 0 to 1. */
+  seaOcclusion?: number;
   lava: number;
   won: boolean;
   low: boolean;
@@ -72,6 +76,8 @@ export class Audio {
   private echo!: GainNode;
   private beds = new Map<Bed, GainNode>();
   private seaFilter: BiquadFilterNode | null = null;
+  private seaPan: StereoPannerNode | null = null;
+  private lastOcean = { gain: 0, cutoffHz: 7200, pan: 0 };
   private readonly cache = new Map<string, AudioBuffer[]>();
   private readonly last = new Map<string, number>();
   private vehicleBank: VehicleAudioBank | null = null;
@@ -152,7 +158,8 @@ export class Audio {
       const g = new GainNode(ctx, { gain: 0 });
       if (b === "sea") {
         this.seaFilter = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 7200, Q: 0.45 });
-        src.connect(g).connect(this.seaFilter).connect(this.bus.place);
+        this.seaPan = new StereoPannerNode(ctx, { pan: 0 });
+        src.connect(g).connect(this.seaFilter).connect(this.seaPan).connect(this.bus.place);
       } else {
         src.connect(g).connect(this.bus[b === "rain" || b === "wind" ? "weather" : b === "night" ? "wild" : "place"]);
       }
@@ -332,6 +339,15 @@ export class Audio {
   }
 
   update(dt: number, s: AudioScene): void {
+    const preview = oceanMix({
+      sea: s.sea,
+      under: s.under,
+      engineEnergy: 0,
+      transientDuck: this.transientDuck,
+      voiceActive: this.voiceDuck < 1,
+      occlusion: s.seaOcclusion ?? 0,
+    });
+    this.lastOcean = { gain: preview.gain, cutoffHz: preview.cutoffHz, pan: s.seaPan ?? 0 };
     const ctx = this.ctx;
     if (ctx?.state !== "running") return;
     const t = ctx.currentTime;
@@ -339,13 +355,14 @@ export class Audio {
     this.under = s.under;
     const out = 1 - s.under;
     const here = BIOMES[s.biome].sound;
+    const inland = 1 - clamp01(s.sea);
     const level: Record<Bed, number> = {
-      wind: out * here.wind * (0.45 + s.wind * 0.55),
+      wind: Math.max(out * here.wind * (0.45 + s.wind * 0.55), out * inland * 0.16),
       rain: Math.max(out * Math.min(1.2, s.rain) ** 0.7 * 0.75, s.under > 0.05 && s.under < 0.95 ? s.rain * 0.12 : 0),
       night: out * s.night * (1 - Math.min(1, s.rain * 1.6)) * here.night,
       sea: 0,
-      jungle: out * (1 - s.night * 0.55) * here.jungle,
-      city: out * (s.won ? 0 : here.city),
+      jungle: Math.max(out * (1 - s.night * 0.55) * here.jungle, out * inland * here.jungle * 0.35),
+      city: Math.max(out * (s.won ? 0 : here.city), out * inland * here.city),
       lava: Math.max(out * s.lava, s.under * 0.12) * 0.9,
       cave: s.under * 0.8,
     };
@@ -398,18 +415,25 @@ export class Audio {
       engineEnergy: engineEnergy * this.levels.engineVolume,
       transientDuck: this.transientDuck,
       voiceActive: this.voiceDuck < 1,
+      occlusion: s.seaOcclusion ?? 0,
     });
+    this.lastOcean = { gain: ocean.gain, cutoffHz: ocean.cutoffHz, pan: s.seaPan ?? 0 };
     this.beds.get("sea")!.gain.setTargetAtTime(ocean.gain, t, ocean.gain < 0.02 ? 0.18 : 0.45);
     this.seaFilter?.frequency.setTargetAtTime(ocean.cutoffHz, t, 0.28);
+    this.seaPan?.pan.setTargetAtTime(clamp(s.seaPan ?? 0, -1, 1), t, 0.22);
     const duckEnergy = Math.max(this.transientDuck, engineEnergy * 0.55 * this.levels.engineVolume);
     const vehicleDuck = computeDuckingFactor(duckEnergy, 7.5);
     const scoreDuck = Math.min(vehicleDuck, this.voiceDuck);
     this.score?.setDuck(scoreDuck, duckEnergy > 0.2 || this.voiceDuck < 1 ? 0.08 : 0.42);
   }
 
-  /** Title screen: just the sea and the slow score. */
-  idle(): void {
-    this.update(0.016, { biome: "coast", under: 0, submerged: 0, night: 0, heat: 0, alert: 0, sea: 1, lava: 0, won: false, low: false, rain: 0, wind: 1, engine: null, vehicles: [] });
+  oceanDebug(): { gain: number; cutoffHz: number; pan: number } {
+    return this.lastOcean;
+  }
+
+  /** Title screen: shore-driven sea and the slow score. */
+  idle(sea = 1, seaPan = 0, seaOcclusion = 0): void {
+    this.update(0.016, { biome: "coast", under: 0, submerged: 0, night: 0, heat: 0, alert: 0, sea, seaPan, seaOcclusion, lava: 0, won: false, low: false, rain: 0, wind: 1, engine: null, vehicles: [] });
   }
 
   hush(): void {

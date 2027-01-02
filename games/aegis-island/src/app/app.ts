@@ -8,6 +8,7 @@ import { RELAYS } from "../content/relays.ts";
 import type { Settings } from "../content/settings/index.ts";
 import type { GameUi } from "../game/events.ts";
 import { Game, type Mode } from "../game/game.ts";
+import { oceanScene } from "../game/ocean-scene.ts";
 import { Input } from "../game/input.ts";
 import type { RelayProp } from "../game/props/relay.ts";
 import { MAX_IMPORT_BYTES, parseSave, readSave, writeSave, type SaveData } from "../game/save.ts";
@@ -522,7 +523,12 @@ export class App implements Actions, ScreensHost {
       this.titleCamera.update(stage, dt);
       stage.showView = false;
       stage.update(dt, 0.2);
-      this.audio.idle();
+      const cam = stage.camera;
+      cam.updateMatrixWorld();
+      const dir = cam.getWorldDirection(new THREE.Vector3());
+      const yaw = Math.atan2(-dir.x, -dir.z);
+      const ocean = oceanScene(stage.world, cam.position.x, cam.position.y, cam.position.z, yaw);
+      this.audio.idle(ocean.sea, ocean.seaPan, ocean.seaOcclusion);
     }
     if (!this.draw) return;
     this.renderer.info.reset();

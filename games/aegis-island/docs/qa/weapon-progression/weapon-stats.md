@@ -28,4 +28,4 @@ The old rifle dropped a drone in one hit. The light rifle and pistol both need t
 
 ## Fire grid
 
-Cell size 2 m. Desktop cap 220 burning cells. Mobile and low cap 56. Burnt cells stay cold. Rain above 0.35 or wet ground above 0.72 douses a cell. Water at sea level extinguishes the cell under the player.
+Cell size 2 m. Desktop cap 220 burning cells. Mobile and low cap 56. A dry grass cell burns for about four seconds, then stays cold. Rain above 0.35 or wet ground above 0.72 douses a cell. Water at sea level extinguishes the cell under the player.

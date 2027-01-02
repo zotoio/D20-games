@@ -447,8 +447,9 @@ export class Stage {
     };
   }
 
-  scorch(x: number, z: number, char: number, collapse: boolean): void {
-    this.foliage.scorch(x, z, char, collapse);
+  /** What wildfire can do to the trees and grass. */
+  get burnable(): Pick<Foliage, "scorch" | "scorchGround" | "clearScorch" | "treeSize"> {
+    return this.foliage;
   }
 
   /** Summary of static & instanced world objects for diagnostics and QA reporting. */

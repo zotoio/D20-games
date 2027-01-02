@@ -2,6 +2,7 @@ import type { BiomeId } from "../content/biomes.ts";
 import type { CrateTier } from "../content/crates.ts";
 import type { EnemyKind } from "../content/enemies.ts";
 import type { RelayId } from "../content/relays.ts";
+import type { WeaponId } from "../content/weapons.ts";
 import type { VehicleKind } from "../content/vehicles.ts";
 
 export const WORLD_SIZE = 2048;
@@ -304,7 +305,7 @@ export interface CityData {
 
 export interface CacheSite {
   id: string;
-  weapon: import("../content/weapons.ts").WeaponId;
+  weapon: WeaponId;
   x: number;
   y: number;
   z: number;

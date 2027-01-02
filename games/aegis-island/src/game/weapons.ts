@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { clamp, damp, lerp } from "@demos/core";
-import { WEAPONS, WEAPON_IDS, damageScale, type LobShot, type Weapon, type WeaponId } from "../content/weapons.ts";
+import { WEAPONS, WEAPON_IDS, damageScale, type LobShot, type StreamShot, type Weapon, type WeaponId } from "../content/weapons.ts";
 import type { Rig } from "../render/models/index.ts";
 import { LaserFx, viewToWorld } from "../render/models/weapons/blue-sight.ts";
 import type { Stage } from "../render/stage.ts";
@@ -11,7 +11,7 @@ import { motionGain } from "./settings.ts";
 
 /** Day-1 hip placement from 9ac504a4. */
 const HIP: Record<WeaponId, readonly [number, number, number]> = {
-  pistol: [0.128, -0.128, -0.32],
+  pistol: [0.12, -0.125, -0.36],
   rifle: [0.135, -0.135, -0.36],
   hmg: [0.148, -0.148, -0.38],
   scatter: [0.14, -0.14, -0.33],
@@ -27,7 +27,7 @@ export interface WeaponEvents {
   shake(k: number): void;
   patchSettings(patch: { weaponLaser: boolean }): void;
   haptics(): boolean;
-  spray?(from: P3, dir: P3): void;
+  spray?(shot: StreamShot, from: P3, dir: P3, dmg: number, kind: WeaponId, gap: number): P3;
 }
 
 /** The start of a lobbed round's flight. Other players' rounds use it too, so both screens agree. */
@@ -56,6 +56,9 @@ export class WeaponView {
   fovPunch = 0;
   heat = 0;
   spin = 0;
+  /** Soundtrack lift from recent heavy fire. */
+  menace = 0;
+  private bursts = 0;
   private readonly stage: Stage;
   private readonly combat: Combat;
   private readonly player: Player;
@@ -153,6 +156,7 @@ export class WeaponView {
     this.cooldown = Math.max(0, this.cooldown - dt);
     this.bloom = damp(this.bloom, 0, 7, dt);
     const d = this.def;
+    this.menace = Math.max(0, this.menace - dt * 0.05);
     if (d.heat) this.heat = Math.max(0, this.heat - d.heat.cool * dt * (fire ? 0.15 : 1));
     if (d.spinup) this.spin = fire ? Math.min(1, this.spin + dt / d.spinup) : Math.max(0, this.spin - dt * 2.4);
     else this.spin = 1;
@@ -165,6 +169,7 @@ export class WeaponView {
         this.current = this.inv.equipped = this.pending;
         this.rigs.get(this.current)!.root.visible = true;
         this.pending = null;
+        this.heat = this.spin = 0;
         this.cooldown = Math.max(this.cooldown, 0.12);
       }
     } else this.swap = Math.max(0, this.swap - dt * 5);
@@ -204,6 +209,7 @@ export class WeaponView {
     const rate = d.spinup ? lerp(d.rate * 0.35, d.rate, this.spin) : d.rate;
     this.cooldown = 1 / rate;
     if (d.heat) this.heat = Math.min(d.heat.max, this.heat + d.heat.rise);
+    if (d.menace) this.menace = d.menace;
     const cam = this.stage.camera;
     const o = cam.position;
     this.stage.fx.lookFrom(o);
@@ -218,13 +224,8 @@ export class WeaponView {
       const s = Math.sqrt(Math.random()) * this.spread;
       dir.set(Math.cos(a) * s, Math.sin(a) * s, -1).normalize().applyQuaternion(cam.quaternion);
       if (shot.kind === "stream") {
-        const yaw = this.player.yaw;
-        const pitch = this.player.pitch;
-        dir.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
-        this.ev.spray?.(m, dir);
-        const h = this.combat.trace(o, dir, d.range, own);
-        end = h;
-        if (h.target) this.combat.strike(h, dmg, this.player, d.id);
+        dir.set(0, 0, -1).applyQuaternion(cam.quaternion);
+        end = this.ev.spray?.(shot, m, dir, dmg, d.id, 1 / d.rate) ?? o;
         continue;
       }
       if (shot.kind === "lob") {
@@ -256,15 +257,18 @@ export class WeaponView {
     rig.joints.muzzle!.getWorldQuaternion(this.viewQuat);
     this.barrelDir.set(0, 0, -1).applyQuaternion(this.viewQuat);
     this.barrelDir.applyQuaternion(this.stage.viewCamera.quaternion).applyQuaternion(this.stage.camera.quaternion);
-    this.stage.fx.muzzleView(rig.joints.muzzle!, d.flash.size, d.flash.color, d.id);
-    this.stage.fx.muzzleLocal(m, this.barrelDir, d.flash.size, d.flash.color);
+    const stream = shot.kind === "stream";
+    if (!stream) {
+      this.stage.fx.muzzleView(rig.joints.muzzle!, d.flash.size, d.flash.color, d.id);
+      this.stage.fx.muzzleLocal(m, this.barrelDir, d.flash.size, d.flash.color);
+    }
     // Eject hot brass casing or plasma vent spark from the right-side port.
     const port = new THREE.Vector3(lerp(0.22, 0.06, this.aim), lerp(-0.11, -0.055, this.aim), -0.44).applyQuaternion(cam.quaternion).add(cam.position);
     const eject = new THREE.Vector3(2.4 + Math.random() * 1.4, 1.7 + Math.random() * 0.9, 0.45 + Math.random() * 0.5).applyQuaternion(cam.quaternion);
     eject.x += this.player.vx * 0.5;
     eject.z += this.player.vz * 0.5;
-    const isEnergy = d.id === "rail" || d.id === "arc" || d.id === "flame";
-    this.stage.fx.shell(port, eject, isEnergy ? d.flash.color : 0xffcc62, isEnergy);
+    const isEnergy = d.id === "rail" || d.id === "arc";
+    if (!stream) this.stage.fx.shell(port, eject, isEnergy ? d.flash.color : 0xffcc62, isEnergy);
     this.stage.viewKick(feel.glare, this.viewMuzzle, d.flash.color);
     const ads = lerp(1, 0.48, this.aim);
     const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? 0.72 : 1;
@@ -276,7 +280,7 @@ export class WeaponView {
     this.kickRot = Math.min(1.8, this.kickRot + feel.kickTurn);
     this.fovPunch = Math.min(7, this.fovPunch + feel.fovPunch * ads);
     this.slide = 1;
-    this.ev.sound(`fire-${d.id}`, null);
+    if (shot.kind !== "stream" || this.bursts++ % shot.soundEvery === 0) this.ev.sound(`fire-${d.id}`, null);
     this.ev.shake(feel.shake * ads);
     this.ev.shot(d.id, m, end);
     this.combat.noise(this.player, d.noise, this.player.team);

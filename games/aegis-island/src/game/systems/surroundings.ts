@@ -51,9 +51,7 @@ export class Surroundings extends System {
     net?.mirrors.forEach((m) => m.unit instanceof Enemy && count(m.unit));
     if (sys.skirmish.bots.some((b) => b.alive && b.team === "corsair" && b.state === "fight" && this.game.distance(b) < 60)) n += 0.5;
     for (const c of sys.fauna.wildlife.list) if (c.alive && c.mood === "attack" && c.prey === player && this.game.distance(c) < 40) n += 0.22;
-    n += this.game.sys.wildfire.intensity * 0.55;
-    const gun = this.game.sys.arsenal.weapons.current;
-    if (gun === "hmg" || gun === "flame") n += 0.18;
+    n += sys.wildfire.intensity * 0.55 + sys.arsenal.weapons.menace;
     return n;
   }
 }

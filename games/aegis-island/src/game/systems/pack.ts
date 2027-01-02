@@ -73,9 +73,7 @@ export class Pack extends System {
     weapons.push(id);
     weapons.sort((a, b) => WEAPON_IDS.indexOf(a) - WEAPON_IDS.indexOf(b));
     this.game.sys.arsenal.weapons.equip(id);
-    const help = WEAPON_HELP[id];
-    this.game.ui.toast(`${WEAPONS[id].name}. ${help.fire} ${help.reload}`, "loot");
-    this.game.story.flags.add(`armed-${id}`);
+    this.game.ui.toast(`${WEAPONS[id].name} acquired. ${WEAPON_HELP[id].fire}`, "loot");
   }
 
   /** Tops up every owned weapon to a fair share of what it can hold. */

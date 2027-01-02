@@ -11,7 +11,7 @@ import type { Action } from "../content/keys.ts";
 import type { Settings } from "../content/settings/index.ts";
 import { WEAPON_IDS, type WeaponId } from "../content/weapons.ts";
 import type { Game } from "../game/game.ts";
-import type { Input } from "../game/input.ts";
+import { TOUCH_LOOK_BASE_RAD, type Input } from "../game/input.ts";
 import { el } from "./dom.ts";
 import { createAegisTouchCodex } from "./guidance-registry.ts";
 
@@ -76,9 +76,9 @@ export function mapAegisStick(dx: number, dy: number, radius: number): { moveX: 
 }
 
 const LOOK_STICK_DEADZONE = 0.12;
-const LOOK_STICK_CURVE = 1.4;
-const LOOK_STICK_YAW_RATE = 2.6;
-const LOOK_STICK_PITCH_RATE = 1.7;
+const LOOK_STICK_CURVE = 1.7;
+const LOOK_STICK_YAW_RATE = 1.43;
+const LOOK_STICK_PITCH_RATE = 0.94;
 const LOOK_STICK_PITCH_LIMIT = 1.5;
 
 /**
@@ -196,6 +196,7 @@ export class TouchControls {
     this.hapticsOn = s.touchHaptics;
     this.controller = new TouchFpsController({
       ...DEFAULT_TOUCH_FPS_CONFIG,
+      lookBaseRadPerPx: TOUCH_LOOK_BASE_RAD,
       sensitivity: s.touchSensitivity,
       invertY: s.touchInvertY,
       aimAssist: s.touchAimAssist,

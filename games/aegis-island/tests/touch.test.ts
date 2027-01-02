@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { detectTouchCapable } from "@demos/core";
 import { GuidanceDirector } from "@demos/guidance";
-import { Input } from "../src/game/input.ts";
+import { Input, TOUCH_LOOK_BASE_RAD } from "../src/game/input.ts";
 import { AEGIS_TOUCH_MECHANICS, type AegisTouchGuidanceCtx } from "../src/ui/guidance-registry.ts";
 import { mapAegisLookStick, mapAegisStick, shortPromptLabel } from "../src/ui/touch.ts";
 
@@ -47,7 +47,8 @@ describe("Isle of Aegis touch controls", () => {
     expect(mapAegisLookStick(4, -3, 52, 1.6, false).mag).toBe(0);
 
     const right = mapAegisLookStick(52, 0, 52, 1, false);
-    expect(right.yawRate).toBeLessThan(0);
+    expect(right.yawRate).toBeCloseTo(-1.43, 5);
+    expect(TOUCH_LOOK_BASE_RAD).toBeCloseTo(0.0023, 6);
     expect(right.pitchRate).toBeCloseTo(0, 5);
     expect(right.mag).toBeCloseTo(1, 5);
 
@@ -58,7 +59,7 @@ describe("Isle of Aegis touch controls", () => {
     expect(faster.yawRate).toBeCloseTo(right.yawRate * 2, 5);
 
     const up = mapAegisLookStick(0, -52, 52, 1, false);
-    expect(up.pitchRate).toBeGreaterThan(0);
+    expect(up.pitchRate).toBeCloseTo(0.94, 5);
     const inverted = mapAegisLookStick(0, -52, 52, 1, true);
     expect(inverted.pitchRate).toBeCloseTo(-up.pitchRate, 5);
 

@@ -83,7 +83,7 @@ try {
   const cdp = await page.context().newCDPSession(page);
   await waitScreen(page, "title", 180_000);
   await hooks(page, (h) => {
-    h.settings({ quality: "ultra", weather: "clear", shadows: true, startKit: "all", infiniteAmmo: true, grain: 0, fringe: 0.15, showClock: false, temper: "tame", creatureNames: false, creatures: 0 });
+    h.settings({ quality: "high", weather: "clear", shadows: false, startKit: "all", infiniteAmmo: true, grain: 0, fringe: 0.15, showClock: false, temper: "tame", creatureNames: false, creatures: 0 });
     h.setSeed(1977);
   });
   await page.waitForTimeout(400);
@@ -140,12 +140,12 @@ try {
     a.vz = 0;
     a.speed = 0;
     a.alive = true;
-    // Hold the head up so the still shows the species profile, not a grazing cow pose.
-    a.mood = "alert";
+    // Idle keeps the head up so the still shows the species profile.
+    a.mood = "rest";
     a.hp = Math.max(a.hp, a.genome.hp);
     a.roll = 0;
     a.pitch = 0;
-    a.yaw = spec.id === "vine-serpent" || a.species.plan === "serpent" ? g.player.yaw + Math.PI * 0.5 : g.player.yaw + Math.PI + 0.72;
+    a.yaw = spec.id === "vine-serpent" || a.species.plan === "serpent" ? g.player.yaw + Math.PI * 0.5 : g.player.yaw + Math.PI * 0.5;
     if (a.flies || a.species.habitat === "air" || a.species.habitat === "caveAir") {
       a.y = g.player.y + (g.player.crouching ? 1.05 : 1.38);
       a.airborne = true;
@@ -166,8 +166,9 @@ try {
     a.visual.x = a.x;
     a.visual.y = a.y;
     a.visual.z = a.z;
-    a.mood = "alert";
-    for (let i = 0; i < 10; i++) h.step(0.05, true);
+    a.mood = "rest";
+    for (let i = 0; i < 16; i++) h.step(0.05, false);
+    h.step(0.05, true);
     a.x = g.player.x - Math.sin(g.player.yaw) * dist;
     a.z = g.player.z - Math.cos(g.player.yaw) * dist;
     if (!(a.flies || a.species.habitat === "air" || a.species.habitat === "caveAir" || a.floats)) {
@@ -182,7 +183,7 @@ try {
     const ox = a.species.id === "basalt-ox";
     window.__WILDLIFE_LENS__ = {
       at: [g.player.x + Math.cos(g.player.yaw) * side, a.y + (ox ? 1.55 : Math.max(0.42, a.h * 0.52)), g.player.z - Math.sin(g.player.yaw) * side],
-      to: [a.x, a.y + (ox ? Math.max(0.85, a.h * 0.46) : a.h * (a.species.plan === "serpent" ? 0.55 : 0.46)), a.z],
+      to: [a.x, a.y + (ox ? Math.max(0.85, a.h * 0.46) : a.h * (a.species.plan === "serpent" ? 0.55 : spec.id === "moss-tapir" ? 0.62 : 0.46)), a.z],
       fov: ox ? 38 : dist < 3 ? 36 : 42,
     };
     h.step(0.02, true);
@@ -302,7 +303,7 @@ try {
       let ready = false;
       while (Date.now() < deadline && !ready) {
         ready = await hooks(page, (h) => {
-          h.step(0.05, true);
+          h.step(0.05, false);
           return h.app.game.stage.wildlifeHeroes.group.children.some((child) => child.visible && child.type !== "Sprite");
         });
         if (!ready) await page.waitForTimeout(40);
@@ -313,7 +314,7 @@ try {
       const a = h.app.game.sys.fauna.wildlife.list.find((c) => c.species.id === spec.id);
       if (!a) return 2.2;
       const close = a.species.id === "moss-tapir"
-        ? 4.2
+        ? 2.8
         : a.species.id === "basalt-ox"
           ? 5.8
           : a.species.id === "shellback"
@@ -336,7 +337,7 @@ try {
     const close = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 90 });
     await writeFile(path.join(outDir, `${id}-close.jpg`), Buffer.from(close.data, "base64"));
 
-    await hooks(page, frameAnimal, { id, dist: id === "basalt-ox" ? 6.6 : id === "moss-tapir" ? 4.8 : Math.min(5.6, Math.max(3.2, closeDist * 1.7)) });
+    await hooks(page, frameAnimal, { id, dist: id === "basalt-ox" ? 6.6 : id === "moss-tapir" ? 3.6 : Math.min(5.6, Math.max(3.2, closeDist * 1.7)) });
     await hooks(page, (h) => {
       h.app.game.stage.showView = false;
       h.app.game.stage.viewScene.visible = false;

@@ -44,13 +44,13 @@ void main() {
     // A puff of the jet, facing the camera.
     vec4 mv = viewMatrix * vec4(iAt.xyz, 1.0);
     float a = iShape.z * 6.28;
-    float size = min(iShape.x, max(-mv.z, 0.1) * 0.3);
+    float size = min(iShape.x, max(-mv.z, 0.1) * 0.36);
     vec4 ahead = viewMatrix * vec4(iAt.xyz + iDir * 0.05, 1.0);
     vec2 flow = ahead.xy / max(-ahead.z, 0.05) - mv.xy / max(-mv.z, 0.05);
     flow *= max(-mv.z, 0.05);
     float len = length(flow);
     vec2 dir = len > 1e-3 ? flow / len : vec2(cos(a), sin(a));
-    float stretch = 1.0 + min(len / max(size, 0.05), 2.2);
+    float stretch = 1.0 + min(len / max(size, 0.05), 1.5);
     vec2 q = dir * position.y * stretch + vec2(-dir.y, dir.x) * position.x;
     mv.xy += q * size;
     clip = projectionMatrix * mv;
@@ -79,7 +79,7 @@ void main() {
     vec2 c = (vUv - 0.5) * 2.0;
     float n = fbm(vUv * vec2(3.6, 2.6) + vec2(seed, seed - uTime * 5.0));
     float r = length(c);
-    body = (1.0 - r * r) * 1.0 - (1.0 - n) * 1.05 + 0.22;
+    body = (1.0 - r * r) * 1.0 - (1.0 - n) * 0.9 + 0.2;
     f = smoothstep(0.0, 0.35, body) * smoothstep(1.0, 0.65, r) * 0.75;
     body *= 0.45 + vInfo.x * 0.5;
   } else {
@@ -196,7 +196,7 @@ export class WildfireView {
       }
       const t = p.age / p.life;
       const go = (1 - Math.exp(-p.drag * p.age)) / p.drag;
-      const size = 0.1 + p.size * t ** 0.8;
+      const size = 0.3 + p.size * t ** 0.6;
       const slow = Math.exp(-p.drag * p.age);
       const d = this.dir.array as Float32Array;
       d[this.n * 3] = p.vx * slow; d[this.n * 3 + 1] = p.vy * slow - p.gravity * p.age; d[this.n * 3 + 2] = p.vz * slow;
@@ -250,7 +250,7 @@ export class WildfireView {
     for (let i = 0; i < count && this.puffs.length < 120; i++) {
       const k = rand(0.92, 1.03);
       const j = 1.1;
-      this.puffs.push({ x: p.x, y: p.y, z: p.z, vx: vel.x * k + rand(-j, j), vy: vel.y * k + rand(-j, j), vz: vel.z * k + rand(-j, j), age: (gap * i) / count, life: Math.max(0.12, life * rand(0.88, 1.05)), gravity, drag, size: rand(0.8, 1.4), seed: Math.random() });
+      this.puffs.push({ x: p.x, y: p.y, z: p.z, vx: vel.x * k + rand(-j, j), vy: vel.y * k + rand(-j, j), vz: vel.z * k + rand(-j, j), age: (gap * i) / count, life: Math.max(0.12, life * rand(0.88, 1.05)), gravity, drag, size: rand(1.0, 1.6), seed: Math.random() });
     }
     if (Math.random() < 0.6) this.fx.particle({ ...p, vx: vel.x * 0.8 + rand(-2, 2), vy: vel.y * 0.8 + rand(-1, 2), vz: vel.z * 0.8 + rand(-2, 2), life: life * 1.1, s0: 0.05, s1: 0.03, color: EMBER, add: 1, cell: CELL_SPARK, gravity: gravity * 1.6, drag });
   }

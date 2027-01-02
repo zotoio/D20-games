@@ -26,6 +26,11 @@ export class Pursuit extends System {
     if (sys.nexus.hold || won || level < 1 || !p.alive || stage.under > 0.3 || this.game.distance(camp) < 75) return;
     this.due -= dt * settings.pursuit;
     if (this.due > 0 || sys.director.active >= settings.enemyCap - 2) return;
+    const { squad } = PURSUIT.find((s) => level >= s.level)!;
+    if (!squad.some((type) => sys.machines.mayDispatch(type))) {
+      this.due = 5;
+      return;
+    }
     this.due = lerp(95, 38, clamp01((level - 1) / 4)) * (0.85 + Math.random() * 0.3);
     const at = openGround(this.game, p, 70, 110);
     if (at) this.send(level, at);
@@ -34,7 +39,7 @@ export class Pursuit extends System {
   private send(level: number, at: { x: number; y: number; z: number }): void {
     const { sys, mode, ui } = this.game;
     const { squad } = PURSUIT.find((s) => level >= s.level)!;
-    squad.forEach((type, i) => sys.machines.hunt(type, { x: at.x + (i % 2) * 3, y: at.y, z: at.z + i * 2 }));
+    squad.forEach((type, i) => sys.machines.dispatch(type, { x: at.x + (i % 2) * 3, y: at.y, z: at.z + i * 2 }));
     this.game.sound("alarm", at, 0.8);
     if (mode === "story") ui.radio([RADIO.pursuit[sys.machines.sent % RADIO.pursuit.length]!]);
     else ui.toast("AEGIS pursuit squad inbound", "warn");

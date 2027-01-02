@@ -62,12 +62,13 @@ export class Nexus extends System {
     this.untilWave = lerp(15, 9, progress);
     const { squad } = NEXUS_WAVES.find((w) => progress > w.above)!;
     squad.forEach((type, i) => {
+      if (!sys.machines.mayDispatch(type, true)) return;
       const a = Math.random() * 6.28 + i;
       const r = ENEMIES[type].arrival;
       const x = site.x + Math.cos(a) * r;
       const z = site.z + Math.sin(a) * r;
       stage.fx.explosion({ x, y: site.y + 1, z }, 2, "emp");
-      sys.machines.hunt(type, { x, y: site.y + 0.5, z });
+      sys.machines.dispatch(type, { x, y: site.y + 0.5, z }, true);
     });
     this.game.sound("alarm", site);
   }

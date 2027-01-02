@@ -1,3 +1,4 @@
+import type { Garrison } from "../../world/types.ts";
 import { System } from "../system.ts";
 
 /** Garrisons wake inside the first distance and go back to sleep outside the second. */
@@ -19,11 +20,14 @@ export class Director extends System {
   override survey(dt: number): void {
     const { sys, story, settings, won, net, stage } = this.game;
     const { machines } = sys;
+    const wake: { g: Garrison; d: number }[] = [];
     for (const g of stage.world.garrisons) {
       const d = this.game.distance(g);
       if (won || d > FAR) machines.standDown(g);
-      else if (d <= NEAR && !machines.isPosted(g) && !net?.owns(g.id)) machines.post(g);
+      else if (d <= NEAR && !machines.isPosted(g) && !net?.owns(g.id)) wake.push({ g, d });
     }
+    // Nearest first, so scarce machines turn up where the player is.
+    for (const { g } of wake.sort((a, b) => a.d - b.d)) machines.post(g);
     machines.dismiss(HUNTER_RANGE);
 
     // Each relay already cut keeps AEGIS a little more awake.

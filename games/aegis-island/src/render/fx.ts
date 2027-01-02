@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { BlastKind, WeaponId } from "../content/weapons.ts";
 import type { CollisionWorld } from "../world/collision.ts";
 import type { LightSite } from "../world/types.ts";
+import { findSurface, fitStain, STAIN_DROP, STAIN_REACH, surfaceBehind } from "./decals.ts";
 import { shared, type MaterialLibrary } from "./materials.ts";
 import { PAL } from "./palette.ts";
 import { particleAtlas } from "./textures.ts";
@@ -12,7 +13,7 @@ export const CELL_SMOKE = 1;
 export const CELL_SPARK = 2;
 export const CELL_RING = 3;
 
-interface Emit {
+export interface Emit {
   x: number;
   y: number;
   z: number;
@@ -41,7 +42,8 @@ varying vec2 vUv; varying vec4 vCol; varying float vAdd;
 void main() {
   float age = uTime - iPos.w;
   float t = age / iVel.w;
-  if (t < 0.0 || t >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  // Written so that a broken age or life hides the particle too.
+  if (!(t >= 0.0 && t < 1.0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float drag = max(iSize.w, 0.001);
   float travel = (1.0 - exp(-drag * age)) / drag;
   vec3 p = iPos.xyz + iVel.xyz * travel;
@@ -130,7 +132,9 @@ class Particles {
     this.mesh.renderOrder = 20;
   }
 
+  /** Reusing a slot overwrites every attribute, so nothing carries over from its last particle. */
   emit(e: Emit): void {
+    if (!(e.life > 0) || !Number.isFinite(e.life + e.x + e.y + e.z + (e.vx ?? 0) + (e.vy ?? 0) + (e.vz ?? 0))) return;
     const i = this.head;
     this.head = (this.head + 1) % this.capacity;
     const o = i * 4;
@@ -287,6 +291,26 @@ export function capDecalSize(size: number, dist: number, cap = DECAL_CAP): numbe
   return Math.min(size, cap, byDist);
 }
 
+/** Longest any drop of blood stays in the air, in seconds. */
+export const BLOOD_LIFE = 0.55;
+export const BLOOD_GRAVITY = 14;
+
+/** Drops and mist thrown from a wound. Every one falls and is gone well inside a second, on every tier. */
+export function bloodSpray(p: THREE.Vector3Like, dir: THREE.Vector3Like, heavy: boolean, detail: number): Emit[] {
+  const q = Math.max(0.35, detail);
+  const blood = C(0x7a1210, 0.95);
+  const mist = C(0x8a1814, 0.7);
+  const out: Emit[] = [];
+  const n = Math.round((heavy ? 36 : 14) * q);
+  for (let i = 0; i < n; i++) {
+    out.push({ x: p.x, y: p.y, z: p.z, vx: dir.x * rand(2.6, 8.2) + rand(-2.8, 2.8), vy: dir.y * rand(0.8, 2.4) + rand(0.4, 2.8), vz: dir.z * rand(2.6, 8.2) + rand(-2.8, 2.8), life: rand(0.28, BLOOD_LIFE), s0: heavy ? 0.28 : 0.14, s1: 0.06, color: blood, add: 0, alpha: 0.96, cell: CELL_SPARK, gravity: BLOOD_GRAVITY, drag: 0.55 });
+  }
+  for (let i = 0; i < Math.round(6 * q); i++) out.push({ x: p.x, y: p.y, z: p.z, vx: dir.x * rand(0.6, 2.2) + rand(-1.0, 1.0), vy: rand(0.2, 1.1), vz: dir.z * rand(0.6, 2.2) + rand(-1.0, 1.0), life: rand(0.18, 0.34), s0: 0.16, s1: 0.32, color: mist, add: 0, alpha: 0.32, cell: CELL_SMOKE, gravity: 8, drag: 2.8 });
+  return out;
+}
+
+const DOWN = { x: 0, y: -1, z: 0 };
+
 /** View-space flash: a camera-facing star with a forward spike, gone in about 3 frames. */
 const VIEW_FLASH: Record<WeaponId, { len: number; wide: number; petals: number; spike: boolean }> = {
   pistol: { len: 0.09, wide: 0.038, petals: 5, spike: false },
@@ -358,6 +382,8 @@ export class Fx {
   /** Off keeps sparks and dust. On adds blood, giblets, oil and torn metal. */
   gore = true;
   readonly wreckage = new Wreckage();
+  /** What decals may stick to. Without it none are placed. */
+  surfaces: CollisionWorld | null = null;
   private readonly cones: { mesh: THREE.Mesh; t: number; life: number }[] = [];
   private coneHead = 0;
   private readonly coneDir = new THREE.Vector3();
@@ -851,13 +877,31 @@ export class Fx {
         s: new THREE.Vector3(s * rand(0.8, 1.3), s * rand(0.18, 0.4), s * rand(0.7, 1.15)),
         life: rand(0.55, 1.15),
       };
+      this.debris.setMatrixAt(this.shardHead, this.m.makeScale(0, 0, 0));
       this.debris.setColorAt(this.shardHead, new THREE.Color(colors[i % colors.length]!));
       this.shardHead = (this.shardHead + 1) % DEBRIS;
     }
     if (this.debris.instanceColor) this.debris.instanceColor.needsUpdate = true;
+    this.debris.instanceMatrix.needsUpdate = true;
   }
 
+  /** A mark on the fixed surface at `p`. Marks with nothing solid behind them, such as hits on machines, are dropped. */
   decal(p: THREE.Vector3Like, n: THREE.Vector3Like, size: number, tint = 0xffffff, sizeCap = DECAL_CAP): void {
+    const hit = this.surfaces && surfaceBehind(this.surfaces, p, n);
+    if (!hit) return;
+    this.placeDecal(hit, { x: hit.nx, y: hit.ny, z: hit.nz }, size, tint, sizeCap);
+  }
+
+  /** Throws a stain from `from` along `dir` onto whatever fixed surface it meets within `reach`. */
+  private stain(from: THREE.Vector3Like, dir: THREE.Vector3Like, reach: number, size: number, tint: number, sizeCap = DECAL_CAP): void {
+    const hit = this.surfaces && findSurface(this.surfaces, from, dir, reach);
+    if (!hit || !this.surfaces) return;
+    const dist = Math.hypot(hit.x - this.cam.x, hit.y - this.cam.y, hit.z - this.cam.z);
+    const fitted = fitStain(this.surfaces, hit, capDecalSize(size, dist, sizeCap));
+    if (fitted > 0) this.placeDecal(hit, { x: hit.nx, y: hit.ny, z: hit.nz }, fitted, tint, sizeCap);
+  }
+
+  private placeDecal(p: THREE.Vector3Like, n: THREE.Vector3Like, size: number, tint: number, sizeCap: number): void {
     const cap = decalBudget(this.detail);
     if (cap !== this.decalCapUsed) {
       for (let i = cap; i < DECALS; i++) this.decals.setMatrixAt(i, this.m.makeScale(0, 0, 0));
@@ -919,7 +963,7 @@ export class Fx {
       this.flash(p, 0xffb060, 4, 0.06, 6);
     }
     this.wreckage.fling(p, dir, heavy ? 18 : 8, [0x6a5a42, 0x3a4044, 0x8a7a62, 0x4a4034, 0x5a6468], heavy ? 4.2 : 3.2, false, "machine");
-    this.decal({ x: p.x, y: p.y - 0.4, z: p.z }, { x: 0, y: 1, z: 0 }, heavy ? 1.3 : 0.7, 0x3a342c);
+    this.stain(p, DOWN, STAIN_DROP, heavy ? 1.3 : 0.7, 0x3a342c);
   }
 
   /** Directional blood, mist and meat. Gore off keeps a dust puff. */
@@ -929,23 +973,22 @@ export class Fx {
       for (let i = 0; i < Math.round(8 * q); i++) this.particle({ x: p.x, y: p.y, z: p.z, vx: dir.x * rand(1, 3) + rand(-1, 1), vy: rand(0.4, 2), vz: dir.z * rand(1, 3) + rand(-1, 1), life: rand(0.3, 0.7), s0: 0.12, s1: 0.4, color: DUST.clone().multiplyScalar(this.ambient), add: 0, alpha: 0.45, cell: CELL_SMOKE, drag: 2 });
       return;
     }
-    const blood = C(0x7a1210, 0.95);
-    const mist = C(0x8a1814, 0.7);
-    const n = Math.round((heavy ? 36 : 14) * q);
-    for (let i = 0; i < n; i++) {
-      this.particle({ x: p.x, y: p.y, z: p.z, vx: dir.x * rand(2.6, 8.2) + rand(-2.8, 2.8), vy: dir.y * rand(0.8, 2.4) + rand(0.8, 3.6), vz: dir.z * rand(2.6, 8.2) + rand(-2.8, 2.8), life: rand(0.42, 0.9), s0: heavy ? 0.28 : 0.14, s1: 0.06, color: blood, add: 0, alpha: 0.96, cell: CELL_SPARK, gravity: 14, drag: 0.55 });
-    }
-    for (let i = 0; i < Math.round(6 * q); i++) this.particle({ x: p.x, y: p.y, z: p.z, vx: dir.x * rand(0.6, 2.2) + rand(-1.0, 1.0), vy: rand(0.2, 1.1), vz: dir.z * rand(0.6, 2.2) + rand(-1.0, 1.0), life: rand(0.22, 0.42), s0: 0.16, s1: 0.32, color: mist, add: 0, alpha: 0.32, cell: CELL_SMOKE, drag: 2.8 });
+    for (const e of bloodSpray(p, dir, heavy, this.detail)) this.particle(e);
     if (heavy) this.wreckage.fling(p, dir, 16, [0x8a1814, 0xa8241c, 0x5a1410, 0xc03028], 3.6, true, "organic");
     const stains = this.wreckage.budget().stains;
     for (let i = 0; i < Math.min(stains, heavy ? 8 : 2); i++) {
       const a = rand(0, 6.28);
       const r = rand(0.15, heavy ? 2.1 : 0.7);
-      this.decal({ x: p.x + Math.cos(a) * r, y: p.y - 0.55, z: p.z + Math.sin(a) * r }, { x: 0, y: 1, z: 0 }, rand(0.7, heavy ? 1.7 : 0.45), 0x7a1410, 1.9);
+      const off = { x: Math.cos(a), y: 0, z: Math.sin(a) };
+      // A wall in the way keeps the drop on this side of it.
+      const wall = this.surfaces?.raycast(p.x, p.y, p.z, off.x, 0, off.z, r);
+      const d = wall ? Math.max(0, wall.t - 0.1) : r;
+      this.stain({ x: p.x + off.x * d, y: p.y, z: p.z + off.z * d }, DOWN, STAIN_DROP, heavy ? rand(0.7, 1.7) : rand(0.45, 0.7), 0x7a1410, 1.9);
     }
-    this.decal({ x: p.x, y: p.y - 0.55, z: p.z }, { x: 0, y: 1, z: 0 }, heavy ? rand(3.4, 4.0) : rand(0.45, 0.7), 0x6a0c0c, 3.4);
-    if (heavy) this.decal({ x: p.x + rand(-0.25, 0.25), y: p.y - 0.55, z: p.z + rand(-0.25, 0.25) }, { x: 0, y: 1, z: 0 }, rand(1.6, 2.1), 0x4a0808, 2.4);
-    this.decal(p, { x: -dir.x, y: 0.2, z: -dir.z }, rand(0.4, 0.75), 0x5a1010);
+    this.stain(p, DOWN, STAIN_DROP, heavy ? rand(3.4, 4.0) : rand(0.45, 0.7), 0x6a0c0c, 3.4);
+    if (heavy) this.stain({ x: p.x + rand(-0.25, 0.25), y: p.y, z: p.z + rand(-0.25, 0.25) }, DOWN, STAIN_DROP, rand(1.6, 2.1), 0x4a0808, 2.4);
+    // Spatter carries on through the wound to a wall close behind it.
+    this.stain(p, dir, STAIN_REACH, rand(0.4, 0.75), 0x5a1010);
   }
 
   wound(p: THREE.Vector3Like, dir: THREE.Vector3Like): void {
@@ -957,7 +1000,8 @@ export class Fx {
     if (this.gore) this.wreckage.fling(p, dir, kind === "glass" ? 14 : 12, colors, 5.2, false, "prop");
     const q = Math.max(0.35, this.detail);
     for (let i = 0; i < Math.round(12 * q); i++) this.particle({ x: p.x, y: p.y, z: p.z, vx: dir.x * rand(1, 5) + rand(-2.5, 2.5), vy: rand(1, 5), vz: dir.z * rand(1, 5) + rand(-2.5, 2.5), life: rand(0.25, 0.6), s0: 0.06, s1: 0.02, color: C(colors[i % colors.length]!, this.ambient), add: 0, alpha: 0.85, cell: CELL_SPARK, gravity: 12, drag: 0.8 });
-    this.decal(p, { x: 0, y: 1, z: 0 }, 0.7, kind === "wood" ? 0x5a3c22 : 0x8a8680);
+    // Start just outside the surface that was hit, so the ray begins in open air.
+    this.stain({ x: p.x - dir.x * 0.1, y: p.y - dir.y * 0.1 + 0.05, z: p.z - dir.z * 0.1 }, DOWN, STAIN_DROP, 0.7, kind === "wood" ? 0x5a3c22 : 0x8a8680);
   }
 
   sever(p: THREE.Vector3Like, dir: THREE.Vector3Like, metal: boolean): void {
@@ -973,6 +1017,7 @@ export class Fx {
 
   update(dt: number, cam: THREE.Vector3, col: CollisionWorld): void {
     this.cam.copy(cam);
+    this.surfaces = col;
     this.updateLights(dt, cam);
     let moved = false;
     for (let i = 0; i < DEBRIS; i++) {
@@ -986,8 +1031,8 @@ export class Fx {
         continue;
       }
       s.v.y -= 26 * dt;
-      const clamped = clampTowardCamera(s.v.x, s.v.y, s.v.z, s.p.x, s.p.y, s.p.z, this.cam.x, this.cam.y, this.cam.z);
-      s.v.set(clamped.x, clamped.y, clamped.z);
+      const clamped = clampTowardCamera(s.v.x, 0, s.v.z, s.p.x, 0, s.p.z, this.cam.x, 0, this.cam.z);
+      s.v.set(clamped.x, s.v.y, clamped.z);
       s.p.addScaledVector(s.v, dt);
       const g = col.groundAt(s.p.x, s.p.z, s.p.y + 0.4) + 0.06;
       if (s.p.y < g) {

@@ -31,6 +31,18 @@ export interface PounceAttack {
   closeTo: number;
 }
 
+/** Keeps a kind of machine scarce. */
+export interface SpawnLimit {
+  /** Most alive at once. */
+  alive: number;
+  /** Most posted at one garrison. */
+  perPost: number;
+  /** Seconds before another is sent after the player, counted from the last arrival or kill. */
+  cooldown: number;
+  /** The same wait during the final stand, where waves come quickly. */
+  waveCooldown: number;
+}
+
 export interface EnemyDef {
   /** With its article, for "killed by an AEGIS drone". */
   noun: string;
@@ -70,6 +82,7 @@ export interface EnemyDef {
   drops: { shardChance: number; shards: number; supplyChance: number };
   /** How far out it arrives when the nexus calls for help. */
   arrival: number;
+  limit?: SpawnLimit;
 }
 
 const ROWS = {
@@ -80,6 +93,7 @@ const ROWS = {
     attack: { kind: "burst", shots: 3, every: 0.13, damage: 7, speed: 46, size: 0.15, error: 0.022, flash: 0.7, sound: "fire-drone", muzzle: { joint: "body", at: [0, -0.25, -0.75] } },
     wreck: { debris: 11, scatter: 6, blast: 2.8, damage: 16, loudness: 0.7 },
     alarm: 0.07, heat: 0.34, drops: { shardChance: 0.12, shards: 1, supplyChance: 0.1 }, arrival: 34,
+    limit: { alive: 3, perPost: 1, cooldown: 80, waveCooldown: 25 },
   },
   mech: {
     noun: "an AEGIS mech", chassis: "biped",
@@ -107,14 +121,14 @@ export const ENEMY_KINDS = idsOf(ENEMIES);
 
 /** Pursuit squads by alert level, highest first. The first one at or below the level is sent. */
 export const PURSUIT: readonly { level: number; squad: readonly EnemyKind[] }[] = [
-  { level: 4, squad: ["mech", "stalker", "drone", "drone"] },
+  { level: 4, squad: ["mech", "stalker", "drone"] },
   { level: 3, squad: ["mech", "drone", "stalker"] },
-  { level: 2, squad: ["stalker", "drone", "drone"] },
-  { level: 0, squad: ["drone", "drone"] },
+  { level: 2, squad: ["stalker", "drone"] },
+  { level: 0, squad: ["drone"] },
 ];
 /** Waves at the final relay by shutdown progress, highest first. */
 export const NEXUS_WAVES: readonly { above: number; squad: readonly EnemyKind[] }[] = [
   { above: 0.6, squad: ["mech", "drone", "stalker"] },
-  { above: 0.25, squad: ["drone", "drone", "stalker"] },
+  { above: 0.25, squad: ["drone", "stalker"] },
   { above: -1, squad: ["drone", "stalker"] },
 ];

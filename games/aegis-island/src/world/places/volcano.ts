@@ -54,7 +54,7 @@ export function volcano({ world, sites, ground, crate, canister, garrison, termi
   };
   for (const [i, f] of [0.3, 0.55, 0.8].entries()) {
     const { p, dx, dz } = place(f);
-    garrison(`slope-${i}`, p.x, p.z, p.y, 16, i === 1 ? ["mech", "drone"] : ["drone", "stalker"]);
+    garrison(`slope-${i}`, p.x, p.z, p.y, 16, i === 1 ? ["mech", "drone"] : i === 0 ? ["stalker"] : ["drone", "stalker"]);
     crate(p.x - dz * 5.5, p.z + dx * 5.5, 2);
     canister(p.x + dz * 5.2, p.z - dx * 5.2);
   }

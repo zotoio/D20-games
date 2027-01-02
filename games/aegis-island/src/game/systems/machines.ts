@@ -1,6 +1,7 @@
-import type { EnemyKind } from "../../content/enemies.ts";
+import { ENEMIES, type EnemyKind } from "../../content/enemies.ts";
 import type { P3, Target } from "../combat.ts";
 import { Enemy, type EnemyEvents } from "../enemies/enemy.ts";
+import { SpawnLimits } from "../enemies/limits.ts";
 import { AttackTokens } from "../enemies/tokens.ts";
 import type { Game } from "../game.ts";
 import type { SaveData } from "../save.ts";
@@ -18,6 +19,7 @@ export class Machines extends System {
   private readonly clearedAt = new Map<string, number>();
   private readonly posted = new Set<string>();
   private hunters = 0;
+  private readonly limits = new SpawnLimits();
 
   constructor(game: Game) {
     super(game);
@@ -30,6 +32,7 @@ export class Machines extends System {
       },
       killed: (machine, by) => {
         this.markDead(machine.id);
+        this.limits.rest(machine.type);
         game.sound("explosion", machine, machine.def.wreck.loudness);
         game.bus.emit("machineDown", { machine, by });
       },
@@ -45,6 +48,7 @@ export class Machines extends System {
   }
 
   override tick(dt: number): void {
+    this.limits.tick(dt);
     for (const e of this.list) e.step(dt, this.game.story.alert);
   }
 
@@ -60,6 +64,25 @@ export class Machines extends System {
     e.memory = { x: p.x, y: p.y, z: p.z };
     e.enter("chase");
     this.list.push(e);
+  }
+
+  /** Whether the rules may send one more of this kind now. `hunt` itself ignores limits. */
+  mayDispatch(type: EnemyKind, wave = false): boolean {
+    return this.limits.allows(type, this.alive(type), wave);
+  }
+
+  /** Sends a hunter when its kind has room and is off cooldown. */
+  dispatch(type: EnemyKind, at: P3, wave = false): boolean {
+    if (!this.mayDispatch(type, wave)) return false;
+    this.hunt(type, at);
+    this.limits.rest(type);
+    return true;
+  }
+
+  private alive(type: EnemyKind): number {
+    let n = 0;
+    for (const e of this.list) if (e.alive && e.type === type) n++;
+    return n;
   }
 
   /** How many have ever been sent. */
@@ -90,6 +113,9 @@ export class Machines extends System {
     const dead = this.cleared.get(g.id);
     this.posted.add(g.id);
     g.units.forEach((type, slot) => {
+      const limit = ENEMIES[type].limit;
+      // Count destroyed slots too, so a cleared post does not hand out a spare.
+      if (limit && (g.units.slice(0, slot).filter((u) => u === type).length >= limit.perPost || this.alive(type) >= limit.alive)) return;
       if (!dead?.has(slot)) this.list.push(new Enemy({ id: `${g.id}-u${slot}`, type, x: g.x, y: g.y, z: g.z, radius: g.radius, garrison: g.id, slot }, stage, combat, this.tokens, this.events));
     });
   }

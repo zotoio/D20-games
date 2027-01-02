@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { CRATES, CRATE_AMMO, CRATE_ROUNDS, PLACED_WEAPONS } from "../src/content/crates.ts";
-import { NEXUS_WAVES, PURSUIT } from "../src/content/enemies.ts";
+import { ENEMIES, NEXUS_WAVES, PURSUIT } from "../src/content/enemies.ts";
+import { SpawnLimits } from "../src/game/enemies/limits.ts";
 import { ITEMS } from "../src/content/items.ts";
 import { ACTIONS, DEFAULT_KEYS } from "../src/content/keys.ts";
 import { RELAYS, RELAY_IDS } from "../src/content/relays.ts";
@@ -98,6 +99,21 @@ describe("content", () => {
       expect(CRATE_ROUNDS[id][1]).toBeGreaterThanOrEqual(CRATE_ROUNDS[id][0]);
     }
     for (const id of Object.keys(PLACED_WEAPONS)) expect(ids(world.crates)).toContain(id);
+  });
+
+  it("caps drones and rests them between arrivals", () => {
+    const limit = ENEMIES.drone.limit!;
+    const limits = new SpawnLimits();
+    expect(limits.allows("drone", 0)).toBe(true);
+    expect(limits.allows("drone", limit.alive)).toBe(false);
+    limits.rest("drone");
+    expect(limits.allows("drone", 0)).toBe(false);
+    expect(limits.allows("stalker", 10)).toBe(true);
+    limits.tick(limit.waveCooldown);
+    expect(limits.allows("drone", 0, true)).toBe(true);
+    expect(limits.allows("drone", 0)).toBe(false);
+    limits.tick(limit.cooldown);
+    expect(limits.allows("drone", 0)).toBe(true);
   });
 
   it("always has a squad to send", () => {

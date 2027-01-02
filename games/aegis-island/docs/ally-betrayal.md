@@ -9,7 +9,7 @@ Allied Chaos Bots (`resistance` crew) remember being shot by the player.
 | Hit 1 | Directional flinch, turn to face the player, angry warning bark and a "what the hell" stance |
 | Hit 2 | Furious threat, they aim at you for 1.5 s |
 | Hit 3 inside the decay window | They turn **Betrayed** and hunt |
-| One landed hit of 120+ damage | Immediate betrayal |
+| One landed hit of 60+ damage | Immediate betrayal |
 | Extra pellets or automatic rounds inside 0.28 s | Same volley, still one hit |
 | Splash ≤ 8 | Ignored as an accident |
 | Extra splash within 0.45 s | Ignored (grace) |
@@ -17,7 +17,7 @@ Allied Chaos Bots (`resistance` crew) remember being shot by the player.
 | Hit decay | Holds for 12 s after a counted hit, then fades 1 hit every 14 s |
 | Escape | Player farther than 200 m for 42 s: they stand down |
 
-Scatter pellets from one trigger pull do not instantly betray. The rifle deals 38, so one rifle hit, including a headshot, is a warning. The heavy threshold is 120 because 60 would turn an ally on a single rifle headshot. Rail and arc hits still cross 120. Allied bots have 120 health so three rifle hits can reach the third-hit betrayal; corsairs keep 70.
+Scatter pellets from one trigger pull do not instantly betray. The rifle deals 38, so one rifle body hit is a warning. The single-hit threshold is 60, above that 38. A rifle headshot deals 76 and turns the ally. Rail and arc hits still cross 60. Allied bots have 120 health so three rifle body hits can reach the third-hit betrayal; corsairs keep 70.
 
 ## Hostile behaviour
 

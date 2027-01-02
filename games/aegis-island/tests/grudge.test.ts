@@ -43,14 +43,12 @@ describe("ally friendly-fire grudge", () => {
     expect(third.state.stage).toBe("warn");
   });
 
-  it("treats one 38-damage rifle hit, and a rifle headshot, as a warning", () => {
-    expect(GRUDGE.heavyDamage).toBe(120);
+  it("treats one 38-damage rifle hit as a warning", () => {
+    expect(GRUDGE.heavyDamage).toBe(60);
     const body = applyFriendlyHit(freshGrudge(), { now: 0, damage: 38, splash: false });
     expect(body.state.stage).toBe("warn");
     const head = applyFriendlyHit(freshGrudge(), { now: 0, damage: 76, splash: false });
-    expect(head.state.stage).toBe("warn");
-    const tunedHead = applyFriendlyHit(freshGrudge(), { now: 0, damage: 38 * 1.45 * 2, splash: false });
-    expect(tunedHead.state.stage).toBe("warn");
+    expect(head.state.stage).toBe("hostile");
   });
 
   it("turns hostile on a single heavy hit", () => {

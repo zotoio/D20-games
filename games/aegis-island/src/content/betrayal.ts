@@ -8,10 +8,10 @@ export const GRUDGE = {
   hostileHits: 3,
   /**
    * One landed hit at or above this damage turns them hostile immediately.
-   * 120 sits above a rifle hit, including a headshot and a fully tuned rifle,
-   * and below the rail and arc. A 38-damage rifle hit is a warning, not a turn.
+   * 60 sits above one 38-damage rifle body hit, so that hit only warns.
+   * A rifle headshot, and rail or arc fire, still cross 60.
    */
-  heavyDamage: 120,
+  heavyDamage: 60,
   /** Hits fade at this rate so spaced accidents cool off. */
   decayPerSec: 1 / 14,
   /** Counted hits stay at full weight this long so a short burst of fire still stacks. */

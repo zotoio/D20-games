@@ -6,8 +6,12 @@ export const GRUDGE = {
   threatHits: 2,
   /** Third counted hit inside the decay window: the ally turns hostile. */
   hostileHits: 3,
-  /** One landed hit at or above this damage turns them hostile immediately. */
-  heavyDamage: 35,
+  /**
+   * One landed hit at or above this damage turns them hostile immediately.
+   * 120 sits above a rifle hit, including a headshot and a fully tuned rifle,
+   * and below the rail and arc. A 38-damage rifle hit is a warning, not a turn.
+   */
+  heavyDamage: 120,
   /** Hits fade at this rate so spaced accidents cool off. */
   decayPerSec: 1 / 14,
   /** Counted hits stay at full weight this long so a short burst of fire still stacks. */

@@ -359,7 +359,7 @@ export class Netplay {
       this.deaths = this.deaths.filter((d) => d.until > now);
       const rows: unknown[] = this.deaths.map((d) => d.row);
       for (const e of g.sys.machines.list) if (!e.puppet && e.alive) rows.push([e.id, ENEMY_KINDS.indexOf(e.type), round(e.x), round(e.y), round(e.z), angle(e.yaw), Math.max(0.01, round(e.hp / e.maxHp)), AI_STATES.indexOf(e.state)]);
-      for (const b of g.sys.skirmish.bots) if (!b.puppet) rows.push([b.id, crewKind(b.homeTeam), round(b.x), round(b.y), round(b.z), angle(b.yaw), b.alive ? Math.max(0.01, round(b.hp / 100)) : 0, b.betrayed ? 1 : 0]);
+      for (const b of g.sys.skirmish.bots) if (!b.puppet) rows.push([b.id, crewKind(b.homeTeam), round(b.x), round(b.y), round(b.z), angle(b.yaw), b.alive ? Math.max(0.01, round(b.hp / b.maxHp)) : 0, b.betrayed ? 1 : 0]);
       if (rows.length) this.client.send({ t: "ai", l: rows.slice(0, 24) });
     }
     this.healClock -= dt;

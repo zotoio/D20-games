@@ -214,7 +214,7 @@ export class Workshop {
     reflectivity: 1.0,
     envMapIntensity: 2.5,
   });
-  readonly flash = hdr(0xffd9c0, 1.6);
+  readonly flash = hdr(0xffc8a0, 0.92);
   readonly beamHead = coneMaterial(0xfff0d4, 0.24, 0, 0, 1.85);
   readonly beamBoost = coneMaterial(0x6bf0ff, 1.35, 0.5, 16, 1.3);
   readonly beamBoostWarm = coneMaterial(0xff9234, 1.45, 0.55, 18, 1.3);

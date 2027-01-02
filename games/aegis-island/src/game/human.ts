@@ -631,10 +631,25 @@ export function nameTag(text: string, color: string): THREE.Sprite {
   g.fillText(text, 160, 24);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false }));
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false, sizeAttenuation: true }));
   s.scale.set(text.length > 12 ? 2.15 : 1.5, 0.28, 1);
-  s.position.y = 2.15;
+  s.position.y = 1.82;
+  s.userData.wide = text.length > 12 ? 2.15 : 1.5;
   return s;
+}
+
+const _tagAt = new THREE.Vector3();
+
+/** Places a name tag just above the head bone and scales it with view distance. */
+export function placeNameTag(tag: THREE.Sprite, head: THREE.Object3D, root: THREE.Object3D, distance: number): void {
+  head.updateWorldMatrix(true, false);
+  _tagAt.setFromMatrixPosition(head.matrixWorld);
+  _tagAt.y += 0.38;
+  root.worldToLocal(_tagAt);
+  tag.position.copy(_tagAt);
+  const k = Math.min(1.28, Math.max(0.78, distance / 7.5));
+  const wide = (tag.userData.wide as number | undefined) ?? 1.5;
+  tag.scale.set(wide * k, 0.28 * k, 1);
 }
 
 export function disposeTag(s: THREE.Sprite): void {

@@ -55,7 +55,7 @@ export function caves({ world, rng, ground, crate, canister, garrison, terminal,
   world.relays.push({ id: "caves", x: vault!.x, y: vault!.floor + 0.4, z: vault!.z, yaw: 0 });
   world.lights.push({ x: vault!.x, y: vault!.floor + 5, z: vault!.z, color: 0xff5a36, intensity: 150, range: 26 });
   garrison("vault", vault!.x, vault!.z, vault!.floor, 13, ["mech", "drone", "drone"]);
-  garrison("crystal-hall", crystal!.x, crystal!.z, crystal!.floor, 20, ["stalker", "stalker", "drone"]);
+  garrison("crystal-hall", crystal!.x, crystal!.z, crystal!.floor, 20, ["stalker", "stalker"]);
 
   for (const node of [hall!, vault!, crystal!, cache!]) {
     const n = Math.round(node.r * 1.5);

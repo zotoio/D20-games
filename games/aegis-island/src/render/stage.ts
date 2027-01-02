@@ -159,6 +159,7 @@ export class Stage {
     this.atmosphere = new Atmosphere(world, this.lib, this.preset.atmosphere);
     this.fx = new Fx(this.lib, world.lights, shared.uTime, shared.uWind, this.preset.particles, this.models.hard);
     this.fx.detail = this.preset.particles / 8500;
+    this.fx.surfaces = collision;
     this.fx.wreckage.detail = this.fx.detail;
     this.fx.onMuzzle = (p) => this.cityCrowd.notifyGunfire(p.x, p.z);
     this.precipitation = new Precipitation(this.preset.particles / 3000);

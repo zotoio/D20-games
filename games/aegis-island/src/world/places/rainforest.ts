@@ -64,6 +64,6 @@ export function rainforest({ world, rng, sites, ground, crate, garrison, termina
   terminal("log-lookout", lookout.x - 5, lookout.z + 3, ground(lookout.x - 5, lookout.z + 3), 0.8);
   const trail = world.roads.find((r) => r.id === "forest-trail")!.points;
   const mid = trail[Math.floor(trail.length * 0.5)]!;
-  garrison("forest-patrol", mid.x, mid.z, mid.y, 30, ["stalker", "drone"]);
+  garrison("forest-patrol", mid.x, mid.z, mid.y, 30, ["stalker"]);
   world.vehicles.push({ id: "rover-forest", kind: "rover", x: trail[4]!.x, z: trail[4]!.z, yaw: 1 });
 }

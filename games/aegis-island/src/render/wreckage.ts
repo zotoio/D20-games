@@ -10,6 +10,9 @@ function joined(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
 }
 
 const CAP = 72;
+export const GIB_GRAVITY = 18;
+/** Extra seconds a chunk still falling at the end of its life gets to reach the ground. */
+const GIB_FALL_GRACE = 2.5;
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
 export type ChunkKind = "plate" | "limb" | "head" | "servo" | "cable" | "bolt" | "meat" | "bone" | "prop";
@@ -25,7 +28,8 @@ interface Chunk {
   max: number;
   age: number;
   kind: ChunkKind;
-  settled: number;
+  /** True once it lies still on the ground. */
+  settled: boolean;
 }
 
 /** Screen fraction a single gib may cover. */
@@ -73,6 +77,8 @@ export class Wreckage {
   private readonly m = new THREE.Matrix4();
   private readonly hide = new THREE.Matrix4().makeScale(0, 0, 0);
   private readonly cam = new THREE.Vector3(0, 1e4, 0);
+  private readonly euler = new THREE.Euler();
+  private readonly spin = new THREE.Quaternion();
   detail = 1;
   gore = true;
 
@@ -133,6 +139,11 @@ export class Wreckage {
     for (const mesh of Object.values(this.meshes)) this.group.add(mesh);
   }
 
+  /** Where every live chunk is and whether it has come to rest. */
+  live(): { y: number; settled: boolean }[] {
+    return this.slots.flatMap((s) => (s ? [{ y: s.p.y, settled: s.settled }] : []));
+  }
+
   lookFrom(cam: THREE.Vector3Like): void {
     this.cam.set(cam.x, cam.y, cam.z);
   }
@@ -167,6 +178,8 @@ export class Wreckage {
         this.cam.y,
         this.cam.z,
       );
+      // A reused slot starts clean: hide whatever it drew and build fresh state.
+      this.hideAll(this.head);
       this.slots[this.head] = {
         p: new THREE.Vector3(p.x + rand(-spread, spread), p.y + rand(-0.12, 0.38), p.z + rand(-spread, spread)),
         v: new THREE.Vector3(vel.x, vel.y, vel.z),
@@ -177,7 +190,7 @@ export class Wreckage {
         max: life,
         age: 0,
         kind,
-        settled: 0,
+        settled: false,
       };
       const hex = kind === "bone" ? 0xe8dcc4
         : kind === "cable" ? 0x1c1a18
@@ -195,10 +208,11 @@ export class Wreckage {
     }
     for (const mesh of Object.values(this.meshes)) {
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.instanceMatrix.needsUpdate = true;
     }
   }
 
-  update(dt: number, col: CollisionWorld): void {
+  update(dt: number, col: Pick<CollisionWorld, "raycast" | "groundAt">): void {
     let moved = false;
     for (let i = 0; i < CAP; i++) {
       const s = this.slots[i];
@@ -206,46 +220,13 @@ export class Wreckage {
       moved = true;
       s.life -= dt;
       s.age += dt;
-      if (s.life <= 0 || s.age > 1.35) {
+      if (!s.settled && s.age < s.max + GIB_FALL_GRACE) s.life = Math.max(s.life, Math.min(0.6, s.max * 0.4));
+      if (!(s.life > 0) || !Number.isFinite(s.p.x + s.p.y + s.p.z)) {
         this.slots[i] = null;
         this.hideAll(i);
         continue;
       }
-      s.v.y -= (s.age > 0.28 ? 42 : 32) * dt;
-      const clamped = clampTowardCamera(s.v.x, s.v.y, s.v.z, s.p.x, s.p.y, s.p.z, this.cam.x, this.cam.y, this.cam.z);
-      s.v.set(clamped.x, clamped.y, clamped.z);
-      s.p.addScaledVector(s.v, dt);
-      const down = col.raycast(s.p.x, s.p.y + 0.55, s.p.z, 0, -1, 0, 2.4);
-      const g = (down ? down.y : col.groundAt(s.p.x, s.p.z, s.p.y + 0.55, 0.7)) + 0.04;
-      if (s.p.y < g) {
-        s.p.y = g;
-        const bounce = Math.abs(s.v.y) > 2.4 ? -s.v.y * 0.1 : 0;
-        s.v.set(s.v.x * 0.28, bounce, s.v.z * 0.28);
-        s.w.multiplyScalar(0.25);
-        if (s.v.lengthSq() < 0.28) {
-          s.v.set(0, 0, 0);
-          s.w.set(0, 0, 0);
-          s.settled += dt;
-        }
-      } else {
-        if (s.age > 0.4 && s.v.lengthSq() < 0.2) {
-          this.slots[i] = null;
-          this.hideAll(i);
-          continue;
-        }
-        if (s.age > 0.55) s.v.y -= 28 * dt;
-        if (s.age > 0.9) {
-          this.slots[i] = null;
-          this.hideAll(i);
-          continue;
-        }
-      }
-      if (s.settled > 0.22) {
-        this.slots[i] = null;
-        this.hideAll(i);
-        continue;
-      }
-      s.q.premultiply(new THREE.Quaternion(s.w.x * dt * 0.5, s.w.y * dt * 0.5, s.w.z * dt * 0.5, 1)).normalize();
+      if (!s.settled) this.fall(s, dt, col);
       const fade = Math.min(1, s.life / Math.min(0.9, s.max * 0.28));
       const dist = Math.hypot(s.p.x - this.cam.x, s.p.y - this.cam.y, s.p.z - this.cam.z);
       const limit = chunkScreenLimit(dist);
@@ -257,6 +238,35 @@ export class Wreckage {
     if (moved) {
       for (const mesh of Object.values(this.meshes)) mesh.instanceMatrix.needsUpdate = true;
     }
+  }
+
+  private fall(s: Chunk, dt: number, col: Pick<CollisionWorld, "raycast" | "groundAt">): void {
+    const from = s.p.y;
+    s.v.y -= GIB_GRAVITY * dt;
+    // Only sideways speed is held back, so the clamp never slows a fall.
+    const clamped = clampTowardCamera(s.v.x, 0, s.v.z, s.p.x, 0, s.p.z, this.cam.x, 0, this.cam.z);
+    s.v.set(clamped.x, s.v.y, clamped.z);
+    s.p.addScaledVector(s.v, dt);
+    // Probe from where the chunk was, so a long frame cannot carry it through a floor.
+    const top = Math.max(from, s.p.y) + 0.3;
+    const down = col.raycast(s.p.x, top, s.p.z, 0, -1, 0, top - s.p.y + 0.5);
+    const g = (down ? down.y : col.groundAt(s.p.x, s.p.z, top, 0)) + 0.06;
+    if (s.p.y <= g) {
+      s.p.y = g;
+      const bounce = s.v.y < -4 ? -s.v.y * 0.15 : 0;
+      s.v.set(s.v.x * 0.4, bounce, s.v.z * 0.4);
+      s.w.multiplyScalar(0.3);
+      if (bounce === 0 && s.v.lengthSq() < 0.5) {
+        s.v.set(0, 0, 0);
+        s.w.set(0, 0, 0);
+        s.settled = true;
+        // Lie flat, keeping the heading it landed with.
+        this.euler.setFromQuaternion(s.q, "YXZ");
+        s.q.setFromEuler(this.euler.set(rand(-0.2, 0.2), this.euler.y, rand(-0.2, 0.2), "YXZ"));
+        return;
+      }
+    }
+    s.q.premultiply(this.spin.set(s.w.x * dt * 0.5, s.w.y * dt * 0.5, s.w.z * dt * 0.5, 1)).normalize();
   }
 
   /** Drop every live chunk so a later shot starts from a clean field. */
